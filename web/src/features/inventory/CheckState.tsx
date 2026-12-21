@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
+import { BellOff, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { Slot } from '@/components/common/Slot'
@@ -49,15 +49,12 @@ export function pageBadge(summary: DeviceBadgeValue | undefined, risk: DeviceRis
  *  and only the ones that can work for it (Qualys and Defender offer the step that fits the device, never a dead end):
  *  - its version typed: every device but a phone Vedette knows nothing of (a phone has none, only "Don't ask");
  *  - SNMP: network gear, printers, cameras, storage, phones on desks, building systems and server management cards, with an address;
- *  - the agent: computers and servers (a management card or a hypervisor has no system to install it on), or a device of unknown type
- *    whose system is one the agent installs on;
- *  - a scan now: any device with an address. */
-export type Way = 'version' | 'snmp' | 'agent' | 'scan'
+ *  - a scan now: any device with an address.
+ *  Never "install the agent": who can install it has, and the card would say it on a machine that already runs one. */
+export type Way = 'version' | 'snmp' | 'scan'
 const GEAR = ['network', 'security', 'wireless', 'printer', 'video', 'storage', 'telephony', 'ot']
-/** Server types that answer SNMP and take no agent: an iLO or iDRAC card, an ESXi host. */
+/** Server types that answer SNMP: an iLO or iDRAC card, an ESXi host. */
 const APPLIANCE_SERVERS = ['bmc', 'hypervisor']
-/** The systems the agent (osquery) installs on. */
-const AGENT_OS = /\b(windows|macos|mac os|os x|ubuntu|debian|red ?hat|rhel|centos|fedora|rocky|alma|suse)\b/i
 const hasIp = (a: { ip?: string | null }) => !!a.ip && a.ip !== '—'
 /** The type the page shows for the device (its kind, else what a source applied or the rules guess). */
 const kindOf = (a: DeviceDetail['asset'], applied?: DeviceDetail['applied']) => shownKind({ kind: a.kind, guess: a.guess, applied }).kind
@@ -68,8 +65,6 @@ export function waysOf(a: DeviceDetail['asset'], reason: Check['reason'], applie
   const ways: Way[] = ['version']
   const gear = GEAR.includes(cat) || APPLIANCE_SERVERS.includes(kind)
   if (gear && hasIp(a) && hasSourcesCard(a)) ways.push('snmp')
-  const os = a.os?.value ?? applied?.os?.value ?? ''
-  if (((cat === 'computer' || cat === 'server') && !gear) || (cat === 'unknown' && AGENT_OS.test(os))) ways.push('agent')
   if (hasIp(a) && !declaredSoftwareOnly(a)) ways.push('scan')
   return ways
 }
@@ -175,7 +170,7 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
     )
   }
   if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody', { sources: dataSources(t, check.missing_data ?? []) })}</EmptyState>
-  if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t(check.reason === 'not_matched' ? 'check.noneMatchTitle' : 'check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
+  if (check?.state === 'cannot_check') return null // its card, first on the tab, says it and what to do
   return <>{fallback}</>
 }
 
@@ -345,10 +340,9 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail
         </p>
       ) : null}
       {askRow ? <AskLine row={askRow} /> : null}
-      {snmp || ways.includes('agent') ? (
+      {snmp ? (
         <p className="mt-1">
-          {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp === 'turnOn' && askSaid ? 'turnOnMore' : snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
-          {ways.includes('agent') ? <>{t('check.wayAgent')} <Link to="/devices/setup?tab=agents" className="link">{t('check.wayAgentLink')}</Link></> : null}
+          <span data-testid="check-snmp">{t(`check.snmp.${snmp === 'turnOn' && askSaid ? 'turnOnMore' : snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link></span>
         </p>
       ) : null}
     </Notice>

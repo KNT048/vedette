@@ -64,8 +64,8 @@ describe('the badge order of the device page (findings > checking > possible > c
 
 describe('what to do, by what the device is', () => {
   const a = (p: Partial<DeviceDetail['asset']>) => ({ ...CAM, origin: 'discovered', is_box: false, ignored_at: null, ...p }) as unknown as DeviceDetail['asset']
-  // only actions that can work for the device: SNMP and a scan need an address, the agent a system it installs on (the dead
-  // ends: "turn on SNMP" on a device with no IP, "install the agent" on a camera and on an iLO card)
+  // only actions that can work for the device: SNMP and a scan need an address (the dead end: "turn on SNMP" on a device with no
+  // IP); never "install the agent": who can install it has, and a machine that runs one would be told too
   const guess = (kind: string) => ({ kind, confidence: 0.5, evidence: 'x', alternatives: [] })
   it.each([
     ['a phone Vedette knows nothing of: only Don\'t ask', { kind: 'smartphone' }, 'nothing_known', []],
@@ -74,14 +74,14 @@ describe('what to do, by what the device is', () => {
     ['a camera with no address: its firmware only', { kind: 'camera', ip: '' }, 'version_unknown', ['version']],
     ['a printer shown as "—" (no address): its firmware only', { kind: 'printer', ip: '—' }, 'version_unknown', ['version']],
     ['an access point: firmware, SNMP, a scan', { kind: 'ap' }, 'version_unknown', ['version', 'snmp', 'scan']],
-    ['a workstation: its OS, the agent, a scan', { kind: 'workstation' }, 'nothing_known', ['version', 'agent', 'scan']],
-    ['a computer with no address: the agent still reports by itself', { kind: 'pc', ip: '' }, 'nothing_known', ['version', 'agent']],
-    ['a server: the agent, a scan', { kind: 'server' }, 'version_unknown', ['version', 'agent', 'scan']],
+    ['a workstation: its OS, a scan, never the agent', { kind: 'workstation' }, 'nothing_known', ['version', 'scan']],
+    ['a computer with no address: its software typed', { kind: 'pc', ip: '' }, 'nothing_known', ['version']],
+    ['a server: its version, a scan', { kind: 'server' }, 'version_unknown', ['version', 'scan']],
     ['a management card (iLO): SNMP, never the agent', { kind: 'bmc' }, 'version_unknown', ['version', 'snmp', 'scan']],
     ['an unknown device the rules take for a camera: no agent', { kind: 'unknown', guess: guess('camera') }, 'nothing_known', ['version', 'snmp', 'scan']],
     ['an unknown device the rules take for a switch (an iLO seen as one): no agent', { kind: 'unknown', guess: guess('switch') }, 'version_unknown', ['version', 'snmp', 'scan']],
     ['an unknown device with nothing guessed: its software and a scan', { kind: 'unknown' }, 'nothing_known', ['version', 'scan']],
-    ['an unknown device that runs Windows: the agent too', { kind: 'unknown', os: obs('Microsoft Windows 11 Pro') }, 'version_unknown', ['version', 'agent', 'scan']],
+    ['an unknown device that runs Windows: no agent either', { kind: 'unknown', os: obs('Microsoft Windows 11 Pro') }, 'version_unknown', ['version', 'scan']],
     ['an unknown device on BusyBox: no agent', { kind: 'unknown', os: obs('Linux (BusyBox)') }, 'version_unknown', ['version', 'scan']],
   ] as const)('%s', (_, asset, reason, ways) => {
     expect(waysOf(a(asset as Partial<DeviceDetail['asset']>), reason)).toEqual(ways)
@@ -293,7 +293,8 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     expect(card).toHaveTextContent('Vedette can\'t check this device yet')
     expect(card).toHaveTextContent('Known: Hikvision DS-2CD2043G2. Missing: which version it runs.')
     expect(within(card).getByRole('link', { name: 'turn on SNMP' })).toHaveAttribute('href', expect.stringContaining('#sources'))
-    expect(await screen.findByText('No findings until Vedette knows a version', undefined, T)).toBeInTheDocument()
+    // the card is the Findings tab's own content, where the findings would be: never a banner over the page
+    expect(document.getElementById('device-findings')).toContainElement(card)
     expect(screen.queryByText('No open findings')).toBeNull()
     expect(screen.queryByTestId('checked-when')).toBeNull()
     await expectNoA11yViolations()
@@ -318,7 +319,8 @@ describe('Device page: the check card, the Findings tab and the summary line', (
   it('a device that cannot be checked and has CVEs to review: never "No open findings"; the not-checked state and the review link', async () => {
     const nvr = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.check?.state === 'cannot_check' && d.risk?.code === 'possible')!
     renderApp(`/devices/${nvr.id}`, { role: 'operator' })
-    expect(await screen.findByText('No findings until Vedette knows a version', undefined, T)).toBeInTheDocument()
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(document.getElementById('device-findings')).toContainElement(card)
     expect(screen.queryByText('No open findings')).toBeNull()
     expect(screen.getByRole('link', { name: /needs? review/ })).toHaveAttribute('href', expect.stringContaining('tab=possible'))
   })
@@ -334,7 +336,7 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     expect(card).not.toHaveTextContent(/Missing|no version/)
     expect(screen.getByRole('main').querySelector('[data-detail="not_matched"]')).toHaveTextContent('Can\'t match yet')
     expect(screen.queryByText('Version unknown')).toBeNull()
-    expect(await screen.findByText('No findings until Vedette knows the product', undefined, T)).toBeInTheDocument()
+    expect(document.getElementById('device-findings')).toContainElement(card)
     await user.click(within(card).getByRole('button', { name: 'Pick its product' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pick its product' }, T)
     expect(within(dialog).getByRole('textbox', { name: /^Version/ })).toHaveValue('6.7.57.15670')

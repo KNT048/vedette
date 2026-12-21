@@ -185,7 +185,7 @@ func TestWindowsBuildOnly_NoFixStep(t *testing.T) {
 }
 
 // A build-only line is no reached line: a device whose only versioned line is one cannot be checked, its version unknown; a device with
-// another line the catalogue reached still waits for the Windows line's revision, so it is not checked either.
+// another line the catalogue reached was checked, and its Windows line still waits for its revision (an item to review).
 func TestWindowsBuildOnly_NotReached(t *testing.T) {
 	t.Parallel()
 	res := MatchAsset(winOneRelease, []Vuln{cve62215, cve33073}, nil, winNow)
@@ -193,7 +193,7 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 		t.Errorf("reached %v, want none", res.Reached)
 	}
 	readable, known := checkReading(winOneRelease, res)
-	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, false, winNow)
+	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, winNow)
 	if c.State != CheckCannotCheck || c.Reason == nil || *c.Reason != ReasonVersionUnknown {
 		t.Errorf("check %+v, want cannot_check, version_unknown", c)
 	}
@@ -206,13 +206,13 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 	if !slices.Equal(res.Reached, []string{"s-iis"}) {
 		t.Errorf("reached %v, want the IIS line alone", res.Reached)
 	}
-	// the IIS line was checked, but the Windows line still waits for its revision: the device is never checked and clean
-	if !waitsForVersion(res) {
+	// the IIS line was checked: so was the device; the Windows line still waits for its revision, an item to review
+	if !slices.ContainsFunc(questionsOfMatch(res), versionWaitingQuestion) {
 		t.Error("the match does not say a line waits")
 	}
 	readable, known = checkReading(withIIS, res)
-	if c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, true, winNow); c.State != CheckCannotCheck {
-		t.Errorf("check beside a checked line %+v, want cannot_check", c)
+	if c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, winNow); c.State != CheckChecked {
+		t.Errorf("check beside a checked line %+v, want checked", c)
 	}
 }
 

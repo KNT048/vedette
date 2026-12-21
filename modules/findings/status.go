@@ -92,8 +92,8 @@ type DeviceCounts struct {
 	Findings   [UrgencyUpdate + 1]int
 	Possible   int
 	OlderBuild int // possible CVEs reported only for an older build, not in Possible
-	// VersionWaiting: the device's lines waiting for their version (PossibleItem.VersionWaiting); the device cannot be checked while
-	// one waits (deviceChecks), whatever its other lines
+	// VersionWaiting: the device's lines waiting for their version (PossibleItem.VersionWaiting), one item to review each: the badge
+	// counts them with the possible CVEs, so a device whose other software was matched is never "clean" while one waits
 	VersionWaiting int
 	// Checking: the device's match is still to come; CannotCheck: it was matched and nothing has a version to match, and a person did
 	// not hide that. Set only by the badge of a device a person added (DeviceStatuses).
@@ -113,8 +113,8 @@ func DeviceStatusOf(c DeviceCounts) *DeviceStatus {
 	if c.Checking {
 		return &DeviceStatus{Code: CodeChecking}
 	}
-	if c.Possible+c.OlderBuild > 0 { // never hidden: the badge counts both and says how many are of the group
-		return &DeviceStatus{Code: CodePossible, Count: c.Possible + c.OlderBuild, OlderBuild: c.OlderBuild}
+	if n := c.Possible + c.OlderBuild + c.VersionWaiting; n > 0 { // never hidden: the badge counts them all and says how many are of the group
+		return &DeviceStatus{Code: CodePossible, Count: n, OlderBuild: c.OlderBuild}
 	}
 	if c.CannotCheck {
 		return &DeviceStatus{Code: CodeCannotCheck}

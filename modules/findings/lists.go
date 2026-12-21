@@ -1593,11 +1593,7 @@ func (s *Service) deviceBadges(ctx context.Context, only []string) (map[string]*
 	if err != nil {
 		return nil, nil, err
 	}
-	waiting := map[string]bool{}
-	for id, c := range counts {
-		waiting[id] = c.VersionWaiting > 0
-	}
-	checks, err := s.deviceChecks(ctx, only, waiting)
+	checks, err := s.deviceChecks(ctx, only)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1609,6 +1605,9 @@ func (s *Service) deviceBadges(ctx context.Context, only []string) (map[string]*
 		}
 		c.Checking = ck.State == CheckChecking || ck.State == CheckWaitingData
 		c.CannotCheck = ck.State == CheckCannotCheck && !ck.Muted
+		if ck.State == CheckCannotCheck { // nothing of it was matched: the waiting line is why (its check state), not an item beside it
+			c.VersionWaiting = 0
+		}
 	}
 	out := make(map[string]*DeviceStatus, len(counts))
 	for id, c := range counts {

@@ -802,10 +802,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   to check gets no badge. **A line with no version is one item, never one possible CVE per CVE its version decides**: the CVEs of its
   `version_needed` question, the every-version CVEs asked about on it (INV-4f) and the CVEs asked about on it only for want of its version
   (undecided `no_version`: a CVE that reaches the line through NVD's rows, not through an exploited list's key) are marked when read (`PossibleItem.VersionWaiting`,
-  `versionWaitingQuestion`, nothing stored), left out of the possible rows, every count, the badge and the audit, and listed once per line
+  `versionWaitingQuestion`, nothing stored), left out of the possible rows, every count and the audit, and listed once per line
   in `counts.version_waiting` (device, line, how many CVEs its version decides, the exploited every-version CVEs named, CISA KEV first).
-  While a line waits for its version its device is `cannot_check` (`version_unknown`, INV-64), never checked and clean, whatever its other
-  lines (`TestVersionWaiting_OneItemPerLineNeverAPossibleCVE`, `TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean`,
+  While a line waits for its version its device is never clean: its badge counts the line as one item to review (`possible`, INV-64)
+  when its other lines were matched, and the device is `cannot_check` (`version_unknown`) when none was (`TestVersionWaiting_OneItemPerLineNeverAPossibleCVE`, `TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean`,
   `TestVersionWaiting_ACatalogueCVEThatWaitsForTheVersionJoinsTheItem`). A CVE whose ranges of the line's product the vendor states only
   in its own notation (`Vuln.Schemed`, read in the product's version scheme: Synology's DSM builds) waits for the version the same way
   (`schemeDecides`), exploited or only in the catalogue (`TestVersionWaiting_RangesInTheProductsNotationWaitForTheVersion`). The decision
@@ -2385,8 +2385,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   line having one or, with no line, an OS the device, its agent, SNMP or a person states with one, but it reached no entry of the data
   (`fnd_device_check.known` 2, read at the match; `TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue`); `version_unknown`
   when a model, software or OS is known without a version; else `nothing_known`) or `checked`. A device a line of which waits
-  for its version (P-1) is `cannot_check`, `version_unknown`, even when another line was checked; its marker can be hidden as any, and
-  the next match keeps it hidden while a line still waits. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  for its version (P-1) while another line was matched is `checked`: the waiting line is one item to review, counted on its badge
+  (`possible`), never "cannot check" of a device whose other software was matched
+  (`TestDeviceCheck_AReadableDeviceWithAWaitingLineIsChecked`); with nothing readable the device is `cannot_check` and the waiting
+  line is its reason, not an item beside it. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
   person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The device page's check (one device asked,

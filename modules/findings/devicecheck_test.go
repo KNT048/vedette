@@ -95,7 +95,7 @@ func TestDeviceCheck_State(t *testing.T) {
 		{name: "nothing known", row: row(false, knownNothing, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
 		{name: "muted", row: row(false, knownSome, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
 	} {
-		got := checkOf(c.row, c.waiting, c.passes, true, false, now)
+		got := checkOf(c.row, c.waiting, c.passes, true, now)
 		reason := ""
 		if got.Reason != nil {
 			reason = *got.Reason
@@ -546,9 +546,9 @@ func TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue(t *testin
 }
 
 // A device whose versioned line reached the data and one of whose lines has no version, which a CVE on no exploited list names (an
-// unchecked no_version row, not an "add the version" item): it cannot be checked, its marker can be hidden, and the next match of the
-// device keeps it hidden while that line still waits; a version on the line ends the wait and the mute with it.
-func TestDeviceCheck_MuteHoldsWhileANoVersionLineWaits(t *testing.T) {
+// unchecked no_version row, not an "add the version" item): the device was checked, since its other software was matched; the line
+// is one item to review on its badge, and there is no "can't check" marker to hide. A version on the line ends the wait.
+func TestDeviceCheck_AReadableDeviceWithAWaitingLineIsChecked(t *testing.T) {
 	e := newEnv(t)
 	now := *e.clock
 	resolver := Vuln{CVE: "CVE-2026-61011", NVDAnswered: true, Origin: RangeNVD, Published: now.AddDate(0, -2, 0),
@@ -577,20 +577,23 @@ func TestDeviceCheck_MuteHoldsWhileANoVersionLineWaits(t *testing.T) {
 		AND json_extract(detail, '$.undecided.reason') = 'no_version'`); n != 1 {
 		t.Fatalf("%d no_version questions on the versionless line, want 1 (no add-the-version item)", n)
 	}
-	if ck := e.checks()["w-4"]; ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
-		t.Fatalf("check %+v: want cannot_check, version_unknown", ck)
+	if ck := e.checks()["w-4"]; ck.State != CheckChecked || ck.Reason != nil {
+		t.Fatalf("check %+v: want checked", ck)
 	}
-	if err := e.svc.MuteCheck(t.Context(), "ana@example.com", "w-4", true); err != nil {
-		t.Fatal(err)
+	badges, _, err := e.svc.DeviceBadges(t.Context(), []string{"w-4"})
+	if err != nil || badges["w-4"].Code != CodePossible || badges["w-4"].Count != 1 {
+		t.Fatalf("badge %+v %v, want possible with the one waiting line", badges["w-4"], err)
 	}
-	match()
-	if ck := e.checks()["w-4"]; !ck.Muted || ck.State != CheckCannotCheck {
-		t.Fatalf("after the next match: %+v, want still hidden", ck)
+	if err := e.svc.MuteCheck(t.Context(), "ana@example.com", "w-4", true); !errors.Is(err, ErrCheckNotMutable) {
+		t.Fatalf("hiding the marker of a checked device: %v, want ErrCheckNotMutable", err)
 	}
 	e.approvedDevice("w-4", desk("1.21"))
 	match()
 	if ck := e.checks()["w-4"]; ck.Muted || ck.State != CheckChecked {
 		t.Fatalf("after a version on the line: %+v, want checked, not muted", ck)
+	}
+	if badges, _, err := e.svc.DeviceBadges(t.Context(), []string{"w-4"}); err != nil || badges["w-4"].Code != "" {
+		t.Fatalf("badge after a version on the line: %+v %v, want none", badges["w-4"], err)
 	}
 }
 

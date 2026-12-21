@@ -68674,7 +68674,7 @@
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
                           },
-                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. Each is one item to review on its device badge (possible); a device nothing else can be matched of cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",
@@ -71788,7 +71788,7 @@
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
                           },
-                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. Each is one item to review on its device badge (possible); a device nothing else can be matched of cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",

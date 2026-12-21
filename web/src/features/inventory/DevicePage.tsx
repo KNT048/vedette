@@ -591,7 +591,7 @@ function Approval({ d }: { d: DeviceDetail }) {
 
 /** The device's findings, first on its page: the same fix rows and CVE rows as Findings › Open by device (a CVE row opens the finding's
  *  drawer here, `?finding=`), then the CVEs Vedette cannot decide for it and the way to what was handled. */
-function FindingsTab({ id, summary, review, onOpen, activeId, check }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; onOpen: (f: string) => void; activeId: string; check: DeviceCheckValue }) {
+function FindingsTab({ id, summary, review, onOpen, activeId, check, card }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; onOpen: (f: string) => void; activeId: string; check: DeviceCheckValue; card: React.ReactNode }) {
   const { t } = useTranslation(['inventory', 'findings'])
   const [params, setParams] = useSearchParams()
   const q = params.get(FINDINGS_Q) ?? ''
@@ -612,6 +612,9 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check }: { id: str
   const reviewLink = <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink>
   return (
     <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
+      {/* where its check stands when that needs a word or a step: nothing of it can be matched yet (with what to do), hidden, late.
+          Here, where its findings would be, never a banner over the whole page */}
+      {card}
       {/* nothing open: a device not checked says where its check stands (with the CVEs to review under it), never "No open findings";
           a checked one gets the full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
       {none && unchecked ? <div className="grid gap-3"><NoFindings check={check} fallback={null} />{review ? <p className="text-sm">{reviewLink}</p> : null}</div>
@@ -736,7 +739,8 @@ function Body() {
   // checks (slot device.panels: Last checks, trap hits).
   const tabs = [
     ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
-      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} check={check} /> }] : []),
+      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} check={check}
+        card={<CheckCard d={d} name={name} waiting={waitingLines} onAdd={(w) => { setAddWith(w); setAdding(true) }} />} /> }] : []),
     ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(review, t('findings:tabs.reviewBadge')),
       panel: <DevicePossible assetId={a.id} /> }] : []),
     { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
@@ -798,8 +802,6 @@ function Body() {
       <PossibleSameNotice me={{ id: a.id, name, approved: a.approved, ignored: a.ignored_at != null }} list={d.possible_same ?? []} onMerged={onMerged} />
       {a.ignored_at ? <IgnoredNotice d={d} /> : !a.approved ? <Approval d={d} /> : null}
       {declaredSoftwareOnly(a) ? <Notice tone="accent" title={t('declared.title')}>{t('declared.body')}</Notice> : null}
-      {/* where its check stands when that needs a word or a step: can't check yet (with what to do), hidden, late */}
-      <CheckCard d={d} name={name} waiting={waitingLines} onAdd={(w) => { setAddWith(w); setAdding(true) }} />
       <DeviceIncidents id={a.id} />
       <div className="grid items-start gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0"><PageTabs label={t('detail.tabs.label')} tabs={tabs} /></div>

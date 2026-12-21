@@ -196,9 +196,6 @@
       "cve-org": "the CVE records",
       "other": "vulnerability data"
     },
-    "noneTitle": "No findings until Vedette knows a version",
-    "noneMatchTitle": "No findings until Vedette knows the product",
-    "noneBody": "The card above says how to give it one.",
     "firstMatch": {
       "waiting": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as.",
       "waitingHeld": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: your AI provider turned away its last background request.",
@@ -250,7 +247,7 @@
     "nothingTitle": "Vedette doesn't know what runs on it",
     "nothingBody": {
       "mobile": "Phones and tablets say little on the network. If you don't manage it, choose Don't ask.",
-      "computer": "The agent lists its software and versions.",
+      "computer": "Tell Vedette what runs on it, or let a scan read it.",
       "gear": "Its firmware version, or SNMP, lets Vedette check it.",
       "gearNoIp": "Its firmware version lets Vedette check it.",
       "other": "Tell Vedette what runs on it, or let a scan read it.",
@@ -279,8 +276,6 @@
       "answers": "SNMP answers, but names no version Vedette can check.",
       "answersLink": "See what it read"
     },
-    "wayAgent": "On a computer or server:",
-    "wayAgentLink": "install the agent",
     "mute": "Don't ask",
     "muteTitle": "Hide this marker and its count on Home. Vedette still checks the device as soon as a version arrives.",
     "mutedDone": "You won't be asked about this device",

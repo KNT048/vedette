@@ -79,35 +79,25 @@ func TestVersionWaiting_OneItemPerLineNeverAPossibleCVE(t *testing.T) {
 	}
 }
 
-// A device with a line waiting for its version is never checked and clean: it cannot be checked (version unknown) on its badge and on
-// Home, even though another line was checked.
+// A device with a line waiting for its version is never clean: its other line was matched, so the device was checked, and the waiting
+// line is one item to review on its badge and on Home, never "cannot check".
 func TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean(t *testing.T) {
 	t.Parallel()
 	h := newHTTPEnv(t)
 	e := h.env
 	waitingNAS(e)
-	ck := e.checks()["a-1"]
-	if ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
-		t.Fatalf("check %+v, want cannot_check, version_unknown", ck)
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked || ck.Reason != nil {
+		t.Fatalf("check %+v, want checked", ck)
 	}
 	badges, _, err := e.svc.DeviceBadges(t.Context(), []string{"a-1"})
-	if err != nil || badges["a-1"].Code != CodeCannotCheck {
-		t.Fatalf("badge %+v %v, want cannot_check", badges["a-1"], err)
+	if err != nil || badges["a-1"].Code != CodePossible || badges["a-1"].Count != 1 {
+		t.Fatalf("badge %+v %v, want possible with the one waiting line", badges["a-1"], err)
 	}
 	o := overviewJSON(t, h).Devices
-	if o.Check.CannotCheck != 1 || o.Check.Checked != 0 || o.ByStatus.CannotCheck != 1 || o.ByStatus.Possible != 0 {
-		t.Fatalf("Home check %+v by status %+v, want the device counted as cannot check", o.Check, o.ByStatus)
+	if o.Check.CannotCheck != 0 || o.Check.Checked != 1 || o.ByStatus.CannotCheck != 0 || o.ByStatus.Possible != 1 {
+		t.Fatalf("Home check %+v by status %+v, want the device checked, with something to review", o.Check, o.ByStatus)
 	}
-	// hidden by a person, the marker stays hidden on the next match; the version added, the device is checked
-	if err := e.svc.MuteCheck(t.Context(), "ana@example.com", "a-1", true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
-		t.Fatal(err)
-	}
-	if ck := e.checks()["a-1"]; !ck.Muted || ck.State != CheckCannotCheck {
-		t.Fatalf("after a match with nothing new: %+v, want still muted", ck)
-	}
+	// the version added: nothing waits for a person
 	e.inv.mu.Lock()
 	a := e.inv.match["a-1"]
 	a.Software[0].Version = "6.2.0"
@@ -118,6 +108,9 @@ func TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean(t *testing.T) {
 	}
 	if ck := e.checks()["a-1"]; ck.State != CheckChecked || ck.Muted {
 		t.Fatalf("after the version was added: %+v, want checked", ck)
+	}
+	if badges, _, err := e.svc.DeviceBadges(t.Context(), []string{"a-1"}); err != nil || badges["a-1"].Code == CodePossible {
+		t.Fatalf("badge after the version was added: %+v %v, want nothing left to review", badges["a-1"], err)
 	}
 }
 

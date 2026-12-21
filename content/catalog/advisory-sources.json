@@ -14,7 +14,11 @@
    "id": "cisa-csaf-ot",
    "vendor": "CISA",
    "format": "csaf",
-   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/"},
+   "fetch": {
+    "directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/",
+    "archive": "https://codeload.github.com/cisagov/CSAF/tar.gz/refs/heads/develop",
+    "archive_base": "https://raw.githubusercontent.com/cisagov/CSAF/develop/"
+   },
    "since": "2019-01-01",
    "terms_url": "https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage",
    "notice": "2026-12-19: CISA's industrial control systems advisories (every maker's), as CSAF in CISA's public GitHub repository; each document is TLP:CLEAR ('Disclosure is not limited': no restriction on sharing) and a work of the US government (public domain). What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
@@ -23,7 +27,11 @@
    "id": "cisa-csaf-it",
    "vendor": "CISA",
    "format": "csaf",
-   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/IT/white/"},
+   "fetch": {
+    "directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/IT/white/",
+    "archive": "https://codeload.github.com/cisagov/CSAF/tar.gz/refs/heads/develop",
+    "archive_base": "https://raw.githubusercontent.com/cisagov/CSAF/develop/"
+   },
    "since": "2019-01-01",
    "terms_url": "https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage",
    "notice": "2026-12-19: CISA's IT advisories as CSAF in CISA's public GitHub repository; TLP:CLEAR, a work of the US government (public domain). What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."

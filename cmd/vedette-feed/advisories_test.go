@@ -746,3 +746,135 @@ func TestRunAdvisories_SameStatementUnderTwoDatesIsOneFact(t *testing.T) {
 		}
 	}
 }
+
+// testArchive is a gzipped tar of a repository whose top folder is "repo-main": each file under it, plus the given extra headers.
+func testArchive(t *testing.T, files map[string]string, extra ...*tar.Header) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if err := tw.WriteHeader(&tar.Header{Name: "repo-main/" + name, Mode: 0o644, Size: int64(len(files[name])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(files[name])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, h := range extra {
+		if err := tw.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestAdvisoriesFetch_TakesDueDocumentsFromTheArchive: with many documents due, one download of the repository archive gives them
+// (no request each); a due document the archive lacks is fetched by itself; the next run, with nothing due, downloads nothing.
+func TestAdvisoriesFetch_TakesDueDocumentsFromTheArchive(t *testing.T) {
+	t.Parallel()
+	var srv *httptest.Server
+	asked := map[string]int{}
+	var csvBody strings.Builder
+	files := map[string]string{}
+	for i := range 25 {
+		name := fmt.Sprintf("2026/icsa-%02d.json", i)
+		fmt.Fprintf(&csvBody, "%q,%q\n", name, "2026-11-11T00:00:00Z")
+		if i != 7 { // the archive is a little behind the list
+			files["csaf/white/"+name] = fmt.Sprintf(`{"n":%d}`, i)
+		}
+	}
+	files["csaf/white/README.md.json.txt"] = "not a document"
+	archive := testArchive(t, files)
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		switch {
+		case r.URL.Path == "/archive.tgz":
+			_, _ = w.Write(archive)
+		case r.URL.Path == "/repo/main/csaf/white/changes.csv":
+			_, _ = w.Write([]byte(csvBody.String()))
+		case strings.HasPrefix(r.URL.Path, "/repo/main/csaf/white/2026/"):
+			_, _ = w.Write([]byte(`{"fetched":true}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}, maxDocs: 10}
+	s := advisorySource{ID: "example-csaf", Vendor: "Example", Format: formatCSAF}
+	s.Fetch.Directory = srv.URL + "/repo/main/csaf/white/"
+	s.Fetch.Archive = srv.URL + "/archive.tgz"
+	s.Fetch.ArchiveBase = srv.URL + "/repo/main/"
+	if err := (advisorySource{ID: "x", Vendor: "X", Format: formatCSAF, Fetch: s.Fetch, TermsURL: "https://x.example/t", Notice: "n"}).check(); err != nil {
+		t.Fatalf("the source does not check: %v", err)
+	}
+	f.source(t.Context(), s)
+	perDoc := 0
+	for p, n := range asked {
+		if strings.HasPrefix(p, "/repo/main/csaf/white/2026/") {
+			perDoc += n
+		}
+	}
+	if asked["/archive.tgz"] != 1 || perDoc != 1 || asked["/repo/main/csaf/white/2026/icsa-07.json"] != 1 {
+		t.Fatalf("asked %v: %s", asked, out.String())
+	}
+	sdir := filepath.Join(dir, "example-csaf")
+	if got := mustRead(t, filepath.Join(sdir, "white_2026_icsa-03.json")); got != `{"n":3}` {
+		t.Errorf("icsa-03 is %q", got)
+	}
+	if got := mustRead(t, filepath.Join(sdir, "white_2026_icsa-07.json")); got != `{"fetched":true}` {
+		t.Errorf("icsa-07 is %q", got)
+	}
+	idx, err := readFetchIndex(sdir)
+	if err != nil || len(idx.Docs) != 25 || !strings.Contains(out.String(), "25 saved, 0 failed") || !strings.Contains(out.String(), "24 of 25 due documents") {
+		t.Fatalf("index %d %v: %s", len(idx.Docs), err, out.String())
+	}
+	f.source(t.Context(), s) // nothing due: no download
+	if asked["/archive.tgz"] != 1 {
+		t.Errorf("the archive was downloaded again: %v", asked)
+	}
+}
+
+// archiveDocs takes regular .json files below the top folder only, never a link, a path that climbs out or one not due, and refuses
+// what is not a gzipped tar.
+func TestArchiveDocs_TakesRegularDueFilesOnly(t *testing.T) {
+	t.Parallel()
+	base := "https://raw.example/repo/main/"
+	data := testArchive(t, map[string]string{"a/x.json": "x", "a/y.json": "y"},
+		&tar.Header{Name: "repo-main/a/link.json", Linkname: "/etc/passwd", Typeflag: tar.TypeSymlink},
+		&tar.Header{Name: "repo-main/../a/up.json", Mode: 0o644, Typeflag: tar.TypeReg})
+	due := map[string]bool{base + "a/x.json": true, base + "a/link.json": true, base + "../a/up.json": true, base + "a/missing.json": true}
+	got, err := archiveDocs(bytes.NewReader(data), base, due)
+	if err != nil || len(got) != 1 || string(got[base+"a/x.json"]) != "x" {
+		t.Errorf("%v %v", got, err)
+	}
+	if _, err := archiveDocs(strings.NewReader("not gzip"), base, due); err == nil {
+		t.Error("a file that is not gzip read")
+	}
+}
+
+// An archive needs a directory below its base, both https.
+func TestAdvisorySource_ArchiveNeedsADirectoryBelowItsBase(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ dir, archive, base string }{
+		{"", "https://codeload.example/r.tgz", "https://raw.example/r/"},
+		{"https://raw.example/r/csaf/", "https://codeload.example/r.tgz", "https://raw.example/other/"},
+		{"https://raw.example/r/csaf/", "http://codeload.example/r.tgz", "https://raw.example/r/"},
+		{"https://raw.example/r/csaf/", "https://codeload.example/r.tgz", ""},
+	} {
+		s := advisorySource{ID: "x", Vendor: "X", Format: formatCSAF, TermsURL: "https://x.example/t", Notice: "n"}
+		s.Fetch.Directory, s.Fetch.Archive, s.Fetch.ArchiveBase = c.dir, c.archive, c.base
+		if s.check() == nil {
+			t.Errorf("%+v checked", c)
+		}
+	}
+}

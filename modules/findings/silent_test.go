@@ -108,7 +108,7 @@ func TestSilent_ARecordOfOtherWindowsReleasesNamesThem(t *testing.T) {
 	vs := []Vuln{v}
 	ParseCPEs(vs)
 	dm := newDevMatch(a, vs, t0)
-	if relatedBy(dm, 0, 0, keyOf(vs[0]), true) != relReader {
+	if relatedBy(dm, 0, 0, keyOf(vs[0]), readersAsked) != relReader {
 		t.Fatal("the record does not reach the release row through the readers")
 	}
 	if got := whySilent(dm, 0, 0); got != SilentOtherRelease {

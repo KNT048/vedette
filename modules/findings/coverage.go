@@ -668,7 +668,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			// every pair the data relates (relatedPair) has a state, whatever the match made of it: the safety net under the outcomes
 			rel := relNone
 			if !reached[i] {
-				rel = relatedBy(dm, i, vi, ek, visited[i])
+				rel = relatedBy(dm, i, vi, ek, readersOf(visited[i]))
 			}
 			if rel == relNone {
 				continue
@@ -823,7 +823,7 @@ func coverDetail(q Question) string {
 // Every such pair, but one an identity rule places on another product (entryRead.apart), ends a match pass with a stored state
 // (pairStates; checked independently by unansweredPairs).
 func relatedPair(dm *devMatch, i, vi int) bool {
-	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi]), true) != relNone
+	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi]), readersAsked) != relNone
 }
 
 // relation is how the data relates a pair (relatedBy).
@@ -835,10 +835,27 @@ const (
 	relReader          // only the matcher's own readers reach it (nvdReaches, schemeDecides): whySilent names its cause
 )
 
-// relatedBy is how relatedPair relates row i to entry vi, with the entry's key read once (keyOf). read false says the entry's reading
-// did not read the row (entryRead.visited: speakRows set it aside), so no reader of the entry reaches it and nvdReaches is not asked:
-// the pass asks it only of the rows its reading read, and unansweredPairs, which asks it of every row, checks that nothing is lost.
-func relatedBy(dm *devMatch, i, vi int, ek entryKey, read bool) relation {
+// readers is how relatedBy asks whether the matcher's readers reach a row (nvdReaches).
+type readers uint8
+
+const (
+	readersNone  readers = iota // the entry's reading did not read the row (speakRows set it aside): no reader of the entry reaches it
+	readersRead                 // it read the row: what its read found (devMatch.reachOf), asked again only where the read did not ask
+	readersAsked                // asked anew, whatever the read did (relatedPair: the count apart from the pass, unansweredPairs)
+)
+
+// readersOf is the readers mode of a row the entry's reading read (entryRead.visited) or not.
+func readersOf(read bool) readers {
+	if read {
+		return readersRead
+	}
+	return readersNone
+}
+
+// relatedBy is how relatedPair relates row i to entry vi, with the entry's key read once (keyOf), asking the readers as r says: the pass
+// asks only of the rows its reading read and takes what that read found, and unansweredPairs, which asks anew of every row, checks
+// that nothing is lost.
+func relatedBy(dm *devMatch, i, vi int, ek entryKey, r readers) relation {
 	s := dm.sws[i]
 	switch {
 	case s.Guess:
@@ -852,7 +869,7 @@ func relatedBy(dm *devMatch, i, vi int, ek entryKey, read bool) relation {
 	switch {
 	case recordNames(s, in, v) || distroSpeaks(in, v):
 		return relNamed
-	case read && nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v):
+	case r == readersRead && dm.reachOf(i, vi) || r == readersAsked && nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v):
 		return relReader
 	}
 	return relNone

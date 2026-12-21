@@ -783,6 +783,9 @@ type Match struct {
 	// gate: on a "not affected" or "ruled out", what the closing gate reads from the step that decided it (gateshadow.go); recorded
 	// beside the outcome, never read to decide it.
 	gate *gateShadow
+	// reach: matchOne's nvdReaches of the pair when it read the row through NVD's list (viaNVD): 0 when it did not ask, 1 + whether it
+	// holds otherwise; kept by devMatch.noteReach so the coverage does not ask again. Never read to decide anything.
+	reach uint8
 	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
 	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
 	silent string
@@ -1061,6 +1064,9 @@ type devMatch struct {
 	reads     []*entryRead  // per entry, its reading of the rows; nil until asked
 	// own is, per row the AI identified (Software.AIProduct), the row read by its own names alone; nil for every other row.
 	own []*ownRow
+	// reach: per (entry, row), nvdReaches as the row's reading asked it (noteReach), for the coverage's relation (reachOf); nil until
+	// the first.
+	reach map[int]bool
 	// relatedRow: per row, it reached a pair the coverage relates (pairStates sets it); nil until counted.
 	relatedRow []bool
 	// speak: the rows by the names speakRows reads, built on first use; speakAt[i] == speakGen marks the rows of the entry being read.
@@ -1282,6 +1288,9 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 	key := r.key
 	info, nm := d.infos[i], d.named[i][vi]
 	m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+	if m.reach != 0 { // read with the row's own reading (dm.infos): what the coverage's relation asks too (relatedBy)
+		d.noteReach(i, vi, m.reach == 2)
+	}
 	if p := s.AIProduct; p != nil && p.Confirmed != nil && out == outMatch { // the finding says what its product rests on
 		m.Evidence.Identity = p.note()
 		m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(p.Basis, 300) +
@@ -1513,6 +1522,22 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 	return m0, out0, false, false
 }
 
+// noteReach keeps nvdReaches of row i and entry vi as the row's reading asked it.
+func (d *devMatch) noteReach(i, vi int, reaches bool) {
+	if d.reach == nil {
+		d.reach = map[int]bool{}
+	}
+	d.reach[vi*len(d.sws)+i] = reaches
+}
+
+// reachOf is nvdReaches of row i and entry vi: what the row's reading found, else asked now.
+func (d *devMatch) reachOf(i, vi int) bool {
+	if r, ok := d.reach[vi*len(d.sws)+i]; ok {
+		return r
+	}
+	return nvdReaches(d.a, d.sws[i], d.infos[i], d.vulns[vi])
+}
+
 // result is the MatchResult of the entries idx of the list (every entry, in list order, when idx is nil) for a device that has a
 // finding of the CVEs in have: MatchAsset of those entries.
 func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
@@ -1728,7 +1753,7 @@ func (d *devMatch) related(idx []int) []string {
 		}
 		e, ek := d.read(vi), keyOf(v)
 		rows = slices.DeleteFunc(rows, func(i int) bool {
-			if slices.Contains(e.apart, i) || relatedBy(d, i, vi, ek, slices.Contains(e.visited, i)) == relNone {
+			if slices.Contains(e.apart, i) || relatedBy(d, i, vi, ek, readersOf(slices.Contains(e.visited, i))) == relNone {
 				return false
 			}
 			if id := d.sws[i].ID; !slices.Contains(out, id) {
@@ -2019,7 +2044,12 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 	case keyed:
 		m, out = judge(a, s, in, v, key, now)
 	case named && (v.listed() || offListReading(s, in, v)):
-		m, out = viaNVD(a, s, in, v, now)
+		reaches := nvdReaches(a, s, in, v)
+		m, out = viaNVDReaching(a, s, in, v, now, reaches)
+		m.reach = 1
+		if reaches {
+			m.reach = 2
+		}
 	case named && !trustedReading(s): // a version read from the network is compared with listed CVEs only
 		return Match{silent: SilentReadingUntrusted}, outNone
 	case named: // a distribution's package its distribution's data has no word on, for a CVE on no list (offListReading)
@@ -2043,7 +2073,11 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 // distribution's own word: NVD's upstream ranges do not see the fixes it backports (an Android entry that also lists
 // linux_kernel on Ubuntu's kernel). An Edge Legacy row is never reached: NVD writes Chromium Edge's ranges under microsoft:edge too.
 func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outcome) {
-	reaches := nvdReaches(a, s, in, v)
+	return viaNVDReaching(a, s, in, v, now, nvdReaches(a, s, in, v))
+}
+
+// viaNVDReaching is viaNVD with nvdReaches of the pair already asked (reaches).
+func viaNVDReaching(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool) (Match, outcome) {
 	if !reaches && (in.given || !schemeDecides(a, s, in, v)) {
 		return Match{}, outNone
 	}

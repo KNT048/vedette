@@ -271,9 +271,10 @@ export function deviceBadge(assetId: string): DeviceStatus {
   if (s && s.code !== 'possible') return s
   const c = deviceCheck(assetsStore.get().find((a) => a.id === assetId))
   if (c && (c.state === 'checking' || c.state === 'waiting_data')) return { code: 'checking', count: 0 }
-  if (s) return s
-  // a line waiting for its version: never checked and clean (the server's deviceChecks)
-  if (c?.state === 'checked' && versionWaiting(assetId).length) return { code: 'cannot_check', count: 0 }
+  // a line waiting for its version is one item to review beside the possible CVEs (the server's DeviceStatusOf); on a device nothing
+  // can be matched of it is the reason of its check state instead
+  const waiting = c?.state === 'cannot_check' ? 0 : versionWaiting(assetId).length
+  if (s || waiting) return { ...(s ?? { code: 'possible' as const }), count: (s?.count ?? 0) + waiting }
   return c?.state === 'cannot_check' && !c.muted ? { code: 'cannot_check', count: 0 } : null
 }
 

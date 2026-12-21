@@ -776,7 +776,7 @@ export const PossibleCounts = z.object({
   older_build: z.number().int().min(0).describe('Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from possible'),
   distro_pending: z.number().int().min(0).describe('Possible CVEs waiting for the distribution\'s word on its own package (PossibleRow.cause distro_silent), counted apart from possible and its causes and left out of the device badge'),
   distro_pending_exploited: z.number().int().min(0).describe('How many of distro_pending are on an exploited list'),
-  version_waiting: z.array(VersionWaiting).describe('The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)'),
+  version_waiting: z.array(VersionWaiting).describe('The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. Each is one item to review on its device badge (possible); a device nothing else can be matched of cannot be checked (DeviceCheck reason version_unknown)'),
   distro_waiting: z.array(DistroWaiting).describe('Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here'),
   deferred: z.number().int().min(0).describe('Possible CVEs an update their line already needs covers (PossibleRow.deferred), counted apart from possible and its causes: Home\'s "still unknown" leaves them out. Never exploited'),
   proposals: z.number().int().min(0).describe('AI proposals waiting for a person'),

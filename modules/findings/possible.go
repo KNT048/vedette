@@ -500,7 +500,7 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 // possibleByDevice is how many possible CVEs (not settled) each device has, those reported only for an older build apart: the device
 // badge's counts when nothing open is more urgent. Those waiting for the distribution are not counted (the badge leaves them out), nor
 // those an update their line needs covers (the device has that open finding, which the badge shows), nor those waiting for their line's
-// version: waiting counts those lines instead (the device cannot be checked while one waits).
+// version: waiting counts those lines instead (one item to review each on the badge, DeviceStatusOf).
 func possibleByDevice(items []PossibleItem) (main, older, waiting map[string]int) {
 	main, older, waiting = map[string]int{}, map[string]int{}, map[string]int{}
 	lines := map[[2]string]bool{}

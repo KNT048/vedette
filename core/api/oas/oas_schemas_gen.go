@@ -133784,7 +133784,8 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
 	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
-	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	// counts here. Each is one item to review on its device badge (possible); a device nothing else can be
+	// matched of cannot be checked (DeviceCheck reason version_unknown).
 	VersionWaiting []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem `json:"version_waiting"`
 }
 
@@ -135894,7 +135895,8 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
 	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
-	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	// counts here. Each is one item to review on its device badge (possible); a device nothing else can be
+	// matched of cannot be checked (DeviceCheck reason version_unknown).
 	VersionWaiting []FindingsGetFindingsPossibleOKCountsVersionWaitingItem `json:"version_waiting"`
 }
 

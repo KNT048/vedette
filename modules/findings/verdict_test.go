@@ -11,9 +11,9 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 )
 
-// checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, the sums over
-// its stored rows are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not
-// count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
+// checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, every pair the
+// data relates has a state (unansweredPairs, counted apart from the way the pass builds the states), and the sums over its stored rows
+// are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
 // and its check row go at once, its counts at the next pass) is left out: a counted device with neither rows nor a check row.
 func checkVerdicts(t testing.TB, svc *Service) {
 	t.Helper()
@@ -43,6 +43,9 @@ func checkVerdicts(t testing.TB, svc *Service) {
 	}
 	for _, id := range slices.Sorted(maps.Keys(counts)) {
 		want := counts[id]
+		if len(want.unanswered) > 0 {
+			t.Errorf("device %s: %d related pairs have no state after the pass: %v", id, len(want.unanswered), want.unanswered)
+		}
 		have, err := storedVerdicts(ctx, svc.cfg.DB.Reader(), id)
 		if err != nil {
 			t.Fatal(err)

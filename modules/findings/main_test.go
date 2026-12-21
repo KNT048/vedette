@@ -8,8 +8,10 @@ import (
 )
 
 // TestMain reads, in every test of the package, each (entry, row) pair the match skips (devMatch.read, speakRows) the full way as well,
-// and fails the run when one would have said anything: a finding, a proof, a question, an item, a mark on the entry's reading.
+// and fails the run when one would have said anything: a finding, a proof, a question, an item, a mark on the entry's reading. Every
+// pass also checks each device it counts for related pairs without a state (auditAllPairs, read by checkVerdicts).
 func TestMain(m *testing.M) {
+	auditAllPairs = true // every pass of every test checks that each related pair has a state (checkVerdicts)
 	var mu sync.Mutex
 	var skipped, loud int
 	var first []string

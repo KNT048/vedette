@@ -70,6 +70,11 @@ const (
 	CoverageOtherDropped = "other_dropped"
 )
 
+// CoverageOutsideWindow is the cause of a related pair whose CVE is outside the reporting window on a line that holds no finding of it
+// (M-15): read for a sure finding only, so it raises no question and no finding, and its pair is stored with this cause and counted
+// apart (deviceCover.outside), neither decided nor undecided.
+const CoverageOutsideWindow = "outside_window"
+
 // Coverage is the decision coverage of the last match pass.
 type Coverage struct {
 	At      time.Time `json:"at"`
@@ -192,6 +197,9 @@ type deviceCover struct {
 	named           map[namedHint]int
 	missed          map[missedPackage]int
 	missedExploited int
+	// unanswered: the related pairs the pass left without a state (unansweredPairs), read only when the service checks them
+	// (Service.auditPairs: the package's tests and the measurement on copies of real databases); nil otherwise
+	unanswered []string
 }
 
 // covers is the counts of each device the pass matched, by device id, and the sum of the last pass.
@@ -644,14 +652,19 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		}
 		for _, i := range cand {
 			s := dm.sws[i]
-			// a row the record names, or one its distribution's data speaks for (a CVE only the distribution lists for its package)
-			if reached[i] || s.Guess || !keyedBy(dm.keys[i], ek) && (!dm.named[i][vi] || !recordNames(s, dm.infos[i], v) && !distroSpeaks(dm.infos[i], v)) {
-				continue
-			}
-			if dm.a.windowMode(v, storedLine(s.ID)) == readSure { // an old CVE on a line that holds no finding of it: no pair (M-15)
+			// every pair the data relates (relatedPair) has a state, whatever the match made of it: the safety net under the outcomes
+			if reached[i] || !relatedBy(dm, i, vi, ek) {
 				continue
 			}
 			line, class := storedLine(s.ID), CoverageOtherRecordUnread
+			if dm.a.windowMode(v, line) == readSure {
+				// an old CVE on a line that holds no finding of it: stored, counted apart (M-15). It ties no line to a product, so the
+				// identity and the installations nothing can judge read as they do for the CVEs inside the window.
+				if key := lineKey(v.CVE, line); related[key] == "" {
+					related[key] = CoverageOutsideWindow
+				}
+				continue
+			}
 			if in := dm.infos[i]; in.pkgBuilt() && !upstreamJudges(in, v) {
 				// only its distribution's word may decide it: decided "affected, no fix yet" (DistroNoFixYet), or why it has no word
 				if c := distroSilence(in, v); c != "" {
@@ -768,6 +781,59 @@ func coverDetail(q Question) string {
 		return u.Reason
 	}
 	return string(q.Kind)
+}
+
+// relatedPair says the vulnerability data relates row i of device dm to entry vi, whatever the match made of the pair: the row is no
+// guess (observe.Software.Guess), and the entry's exploited-list key reaches it (keyedBy), or NVD's list may name it (devMatch.named)
+// and one of the ways the matcher takes such an entry to a row says so: its record's rows name the product (recordNames), the
+// distribution's data speaks for the package (distroSpeaks), viaNVD reads it (nvdReaches), or the vendor's rows read in the product's
+// version scheme speak for the line (schemeDecides). No other way: the relation is never wider than what the matcher itself reads.
+// Every such pair, but one an identity rule places on another product (entryRead.apart), ends a match pass with a stored state
+// (pairStates; checked independently by unansweredPairs).
+func relatedPair(dm *devMatch, i, vi int) bool {
+	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi]))
+}
+
+// relatedBy is relatedPair with the entry's key read once (keyOf).
+func relatedBy(dm *devMatch, i, vi int, ek entryKey) bool {
+	s := dm.sws[i]
+	if s.Guess {
+		return false
+	}
+	if keyedBy(dm.keys[i], ek) {
+		return true
+	}
+	if !dm.named[i][vi] {
+		return false
+	}
+	v, in := dm.vulns[vi], dm.infos[i]
+	return recordNames(s, in, v) || distroSpeaks(in, v) || nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v)
+}
+
+// auditAllPairs, set by the package's tests, checks every service's counted devices as Service.auditPairs does.
+var auditAllPairs bool
+
+// unansweredPairs is every pair of device dm the data relates (relatedPair, every row by every entry of the match set with a valid
+// CVE id) that is not placed on another product (entryRead.apart) and has no state in state, as "CVE on line" texts, sorted. It is the
+// count the stored pair states are checked by, read apart from the way pairStates builds them: empty after every pass.
+func unansweredPairs(dm *devMatch, state map[string]pairState) []string {
+	var out []string
+	for vi, v := range dm.vulns {
+		if !ValidCVE(v.CVE) {
+			continue
+		}
+		e := dm.read(vi)
+		for i, s := range dm.sws {
+			if slices.Contains(e.apart, i) || !relatedPair(dm, i, vi) {
+				continue
+			}
+			if _, ok := state[lineKey(v.CVE, storedLine(s.ID))]; !ok {
+				out = append(out, v.CVE+" on "+cmp.Or(s.ID, "the stated OS"))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // recordNames says a row of v names the product of the line read as in (its CPE, its name or an alias), whatever versions it gives,

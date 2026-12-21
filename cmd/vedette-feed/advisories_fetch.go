@@ -43,10 +43,12 @@ const (
 	afMaxEntries       = 200_000
 	// afArchiveFrom is how many due documents make a source with an archive take them from it: fewer are fetched one by one.
 	afArchiveFrom = 20
-	// afMaxArchiveBytes bounds a repository archive as downloaded (CISA's CSAF repository is about 12 MB), afMaxArchiveUnpacked
-	// what it may unpack to, afMaxArchiveMembers its entries.
+	// afMaxArchiveBytes bounds a repository archive as downloaded (CISA's CSAF repository is about 12 MB, 123 MB unpacked),
+	// afMaxArchiveUnpacked what it may unpack to, afMaxArchiveHeld the documents taken from it (kept in memory until saved),
+	// afMaxArchiveMembers its entries.
 	afMaxArchiveBytes    = 256 << 20
-	afMaxArchiveUnpacked = 4 << 30
+	afMaxArchiveUnpacked = 1 << 30
+	afMaxArchiveHeld     = 512 << 20
 	afMaxArchiveMembers  = 500_000
 )
 
@@ -199,7 +201,8 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 		notes = append(notes, note)
 	}
 	saved, failed, requests, capped := 0, 0, 0, false
-	for i, e := range want {
+	stopped := "" // the site asked to slow down or refused: no further request this run, the archive's documents are still saved
+	for _, e := range want {
 		if body, ok := packed[e.url]; ok { // no request: the archive held it
 			if err := writeFile(filepath.Join(sdir, e.file()), body); err != nil {
 				failed++
@@ -209,6 +212,9 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			if saved++; saved%50 == 0 {
 				_ = writeIndex(sdir, idx)
 			}
+			continue
+		}
+		if stopped != "" {
 			continue
 		}
 		if requests == f.maxDocs {
@@ -224,10 +230,10 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			continue
 		}
 		body, _, status, err := f.get(ctx, e.url, asMaxDocBytes)
-		if status == 429 || status == 403 { // the site asks to slow down or refuses: stop, the rest waits for the next run
+		if status == 429 || status == 403 { // the site asks to slow down or refuses: no more requests, the rest waits for the next run
 			failed++
-			notes = append(notes, fmt.Sprintf("%s: %d: stopped this run, %d documents wait for the next", e.url, status, len(want)-i))
-			break
+			stopped = fmt.Sprintf("%s: %d", e.url, status)
+			continue
 		}
 		if err != nil || status != 200 {
 			failed++
@@ -249,6 +255,9 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 		if saved%50 == 0 { // keep what was saved if the run is cut
 			_ = writeIndex(sdir, idx)
 		}
+	}
+	if stopped != "" {
+		notes = append(notes, fmt.Sprintf("%s: stopped this run, %d documents wait for the next", stopped, len(want)-saved-failed+1))
 	}
 	if err := writeIndex(sdir, idx); err != nil {
 		notes = append(notes, err.Error())
@@ -524,7 +533,8 @@ func (f *advFetch) fromArchive(ctx context.Context, s advisorySource, want []lis
 
 // archiveDocs reads a gzipped tar whose members sit below one top folder and returns, for each regular .json member whose address
 // (base + its path below the top folder) is due, its bytes. A member larger than asMaxDocBytes is left out; more than
-// afMaxArchiveMembers members, more than afMaxArchiveUnpacked bytes unpacked, or an archive that does not read is an error.
+// afMaxArchiveMembers members, more than afMaxArchiveUnpacked bytes unpacked, more than afMaxArchiveHeld bytes of due documents, or
+// an archive that does not read is an error.
 func archiveDocs(r io.Reader, base string, due map[string]bool) (map[string][]byte, error) {
 	zr, err := gzip.NewReader(r)
 	if err != nil {
@@ -534,6 +544,7 @@ func archiveDocs(r io.Reader, base string, due map[string]bool) (map[string][]by
 	unpacked := &limitedReader{r: zr, left: afMaxArchiveUnpacked}
 	tr := tar.NewReader(unpacked)
 	got := map[string][]byte{}
+	held := 0
 	for n := 0; ; n++ {
 		if n == afMaxArchiveMembers {
 			return nil, fmt.Errorf("more than %d members", afMaxArchiveMembers)
@@ -562,6 +573,9 @@ func archiveDocs(r io.Reader, base string, due map[string]bool) (map[string][]by
 		data, err := io.ReadAll(io.LimitReader(tr, asMaxDocBytes+1))
 		if err != nil || int64(len(data)) != h.Size {
 			return nil, errors.New("the archive does not read")
+		}
+		if held += len(data); held > afMaxArchiveHeld {
+			return nil, fmt.Errorf("more than %d bytes of documents", afMaxArchiveHeld)
 		}
 		got[u] = data
 		if len(got) == len(due) {

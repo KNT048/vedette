@@ -878,3 +878,50 @@ func TestAdvisorySource_ArchiveNeedsADirectoryBelowItsBase(t *testing.T) {
 		}
 	}
 }
+
+// A 429 on a document the archive lacks ends the requests, not the run: the archive's documents after it are still saved, and the
+// other document the archive lacks is not asked.
+func TestAdvisoriesFetch_ArchiveDocumentsSavedAfterA429(t *testing.T) {
+	t.Parallel()
+	var srv *httptest.Server
+	asked := map[string]int{}
+	var csvBody strings.Builder
+	files := map[string]string{}
+	for i := range 22 {
+		name := fmt.Sprintf("2026/icsa-%02d.json", i)
+		fmt.Fprintf(&csvBody, "%q,%q\n", name, "2026-11-11T00:00:00Z")
+		if i != 0 && i != 5 {
+			files["csaf/"+name] = fmt.Sprintf(`{"n":%d}`, i)
+		}
+	}
+	archive := testArchive(t, files)
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		switch {
+		case r.URL.Path == "/archive.tgz":
+			_, _ = w.Write(archive)
+		case r.URL.Path == "/repo/main/csaf/changes.csv":
+			_, _ = w.Write([]byte(csvBody.String()))
+		case strings.HasPrefix(r.URL.Path, "/repo/main/csaf/2026/"):
+			w.WriteHeader(http.StatusTooManyRequests)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}, maxDocs: 10}
+	s := advisorySource{ID: "example-csaf", Vendor: "Example", Format: formatCSAF}
+	s.Fetch.Directory = srv.URL + "/repo/main/csaf/"
+	s.Fetch.Archive = srv.URL + "/archive.tgz"
+	s.Fetch.ArchiveBase = srv.URL + "/repo/main/"
+	f.source(t.Context(), s)
+	if asked["/repo/main/csaf/2026/icsa-00.json"] != 1 || asked["/repo/main/csaf/2026/icsa-05.json"] != 0 {
+		t.Errorf("asked %v", asked)
+	}
+	if !strings.Contains(out.String(), "20 saved, 1 failed") || !strings.Contains(out.String(), "stopped this run, 2 documents wait") {
+		t.Errorf("%s", out.String())
+	}
+}

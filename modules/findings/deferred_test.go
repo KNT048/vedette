@@ -2,6 +2,7 @@ package findings
 
 import (
 	"database/sql"
+	"fmt"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -372,5 +373,49 @@ func TestDeferred_ACVETheTargetDoesNotLeaveIsNotGrouped(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{cveThroughTarget, cveNoEnd, cveListedAbove, cveEveryVersion}; !slices.Equal(got, want) {
 		t.Errorf("researched %v, want %v", got, want)
+	}
+}
+
+// A device with many lines that each need an update reads its rows as the matcher does once per read of its possible CVEs, never once
+// per line: deriving them reads every row, so a computer with hundreds of programs made the lists slow (the Devices list, a device's
+// page and Findings read these on every load).
+func TestMarkDeferred_ReadsADevicesRowsOnce(t *testing.T) {
+	e := newEnv(t)
+	const lines = 6
+	e.inv.assets, e.inv.match = map[string]AssetView{}, map[string]Asset{}
+	e.feeds.vulns, e.feeds.unlisted, e.feeds.signalled, e.feeds.unsupported = nil, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	pc := Asset{ID: "pc-01", Name: "pc-01", OS: "Microsoft Windows 11 Pro"}
+	for i := range lines {
+		product := fmt.Sprintf("mail%d", i)
+		pc.Software = append(pc.Software, Software{ID: fmt.Sprintf("s-%d", i), Display: "Quillfeather " + product, Vendor: "Quillfeather", Product: product,
+			Version: "115.9.0", Source: "agent"})
+		cpe := "cpe:2.3:a:quillfeather:" + product + ":*:*:*:*:*:*:*:*"
+		anchor, covered := fmt.Sprintf("CVE-2026-99410%d", i), fmt.Sprintf("CVE-2026-99420%d", i)
+		e.feeds.vulns = append(e.feeds.vulns,
+			Vuln{CVE: anchor, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "115.12.0"}}}},
+			Vuln{CVE: covered, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: "cpe:2.3:a:quillfeather:" + product + ":-:*:*:*:*:*:*:*"}}})
+		e.feeds.unlisted[anchor], e.feeds.unlisted[covered] = true, true
+	}
+	e.inv.assets["pc-01"] = AssetView{ID: "pc-01", Hostname: ptr("pc-01"), IP: "192.0.2.10", Kind: "workstation", Approved: true}
+	e.inv.match["pc-01"] = pc
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	before := lineRowsDerived.Load()
+	items, err := e.svc.possibleItems(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deferred := 0
+	for _, it := range items {
+		if it.Deferred != nil {
+			deferred++
+		}
+	}
+	if deferred != lines {
+		t.Fatalf("%d deferred items, want one per line (%d): the lines must each be read for their update", deferred, lines)
+	}
+	if d := lineRowsDerived.Load() - before; d != 1 {
+		t.Fatalf("the device's rows were derived %d times for %d lines, want once", d, lines)
 	}
 }

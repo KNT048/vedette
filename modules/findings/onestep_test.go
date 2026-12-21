@@ -63,7 +63,7 @@ func coversAll(e *env, a Asset, sw Software, fs []Finding, x string) bool {
 		if f.Fix.Version == x {
 			continue
 		}
-		p := rangeParts(a, sw, byCVE[f.CVE])
+		p := rangeParts(a, sw, swInfoOn(sw, a), byCVE[f.CVE])
 		if p == nil {
 			if c, ok := compareFix(f.Fix.Kind, productPart(f), x, f.Fix.Version); !ok || c < 0 {
 				return false

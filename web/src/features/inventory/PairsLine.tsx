@@ -30,9 +30,12 @@ export function PairsLine({ pairs }: { pairs: DevicePairsValue | undefined }) {
       <span title={fmtDateTime(pairs.as_of)}>{t('pairs.asOf', { when: fmtRelative(pairs.as_of) })}</span>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={t('pairs.causesTitle')} description={t('pairs.causesBody')}>
-          <ul className="grid gap-1 text-sm" data-testid="pairs-causes">
-            {pairs.causes.map((c) => <li key={c.cause} className="flex justify-between gap-4"><span>{tf(`coverage.cause.${c.cause}`, { defaultValue: c.cause })}</span><span className="tabular-nums">{c.count}</span></li>)}
-          </ul>
+          <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 text-sm" data-testid="pairs-causes">
+            {pairs.causes.map((c) => [
+              <dt key={`${c.cause}-k`}>{tf(`coverage.cause.${c.cause}`, { defaultValue: c.cause })}</dt>,
+              <dd key={`${c.cause}-v`} className="text-right tabular-nums">{c.count}</dd>,
+            ])}
+          </dl>
         </DialogContent>
       </Dialog>
     </div>

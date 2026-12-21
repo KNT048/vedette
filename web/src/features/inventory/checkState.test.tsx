@@ -101,7 +101,7 @@ describe('what to do, by what the device is', () => {
   })
   it('of many lines with no version, Type the version opens the one the box says waits for its version, never the first one a CVE does not need', () => {
     const d = (asset: Partial<DeviceDetail['asset']>) => ({ asset: a(asset) }) as unknown as DeviceDetail
-    const pc = d({ kind: 'laptop', software: [line('s-dec', 'Bandicam MPEG-1 Decoder', null), line('s-bat', 'BatteryBar', null), line('s-sync', 'Syncthing', null), line('s-chr', 'Chrome', '159.0')] })
+    const pc = d({ kind: 'laptop', software: [line('s-dec', 'Bandicam MPEG-1 Decoder', null), line('s-bat', 'BatteryBar', null), line('s-sync', 'Syncthing', null), line('s-chr', 'Chrome', '159.0')] } as unknown as Partial<DeviceDetail['asset']>)
     expect(versionTarget(pc, ['s-sync'])).toMatchObject({ kind: 'line', sw: { id: 's-sync' } })
     // a waiting line a person cannot correct, or one gone from the page, falls back to the next one the box names, then to the first line
     expect(versionTarget(pc, ['s-gone', 's-bat'])).toMatchObject({ kind: 'line', sw: { id: 's-bat' } })

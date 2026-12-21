@@ -713,6 +713,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set
   outside the reporting window that no finding holds, read for a sure finding only (M-15), are counted apart (`Coverage.outside_window`),
   never as pairs or as undecided; a line that reads one for a sure finding only is no pair of it and no distribution's miss.
+- **M-14s Stored pair states.** `fnd_verdict` holds, for every device the match pass counted, one row per pair it counted (device,
+  stored software line, '' for the network OS a device states without one, CVE), with the pass's state of the pair as it is
+  (`pairState`: the deciding source and affected, or the undecided cause and detail; the closing gate's answer, cause and producer;
+  exploited; the distribution's no-fix reason and running kernel), never anything read from it (`unproved`, the lists). Only the pass
+  writes it, right after it counts a device (`upsertSplit`, `storeVerdicts`), under the device's match lock: the rows become the
+  pairs it counted, written as a difference (no write when nothing changed; `updated_at` is when a row last changed). A device the
+  pass did not count keeps its rows, as it keeps its counts; a device the pass no longer covers (deleted, ignored, merged away) loses
+  them at the end of the pass (`pruneVerdicts`). A line the device no longer has loses its rows at its next match. After every pass,
+  the rows of each device the pass counted are the pairs of its last counted match and sum to its counts (decided by source, possible
+  by cause and detail, no fix, the gate's answers). Between passes they can differ in two cases: a merge or a delete removes the
+  device's rows at once (`deleteAssetTx`, `DeviceMerged`, the foreign key to `inv_asset`) while its counts, kept in memory, go at the
+  next pass; and a device whose rows could not be written keeps its old rows (none on its first pass) beside its new counts, is not
+  stamped, and the next pass matches it in full and writes them. Every test on the module's test environment checks the sums at its
+  end, leaving out a device a merge or a delete removed (`checkVerdicts`; `TestVerdict_AFailedWriteLeavesTheDeviceToTheNextPass`). An event's match of one device (`OnMatchChanged`) counts nothing and writes no row; the stamps
+  live in memory, so the first pass after a start (an upgrade too) matches and writes every device. Nothing reads the table yet; it is
+  derived and left out of the data export. `TestVerdict_TheRowsAreThePairStatesOfThePass`.
 - **M-15 The reporting window.** Feeds marks a catalogue CVE of the match set that is outside its reporting window (feeds INV-34:
   published before the last 12 months, no exploited-list entry, no exploited signal, no public exploit dated in the last 12 months, no
   intrusion alert of this network naming it in the last 12 months, and
@@ -2454,7 +2470,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   finding's history is read for that finding. The only whole-table readers are named in `TestWholeTableReadsAreNamed`.
 
 ## Tables owned (`fnd_`)
-`fnd_coverage_run`, `fnd_device_check`, `fnd_finding`, `fnd_finding_event`, `fnd_first_check`, `fnd_identity`, `fnd_identity_confirmed`, `fnd_line_research`, `fnd_line_statement`, `fnd_overview_kept`, `fnd_possible_check`, `fnd_question`, `fnd_reach_run`, `fnd_reads_kept` (main database; migrations in `modules/findings/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are a few queries of `fnd_finding` and `fnd_finding_event` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`, `cmd/vedette/risestold.go`). Everything else goes through the `findings` service.
+`fnd_coverage_run`, `fnd_device_check`, `fnd_finding`, `fnd_finding_event`, `fnd_first_check`, `fnd_identity`, `fnd_identity_confirmed`, `fnd_line_research`, `fnd_line_statement`, `fnd_overview_kept`, `fnd_possible_check`, `fnd_question`, `fnd_reach_run`, `fnd_reads_kept`, `fnd_verdict` (main database; migrations in `modules/findings/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are a few queries of `fnd_finding` and `fnd_finding_event` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`, `cmd/vedette/risestold.go`). Everything else goes through the `findings` service.
 
 ## Events
 

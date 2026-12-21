@@ -1662,6 +1662,24 @@ CREATE TABLE fnd_first_check (
   PRIMARY KEY (product, line)
 ) WITHOUT ROWID;
 
+CREATE TABLE fnd_verdict (
+  asset_id    TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+  software_id TEXT NOT NULL CHECK (length(software_id) <= 200),
+  cve         TEXT NOT NULL CHECK (length(cve) BETWEEN 9 AND 30),
+  decided_by  TEXT NOT NULL DEFAULT '' CHECK (length(decided_by) <= 200),
+  affected    INTEGER NOT NULL DEFAULT 0 CHECK (affected IN (0, 1)),
+  cause       TEXT NOT NULL DEFAULT '' CHECK (length(cause) <= 200),
+  detail      TEXT NOT NULL DEFAULT '' CHECK (length(detail) <= 200),
+  gate        TEXT NOT NULL DEFAULT '' CHECK (length(gate) <= 200),
+  gate_cause  TEXT NOT NULL DEFAULT '' CHECK (length(gate_cause) <= 200),
+  gate_by     TEXT NOT NULL DEFAULT '' CHECK (length(gate_by) <= 200),
+  exploited   INTEGER NOT NULL DEFAULT 0 CHECK (exploited IN (0, 1)),
+  no_fix      TEXT NOT NULL DEFAULT '' CHECK (length(no_fix) <= 200),
+  kernel      INTEGER NOT NULL DEFAULT 0 CHECK (kernel IN (0, 1)),
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (asset_id, software_id, cve)
+) WITHOUT ROWID;
+
 -- module mitigation
 
 CREATE TABLE mit_applied (

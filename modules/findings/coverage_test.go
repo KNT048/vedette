@@ -164,9 +164,10 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		Unjudged: &CoverageUnjudged{Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}}, DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}})
 }
 
-// checkCoverage compares the last pass's coverage with want, its time aside.
+// checkCoverage compares the last pass's coverage with want, its time aside, and the stored pair states with the pass's counts.
 func checkCoverage(t *testing.T, svc *Service, want Coverage) {
 	t.Helper()
+	checkVerdicts(t, svc)
 	got, ok, err := svc.Coverage(t.Context())
 	if err != nil || !ok {
 		t.Fatalf("no coverage after a pass: %v", err)

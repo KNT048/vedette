@@ -182,6 +182,31 @@ fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_key, fix_channel, if
 ifnull(resolved_by, ''), ifnull(from_version, ''), ifnull(to_version, ''), urgency FROM fnd_finding ORDER BY asset_id, cve, ifnull(software_id, '')`)
 	dumpRows(t, db, w, "question", `SELECT asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail, '') FROM fnd_question
 ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail, '')`)
+	// the pair states the match pass stores (the matches above do not count the coverage): one pass after the rows above are dumped,
+	// as the box's first pass after a start, which matches every device in full
+	t0, passStart := time.Now(), clock().UTC().Truncate(time.Millisecond)
+	if _, err := svc.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cov, complete, err := svc.Coverage(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows, devices int
+	if err := db.Reader().QueryRowContext(ctx, `SELECT count(*), count(DISTINCT asset_id) FROM fnd_verdict`).Scan(&rows, &devices); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("match pass: %v; coverage of %d devices, %d pairs (complete %v); stored pair states: %d rows on %d devices",
+		time.Since(t0).Round(time.Millisecond), cov.Devices, cov.Pairs, complete, rows, devices)
+	// compared only with the coverage of this pass: one that missed a device records none, and the copy's own last pass is served
+	switch {
+	case !complete || cov.At.Before(passStart):
+		t.Logf("the match pass did not count every device: its stored pair states are not compared with a coverage")
+	case rows != cov.Pairs:
+		t.Errorf("%d stored pair states, the pass counted %d pairs", rows, cov.Pairs)
+	}
+	dumpRows(t, db, w, "verdict", `SELECT asset_id, software_id, cve, decided_by, affected, cause, detail, gate, gate_cause, gate_by, exploited, no_fix, kernel
+FROM fnd_verdict ORDER BY asset_id, software_id, cve`)
 	if err := w.Flush(); err != nil {
 		t.Fatal(err)
 	}

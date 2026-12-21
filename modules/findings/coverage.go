@@ -469,38 +469,13 @@ type pairState struct {
 
 // coverOf counts device dm.a's pairs and lines from the readings of its match (dm, every entry read) and its findings and questions as
 // the pass's write left them (rows), with what the possible CVEs of those questions are read from (in: the same as the lists) and what
-// the installations nothing can judge and the distribution's missed pairs are read from (in.judge).
-func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
+// the installations nothing can judge and the distribution's missed pairs are read from (in.judge). It returns the pair states it
+// counted too, by lineKey (stored as the device's verdict rows, verdict.go).
+func coverOf(dm *devMatch, rows deviceRows, in causeInputs) (deviceCover, map[string]pairState) {
 	state, linked := pairStates(dm, rows, in)
 	d := deviceCover{decided: map[string][2]int{}, possible: map[causeDetail]int{}, identity: map[string]int{}}
 	for _, st := range state {
-		why := ""
-		if st.by != "" && !st.affected {
-			why = unproved(st)
-		}
-		switch {
-		case why != "": // the matcher's "not affected" that the closing gate does not prove: undecided
-			d.possible[causeDetail{CoverageUnproved, why}]++
-		case st.by != "" && st.affected:
-			n := d.decided[st.by]
-			d.decided[st.by] = [2]int{n[0] + 1, n[1]}
-			if st.noFix != "" {
-				if d.noFix == nil {
-					d.noFix = map[string][2]int{}
-				}
-				k := d.noFix[st.noFix]
-				k[0]++
-				if st.kernel {
-					k[1]++
-				}
-				d.noFix[st.noFix] = k
-			}
-		case st.by != "":
-			n := d.decided[st.by]
-			d.decided[st.by] = [2]int{n[0], n[1] + 1}
-		default:
-			d.possible[causeDetail{st.cause, st.detail}]++
-		}
+		d.countPair(st)
 	}
 	d.installs, d.unjudged, d.named = unjudgedOf(dm, in.judge)
 	d.missed, d.missedExploited = distroMissedOf(dm, state, in.judge)
@@ -530,7 +505,38 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 	}
 	d.gate = gateCounts(state)
 	d.firsts = silentLines(dm, rows)
-	return d
+	return d, state
+}
+
+// countPair counts pair state st in d's decided, possible and no-fix counts.
+func (d *deviceCover) countPair(st pairState) {
+	why := ""
+	if st.by != "" && !st.affected {
+		why = unproved(st)
+	}
+	switch {
+	case why != "": // the matcher's "not affected" that the closing gate does not prove: undecided
+		d.possible[causeDetail{CoverageUnproved, why}]++
+	case st.by != "" && st.affected:
+		n := d.decided[st.by]
+		d.decided[st.by] = [2]int{n[0] + 1, n[1]}
+		if st.noFix != "" {
+			if d.noFix == nil {
+				d.noFix = map[string][2]int{}
+			}
+			k := d.noFix[st.noFix]
+			k[0]++
+			if st.kernel {
+				k[1]++
+			}
+			d.noFix[st.noFix] = k
+		}
+	case st.by != "":
+		n := d.decided[st.by]
+		d.decided[st.by] = [2]int{n[0], n[1] + 1}
+	default:
+		d.possible[causeDetail{st.cause, st.detail}]++
+	}
 }
 
 // unproved is why the closing gate does not prove pair st "not affected" as the matcher decided it: the gate's cause, or what the gate

@@ -707,3 +707,42 @@ func TestAdvisoriesFetch_SavesTheExploitIndex(t *testing.T) {
 		t.Errorf("a failed download replaced the copy: %s", out.String())
 	}
 }
+
+// TestRunAdvisories_SameStatementUnderTwoDatesIsOneFact: an advisory saved twice (an old copy and its revision, two file names)
+// states the same facts under two dates; the file lists each once, with the newest date, and reads back.
+func TestRunAdvisories_SameStatementUnderTwoDatesIsOneFact(t *testing.T) {
+	t.Parallel()
+	dir, outDir := t.TempDir(), t.TempDir()
+	srcPath := filepath.Join(outDir, "sources.json")
+	srcs := `{"sources":[{"id":"example-csaf","vendor":"Example Electric","format":"csaf","fetch":{"directory":"https://cert.example.com/csaf/"},"terms_url":"https://x.example/t","notice":"n"}]}`
+	older := strings.Replace(csafDoc, "2026-11-10T00:00:00Z", "2026-10-20T00:00:00Z", 1)
+	if older == csafDoc {
+		t.Fatal("the fixture's date changed")
+	}
+	for p, body := range map[string]string{
+		srcPath: srcs,
+		filepath.Join(dir, "example-csaf", "2026_ssa-000001.json"):     csafDoc,
+		filepath.Join(dir, "example-csaf", "2026_ssa-000001-old.json"): older,
+	} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t)}
+	var stdout, stderr bytes.Buffer
+	if err := runAdvisories(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err != nil {
+		t.Fatalf("%v %s", err, stderr.String())
+	}
+	f := readAdvisories(t, run.out) // Parse refuses a file with two facts the order cannot tell apart
+	if len(f.Facts) != 5 {
+		t.Fatalf("%d facts: %v", len(f.Facts), factsSet(f.Facts))
+	}
+	for _, x := range f.Facts {
+		if x.Date != "2026-11-10" {
+			t.Errorf("%s has date %s, want the newest", x.CVE, x.Date)
+		}
+	}
+}

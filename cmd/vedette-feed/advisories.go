@@ -284,7 +284,7 @@ func runAdvisories(run advisoriesRun, now time.Time, stdout, stderr io.Writer) e
 		}
 		return errAdvisories
 	}
-	set := map[advisoryfacts.Fact]bool{}
+	set := map[advisoryfacts.Fact]advisoryfacts.Fact{} // by everything the file's order looks at: the date is not part of it
 	for _, s := range srcs {
 		st := &aStat{}
 		rep.stats[s.ID] = st
@@ -293,13 +293,17 @@ func runAdvisories(run advisoriesRun, now time.Time, stdout, stderr io.Writer) e
 				st.held++
 				continue
 			}
-			if !set[f] {
-				set[f] = true
+			key := f
+			key.Date = ""
+			if have, ok := set[key]; !ok {
+				set[key] = f
 				st.facts++
+			} else if f.Date > have.Date { // the same statement under two dates (a revised advisory listed twice): the newest one
+				set[key] = f
 			}
 		}
 	}
-	rep.facts = slices.SortedFunc(maps.Keys(set), advisoryfacts.Compare)
+	rep.facts = slices.SortedFunc(maps.Values(set), advisoryfacts.Compare)
 	if len(rep.facts) > advisoryfacts.MaxFacts {
 		_, _ = fmt.Fprintf(stderr, "vedette-feed: advisories: %d facts, more than a box reads (%d)\n", len(rep.facts), advisoryfacts.MaxFacts)
 		return errAdvisories

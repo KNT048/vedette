@@ -4,7 +4,8 @@ package main
 // <dir>/<source id>/, for the aggregate step (--advisories-dir). A source names its provider-metadata.json (CSAF 2.0 section 7.1.1:
 // the documents are listed by its ROLIE feeds of TLP WHITE or CLEAR, or by each directory's changes.csv) or one directory with its
 // changes.csv. Only documents changed on or after the source's since day and not saved yet in that version are fetched, newest
-// first, at most --max-docs a source and run; a document whose file name names CVEs none of which is on the KEV catalogue given
+// first, at most --max-docs requests a source and run (a source with a repository archive takes many due documents from one download
+// of it instead: fromArchive); a document whose file name names CVEs none of which is on the KEV catalogue given
 // (--kev) or has a qualifying public proof of concept (the PoC-in-GitHub index, saved first as exploitsFile) is not fetched
 // (Microsoft's and Palo Alto's per-CVE documents). Every request is a plain HTTPS GET with the project's
 // User-Agent, one a second per host, robots.txt honoured for every address (advisories_web.go), redirects only within the host, size caps on every answer, a document only from the host of
@@ -13,7 +14,9 @@ package main
 // whose terms allow no automated reading has no fetch: its documents are saved by hand.
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -38,6 +41,15 @@ const (
 	afMaxListBytes     = 16 << 20 // a changes.csv (Microsoft's VEX list is about 2 MB) or a ROLIE feed
 	afMaxMetadataBytes = 1 << 20
 	afMaxEntries       = 200_000
+	// afArchiveFrom is how many due documents make a source with an archive take them from it: fewer are fetched one by one.
+	afArchiveFrom = 20
+	// afMaxArchiveBytes bounds a repository archive as downloaded (CISA's CSAF repository is about 12 MB, 123 MB unpacked),
+	// afMaxArchiveUnpacked what it may unpack to, afMaxArchiveHeld the documents taken from it (kept in memory until saved),
+	// afMaxArchiveMembers its entries.
+	afMaxArchiveBytes    = 256 << 20
+	afMaxArchiveUnpacked = 1 << 30
+	afMaxArchiveHeld     = 512 << 20
+	afMaxArchiveMembers  = 500_000
 )
 
 var (
@@ -182,12 +194,34 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 		}
 		want = append(want, e)
 	}
-	saved, failed, capped := 0, 0, false
-	for i, e := range want {
-		if i == f.maxDocs {
-			capped = true
-			break
+	var packed map[string][]byte // documents taken from the source's archive, by address
+	if s.Fetch.Archive != "" && len(want) >= afArchiveFrom {
+		var note string
+		packed, note = f.fromArchive(ctx, s, want)
+		notes = append(notes, note)
+	}
+	saved, failed, requests, capped := 0, 0, 0, false
+	stopped := "" // the site asked to slow down or refused: no further request this run, the archive's documents are still saved
+	for _, e := range want {
+		if body, ok := packed[e.url]; ok { // no request: the archive held it
+			if err := writeFile(filepath.Join(sdir, e.file()), body); err != nil {
+				failed++
+				continue
+			}
+			idx.Docs[e.file()] = fetchedDoc{URL: e.url, Updated: e.updated}
+			if saved++; saved%50 == 0 {
+				_ = writeIndex(sdir, idx)
+			}
+			continue
 		}
+		if stopped != "" {
+			continue
+		}
+		if requests == f.maxDocs {
+			capped = true
+			continue // the archive may still hold later ones
+		}
+		requests++
 		if !f.allowed(ctx, e.url) {
 			failed++
 			if len(notes) < 20 {
@@ -196,10 +230,10 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			continue
 		}
 		body, _, status, err := f.get(ctx, e.url, asMaxDocBytes)
-		if status == 429 || status == 403 { // the site asks to slow down or refuses: stop, the rest waits for the next run
+		if status == 429 || status == 403 { // the site asks to slow down or refuses: no more requests, the rest waits for the next run
 			failed++
-			notes = append(notes, fmt.Sprintf("%s: %d: stopped this run, %d documents wait for the next", e.url, status, len(want)-i))
-			break
+			stopped = fmt.Sprintf("%s: %d", e.url, status)
+			continue
 		}
 		if err != nil || status != 200 {
 			failed++
@@ -222,12 +256,15 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			_ = writeIndex(sdir, idx)
 		}
 	}
+	if stopped != "" {
+		notes = append(notes, fmt.Sprintf("%s: stopped this run, %d documents wait for the next", stopped, len(want)-saved-failed+1))
+	}
 	if err := writeIndex(sdir, idx); err != nil {
 		notes = append(notes, err.Error())
 	}
 	more := ""
 	if capped {
-		more = fmt.Sprintf(" (cap reached: %d more next run)", len(want)-f.maxDocs)
+		more = fmt.Sprintf(" (cap reached: %d more next run)", len(want)-saved-failed)
 	}
 	_, _ = fmt.Fprintf(f.out, "advisories-fetch %s: %d listed, %d named no exploited CVE, %d saved, %d failed%s\n", s.ID, len(entries), skipped, saved, failed, more)
 	for _, n := range notes {
@@ -467,4 +504,100 @@ func (f *advFetch) rolie(ctx context.Context, feedURL string) ([]listEntry, erro
 		}
 	}
 	return out, nil
+}
+
+// fromArchive downloads the source's repository archive once and returns the due documents it holds, by address: regular files
+// only, each at most asMaxDocBytes, the whole bounded as downloaded and as unpacked. The note says what it gave or why nothing (the
+// documents are then fetched one by one).
+func (f *advFetch) fromArchive(ctx context.Context, s advisorySource, want []listEntry) (map[string][]byte, string) {
+	fail := func(format string, a ...any) (map[string][]byte, string) {
+		return nil, "archive: " + fmt.Sprintf(format, a...) + " (the documents are fetched one by one)"
+	}
+	if !f.allowed(ctx, s.Fetch.Archive) {
+		return fail("robots.txt disallows %s", s.Fetch.Archive)
+	}
+	body, _, status, err := f.get(ctx, s.Fetch.Archive, afMaxArchiveBytes)
+	if err != nil || status != 200 {
+		return fail("%s: %d %v", s.Fetch.Archive, status, err)
+	}
+	due := make(map[string]bool, len(want))
+	for _, e := range want {
+		due[e.url] = true
+	}
+	got, err := archiveDocs(bytes.NewReader(body), s.Fetch.ArchiveBase, due)
+	if err != nil {
+		return fail("%v", err)
+	}
+	return got, fmt.Sprintf("archive: %d of %d due documents taken from one download (%d bytes)", len(got), len(want), len(body))
+}
+
+// archiveDocs reads a gzipped tar whose members sit below one top folder and returns, for each regular .json member whose address
+// (base + its path below the top folder) is due, its bytes. A member larger than asMaxDocBytes is left out; more than
+// afMaxArchiveMembers members, more than afMaxArchiveUnpacked bytes unpacked, more than afMaxArchiveHeld bytes of due documents, or
+// an archive that does not read is an error.
+func archiveDocs(r io.Reader, base string, due map[string]bool) (map[string][]byte, error) {
+	zr, err := gzip.NewReader(r)
+	if err != nil {
+		return nil, errors.New("not a gzip archive")
+	}
+	defer func() { _ = zr.Close() }()
+	unpacked := &limitedReader{r: zr, left: afMaxArchiveUnpacked}
+	tr := tar.NewReader(unpacked)
+	got := map[string][]byte{}
+	held := 0
+	for n := 0; ; n++ {
+		if n == afMaxArchiveMembers {
+			return nil, fmt.Errorf("more than %d members", afMaxArchiveMembers)
+		}
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return got, nil
+		}
+		if err != nil {
+			if unpacked.left <= 0 {
+				return nil, fmt.Errorf("more than %d bytes unpacked", int64(afMaxArchiveUnpacked))
+			}
+			return nil, errors.New("the archive does not read")
+		}
+		if h.Typeflag != tar.TypeReg || h.Size > asMaxDocBytes || !strings.HasSuffix(h.Name, ".json") {
+			continue
+		}
+		_, rest, ok := strings.Cut(h.Name, "/")
+		if !ok || rest == "" || strings.Contains(rest, "..") || strings.HasPrefix(rest, "/") {
+			continue
+		}
+		u := base + rest
+		if !due[u] || got[u] != nil {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(tr, asMaxDocBytes+1))
+		if err != nil || int64(len(data)) != h.Size {
+			return nil, errors.New("the archive does not read")
+		}
+		if held += len(data); held > afMaxArchiveHeld {
+			return nil, fmt.Errorf("more than %d bytes of documents", afMaxArchiveHeld)
+		}
+		got[u] = data
+		if len(got) == len(due) {
+			return got, nil
+		}
+	}
+}
+
+// limitedReader reads at most left bytes and then fails, so an archive cannot unpack without bound.
+type limitedReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (l *limitedReader) Read(p []byte) (int, error) {
+	if l.left <= 0 {
+		return 0, errors.New("unpacked size limit")
+	}
+	if int64(len(p)) > l.left {
+		p = p[:l.left]
+	}
+	n, err := l.r.Read(p)
+	l.left -= int64(n)
+	return n, err
 }

@@ -82,6 +82,12 @@ type advisorySource struct {
 		Sitemap          string `json:"sitemap"`
 		PageID           string `json:"page_id"`
 		Document         string `json:"document"`
+		// Archive (directory only) is an https address of a gzipped tar of the repository the directory is a folder of, and
+		// ArchiveBase the address its top folder stands for: a document at ArchiveBase+"x/y.json" is the archive's
+		// "<top folder>/x/y.json". When many documents are due, they are taken from one download of the archive instead of one
+		// request each; the directory's changes.csv still says which are due.
+		Archive     string `json:"archive"`
+		ArchiveBase string `json:"archive_base"`
 	} `json:"fetch"`
 	Since string `json:"since"` // the first day (YYYY-MM-DD) of the documents fetched
 	// Page (affected-list only) is how a saved page is addressed and dated: url with {id} the saved file's name, the labels of its
@@ -115,6 +121,9 @@ func (s advisorySource) check() error {
 		return errors.New("both provider_metadata and directory")
 	case f.ProviderMetadata != "" && !httpsURL(f.ProviderMetadata) || f.Directory != "" && (!httpsURL(f.Directory) || !strings.HasSuffix(f.Directory, "/")):
 		return errors.New("fetch is not an https address (a directory ends in /)")
+	case (f.Archive != "" || f.ArchiveBase != "") && (f.Directory == "" || !httpsURL(f.Archive) || !httpsURL(f.ArchiveBase) ||
+		!strings.HasSuffix(f.ArchiveBase, "/") || !strings.HasPrefix(f.Directory, f.ArchiveBase)):
+		return errors.New("archive needs a directory, an https archive and an https archive_base (ending in /) the directory is below")
 	case s.Format != formatCSAF && (f.ProviderMetadata != "" || f.Directory != ""):
 		return errors.New("provider_metadata and directory are for CSAF")
 	case s.Format != formatAffectedList && (f.Sitemap != "" || f.PageID != "" || f.Document != ""):

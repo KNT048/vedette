@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 
 	"github.com/knt048/vedette/core/productid"
 )
@@ -137,11 +138,22 @@ func deferrable(it PossibleItem) bool {
 type lineRefs struct {
 	s       *Service
 	vulns   map[string]Vuln
-	devices map[string]*Asset
+	devices map[string]*readDevice
 }
 
+// readDevice is a device of lineRefs with its rows as the matcher reads them (deviceSoftware), derived once per device: a device's
+// rows are read for each of its lines, and deriving them reads every row (a computer with hundreds of programs and many update
+// groups made every list that reads possible CVEs slow).
+type readDevice struct {
+	a   Asset
+	sws []Software
+}
+
+// lineRowsDerived counts lineRefs' derivations of a device's rows (TestMarkDeferred_ReadsADevicesRowsOnce).
+var lineRowsDerived atomic.Int64
+
 func (s *Service) lineRefs(ctx context.Context, cves []string) *lineRefs {
-	r := &lineRefs{s: s, vulns: map[string]Vuln{}, devices: map[string]*Asset{}}
+	r := &lineRefs{s: s, vulns: map[string]Vuln{}, devices: map[string]*readDevice{}}
 	if len(cves) == 0 {
 		return r
 	}
@@ -164,26 +176,27 @@ func (s *Service) lineRefs(ctx context.Context, cves []string) *lineRefs {
 
 // line is software line sw of device id as the matcher reads it; false when the device or the line cannot be read.
 func (r *lineRefs) line(ctx context.Context, id, sw string) (Asset, Software, bool) {
-	a, read := r.devices[id]
+	d, read := r.devices[id]
 	if !read {
 		got, found, err := r.s.cfg.Inventory.MatchInput(ctx, id)
 		if err != nil {
 			r.s.cfg.Log.WarnContext(ctx, "findings: a device of possible CVEs could not be read", "asset", id, "error", err)
 		}
 		if found && err == nil {
-			a = &got
+			got.memo = &deviceMemo{} // its rows do not change while it is read here: its architecture is read once (deviceMemo)
+			lineRowsDerived.Add(1)
+			d = &readDevice{a: got, sws: deviceSoftware(got)}
 		}
-		r.devices[id] = a
+		r.devices[id] = d
 	}
-	if a == nil {
+	if d == nil {
 		return Asset{}, Software{}, false
 	}
-	sws := deviceSoftware(*a)
-	i := slices.IndexFunc(sws, func(s Software) bool { return s.ID == sw })
+	i := slices.IndexFunc(d.sws, func(s Software) bool { return s.ID == sw })
 	if i < 0 {
 		return Asset{}, Software{}, false
 	}
-	return *a, sws[i], true
+	return d.a, d.sws[i], true
 }
 
 // markDeferred sets Deferred on every item of a line with an anchor that is not exploited (deferrable, and no exploitation signal of

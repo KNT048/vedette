@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -661,6 +661,8 @@ function Body() {
   // the rows the Needs review tab lists (the same query the summary reads): its badge and the Findings tab's note say this number
   const possibleCounts = usePossibleCounts(id, findingsOn).data
   const review = possibleCounts ? reviewRows(possibleCounts) : 0
+  // the lines the box says wait for their version, the most exploited first: the check card names one of them
+  const waitingLines = useMemo(() => (possibleCounts?.version_waiting ?? []).flatMap((w) => (w.software ? [w.software.id] : [])), [possibleCounts])
   const first = useFirstFix(id, findingsOn)
   const listRow = useQueryClient().getQueryData<DevicesResponse>(['inventory', 'devices'])?.items.find((x) => x.id === id)
   const finding = params.get('finding') ?? ''
@@ -794,7 +796,7 @@ function Body() {
       {a.ignored_at ? <IgnoredNotice d={d} /> : !a.approved ? <Approval d={d} /> : null}
       {declaredSoftwareOnly(a) ? <Notice tone="accent" title={t('declared.title')}>{t('declared.body')}</Notice> : null}
       {/* where its check stands when that needs a word or a step: can't check yet (with what to do), hidden, late */}
-      <CheckCard d={d} name={name} onAdd={(w) => { setAddWith(w); setAdding(true) }} />
+      <CheckCard d={d} name={name} waiting={waitingLines} onAdd={(w) => { setAddWith(w); setAdding(true) }} />
       <DeviceIncidents id={a.id} />
       <div className="grid items-start gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0"><PageTabs label={t('detail.tabs.label')} tabs={tabs} /></div>

@@ -74,15 +74,19 @@ export function waysOf(a: DeviceDetail['asset'], reason: Check['reason'], applie
   return ways
 }
 
-/** What "Type the version" opens: the line that has no version (its version dialog), the OS a source read with a version (the OS
+/** What "Type the version" opens: the line that has no version (its version dialog; of the lines that have none, one the box says waits
+ *  for its version first, `waiting`: the lines of the device's possible counts that wait, the most exploited first, so the card never
+ *  names a line no CVE needs while another blocks the check), the OS a source read with a version (the OS
  *  dialog, filled in with that reading: a person still confirms it, so a guess never becomes a person's fact by one click), the OS without a version,
  *  a computer's OS when none is known (`empty`: a Mac's model is no firmware to add), else the software form (searched for the maker and
  *  model, then the maker alone when nothing has that name; filled in with the version Vedette read of a line it cannot match). */
 export type VersionTarget = { kind: 'line'; sw: SoftwareLine } | { kind: 'os'; reading?: AppliedValue; empty?: boolean } | { kind: 'add'; seed: string; maker?: string; version?: string }
 const hasVersion = (s: string) => /\d/.test(s)
-export function versionTarget(d: DeviceDetail): VersionTarget {
+export function versionTarget(d: DeviceDetail, waiting: readonly string[] = []): VersionTarget {
   const a = d.asset
-  const line = a.software.find((s) => !s.not_installed && !hasVersion(s.version ?? '') && s.can_correct !== false)
+  const open = (s: SoftwareLine) => !s.not_installed && !hasVersion(s.version ?? '') && s.can_correct !== false
+  const waits = waiting.map((id) => a.software.find((s) => s.id === id && open(s))).find((s) => !!s)
+  const line = waits ?? a.software.find(open)
   if (line) return { kind: 'line', sw: line }
   const reading = d.applied?.os
   // a reading the same as the OS the device already shows adds nothing a person could confirm
@@ -228,7 +232,7 @@ export function FirstMatchNote({ device }: { device: string }) {
  *  name, the version filled in (one Vedette read and could not match: a person still checks it and presses Add), and the words. */
 export type AddWith = { seed?: string; maker?: string; version?: string; purpose: 'firmware' | 'software' | 'match' }
 
-export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (w: AddWith) => void }) {
+export function CheckCard({ d, name, waiting, onAdd }: { d: DeviceDetail; name: string; waiting?: readonly string[]; onAdd: (w: AddWith) => void }) {
   const { t } = useTranslation('inventory')
   const a = d.asset
   const c = d.check
@@ -237,7 +241,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
   const [editing, setEditing] = useState<VersionTarget | null>(null)
   return (
     <>
-      <CardBody d={d} onAdd={onAdd} onEdit={setEditing} />
+      <CardBody d={d} waiting={waiting} onAdd={onAdd} onEdit={setEditing} />
       {/* always there, so a screen reader hears where the check stands when it changes (the card and the progress come and go) */}
       <p role="status" className="sr-only" data-testid="check-status">
         {!c ? '' : c.state === 'checking' ? t(c.late ? 'check.lateMark' : 'check.runningTitle') : c.state === 'waiting_data' ? t('check.waitingTitle')
@@ -251,7 +255,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
   )
 }
 
-function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void }) {
+function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail; waiting?: readonly string[]; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void }) {
   const { t } = useTranslation('inventory')
   const check = d.check
   const a = d.asset
@@ -300,7 +304,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const snmp = ways.includes('snmp') ? snmpWay(snmpRow, !!snmpBlocked && snmpBlocked.reason !== 'snmp_off') : null
   // the box already read the device's firmware from its own answer: SNMP only adds detail
   const askSaid = askRow?.state === 'working' && !!askRow.said
-  const target = versionTarget(d)
+  const target = versionTarget(d, waitingLines)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
   const open = () => {

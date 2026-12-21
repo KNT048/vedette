@@ -128,6 +128,9 @@ type firstAsk struct {
 	// linked: the line's product is a first-match link (Software.AIProduct Linked): an identification of its name answered after
 	// the link does not replace it (linkFirst), so the line is asked about as any other.
 	linked bool
+	// line is the stored line (storedLine): the device page shows no note for a line the data relates to a CVE (FirstMatchChecks).
+	// Never part of what is asked.
+	line string
 }
 
 // firstMatchOf is line s of a match (in its reading) as the first-match check asks about it: ok false when
@@ -156,7 +159,7 @@ func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 	}
 	a := firstAsk{key: firstKey{product: clipRunes(product, 500), line: clipRunes(releaseLine(product, s.Version, statedBuild(s)), 200)},
 		maker: s.Vendor, product: s.Product, display: s.Display, version: s.Version, kind: lineKind(s, in), own: map[string]bool{}, placed: placed,
-		linked: linked}
+		linked: linked, line: storedLine(s.ID)}
 	if in.hasCPE {
 		v, _ := in.cpe.Vendor.Literal()
 		p, _ := in.cpe.Product.Literal()
@@ -891,6 +894,13 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 	if len(asks) == 0 {
 		return out, nil
 	}
+	// a line the data relates to a CVE (a stored pair state, M-14s) has its count on the page: a note that only says no CVE matched it
+	// would contradict that, so the page shows none for it; a note that says which name the AI linked the line to stays. What the AI
+	// is asked about stays as it is: this only chooses what the page shows.
+	paired, err := pairedLines(ctx, s.rd(ctx), id)
+	if err != nil {
+		return nil, err
+	}
 	stored, err := s.firstChecks(ctx, s.rd(ctx))
 	if err != nil {
 		return nil, err
@@ -947,7 +957,28 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 				continue
 			}
 		}
+		if paired[a.line] && c.State != FirstLinked && c.State != FirstAlreadyLinked {
+			continue
+		}
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// pairedLines is the stored lines of device id with at least one stored pair state (fnd_verdict).
+func pairedLines(ctx context.Context, q querier, id string) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT software_id FROM fnd_verdict WHERE asset_id = ?`, id)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the lines with stored pair states: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			return nil, fmt.Errorf("findings: reading the lines with stored pair states: %w", err)
+		}
+		out[line] = true
+	}
+	return out, rows.Err()
 }

@@ -107901,6 +107901,9 @@ type FindingsGetFindingsCoverageOK struct {
 	// gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not
 	// in pairs. 0 while CVEs of every age are reported.
 	OutsideWindow int `json:"outside_window"`
+	// The (software line, CVE) pairs of those older CVEs that the data relates to a line: each is stored
+	// with the cause outside_window (no question, no finding) and counted here, not in pairs.
+	OutsideWindowPairs int `json:"outside_window_pairs"`
 	// (software line, CVE) pairs the catalogue relates on them.
 	Pairs int `json:"pairs"`
 	// Undecided pairs by cause, the most first.
@@ -107955,6 +107958,11 @@ func (s *FindingsGetFindingsCoverageOK) GetOlderLoading() bool {
 // GetOutsideWindow returns the value of OutsideWindow.
 func (s *FindingsGetFindingsCoverageOK) GetOutsideWindow() int {
 	return s.OutsideWindow
+}
+
+// GetOutsideWindowPairs returns the value of OutsideWindowPairs.
+func (s *FindingsGetFindingsCoverageOK) GetOutsideWindowPairs() int {
+	return s.OutsideWindowPairs
 }
 
 // GetPairs returns the value of Pairs.
@@ -108015,6 +108023,11 @@ func (s *FindingsGetFindingsCoverageOK) SetOlderLoading(val bool) {
 // SetOutsideWindow sets the value of OutsideWindow.
 func (s *FindingsGetFindingsCoverageOK) SetOutsideWindow(val int) {
 	s.OutsideWindow = val
+}
+
+// SetOutsideWindowPairs sets the value of OutsideWindowPairs.
+func (s *FindingsGetFindingsCoverageOK) SetOutsideWindowPairs(val int) {
+	s.OutsideWindowPairs = val
 }
 
 // SetPairs sets the value of Pairs.
@@ -108420,12 +108433,22 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
 	// pre_release_channel, kind_not_allowed, product_unproved, identity_rule or others_named;
 	// affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the
-	// vendor's advisory text, which the gate takes no proof from), or an unnamed class: pairs the matcher
-	// reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a
-	// distribution's package its data has no word on; other_record_unread: the rows name the product and
-	// give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not
-	// listed). A pass counted before causes were kept names an undecided reason (Undecided.reason),
-	// ai_proposal or other here.
+	// vendor's advisory text, which the gate takes no proof from), or why the matcher left a pair it
+	// relates with no outcome (reading_untrusted: the version was read from the network and the CVE is on
+	// no exploited list; list_incomplete: a third party's list, or one that does not state every version's
+	// status, and the version is outside it; rows_name_other_release, rows_name_other_hardware,
+	// rows_name_other_product: the rows name other releases, hardware or products only; every_version_row:
+	// the row that names the line holds every version; exact_version_row: the data lists exactly this
+	// version as affected and no fixed release is known; vendor_rows_elsewhere: the vendor's rows place no
+	// release of the line; version_missing: the line has no version; windows_revision_missing: a Windows
+	// build without its update revision; version_not_comparable: the version cannot be compared with the
+	// rows; platform_unknown: the CVE affects some systems only and nothing tells which one the line runs
+	// on; no_proof: the version is outside the rows, with nothing that proves it not affected; guess: a
+	// sensor's guess, never matched), or an unnamed class: pairs the matcher reached and neither decided
+	// nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has
+	// no word on; other_record_unread: the rows name the product and give nothing the matcher compares;
+	// other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes
+	// were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a
@@ -192797,6 +192820,9 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
 	Muted bool `json:"muted"`
+	// The device page only (absent in the lists, and for a device no match pass counted yet): what the
+	// vulnerability data says of its software.
+	Pairs OptInventoryGetInventoryDevicesIDOKCheckPairs `json:"pairs"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
 	// missing (amber); not_matched = a version is known (every software line has one, or with no line the
 	// OS the device or a person states), but no entry of the vulnerability data names that product
@@ -192829,6 +192855,11 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) GetMuted() bool {
 	return s.Muted
 }
 
+// GetPairs returns the value of Pairs.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetPairs() OptInventoryGetInventoryDevicesIDOKCheckPairs {
+	return s.Pairs
+}
+
 // GetReason returns the value of Reason.
 func (s *InventoryGetInventoryDevicesIDOKCheck) GetReason() NilInventoryGetInventoryDevicesIDOKCheckReason {
 	return s.Reason
@@ -192859,6 +192890,11 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) SetMuted(val bool) {
 	s.Muted = val
 }
 
+// SetPairs sets the value of Pairs.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetPairs(val OptInventoryGetInventoryDevicesIDOKCheckPairs) {
+	s.Pairs = val
+}
+
 // SetReason sets the value of Reason.
 func (s *InventoryGetInventoryDevicesIDOKCheck) SetReason(val NilInventoryGetInventoryDevicesIDOKCheckReason) {
 	s.Reason = val
@@ -192867,6 +192903,102 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) SetReason(val NilInventoryGetInv
 // SetState sets the value of State.
 func (s *InventoryGetInventoryDevicesIDOKCheck) SetState(val InventoryGetInventoryDevicesIDOKCheckState) {
 	s.State = val
+}
+
+// The device page only (absent in the lists, and for a device no match pass counted yet): what the
+// vulnerability data says of its software.
+type InventoryGetInventoryDevicesIDOKCheckPairs struct {
+	// When the last full match pass counted the device (a match of one device stores no pair state, so the
+	// counts are those of that pass).
+	AsOf time.Time `json:"as_of"`
+	// The three causes most undecided CVEs have, the most first.
+	Causes []InventoryGetInventoryDevicesIDOKCheckPairsCausesItem `json:"causes"`
+	// CVEs the vulnerability data relates to the device's software (a pair of a software line and a CVE,
+	// as the last full match pass stored it).
+	Named int `json:"named"`
+	// CVEs older than the reporting window on every line: checked for an affected version only, asked
+	// nothing. The rest of named (named - undecided - outside_window) are decided.
+	OutsideWindow int `json:"outside_window"`
+	// Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and
+	// its cause, or a "not affected" the closing gate does not prove); never an affected count: the
+	// findings list says that.
+	Undecided int `json:"undecided"`
+}
+
+// GetAsOf returns the value of AsOf.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetAsOf() time.Time {
+	return s.AsOf
+}
+
+// GetCauses returns the value of Causes.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetCauses() []InventoryGetInventoryDevicesIDOKCheckPairsCausesItem {
+	return s.Causes
+}
+
+// GetNamed returns the value of Named.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetNamed() int {
+	return s.Named
+}
+
+// GetOutsideWindow returns the value of OutsideWindow.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetOutsideWindow() int {
+	return s.OutsideWindow
+}
+
+// GetUndecided returns the value of Undecided.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetUndecided() int {
+	return s.Undecided
+}
+
+// SetAsOf sets the value of AsOf.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetAsOf(val time.Time) {
+	s.AsOf = val
+}
+
+// SetCauses sets the value of Causes.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetCauses(val []InventoryGetInventoryDevicesIDOKCheckPairsCausesItem) {
+	s.Causes = val
+}
+
+// SetNamed sets the value of Named.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetNamed(val int) {
+	s.Named = val
+}
+
+// SetOutsideWindow sets the value of OutsideWindow.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetOutsideWindow(val int) {
+	s.OutsideWindow = val
+}
+
+// SetUndecided sets the value of Undecided.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetUndecided(val int) {
+	s.Undecided = val
+}
+
+type InventoryGetInventoryDevicesIDOKCheckPairsCausesItem struct {
+	// A cause of Coverage.possible.
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
+}
+
+// GetCause returns the value of Cause.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairsCausesItem) GetCause() string {
+	return s.Cause
+}
+
+// GetCount returns the value of Count.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairsCausesItem) GetCount() int {
+	return s.Count
+}
+
+// SetCause sets the value of Cause.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairsCausesItem) SetCause(val string) {
+	s.Cause = val
+}
+
+// SetCount sets the value of Count.
+func (s *InventoryGetInventoryDevicesIDOKCheckPairsCausesItem) SetCount(val int) {
+	s.Count = val
 }
 
 type InventoryGetInventoryDevicesIDOKCheckReason string
@@ -197729,6 +197861,9 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
 	Muted bool `json:"muted"`
+	// The device page only (absent in the lists, and for a device no match pass counted yet): what the
+	// vulnerability data says of its software.
+	Pairs OptInventoryGetInventoryDevicesOKItemsItemCheckPairs `json:"pairs"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
 	// missing (amber); not_matched = a version is known (every software line has one, or with no line the
 	// OS the device or a person states), but no entry of the vulnerability data names that product
@@ -197761,6 +197896,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetMuted() bool {
 	return s.Muted
 }
 
+// GetPairs returns the value of Pairs.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetPairs() OptInventoryGetInventoryDevicesOKItemsItemCheckPairs {
+	return s.Pairs
+}
+
 // GetReason returns the value of Reason.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetReason() NilInventoryGetInventoryDevicesOKItemsItemCheckReason {
 	return s.Reason
@@ -197791,6 +197931,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetMuted(val bool) {
 	s.Muted = val
 }
 
+// SetPairs sets the value of Pairs.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetPairs(val OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) {
+	s.Pairs = val
+}
+
 // SetReason sets the value of Reason.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetReason(val NilInventoryGetInventoryDevicesOKItemsItemCheckReason) {
 	s.Reason = val
@@ -197799,6 +197944,102 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetReason(val NilInventor
 // SetState sets the value of State.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetState(val InventoryGetInventoryDevicesOKItemsItemCheckState) {
 	s.State = val
+}
+
+// The device page only (absent in the lists, and for a device no match pass counted yet): what the
+// vulnerability data says of its software.
+type InventoryGetInventoryDevicesOKItemsItemCheckPairs struct {
+	// When the last full match pass counted the device (a match of one device stores no pair state, so the
+	// counts are those of that pass).
+	AsOf time.Time `json:"as_of"`
+	// The three causes most undecided CVEs have, the most first.
+	Causes []InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem `json:"causes"`
+	// CVEs the vulnerability data relates to the device's software (a pair of a software line and a CVE,
+	// as the last full match pass stored it).
+	Named int `json:"named"`
+	// CVEs older than the reporting window on every line: checked for an affected version only, asked
+	// nothing. The rest of named (named - undecided - outside_window) are decided.
+	OutsideWindow int `json:"outside_window"`
+	// Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and
+	// its cause, or a "not affected" the closing gate does not prove); never an affected count: the
+	// findings list says that.
+	Undecided int `json:"undecided"`
+}
+
+// GetAsOf returns the value of AsOf.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetAsOf() time.Time {
+	return s.AsOf
+}
+
+// GetCauses returns the value of Causes.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetCauses() []InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem {
+	return s.Causes
+}
+
+// GetNamed returns the value of Named.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetNamed() int {
+	return s.Named
+}
+
+// GetOutsideWindow returns the value of OutsideWindow.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetOutsideWindow() int {
+	return s.OutsideWindow
+}
+
+// GetUndecided returns the value of Undecided.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetUndecided() int {
+	return s.Undecided
+}
+
+// SetAsOf sets the value of AsOf.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetAsOf(val time.Time) {
+	s.AsOf = val
+}
+
+// SetCauses sets the value of Causes.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetCauses(val []InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem) {
+	s.Causes = val
+}
+
+// SetNamed sets the value of Named.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetNamed(val int) {
+	s.Named = val
+}
+
+// SetOutsideWindow sets the value of OutsideWindow.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetOutsideWindow(val int) {
+	s.OutsideWindow = val
+}
+
+// SetUndecided sets the value of Undecided.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetUndecided(val int) {
+	s.Undecided = val
+}
+
+type InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem struct {
+	// A cause of Coverage.possible.
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
+}
+
+// GetCause returns the value of Cause.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem) GetCause() string {
+	return s.Cause
+}
+
+// GetCount returns the value of Count.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem) GetCount() int {
+	return s.Count
+}
+
+// SetCause sets the value of Cause.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem) SetCause(val string) {
+	s.Cause = val
+}
+
+// SetCount sets the value of Count.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem) SetCount(val int) {
+	s.Count = val
 }
 
 type InventoryGetInventoryDevicesOKItemsItemCheckReason string
@@ -272702,6 +272943,52 @@ func (o OptInventoryGetInventoryDevicesIDOKAssetVendorBasis) Or(d InventoryGetIn
 	return d
 }
 
+// NewOptInventoryGetInventoryDevicesIDOKCheckPairs returns new OptInventoryGetInventoryDevicesIDOKCheckPairs with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKCheckPairs(v InventoryGetInventoryDevicesIDOKCheckPairs) OptInventoryGetInventoryDevicesIDOKCheckPairs {
+	return OptInventoryGetInventoryDevicesIDOKCheckPairs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKCheckPairs is optional InventoryGetInventoryDevicesIDOKCheckPairs.
+type OptInventoryGetInventoryDevicesIDOKCheckPairs struct {
+	Value InventoryGetInventoryDevicesIDOKCheckPairs
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKCheckPairs was set.
+func (o OptInventoryGetInventoryDevicesIDOKCheckPairs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKCheckPairs) Reset() {
+	var v InventoryGetInventoryDevicesIDOKCheckPairs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKCheckPairs) SetTo(v InventoryGetInventoryDevicesIDOKCheckPairs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKCheckPairs) Get() (v InventoryGetInventoryDevicesIDOKCheckPairs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKCheckPairs) Or(d InventoryGetInventoryDevicesIDOKCheckPairs) InventoryGetInventoryDevicesIDOKCheckPairs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis returns new OptInventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis with value set to v.
 func NewOptInventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis(v InventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis) OptInventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis {
 	return OptInventoryGetInventoryDevicesIDOKDetectedDiffersItemBasis{
@@ -273248,6 +273535,52 @@ func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Get() (
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemCheckPairs returns new OptInventoryGetInventoryDevicesOKItemsItemCheckPairs with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemCheckPairs(v InventoryGetInventoryDevicesOKItemsItemCheckPairs) OptInventoryGetInventoryDevicesOKItemsItemCheckPairs {
+	return OptInventoryGetInventoryDevicesOKItemsItemCheckPairs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemCheckPairs is optional InventoryGetInventoryDevicesOKItemsItemCheckPairs.
+type OptInventoryGetInventoryDevicesOKItemsItemCheckPairs struct {
+	Value InventoryGetInventoryDevicesOKItemsItemCheckPairs
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemCheckPairs was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemCheckPairs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) SetTo(v InventoryGetInventoryDevicesOKItemsItemCheckPairs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) Get() (v InventoryGetInventoryDevicesOKItemsItemCheckPairs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemCheckPairs) Or(d InventoryGetInventoryDevicesOKItemsItemCheckPairs) InventoryGetInventoryDevicesOKItemsItemCheckPairs {
 	if v, ok := o.Get(); ok {
 		return v
 	}

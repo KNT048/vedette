@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -406,5 +407,31 @@ func TestFirstMatch_TheFirstLinkStaysTheProducts(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_first_check WHERE line = '1.0.4.152' AND name = 'gxp1610_firmware'`); n != 1 {
 		t.Error("a stored link was overwritten")
+	}
+}
+
+// A line the data relates to a CVE (a stored pair state) has its count on the device page, so the page shows no first-match note that
+// only says no CVE matched it (a note naming the AI's link stays: TestFirstMatch_TheFirstLinkStaysTheProducts). What is asked of the AI
+// does not change: only the note is left out.
+func TestFirstMatch_ALineWithAStoredPairShowsNoNote(t *testing.T) {
+	t.Parallel()
+	e, _, _ := phoneWorld(t)
+	write := func(ctx context.Context, q string) {
+		t.Helper()
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q); return err }); err != nil {
+			t.Error(err)
+		}
+	}
+	write(t.Context(), `INSERT INTO fnd_verdict (asset_id, software_id, cve, cause, updated_at)
+VALUES ('phone-01', 'sw-phone-01', 'CVE-2019-70001', 'outside_window', '2026-11-01T08:00:00.000Z')`)
+	t.Cleanup(func() { write(context.Background(), `DELETE FROM fnd_verdict WHERE cve = 'CVE-2019-70001'`) }) // the pass's rows stay its counts
+	if got, err := e.svc.FirstMatchChecks(t.Context(), "phone-01"); err != nil || len(got) != 0 {
+		t.Errorf("the line with a stored pair: %+v %v, want no note", got, err)
+	}
+	if got, err := e.svc.FirstMatchChecks(t.Context(), "phone-02"); err != nil || len(got) != 1 {
+		t.Errorf("the other phone: %+v %v, want its note", got, err)
+	}
+	if asks, devices := e.svc.covers.firsts(); len(asks) != 1 || len(devices[asks[0].key]) != 2 {
+		t.Errorf("what is asked: %+v %v, want the one line of both phones", asks, devices)
 	}
 }

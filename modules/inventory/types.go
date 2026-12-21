@@ -178,6 +178,23 @@ type DeviceCheck struct {
 	Reason    *string `json:"reason"` // cannot_check only: version_unknown or nothing_known
 	// MissingData: waiting_data, the vulnerability sources still awaited; checked, the ones it was checked without (given up on)
 	MissingData []string `json:"missing_data"`
+	// Pairs: the device page only (nil in the lists), what the vulnerability data says of the device's software (findings PairCounts)
+	Pairs *DevicePairs `json:"pairs,omitempty"`
+}
+
+// DevicePairs is findings' PairCounts as the device page reads it (contract.ts DevicePairs).
+type DevicePairs struct {
+	Named         int          `json:"named"`
+	Undecided     int          `json:"undecided"`
+	OutsideWindow int          `json:"outside_window"`
+	Causes        []PairsCause `json:"causes"`
+	AsOf          string       `json:"as_of"`
+}
+
+// PairsCause is how many undecided CVEs of a device have one cause.
+type PairsCause struct {
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
 }
 
 // riskWords is the badge's text, as the pages show it (web common deviceStatus; also the CSV's risk column): "2 exploited",

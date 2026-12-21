@@ -561,3 +561,27 @@ func TestMatchScope_KeepOldLeavesOutTheLinuxOperatingSystems(t *testing.T) {
 		}
 	}
 }
+
+// An iLO that states its firmware ("HPE iLO 4 firmware 2.77") gets a stored line of it (inventory's statedReading of the statement
+// productid reads, source snmp), and that line alone brings the model's rows into the match scope: NVD writes them under
+// hp:integrated_lights-out_4_firmware.
+func TestMatchScope_AStatedFirmwareLineReachesTheScope(t *testing.T) {
+	t.Parallel()
+	st, ok := productid.ReadStatementFor("HPE", "iLO 4", "HPE iLO 4 firmware 2.77")
+	if !ok || st.Version != "2.77" {
+		t.Fatalf("the statement reads as %+v (%v)", st, ok)
+	}
+	cpe := ""
+	for _, c := range st.Product.CPEs {
+		if c.Part == "o" && !c.Prefix {
+			cpe = "cpe:2.3:" + c.Base() + ":*:*:*:*:*:*:*:*"
+			break
+		}
+	}
+	a := Asset{ID: "a-1", Name: "ilo", Model: "iLO 4", SNMPOS: "HPE iLO 4 firmware 2.77", Software: []Software{{ID: "s-ilo",
+		Display: st.Product.Display, Vendor: st.Product.Vendor, Product: st.Product.Product, Version: st.Version, CPE: cpe,
+		KevKeys: st.Product.KEV, Source: "snmp"}}}
+	if !NewMatchScope([]Asset{a}, nil).Keep("hp", "integrated_lights-out_4_firmware", false) {
+		t.Errorf("the scope of a stated iLO 4 firmware line (%+v) leaves out the model's rows", a.Software[0])
+	}
+}

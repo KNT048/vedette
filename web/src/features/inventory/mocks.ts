@@ -29,6 +29,14 @@ import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRang
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { deviceRisk, exploitedFindingsOf } from '@/features/findings/modelMocks'
 import { deviceCheck } from '@/features/findings/checkMocks'
+import type { DeviceCheck } from '@/features/findings/types'
+
+/** The device page's check carries what the data says of the device's software (findings DevicePairs); the lists carry none. */
+const withPairs = (c: DeviceCheck | null): DeviceCheck | null => (c?.state === 'checked' ? {
+  // the last full pass counted it before its last match (an event's match counts nothing)
+  ...c, pairs: { named: 14, undecided: 3, outside_window: 6, as_of: new Date(new Date(c.checked_at ?? Date.now()).getTime() - 50 * 60_000).toISOString(),
+    causes: [{ cause: 'rows_name_other_release', count: 2 }, { cause: 'list_incomplete', count: 1 }] },
+} : c)
 import { applyPlatform } from '@/features/findings/modelMocks'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
 import { actsAs, lookupType, TYPE_IDS } from '@/lib/deviceTypes'
@@ -1345,7 +1353,7 @@ export const handlers = [
     const correction = osCorrectionOf(a)
     const osNote = replacedOsStore.get()[a.id]
     const osReplaced = osNote && !correction && !hiddenReplaced.get().includes(osNote.id) ? { os_replaced: osNote } : {}
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}), ...osReplaced }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: deviceCheck(a), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}), ...osReplaced }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: withPairs(deviceCheck(a)), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {

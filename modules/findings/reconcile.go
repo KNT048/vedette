@@ -1182,6 +1182,9 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
 			ci.judge = s.judgeInputsOf(ctx, in.set, ci.rs)
 			d, state := coverOf(dm, last.rows, ci)
+			if s.auditPairs || auditAllPairs {
+				d.unanswered = unansweredPairs(dm, state)
+			}
 			s.covers.set(a.ID, d)
 			how = countDone
 			// the pairs it counted are the device's stored pair states (verdict.go); a device whose rows could not be written is not

@@ -1,11 +1,13 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -62,14 +64,102 @@ type DeviceCheck struct {
 	// ones a checked device was checked without because the box gave up on them. Empty otherwise.
 	MissingData []string `json:"missing_data"`
 	Reason      *string  `json:"reason"`
+	// Pairs is what the vulnerability data says of the device's software, as the last match pass stored it (fnd_verdict): read for the
+	// device page only (one device asked), nil in the lists and for a device the pass never counted.
+	Pairs *PairCounts `json:"pairs,omitempty"`
+}
+
+// PairCounts is the device's stored pairs read by CVE (contract.ts DevicePairs): Named the CVEs the data relates to its software; of
+// them Undecided, with a line whose pair is undecided (the coverage's possible, unproved included: never "affected", which the findings
+// list says), and OutsideWindow, every pair of it older than the reporting window; the rest are decided, so the three add up to Named.
+// Causes the three causes most undecided CVEs have (each CVE by its first undecided line). AsOf is when the last full match pass
+// counted the device (the coverage's time; a row written later, by a pass that could not count every device, moves it on): an event's
+// match writes no row, and a pass writes only the rows that changed, so a row's own time says nothing of when it was last checked.
+type PairCounts struct {
+	Named         int          `json:"named"`
+	Undecided     int          `json:"undecided"`
+	OutsideWindow int          `json:"outside_window"`
+	Causes        []CauseCount `json:"causes"`
+	AsOf          string       `json:"as_of"`
+}
+
+// CauseCount is how many undecided CVEs of a device have one cause.
+type CauseCount struct {
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
+}
+
+// pairCountsOf is PairCounts of device id from its stored rows, as of the last complete pass at passAt (zero: none); nil when it has
+// none.
+func pairCountsOf(ctx context.Context, q querier, id string, passAt time.Time) (*PairCounts, error) {
+	have, err := storedVerdicts(ctx, q, id)
+	if err != nil || len(have) == 0 {
+		return nil, err
+	}
+	var asOf string
+	if err := q.QueryRowContext(ctx, `SELECT max(updated_at) FROM fnd_verdict WHERE asset_id = ?`, id).Scan(&asOf); err != nil {
+		return nil, fmt.Errorf("findings: reading the stored pair states of a device: %w", err)
+	}
+	if at := store.FormatTS(passAt); !passAt.IsZero() && at > asOf {
+		asOf = at
+	}
+	keys := slices.SortedFunc(maps.Keys(have), func(a, b verdictKey) int {
+		return cmp.Or(strings.Compare(a.cve, b.cve), strings.Compare(a.line, b.line))
+	})
+	type perCVE struct {
+		cause   string // the first undecided line's cause
+		outside bool   // every line's pair is outside the reporting window
+	}
+	byCVE := map[string]*perCVE{}
+	for _, k := range keys {
+		st := have[k]
+		c := byCVE[k.cve]
+		if c == nil {
+			c = &perCVE{outside: true}
+			byCVE[k.cve] = c
+		}
+		why := ""
+		switch {
+		case st.by != "" && !st.affected:
+			if unproved(st) != "" {
+				why = CoverageUnproved
+			}
+		case st.by == "" && st.cause != CoverageOutsideWindow:
+			why = st.cause
+		}
+		c.outside = c.outside && st.by == "" && st.cause == CoverageOutsideWindow
+		if why != "" && c.cause == "" {
+			c.cause = why
+		}
+	}
+	out := &PairCounts{Named: len(byCVE), Causes: []CauseCount{}, AsOf: asOf}
+	causes := map[string]int{}
+	for _, c := range byCVE {
+		switch {
+		case c.cause != "":
+			out.Undecided++
+			causes[c.cause]++
+		case c.outside:
+			out.OutsideWindow++
+		}
+	}
+	for cause, n := range causes {
+		out.Causes = append(out.Causes, CauseCount{Cause: cause, Count: n})
+	}
+	slices.SortFunc(out.Causes, func(a, b CauseCount) int { return cmp.Or(b.Count-a.Count, strings.Compare(a.Cause, b.Cause)) })
+	if len(out.Causes) > 3 {
+		out.Causes = out.Causes[:3]
+	}
+	return out, nil
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
-// Reached: something could be compared); known says whether something names what it runs or is (knownSome), and whether a version
+// Reached: something could be compared) or is one the data relates to a CVE (Related: its pairs are stored, undecided or older than
+// the reporting window, so the device was checked even when every one of them stays undecided); known says whether something names what it runs or is (knownSome), and whether a version
 // was read of it (knownVersioned): every software line has one, or, with no line, an OS the device, its agent, SNMP or a person states
 // has one (never a fingerprint's guess, which a.OS may be).
 func checkReading(a Asset, m MatchResult) (readable bool, known int) {
-	readable = len(m.Reached) > 0
+	readable = len(m.Reached) > 0 || len(m.Related) > 0
 	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
 		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
 		return readable, knownNothing
@@ -267,6 +357,15 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 		}
 		if c.MissingData == nil {
 			c.MissingData = []string{}
+		}
+		if len(only) == 1 { // the device page: what the data says of its software
+			var passAt time.Time
+			if cov, ok, err := s.lastCoverage(ctx); err == nil && ok {
+				passAt = cov.At
+			}
+			if c.Pairs, err = pairCountsOf(ctx, s.cfg.DB.Reader(), id, passAt); err != nil {
+				return nil, err
+			}
 		}
 		out[id] = c
 	}

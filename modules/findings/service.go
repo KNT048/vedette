@@ -124,7 +124,10 @@ type Service struct {
 	onChange  atomic.Pointer[func(context.Context)] // asks the overview for a new answer after each write (changed); nil until Home is served
 	stamps    stamps                                // each device's match stamp of its last full match (matchstamp.go)
 	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
-	older     windowOut                             // the CVEs outside the reporting window the matches read: never researched (researchqueue.go)
+	// auditPairs: each device the pass counts is also checked for related pairs without a state (deviceCover.unanswered). Set by the
+	// package's tests and the measurement build only: the check reads every pair a second time.
+	auditPairs bool
+	older      windowOut // the CVEs outside the reporting window the matches read: never researched (researchqueue.go)
 	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState          // the one check of possible findings at a time (possiblecheck.go)

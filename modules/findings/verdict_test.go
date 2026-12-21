@@ -11,10 +11,12 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 )
 
-// checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, the sums over
-// its stored rows are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not
-// count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
-// and its check row go at once, its counts at the next pass) is left out: a counted device with neither rows nor a check row.
+// checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, every pair the
+// data relates has a state (unansweredPairs, counted apart from the way the pass builds the states), every undecided one with a cause
+// of a closed list (storedCauseKnown), and the sums over its stored rows are its decided, possible, no-fix, closing-gate and
+// outside-the-window counts; and once the service ran a pass, no device it does not count has rows. So the table and the coverage
+// cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows and its check row go at once, its counts at
+// the next pass) is left out: a counted device with neither rows nor a check row.
 func checkVerdicts(t testing.TB, svc *Service) {
 	t.Helper()
 	ctx := context.Background() // also run when the test ends, after its context is cancelled
@@ -43,6 +45,9 @@ func checkVerdicts(t testing.TB, svc *Service) {
 	}
 	for _, id := range slices.Sorted(maps.Keys(counts)) {
 		want := counts[id]
+		if len(want.unanswered) > 0 {
+			t.Errorf("device %s: %d related pairs have no state after the pass: %v", id, len(want.unanswered), want.unanswered)
+		}
 		have, err := storedVerdicts(ctx, svc.cfg.DB.Reader(), id)
 		if err != nil {
 			t.Fatal(err)
@@ -61,12 +66,15 @@ func checkVerdicts(t testing.TB, svc *Service) {
 		for k, st := range have {
 			got.countPair(st)
 			state[lineKey(k.cve, k.line)] = st
+			if st.by == "" && !storedCauseKnown(st.cause) {
+				t.Errorf("device %s: %s on %q is stored undecided with the cause %q, which no closed list names", id, k.cve, k.line, st.cause)
+			}
 		}
 		got.gate = gateCounts(state)
 		if !reflect.DeepEqual(got.decided, want.decided) || !reflect.DeepEqual(got.possible, want.possible) ||
-			!reflect.DeepEqual(got.noFix, want.noFix) || !reflect.DeepEqual(got.gate, want.gate) {
-			t.Errorf("device %s: the stored pair states sum to\n decided %v possible %v no fix %v gate %v\nthe pass counted\n decided %v possible %v no fix %v gate %v",
-				id, got.decided, got.possible, got.noFix, got.gate, want.decided, want.possible, want.noFix, want.gate)
+			!reflect.DeepEqual(got.noFix, want.noFix) || !reflect.DeepEqual(got.gate, want.gate) || got.outside != want.outside {
+			t.Errorf("device %s: the stored pair states sum to\n decided %v possible %v no fix %v gate %v outside %d\nthe pass counted\n decided %v possible %v no fix %v gate %v outside %d",
+				id, got.decided, got.possible, got.noFix, got.gate, got.outside, want.decided, want.possible, want.noFix, want.gate, want.outside)
 		}
 	}
 }

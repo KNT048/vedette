@@ -151,7 +151,7 @@ Device merges and deletes run the lifecycle participants (section 5.9).
 | `fnd_identity` | Which catalogue product an installed program's name is when no standard data names it: the AI's choice among the candidates the box offered, or a person's rejection, which wins. No device data. |
 | `fnd_identity_confirmed` | A person's Confirm product on one software line whose package metadata names the product; it holds only while that metadata reads as it did. |
 | `fnd_coverage_run` | The decision coverage of each match pass, counts only (the newest 30 kept). |
-| `fnd_verdict` | One row per (device, software line, CVE) the last match pass that counted the device related: what decided the pair (the source, affected or not, the closing gate's answer) or why it is undecided. Written by the pass as a difference against the device's rows; derived, not in the data export. |
+| `fnd_verdict` | One row per (device, software line, CVE) the vulnerability data relates, for every device the last match pass counted, whatever the match made of the pair: what decided it (the source, affected or not, the closing gate's answer), why it is undecided (a cause of a closed list), or that its CVE is older than the reporting window (counted apart). Written by the pass as a difference against the device's rows; derived, not in the data export. |
 | `fnd_reach_run` | The reachability audit run after a feed refresh (the newest 30 kept). |
 | `mit_applied` | Remediation items a person marked applied on a finding. Never changes the finding's state. |
 | `mit_ai_output` | The last AI-written remediation per finding and skill, kept apart from the signed packs. |

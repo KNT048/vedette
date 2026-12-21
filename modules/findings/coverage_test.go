@@ -222,3 +222,67 @@ func TestCoverage_ARowStoredBeforeDetailsReadsAsItWas(t *testing.T) {
 		t.Errorf("an old row's cause %v, want its reason with its count and no details", first)
 	}
 }
+
+// A CVE outside the reporting window on a line that holds no finding of it is read for a sure finding only; its pair is stored all
+// the same, under the reporting window's cause: an older version inside its range opens the finding, a later one leaves the pair
+// outside the window, with no question and no finding.
+func TestPairStates_AnOldCVEOnALineWithoutAFindingIsStored(t *testing.T) {
+	t.Parallel()
+	for version, want := range map[string]verdictRow{"2.6.0": {cause: CoverageOutsideWindow}, "2.4.0": {by: RangeNVD, affected: true}} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			e, match := oldQuillWorld(t, true)
+			e.feeds.vulns = []Vuln{quillOld(true)}
+			e.inv.match["a-1"] = quillDevice("a-1", version)
+			match()
+			r, ok := verdictRows(t, e, "a-1")[verdictKey{line: "s-a-1", cve: cveOldQuill}]
+			if !ok || r.by != want.by || r.affected != want.affected || r.cause != want.cause {
+				t.Errorf("stored %+v (%v), want %+v", r, ok, want)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_question`); n != 0 {
+				t.Errorf("%d questions about a CVE outside the window", n)
+			}
+			// counted apart: neither decided nor undecided, so not in pairs
+			c, ok, err := e.svc.Coverage(t.Context())
+			if wantApart := want.cause == CoverageOutsideWindow; err != nil || !ok || (c.OutsideWindowPairs == 1) != wantApart || len(c.Possible) != 0 {
+				t.Errorf("coverage %+v (%v, %v): want the pair counted apart %v, nothing undecided", c, ok, err, wantApart)
+			}
+		})
+	}
+}
+
+// otherWindowsRelease is a Windows 10 22H2 PC and a CVE on no exploited list whose NVD rows name only Windows 11 releases with their
+// fix builds: NVD's list reaches the PC's release row (a Windows release row is read with every release's rows), no row names the
+// release itself, and the match leaves the pair with nothing (no finding on the product's name alone).
+func otherWindowsRelease(t *testing.T) *env {
+	t.Helper()
+	e := newEnv(t)
+	a := winPC(19045, false, "4000", "x64")
+	a.ID = "a-1"
+	e.inv.match = map[string]Asset{"a-1": a}
+	e.inv.assets = map[string]AssetView{"a-1": {ID: "a-1", Hostname: ptr("pc-01"), IP: "192.0.2.50", Kind: "workstation", Approved: true}}
+	v := nvdWindows("CVE-2026-60850", "2025-11-12", nvdRow{"windows_11_23h2", "*", "x64", "10.0.22631.5189"},
+		nvdRow{"windows_11_24h2", "*", "x64", "10.0.26100.3775"})
+	v.Vendor, v.Product, v.DateAdded, v.Published, v.NVDAnswered = "", "", time.Time{}, t0.AddDate(0, -2, 0), true
+	vs := []Vuln{v}
+	ParseCPEs(vs)
+	e.feeds.vulns = vs
+	return e
+}
+
+// A pair only NVD's rows tie to the line (nvdReaches: no row names the line's own release, so no record row names it either) is
+// related all the same: the pass stores it, undecided, and nothing else changes (no finding, no question).
+func TestPairStates_APairOnlyNVDsRowsNameIsStored(t *testing.T) {
+	t.Parallel()
+	e := otherWindowsRelease(t)
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r, ok := verdictRows(t, e, "a-1")[verdictKey{line: "s-win", cve: "CVE-2026-60850"}]
+	if !ok || r.by != "" || r.cause == "" {
+		t.Errorf("stored %+v (%v), want an undecided pair with a cause", r, ok)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding`) + e.count(`SELECT count(*) FROM fnd_question`); n != 0 {
+		t.Errorf("%d findings and questions, want none", n)
+	}
+}

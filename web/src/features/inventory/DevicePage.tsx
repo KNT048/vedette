@@ -37,6 +37,7 @@ import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
 import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
+import { PairsLine } from './PairsLine'
 import { CheckCard, CheckedWhen, FirstMatchNote, NoFindings, pageBadge, useCheckEnded, type AddWith } from './CheckState'
 import { useScanning } from '@/features/scanning/api'
 import { factsOf, scanRefusal } from '@/features/scanning/canScan'
@@ -789,6 +790,8 @@ function Body() {
           {menu}
         </>} />
       {/* a change whose match was still running when the box answered: what came of it, read until it settled */}
+      {/* what the data says of its software, as the last full check stored it */}
+      <PairsLine pairs={d.check?.pairs} />
       <LastChange device={{ id: a.id, name }} />
       {a.is_box ? <BoxNotice assetId={a.id} /> : null}
       {/* #829: before the approval, since merging a new row into the known device answers its approval too */}

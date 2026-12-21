@@ -783,6 +783,12 @@ type Match struct {
 	// gate: on a "not affected" or "ruled out", what the closing gate reads from the step that decided it (gateshadow.go); recorded
 	// beside the outcome, never read to decide it.
 	gate *gateShadow
+	// reach: matchOne's nvdReaches of the pair when it read the row through NVD's list (viaNVD): 0 when it did not ask, 1 + whether it
+	// holds otherwise; kept by devMatch.noteReach so the coverage does not ask again. Never read to decide anything.
+	reach uint8
+	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
+	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
+	silent string
 }
 
 // otherLines is Match.Lines of best: of the other matches of the entry, the best one of each other software line that would stand
@@ -816,7 +822,11 @@ type MatchResult struct {
 	// Reached are the software lines with a version that at least one entry of the catalogue reached (the entry names the product:
 	// the match found a finding, a question, or proved the version outside every range). A device with none cannot be checked: nothing
 	// could be compared with anything (devicecheck.go).
-	Reached  []string `json:"-"` // not part of the answer the fixtures keep
+	Reached []string `json:"-"` // not part of the answer the fixtures keep
+	// Related, when Reached is empty, are the software lines with a version (as Reached reads them: never a Windows build without its
+	// revision) that the data relates to an entry (relatedPair) though no entry reached them: their pairs are stored, undecided or
+	// outside the reporting window, so the device was checked all the same (devicecheck.go). Empty when Reached is not.
+	Related  []string `json:"-"`
 	New      []Match
 	Existing []Match // pair already present (open or closed): never recreated or reopened
 	// NeedVersion lists, per software, the exploited CVEs of its product that cannot be checked because the
@@ -1054,6 +1064,9 @@ type devMatch struct {
 	reads     []*entryRead  // per entry, its reading of the rows; nil until asked
 	// own is, per row the AI identified (Software.AIProduct), the row read by its own names alone; nil for every other row.
 	own []*ownRow
+	// reach: per (entry, row), nvdReaches as the row's reading asked it (noteReach), for the coverage's relation (reachOf); nil until
+	// the first.
+	reach map[int]bool
 	// relatedRow: per row, it reached a pair the coverage relates (pairStates sets it); nil until counted.
 	relatedRow []bool
 	// speak: the rows by the names speakRows reads, built on first use; speakAt[i] == speakGen marks the rows of the entry being read.
@@ -1100,6 +1113,9 @@ type entryRead struct {
 	// named are the rows of a CVE outside the reporting window that its ranges name (sureRow reads such a row for a sure finding only, so
 	// its proof never closes anything): the rows the entry reached all the same, for MatchResult.Reached. In row order.
 	named []int
+	// visited are the rows the reading read, in row order: every other row speakRows set aside, which no reader of the entry reaches
+	// (nvdReaches), so pairStates relates it by the record's and the distribution's names alone (relatedBy).
+	visited []int
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
@@ -1199,6 +1215,7 @@ func (d *devMatch) read(vi int) *entryRead {
 			}
 			continue
 		}
+		e.visited = append(e.visited, i)
 		if d.a.windowMode(v, storedLine(d.sws[i].ID)) == readSure { // an old CVE on a line no finding of it holds (window.go)
 			r.sureRow(e, i, keyed)
 			continue
@@ -1271,6 +1288,9 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 	key := r.key
 	info, nm := d.infos[i], d.named[i][vi]
 	m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+	if m.reach != 0 { // read with the row's own reading (dm.infos): what the coverage's relation asks too (relatedBy)
+		d.noteReach(i, vi, m.reach == 2)
+	}
 	if p := s.AIProduct; p != nil && p.Confirmed != nil && out == outMatch { // the finding says what its product rests on
 		m.Evidence.Identity = p.note()
 		m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(p.Basis, 300) +
@@ -1502,6 +1522,22 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 	return m0, out0, false, false
 }
 
+// noteReach keeps nvdReaches of row i and entry vi as the row's reading asked it.
+func (d *devMatch) noteReach(i, vi int, reaches bool) {
+	if d.reach == nil {
+		d.reach = map[int]bool{}
+	}
+	d.reach[vi*len(d.sws)+i] = reaches
+}
+
+// reachOf is nvdReaches of row i and entry vi: what the row's reading found, else asked now.
+func (d *devMatch) reachOf(i, vi int) bool {
+	if r, ok := d.reach[vi*len(d.sws)+i]; ok {
+		return r
+	}
+	return nvdReaches(d.a, d.sws[i], d.infos[i], d.vulns[vi])
+}
+
 // result is the MatchResult of the entries idx of the list (every entry, in list order, when idx is nil) for a device that has a
 // finding of the CVEs in have: MatchAsset of those entries.
 func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
@@ -1685,7 +1721,48 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		}
 	}
 	d.explainUnchecked(res.Unchecked, vulns)
+	if len(res.Reached) == 0 {
+		res.Related = d.related(idx)
+	}
 	return res
+}
+
+// related is MatchResult.Related of the entries idx (every entry when nil): the lines with a version reach would read that the data
+// relates to an entry (relatedBy, asked of the readers only for a row the entry's reading read, as pairStates asks it), but for a row
+// an identity rule places on another product (entryRead.apart).
+func (d *devMatch) related(idx []int) []string {
+	var rows []int
+	for i, s := range d.sws {
+		if strings.TrimSpace(s.Version) != "" && d.infos[i].winOnly == 0 {
+			rows = append(rows, i)
+		}
+	}
+	var out []string
+	n := len(d.vulns)
+	if idx != nil {
+		n = len(idx)
+	}
+	for k := 0; k < n && len(rows) > 0; k++ {
+		vi := k
+		if idx != nil {
+			vi = idx[k]
+		}
+		v := d.vulns[vi]
+		if !ValidCVE(v.CVE) {
+			continue
+		}
+		e, ek := d.read(vi), keyOf(v)
+		rows = slices.DeleteFunc(rows, func(i int) bool {
+			if slices.Contains(e.apart, i) || relatedBy(d, i, vi, ek, readersOf(slices.Contains(e.visited, i))) == relNone {
+				return false
+			}
+			if id := d.sws[i].ID; !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+			return true
+		})
+	}
+	return out
 }
 
 // apart is the unchecked rows of us on no line that has its own word on the entry: a row that needs a version (its "add the version"
@@ -1963,11 +2040,20 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 	var out outcome
 	switch {
 	case s.Guess: // a sensor's guess is never matched (observe.Software.Guess)
-		return Match{}, outNone
+		return Match{silent: SilentGuess}, outNone
 	case keyed:
 		m, out = judge(a, s, in, v, key, now)
 	case named && (v.listed() || offListReading(s, in, v)):
-		m, out = viaNVD(a, s, in, v, now)
+		reaches := nvdReaches(a, s, in, v)
+		m, out = viaNVD(a, s, in, v, now, reaches)
+		m.reach = 1
+		if reaches {
+			m.reach = 2
+		}
+	case named && !trustedReading(s): // a version read from the network is compared with listed CVEs only
+		return Match{silent: SilentReadingUntrusted}, outNone
+	case named: // a distribution's package its distribution's data has no word on, for a CVE on no list (offListReading)
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	default:
 		return Match{}, outNone
 	}
@@ -1986,8 +2072,8 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 // (schemeDecides): its version decides the CVE, which joins the line's version item. A row its distribution may have built (a package database row, the Linux kernel) goes only by the
 // distribution's own word: NVD's upstream ranges do not see the fixes it backports (an Android entry that also lists
 // linux_kernel on Ubuntu's kernel). An Edge Legacy row is never reached: NVD writes Chromium Edge's ranges under microsoft:edge too.
-func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outcome) {
-	reaches := nvdReaches(a, s, in, v)
+// reaches is nvdReaches of the pair, which matchOne asks first.
+func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool) (Match, outcome) {
 	if !reaches && (in.given || !schemeDecides(a, s, in, v)) {
 		return Match{}, outNone
 	}
@@ -1997,24 +2083,24 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		if out == outNeedVersion {
 			return m, out
 		}
-		return Match{}, outNone
+		return Match{silent: SilentVendorElsewhere}, outNone
 	}
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
 		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
-			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
+			return Match{silent: SilentListIncomplete}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
 	}
 	if m.waits { // the distribution's data for the package is not in yet: no finding, and an open one is not proved gone
 		return m, out
 	}
 	if out == outRuledOut && m.lineUnlisted { // no proof and no finding: the row is asked about (uncheckedRow)
-		return Match{lineUnlisted: true}, outNone
+		return Match{lineUnlisted: true, silent: SilentListIncomplete}, outNone
 	}
 	if out == outNotAffected || (out == outMatch || out == outQuestion) && (m.bounded || m.eol) { // an end of life: NVD names the line
 		return m, out // itself (eolUnbounded reads its own rows only) and no version would decide it (INV-4n)
 	}
-	return Match{}, outNone
+	return Match{silent: silentOf(m, out)}, outNone // what judge's outcome says nothing about on this path, by its cause
 }
 
 // nvdReaches says whether viaNVD reads v for the row: the vendor's own rows name its product and may decide it (schemeNames), or
@@ -2314,20 +2400,20 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
 	}
 	if distroUnread(in) { // a package its distribution built, of a distribution whose data Vedette does not read: asked, never NVD's
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
 		if d.noFix() && !v.exploited() {
 			// decided affected with no fix yet (DistroNoFixYet): no finding, which would ask for an update that does not exist; no
 			// proof either, so nothing closes (the coverage counts it decided, CoverageDistroNoFix)
-			return Match{}, outNone
+			return Match{silent: CoverageDistroNoFix}, outNone
 		}
 		return distroMatch(a, s, in, v, d, now)
 	}
 	if d := in.pkgDistro; d != nil && d.silenceAsks && (in.pkgVer == "" || in.pkgSrc == "" || d.own(d.source(in.pkgSrc), in.pkgVer, false)) {
 		// its data has no word on its own build, or the row lacks the full version its data compares (version_needed): asked
 		// (distroSilence), never NVD's; a release without its mark was made an upstream build already (newSWInfo)
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	if distroDecides(in, v) {
 		// the distribution built it and its data has no word on it: only that word decides, never NVD's upstream ranges, which do not
@@ -2336,7 +2422,7 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		if tm, ok := triagedAffected(a, s, in, v, now); ok {
 			return tm, outMatch
 		}
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	m, out := judgeRanges(a, s, in, v, key, now)
 	m.upstream = m.upstream || out == outMatch && upstreamJudges(in, v) // the upstream release of a package its distribution names no fix of
@@ -2436,8 +2522,10 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
 		v.RangesFrom = RangesCVEOrgPartial
 	}
+	partial := false // the CNA's list set the No aside (SilentListIncomplete, should the pair end with nothing)
 	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
 		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
+		partial = true
 	}
 	agreed := ""        // the readings every one of which gave the verdict (everyReading)
 	var agreedBy *Proof // the statement those readings rest on, for the closing gate; nil when none is stated
@@ -2495,9 +2583,16 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			if named, ok := othersNamed(s, in, v); ok { // the gate names the products when the line's identity places them as others
 				gate = shadowOthersNamed(in, named)
 			}
-			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: gate}, outRuledOut
+			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: gate, silent: SilentOtherProduct}, outRuledOut
 		}
-		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin)}, outRuledOut
+		why := SilentNoProof
+		switch {
+		case unlisted:
+			why = SilentListIncomplete
+		case isWin:
+			why = SilentOtherRelease
+		}
+		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin), silent: why}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
@@ -2552,6 +2647,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || schemeRd.raised ||
 			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
 		m.everyRow = within.fromZero() || within.IsZero() && every
+		switch {
+		case m.bounded:
+		case within.EndExcl == "" && within.EndIncl == "": // a range with no end: no version past its start decides it
+			m.silent = SilentEveryVersion
+		case within.StartIncl != "" && within.StartIncl == within.EndIncl: // a row of exactly this version, no fix known
+			m.silent = SilentExactVersion
+		}
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}
@@ -2616,9 +2718,17 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m.backed = w.later // WinLaterNote compares the device's revision with a fix build NVD gives
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s", name, sw, w.note)
 	case len(v.Affected) == 0: // No "run a scan" (the page may show the result of the scan that just ran)
+		m.silent = CausePendingNVD
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s lists no affected versions for %s yet, so Vedette cannot tell whether this version is affected; compare it with the vendor advisory.", name, sw, v.rangesBy(true), v.CVE)
 	default:
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. Vedette cannot compare version %s with the versions %s lists as affected by %s; compare it with the vendor advisory.", name, sw, clean(in.ver), v.rangesBy(false), v.CVE)
+	}
+	switch {
+	case partial && tri == Unknown: // the version is outside a list that does not say every version's status
+		m.silent = SilentListIncomplete
+	case tri == Unknown && m.silent == "" && winRelease(in) && !recordNames(s, in, v):
+		// the rows name other Windows releases only (NVD's, or a CVE record's that windowsDecide does not read)
+		m.silent = SilentOtherRelease
 	}
 	switch {
 	case ps.ask != askNone: // Only a person's answer decides; the CVE goes to "Could not be checked" with the question
@@ -2659,6 +2769,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	m.Evidence.CheckedAt = now
 	return m, outMatch
+}
+
+// winRelease says the row is a Windows release (winDevice).
+func winRelease(in swInfo) bool {
+	_, ok := winDevice(in)
+	return ok
 }
 
 // SNMPFresh is how recent the device's last successful SNMP answer must be for the version it states to confirm a finding: a device

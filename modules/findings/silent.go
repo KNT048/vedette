@@ -81,6 +81,11 @@ func whySilent(dm *devMatch, i, vi int) string {
 	}
 	m, out := matchOne(dm.a, s, in, v, keyed, key, dm.named[i][vi], dm.now)
 	if out == outNone && !m.lineUnlisted {
+		if m.silent == "" && schemeDecides(dm.a, s, in, v) {
+			// viaNVD reads a line with a version only where the vendor's rows decide it (schemeNames) or NVD's list names it: rows of the
+			// vendor that place no release of the line's
+			return SilentVendorElsewhere
+		}
 		return m.silent
 	}
 	return silentOf(m, out)

@@ -84,6 +84,9 @@ type Coverage struct {
 	// OutsideWindow is how many CVEs of the pass's match set (CVEs naming a product the devices run) are outside the reporting window
 	// with no finding holding them (window.go): read for a sure finding only, neither decided nor undecided, not in Pairs.
 	OutsideWindow int `json:"outside_window"`
+	// OutsideWindowPairs is how many (line, CVE) pairs of those CVEs the pass stored with the cause CoverageOutsideWindow: related to a
+	// line, read for a sure finding only, counted apart from Pairs.
+	OutsideWindowPairs int `json:"outside_window_pairs"`
 	// OlderLoading: the first fill of the older CVEs of the devices' software is owed or under way (feeds old tier), so their findings
 	// are still to come. Read when the coverage is asked, never part of a pass's counts.
 	OlderLoading bool             `json:"older_loading"`
@@ -181,6 +184,7 @@ type deviceCover struct {
 	lines    int
 	decided  map[string][2]int // source -> affected, not affected
 	possible map[causeDetail]int
+	outside  int // the pairs stored with the cause CoverageOutsideWindow: neither decided nor undecided (M-15)
 	identity map[string]int
 	// unlinked are the lines of identity none the AI may be asked about (unlinkedOf), by name; byAI the names of the lines the AI
 	// identified (a person's "Not this product" matches these devices again at once).
@@ -327,6 +331,7 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 			possible[k] += n
 			out.Pairs += n
 		}
+		out.OutsideWindowPairs += d.outside
 		for k, n := range d.identity {
 			identity[k] += n
 		}
@@ -463,10 +468,11 @@ func (s *Service) storeCoverage(ctx context.Context) error {
 type pairState struct {
 	by       string // the deciding source; "" when undecided
 	affected bool
-	cause    string // undecided: why (PossibleCause, or an unnamed class)
+	cause    string // undecided: why (PossibleCause, DistroSilences, silentCauses), or outside the reporting window (counted apart)
 	detail   string // undecided with a question: the matcher's own reason (coverDetail)
 	// gate: for a pair decided not affected by a proof or ruled out, the closing gate's answer in shadow (gateWould), its cause and
-	// the producer of the step that decided it; "" otherwise. exploited: some exploitation signal names the CVE (Vuln.exploited).
+	// the producer of the step that decided it; "" otherwise. exploited: some exploitation signal names the CVE (Vuln.exploited), on
+	// such a pair and on one only pairStates' net relates (no finding, question or proof of it); false on every other.
 	gate, gateCause, gateBy string
 	exploited               bool
 	// noFix: decided by CoverageDistroNoFix, the distribution's reason (NoFixReasons), and kernel whether the line is the device's
@@ -516,7 +522,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) (deviceCover, map[st
 	return d, state
 }
 
-// countPair counts pair state st in d's decided, possible and no-fix counts.
+// countPair counts pair state st in d's decided, possible, no-fix and outside-the-window counts.
 func (d *deviceCover) countPair(st pairState) {
 	why := ""
 	if st.by != "" && !st.affected {
@@ -542,6 +548,8 @@ func (d *deviceCover) countPair(st pairState) {
 	case st.by != "":
 		n := d.decided[st.by]
 		d.decided[st.by] = [2]int{n[0], n[1] + 1}
+	case st.cause == CoverageOutsideWindow: // counted apart, never undecided (M-15)
+		d.outside++
 	default:
 		d.possible[causeDetail{st.cause, st.detail}]++
 	}
@@ -578,7 +586,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 	var shadows map[string]*pairShadow // lineKey -> what the closing gate reads from the steps that decided it (Match.gate); nil when off
 	linked := map[string]bool{}        // stored line id -> the line has a related pair
 	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
+	hot := map[string]bool{}           // lineKey -> some exploitation signal names the CVE, for a pair only the net below relates
 	seen := make(map[string]bool, len(dm.vulns))
+	visited := make([]bool, len(dm.sws)) // the rows of the entry being counted its reading read (entryRead.visited)
 	for vi, v := range dm.vulns {
 		if !ValidCVE(v.CVE) || seen[v.CVE] {
 			continue
@@ -650,12 +660,15 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		if v.Vendor != "" || v.Product != "" {
 			cand = dm.allRows
 		}
+		for _, i := range e.visited {
+			visited[i] = true
+		}
 		for _, i := range cand {
 			s := dm.sws[i]
 			// every pair the data relates (relatedPair) has a state, whatever the match made of it: the safety net under the outcomes
 			rel := relNone
 			if !reached[i] {
-				rel = relatedBy(dm, i, vi, ek)
+				rel = relatedBy(dm, i, vi, ek, visited[i])
 			}
 			if rel == relNone {
 				continue
@@ -665,7 +678,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 				// an old CVE on a line that holds no finding of it: stored, counted apart (M-15). It ties no line to a product, so the
 				// identity and the installations nothing can judge read as they do for the CVEs inside the window.
 				if key := lineKey(v.CVE, line); related[key] == "" {
-					related[key] = CoverageOutsideWindow
+					related[key], hot[key] = CoverageOutsideWindow, v.exploited()
 				}
 				continue
 			}
@@ -689,12 +702,15 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			}
 			// the distribution's "affected, no fix yet" on one reading of the line decides it, whatever another reading's silence
 			if key := lineKey(v.CVE, line); related[key] == "" || class == DistroNoFixYet {
-				related[key] = class
+				related[key], hot[key] = class, v.exploited()
 				if class == DistroNoFixYet {
 					noFix[key] = noFixOf(s, dm.infos[i], v)
 				}
 			}
 			linked[line], dm.relatedRow[i] = true, names(i)
+		}
+		for _, i := range e.visited {
+			visited[i] = false
 		}
 	}
 	state := map[string]pairState{}
@@ -748,8 +764,8 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			state[key] = shadows[key].on(dm, pairState{by: proofs[key]})
 		case ruledOut[key] != "":
 			state[key] = shadows[key].on(dm, pairState{by: ruledOut[key]})
-		default: // reached, and neither a finding, a question nor a proof
-			state[key] = pairState{cause: class}
+		default: // related, and neither a finding, a question nor a proof
+			state[key] = pairState{cause: class, exploited: hot[key]}
 		}
 	}
 	return state, linked
@@ -805,7 +821,7 @@ func coverDetail(q Question) string {
 // Every such pair, but one an identity rule places on another product (entryRead.apart), ends a match pass with a stored state
 // (pairStates; checked independently by unansweredPairs).
 func relatedPair(dm *devMatch, i, vi int) bool {
-	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi])) != relNone
+	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi]), true) != relNone
 }
 
 // relation is how the data relates a pair (relatedBy).
@@ -817,8 +833,10 @@ const (
 	relReader          // only the matcher's own readers reach it (nvdReaches, schemeDecides): whySilent names its cause
 )
 
-// relatedBy is how relatedPair relates row i to entry vi, with the entry's key read once (keyOf).
-func relatedBy(dm *devMatch, i, vi int, ek entryKey) relation {
+// relatedBy is how relatedPair relates row i to entry vi, with the entry's key read once (keyOf). read false says the entry's reading
+// did not read the row (entryRead.visited: speakRows set it aside), so no reader of the entry reaches it and nvdReaches is not asked:
+// the pass asks it only of the rows its reading read, and unansweredPairs, which asks it of every row, checks that nothing is lost.
+func relatedBy(dm *devMatch, i, vi int, ek entryKey, read bool) relation {
 	s := dm.sws[i]
 	switch {
 	case s.Guess:
@@ -832,7 +850,7 @@ func relatedBy(dm *devMatch, i, vi int, ek entryKey) relation {
 	switch {
 	case recordNames(s, in, v) || distroSpeaks(in, v):
 		return relNamed
-	case nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v):
+	case read && nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v):
 		return relReader
 	}
 	return relNone

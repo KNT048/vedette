@@ -660,8 +660,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   party's record, `trustRow`; a vendor's rows in its notation before NVD, `schemeJudge`) and move onto it later.
   `TestLineJudge_SourcePrecedence`.
 - **M-14 Decision coverage.** Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched
-  (a row of the line reached by the entry's key or rows, as the matcher reads the rows that name a line: `rowEntries`, so an entry about
-  another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing; or a finding or question of the pair), what decided it: the source (the
+  (`relatedPair`, the one relation, whatever the match made of the pair: a row of the line that is no guess, reached by the entry's
+  exploited-list key, or one NVD's list may name whose entry's rows name it as the matcher reads the rows that name a line,
+  `rowEntries`, so an entry about another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing, or whose
+  distribution's data speaks for it, or that the matcher's own readers reach, `nvdReaches`, `schemeDecides`; and an identity rule that
+  places the row on another product takes it out; or a finding or question of the pair), what decided it: the source (the
   `range_origin` vocabulary (`platform_list`, the hand list of platform limits, only in rows stored before it stopped deciding,
   INV-16), `person` for an answered question, `advisory` for a
   check the box settled, `ai_read` for a finding the AI's reading opened; an AI "not affected" decides only once a person confirms it,
@@ -674,7 +677,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `version_needed` for an agent's package row without its release; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`), or an
   unnamed class (`other_distro_silent`, `other_record_unread`, `other_dropped`: the matcher reached the pair and neither decided nor
   asked, so nobody is told why; the target is none), or `identity_unproven` for a pair only a chosen product reached (P-9, P-9m) whose
-  reading the guard set aside. Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `metadata`, `ai`,
+  reading the guard set aside; a pair only the matcher's readers relate and the match leaves with nothing takes the cause the matcher
+  gives where it drops the pair (`whySilent`, `Match.silent`; `silent.go`: `reading_untrusted`, `list_incomplete`,
+  `rows_name_other_release`, `rows_name_other_hardware`, `rows_name_other_product`, `every_version_row`, `vendor_rows_elsewhere`,
+  `version_missing`, `windows_revision_missing`, `version_not_comparable`, `platform_unknown`, `no_proof`, `guess`; the
+  distribution's "affected, no fix yet" stays decided, and a person's answer about the line's system decides as `person`). Every
+  undecided pair's cause is on one of these closed lists (`storedCauseKnown`); and every related pair has a state at the end of the
+  pass, counted apart from the way the pass builds the states (`unansweredPairs`; `checkVerdicts` runs both at the end of every test of
+  the module, `TestSilent_EveryStoredCauseIsInTheClosedList`, `TestPairStates_APairOnlyNVDsRowsNameIsStored`,
+  `TestSilent_APairOnlyTheReadersRelateTakesTheMatchersCause`, `TestSilent_ThirdPartyListThatStopsBelowTheVersion`). Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `metadata`, `ai`,
   `ai_family`, `none`). Only the closing gate's decisions count as "not affected": a pair the matcher decided not affected or ruled
   out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
   in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
@@ -711,8 +722,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   changes no finding or question. The test-only build tag `holdout` runs the matcher without the catalogue's CPE aliases, so the same pass
   shows what rests on catalogue rows. `TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue` (made-up products in every
   standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set
-  outside the reporting window that no finding holds, read for a sure finding only (M-15), are counted apart (`Coverage.outside_window`),
-  never as pairs or as undecided; a line that reads one for a sure finding only is no pair of it and no distribution's miss.
+  outside the reporting window that no finding holds, read for a sure finding only (M-15), are counted apart (`Coverage.outside_window`);
+  a pair of one the data relates to a line that holds no finding of it is stored with the cause `outside_window` and counted apart too
+  (`Coverage.outside_window_pairs`), never in `pairs`, as decided or as undecided; it ties no line to a product (identity, the
+  installations nothing can judge) and is no distribution's miss (`TestPairStates_AnOldCVEOnALineWithoutAFindingIsStored`).
 - **M-14s Stored pair states.** `fnd_verdict` holds, for every device the match pass counted, one row per pair it counted (device,
   stored software line, '' for the network OS a device states without one, CVE), with the pass's state of the pair as it is
   (`pairState`: the deciding source and affected, or the undecided cause and detail; the closing gate's answer, cause and producer;
@@ -721,8 +734,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   pairs it counted, written as a difference (no write when nothing changed; `updated_at` is when a row last changed). A device the
   pass did not count keeps its rows, as it keeps its counts; a device the pass no longer covers (deleted, ignored, merged away) loses
   them at the end of the pass (`pruneVerdicts`). A line the device no longer has loses its rows at its next match. After every pass,
-  the rows of each device the pass counted are the pairs of its last counted match and sum to its counts (decided by source, possible
-  by cause and detail, no fix, the gate's answers). Between passes they can differ in two cases: a merge or a delete removes the
+  the rows of each device the pass counted are the pairs of its last counted match, one for every pair the data relates (M-14), and
+  sum to its counts (decided by source, possible by cause and detail, no fix, the gate's answers, the pairs outside the reporting
+  window). Between passes they can differ in two cases: a merge or a delete removes the
   device's rows at once (`deleteAssetTx`, `DeviceMerged`, the foreign key to `inv_asset`) while its counts, kept in memory, go at the
   next pass; and a device whose rows could not be written keeps its old rows (none on its first pass) beside its new counts, is not
   stamped, and the next pass matches it in full and writes them. Every test on the module's test environment checks the sums at its
@@ -750,7 +764,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the finding's other lines (`otherLines`, `nameOnlyBeside` read the sure matches only). A finding it opens makes the line hold the CVE,
   so from the next match the line reads it in full. Another device on the same affected version, or a second line of the product on the
   device (a second install, a new line, a merged device), gets its own finding; on a version that is not affected, or without one, it
-  gets nothing (not "undecided": out of scope). A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
+  gets nothing (not "undecided": out of scope; the pair is stored with the cause `outside_window` and counted apart, M-14). A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
   was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
   than the reporting window, in its event, history and audit row). One the match no longer detects but asks a question about (the
   same device, line and CVE, a question not answered as stored, whoever or whatever answered it: `openQuestions`, which reads the

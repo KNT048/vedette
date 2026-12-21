@@ -107901,6 +107901,9 @@ type FindingsGetFindingsCoverageOK struct {
 	// gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not
 	// in pairs. 0 while CVEs of every age are reported.
 	OutsideWindow int `json:"outside_window"`
+	// The (software line, CVE) pairs of those older CVEs that the data relates to a line: each is stored
+	// with the cause outside_window (no question, no finding) and counted here, not in pairs.
+	OutsideWindowPairs int `json:"outside_window_pairs"`
 	// (software line, CVE) pairs the catalogue relates on them.
 	Pairs int `json:"pairs"`
 	// Undecided pairs by cause, the most first.
@@ -107955,6 +107958,11 @@ func (s *FindingsGetFindingsCoverageOK) GetOlderLoading() bool {
 // GetOutsideWindow returns the value of OutsideWindow.
 func (s *FindingsGetFindingsCoverageOK) GetOutsideWindow() int {
 	return s.OutsideWindow
+}
+
+// GetOutsideWindowPairs returns the value of OutsideWindowPairs.
+func (s *FindingsGetFindingsCoverageOK) GetOutsideWindowPairs() int {
+	return s.OutsideWindowPairs
 }
 
 // GetPairs returns the value of Pairs.
@@ -108015,6 +108023,11 @@ func (s *FindingsGetFindingsCoverageOK) SetOlderLoading(val bool) {
 // SetOutsideWindow sets the value of OutsideWindow.
 func (s *FindingsGetFindingsCoverageOK) SetOutsideWindow(val int) {
 	s.OutsideWindow = val
+}
+
+// SetOutsideWindowPairs sets the value of OutsideWindowPairs.
+func (s *FindingsGetFindingsCoverageOK) SetOutsideWindowPairs(val int) {
+	s.OutsideWindowPairs = val
 }
 
 // SetPairs sets the value of Pairs.
@@ -108420,12 +108433,21 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
 	// pre_release_channel, kind_not_allowed, product_unproved, identity_rule or others_named;
 	// affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the
-	// vendor's advisory text, which the gate takes no proof from), or an unnamed class: pairs the matcher
-	// reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a
-	// distribution's package its data has no word on; other_record_unread: the rows name the product and
-	// give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not
-	// listed). A pass counted before causes were kept names an undecided reason (Undecided.reason),
-	// ai_proposal or other here.
+	// vendor's advisory text, which the gate takes no proof from), or why the matcher left a pair it
+	// relates with no outcome (reading_untrusted: the version was read from the network and the CVE is on
+	// no exploited list; list_incomplete: a third party's list, or one that does not state every version's
+	// status, and the version is outside it; rows_name_other_release, rows_name_other_hardware,
+	// rows_name_other_product: the rows name other releases, hardware or products only; every_version_row:
+	// the row that names the line holds every version; vendor_rows_elsewhere: the vendor's rows place no
+	// release of the line; version_missing: the line has no version; windows_revision_missing: a Windows
+	// build without its update revision; version_not_comparable: the version cannot be compared with the
+	// rows; platform_unknown: the CVE affects some systems only and nothing tells which one the line runs
+	// on; no_proof: the version is outside the rows, with nothing that proves it not affected; guess: a
+	// sensor's guess, never matched), or an unnamed class: pairs the matcher reached and neither decided
+	// nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has
+	// no word on; other_record_unread: the rows name the product and give nothing the matcher compares;
+	// other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes
+	// were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a

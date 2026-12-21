@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -202,14 +203,105 @@ ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail
 	switch {
 	case !complete || cov.At.Before(passStart):
 		t.Logf("the match pass did not count every device: its stored pair states are not compared with a coverage")
-	case rows != cov.Pairs:
-		t.Errorf("%d stored pair states, the pass counted %d pairs", rows, cov.Pairs)
+	case rows != cov.Pairs+cov.OutsideWindowPairs:
+		t.Errorf("%d stored pair states, the pass counted %d pairs and %d outside the reporting window", rows, cov.Pairs, cov.OutsideWindowPairs)
 	}
 	dumpRows(t, db, w, "verdict", `SELECT asset_id, software_id, cve, decided_by, affected, cause, detail, gate, gate_cause, gate_by, exploited, no_fix, kernel
 FROM fnd_verdict ORDER BY asset_id, software_id, cve`)
+	auditPairs(t, svc, db, cov)
+	ruleOne(t, inv, db, ids)
 	if err := w.Flush(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// auditPairs prints, after the match pass, the count checks the findings tests run at the end of every test (findings checkVerdicts):
+// the stored undecided pairs whose cause no closed list names, the coverage's installations nothing can judge and the distribution's
+// missed pairs, then, from one more pass that matches every device in full with the check on, the related pairs left without a state.
+func auditPairs(t *testing.T, svc *findings.Service, db *store.DB, cov findings.Coverage) {
+	t.Helper()
+	causes := map[string]int{}
+	for _, c := range queryStrings(t, db, `SELECT cause FROM fnd_verdict WHERE decided_by = ''`) {
+		causes[c]++
+	}
+	unknown := 0
+	for _, c := range slices.Sorted(maps.Keys(causes)) {
+		if !findings.StoredCauseKnown(c) {
+			unknown += causes[c]
+			t.Logf("audit: cause %q on no closed list: %d stored pairs", c, causes[c])
+		}
+	}
+	t.Logf("audit: stored undecided causes on no closed list: %d; undecided by cause: %v", unknown, causes)
+	if u, err := json.Marshal(cov.Unjudged); err == nil {
+		t.Logf("audit: unjudged %s", u)
+	}
+	if m, err := json.Marshal(cov.DistroMissed); err == nil {
+		t.Logf("audit: distro_missed %s", m)
+	}
+	t.Logf("audit: coverage pairs %d, outside the reporting window %d (%d CVEs)", cov.Pairs, cov.OutsideWindowPairs, cov.OutsideWindow)
+	svc.AuditPairs()
+	t0 := time.Now()
+	if _, err := svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	missing, devices := 0, 0
+	for id, pairs := range svc.PairAudit() {
+		missing += len(pairs)
+		devices++
+		t.Logf("audit: device %s: %d related pairs without a state, first %v", id, len(pairs), pairs[:min(len(pairs), 5)])
+	}
+	t.Logf("audit: related pairs without a state: %d on %d devices (checked in a pass of %v)", missing, devices, time.Since(t0).Round(time.Millisecond))
+}
+
+// ruleOne prints the measurement of rule 1 (every statement a device makes about its own system with a version is a stored line),
+// after the catalogue pass read every device's statements again: (a) the devices with such a statement no stored line holds, (b) those
+// the match stands in a row of its own for (the network OS no line holds), each with its kind, maker, model and statement, never its
+// name or address; and (c) the named exceptions with their counts.
+func ruleOne(t *testing.T, inv findingsInventory, db *store.DB, ids []string) {
+	t.Helper()
+	var missing, built, modelOnly, guessOnly, agentDistro, cardMaker int
+	for _, id := range ids {
+		a, ok, err := inv.MatchInput(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			continue
+		}
+		var kind, maker, model string
+		if err := db.Reader().QueryRowContext(t.Context(), `SELECT ifnull(kind, ''), ifnull(vendor, ''), ifnull(model, '') FROM inv_asset WHERE id = ?`, id).Scan(&kind, &maker, &model); err != nil {
+			t.Fatal(err)
+		}
+		r := findings.RuleOneOf(a, maker)
+		if len(r.Missing) > 0 {
+			missing++
+			t.Logf("rule 1 (a): %s, maker %q, model %q: statements with a version and no stored line: %q", kind, maker, model, r.Missing)
+		}
+		if r.BuiltOS {
+			built++
+			t.Logf("rule 1 (b): %s, maker %q, model %q: the match stands in its network OS row (SNMP %q, announced %v)", kind, maker, model, a.SNMPOS, a.StatedOS)
+		}
+		var own, card int
+		if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FILTER (WHERE source NOT IN ('passive', 'nmap')), count(*) FILTER (WHERE source IN ('passive', 'nmap'))
+FROM inv_observation WHERE asset_id = ? AND field = 'vendor'`, id).Scan(&own, &card); err != nil {
+			t.Fatal(err)
+		}
+		if own == 0 && card > 0 {
+			cardMaker++
+		}
+		if r.ModelOnly {
+			modelOnly++
+		}
+		if r.GuessOnly {
+			guessOnly++
+		}
+		if r.AgentDistro {
+			agentDistro++
+		}
+	}
+	t.Logf("rule 1: (a) devices with a stated system version and no line: %d; (b) devices the match builds an OS row for: %d", missing, built)
+	t.Logf("rule 1 (c) named exceptions: model with no stated version %d; only guessed lines %d; maker only from the network card %d; agent machine of a distribution %d",
+		modelOnly, guessOnly, cardMaker, agentDistro)
 }
 
 func dumpRows(t *testing.T, db *store.DB, w io.Writer, kind, q string) {

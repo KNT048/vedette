@@ -200593,6 +200593,10 @@ func (s *FindingsGetFindingsCoverageOK) encodeFields(e *jx.Encoder) {
 		e.Int(s.OutsideWindow)
 	}
 	{
+		e.FieldStart("outside_window_pairs")
+		e.Int(s.OutsideWindowPairs)
+	}
+	{
 		e.FieldStart("pairs")
 		e.Int(s.Pairs)
 	}
@@ -200610,7 +200614,7 @@ func (s *FindingsGetFindingsCoverageOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsCoverageOK = [12]string{
+var jsonFieldsNameOfFindingsGetFindingsCoverageOK = [13]string{
 	0:  "at",
 	1:  "decided",
 	2:  "devices",
@@ -200620,9 +200624,10 @@ var jsonFieldsNameOfFindingsGetFindingsCoverageOK = [12]string{
 	6:  "no_fix",
 	7:  "older_loading",
 	8:  "outside_window",
-	9:  "pairs",
-	10: "possible",
-	11: "unjudged",
+	9:  "outside_window_pairs",
+	10: "pairs",
+	11: "possible",
+	12: "unjudged",
 }
 
 // Decode decodes FindingsGetFindingsCoverageOK from json.
@@ -200756,8 +200761,20 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"outside_window\"")
 			}
-		case "pairs":
+		case "outside_window_pairs":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.OutsideWindowPairs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outside_window_pairs\"")
+			}
+		case "pairs":
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Pairs = int(v)
@@ -200769,7 +200786,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pairs\"")
 			}
 		case "possible":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Possible = make([]FindingsGetFindingsCoverageOKPossibleItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -200787,7 +200804,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"possible\"")
 			}
 		case "unjudged":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Unjudged.Decode(d); err != nil {
 					return err
@@ -200807,7 +200824,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

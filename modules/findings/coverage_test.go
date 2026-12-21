@@ -242,6 +242,11 @@ func TestPairStates_AnOldCVEOnALineWithoutAFindingIsStored(t *testing.T) {
 			if n := e.count(`SELECT count(*) FROM fnd_question`); n != 0 {
 				t.Errorf("%d questions about a CVE outside the window", n)
 			}
+			// counted apart: neither decided nor undecided, so not in pairs
+			c, ok, err := e.svc.Coverage(t.Context())
+			if wantApart := want.cause == CoverageOutsideWindow; err != nil || !ok || (c.OutsideWindowPairs == 1) != wantApart || len(c.Possible) != 0 {
+				t.Errorf("coverage %+v (%v, %v): want the pair counted apart %v, nothing undecided", c, ok, err, wantApart)
+			}
 		})
 	}
 }

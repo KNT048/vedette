@@ -85,7 +85,7 @@ function CoverageBody({ c }: { c: Coverage }) {
               <dd key={`${m.method}-v`} className="text-right tabular-nums">{fmt(m.lines)}</dd>,
             ])}
           </dl>
-          {c.outside_window > 0 ? <p className="mt-3 flex max-w-3xl items-center gap-1 text-meta text-muted">{t('coverage.outsideWindow', { n: fmt(c.outside_window) })}<InfoTip topic={t('coverage.details.identity')}>{t('coverage.outsideWindowInfo')}</InfoTip></p> : null}
+          {c.outside_window > 0 ? <p className="mt-3 flex max-w-3xl items-center gap-1 text-meta text-muted">{t('coverage.outsideWindow', { n: fmt(c.outside_window), pairs: c.outside_window_pairs })}<InfoTip topic={t('coverage.details.identity')}>{t('coverage.outsideWindowInfo')}</InfoTip></p> : null}
         </Fold>
       </div>
     </>

@@ -1103,6 +1103,9 @@ type entryRead struct {
 	// named are the rows of a CVE outside the reporting window that its ranges name (sureRow reads such a row for a sure finding only, so
 	// its proof never closes anything): the rows the entry reached all the same, for MatchResult.Reached. In row order.
 	named []int
+	// visited are the rows the reading read, in row order: every other row speakRows set aside, which no reader of the entry reaches
+	// (nvdReaches), so pairStates relates it by the record's and the distribution's names alone (relatedBy).
+	visited []int
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
@@ -1202,6 +1205,7 @@ func (d *devMatch) read(vi int) *entryRead {
 			}
 			continue
 		}
+		e.visited = append(e.visited, i)
 		if d.a.windowMode(v, storedLine(d.sws[i].ID)) == readSure { // an old CVE on a line no finding of it holds (window.go)
 			r.sureRow(e, i, keyed)
 			continue

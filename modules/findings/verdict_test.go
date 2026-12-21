@@ -14,7 +14,7 @@ import (
 // checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, the sums over
 // its stored rows are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not
 // count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
-// and its check row go at once, its counts at the next pass) is left out.
+// and its check row go at once, its counts at the next pass) is left out: a counted device with neither rows nor a check row.
 func checkVerdicts(t testing.TB, svc *Service) {
 	t.Helper()
 	ctx := context.Background() // also run when the test ends, after its context is cancelled
@@ -48,12 +48,11 @@ func checkVerdicts(t testing.TB, svc *Service) {
 			t.Fatal(err)
 		}
 		if len(have) == 0 {
-			var present int
-			if err := svc.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM fnd_device_check WHERE device_id = ?1)
-				AND EXISTS (SELECT 1 FROM inv_asset WHERE id = ?1)`, id).Scan(&present); err != nil {
+			var checked int
+			if err := svc.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM fnd_device_check WHERE device_id = ?`, id).Scan(&checked); err != nil {
 				t.Fatal(err)
 			}
-			if present == 0 {
+			if checked == 0 {
 				continue // merged away or deleted after the pass
 			}
 		}
@@ -201,14 +200,14 @@ func TestVerdict_TheRowsAreThePairStatesOfThePass(t *testing.T) {
 		t.Errorf("an ignored device keeps %d stored pair states", n)
 	}
 	// a device merged into another, and a deleted one, lose theirs at once
-	if n := len(verdictRows(t, e, "a-2")); n != len(cases) {
-		t.Fatalf("a-2 has %d rows before the merge, want %d", n, len(cases))
+	if n := len(verdictRows(t, e, "a-1")); n != len(cases)-1 {
+		t.Fatalf("a-1 has %d rows before the merge, want %d", n, len(cases)-1)
 	}
-	e.mergeDevices(t, lifecycle.Merge{From: "a-2", Into: "a-1"})
-	if n := len(verdictRows(t, e, "a-2")); n != 0 {
+	e.mergeDevices(t, lifecycle.Merge{From: "a-1", Into: "a-2"})
+	if n := len(verdictRows(t, e, "a-1")); n != 0 {
 		t.Errorf("a device merged away keeps %d stored pair states", n)
 	}
-	e.deleteDevice(t, "a-1")
+	e.deleteDevice(t, "a-2")
 	if n := e.count(`SELECT count(*) FROM fnd_verdict`); n != 0 {
 		t.Errorf("%d stored pair states after the last device was deleted", n)
 	}

@@ -27,6 +27,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules"
 	"github.com/knt048/vedette/modules/findings"
+	"github.com/knt048/vedette/modules/inventory"
 )
 
 // TestPerfRematchAll matches every device of a copy of a filled box database (VEDETTE_PERF_DB, copied first: the original is never
@@ -118,7 +119,7 @@ func TestPerfRematchAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.SetChecker(possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}})
+	svc.SetChecker(perfChecker{possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}}})
 	ids, err := inv.AssetIDs(ctx) // inventory's devices (only inventory reads its tables)
 	if err != nil {
 		t.Fatal(err)
@@ -206,10 +207,11 @@ ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail
 	case rows != cov.Pairs+cov.OutsideWindowPairs:
 		t.Errorf("%d stored pair states, the pass counted %d pairs and %d outside the reporting window", rows, cov.Pairs, cov.OutsideWindowPairs)
 	}
+	logChecks(t, svc, inv, ids)
 	dumpRows(t, db, w, "verdict", `SELECT asset_id, software_id, cve, decided_by, affected, cause, detail, gate, gate_cause, gate_by, exploited, no_fix, kernel
 FROM fnd_verdict ORDER BY asset_id, software_id, cve`)
 	auditPairs(t, svc, db, cov)
-	ruleOne(t, inv, db, ids)
+	ruleOne(t, inv, ids)
 	if err := w.Flush(); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +259,7 @@ func auditPairs(t *testing.T, svc *findings.Service, db *store.DB, cov findings.
 // after the catalogue pass read every device's statements again: (a) the devices with such a statement no stored line holds, (b) those
 // the match stands in a row of its own for (the network OS no line holds), each with its kind, maker, model and statement, never its
 // name or address; and (c) the named exceptions with their counts.
-func ruleOne(t *testing.T, inv findingsInventory, db *store.DB, ids []string) {
+func ruleOne(t *testing.T, inv findingsInventory, ids []string) {
 	t.Helper()
 	var missing, built, modelOnly, guessOnly, agentDistro, cardMaker int
 	for _, id := range ids {
@@ -268,10 +270,7 @@ func ruleOne(t *testing.T, inv findingsInventory, db *store.DB, ids []string) {
 		if !ok {
 			continue
 		}
-		var kind, maker, model string
-		if err := db.Reader().QueryRowContext(t.Context(), `SELECT ifnull(kind, ''), ifnull(vendor, ''), ifnull(model, '') FROM inv_asset WHERE id = ?`, id).Scan(&kind, &maker, &model); err != nil {
-			t.Fatal(err)
-		}
+		kind, maker, model, obs := deviceWords(t, inv, id)
 		r := findings.RuleOneOf(a, maker)
 		if len(r.Missing) > 0 {
 			missing++
@@ -282,9 +281,14 @@ func ruleOne(t *testing.T, inv findingsInventory, db *store.DB, ids []string) {
 			t.Logf("rule 1 (b): %s, maker %q, model %q: the match stands in its network OS row (SNMP %q, announced %v)", kind, maker, model, a.SNMPOS, a.StatedOS)
 		}
 		var own, card int
-		if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FILTER (WHERE source NOT IN ('passive', 'nmap')), count(*) FILTER (WHERE source IN ('passive', 'nmap'))
-FROM inv_observation WHERE asset_id = ? AND field = 'vendor'`, id).Scan(&own, &card); err != nil {
-			t.Fatal(err)
+		for _, o := range obs {
+			switch {
+			case o.Field != "vendor":
+			case o.Source == "passive" || o.Source == "nmap":
+				card++
+			default:
+				own++
+			}
 		}
 		if own == 0 && card > 0 {
 			cardMaker++
@@ -302,6 +306,55 @@ FROM inv_observation WHERE asset_id = ? AND field = 'vendor'`, id).Scan(&own, &c
 	t.Logf("rule 1: (a) devices with a stated system version and no line: %d; (b) devices the match builds an OS row for: %d", missing, built)
 	t.Logf("rule 1 (c) named exceptions: model with no stated version %d; only guessed lines %d; maker only from the network card %d; agent machine of a distribution %d",
 		modelOnly, guessOnly, cardMaker, agentDistro)
+}
+
+// deviceWords is device id's kind, maker and model as inventory reads them, and its observations (never its name or address).
+func deviceWords(t *testing.T, inv findingsInventory, id string) (kind, maker, model string, obs []inventory.ObservationRow) {
+	t.Helper()
+	d, err := inv.inv.Detail(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := d.Asset.Vendor; v != nil {
+		maker = v.Value
+	}
+	if m := d.Asset.Model; m != nil {
+		model = m.Value
+	}
+	return d.Asset.Kind, maker, model, d.Observations
+}
+
+// logChecks prints each device's check state after the match pass, with its kind, maker and model (never its name or address), so two
+// builds' states can be compared device by device.
+func logChecks(t *testing.T, svc *findings.Service, inv findingsInventory, ids []string) {
+	t.Helper()
+	checks, err := svc.DeviceChecks(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		c, ok := checks[id]
+		if !ok {
+			continue
+		}
+		kind, maker, model, _ := deviceWords(t, inv, id)
+		reason := ""
+		if c.Reason != nil {
+			reason = *c.Reason
+		}
+		t.Logf("check: %s|%s|%s|%s|%s|%s", id, c.State, reason, kind, maker, model)
+	}
+}
+
+// perfChecker is the possible-findings checker of the measurement: no AI module runs, so nothing is asked of it or held by it.
+type perfChecker struct{ possibleChecker }
+
+func (perfChecker) AskStates(context.Context, string, []findings.AskQuery) (map[string]findings.AskState, error) {
+	return map[string]findings.AskState{}, nil
+}
+
+func (perfChecker) AskHeld(context.Context, string, []string) (map[string]findings.AskState, error) {
+	return map[string]findings.AskState{}, nil
 }
 
 func dumpRows(t *testing.T, db *store.DB, w io.Writer, kind, q string) {

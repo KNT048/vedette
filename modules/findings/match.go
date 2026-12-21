@@ -819,7 +819,11 @@ type MatchResult struct {
 	// Reached are the software lines with a version that at least one entry of the catalogue reached (the entry names the product:
 	// the match found a finding, a question, or proved the version outside every range). A device with none cannot be checked: nothing
 	// could be compared with anything (devicecheck.go).
-	Reached  []string `json:"-"` // not part of the answer the fixtures keep
+	Reached []string `json:"-"` // not part of the answer the fixtures keep
+	// Related, when Reached is empty, are the software lines with a version (as Reached reads them: never a Windows build without its
+	// revision) that the data relates to an entry (relatedPair) though no entry reached them: their pairs are stored, undecided or
+	// outside the reporting window, so the device was checked all the same (devicecheck.go). Empty when Reached is not.
+	Related  []string `json:"-"`
 	New      []Match
 	Existing []Match // pair already present (open or closed): never recreated or reopened
 	// NeedVersion lists, per software, the exploited CVEs of its product that cannot be checked because the
@@ -1692,7 +1696,48 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		}
 	}
 	d.explainUnchecked(res.Unchecked, vulns)
+	if len(res.Reached) == 0 {
+		res.Related = d.related(idx)
+	}
 	return res
+}
+
+// related is MatchResult.Related of the entries idx (every entry when nil): the lines with a version reach would read that the data
+// relates to an entry (relatedBy, asked of the readers only for a row the entry's reading read, as pairStates asks it), but for a row
+// an identity rule places on another product (entryRead.apart).
+func (d *devMatch) related(idx []int) []string {
+	var rows []int
+	for i, s := range d.sws {
+		if strings.TrimSpace(s.Version) != "" && d.infos[i].winOnly == 0 {
+			rows = append(rows, i)
+		}
+	}
+	var out []string
+	n := len(d.vulns)
+	if idx != nil {
+		n = len(idx)
+	}
+	for k := 0; k < n && len(rows) > 0; k++ {
+		vi := k
+		if idx != nil {
+			vi = idx[k]
+		}
+		v := d.vulns[vi]
+		if !ValidCVE(v.CVE) {
+			continue
+		}
+		e, ek := d.read(vi), keyOf(v)
+		rows = slices.DeleteFunc(rows, func(i int) bool {
+			if slices.Contains(e.apart, i) || relatedBy(d, i, vi, ek, slices.Contains(e.visited, i)) == relNone {
+				return false
+			}
+			if id := d.sws[i].ID; !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+			return true
+		})
+	}
+	return out
 }
 
 // apart is the unchecked rows of us on no line that has its own word on the entry: a row that needs a version (its "add the version"

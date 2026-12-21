@@ -65,11 +65,12 @@ type DeviceCheck struct {
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
-// Reached: something could be compared); known says whether something names what it runs or is (knownSome), and whether a version
+// Reached: something could be compared) or is one the data relates to a CVE (Related: its pairs are stored, undecided or older than
+// the reporting window, so the device was checked even when every one of them stays undecided); known says whether something names what it runs or is (knownSome), and whether a version
 // was read of it (knownVersioned): every software line has one, or, with no line, an OS the device, its agent, SNMP or a person states
 // has one (never a fingerprint's guess, which a.OS may be).
 func checkReading(a Asset, m MatchResult) (readable bool, known int) {
-	readable = len(m.Reached) > 0
+	readable = len(m.Reached) > 0 || len(m.Related) > 0
 	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
 		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
 		return readable, knownNothing

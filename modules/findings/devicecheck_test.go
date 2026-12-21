@@ -589,3 +589,45 @@ func TestDeviceCheck_MuteHoldsWhileANoVersionLineWaits(t *testing.T) {
 		t.Fatalf("after a version on the line: %+v, want checked, not muted", ck)
 	}
 }
+
+// A printer whose stated firmware the data names (a third party's list of the model's firmware) and that no entry reached: its pair is
+// stored undecided, so the device was checked, never "can't match yet".
+func TestDeviceCheck_ADeviceTheDataNamesIsChecked(t *testing.T) {
+	t.Parallel()
+	e := thirdPartyPrinter(t)
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked {
+		t.Fatalf("check %+v, want checked", ck)
+	}
+}
+
+// A line without a version stays version_unknown whatever the data relates to it: only a version could be compared.
+func TestDeviceCheck_AVersionlessLineStaysVersionUnknown(t *testing.T) {
+	t.Parallel()
+	e := thirdPartyPrinter(t)
+	a := askDevice("", "")
+	a.AskedOS = nil
+	e.approvedDevice("a-1", a)
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("check %+v, want cannot_check, version_unknown", ck)
+	}
+}
+
+// A versioned line no entry of the data names stays not_matched: nothing relates it to any CVE.
+func TestDeviceCheck_NoDataNamesItStaysNotMatched(t *testing.T) {
+	t.Parallel()
+	e := thirdPartyPrinter(t)
+	e.approvedDevice("a-1", Asset{Name: "box", Software: []Software{{ID: "s-zork", Display: "Zork Pro", Vendor: "zorkco", Product: "zork pro", Version: "3.1"}}})
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonNotMatched {
+		t.Fatalf("check %+v, want cannot_check, not_matched", ck)
+	}
+}
+

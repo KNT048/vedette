@@ -2045,7 +2045,7 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 		m, out = judge(a, s, in, v, key, now)
 	case named && (v.listed() || offListReading(s, in, v)):
 		reaches := nvdReaches(a, s, in, v)
-		m, out = viaNVDReaching(a, s, in, v, now, reaches)
+		m, out = viaNVD(a, s, in, v, now, reaches)
 		m.reach = 1
 		if reaches {
 			m.reach = 2
@@ -2072,12 +2072,8 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 // (schemeDecides): its version decides the CVE, which joins the line's version item. A row its distribution may have built (a package database row, the Linux kernel) goes only by the
 // distribution's own word: NVD's upstream ranges do not see the fixes it backports (an Android entry that also lists
 // linux_kernel on Ubuntu's kernel). An Edge Legacy row is never reached: NVD writes Chromium Edge's ranges under microsoft:edge too.
-func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outcome) {
-	return viaNVDReaching(a, s, in, v, now, nvdReaches(a, s, in, v))
-}
-
-// viaNVDReaching is viaNVD with nvdReaches of the pair already asked (reaches).
-func viaNVDReaching(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool) (Match, outcome) {
+// reaches is nvdReaches of the pair, which matchOne asks first.
+func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool) (Match, outcome) {
 	if !reaches && (in.given || !schemeDecides(a, s, in, v)) {
 		return Match{}, outNone
 	}

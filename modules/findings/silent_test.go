@@ -96,3 +96,22 @@ func TestSilent_AnExactVersionRowIsNamedAsSuch(t *testing.T) {
 		t.Errorf("whySilent = %q, want %q", got, SilentExactVersion)
 	}
 }
+
+// A CVE record whose rows name only other Windows releases than the PC's (a record windowsDecide does not read) is stored with the
+// cause rows_name_other_release, never "the version cannot be compared".
+func TestSilent_ARecordOfOtherWindowsReleasesNamesThem(t *testing.T) {
+	t.Parallel()
+	a := winPC(19045, false, "4000", "x64")
+	v := nvdWindows("CVE-2026-60851", "2025-11-12", nvdRow{"windows_server_2022", "*", "*", "10.0.20348.6016"},
+		nvdRow{"windows_server_2025", "*", "*", "10.0.26100.34029"})
+	v.Vendor, v.Product, v.DateAdded, v.Published, v.NVDAnswered, v.RangesFrom = "", "", time.Time{}, t0.AddDate(0, -2, 0), true, RangesCVEOrgPartial
+	vs := []Vuln{v}
+	ParseCPEs(vs)
+	dm := newDevMatch(a, vs, t0)
+	if relatedBy(dm, 0, 0, keyOf(vs[0]), true) != relReader {
+		t.Fatal("the record does not reach the release row through the readers")
+	}
+	if got := whySilent(dm, 0, 0); got != SilentOtherRelease {
+		t.Errorf("whySilent = %q, want %q", got, SilentOtherRelease)
+	}
+}

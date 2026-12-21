@@ -2696,7 +2696,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	switch {
 	case partial && tri == Unknown: // the version is outside a list that does not say every version's status
 		m.silent = SilentListIncomplete
-	case isWin && tri == Unknown && m.silent == "" && !recordNames(s, in, v): // NVD's rows name other Windows releases only
+	case tri == Unknown && m.silent == "" && winRelease(in) && !recordNames(s, in, v):
+		// the rows name other Windows releases only (NVD's, or a CVE record's that windowsDecide does not read)
 		m.silent = SilentOtherRelease
 	}
 	switch {
@@ -2738,6 +2739,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	m.Evidence.CheckedAt = now
 	return m, outMatch
+}
+
+// winRelease says the row is a Windows release (winDevice).
+func winRelease(in swInfo) bool {
+	_, ok := winDevice(in)
+	return ok
 }
 
 // SNMPFresh is how recent the device's last successful SNMP answer must be for the version it states to confirm a finding: a device

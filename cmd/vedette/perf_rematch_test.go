@@ -184,7 +184,7 @@ ifnull(resolved_by, ''), ifnull(from_version, ''), ifnull(to_version, ''), urgen
 ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail, '')`)
 	// the pair states the match pass stores (the matches above do not count the coverage): one pass after the rows above are dumped,
 	// as the box's first pass after a start, which matches every device in full
-	t0 = time.Now()
+	t0, passStart := time.Now(), clock().UTC().Truncate(time.Millisecond)
 	if _, err := svc.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,11 @@ ORDER BY asset_id, ifnull(software_id, ''), ifnull(cve, ''), kind, ifnull(detail
 	}
 	t.Logf("match pass: %v; coverage of %d devices, %d pairs (complete %v); stored pair states: %d rows on %d devices",
 		time.Since(t0).Round(time.Millisecond), cov.Devices, cov.Pairs, complete, rows, devices)
-	if complete && rows != cov.Pairs {
+	// compared only with the coverage of this pass: one that missed a device records none, and the copy's own last pass is served
+	switch {
+	case !complete || cov.At.Before(passStart):
+		t.Logf("the match pass did not count every device: its stored pair states are not compared with a coverage")
+	case rows != cov.Pairs:
 		t.Errorf("%d stored pair states, the pass counted %d pairs", rows, cov.Pairs)
 	}
 	dumpRows(t, db, w, "verdict", `SELECT asset_id, software_id, cve, decided_by, affected, cause, detail, gate, gate_cause, gate_by, exploited, no_fix, kernel

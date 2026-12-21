@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"maps"
 	"reflect"
 	"slices"
@@ -10,9 +11,10 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 )
 
-// checkVerdicts compares the stored pair states with the counts of the pass: for every device the pass counted, the sums over its
-// stored rows are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not count
-// has rows. So the table and the coverage cannot drift apart.
+// checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, the sums over
+// its stored rows are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not
+// count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
+// and its check row go at once, its counts at the next pass) is left out.
 func checkVerdicts(t testing.TB, svc *Service) {
 	t.Helper()
 	ctx := context.Background() // also run when the test ends, after its context is cancelled
@@ -44,6 +46,16 @@ func checkVerdicts(t testing.TB, svc *Service) {
 		have, err := storedVerdicts(ctx, svc.cfg.DB.Reader(), id)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(have) == 0 {
+			var present int
+			if err := svc.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM fnd_device_check WHERE device_id = ?1)
+				AND EXISTS (SELECT 1 FROM inv_asset WHERE id = ?1)`, id).Scan(&present); err != nil {
+				t.Fatal(err)
+			}
+			if present == 0 {
+				continue // merged away or deleted after the pass
+			}
 		}
 		got := deviceCover{decided: map[string][2]int{}, possible: map[causeDetail]int{}}
 		state := make(map[string]pairState, len(have))
@@ -200,10 +212,65 @@ func TestVerdict_TheRowsAreThePairStatesOfThePass(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM fnd_verdict`); n != 0 {
 		t.Errorf("%d stored pair states after the last device was deleted", n)
 	}
-	// the next pass drops their counts too (the coverage follows the inventory at its next pass)
-	e.inv.mu.Lock()
+	// their counts wait for the next pass: the check leaves the removed devices out until then
+	checkVerdicts(t, e.svc)
+}
+
+// A device whose pair states could not be written keeps its old rows (none on its first pass) and its counts are newer: it is not
+// stamped, so the next pass matches it in full even though nothing it reads moved, writes its rows, and they sum to its counts.
+func TestVerdict_AFailedWriteLeavesTheDeviceToTheNextPass(t *testing.T) {
+	t.Parallel()
+	cases := syntheticProducts()
+	e := newEnv(t)
+	e.inv.assets = map[string]AssetView{}
 	e.inv.match = map[string]Asset{}
-	e.inv.mu.Unlock()
+	for _, id := range []string{"a-1", "a-2"} {
+		a := Asset{ID: id, Name: "pc-" + id, OS: "Microsoft Windows 11 Pro"}
+		for _, c := range cases {
+			sw := c.sw
+			sw.ID = id + "-" + c.sw.ID
+			a.Software = append(a.Software, sw)
+		}
+		e.inv.match[id] = a
+		e.inv.assets[id] = AssetView{ID: id, Hostname: ptr("pc-" + id), IP: "192.0.2.10", Kind: "workstation", Approved: true}
+	}
+	for _, c := range cases {
+		e.feeds.vulns = append(e.feeds.vulns, c.vuln)
+	}
+	exec := func(q string) {
+		t.Helper()
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the database refuses a-2's rows for one pass
+	exec(`CREATE TRIGGER test_refuse_verdict BEFORE INSERT ON fnd_verdict WHEN NEW.asset_id = 'a-2' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(verdictRows(t, e, "a-2")); n != 0 {
+		t.Fatalf("a-2 has %d rows after a refused write", n)
+	}
+	if _, ok := e.svc.stamps.get("a-2"); ok {
+		t.Errorf("a device whose rows were not written is stamped")
+	}
+	if _, ok := e.svc.stamps.get("a-1"); !ok {
+		t.Errorf("a device whose rows were written is not stamped")
+	}
+	exec(`DROP TRIGGER test_refuse_verdict`)
 	e.advance(ReconcileEvery)
-	pass()
+	r, err := e.svc.Reconcile(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Devices != 2 || r.Unchanged != 1 {
+		t.Errorf("next pass: %d devices, %d unchanged; want a-2 matched in full and a-1 unchanged", r.Devices, r.Unchanged)
+	}
+	if n := len(verdictRows(t, e, "a-2")); n != len(cases) {
+		t.Errorf("a-2 has %d rows after the next pass, want %d", n, len(cases))
+	}
+	if _, ok := e.svc.stamps.get("a-2"); !ok {
+		t.Errorf("a-2 is not stamped once its rows are written")
+	}
+	checkVerdicts(t, e.svc)
 }

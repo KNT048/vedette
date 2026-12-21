@@ -17,7 +17,7 @@ import (
 // once when the inventory deletes or merges it (lifecycle.go, and the foreign key to inv_asset). The rows are the pass's states as
 // they are: nothing derived from them (unproved, the lists) is stored.
 
-// verdictKey is one pair of a device: its stored software line (” for none, storedLine) and the CVE.
+// verdictKey is one pair of a device: its stored software line (the empty string for none, storedLine) and the CVE.
 type verdictKey struct{ line, cve string }
 
 // verdictsOf is the pairs of state (by lineKey) by verdictKey.

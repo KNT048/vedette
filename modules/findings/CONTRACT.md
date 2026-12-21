@@ -718,13 +718,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`pairState`: the deciding source and affected, or the undecided cause and detail; the closing gate's answer, cause and producer;
   exploited; the distribution's no-fix reason and running kernel), never anything read from it (`unproved`, the lists). Only the pass
   writes it, right after it counts a device (`upsertSplit`, `storeVerdicts`), under the device's match lock: the rows become the
-  pairs it counted, written as a difference (no write when nothing changed; `updated_at` is when a row last changed). A device whose
-  rows could not be written is not stamped, so the next pass matches it in full. A device the pass did not count keeps its rows, as
-  it keeps its counts; a device the pass no longer covers (deleted, ignored, merged away) loses them at the end of the pass
-  (`pruneVerdicts`), and at once when the inventory deletes or merges it (`deleteAssetTx`, `DeviceMerged`, the foreign key to
-  `inv_asset`). A line the device no longer has loses its rows at its next match. The rows of a device always sum to its counts
-  (decided by source, possible by cause and detail, no fix, the gate's answers): every test on the module's test environment checks
-  it at its end (`checkVerdicts`). An event's match of one device (`OnMatchChanged`) counts nothing and writes no row; the stamps
+  pairs it counted, written as a difference (no write when nothing changed; `updated_at` is when a row last changed). A device the
+  pass did not count keeps its rows, as it keeps its counts; a device the pass no longer covers (deleted, ignored, merged away) loses
+  them at the end of the pass (`pruneVerdicts`). A line the device no longer has loses its rows at its next match. After every pass,
+  the rows of each device the pass counted are the pairs of its last counted match and sum to its counts (decided by source, possible
+  by cause and detail, no fix, the gate's answers). Between passes they can differ in two cases: a merge or a delete removes the
+  device's rows at once (`deleteAssetTx`, `DeviceMerged`, the foreign key to `inv_asset`) while its counts, kept in memory, go at the
+  next pass; and a device whose rows could not be written keeps its old rows (none on its first pass) beside its new counts, is not
+  stamped, and the next pass matches it in full and writes them. Every test on the module's test environment checks the sums at its
+  end, leaving out a device a merge or a delete removed (`checkVerdicts`; `TestVerdict_AFailedWriteLeavesTheDeviceToTheNextPass`). An event's match of one device (`OnMatchChanged`) counts nothing and writes no row; the stamps
   live in memory, so the first pass after a start (an upgrade too) matches and writes every device. Nothing reads the table yet; it is
   derived and left out of the data export. `TestVerdict_TheRowsAreThePairStatesOfThePass`.
 - **M-15 The reporting window.** Feeds marks a catalogue CVE of the match set that is outside its reporting window (feeds INV-34:

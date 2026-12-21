@@ -1,0 +1,35 @@
+// What the vulnerability data says of a device's software (findings DevicePairs), one line under the page header: how many CVEs name
+// it, how many are not decided (a click lists why), how many are older than the reporting window, and when the last full check stored
+// them (a change of one device is matched at once but counted at the next full check). Never an "affected" count: the findings say it.
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { fmtDateTime, fmtRelative } from '@/lib/format'
+import type { DeviceCheckValue } from './RiskMarker'
+
+export type DevicePairsValue = NonNullable<NonNullable<DeviceCheckValue>['pairs']>
+
+export function PairsLine({ pairs }: { pairs: DevicePairsValue | undefined }) {
+  const { t } = useTranslation('inventory')
+  const { t: tf } = useTranslation('findings')
+  const [open, setOpen] = useState(false)
+  if (!pairs || pairs.named === 0) return null
+  return (
+    <div className="text-meta text-muted" data-testid="pairs-line">
+      {t('pairs.named', { count: pairs.named })}{' '}
+      {pairs.undecided > 0
+        ? <button type="button" className="underline decoration-dotted underline-offset-2 hover:text-ink" onClick={() => setOpen(true)}>{t('pairs.undecided', { count: pairs.undecided })}</button>
+        : t('pairs.noneUndecided')}
+      {pairs.undecided_exploited > 0 ? ' ' + t('pairs.exploited', { count: pairs.undecided_exploited }) : ''}
+      {pairs.outside_window > 0 ? ' ' + t('pairs.outside', { count: pairs.outside_window }) : ''}
+      {' '}<span title={fmtDateTime(pairs.as_of)}>{t('pairs.asOf', { when: fmtRelative(pairs.as_of) })}</span>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title={t('pairs.causesTitle')} description={t('pairs.causesBody')}>
+          <ul className="grid gap-1 text-sm" data-testid="pairs-causes">
+            {pairs.causes.map((c) => <li key={c.cause} className="flex justify-between gap-4"><span>{tf(`coverage.cause.${c.cause}`, { defaultValue: c.cause })}</span><span className="tabular-nums">{c.count}</span></li>)}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

@@ -2372,7 +2372,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
   the pass, not the backlog's.
 - **INV-64** **A device says where it stands, derived when read, never stored as an outcome** (`devicecheck.go`). `fnd_device_check` keeps
-  only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; `known`:
+  only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; or, with none, a line with a version, never a Windows build without its revision, that the data relates to a CVE, `MatchResult.Related` (`relatedPair`, M-14): its pairs are stored, undecided or older than the reporting window, so the device was checked even when every one stays undecided, `TestDeviceCheck_ADeviceTheDataNamesIsChecked`, `TestDeviceCheck_AVersionlessLineStaysVersionUnknown`, `TestDeviceCheck_NoDataNamesItStaysNotMatched`; `known`:
   something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
   for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
@@ -2386,7 +2386,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the next match keeps it hidden while a line still waits. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
-  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The CVE page reads the same facts for
+  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The device page's check (one device asked,
+  never the lists) carries `DeviceCheck.pairs`, read from the device's stored pair states (M-14s) by CVE: the CVEs the data relates to
+  its software, those with an undecided line (the coverage's possible, unproved included), those of them an exploitation signal names,
+  those older than the reporting window on every line, the three most frequent causes, and `as_of`, when a row last changed (an event's
+  match writes none: the counts are of the last full pass); never an affected count, which the findings list says
+  (`TestDeviceCheck_PairsAreTheStoredPairStates`). The CVE page reads the same facts for
   one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
   (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
   now on the device for this CVE's entry alone compared a line's version with the ranges the entry states for that line's own product

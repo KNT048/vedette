@@ -364,6 +364,14 @@ export const StatusCounts = z.object({
   under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),
   critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0),
 }).describe('Open findings by status')
+export const DevicePairs = z.object({
+  named: z.number().int().min(0).describe('CVEs the vulnerability data relates to the device\'s software (a pair of a software line and a CVE, as the last full match pass stored it)'),
+  undecided: z.number().int().min(0).describe('Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and its cause, or a "not affected" the closing gate does not prove); never an affected count: the findings list says that'),
+  undecided_exploited: z.number().int().min(0).describe('Of the undecided, CVEs an exploitation signal names'),
+  outside_window: z.number().int().min(0).describe('CVEs older than the reporting window on every line: checked for an affected version only, asked nothing'),
+  causes: z.array(z.object({ cause: z.string().max(64).describe('A cause of Coverage.possible'), count: z.number().int().min(0) })).max(3).describe('The three causes most undecided CVEs have, the most first'),
+  as_of: z.iso.datetime().describe('When a stored pair of the device last changed: a match of one device stores none, so the counts are those of the last full pass'),
+}).describe('What the vulnerability data says of one device\'s software')
 export const DeviceCheck = z.object({
   state: z.enum(['checking', 'checked', 'cannot_check', 'waiting_data']).describe('checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited). The only source of the badge: late and muted never change it'),
   checked_at: z.iso.datetime().nullable().describe('When the device was last matched; null = never'),
@@ -371,6 +379,7 @@ export const DeviceCheck = z.object({
   muted: z.boolean().describe('cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives'),
   reason: z.enum(['version_unknown', 'nothing_known', 'not_matched']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)'),
   missing_data: z.array(z.string()).optional().describe('Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first time; checked = sources the box gave up on (failing or silent too long), the device was checked without them; empty otherwise'),
+  pairs: DevicePairs.optional().describe('The device page only (absent in the lists, and for a device no match pass counted yet): what the vulnerability data says of its software'),
 }).describe('Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value')
 export const FirstMatchCheck = z.object({
   line: z.string().max(400).describe('The line as the device states it ("Grandstream Desk Phone Firmware")'),

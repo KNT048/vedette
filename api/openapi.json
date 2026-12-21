@@ -81921,6 +81921,76 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "pairs": {
+                                    "description": "The device page only (absent in the lists, and for a device no match pass counted yet): what the vulnerability data says of its software",
+                                    "type": "object",
+                                    "properties": {
+                                      "named": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "CVEs the vulnerability data relates to the device's software (a pair of a software line and a CVE, as the last full match pass stored it)"
+                                      },
+                                      "undecided": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and its cause, or a \"not affected\" the closing gate does not prove); never an affected count: the findings list says that"
+                                      },
+                                      "undecided_exploited": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "Of the undecided, CVEs an exploitation signal names"
+                                      },
+                                      "outside_window": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "CVEs older than the reporting window on every line: checked for an affected version only, asked nothing"
+                                      },
+                                      "causes": {
+                                        "maxItems": 3,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "cause": {
+                                              "type": "string",
+                                              "maxLength": 64,
+                                              "description": "A cause of Coverage.possible"
+                                            },
+                                            "count": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "cause",
+                                            "count"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "description": "The three causes most undecided CVEs have, the most first"
+                                      },
+                                      "as_of": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                        "description": "When a stored pair of the device last changed: a match of one device stores none, so the counts are those of the last full pass"
+                                      }
+                                    },
+                                    "required": [
+                                      "named",
+                                      "undecided",
+                                      "undecided_exploited",
+                                      "outside_window",
+                                      "causes",
+                                      "as_of"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -84019,6 +84089,76 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "pairs": {
+                              "description": "The device page only (absent in the lists, and for a device no match pass counted yet): what the vulnerability data says of its software",
+                              "type": "object",
+                              "properties": {
+                                "named": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "CVEs the vulnerability data relates to the device's software (a pair of a software line and a CVE, as the last full match pass stored it)"
+                                },
+                                "undecided": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and its cause, or a \"not affected\" the closing gate does not prove); never an affected count: the findings list says that"
+                                },
+                                "undecided_exploited": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Of the undecided, CVEs an exploitation signal names"
+                                },
+                                "outside_window": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "CVEs older than the reporting window on every line: checked for an affected version only, asked nothing"
+                                },
+                                "causes": {
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cause": {
+                                        "type": "string",
+                                        "maxLength": 64,
+                                        "description": "A cause of Coverage.possible"
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "cause",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "description": "The three causes most undecided CVEs have, the most first"
+                                },
+                                "as_of": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                  "description": "When a stored pair of the device last changed: a match of one device stores none, so the counts are those of the last full pass"
+                                }
+                              },
+                              "required": [
+                                "named",
+                                "undecided",
+                                "undecided_exploited",
+                                "outside_window",
+                                "causes",
+                                "as_of"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [

@@ -1,11 +1,13 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -62,6 +64,94 @@ type DeviceCheck struct {
 	// ones a checked device was checked without because the box gave up on them. Empty otherwise.
 	MissingData []string `json:"missing_data"`
 	Reason      *string  `json:"reason"`
+	// Pairs is what the vulnerability data says of the device's software, as the last match pass stored it (fnd_verdict): read for the
+	// device page only (one device asked), nil in the lists and for a device the pass never counted.
+	Pairs *PairCounts `json:"pairs,omitempty"`
+}
+
+// PairCounts is the device's stored pairs read by CVE (contract.ts DevicePairs): Named the CVEs the data relates to its software; of
+// them Undecided, with a line whose pair is undecided (the coverage's possible, unproved included: never "affected", which the findings
+// list says), UndecidedExploited of those an exploitation signal names, and OutsideWindow, every pair of it older than the reporting
+// window; Causes the three causes most undecided CVEs have (each CVE by its first undecided line); AsOf when a row last changed: an
+// event's match writes none, so the counts are those of the last full pass.
+type PairCounts struct {
+	Named              int          `json:"named"`
+	Undecided          int          `json:"undecided"`
+	UndecidedExploited int          `json:"undecided_exploited"`
+	OutsideWindow      int          `json:"outside_window"`
+	Causes             []CauseCount `json:"causes"`
+	AsOf               string       `json:"as_of"`
+}
+
+// CauseCount is how many undecided CVEs of a device have one cause.
+type CauseCount struct {
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
+}
+
+// pairCountsOf is PairCounts of device id from its stored rows; nil when it has none.
+func pairCountsOf(ctx context.Context, q querier, id string) (*PairCounts, error) {
+	have, err := storedVerdicts(ctx, q, id)
+	if err != nil || len(have) == 0 {
+		return nil, err
+	}
+	var asOf string
+	if err := q.QueryRowContext(ctx, `SELECT max(updated_at) FROM fnd_verdict WHERE asset_id = ?`, id).Scan(&asOf); err != nil {
+		return nil, fmt.Errorf("findings: reading the stored pair states of a device: %w", err)
+	}
+	keys := slices.SortedFunc(maps.Keys(have), func(a, b verdictKey) int {
+		return cmp.Or(strings.Compare(a.cve, b.cve), strings.Compare(a.line, b.line))
+	})
+	type perCVE struct {
+		cause     string // the first undecided line's cause
+		exploited bool
+		outside   bool // every line's pair is outside the reporting window
+	}
+	byCVE := map[string]*perCVE{}
+	for _, k := range keys {
+		st := have[k]
+		c := byCVE[k.cve]
+		if c == nil {
+			c = &perCVE{outside: true}
+			byCVE[k.cve] = c
+		}
+		why := ""
+		switch {
+		case st.by != "" && !st.affected:
+			if unproved(st) != "" {
+				why = CoverageUnproved
+			}
+		case st.by == "" && st.cause != CoverageOutsideWindow:
+			why = st.cause
+		}
+		c.outside = c.outside && st.by == "" && st.cause == CoverageOutsideWindow
+		if why != "" && c.cause == "" {
+			c.cause = why
+		}
+		c.exploited = c.exploited || why != "" && st.exploited
+	}
+	out := &PairCounts{Named: len(byCVE), Causes: []CauseCount{}, AsOf: asOf}
+	causes := map[string]int{}
+	for _, c := range byCVE {
+		switch {
+		case c.cause != "":
+			out.Undecided++
+			causes[c.cause]++
+			if c.exploited {
+				out.UndecidedExploited++
+			}
+		case c.outside:
+			out.OutsideWindow++
+		}
+	}
+	for cause, n := range causes {
+		out.Causes = append(out.Causes, CauseCount{Cause: cause, Count: n})
+	}
+	slices.SortFunc(out.Causes, func(a, b CauseCount) int { return cmp.Or(b.Count-a.Count, strings.Compare(a.Cause, b.Cause)) })
+	if len(out.Causes) > 3 {
+		out.Causes = out.Causes[:3]
+	}
+	return out, nil
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
@@ -268,6 +358,11 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 		}
 		if c.MissingData == nil {
 			c.MissingData = []string{}
+		}
+		if len(only) == 1 { // the device page: what the data says of its software
+			if c.Pairs, err = pairCountsOf(ctx, s.cfg.DB.Reader(), id); err != nil {
+				return nil, err
+			}
 		}
 		out[id] = c
 	}

@@ -2,7 +2,9 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -631,3 +633,49 @@ func TestDeviceCheck_NoDataNamesItStaysNotMatched(t *testing.T) {
 	}
 }
 
+// The device page reads the device's stored pairs by CVE: the CVEs the data relates to its software, those with an undecided line (a
+// matcher's "not affected" the closing gate does not prove included), those an exploitation signal names, those older than the
+// reporting window on every line, the three most frequent causes, and when a row last changed. The lists read none.
+func TestDeviceCheck_PairsAreTheStoredPairStates(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) {
+		t.Helper()
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO fnd_verdict (asset_id, software_id, cve, decided_by, affected, cause, gate, exploited, updated_at) VALUES
+('a-1', 's-x', 'CVE-2026-70001', '', 0, 'rows_name_other_release', '', 1, '2026-12-20T08:00:00.000Z'),
+('a-1', 's-y', 'CVE-2026-70001', 'nvd', 0, '', 'not_affected', 0, '2026-12-20T08:00:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70002', '', 0, 'version_not_comparable', '', 0, '2026-12-20T08:00:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70003', '', 0, 'outside_window', '', 1, '2026-12-20T08:00:00.000Z'),
+('a-1', 's-y', 'CVE-2026-70003', '', 0, 'outside_window', '', 0, '2026-12-21T09:30:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70004', 'nvd', 0, '', '', 0, '2026-12-20T08:00:00.000Z')`)
+	t.Cleanup(func() { // the pass's own rows stay its counts (checkVerdicts); the test's context is gone by now
+		ctx := context.Background()
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `DELETE FROM fnd_verdict WHERE cve LIKE 'CVE-2026-7000_'`)
+			return err
+		}); err != nil {
+			t.Error(err)
+		}
+	})
+	_, checks, err := e.svc.DeviceBadges(t.Context(), []string{"a-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := checks["a-1"].Pairs
+	want := &PairCounts{Named: 5, Undecided: 3, UndecidedExploited: 1, OutsideWindow: 1, AsOf: "2026-12-21T09:30:00.000Z",
+		Causes: []CauseCount{{"rows_name_other_release", 1}, {CoverageUnproved, 1}, {"version_not_comparable", 1}}}
+	if got == nil || !reflect.DeepEqual(*got, *want) {
+		t.Errorf("pairs %+v, want %+v", got, want)
+	}
+	if all, err := e.svc.DeviceChecks(t.Context()); err != nil || all["a-1"].Pairs != nil {
+		t.Errorf("the list read the pairs: %+v (%v)", all["a-1"], err)
+	}
+}

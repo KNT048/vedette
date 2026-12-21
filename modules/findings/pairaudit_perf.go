@@ -42,7 +42,8 @@ func StoredCauseKnown(cause string) bool { return storedCauseKnown(cause) }
 type RuleOne struct {
 	// Missing are the statements of the device's system with a version that count, in the order inventory takes them (syncStatedOS:
 	// a person's OS while it stands; else its SNMP answer, else its answers to the firmware read, else its announcements; none its own
-	// agent contradicts), for which no stored line of the statement's source or product holds the version: "source: text".
+	// agent contradicts), for which no stored line holds the version: one of the statement's source or product, or an OS or firmware
+	// line of its maker (inventory's withoutRepeated). Each as "source: text".
 	Missing []string
 	// BuiltOS: the match stands in a row of its own for the device's network OS (deviceOS), a line no store holds.
 	BuiltOS bool
@@ -83,10 +84,14 @@ func RuleOneOf(a Asset, maker string) RuleOne {
 		}
 		stated = true
 		if !slices.ContainsFunc(a.Software, func(sw Software) bool {
-			own := sw.Source == s.source || slices.ContainsFunc(sw.KevKeys, func(k string) bool {
+			if !strings.EqualFold(strings.TrimSpace(sw.Version), strings.TrimSpace(st.Version)) {
+				return false
+			}
+			// the statement's source or product, or (inventory's withoutRepeated) an OS or firmware line of the same maker that another
+			// source holds: one firmware is one line
+			return sw.Source == s.source || slices.ContainsFunc(sw.KevKeys, func(k string) bool {
 				return productid.NormalizeKey(k) == productid.NormalizeKey(st.Product.Key)
-			})
-			return own && strings.EqualFold(strings.TrimSpace(sw.Version), strings.TrimSpace(st.Version))
+			}) || productid.SameMaker(st.Product.Vendor, osCPEVendor(sw.CPE))
 		}) {
 			out.Missing = append(out.Missing, s.source+": "+s.text)
 		}
@@ -95,4 +100,17 @@ func RuleOneOf(a Asset, maker string) RuleOne {
 	out.GuessOnly = len(a.Software) > 0 && !slices.ContainsFunc(a.Software, func(sw Software) bool { return !sw.Guess })
 	out.AgentDistro = a.AgentOS != "" && !agentOK && !strings.Contains(strings.ToLower(a.AgentOS), "windows")
 	return out
+}
+
+// osCPEVendor is the vendor of an operating-system or firmware CPE in either form ("cpe:2.3:o:hp:..." and "cpe:/o:hp:..." are "hp"), ""
+// for any other.
+func osCPEVendor(cpe string) string {
+	rest, ok := strings.CutPrefix(cpe, "cpe:2.3:o:")
+	if !ok {
+		if rest, ok = strings.CutPrefix(cpe, "cpe:/o:"); !ok {
+			return ""
+		}
+	}
+	vendor, _, _ := strings.Cut(rest, ":")
+	return strings.ReplaceAll(vendor, `\`, "")
 }

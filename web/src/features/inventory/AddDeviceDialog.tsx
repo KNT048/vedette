@@ -22,7 +22,7 @@ export type AddMode = 'device' | 'software' | 'declared'
 
 /** `seed`: the product search typed in when it opens; `maker` searched instead when nothing has the seed's name; `version` filled in
  *  (a version Vedette read and could not match: the person checks it and presses Add, never saved without them). */
-export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, version: readVersion, versionHint }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string; maker?: string; version?: string; versionHint?: string }) {
+export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, version: readVersion, build }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string; maker?: string; version?: string; build?: boolean }) {
   const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const [product, setProduct] = useState<ChosenProduct | null>(null)
@@ -112,8 +112,8 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
       <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} fallback={maker} makerOnly={mode === 'device'} />
       {/* a maker alone has no version: a version needs the product it is of */}
       {product?.makerOnly ? null : (
-        <Field label={t('add.version')} htmlFor="add-version" hint={versionHint || product?.version_hint || t('add.versionHint')}>
-          <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
+        <Field label={t('add.version')} htmlFor="add-version" hint={build ? t('add.buildHint') : product?.version_hint || t('add.versionHint')}>
+          <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={build ? '26100.7092' : t('add.versionPlaceholder')} maxLength={40} />
         </Field>
       )}
       {mode === 'device' ? <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={ip} /> : null}
@@ -144,7 +144,7 @@ export function AddDeviceDialog({ open, onOpenChange, deviceId, declared, with: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={words.title} description={words.body} info={declared ? t('declaredPage.addInfo') : undefined}
         onEscapeKeyDown={(e) => { if (listOpenRef.current) e.preventDefault() }}>
-        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={w?.seed} maker={w?.maker} version={w?.version} versionHint={w?.purpose === 'build' ? t('add.buildHint') : undefined} />
+        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={w?.seed} maker={w?.maker} version={w?.version} build={w?.purpose === 'build'} />
       </DialogContent>
     </Dialog>
   )

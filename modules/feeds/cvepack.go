@@ -56,6 +56,8 @@ type PackManifest struct {
 	Tag     string `json:"tag"`     // the release of the feed repository that holds the files
 	// Reader is the revision of the CVE record reader (recordReader) that read the records.
 	Reader string `json:"reader"`
+	// NVDReader is the revision of the reader of NVD's records (nvdReader).
+	NVDReader string `json:"nvd_reader"`
 	// NVDAsOf and RecordsAsOf are the times NVD's and the CVE Program's data is complete up to.
 	NVDAsOf     time.Time  `json:"nvd_as_of"`
 	RecordsAsOf time.Time  `json:"records_as_of"`
@@ -132,7 +134,7 @@ func (m PackManifest) check() error {
 		return packBad("the version does not read")
 	case !packVersionRE.MatchString(m.Tag):
 		return packBad("the release tag does not read")
-	case !packReaderRE.MatchString(m.Reader):
+	case !packReaderRE.MatchString(m.Reader) || !packReaderRE.MatchString(m.NVDReader):
 		return packBad("the reader does not read")
 	case m.NVDAsOf.IsZero() || m.RecordsAsOf.IsZero():
 		return packBad("the time of the data is missing")
@@ -218,10 +220,21 @@ func (p *packWriter) close() (PackFile, error) {
 	return p.file, nil
 }
 
+// wantLine says whether want asks for the CVE a line begins with; a line whose CVE is not where the writer puts it is parsed.
+func wantLine(raw []byte, want func(cve string) bool) bool {
+	const at = len(`{"n":{"CVE":"`)
+	if len(raw) < at || string(raw[5:at]) != `{"CVE":"` {
+		return true
+	}
+	cve, _, ok := bytes.Cut(raw[at:], []byte{'"'})
+	return !ok || want(string(cve))
+}
+
 // readPackPart reads the lines of part f from src (the xz file, whose bytes the caller has already compared with f.SHA256) from the
 // line at position from on, in order, and hands each to line with the position after it. A line that is not one record, one with a CVE
-// id that does not read, a file longer than the manifest says or with other counts is refused.
-func readPackPart(src io.Reader, f PackFile, from int, line func(l packLine, next int) error) error {
+// id that does not read, a file longer than the manifest says or with other counts is refused. want, when not nil, says which CVEs'
+// lines are read: another CVE's line is counted, not parsed.
+func readPackPart(src io.Reader, f PackFile, from int, want func(cve string) bool, line func(l packLine, next int) error) error {
 	z, err := xz.ReaderConfig{DictCap: packDictCap, SingleStream: true}.NewReader(bufio.NewReaderSize(src, 1<<20))
 	if err != nil {
 		return packBad("the %s part is not an xz file", f.Part)
@@ -235,7 +248,7 @@ func readPackPart(src io.Reader, f PackFile, from int, line func(l packLine, nex
 		if n > f.NVD+f.Records {
 			return packBad("the %s part holds more records than its manifest says", f.Part)
 		}
-		if n <= from { // read before a stop: counted by its first key, not parsed
+		if n <= from || want != nil && !wantLine(raw, want) { // read before a stop, or not asked for: counted by its first key, not parsed
 			if bytes.HasPrefix(raw, []byte(`{"n":`)) {
 				nvd++
 			} else {

@@ -48,6 +48,7 @@ type origin struct {
 	mu     sync.Mutex
 	routes map[string]http.HandlerFunc
 	hits   []hit
+	other  http.HandlerFunc // answers a path no route names; nil: such a request fails the test
 	date   func() time.Time // the Date header every answer carries (the env's clock, #946 r2); nil: the server's own
 }
 
@@ -57,6 +58,9 @@ func newOrigin(t *testing.T) *origin {
 		o.mu.Lock()
 		o.hits = append(o.hits, hit{r.URL.Path, r.URL.RawQuery, r.Header.Clone()})
 		h := o.routes[r.URL.Path]
+		if h == nil {
+			h = o.other
+		}
 		date := o.date
 		o.mu.Unlock()
 		if date != nil {
@@ -509,7 +513,7 @@ func TestJobsRunOnlyThroughTheScheduler(t *testing.T) {
 	t.Parallel()
 	e, _ := pullEnv(t)
 	js := e.svc.Jobs()
-	if len(js) != 2 || js[0].Name != JobPull || js[1].Name != JobPullHeavy {
+	if len(js) != 3 || js[0].Name != JobPull || js[1].Name != JobPullHeavy || js[2].Name != JobPack {
 		t.Fatalf("jobs: %+v", js)
 	}
 	sched := jobs.New(slog.New(slog.DiscardHandler), e.gate, nil)

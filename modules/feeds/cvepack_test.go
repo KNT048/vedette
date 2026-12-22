@@ -45,7 +45,7 @@ func readPart(t *testing.T, dir string, f PackFile, from int) ([]packLine, error
 		t.Fatal(err)
 	}
 	var out []packLine
-	err = readPackPart(bytes.NewReader(b), f, from, func(l packLine, _ int) error { out = append(out, l); return nil })
+	err = readPackPart(bytes.NewReader(b), f, from, nil, func(l packLine, _ int) error { out = append(out, l); return nil })
 	return out, err
 }
 
@@ -121,7 +121,7 @@ func TestPack_RefusesWhatTheManifestDoesNotSay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := readPackPart(bytes.NewReader(b[:len(b)/2]), m.Files[0], 0, func(packLine, int) error { return nil }); !errors.Is(err, ErrPack) {
+	if err := readPackPart(bytes.NewReader(b[:len(b)/2]), m.Files[0], 0, nil, func(packLine, int) error { return nil }); !errors.Is(err, ErrPack) {
 		t.Errorf("half a file: %v, want ErrPack", err)
 	}
 	mb, err := os.ReadFile(filepath.Join(dir, PackManifestFile))

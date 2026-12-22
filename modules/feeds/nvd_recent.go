@@ -387,6 +387,9 @@ type recentPull struct {
 	gapsOnly   bool
 	mirrorWhy  string
 	mirrorFrom time.Time
+	// old, when set, admits the older records of these products instead of Deps.Reach's (a load of older CVEs for a device no pass
+	// has counted yet: cvepack_older.go).
+	old *oldAdmit
 }
 
 // storeNVDPage writes the records of one page the retention rule keeps and the cursor after it, in one transaction. A feed edited or
@@ -410,7 +413,9 @@ func (s *Service) storeNVDPage(ctx context.Context, rp *recentPull, recs []NVDRe
 			return err
 		}
 		ret.gapsOnly = rp.gapsOnly
-		if ret.old, err = s.oldAdmitOf(ctx, now); err != nil {
+		if rp.old != nil {
+			ret.old = *rp.old
+		} else if ret.old, err = s.oldAdmitOf(ctx, now); err != nil {
 			return err
 		}
 		w, err := writeNVDRecords(ctx, tx, recs, ret, now)
@@ -452,7 +457,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 			return p, err
 		}
 	}
-	rp := &recentPull{src: src, run: &nvdRun{}, kevFirst: before == 0}
+	rp := &recentPull{src: src, run: &nvdRun{}, kevFirst: before == 0 || s.firstAfterPack(ctx, src)}
 	cur := recentStart(saved, src.URL, have, now)
 	stored := have
 	walking := false
@@ -617,6 +622,9 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	if s.oldTierFallback.Load() {
 		line += " Older CVEs of your devices' software are not kept: no pass has counted every device yet."
 	}
+	if pack, ok := s.st.packImported(ctx); ok && src.LastSuccess == nil {
+		line += " " + packLoadedNote(pack, orgtime.At(ctx, s.Zone))
+	}
 	s.mirrorTidy(ctx, now)
 	p.out.Note = strings.TrimSpace(line + " " + p.out.Note)
 	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = rp.kevChanged, rp.kevFirst, rp.catalogue
@@ -693,6 +701,12 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		}
 		if oldFill, _, err = s.oldNVDOwed(ctx); err != nil {
 			return err
+		}
+		if !everyAge && !reader && !oldFill && s.packCanOlder(ctx) { // the CVE pack's older part holds their records (packNamed)
+			if s.firstAfterPack(ctx, rp.src) {
+				return nil // the devices wait for this pull: the older part follows it
+			}
+			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)
 		}
 		if !everyAge && !reader && !oldFill && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
 			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)

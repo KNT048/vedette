@@ -44,7 +44,7 @@ type retention struct {
 	cutoff   time.Time
 	keep     map[string]bool
 	everyAge bool // every record NVD did not reject
-	all      bool // every record (tests that write NVD answers directly)
+	all      bool // every record (a load of the CVE pack, which chose them; tests that write NVD answers directly)
 	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
 	// on GitHub never replaces a record the box asked NVD's API for).
 	gapsOnly bool
@@ -1831,14 +1831,16 @@ const matchStampFeeds = `'alma-osv', 'alpine-osv', 'cisa-kev', 'cisco-psirt', 'c
 
 // MatchStamp changes whenever what KevVulns, KevAffected and DistroFixes return may have changed: the last pull time and
 // rev (turned on or off) of the feeds that write them (each written in the pull's own transaction), and the count and newest change
-// of the exploited-list entries and of their catalogue rows. findings (through cmd/vedette) keeps one read of the list per stamp,
+// of the exploited-list entries and of their catalogue rows; and the loads from the CVE pack, which are no feed's pull. findings (through cmd/vedette) keeps one read of the list per stamp,
 // instead of reading the ranges once per device.
 func (s *Store) MatchStamp(ctx context.Context) (string, error) {
 	var stamp sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT (SELECT group_concat(id || '=' || COALESCE(last_fetch, '') || '/' || rev, ',') FROM
 (SELECT id, last_fetch, rev FROM feeds_source WHERE id IN (`+matchStampFeeds+`) ORDER BY id))
 || ';' || (SELECT count(*) || '/' || COALESCE(max(updated_at), '') FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))
-|| ';' || (SELECT count(*) || '/' || COALESCE(max(c.updated_at), '') FROM feeds_cve c WHERE c.cve IN (SELECT cve FROM feeds_kev))`).Scan(&stamp)
+|| ';' || (SELECT count(*) || '/' || COALESCE(max(c.updated_at), '') FROM feeds_cve c WHERE c.cve IN (SELECT cve FROM feeds_kev))
+|| ';' || COALESCE((SELECT group_concat(url || '/' || win_from || '/' || win_to, ',') FROM (SELECT url, win_from, win_to FROM feeds_nvd_cursor
+WHERE selector IN ('`+selectorPack+`', '`+selectorPackOlder+`', '`+selectorPackNVD+`') AND mode = 'done' ORDER BY selector)), '')`).Scan(&stamp)
 	if err != nil {
 		return "", fmt.Errorf("feeds: match stamp: %w", err)
 	}

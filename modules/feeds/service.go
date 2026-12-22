@@ -125,6 +125,9 @@ type Deps struct {
 	// OpenCVEs are the CVEs of the box's open findings (wiring: findings.OpenCVEs): a scheduled pull holds a release of a project
 	// feed that would take away what an abnormal share of them stand on (guard.go). nil: no release is held (tests).
 	OpenCVEs func(ctx context.Context) (map[string]bool, error)
+	// OlderLoaded is told after a load of older CVEs from the CVE pack stored something for products OlderFor or ReachMoved named (and
+	// again when NVD's changes since the pack changed them): the devices are matched again. nil: nobody is told (tests).
+	OlderLoaded func(ctx context.Context)
 }
 
 // Service is the module: the pull logic, the jobs and the data the handlers read. Build it with NewService,
@@ -155,7 +158,10 @@ type Service struct {
 
 	started         time.Time    // when this service was built: the start of the box, for the old tier's fallback (pruneReachOf)
 	oldTierFallback atomic.Bool  // the last prune ran the plain rule because no pass counted every device (said in nvd-recent's note)
-	oldTierAsked    atomic.Int64 // when ReachMoved last asked for the pull that starts a fill of the old tier (unix ns; 0: never)
+	oldTierAsked    atomic.Int64 // when askOldTier last asked for the pull that starts a fill of the old tier (unix ns; 0: never)
+
+	pack     packGate  // the CVE pack: whether the pulls wait for it, and the loads of older CVEs asked for (cvepack_load.go, cvepack_older.go)
+	packSeam *packSeam // tests: the pack's address and the feed addresses it stands for (nil: the real ones)
 
 	nvdMu    sync.Mutex
 	nvdAsked map[string]time.Time // when each CVE was last asked of NVD by id (fetchMissing)
@@ -189,6 +195,7 @@ type Service struct {
 	wait             func(ctx context.Context, d time.Duration) error // tests: replaces the real waits of the NVD pull
 	free             func(dir string) (int64, bool)                   // tests: replaces the free disk space the CVE records download checks
 	afterMirrorBatch func(next int)                                   // tests: runs after each batch of NVD's copy has committed
+	afterPackBatch   func(next int)                                   // tests: runs after each batch of the CVE pack has committed
 	mirror           *mirrorSeam                                      // tests: the addresses of NVD's copy on GitHub (nil: the real ones)
 	claimSeed        map[string][]claimDoc                            // tests: replaces the release's seed of exploitation claims (nil: the release's)
 }
@@ -258,6 +265,9 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 
 // prune is the retention rule with the old tier: Deps.Reach says which older CVEs a pass counted.
 func (s *Service) prune(ctx context.Context, now time.Time, pinned []string) error {
+	if wait, err := s.packPruneWaits(ctx, now); err != nil || wait {
+		return err
+	}
 	reach, err := s.pruneReachOf(ctx, now)
 	if err != nil {
 		return err

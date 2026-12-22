@@ -91,6 +91,11 @@ func (s *Service) nvdResumeAt() (time.Time, bool) {
 // next pull goes on, read from its cursor, while it is loading. A feed of heldNotes whose last pull was good
 // starts with what it holds now (heldNow), then what the row says.
 func (s *Service) live(ctx context.Context, r sourceRow) sourceRow {
+	return s.withPackNote(ctx, s.liveRow(ctx, r))
+}
+
+// liveRow is live without what the CVE pack says (withPackNote).
+func (s *Service) liveRow(ctx context.Context, r sourceRow) sourceRow {
 	held := ""
 	if r.Status == "ok" {
 		held = s.heldNow(ctx, r.ID)
@@ -360,6 +365,8 @@ func (s *Service) buildNVD(ctx context.Context, src sourceRow, p pullPlan) (pull
 		var from, to time.Time
 		if have > 0 && src.Status == "ok" && src.LastSuccess != nil && now.Sub(*src.LastSuccess) < nvdIncrementalDays*24*time.Hour {
 			from, to = src.LastSuccess.Add(-24*time.Hour), now
+		} else if pack, ok := s.st.packImported(ctx); ok && src.LastSuccess == nil && now.Sub(pack.Until) < nvdIncrementalDays*24*time.Hour {
+			from, to = pack.Until.Add(-24*time.Hour), now // the pack brought these records: only what NVD changed since
 		}
 		run = &nvdRun{url: src.URL, full: from.IsZero(), from: from, to: to, records: map[string]NVDRecord{}, updated: now}
 	}

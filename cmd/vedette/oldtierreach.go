@@ -40,8 +40,7 @@ func (h *oldReachHold) set(r findings.Reach) {
 	h.mu.Unlock()
 }
 
-// read is feeds' Deps.Reach: ok is false until a pass counted every device since the box started. Keep reads a range's product as the
-// matcher does (feeds.MatchName: a CVE record's product key as the catalogue resolves it).
+// read is feeds' Deps.Reach: ok is false until a pass counted every device since the box started.
 func (h *oldReachHold) read(context.Context) (feeds.Reach, bool, error) {
 	h.mu.Lock()
 	r, ok := h.r, h.ok
@@ -49,9 +48,15 @@ func (h *oldReachHold) read(context.Context) (feeds.Reach, bool, error) {
 	if !ok {
 		return feeds.Reach{}, false, nil
 	}
+	return feedsReach(r), true, nil
+}
+
+// feedsReach is a findings reading of what devices run as feeds takes it (Deps.Reach, Service.OlderFor). Keep reads a range's product as
+// the matcher does (feeds.MatchName: a CVE record's product key as the catalogue resolves it).
+func feedsReach(r findings.Reach) feeds.Reach {
 	return feeds.Reach{CVEs: r.CVEs, Products: r.Products,
 		Keep: func(vendor, product string, record bool) bool {
 			v, p := feeds.MatchName(vendor, product, record)
 			return r.Keep(v, p, record) || record && r.Keep(vendor, product, true)
-		}}, true, nil
+		}}
 }

@@ -16967,8 +16967,8 @@ func (s *Server) handleCorePostCoreSetupRestoreUploadRequest(args [0]string, arg
 
 // handleCorePostCoreSkipsRequest handles core_post_core_skips operation.
 //
-// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:; any other
-// is 400 invalid_key.
+// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:,
+// ai_budget::; any other is 400 invalid_key.
 //
 // POST /core/skips
 func (s *Server) handleCorePostCoreSkipsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17052,7 +17052,7 @@ func (s *Server) handleCorePostCoreSkipsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePostCoreSkipsOperation,
-			OperationSummary: "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>; any other is 400 invalid_key",
+			OperationSummary: "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>, ai_budget:<box or profile id>:<renewal day>; any other is 400 invalid_key",
 			OperationID:      "core_post_core_skips",
 			Body:             request,
 			RawBody:          rawBody,

@@ -1280,8 +1280,8 @@ func (UnimplementedHandler) CorePostCoreSetupRestoreUpload(ctx context.Context, 
 
 // CorePostCoreSkips implements core_post_core_skips operation.
 //
-// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:; any other
-// is 400 invalid_key.
+// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:,
+// ai_budget::; any other is 400 invalid_key.
 //
 // POST /core/skips
 func (UnimplementedHandler) CorePostCoreSkips(ctx context.Context, req *CorePostCoreSkipsReq) (r *CorePostCoreSkipsOK, _ error) {

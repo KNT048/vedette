@@ -16133,7 +16133,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								return r, true
 							case "POST":
 								r.name = CorePostCoreSkipsOperation
-								r.summary = "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>; any other is 400 invalid_key"
+								r.summary = "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>, ai_budget:<box or profile id>:<renewal day>; any other is 400 invalid_key"
 								r.operationID = "core_post_core_skips"
 								r.operationGroup = ""
 								r.pathPattern = "/core/skips"

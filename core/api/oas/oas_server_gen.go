@@ -894,8 +894,8 @@ type Handler interface {
 	CorePostCoreSetupRestoreUpload(ctx context.Context, req CorePostCoreSetupRestoreUploadReq, params CorePostCoreSetupRestoreUploadParams) (*CorePostCoreSetupRestoreUploadOK, error)
 	// CorePostCoreSkips implements core_post_core_skips operation.
 	//
-	// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:; any other
-	// is 400 invalid_key.
+	// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:,
+	// ai_budget::; any other is 400 invalid_key.
 	//
 	// POST /core/skips
 	CorePostCoreSkips(ctx context.Context, req *CorePostCoreSkipsReq) (*CorePostCoreSkipsOK, error)

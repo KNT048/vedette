@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { server } from '@/test/server'
 import { auditStore } from '@/mocks/stores'
-import { estimate, keptNow, toDelete, type Storage } from './storage'
+import { deletesNow, gbText, parseGB } from './storage'
 import { logsPausedStore } from './mocks'
 
 afterEach(async () => {
@@ -14,118 +14,110 @@ afterEach(async () => {
   await waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toBeNull())
 })
 
-const NOW = Date.parse('2026-11-30T12:00:00Z')
-const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString()
-const base: Storage = { retention_days: 30, max_bytes: 4e9, logs_used_bytes: 3.6e9, logs_bytes: 3.7e9, disk_free_bytes: 212e9, disk_floor_bytes: 20e9, oldest_line_at: ago(12.4), space_cut: null }
-
-describe('logs: what the kept days are limited by (S-LOG-1)', () => {
-  it('names the storage limit or the disk when a space cut fell inside the retention window', () => {
-    expect(keptNow({ ...base, space_cut: { by: 'limit', at: ago(0.1) } }, NOW)).toMatchObject({ kind: 'kept', why: 'limit' })
-    expect(Math.floor((keptNow(base, NOW) as { days: number }).days)).toBe(12)
-    expect(keptNow({ ...base, space_cut: { by: 'disk', at: ago(2) } }, NOW)).toMatchObject({ why: 'disk' })
+describe('logs: the arithmetic of what a source keeps (S-LOG-1)', () => {
+  it('reads a size in GB: empty is no limit, a comma is a decimal point, anything else out of range is refused', () => {
+    expect(parseGB('', 0.1, 100)).toBeNull()
+    expect(parseGB(' 2,5 ', 0.1, 100)).toBe(2.5e9)
+    expect(parseGB('0.1', 0.1, 100)).toBe(1e8)
+    for (const bad of ['0', '-1', '101', 'x', '1e3']) expect(parseGB(bad, 0.1, 100), bad).toBeUndefined()
+    expect([gbText(59.01e9), gbText(2.84e9)]).toEqual(['59 GB', '2.8 GB'])
   })
-  it('names the retention when the oldest line is as old as it, and the start when there was no cut (or only one before the window)', () => {
-    expect(keptNow({ ...base, oldest_line_at: ago(29.95), space_cut: { by: 'limit', at: ago(1) } }, NOW)).toMatchObject({ why: 'retention' })
-    expect(keptNow({ ...base, oldest_line_at: ago(4) }, NOW)).toMatchObject({ why: 'started' })
-    expect(keptNow({ ...base, oldest_line_at: ago(4), space_cut: { by: 'limit', at: ago(45) } }, NOW)).toMatchObject({ why: 'started' })
-    expect(keptNow({ ...base, oldest_line_at: null }, NOW)).toEqual({ kind: 'none' })
-  })
-  it('says the logs started N days ago when the oldest line is younger than the retention by more than the hourly cleanup explains', () => {
-    expect(keptNow({ ...base, retention_days: 7, oldest_line_at: ago(6.3) }, NOW)).toMatchObject({ why: 'started' })
-    expect(Math.floor((keptNow({ ...base, retention_days: 7, oldest_line_at: ago(6.3) }, NOW) as { days: number }).days)).toBe(6)
-    expect(keptNow({ ...base, oldest_line_at: ago(29.5) }, NOW)).toMatchObject({ why: 'started' })
-    expect(keptNow({ ...base, oldest_line_at: ago(30 - 1.5 / 24) }, NOW)).toMatchObject({ why: 'retention' })
-    expect(keptNow({ ...base, oldest_line_at: ago(30.03) }, NOW)).toMatchObject({ why: 'retention' })
-  })
-  it('estimates the days of a limit from the measured rate, capped at the retention and by the disk; none before an hour of logs', () => {
-    // 3.6 GB over 12.4 days: about 290 MB a day
-    expect(Math.floor(estimate(base, 2e9, NOW)!.days)).toBe(6)
-    expect(estimate(base, 16e9, NOW)).toEqual({ days: 30, full: true, disk: false })
-    expect(estimate(base, null, NOW)).toEqual({ days: 30, full: true, disk: false })
-    expect(estimate({ ...base, disk_free_bytes: 22e9 }, 8e9, NOW)).toMatchObject({ disk: true, full: false }) // room 5.7 GB < 8 GB
-    expect(estimate({ ...base, oldest_line_at: new Date(NOW - 30 * 60_000).toISOString() }, 4e9, NOW)).toBeNull()
-    expect(toDelete(base, 2e9)).toBeCloseTo(1.8e9)
-    expect(toDelete(base, 4e9)).toBe(0)
-    expect(toDelete(base, null)).toBe(0)
+  it('knows when saving deletes lines: older than the new time, or more than the new limit', () => {
+    const now = Date.parse('2026-12-22T12:00:00Z')
+    const kept = { keep_hours: 720, max_bytes: null, kept_bytes: 3e9, oldest_line_at: '2026-12-16T12:00:00Z' }
+    expect(deletesNow(kept, { keep_hours: 168, max_bytes: null }, now)).toBe(false)
+    expect(deletesNow(kept, { keep_hours: 24, max_bytes: null }, now)).toBe(true)
+    expect(deletesNow(kept, { keep_hours: 720, max_bytes: 2e9 }, now)).toBe(true)
+    expect(deletesNow({ ...kept, keep_hours: 24, max_bytes: 2e9 }, { keep_hours: 24, max_bytes: 2e9 }, now), 'nothing changed').toBe(false)
+    expect(deletesNow({ ...kept, kept_bytes: 0, oldest_line_at: null }, { keep_hours: 24, max_bytes: 1e8 }, now)).toBe(false)
   })
 })
 
-describe('logs: the storage limit on the Retention tab (S-LOG-1)', () => {
-  it('says how many days are kept since when and why, and the limit in use', async () => {
-    renderApp('/logs?tab=retention')
-    expect(await screen.findByTestId('logs-kept')).toHaveTextContent(/^Keeping 12 days of logs, since .+ \(limited by the storage limit\)\.$/)
-    expect(screen.getByText('Storage limit').nextElementSibling).toHaveTextContent('4 GB')
-  })
+const table = () => screen.findByRole('table', { name: 'Log sources currently received' })
+const row = async (name: string) => within(await table()).getByText(name).closest('tr')!
+const open = async (name: string) => {
+  await table()
+  await userEvent.click(screen.getByRole('button', { name: `Storage for ${name}` }))
+  return screen.findByRole('dialog', { name: `Saved logs: ${name}` })
+}
 
-  it('the dialog shows the days each choice keeps, the free disk, and what no limit means', async () => {
-    renderApp('/logs?tab=retention')
-    await userEvent.click(await screen.findByRole('button', { name: 'Change the storage limit' }))
-    const dlg = await screen.findByRole('dialog', { name: 'Storage limit for logs' })
-    expect(within(dlg).getByText('For all log sources together. 212 GB free on the disk.')).toBeInTheDocument()
-    const hint = (label: string) => within(dlg).getByLabelText(label).closest('div')!.textContent
-    expect(within(dlg).getByRole('radio', { name: '4 GB' })).toBeChecked()
-    expect(hint('2 GB')).toContain('About 6 days at the current rate')
-    expect(hint('4 GB')).toContain('About 13 days at the current rate')
-    expect(hint('8 GB')).toContain('About 27 days at the current rate')
-    expect(hint('16 GB')).toContain('The full 30 days of the retention period')
-    expect(hint('No limit')).toContain('Logs grow until the disk has 20 GB left, then the oldest are deleted and admins get one alert.')
+describe('logs: what each source keeps (S-LOG-1, S-LOG-4)', () => {
+  it('the mirror port is a source: not saved until someone turns it on, then time and size are asked', async () => {
+    renderApp('/logs?tab=sources')
+    const r = await row('Mirror port (SPAN)')
+    expect(within(r).getByText('Not saved')).toBeInTheDocument()
+    expect(within(r).getByText('Receiving')).toBeInTheDocument()
+    expect(within(r).getByRole('link', { name: /Device setup/ })).toHaveAttribute('href', '/settings/network#span')
+    const dlg = await open('Mirror port (SPAN)')
+    expect(within(dlg).queryByLabelText('Keep for')).not.toBeInTheDocument()
+    expect(within(dlg).getByText(/The box still reads every line for bad destinations/)).toBeInTheDocument()
+    await userEvent.click(within(dlg).getByRole('switch', { name: 'Save logs' }))
+    expect(within(dlg).getByLabelText('Keep for')).toHaveValue('168')
+    expect(within(dlg).getByText(/Never the content of the traffic/)).toBeInTheDocument()
     await expectNoA11yViolations(dlg)
-  })
-
-  it('a limit under what the logs use warns before saving, and saves the bytes of a preset', async () => {
-    const bodies: unknown[] = []
-    server.use(http.put('*/api/v1/logs/storage-limit', async ({ request }) => {
-      const b = await request.json() as { max_bytes: number | null }
-      bodies.push(b)
-      return HttpResponse.json(b)
-    }))
-    renderApp('/logs?tab=retention')
-    await userEvent.click(await screen.findByRole('button', { name: 'Change the storage limit' }))
-    const dlg = await screen.findByRole('dialog', { name: 'Storage limit for logs' })
-    expect(within(dlg).queryByText(/of the oldest logs will be deleted/)).not.toBeInTheDocument()
-    await userEvent.click(within(dlg).getByRole('radio', { name: '2 GB' }))
-    expect(within(dlg).getByText('About 1.8 GB of the oldest logs will be deleted.')).toBeInTheDocument()
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save and delete old logs' }))
-    await waitFor(() => expect(bodies).toEqual([{ max_bytes: 2e9 }]))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-
-  it('a custom size in GB is checked, then saved in bytes; no limit is saved as null; both are audited', async () => {
-    renderApp('/logs?tab=retention')
-    await userEvent.click(await screen.findByRole('button', { name: 'Change the storage limit' }))
-    let dlg = await screen.findByRole('dialog', { name: 'Storage limit for logs' })
-    await userEvent.click(within(dlg).getByRole('radio', { name: 'Custom' }))
-    const gb = within(dlg).getByLabelText('Custom storage limit in GB')
-    await userEvent.type(gb, '0')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
-    expect(within(dlg).getByText('Enter a whole number of GB from 1 to 100,000.')).toBeInTheDocument()
-    expect(auditStore.get().some((e) => e.action === 'logs.storage_limit')).toBe(false)
-    await userEvent.clear(gb)
-    await userEvent.type(gb, '6')
+    await userEvent.selectOptions(within(dlg).getByLabelText('Keep for'), '24')
+    await userEvent.type(within(dlg).getByLabelText('Storage limit'), '1.5')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByText('Storage limit').nextElementSibling).toHaveTextContent('6 GB')
-    await userEvent.click(screen.getByRole('button', { name: 'Change the storage limit' }))
-    dlg = await screen.findByRole('dialog', { name: 'Storage limit for logs' })
-    expect(within(dlg).getByRole('radio', { name: 'Custom' })).toBeChecked()
-    await userEvent.click(within(dlg).getByRole('radio', { name: 'No limit' }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByText('Storage limit').nextElementSibling).toHaveTextContent('No limit'))
-    expect(auditStore.get().filter((e) => e.action === 'logs.storage_limit').map((e) => e.detail)).toEqual(['no limit', '6 GB'])
+    await waitFor(async () => expect(within(await row('Mirror port (SPAN)')).getByText('24 hours, up to 1.5 GB')).toBeInTheDocument())
+    expect(auditStore.get().find((e) => e.action === 'logs.source_storage')?.detail).toBe('lines saved for 24 hours, at most 1.5 GB')
   })
 
-  it('a refusal stays in the dialog', async () => {
-    server.use(http.put('*/api/v1/logs/storage-limit', () => HttpResponse.json({ error: { code: 'bad_storage_limit', message: 'The storage limit must be from 1 GB to 100,000 GB, or no limit.' } }, { status: 400 })))
-    renderApp('/logs?tab=retention')
-    await userEvent.click(await screen.findByRole('button', { name: 'Change the storage limit' }))
-    const dlg = await screen.findByRole('dialog', { name: 'Storage limit for logs' })
-    await userEvent.click(within(dlg).getByRole('radio', { name: '8 GB' }))
+  it('a bad size is refused in the form; a size or time that deletes lines says so before saving', async () => {
+    renderApp('/logs?tab=sources')
+    const dlg = await open('FW-HQ')
+    const size = within(dlg).getByLabelText('Storage limit')
+    await userEvent.type(size, '0')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
-    expect(await within(dlg).findByRole('alert')).toHaveTextContent('The storage limit must be from 1 GB to 100,000 GB, or no limit.')
+    expect(within(dlg).getByText('Enter a size from 0.1 to 100,000 GB, or leave it empty.')).toBeInTheDocument()
+    await userEvent.clear(size)
+    expect(within(dlg).queryByText('The oldest saved lines of this source will be deleted.')).not.toBeInTheDocument()
+    await userEvent.type(size, '0.5')
+    expect(within(dlg).getByText('The oldest saved lines of this source will be deleted.')).toBeInTheDocument()
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save and delete old lines' }))
+    await waitFor(async () => expect(within(await row('FW-HQ')).getByText('30 days, up to 0.5 GB')).toBeInTheDocument())
+  })
+
+  it('turning saving off keeps what is saved until its time is up; a refusal stays in the dialog', async () => {
+    server.use(http.put('*/api/v1/logs/sources/:id/storage', () => HttpResponse.json({ error: { code: 'server_busy', message: 'The box is busy.' } }, { status: 503 })))
+    renderApp('/logs?tab=sources')
+    const dlg = await open('FW-HQ')
+    await userEvent.click(within(dlg).getByRole('switch', { name: 'Save logs' }))
+    expect(within(dlg).getByText('Lines already saved stay until their time is up.')).toBeInTheDocument()
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('The box is busy.')
+  })
+
+  it('a bad destination links to the log lines only when some source has any', async () => {
+    const mirror = { id: 'span', name: 'Mirror port (SPAN)', iface: 'enp1s0', state: 'receiving', packets_per_s: 900, last_packet_at: null, lines_per_hour: 0, save_lines: false, keep_hours: 168, max_bytes: null, kept_bytes: 0, oldest_line_at: null }
+    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], mirror })))
+    renderApp('/logs?bad.window=24h')
+    await screen.findByRole('table', { name: 'Connections to bad IPs or domains' }) // a mirror port alone is a source: the page is not "add your first source"
+    await waitFor(() => expect(screen.getByText('185.220.101.47').closest('a')).toBeNull())
+  })
+})
+
+describe('logs: the limit all sources share (S-LOG-1)', () => {
+  it('is the last line of the page, automatic until someone sets less; more than automatic is refused', async () => {
+    renderApp('/logs?tab=retention')
+    const line = await screen.findByTestId('logs-shared')
+    expect(line).toHaveTextContent(/All sources together: up to \d+ GB \(automatic\)/)
+    expect(line).toHaveTextContent('212 GB free on the box')
+    await userEvent.click(within(line).getByRole('button', { name: 'Change the shared limit' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Limit for all sources' })
+    await expectNoA11yViolations(dlg)
+    const size = within(dlg).getByLabelText('Storage limit')
+    await userEvent.type(size, '5000')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    expect(within(dlg).getByText(/^Enter a size from 1 to \d+ GB, or leave it empty\.$/)).toBeInTheDocument()
+    await userEvent.clear(size)
+    await userEvent.type(size, '20')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('logs-shared')).toHaveTextContent('All sources together: up to 20 GB.'.slice(0, -1)))
+    expect(auditStore.get().find((e) => e.action === 'logs.storage_limit')?.detail).toBe('20 GB')
   })
 
   it('while storing is paused, one warning line says since when and how many lines were dropped, details behind the info icon', async () => {
-    expect(document.querySelector('[data-testid="logs-paused"]')).toBeNull()
     logsPausedStore.set({ since: new Date(Date.now() - 5 * 60_000).toISOString(), lines_dropped: 1204 })
     renderApp('/logs?tab=retention')
     const line = await screen.findByTestId('logs-paused')
@@ -134,14 +126,11 @@ describe('logs: the storage limit on the Retention tab (S-LOG-1)', () => {
     await expectNoA11yViolations(line)
   })
 
-  it('no warning line while lines are stored', async () => {
-    renderApp('/logs?tab=retention')
-    await screen.findByTestId('logs-kept')
+  it('no warning line while lines are stored; a viewer reads the settings and cannot change them', async () => {
+    renderApp('/logs?tab=sources', { role: 'viewer' })
+    await table()
     expect(screen.queryByTestId('logs-paused')).not.toBeInTheDocument()
-  })
-
-  it('a viewer sees the limit but cannot change it', async () => {
-    renderApp('/logs?tab=retention', { role: 'viewer' })
-    expect(await screen.findByRole('button', { name: 'Change the storage limit' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Change the shared limit' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Storage for FW-HQ' })).toBeDisabled()
   })
 })

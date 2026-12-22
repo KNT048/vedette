@@ -70,14 +70,14 @@ func TestLoweringTheLimitPurgesToNinetyPercentAndKeepsTheNewest(t *testing.T) {
 		}
 	}
 	newest := count(t, e.vol, `SELECT max(id) FROM logs_events`)
-	limit := e.used() / 2
+	limit := e.kept() / 2
 	e.limit(limit)
 	e.svc.chunk = 50
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Over == 0 || res.Expired != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used, want at most %d", used, limit-limit/10)
 	}
 	if got := count(t, e.vol, `SELECT max(id) FROM logs_events`); got != newest {
@@ -91,8 +91,8 @@ func TestLoweringTheLimitPurgesToNinetyPercentAndKeepsTheNewest(t *testing.T) {
 		t.Fatalf("space_cut = %+v %v, want by the limit now", v.SpaceCut, err)
 	}
 	var detail string
-	if err := e.cfg.Reader().QueryRowContext(t.Context(), `SELECT detail FROM core_audit WHERE action = 'logs.purge'`).Scan(&detail); err != nil || !strings.Contains(detail, "by the storage limit") {
-		t.Fatalf("the purge's audit must say the storage limit bounded it: %q %v", detail, err)
+	if err := e.cfg.Reader().QueryRowContext(t.Context(), `SELECT detail FROM core_audit WHERE action = 'logs.purge'`).Scan(&detail); err != nil || !strings.Contains(detail, "by the shared limit") {
+		t.Fatalf("the purge's audit must say the shared limit bounded it: %q %v", detail, err)
 	}
 }
 
@@ -128,7 +128,7 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	if used := e.used(); used > room-room/10 {
 		t.Fatalf("%d bytes used, want at most %d (90%% of the room)", used, room-room/10)
 	}
-	if sent.n() != 1 || !strings.Contains(sent.texts[0], "to keep 5 GB free") || !strings.Contains(sent.texts[0], "Logs, Retention") || !strings.HasSuffix(sent.texts[0], "|/logs?tab=retention") {
+	if sent.n() != 1 || !strings.Contains(sent.texts[0], "to keep 5 GB free") || !strings.Contains(sent.texts[0], "Logs, Settings") || !strings.HasSuffix(sent.texts[0], "|/logs?tab=retention") {
 		t.Fatalf("alerts %q, want one that says the floor and where to change the limit, linking the Retention tab", sent.texts)
 	}
 	v, _ := e.svc.Sources(t.Context())
@@ -162,6 +162,28 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	fill(again)
 	if res, err := again.Purge(t.Context()); err != nil || res.Over == 0 || sent.n() != 2 {
 		t.Fatalf("a new shortage: %+v %v; %d alerts, want 2", res, err, sent.n())
+	}
+}
+
+// One alert per shortage: while the pages stay near the disk room the mark stays, also when the shared limit is under the room (it counts
+// lines, and pages with lines of several sources take more); it goes once they are well under it.
+func TestTheDiskAlertIsNotRepeatedNearTheRoom(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	sent := &alerts{}
+	e.svc.cfg.Alert = sent.send
+	l := limits{max: 700, disk: true, share: 5000, room: 1000}
+	for i, step := range []struct {
+		used   int64
+		cut    bool
+		alerts int
+	}{{890, true, 1}, {950, false, 1}, {890, true, 1}, {790, false, 1}, {890, true, 2}} {
+		if err := e.svc.tellDisk(t.Context(), l, step.used, step.cut, false); err != nil {
+			t.Fatal(err)
+		}
+		if sent.n() != step.alerts {
+			t.Fatalf("step %d: %d alerts, want %d", i, sent.n(), step.alerts)
+		}
 	}
 }
 
@@ -224,8 +246,8 @@ func TestIngestKicksOnTheDiskRoomAndReadsTheDiskSparingly(t *testing.T) {
 func TestStorageLimitIsValidatedAndAudited(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	if m, err := e.svc.StorageLimit(t.Context()); err != nil || m == nil || *m != DefaultMaxBytes {
-		t.Fatalf("default %v %v, want 4 GB", m, err)
+	if m, err := e.svc.StorageLimit(t.Context()); err != nil || m != nil {
+		t.Fatalf("default %v %v, want automatic", m, err)
 	}
 	for _, n := range []int64{0, -1, 999_999_999, 100_000_000_000_001} {
 		if _, err := e.svc.SetStorageLimit(t.Context(), "admin@acme.example", &n); code(err) != "bad_storage_limit" {
@@ -261,7 +283,7 @@ func TestStorageLimitIsValidatedAndAudited(t *testing.T) {
 		}
 		got = append(got, u+": "+d)
 	}
-	if strings.Join(got, "; ") != "admin@acme.example: 2 GB; admin@acme.example: no limit" {
+	if strings.Join(got, "; ") != "admin@acme.example: 2 GB; admin@acme.example: automatic" {
 		t.Fatalf("audit rows %q", got)
 	}
 }
@@ -276,7 +298,7 @@ func TestStorageLimitOverHTTP(t *testing.T) {
 	for _, body := range []string{`{"max_bytes":0}`, `{"max_bytes":-1}`, `{"max_bytes":999999999}`, `{"max_bytes":100000000000001}`} {
 		code, b := e.call("PUT", "/logs/storage-limit", "admin", body)
 		m, _ := b["error"].(map[string]any)
-		if code != 400 || errCode(b) != "bad_storage_limit" || m["message"] != "The storage limit must be from 1 GB to 100,000 GB, or no limit." {
+		if code != 400 || errCode(b) != "bad_storage_limit" || m["message"] != "The shared limit must be from 1 GB to 100,000 GB, or automatic." {
 			t.Fatalf("%s: %d %v, want 400 bad_storage_limit", body, code, b)
 		}
 	}
@@ -302,8 +324,9 @@ func TestStorageLimitOverHTTP(t *testing.T) {
 	}
 }
 
-// A box made before the setting existed gets 4 GB when it migrates.
-func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
+// A box made before the per-source settings keeps the retention it chose, for each source; its default 4 GB becomes automatic, and a
+// limit someone chose stays as the shared limit.
+func TestTheConfigMigrationKeepsWhatAnExistingBoxChose(t *testing.T) {
 	t.Parallel()
 	db := storetest.New(t)
 	// migrates on purpose: the migration runs onto rows the test put there first, or onto the separate logs volume file
@@ -314,7 +337,7 @@ func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE logs_retention SET days = 90`)
+		_, err := tx.ExecContext(t.Context(), `UPDATE logs_retention SET days = 90; INSERT INTO logs_sources (id, kind, name, sender_ip, proto, port, created_at) VALUES ('ls-1', 'fortigate', 'FW', '192.168.10.1', 'udp', 514, '2026-11-01T00:00:00.000Z')`)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -323,8 +346,14 @@ func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
 	if err := store.Migrate(t.Context(), db, "logs", ConfigMigrations); err != nil {
 		t.Fatal(err)
 	}
-	if got := count(t, db, `SELECT max_bytes FROM logs_retention WHERE days = 90`); got != DefaultMaxBytes {
-		t.Fatalf("max_bytes = %d, want 4,000,000,000", got)
+	if count(t, db, `SELECT count(*) FROM logs_retention WHERE max_bytes IS NULL`) != 1 {
+		t.Fatal("the default 4 GB is not automatic now")
+	}
+	if count(t, db, `SELECT count(*) FROM logs_sources WHERE save_lines = 1 AND keep_hours = 2160 AND max_bytes IS NULL`) != 1 {
+		t.Fatal("the source does not keep its lines for the 90 days the box had chosen")
+	}
+	if count(t, db, `SELECT count(*) FROM logs_other_sources WHERE id = 'span' AND save_lines = 0`) != 1 {
+		t.Fatal("saving the mirror port's lines must start off")
 	}
 }
 
@@ -415,14 +444,14 @@ func TestSourcesCarryTheStorageFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.MaxBytes == nil || *v.MaxBytes != DefaultMaxBytes || v.LogsUsedBytes == nil || *v.LogsUsedBytes <= 0 || v.OldestLineAt != nil || v.SpaceCut != nil {
+	if v.MaxBytes != nil || v.AutoBytes != nil || v.SharedBytes == nil || *v.SharedBytes != DefaultMaxBytes || v.LogsUsedBytes == nil || *v.LogsUsedBytes != 0 || v.OldestLineAt != nil || v.SpaceCut != nil {
 		t.Fatalf("an empty box: %+v", v)
 	}
 	if v.DiskTotalBytes != nil || v.DiskFloorBytes != nil || v.DiskFreeBytes != nil {
 		t.Fatal("no data directory: the disk fields must be null")
 	}
 	body, _ := json.Marshal(v)
-	for _, f := range []string{`"max_bytes":4000000000`, `"logs_used_bytes":`, `"disk_total_bytes":null`, `"disk_floor_bytes":null`, `"oldest_line_at":null`, `"space_cut":null`, `"paused":null`} {
+	for _, f := range []string{`"max_bytes":null`, `"auto_bytes":null`, `"shared_bytes":4000000000`, `"mirror":null`, `"logs_used_bytes":`, `"disk_total_bytes":null`, `"disk_floor_bytes":null`, `"oldest_line_at":null`, `"space_cut":null`, `"paused":null`} {
 		if !strings.Contains(string(body), f) {
 			t.Fatalf("%s is not in %s", f, body)
 		}

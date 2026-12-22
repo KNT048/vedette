@@ -67,11 +67,12 @@
 
 ## Part C: keep the disk from filling up (Logs module)
 
-When the **Logs** module (a Preview module) receives syslog from your devices, set how much disk the logs may take: **Detect → Logs → Retention**.
+When the **Logs** module (a Preview module) receives syslog from your devices, set how much each source keeps: **Detect → Logs → Settings**.
 
-1. **Keep logs for** sets the retention period. Under it, **Storage limit** is for all log sources together: 2 to 32 GB, a custom size, or **No limit**. Press **Change**, pick one and **Save** (a smaller limit says how much of the oldest logs it deletes and asks first).
-2. The tab says how many days of logs are really kept and what limits them: the retention period, the storage limit or free disk space.
-3. Whatever you choose, the logs leave part of the disk free (10%, at least 5 GB, at most 20 GB): past that the oldest lines are deleted and the admins get one alert. If the disk fills for other reasons, the box keeps the newest 0.5 GB of logs and stops storing new lines until space is freed, and says so on the tab.
+1. In the row of a source, press **Change** under **Saved logs**. Turn **Save logs** off when you only want Vedette to read the lines (bad destinations, new log types and alerts keep working). With it on, **Keep for** sets the time, from 24 hours to 180 days, and **Storage limit** the space in GB (empty: no limit). The oldest lines of that source go at the time or the size, whichever comes first; the dialog says so before it saves when that deletes lines now.
+2. The mirror port (SPAN) is a source too. Its logs are not saved until you turn that on.
+3. The last line of the page is the limit all sources share. **Automatic** is 70% of the space there is for logs; press **Change** to set less. Past it the source that keeps the most loses its oldest lines first.
+4. Whatever you choose, the logs leave part of the disk free (10%, at least 5 GB, at most 20 GB): past that the oldest lines are deleted and the admins get one alert. If the disk fills for other reasons, the box keeps the newest 0.5 GB of logs and stops storing new lines until space is freed, and says so on the page.
 
 ## Check that it worked
 

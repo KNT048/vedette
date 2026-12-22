@@ -76,10 +76,7 @@ func FixedInOn(a Asset, s Software, v Vuln) *FixedIn {
 	if f, ok := windowsFixedIn(in, v); ok {
 		return f
 	}
-	var key []identity
-	if keyedTo(s, v) {
-		key = keyIDs(v)
-	}
+	in, key := fixNames(in, rowKeys(s), v)
 	return newDevRows(a).withRestart(s, fixedInSoftware(in, v, key))
 }
 
@@ -124,10 +121,10 @@ func (d *devRows) fixedInFor(v Vuln) *FixedIn {
 			if f, ok := windowsFixedIn(in, v); ok {
 				return f
 			}
+			in, _ = fixNames(in, d.keys[i], v)
 			return d.withRestart(s, fixedInSoftware(in, v, nil))
 		}
 	}
-	key := keyIDs(v)
 	var best *FixedIn
 	rank := func(f *FixedIn) int {
 		switch {
@@ -160,6 +157,7 @@ func (d *devRows) fixedInFor(v Vuln) *FixedIn {
 			}
 			continue
 		}
+		in, key := fixNames(in, d.keys[i], v)
 		if f := d.withRestart(d.sws[i], fixedInSoftware(in, v, key)); rank(f) > rank(best) {
 			best = f
 		}

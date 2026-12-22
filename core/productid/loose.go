@@ -164,6 +164,11 @@ var noteWords = map[string]bool{
 // A product named only by its maker's name keeps it ("Zalo" of Zalo is "zalo"), and so does one whose rest is a number or shorter
 // than three characters ("PCRE2" of PCRE is "pcre2").
 func ProductStem(product, vendor string) string {
+	return productStem(product, vendor, MakerKey(vendor))
+}
+
+// productStem is ProductStem with the vendor's MakerKey given.
+func productStem(product, vendor, maker string) string {
 	p := product
 	var ws []string // the product's words when it has any (a normalised name has none)
 	if !normalised(p) {
@@ -185,7 +190,7 @@ func ProductStem(product, vendor string) string {
 		ws = makerWords(p)
 		p = Norm(p)
 	}
-	return WithoutKind(withoutMaker(p, ws, vendor))
+	return WithoutKind(withoutMaker(p, ws, vendor, maker))
 }
 
 // withoutMaker is normalised product p without the maker's name written in front of it: a spelling of vendor (its maker key, every
@@ -193,16 +198,8 @@ func ProductStem(product, vendor string) string {
 // ("HPE OneView" of Hewlett Packard Enterprise is "oneview", never "eoneview" by the class key "hp"); for a normalised name the longest
 // spelling that starts it ("hpeoneview" of hpe is "oneview"). The rest must still be a name: three characters or more and not only
 // digits ("pcre2" of PCRE stays "pcre2", another product than PCRE).
-func withoutMaker(p string, ws []string, vendor string) string {
-	mk := MakerKey(vendor)
-	var class []string
-	if i := classOf(mk); i >= 0 {
-		class = makerClasses[i]
-	}
-	nv, n := vendor, vendor
-	if !normalised(vendor) { // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
-		nv, n = NormVendor(vendor), Norm(vendor)
-	}
+func withoutMaker(p string, ws []string, vendor, mk string) string {
+	class, nv, n := makerSpellingsOf(vendor, mk)
 	spells := func(s string) bool { return s != "" && (s == mk || s == nv || s == n || slices.Contains(class, s)) }
 	keep := func(rest string) bool { return len(rest) >= 3 && !allDigits(rest) }
 	if len(ws) > 1 {
@@ -230,6 +227,18 @@ func withoutMaker(p string, ws []string, vendor string) string {
 		try(s)
 	}
 	return p[len(best):]
+}
+
+// makerSpellingsOf are the ways, besides its MakerKey mk, that a product name may write vendor in front of itself (withoutMaker, makerTail).
+func makerSpellingsOf(vendor, mk string) (class []string, nv, n string) {
+	if i := classOf(mk); i >= 0 {
+		class = makerClasses[i]
+	}
+	nv, n = vendor, vendor
+	if !normalised(vendor) { // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
+		nv, n = NormVendor(vendor), Norm(vendor)
+	}
+	return class, nv, n
 }
 
 // LooseKey is the comparison key of a vendor and product: MakerKey + "|" + ProductStem. Two names with one LooseKey are one product of

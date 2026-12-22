@@ -1183,7 +1183,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		}
 		plain := s
 		plain.AIProduct = nil
-		own[i] = &ownRow{info: infos[i].own(), keys: keys[i], named: nvdCandidates([]Software{plain}, vulns)[0]}
+		own[i] = &ownRow{info: infos[i].unchosen(), keys: keys[i], named: nvdCandidates([]Software{plain}, vulns)[0]}
 		if k := s.AIProduct.Kev; k != "" { // an exploited-list entry the AI chose reaches the row by the entry's own key
 			keys[i] = append(slices.Clip(keys[i]), productid.NormalizeKey(k))
 		}
@@ -1300,8 +1300,8 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		r.key, r.haveKey = keyIDs(v), true
 	}
 	key := r.key
-	info, nm := d.infos[i], d.named[i][vi]
-	m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+	nm := d.named[i][vi]
+	m, out, info, keyed := readNames(a, s, d.infos[i], v, d.keys[i], ek, key, nm, now)
 	if m.reach != 0 { // read with the row's own reading (dm.infos): what the coverage's relation asks too (relatedBy)
 		d.noteReach(i, vi, m.reach == 2)
 	}
@@ -1311,11 +1311,12 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			" A person confirmed that this software is " + clean(cmpNonEmpty(p.Title, p.Product)) + ".")
 	}
 	held := false // the chosen product's range holds a version of another numbering (aiGuard)
+	byAI := false
 	if d.own != nil && d.own[i] != nil {
-		var byAI bool
+		var ownInfo swInfo
 		chosen := out
-		if m, out, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
-			info, nm = d.own[i].info, d.own[i].named[vi]
+		if m, out, ownInfo, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
+			info, nm = ownInfo, d.own[i].named[vi]
 			if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
 				e.weak = append(e.weak, i)
 			}
@@ -1330,7 +1331,17 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		return
 	}
 	fromMatch := false
-	if q, ok := quieted(a, s, info, v, keyed, nm, held, m, out, now); ok {
+	q, quiet := quieted(a, s, info, v, keyed, nm, held, m, out, now)
+	if quiet && info.hasShort() { // a further stem only opens: where a rule opens nothing, the row reads as its own names alone read it
+		keys := d.keys[i]
+		if d.own != nil && d.own[i] != nil && !byAI {
+			keys = d.own[i].keys
+		}
+		info, keyed = info.exact(), keyedBy(ownKeys(keys), ek)
+		m, out = matchOne(a, s, info, v, keyed, key, nm, now)
+		q, quiet = quieted(a, s, info, v, keyed, nm, held, m, out, now)
+	}
+	if quiet {
 		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
 		// pair is listed for a person's answer to an earlier question of it
 		fromMatch = out == outMatch
@@ -1504,18 +1515,14 @@ func (d *devMatch) sameInstallation(i, j int) bool {
 // a pair the box has no other word on stays as it was, possible when it was possible, and nothing is closed on the AI's word. The
 // identity proves the product, not the version's numbering: a version inside the range that is not of the product's numbering
 // (aiNumbering) opens nothing either, and held says so (the CVE is possible for the version's numbering).
-func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out outcome) (Match, outcome, bool, bool) {
+func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out outcome) (Match, outcome, swInfo, bool, bool) {
 	r, s, v := d.own[i], d.sws[i], d.vulns[vi]
-	keyed := keyedBy(r.keys, ek)
-	if keyed && key == nil {
-		key = keyIDs(v)
-	}
-	m0, out0 := matchOne(d.a, s, r.info, v, keyed, key, r.named[vi], d.now)
+	m0, out0, info, _ := readNames(d.a, s, r.info, v, r.keys, ek, key, r.named[vi], d.now)
 	// every: rows of every version on a line without a readable version are no evidence, yet the line is asked whether the chosen
 	// product runs there (everyAsked), labelled with the choice: a question, never a finding, so the choice still opens nothing alone
 	if out == outMatch && (versionBacked(m) || m.every) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
 		if !m.every && !d.aiNumbering(i) {
-			return m0, out0, false, true
+			return m0, out0, info, false, true
 		}
 		m.Evidence.Identity = s.AIProduct.note()
 		if s.AIProduct.Method == IdentityMetadata {
@@ -1531,9 +1538,9 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI identified it as " +
 				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " among the products of Vedette's catalogue.")
 		}
-		return m, out, true, false
+		return m, out, info, true, false
 	}
-	return m0, out0, false, false
+	return m0, out0, info, false, false
 }
 
 // noteReach keeps nvdReaches of row i and entry vi as the row's reading asked it.
@@ -1998,7 +2005,7 @@ func rowKeys(s Software) []string {
 			out = append(out, looseMark+l)
 		}
 	}
-	return out
+	return append(out, shortKeys(s)...)
 }
 
 // keyedBy is keyedTo on a row's keys and an entry's key normalised once (rowKeys, keyOf).
@@ -2009,6 +2016,10 @@ func keyedBy(keys []string, k entryKey) bool {
 	for _, x := range keys {
 		l, loose := strings.CutPrefix(x, looseMark)
 		switch {
+		case shortKeyed(x):
+			if !k.multi && k.loose != "" && x[len(shortMark):] == k.loose {
+				return true
+			}
 		case !loose && k.multi && strings.HasPrefix(x, k.key) || !loose && !k.multi && x == k.key:
 			return true
 		case loose && k.loose != "" && (k.multi && strings.HasPrefix(l, k.loose) || !k.multi && l == k.loose):
@@ -3051,6 +3062,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
+	in.ids = withShort(in.ids, s, in)
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
@@ -3058,8 +3070,12 @@ func newSWInfo(s Software, osName string) swInfo {
 	return in
 }
 
-// own is the row's reading without the product the AI chose for it (Software.AIProduct): what the line's own names decide.
-func (in swInfo) own() swInfo {
+// own is the row's reading by its own exact names: without the product the AI chose for it (Software.AIProduct) and without the
+// further stems of its names.
+func (in swInfo) own() swInfo { return in.unchosen().exact() }
+
+// unchosen is the row's reading without the product the AI chose for it: what the line's own names decide.
+func (in swInfo) unchosen() swInfo {
 	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(i identity) bool { return i.weak })
 	return in
 }
@@ -3685,6 +3701,8 @@ type identity struct {
 	// the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
 	fold bool
 	from string
+	// short: a fold identity of a further stem of the line's names (nameforms.go): it only opens.
+	short bool
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",

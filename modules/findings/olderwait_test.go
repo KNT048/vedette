@@ -59,9 +59,9 @@ func olderWire(t *testing.T, s *Service, p *olderPack, woken chan struct{}) {
 	s.cfg.Wake = func() { woken <- struct{}{} }
 }
 
-func (e *env) openCVEs(id string) []string {
+func (e *env) openCVEs() []string {
 	e.t.Helper()
-	fs, err := e.svc.Findings(e.t.Context(), id)
+	fs, err := e.svc.Findings(e.t.Context(), "a-1")
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestOlderWait_ANewDevicesFirstListIsTheFullOne(t *testing.T) {
 	p.set(false)
 	e.svc.OlderLoaded()
 	<-woken // asked for only once the device was matched
-	if got := e.openCVEs("a-1"); !slices.Equal(got, []string{olderCVE, "CVE-2024-21762"}) {
+	if got := e.openCVEs(); !slices.Equal(got, []string{olderCVE, "CVE-2024-21762"}) {
 		t.Fatalf("findings once the load ended: %v, want the older CVE too, before any pass", got)
 	}
 	if ck := e.checks()["a-1"]; ck.State != CheckChecked || len(ck.MissingData) != 0 {
@@ -138,7 +138,7 @@ func TestOlderWait_ADeviceMatchedBeforeNeverWaits(t *testing.T) {
 	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.openCVEs("a-1"); !slices.Equal(got, []string{"CVE-2022-27593", "CVE-2024-21762"}) {
+	if got := e.openCVEs(); !slices.Equal(got, []string{"CVE-2022-27593", "CVE-2024-21762"}) {
 		t.Fatalf("findings while the older CVEs load: %v, want both products matched now", got)
 	}
 	if ck := e.checks()["a-1"]; ck.State != CheckChecked {
@@ -157,7 +157,7 @@ func TestOlderWait_ADeviceMatchedBeforeNeverWaits(t *testing.T) {
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.openCVEs("a-1"); !slices.Contains(got, olderCVE) {
+	if got := e.openCVEs(); !slices.Contains(got, olderCVE) {
 		t.Fatalf("findings after the load: %v, want %s too", got, olderCVE)
 	}
 }
@@ -179,8 +179,8 @@ func TestOlderWait_UnavailableMatchesNow(t *testing.T) {
 			} else {
 				_, err = e.svc.OnMatchChanged(t.Context(), "a-1")
 			}
-			if ck := e.checks()["a-1"]; err != nil || len(e.openCVEs("a-1")) != 1 || ck.State != CheckChecked {
-				t.Errorf("%s, pass %t: %v, findings %v, state %+v; want matched now", name, pass, err, e.openCVEs("a-1"), ck)
+			if ck := e.checks()["a-1"]; err != nil || len(e.openCVEs()) != 1 || ck.State != CheckChecked {
+				t.Errorf("%s, pass %t: %v, findings %v, state %+v; want matched now", name, pass, err, e.openCVEs(), ck)
 			}
 		}
 	}
@@ -215,7 +215,7 @@ func TestOlderWait_ARestartWhileLoading(t *testing.T) {
 	p.set(false)
 	s.OlderLoaded()
 	<-woken
-	if got := e.openCVEs("a-1"); len(got) != 2 {
+	if got := e.openCVEs(); len(got) != 2 {
 		t.Fatalf("findings after the load: %v, want both", got)
 	}
 }
@@ -248,13 +248,13 @@ func TestOlderWait_TheWatchEndsAWaitNoCallEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.svc.endOlderWaits(t.Context(), false)
-	if len(woken) != 0 || len(e.openCVEs("a-1")) != 0 {
+	if len(woken) != 0 || len(e.openCVEs()) != 0 {
 		t.Fatal("a look while the CVEs load matched the device or asked for a pass")
 	}
 	p.set(false)
 	e.svc.endOlderWaits(t.Context(), false)
-	if len(woken) != 1 || len(e.openCVEs("a-1")) != 1 {
-		t.Fatalf("after the wait's bound: %d passes asked for, findings %v; want the device matched, then a pass", len(woken), e.openCVEs("a-1"))
+	if len(woken) != 1 || len(e.openCVEs()) != 1 {
+		t.Fatalf("after the wait's bound: %d passes asked for, findings %v; want the device matched, then a pass", len(woken), e.openCVEs())
 	}
 }
 
@@ -274,8 +274,8 @@ func TestOlderWait_ADeviceNothingWasReadOfWaits(t *testing.T) {
 	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
 		t.Fatal(err)
 	}
-	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData || len(e.openCVEs("a-1")) != 0 {
-		t.Fatalf("its software known, the older CVEs loading: %+v, findings %v; want it to wait", ck, e.openCVEs("a-1"))
+	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData || len(e.openCVEs()) != 0 {
+		t.Fatalf("its software known, the older CVEs loading: %+v, findings %v; want it to wait", ck, e.openCVEs())
 	}
 }
 
@@ -360,7 +360,7 @@ func TestDataWait_ALoadThatEndsDuringThePass(t *testing.T) {
 		}
 		return nil, nil, nil
 	}
-	if r, err := e.svc.Reconcile(t.Context()); err != nil || !r.Held || len(woken) != 1 || len(e.openCVEs("a-1")) != 0 {
+	if r, err := e.svc.Reconcile(t.Context()); err != nil || !r.Held || len(woken) != 1 || len(e.openCVEs()) != 0 {
 		t.Fatalf("the pass: %+v %v, %d passes asked for; want it held and another asked for", r, err, len(woken))
 	}
 	if r, err := e.svc.Reconcile(t.Context()); err != nil || r.Created != 1 {

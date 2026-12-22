@@ -33,9 +33,10 @@ const (
 	PackSchema = "vedette.cvepack.v1"
 	// PackStatementHeader is the first line of the signed statement: no other document the keys sign begins with it.
 	PackStatementHeader = "vedette cve pack v1"
-	// PackRecent and PackOlder are the two parts.
+	// PackRecent is the part a new box starts with.
 	PackRecent = "recent"
-	PackOlder  = "older"
+	// PackOlder is the part any box takes older CVEs from.
+	PackOlder = "older"
 
 	packManifestMax = 64 << 10
 	// packFileMax and packJSONMax bound one file, compressed and decompressed (measured 2026-12-22: 70 MB and 1.2 GB for older).

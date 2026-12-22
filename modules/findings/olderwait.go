@@ -151,7 +151,7 @@ func (s *Service) holdForOlder(ctx context.Context, assetID string, scope MatchS
 	if err != nil || read[assetID] {
 		return false
 	}
-	s.waitOlder([]string{assetID})
+	s.waitOlder([]string{assetID}) //nolint:contextcheck // the watch outlives the match: it runs on the service's lifetime
 	return true
 }
 
@@ -197,7 +197,7 @@ func (s *Service) holdOlderInPass(ctx context.Context, assets []Asset) map[strin
 			wait = append(wait, a.ID)
 		}
 	}
-	s.waitOlder(wait)
+	s.waitOlder(wait) //nolint:contextcheck // the watch outlives the match: it runs on the service's lifetime
 	return held
 }
 

@@ -81,7 +81,7 @@ func TestPackCheck_StepsAsideForADevice(t *testing.T) {
 	b.lane(b.svc.RunPullHeavy)
 	asked, at := 0, -1
 	b.svc.OlderLoaded = func(context.Context) { at = b.kinds("id") }
-	real := b.svc.wait
+	wait := b.svc.wait
 	b.svc.wait = func(ctx context.Context, d time.Duration) error {
 		if b.kinds("id") == 3 && asked == 0 {
 			asked++
@@ -89,7 +89,7 @@ func TestPackCheck_StepsAsideForADevice(t *testing.T) {
 				t.Error(err)
 			}
 		}
-		return real(ctx, d)
+		return wait(ctx, d)
 	}
 	b.job()
 	if asked != 1 || at < 3 || at > 4 || b.check(PackRecent).Verdict != packAgrees {

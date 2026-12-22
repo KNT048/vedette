@@ -182,7 +182,7 @@ func TestShippedPacks_FindingPageShowsTheFourSteps(t *testing.T) {
 	r.inv.mu.Unlock()
 	const cve = "CVE-2026-123890"
 	sw := []findings.Software{{ID: "s-2", Display: "VMware vCenter", Vendor: "VMware", Product: "vCenter", Version: "8.0.3", KevKeys: []string{"vmware|vcenter"}}}
-	up, err := r.svc.UpsertFromMatch(t.Context(), findings.Asset{ID: "a-2", Name: "vcenter01", Software: sw}, []findings.Vuln{{CVE: cve, Vendor: "VMware", Product: "vCenter", HasTemplate: true}})
+	up, err := r.svc.UpsertFromMatch(t.Context(), findings.Asset{ID: "a-2", Name: "vcenter01", Software: sw}, []findings.Vuln{{CVE: cve, Vendor: "VMware", Product: "vCenter", HasTemplate: true, NVDAnswered: true}})
 	if err != nil || len(up.Created) != 1 {
 		t.Fatalf("seed finding: %+v %v", up, err)
 	}

@@ -185,7 +185,7 @@ func newRig(t *testing.T) *rig {
 	}
 	sw := []findings.Software{{ID: "s-1", Display: "Photo Station", Vendor: "QNAP", Product: "Photo Station", Version: "6.0.3", KevKeys: []string{"qnap|photo station"}}}
 	// a safe check checks both: the product matches stay suspected findings, as before
-	vulns := []findings.Vuln{{CVE: qnapCVE, Vendor: "QNAP", Product: "Photo Station", HasTemplate: true}, {CVE: otherCVE, Vendor: "QNAP", Product: "Photo Station", HasTemplate: true}}
+	vulns := []findings.Vuln{{CVE: qnapCVE, Vendor: "QNAP", Product: "Photo Station", HasTemplate: true, NVDAnswered: true}, {CVE: otherCVE, Vendor: "QNAP", Product: "Photo Station", HasTemplate: true, NVDAnswered: true}}
 	res, err := r.svc.UpsertFromMatch(t.Context(), findings.Asset{ID: "a-1", Name: "nas01", Software: sw}, vulns)
 	if err != nil || len(res.Created) != 2 {
 		t.Fatalf("seed findings: %+v %v", res, err)

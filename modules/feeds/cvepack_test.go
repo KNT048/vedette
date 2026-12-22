@@ -40,7 +40,7 @@ func buildTestPack(t *testing.T, now time.Time) (string, PackManifest) {
 
 func readPart(t *testing.T, dir string, f PackFile, from int) ([]packLine, error) {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(dir, f.Name))
+	b, err := os.ReadFile(filepath.Join(dir, f.Name)) //nolint:gosec // G304: a file the test itself wrote
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestPack_PartsHoldWhatABoxReads(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
 	dir, m := buildTestPack(t, now)
-	b, err := os.ReadFile(filepath.Join(dir, PackManifestFile))
+	b, err := os.ReadFile(filepath.Join(dir, PackManifestFile)) //nolint:gosec // G304: a file the test itself wrote
 	if err != nil {
 		t.Fatal(err)
 	}

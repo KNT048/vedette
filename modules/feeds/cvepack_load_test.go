@@ -123,7 +123,7 @@ func (b *packBox) publish(now time.Time, change func(m *PackManifest)) PackManif
 	b.srv.mu.Lock()
 	defer b.srv.mu.Unlock()
 	for _, f := range m.Files {
-		body, err := os.ReadFile(filepath.Join(dir, f.Name))
+		body, err := os.ReadFile(filepath.Join(dir, f.Name)) //nolint:gosec // G304: a file the test itself wrote
 		if err != nil {
 			b.t.Fatal(err)
 		}
@@ -529,13 +529,13 @@ func TestPack_BrokenDownloadGoesOn(t *testing.T) {
 func TestPack_OfflineFirstThenFound(t *testing.T) {
 	t.Parallel()
 	b := newPackBox(t)
-	real := b.svc.packSeam.base
+	base := b.svc.packSeam.base
 	b.svc.packSeam.base = "http://127.0.0.1:1/"
 	b.job()
 	if b.svc.packHolds(t.Context()) || b.step() != "" {
 		t.Fatalf("the pulls still wait, step %q", b.step())
 	}
-	b.svc.packSeam.base = real
+	b.svc.packSeam.base = base
 	b.job()
 	if b.step() != packDone {
 		t.Fatalf("step %q", b.step())

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -27,7 +28,9 @@ type KeptDeviceReading struct {
 	Maker      string    `json:"maker,omitempty"`
 	Model      string    `json:"model,omitempty"`
 	Version    string    `json:"version,omitempty"`
-	Product    string    `json:"product,omitempty"` // the chosen candidate's "vendor:product", "" for none
+	Product    string    `json:"product,omitempty"`  // the chosen candidate's "vendor:product", "" for none
+	Type       string    `json:"type,omitempty"`     // of a profile: the device type
+	CouldBe    []string  `json:"could_be,omitempty"` // of a profile: the other types it may be
 	Confidence string    `json:"confidence"`
 }
 
@@ -59,7 +62,15 @@ func (r *KeptDeviceReading) check() error {
 	if err := oneOf("confidence", r.Confidence, "high", "medium", "low"); err != nil {
 		return err
 	}
-	if r.CannotTell && (r.Maker != "" || r.Model != "" || r.Version != "" || r.Product != "") {
+	if len(r.CouldBe) > 8 {
+		return errors.New("ai: a kept device reading names too many other types")
+	}
+	for _, t := range append([]string{r.Type}, r.CouldBe...) {
+		if t != "" && !devicetypes.Valid(t) {
+			return errors.New("ai: a kept device reading names a type the inventory does not have")
+		}
+	}
+	if r.CannotTell && (r.Type != "" || r.Maker != "" || r.Model != "" || r.Version != "" || r.Product != "") {
 		return errors.New("ai: a kept device reading says cannot tell with values")
 	}
 	r.At = r.At.UTC()

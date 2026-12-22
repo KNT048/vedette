@@ -123,6 +123,10 @@ func ValueKey(field, value string) string {
 // ("15.1R7.9", "15.0(2)SE11", "10.1.14-h6", "20.04"); a bare number ("10", "2019") is not.
 var osVersionWordRE = regexp.MustCompile(`^[0-9]+(?:[.\-_(][^\s]*|[A-Za-z][^\s]*)$`)
 
+// likelyKindSQL is the type an applying source gives the row of inv_asset being read, Recog's before the AI layer's, "" when none. The
+// scan policy reads it, and only to let the versions of a device's services be read while its type is unknown (ScanDecision.VersionsOnly).
+const likelyKindSQL = `coalesce((SELECT i.value FROM inv_identity_applied i WHERE i.asset_id = inv_asset.id AND i.field = 'kind' ORDER BY i.source = 'recog' DESC LIMIT 1), '')`
+
 // appliedRow is a row of inv_identity_applied, or a value on its way to become one.
 type appliedRow struct {
 	field, value, key, evidence, product, version string

@@ -6,6 +6,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ### Added
 - AI calls use the provider's prompt cache: the instructions every call of a job shares come first, so OpenAI, Gemini, DeepSeek and local servers reuse them by themselves, and Claude (also through OpenRouter) is asked to. On a CVE research with Claude Sonnet 5.5, 3,780 of about 7,200 input tokens are read from the cache.
+- Devices of unknown type: your AI now reads what kind of device each one most likely is, from the maker, model, system and open ports the box holds, never its name or address. The type shows as not confirmed, with Not this. When neither the AI nor Vedette's own rules see a printer, camera, access point, industrial or other fragile device in it, the scanner also reads the versions of its services, which such devices never had read before, so their CVEs can be matched.
 
 ### Changed
 - CVE research of what the box already read asks for medium effort instead of high: the same verdicts on 50 of 52 real questions, about a fifth cheaper and a third faster.

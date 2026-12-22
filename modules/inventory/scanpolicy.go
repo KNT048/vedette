@@ -38,6 +38,10 @@ type ScanDecision struct {
 	// is fragile, its kind is still unknown, a person set regular_scan=never. sensor-active's identification for Scan now picks its
 	// scan shape from them, and refuses Never.
 	Fragile, Unclassified, Never bool
+	// VersionsOnly is set by ScanPolicy only, on a refusal of an unclassified device after its gentle scan (Allowed stays false): an
+	// applied type that is not careful says what the device most likely is, so its services' versions may be read (-sV, no -O) at a
+	// quarter of the rate (Rate), at most once a week (INV-8). Every other scan stays refused.
+	VersionsOnly bool
 }
 
 // Reasons of a ScanDecision.
@@ -127,6 +131,9 @@ func decideScan(f scanFacts, st Settings, box []netip.Addr) ScanDecision {
 	d := afterScope(st, f)
 	d.Fragile, d.Unclassified, d.Never = f.fragile, f.kind == "unknown", f.regular == "never"
 	d.Scope, d.IP = sc.Reason, f.addr
+	if d.Reason == ReasonUnclassifiedPassiveOnly && !d.Never && f.likely != "" && !st.carefulType(f.likely) {
+		d.VersionsOnly, d.Rate = true, max(1, st.Active.Rate/4)
+	}
 	return d
 }
 
@@ -307,6 +314,7 @@ func deny(reason string) ScanDecision { return ScanDecision{Reason: reason} }
 type scanFacts struct {
 	addr                  netip.Addr // zero when the device has no valid IP
 	origin, kind, regular string
+	likely                string // the type an applying source gives (inv_identity_applied, the Recog layer's first), "" when none; ScanPolicy reads it while kind is unknown
 	orderKind             string // the type the order by source alone picks (sourceOrderKind), as kind acts; kind when none
 	// scanSrc is the stored network scan setting (SourceOn, SourceOff or "", the default), as a person left it, also while the device
 	// is ignored (ignored says that); snmpSrc is the SNMP setting as the policy applies it: off while ignored.
@@ -336,7 +344,7 @@ const doubtSQL = `(inv_asset.mac IS NULL AND inv_asset.agent_key IS NULL AND (
 // scanCols are the columns scanFacts reads. Its first bound parameter, ?1, is the cutoff of doubtSQL: a query that reads them binds it
 // first (doubtCutoff), and its own "?" are numbered after it.
 const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, coalesce(scan_source, ''), ` + effectiveSNMP +
-	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
+	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind), ` + likelyKindSQL
 
 // doubtCutoff is the first parameter of scanCols: the sightings at a device's address that count for doubt are those since ipTrust.
 func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ipTrust)) }
@@ -344,7 +352,7 @@ func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ip
 // scan reads scanCols, after any leading destinations (the id of a batch row).
 func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 	var ip, firstScan sql.NullString
-	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr, &f.orderKind)...); err != nil {
+	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr, &f.orderKind, &f.likely)...); err != nil {
 		return err
 	}
 	f.kind = devicetypes.ActsAs(f.kind) // the policies are keyed on the 13 kinds; a type acts as one of them

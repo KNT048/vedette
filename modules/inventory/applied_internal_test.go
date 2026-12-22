@@ -843,8 +843,8 @@ func TestValueKeyIsOneForEverySpelling(t *testing.T) {
 }
 
 // The gate table the box runs with applies exactly the sources and fields that passed the bar (Recog's of CONTRACT INV-67, the AI
-// layer's maker and model), and its shape holds what no revision may loosen: an OS only from the SNMP description (never from a text
-// heard on the network or a banner, never yet at all), no type from the AI layer.
+// layer's maker and model, and its type from the profile of a device of unknown type), and its shape holds what no revision may loosen: an OS only from the SNMP description (never from a text
+// heard on the network or a banner, never yet at all), no type of the AI layer from anything a device says.
 func TestOnlyMeasuredFieldsApply(t *testing.T) {
 	t.Parallel()
 	want := map[string]bool{
@@ -859,14 +859,14 @@ func TestOnlyMeasuredFieldsApply(t *testing.T) {
 			for _, f := range appliedFields {
 				g := r[f]
 				applies := g == gateApply || g == gateLine
-				measured := (src == SourceRecog && want[kind+" "+f]) || (src == SourceAI && (f == "vendor" || f == "model"))
+				measured := (src == SourceRecog && want[kind+" "+f]) || (src == SourceAI && kind != saysProfile && (f == "vendor" || f == "model")) || (src == SourceAI && kind == saysProfile && f == "kind")
 				if applies != measured {
 					t.Errorf("%s %s %s: gate %d", src, kind, f, g)
 				}
 				if f == "os" && kind != "sysdescr" && g != gateNever {
 					t.Errorf("%s %s: an OS from a text that is not the SNMP description is %d", src, kind, g)
 				}
-				if src == SourceAI && f == "kind" && g != gateNever {
+				if src == SourceAI && f == "kind" && kind != saysProfile && g != gateNever {
 					t.Errorf("ai %s gives a type", kind)
 				}
 			}
@@ -889,7 +889,7 @@ func TestOnlyMeasuredFieldsApply(t *testing.T) {
 		t.Fatalf("gates = %+v, %v", gates, err)
 	}
 	for _, g := range gates {
-		on := (g.Source == string(SourceRecog) && g.Field != "os") || (g.Source == string(SourceAI) && (g.Field == "vendor" || g.Field == "model"))
+		on := (g.Source == string(SourceRecog) && g.Field != "os") || (g.Source == string(SourceAI) && g.Field != "os")
 		if g.On != on || g.Demoted {
 			t.Errorf("gate %+v", g)
 		}

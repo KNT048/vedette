@@ -76,7 +76,7 @@ func (c deviceReader) Read(ctx context.Context, items []inventory.TextAsk) ([]in
 	out := make([]inventory.TextReading, len(ans.Readings))
 	for i, r := range ans.Readings {
 		out[i] = inventory.TextReading{Index: r.Index, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Product: r.Product,
-			Confidence: r.Confidence}
+			Type: r.Type, CouldBe: r.CouldBe, Confidence: r.Confidence}
 	}
 	return out, nil
 }
@@ -89,7 +89,7 @@ func (c deviceReader) Kept(ctx context.Context, hashes []string) (map[string]inv
 	out := make(map[string]inventory.KeptReading, len(got))
 	for h, r := range got {
 		out[h] = inventory.KeptReading{Hash: r.Hash, Set: r.Set, At: r.At, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version,
-			Product: r.Product, Confidence: r.Confidence}
+			Product: r.Product, Type: r.Type, CouldBe: r.CouldBe, Confidence: r.Confidence}
 	}
 	return out, nil
 }
@@ -98,7 +98,7 @@ func (c deviceReader) Keep(ctx context.Context, rs []inventory.KeptReading) erro
 	out := make([]ai.KeptDeviceReading, len(rs))
 	for i, r := range rs {
 		out[i] = ai.KeptDeviceReading{Hash: r.Hash, Set: r.Set, At: r.At, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version,
-			Product: r.Product, Confidence: r.Confidence}
+			Product: r.Product, Type: r.Type, CouldBe: r.CouldBe, Confidence: r.Confidence}
 	}
 	return c.ai.KeepDeviceReadings(ctx, out)
 }

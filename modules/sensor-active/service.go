@@ -1133,7 +1133,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if err != nil {
 		return stopped(err)
 	}
-	if !dec.Allowed {
+	if !dec.Allowed && (all || !dec.VersionsOnly) {
 		// scanning off and an unconfirmed scope are states of the box, not of the device: the device stays queued
 		switch dec.Reason {
 		case reasonScanningOff:
@@ -1182,6 +1182,9 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	normalRate := rate
 	if dec.FirstGentle {
 		kind, rate = gentleShape(dec), 1
+	}
+	if dec.VersionsOnly {
+		kind = nmapargv.Versions // never -O: the device's type is still unknown
 	}
 	if all {
 		r, why := allPortsPlan(dec, st)
@@ -1940,7 +1943,8 @@ func (s *Service) checkRunOf(ctx context.Context, cur *running, assetID string) 
 		_, why := allPortsPlan(dec, st)
 		allGone = serr != nil || why != ""
 	}
-	if err != nil || !dec.Allowed || (dec.FirstGentle && !gentle) || (dec.Rate > 0 && dec.Rate < rate) || titlesGone || allGone {
+	refused := !dec.Allowed && (!dec.VersionsOnly || weekly || (kind != nmapargv.Versions && !gentle))
+	if err != nil || refused || (dec.FirstGentle && !gentle) || (dec.Rate > 0 && dec.Rate < rate) || titlesGone || allGone {
 		why := policyStop(dec, dec.Reason)
 		if errors.Is(err, ErrNotFound) {
 			why = errDeviceGone
@@ -1977,7 +1981,7 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 // by it, so what is queued is what stays queued.
 func queueKeeps(dec Decision) bool {
 	held := dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed
-	return dec.Allowed || (held && scopeOn(dec.Scope))
+	return dec.checkable() || (held && scopeOn(dec.Scope))
 }
 
 // scopeOn says the inventory's scope reason is one the box scans by itself (inventory.ScanScope.On): inside a network, or included

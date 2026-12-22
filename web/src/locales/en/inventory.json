@@ -614,7 +614,7 @@
     "originManual": "Manual",
     "originDiscovered": "Found on the network",
     "regularScan": "Regular scans",
-    "regularScanHint": "After the first gentle scan, Vedette does not scan a fragile device or one of unknown type again unless regular scans are allowed. Never means never, for every type of device. A device of unknown type may have the UPnP description it announces read once it has been known for 30 minutes; a fragile one or one set to never, not at all.",
+    "regularScanHint": "After the first gentle scan, Vedette does not scan a fragile device or one of unknown type again unless regular scans are allowed. One exception: when the type your AI reads, or the type the device announces, is not a fragile one, Vedette reads the versions of its services at most once a week. Never means never, for every type of device. A device of unknown type may have the UPnP description it announces read once it has been known for 30 minutes; a fragile one or one set to never, not at all.",
     "regularScanOpt": {
       "follow": "Follow type setting",
       "allow": "Allow",

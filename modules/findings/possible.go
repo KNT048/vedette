@@ -96,30 +96,39 @@ func (s *Service) possibleItems(ctx context.Context, device string) ([]PossibleI
 // possibleItemsOf is possibleItems; review adds the questions that wait beside the open finding of an older AI reading (Detail.Review,
 // P-12), which only Review AI answers lists.
 func (s *Service) possibleItemsOf(ctx context.Context, device string, review bool) ([]PossibleItem, error) {
+	if items, ok, err := s.displayItems(ctx, device, review); ok || err != nil { // a read that only shows them (displaykept.go)
+		return items, err
+	}
+	items, _, err := s.computeItems(ctx, device, review)
+	return items, err
+}
+
+// computeItems is possibleItemsOf read from the database, with the AI's readings the items' due mark comes from (by check key).
+func (s *Service) computeItems(ctx context.Context, device string, review bool) ([]PossibleItem, map[string]lineReading, error) {
 	qs, err := s.openQuestions(ctx, device)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	checks, err := checksFor(ctx, s.rd(ctx), qs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	readings, err := readingsFor(ctx, s.rd(ctx), qs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	had, err := s.findingKeys(ctx, device)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	exploited, err := s.exploitedOf(ctx, questionCVEs(qs))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	in := causeInputs{checks: checks, readings: readings, exploited: exploited, unread: s.unreadKeys(), held: s.heldKeys(ctx, qs, s.now()), now: s.now()}
 	var out []PossibleItem
 	add := func(q Question, cve string) {
-		if cve == "" || had[lineKey(cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
+		if cve == "" || had[deviceLineKey(q.AssetID, cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
 			return
 		}
 		it := possibleItemOf(q, cve, in)
@@ -142,9 +151,9 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 			-cmpBool(a.Exploited, b.Exploited), cmp.Compare(a.CVE, b.CVE))
 	})
 	if err := s.markDeferred(ctx, device, out); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return out, readings, nil
 }
 
 // causeInputs is what the state and the cause of a possible CVE are read from: the checks and the AI's readings of the questions (by
@@ -208,11 +217,16 @@ func cmpBool(a, b bool) int {
 	return -1
 }
 
-// findingKeys is the (CVE, line) of every finding, in any state, of a device (of every device when device is ""), but a finding the AI's
+// deviceLineKey is lineKey with the device: a finding or question on no line has the same lineKey on every device.
+func deviceLineKey(asset, cve, softwareID string) string {
+	return asset + "\x1f" + lineKey(cve, softwareID)
+}
+
+// findingKeys is the (device, CVE, line) of every finding, in any state, of a device (of every device when device is ""), but a finding the AI's
 // reading opened and Vedette closed when the reading went (a person rejected it, or the shared feed withdrew it): its CVE is undecided
 // again, so possible, never gone.
 func (s *Service) findingKeys(ctx context.Context, device string) (map[string]bool, error) {
-	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT cve, ifnull(software_id, '') FROM fnd_finding WHERE `+eqOrAll("asset_id", "?1", device)+`
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT asset_id, cve, ifnull(software_id, '') FROM fnd_finding WHERE `+eqOrAll("asset_id", "?1", device)+`
 		AND NOT (range_origin = ?2 AND state = 'handled' AND ifnull(via, '') IN (?3, ?4))`, device, RangeAIRead, string(ViaDataCorrected), string(ViaSharedWithdrawn))
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading findings: %w", err)
@@ -220,11 +234,11 @@ func (s *Service) findingKeys(ctx context.Context, device string) (map[string]bo
 	defer func() { _ = rows.Close() }()
 	out := map[string]bool{}
 	for rows.Next() {
-		var cve, sw string
-		if err := rows.Scan(&cve, &sw); err != nil {
+		var asset, cve, sw string
+		if err := rows.Scan(&asset, &cve, &sw); err != nil {
 			return nil, fmt.Errorf("findings: reading findings: %w", err)
 		}
-		out[lineKey(cve, sw)] = true
+		out[deviceLineKey(asset, cve, sw)] = true
 	}
 	return out, rows.Err()
 }
@@ -678,7 +692,7 @@ type PossibleList struct {
 // device or of every device.
 func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (PossibleList, error) {
 	out := PossibleList{Items: []PossibleRowJS{}}
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		items, err := s.possibleItems(ctx, f.Device)
 		if err != nil {
 			return err

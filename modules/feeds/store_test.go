@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
@@ -461,6 +462,38 @@ func TestPullStampChangesWithAnyPull(t *testing.T) {
 	}
 	if b, _ := s.MatchStamp(t.Context()); b != m {
 		t.Fatalf("a line source's pull moved MatchStamp too: the test no longer shows why PullStamp exists")
+	}
+}
+
+// The upkeep runs every few minutes, also when no pull was due: what is kept under the stamp stays while it finds nothing to change.
+func TestPullStampStaysWhenAWriteChangesNothing(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	now := e.clock()
+	e.svc.Attacked = func(context.Context, time.Time) ([]AttackSeen, error) {
+		return []AttackSeen{{CVE: "CVE-2024-3400", First: now.Add(-48 * time.Hour), Last: now.Add(-24 * time.Hour)}}, nil
+	}
+	upkeep := func() string {
+		t.Helper()
+		if err := e.svc.maintain(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+		a, err := e.svc.st.PullStamp(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	first, err := e.svc.st.PullStamp(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := upkeep()
+	if a == first {
+		t.Fatal("the alert's CVE was noted and the stamp did not move")
+	}
+	if b := upkeep(); b != a {
+		t.Fatalf("the upkeep found nothing to do and the stamp moved: %q, then %q", a, b)
 	}
 }
 

@@ -210,6 +210,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 	}
 	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, keys(cves)))
 	if err != nil {
+		markPartial(ctx)
 		s.cfg.Log.WarnContext(ctx, "findings: the ranges of fix blocks could not be read", "error", err)
 		return j, nil
 	}
@@ -222,6 +223,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 	for _, id := range keys(assets) {
 		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
 		if err != nil {
+			markPartial(ctx)
 			s.cfg.Log.WarnContext(ctx, "findings: a device of fix blocks could not be read", "asset", id, "error", err)
 			continue
 		}

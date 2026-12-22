@@ -20,7 +20,9 @@ func TestSkipPromptsAndBringThemBack(t *testing.T) {
 	if got := keys(); len(got) != 0 {
 		t.Fatalf("keys on a new box = %v", got)
 	}
-	skip := func(key string, on bool) reply { return e.admin.post("/core/skips", map[string]any{"key": key, "skip": on}) }
+	skip := func(key string, on bool) reply {
+		return e.admin.post("/core/skips", map[string]any{"key": key, "skip": on})
+	}
 	wantStatus(t, e.viewer.post("/core/skips", map[string]any{"key": "alert_channel", "skip": true}), 403, "forbidden")
 	wantStatus(t, skip("audit_chain_broken", true), 400, "invalid_key")
 	wantOK(t, skip("alert_channel", true), 200)

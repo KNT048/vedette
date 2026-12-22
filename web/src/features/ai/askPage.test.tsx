@@ -51,6 +51,9 @@ describe('assistant: a command block (S-AI-5)', () => {
     expect(risky[0]).toHaveTextContent('Set-Rule')
     expect(risky[0]).toHaveTextContent('Risky: can cut off your session')
     expect(within(block).getByText("General knowledge: check it against the vendor's documentation")).toBeInTheDocument()
+    // the welcome heading leaves with the first answer: the answer's own headings must stand without it
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'What do you want to know?' })).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 2, name: /limit rdp/ })).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 

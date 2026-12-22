@@ -308,6 +308,10 @@ func (s *Service) loadedBefore(rows []sourceRow, now time.Time) bool {
 	return held == 2
 }
 
+// distroNeedKeep is how long the readiness answer keeps which distributions the devices run: every page asks for it, and telling them
+// reads every device. What a pull downloads is decided from a fresh read (distroNeeds).
+const distroNeedKeep = time.Minute
+
 // distroNeedSet says, for a distribution feed, whether some device runs its distribution; the inventory is asked once. An inventory
 // that cannot say counts every distribution as needed but those of the statedOnly feeds (Alpine, RHEL), as distroNeeds does.
 func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
@@ -316,11 +320,20 @@ func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
 	if !ok || !s.inventoryOn() {
 		return unknown
 	}
-	got, err := l.Distros(ctx)
-	if err != nil {
-		return unknown
+	s.needMu.Lock()
+	defer s.needMu.Unlock()
+	if at := s.now(); s.needSeen == nil || at.Sub(s.needAt) >= distroNeedKeep || at.Before(s.needAt) {
+		got, err := l.Distros(ctx)
+		if err != nil {
+			return unknown
+		}
+		s.needSeen, s.needAt = make(map[string]bool, len(got)), at
+		for d := range got {
+			s.needSeen[d] = true
+		}
 	}
-	return func(id string) bool { _, need := got[distroOfFeed[id]]; return need }
+	got := s.needSeen // replaced whole, never changed
+	return func(id string) bool { return got[distroOfFeed[id]] }
 }
 
 // loading says whether a background load of r is unfinished: nvd-recent's fill or walk, or the CVE Program's whole list.

@@ -413,7 +413,7 @@ func (h *FindingHandlers) saveKept(ctx context.Context, c overviewCache) {
 func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
 	ctx = withPublic(ctx, h.kept.publicSource()) // one read of the public issues for the whole answer
 	var out *Overview
-	err := h.svc.readTx(ctx, func(ctx context.Context) error {
+	err := h.svc.displayTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = h.overviewIn(ctx, src, notifyOn, now)
 		return err
@@ -795,7 +795,7 @@ func (s *Service) heldCounts(ctx context.Context) ([]HeldCount, error) {
 // public targets' steps are in with a read of the public issues in ctx (WithPublic), as Home counts them.
 func (s *Service) FirstSteps(ctx context.Context, n int, keep, open func(id string) bool) ([]FirstItem, error) {
 	var out []FirstItem
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		gs, err := s.lineGroups(ctx, ListFilter{})
 		if err != nil {
 			return err

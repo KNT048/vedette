@@ -575,6 +575,7 @@ func (h *FindingHandlers) FeedsMoved(ctx context.Context) { h.kept.outsideChange
 // DevicesChanged says a device the lists show changed outside the findings (inventory's events: added, approved, ignored, edited,
 // deleted): every kept answer is computed again once such changes are quiet.
 func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
+	h.svc.devGen.Add(1)
 	h.watchWrites()
 	h.kept.outsideChanged(ctx, false)
 }

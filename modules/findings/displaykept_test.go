@@ -1,0 +1,258 @@
+package findings
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// stampedFeeds is fakeFeeds with a stamp the test moves, as the binary's feeds have one: with it the display reads keep what they share.
+type stampedFeeds struct {
+	*fakeFeeds
+	mu    sync.Mutex
+	stamp string
+	reads int // MatchSet calls: a computation of the kept values reads the catalogue
+}
+
+func (f *stampedFeeds) Stamp(context.Context) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stamp, nil
+}
+
+func (f *stampedFeeds) move(to string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stamp = to
+}
+
+func keptWorld(t *testing.T, devices []string, cves ...string) (*env, *stampedFeeds) {
+	t.Helper()
+	e, _ := coveredWorld(t, devices, cves...)
+	f := &stampedFeeds{fakeFeeds: e.feeds, stamp: "pull-1"}
+	f.onMatchSet = func() { f.reads++ }
+	e.svc.cfg.Feeds = f
+	return e, f
+}
+
+// The second page a person opens reads what the first one computed: the catalogue is not read again, and the answer is the same as a
+// direct computation's.
+func TestDisplayKept_TheNextReadSharesTheComputation(t *testing.T) {
+	t.Parallel()
+	e, f := keptWorld(t, []string{"pc-01", "pc-02"}, cveAnchor, cveCovered, cveKEV)
+	first, counts := possibleRows(t, e)
+	was := f.reads
+	again, countsAgain := possibleRows(t, e)
+	if f.reads != was {
+		t.Errorf("the second read of the possible CVEs read the catalogue %d times, want none", f.reads-was)
+	}
+	if !reflect.DeepEqual(first, again) || !reflect.DeepEqual(counts, countsAgain) {
+		t.Errorf("the kept answer differs from the computed one")
+	}
+	for _, device := range []string{"", "pc-01", "pc-02"} {
+		direct, err := e.svc.possibleItemsOf(t.Context(), device, false) // outside displayTx: never kept
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kept []PossibleItem
+		if err := e.svc.displayTx(t.Context(), func(ctx context.Context) (err error) {
+			kept, err = e.svc.possibleItemsOf(ctx, device, false)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(kept) == 0 || !reflect.DeepEqual(direct, kept) {
+			t.Errorf("device %q: %d kept items differ from the %d computed ones", device, len(kept), len(direct))
+		}
+	}
+}
+
+// Everything a kept value rests on retires it: the next read computes.
+func TestDisplayKept_EveryInputRetiresIt(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(e *env, f *stampedFeeds){
+		"a write of the findings": func(e *env, _ *stampedFeeds) { e.svc.changed(e.t.Context()) },
+		"a feed pull":             func(_ *env, f *stampedFeeds) { f.move("pull-2") },
+		"a device changed": func(e *env, _ *stampedFeeds) {
+			NewFindingHandlers(e.t.Context(), e.svc, e.inv, e.svc.cfg.Feeds, nil).DevicesChanged(e.t.Context())
+		},
+		"a device ignored": func(e *env, _ *stampedFeeds) {
+			e.inv.mu.Lock()
+			defer e.inv.mu.Unlock()
+			e.inv.ignored = map[string]bool{"pc-02": true}
+		},
+		"its age": func(e *env, _ *stampedFeeds) { e.advance(displayMax) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, f := keptWorld(t, []string{"pc-01", "pc-02"}, cveAnchor, cveCovered)
+			possibleRows(t, e)
+			was := f.reads
+			change(e, f)
+			possibleRows(t, e)
+			if f.reads == was {
+				t.Error("the next read used the value kept before the change")
+			}
+		})
+	}
+}
+
+// A person ignores a device: its rows are gone at the next read, before any event is handled.
+func TestDisplayKept_AnIgnoredDeviceLeavesAtOnce(t *testing.T) {
+	t.Parallel()
+	e, _ := keptWorld(t, []string{"pc-01", "pc-02"}, cveAnchor, cveCovered)
+	if rows, _ := possibleRows(t, e); len(rows) != 2 {
+		t.Fatalf("%d rows, want one a device", len(rows))
+	}
+	e.inv.mu.Lock()
+	e.inv.ignored = map[string]bool{"pc-02": true}
+	e.inv.mu.Unlock()
+	if rows, _ := possibleRows(t, e); len(rows) != 1 {
+		t.Errorf("%d rows after a device was ignored, want 1", len(rows))
+	}
+}
+
+// A page that opened its read before a person's write must not leave its older answer for the reads after the write: a read whose
+// transaction began before the state moved keeps nothing.
+func TestDisplayKept_AnOlderTransactionKeepsNothing(t *testing.T) {
+	t.Parallel()
+	e, _ := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
+	id := anchorID(t, e, "pc-01")
+	err := e.svc.displayTx(t.Context(), func(ctx context.Context) error {
+		if _, err := e.svc.listRows(ctx, ListFilter{}, []string{"pc-01"}); err != nil { // the transaction's snapshot is taken
+			return err
+		}
+		if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "The vendor fix waits for the next window.", dayOf(t0).AddDate(0, 1, 0), "ana@example.com"); err != nil {
+			return err
+		}
+		items, err := e.svc.possibleItemsOf(ctx, "", false)
+		if err == nil && (len(items) != 1 || items[0].Deferred == nil) {
+			t.Errorf("inside the older read: %+v, want its own state, the CVE still under the finding's update", items)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := possibleRows(t, e); rows["pc-01|"+cveCovered].Deferred != nil {
+		t.Error("after the finding was accepted its update still covers the CVE: the older read's answer was kept for the new state")
+	}
+}
+
+// The reads that decide what is written never see a kept value.
+func TestDisplayKept_DecidingReadsCompute(t *testing.T) {
+	t.Parallel()
+	e, _ := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
+	cards, err := e.svc.ByDevice(t.Context(), ListFilter{}, Page{Limit: PageMax})
+	if err != nil || len(cards.Items) != 1 || len(cards.Items[0].Blocks) != 1 {
+		t.Fatalf("by device: %+v %v", cards, err)
+	}
+	b := cards.Items[0].Blocks[0]
+	kept := e.svc.display.steps[0].cur.v
+	for k, v := range kept { // a kept value that is wrong
+		v.block, v.step = "wrong", "wrong"
+		kept[k] = v
+	}
+	if ids, err := e.svc.FixFindings(t.Context(), "pc-01", "s-pc-01", b.Fix.Key); err != nil || len(ids) != 1 {
+		t.Errorf("the findings a person's handle closes: %v %v, want the block's one finding, read from the database", ids, err)
+	}
+	if shown, err := e.svc.ByDevice(t.Context(), ListFilter{}, Page{Limit: PageMax}); err != nil || shown.Items[0].Blocks[0].Fix.Key != "wrong" {
+		t.Errorf("the list did not read the kept value (%v): this test proves nothing", err)
+	}
+}
+
+// Whether a page could not be read is this process's memory and never kept.
+func TestDisplayKept_UnreadPagesShowAtOnce(t *testing.T) {
+	t.Parallel()
+	e, _ := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
+	read := func() (out PossibleItem) {
+		t.Helper()
+		if err := e.svc.displayTx(t.Context(), func(ctx context.Context) error {
+			items, err := e.svc.possibleItemsOf(ctx, "", false)
+			if err == nil {
+				out = items[0]
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	it := read()
+	if it.Question.CheckKey == "" || it.Unread {
+		t.Fatalf("the item: %+v", it)
+	}
+	e.svc.markUnread([]string{it.Question.CheckKey}, true, e.svc.now())
+	if !read().Unread {
+		t.Error("the page that could not be read does not show")
+	}
+	e.svc.markUnread([]string{it.Question.CheckKey}, false, e.svc.now())
+	if read().Unread {
+		t.Error("the page read since still shows as unread")
+	}
+}
+
+// Two devices can hold the same CVE on no software line (the network OS a device states). A finding on one never hides the question of
+// the other, whichever way the list is read.
+func TestPossible_AFindingHidesOnlyItsOwnDevicesQuestion(t *testing.T) {
+	t.Parallel()
+	e, _ := coveredWorld(t, []string{"pc-01", "pc-02"}, cveAnchor, cveCovered)
+	had, err := e.svc.findingKeys(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !had[deviceLineKey("pc-01", cveAnchor, "s-pc-01")] || had[deviceLineKey("pc-02", cveAnchor, "s-pc-01")] {
+		t.Errorf("finding keys %v: want each on its own device", had)
+	}
+}
+
+// Readers of one state share one computation; one that leaves stops waiting; a failed computation is no answer for the others.
+func TestKeptSlot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var c keptSlot[int]
+		key, now := displayKey{gen: 1}, time.Now()
+		release := make(chan error)
+		calls := 0
+		slow := func() (int, error) { calls++; err := <-release; return 7, err }
+		var wg sync.WaitGroup
+		got := make([]int, 3)
+		for i := range got {
+			wg.Go(func() { got[i], _ = c.get(t.Context(), key, now, false, slow) })
+		}
+		synctest.Wait()
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := c.get(ctx, key, now, false, slow); !errors.Is(err, context.Canceled) {
+			t.Errorf("a reader that left: %v", err)
+		}
+		release <- nil
+		wg.Wait()
+		if calls != 1 || got[0] != 7 || got[1] != 7 || got[2] != 7 {
+			t.Errorf("%d computations gave %v, want one for all", calls, got)
+		}
+
+		failed := errors.New("no")
+		key.gen = 2
+		wg.Go(func() {
+			if _, err := c.get(t.Context(), key, now, false, slow); !errors.Is(err, failed) {
+				t.Errorf("the computing reader: %v, want its failure", err)
+			}
+		})
+		synctest.Wait()
+		wg.Go(func() {
+			if v, err := c.get(t.Context(), key, now, false, func() (int, error) { return 8, nil }); v != 8 || err != nil {
+				t.Errorf("the waiting reader: %d %v, want its own computation", v, err)
+			}
+		})
+		synctest.Wait()
+		release <- failed
+		wg.Wait()
+		if v, err := c.get(t.Context(), key, now, false, func() (int, error) { return 9, nil }); v != 9 || err != nil {
+			t.Errorf("after a failure: %d %v, want a new computation", v, err)
+		}
+	})
+}

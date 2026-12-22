@@ -992,6 +992,9 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	return ms + "\x00" + ps, nil
 }
 
+// Stamp implements findings.StampedFeeds.
+func (a findingsFeeds) Stamp(ctx context.Context) (string, error) { return feedsStamps(ctx, a.st) }
+
 // matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries): from the kept entries with a
 // cache (keptMatchSet), else all read for this call.
 func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {

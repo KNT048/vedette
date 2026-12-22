@@ -147,6 +147,9 @@ type Service struct {
 
 	afterChunk func(chunk int) // tests: runs after each chunk of an indicator list has committed
 
+	needMu     sync.Mutex // guards needSeen and needAt: which distributions the devices run, as readiness last read them
+	needSeen   map[string]bool
+	needAt     time.Time
 	idleMu     sync.Mutex
 	distroIdle map[string]bool // The distribution feeds the last check found no device for
 

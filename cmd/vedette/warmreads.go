@@ -75,8 +75,14 @@ func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possi
 	}
 	watched := !asked.IsZero() && now.Sub(asked) <= warmWatched
 	settled := stamp != w.stamp && stamp == seen // moved since the last reading, the same at the last check
+	keep := func() error {                       // what the pages share, computed before a person asks
+		if lists == nil {
+			return nil
+		}
+		return lists.KeepDisplay(ctx)
+	}
 	if due := !w.started || settled || watched && aging; !due {
-		return nil
+		return keep()
 	}
 	if _, err := feed.Vulns(ctx); err != nil { // the exploited list, once (its readers wait for this read)
 		return err
@@ -98,5 +104,5 @@ func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possi
 		lists.FeedsMoved(ctx)
 	}
 	w.stamp, w.started = stamp, true
-	return nil
+	return keep()
 }

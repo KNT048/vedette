@@ -12,7 +12,10 @@ IMAGE_VERSION ?= 0.0.0-dev
 # test channel only (scripts/dev/install-artifacts.sh, #469): the public throwaway keys compiled into core; the Containerfile refuses it unless VERSION has -test.
 TEST_KEYS_B64 ?=
 IMAGE_TAG ?= dev
-PIN_ARGS := $(foreach v,GOLANG_IMAGE DEBIAN_IMAGE DISTROLESS_IMAGE NUCLEI_VERSION NUCLEI_SRC_SHA256 NMAP_MIN_VERSION SCAN_PACK_VERSION OPENCANARY_VERSION SAMBA_MIN_VERSION,--build-arg $(v)=$($(v))) --build-arg VERSION=$(IMAGE_VERSION)
+# Which kept Go cache the image builds use (RUN --mount=type=cache): "release" only for a plain version built from a clean commit that is on
+# origin/main, so nothing a test version or an unmerged branch compiled can be linked into a release.
+GO_CACHE = $(if $(findstring -,$(IMAGE_VERSION)),test,$(shell if [ -z "$$(git status --porcelain --untracked-files=no 2>&1)" ] && git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then echo release; else echo unmerged; fi))
+PIN_ARGS = $(foreach v,GOLANG_IMAGE DEBIAN_IMAGE DISTROLESS_IMAGE NUCLEI_VERSION NUCLEI_SRC_SHA256 NMAP_MIN_VERSION SCAN_PACK_VERSION OPENCANARY_VERSION SAMBA_MIN_VERSION,--build-arg $(v)=$($(v))) --build-arg VERSION=$(IMAGE_VERSION) --build-arg GO_CACHE=$(GO_CACHE)
 PACK_DIR := deploy/containers/scan-base/pack
 # Multi-arch images: `make images` builds sensor, scan-base and core for PLATFORMS as one manifest list per image.
 PLATFORMS ?= linux/amd64,linux/arm64
@@ -66,6 +69,7 @@ help:
 	@echo "make images       build sensor, scan-base, core and honeypot for PLATFORMS=linux/amd64,linux/arm64 as one manifest list each, without CPU emulation; PLATFORMS=linux/amd64 needs no binfmt; no push"
 	@echo "make sbom        CycloneDX SBOM (trivy) of each local image per platform and of the source, into dist/sbom/; RELEASE=1 keeps it; trivy's database cache: TRIVY_CACHE_DIR=~/.cache/vedette-trivy"
 	@echo "make vuln-scan    trivy on the local images and the source: fails on a fixable HIGH/CRITICAL; exceptions only in .trivyignore.yaml with reason and date"
+	@echo "make vuln-preflight    the first step of a release, before make images: the same gate on the Debian base with its pinned updates and on the source, in about a minute"
 	@echo "make notices-check  THIRD_PARTY_NOTICES.md against the Go modules linked into the binaries and the web production dependencies; no GPL/AGPL"
 	@echo "make release-gates VERSION=<v> RELEASE_PREV_INDEX=<prev>   step 3 of the release job, after make images and both host-deb: vuln-scan + sbom (kept in dist/sbom, dist/vuln), notices-check, check-binaries -release inside each .deb, the version label of every image platform and core's floor label, each .deb rebuilt with the floor and compared byte for byte; then dist/release/gates.json, the record release-push, release-in and release-manifest refuse to differ from; MIN_SEQUENCE=0 instead of RELEASE_PREV_INDEX for the very first release only"
 	@echo "make install-artifacts [FAST=1] [TEST_VERSION=0.0.1-test.1]   the TEST release for install.sh --test-artifacts into dist/install (.deb, images, documents signed with throwaway keys); install-check runs install.sh end to end in systemd containers (opt-in)"
@@ -486,6 +490,16 @@ sbom:
 vuln-scan:
 	go run ./scripts/trivyignore -file .trivyignore.yaml
 	$(SUPPLY_ENV) scripts/dev/supply-chain.sh scan
+
+# The first step of a release, before `make images`: a Debian fix published since the last release, or a vulnerable module in the source, fails
+# here in about a minute instead of in release-gates after the whole build. It cannot see the packages apt and pip add to the honeypot;
+# vuln-scan checks the finished images all the same.
+.PHONY: vuln-preflight
+vuln-preflight: IMAGE_TAG := preflight
+vuln-preflight:
+	go run ./scripts/trivyignore -file .trivyignore.yaml
+	$(call MULTI,base,deploy/containers/scan-base/Containerfile,--target updated-base)
+	$(SUPPLY_ENV) scripts/dev/supply-chain.sh preflight
 
 # THIRD_PARTY_NOTICES.md against the Go modules linked into the shipped binaries and the web production dependencies (no network). With
 # NOTICES_WEB_LICENSES=1 (default) it also asks pnpm for the licenses of the whole web production tree; verify-go-static turns that off (no pnpm in the go job).

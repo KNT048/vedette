@@ -78,7 +78,7 @@ func TestRecogOnOffReplayIsByteIdentical(t *testing.T) {
 }
 
 // replayChunk is the number of texts played on one stack.
-const replayChunk = 24
+const replayChunk = 8
 
 const replayScenarios = 6
 

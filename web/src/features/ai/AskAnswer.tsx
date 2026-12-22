@@ -47,7 +47,7 @@ export function Asked({ question }: { question: string }) {
   const { t } = useTranslation('ai')
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] rounded-xl rounded-br-sm bg-selected px-3.5 py-2 text-sm text-ink [overflow-wrap:anywhere]"><span className="sr-only">{t('ask.you')} </span>{question}</p>
+      <h2 className="max-w-[85%] rounded-xl rounded-br-sm bg-selected px-3.5 py-2 text-sm font-normal text-ink [overflow-wrap:anywhere]"><span className="sr-only">{t('ask.you')} </span>{question}</h2>
     </div>
   )
 }

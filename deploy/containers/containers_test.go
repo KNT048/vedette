@@ -733,6 +733,10 @@ func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
 	if final := stages[len(stages)-1]; final.from != "FROM base" || !strings.Contains(final.body, "COPY --from=security /overlay/ /\n") {
 		t.Errorf("scan-base: the final stage must be FROM base and copy the security overlay, got %q", final.from)
 	}
+	// what make vuln-preflight scans before the build: the same base and overlay the images ship
+	if !strings.Contains(read(t, "scan-base/Containerfile"), "\nFROM base AS updated-base\nCOPY --from=security /overlay/ /\n\n") {
+		t.Error("scan-base: the updated-base stage must be the base with the security overlay and nothing else")
+	}
 	if !strings.Contains(read(t, "scan-base/Containerfile"), call+"/overlay\n") {
 		t.Error("scan-base: the security stage must write /overlay")
 	}

@@ -140,9 +140,13 @@ func TestExposureGreenbone_ASlowFeedUpdateLeavesOpenVASUp(t *testing.T) {
 // Dial: no socket yet is "starting" (exposure then reads its state as starting within the grace); a socket gives the login.
 func TestExposureGreenbone_DialWithTheSocketMissingSaysStarting(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir, err := os.MkdirTemp("", "gb") // not t.TempDir: with this test's name in it the path is over macOS's 104 bytes for a socket
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	g := gbHostFor(&fakeGBHost{}, filepath.Join(dir, "gvmd.sock"))
-	_, _, err := g.Dial(t.Context())
+	_, _, err = g.Dial(t.Context())
 	var un whyNot
 	if !asWhy(err, &un) || !strings.Contains(un.Reason, "still starting") {
 		t.Fatalf("%v, want a reason that says starting", err)

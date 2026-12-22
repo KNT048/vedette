@@ -53,6 +53,13 @@ func (o *olderWait) waits(id string) bool {
 	return ok
 }
 
+// any says a device waits.
+func (o *olderWait) any() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.ids) > 0
+}
+
 // open is the devices whose wait has not ended, sorted.
 func (o *olderWait) open() []string {
 	o.mu.Lock()

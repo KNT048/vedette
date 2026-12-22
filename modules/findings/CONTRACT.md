@@ -407,9 +407,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog); the rise's
   `urgency_changed` event keeps how it is told (`detail.tell`: `news` only when it is not under the Backlog mark), and the selfcheck
   `notify.rises_told` counts a rise told as news that has no notice. A load of the older CVEs of the devices' software
-  (`Loads.OldTier`, its end) is a first load like the catalogue's: inside `FirstRunWindow` after it, a rise of a finding first seen
-  since its day, for a reason dated before that day, is a line of one first-run summary (key `older-<day>`), never a notice per
-  finding; the findings it makes start at layer 5 under the Backlog mark (`TestTell_TheOldTierFillIsAFirstRunSummary`). The lists mark
+  (`Loads.OldTier`, its end) is told as one first-run summary (key `older-<day>`), never a notice per finding, and only what it
+  brought (`olderLoadBrought`): the first rating of a finding the load's own matches made, of a CVE first seen outside its reporting
+  window, with no reason dated in the week before the load's day or since. A fresh exploit or listing, a CVE of the last year, a finding
+  that was there already or that a later match makes is told as without a load
+  (`TestTell_AnOlderCVEsLoadSummarisesOnlyWhatItBrought`). The findings it makes start at layer 5 under the Backlog mark. The lists mark
   an older CVE with no evidence of exploitation (`listFacts`: published more than `OlderAfter` ago, rated 4 or 5): the row's tag
   (`CveRow.older`, "Older CVE": its age and no evidence, never a claim about how the finding was found) and the count of its fix block and card (`FixBlock.older`, `FixCard.older`), read
   from the urgency's inputs once per list (`listFacts`; `TestLists_OlderCVEsAreMarked`). The same inputs order every finding of the
@@ -1469,7 +1471,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   Exceptions that carry a version or a person's scope stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated
   version (INV-4k), and a CVE a safe check reads (`HasTemplate`: the scan plans its checks from the findings) once a source has a record of it
   (`scanDecides`: NVD answered, or a record gave its publication day); before that it is a question (`nvd_pending`). An earlier
-  finding of it is held, never closed or reopened by this (`TestNoRecordYet_*`).
+  finding of it is held, never closed or reopened by this. The scan of a new entry waits for such a question (`AwaitsMatch`, scan
+  INV-9) (`TestNoRecordYet_*`).
   `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`, `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`,
   `TestEveryVersion_TypingAVersionMakesTheFinding`, `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`,
   `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`. Exception: an exploited entry that states its product end of life (INV-4n).

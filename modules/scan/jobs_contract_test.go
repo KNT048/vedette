@@ -75,6 +75,56 @@ func TestContract_INV9_RescanAfterANewKEV(t *testing.T) {
 	}
 }
 
+// INV-9: a new entry whose CVE has no record yet is a question on the device, no finding: its event waits, and the scan runs once, when
+// the record made it a finding. One no record ever comes for ends after 7 days.
+func TestContract_INV9_AnEntryWithNoRecordYetIsScannedOnceItMatches(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2023-46805"
+	r := newRunEnv(t)
+	r.eng.reply = lines(cve)
+	set := func(waits, found bool) {
+		r.findings.mu.Lock()
+		defer r.findings.mu.Unlock()
+		r.findings.awaits = map[string]bool{cve: waits}
+		if found {
+			r.findings.list = append(r.findings.list, FindingRef{ID: "f-late", AssetID: "a-web01", CVE: cve, Status: "suspected"})
+		}
+	}
+	set(true, false)
+	if err := r.svc.OnNewKEV(r.ctx(), kev(cve)); err != nil {
+		t.Fatal(err)
+	}
+	r.advance(2 * time.Minute)
+	r.tick()
+	r.advance(5 * time.Hour)
+	r.tick()
+	if evs := r.events(); len(evs) != 0 || len(r.eng.sent()) != 0 {
+		t.Fatalf("before the record: events %+v, %d jobs; want the event waiting", evs, len(r.eng.sent()))
+	}
+	set(false, true) // the record arrived: the question became a finding
+	for range 3 {
+		if err := r.svc.OnNewKEV(r.ctx(), kev(cve)); err != nil { // announced again: the same event
+			t.Fatal(err)
+		}
+		r.tick()
+		r.advance(time.Minute)
+	}
+	if evs := r.events(); len(evs) != 1 || evs[0].Result != "matched" || len(r.eng.sent()) != 1 {
+		t.Fatalf("after the record: events %+v, %d jobs; want one scan", evs, len(r.eng.sent()))
+	}
+
+	r = newRunEnv(t)
+	set(true, false)
+	if err := r.svc.OnNewKEV(r.ctx(), kev(cve)); err != nil {
+		t.Fatal(err)
+	}
+	r.advance(pendingFor + time.Hour)
+	r.tick()
+	if evs := r.events(); len(evs) != 1 || evs[0].Result != "no_match" {
+		t.Fatalf("no record in 7 days: %+v, want no_match", evs)
+	}
+}
+
 // INV-9: auto rescan off → skipped_off and no scan; no device that may be scanned without a pick → no_match (a fragile
 // device is never touched by an automatic run); no template in the installed pack → it waits, then is dropped.
 func TestContract_INV9_SkippedOffNoMatchAndPack(t *testing.T) {

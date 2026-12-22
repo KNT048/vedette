@@ -717,32 +717,42 @@ func TestUrgency_NoCriticalEdgeForAFindingFirstSeenOutsideTheWindow(t *testing.T
 	}
 }
 
-// The first load of older CVEs (Loads.OldTier: the end of the fill that brings the CVEs of the devices' software published before the
-// reporting window) is one first-run summary, never one notice per finding: inside FirstRunWindow after it, a rise of a finding first seen
-// since the fill's day, for a reason dated before that day, is a line of the "older-<day>" summary. A reason dated after the fill is
-// news, a finding seen before the fill is told by the usual rule, and after the window the usual rule applies.
-func TestTell_TheOldTierFillIsAFirstRunSummary(t *testing.T) {
+// A load of older CVEs is told as one first-run summary, and only what it brought: decided by why the finding rises, not by the time since
+// the load. A fresh exploit or listing, a CVE of this year, a finding that was there already or that a later match made keeps its alert.
+func TestTell_AnOlderCVEsLoadSummarisesOnlyWhatItBrought(t *testing.T) {
 	t.Parallel()
-	fill := Loads{OldTier: t0.Add(-time.Hour)} // the fill ended an hour ago (t0 is 10:00, 9 Nov)
-	old := t0.AddDate(-2, 0, 0)
-	pub3 := Rating{Layer: UrgencyPublicExploit, Reasons: []Reason{{Layer: UrgencyPublicExploit, Source: "metasploit", Since: old}}}
-	fresh := Rating{Layer: UrgencyPublicExploit, Reasons: []Reason{{Layer: UrgencyPublicExploit, Source: "metasploit", Since: t0}}}
+	load := Loads{OldTier: t0.Add(-time.Hour)} // it ended an hour ago (t0 is 10:00, 9 Nov)
+	old, recent, yesterday := t0.AddDate(-3, 0, 0), t0.AddDate(0, -1, 0), t0.Add(-24*time.Hour)
+	exploit := func(at time.Time) Signal {
+		return Signal{Kind: SignalPublicExploit, Source: "metasploit", FirstSeen: at, Qualifies: true}
+	}
+	listed := func(at time.Time) Signal {
+		return Signal{Kind: SignalExploited, Source: "cisa-kev", FirstSeen: at, Qualifies: true}
+	}
+	made := t0.Add(-59 * time.Minute) // by the match the load asked for
 	for _, c := range []struct {
-		name  string
-		f     Finding
-		r     Rating
-		loads Loads
-		want  Telling
-		key   string
+		name            string
+		published, seen time.Time
+		signals         []Signal
+		loads           Loads
+		want            Telling
+		key             string
 	}{
-		{"a finding the fill made, an old reason", Finding{FirstSeen: t0}, pub3, fill, TellFirstRun, "older-20261109"},
-		{"a finding the fill made, a reason after it", Finding{FirstSeen: t0}, fresh, fill, TellNews, ""},
-		{"a finding a pass found the evening before the fill's day (the 24 h grace)", Finding{FirstSeen: t0.Add(-14 * time.Hour)}, pub3, fill, TellFirstRun, "older-20261109"},
-		{"a finding seen before the fill's day", Finding{FirstSeen: t0.AddDate(0, 0, -10)}, pub3, fill, TellBacklog, ""},
-		{"after the window", Finding{FirstSeen: t0}, pub3, Loads{OldTier: t0.Add(-FirstRunWindow - time.Hour)}, TellNews, ""},
-		{"no fill yet", Finding{FirstSeen: t0}, pub3, Loads{}, TellNews, ""},
+		{"an older CVE, an old exploit", old, made, []Signal{exploit(old)}, load, TellFirstRun, "older-20261109"},
+		{"an older CVE, an exploit of three months ago", old, made, []Signal{exploit(t0.AddDate(0, -3, 0))}, load, TellFirstRun, "older-20261109"},
+		{"an older CVE, exploited since yesterday", old, made, []Signal{listed(yesterday)}, load, TellNews, ""},
+		{"an older CVE listed long ago, a fresh exploit beside", old, made, []Signal{listed(old), exploit(yesterday)}, load, TellNews, ""},
+		{"a CVE of last month, exploited since yesterday", recent, made, []Signal{listed(yesterday)}, load, TellNews, ""},
+		{"a CVE of last month, an exploit of then", recent, made, []Signal{exploit(recent)}, load, TellNews, ""},
+		{"a publication day not known", time.Time{}, made, []Signal{exploit(old)}, load, TellNews, ""},
+		{"a finding that was there and rises now, a day after the load", old, t0.Add(-20 * time.Hour), []Signal{exploit(t0.AddDate(0, 0, -20))},
+			Loads{OldTier: t0.Add(-21 * time.Hour)}, TellNews, ""},
+		{"a finding of a device added hours after the load", old, t0, []Signal{exploit(old)}, Loads{OldTier: t0.Add(-10 * time.Hour)}, TellNews, ""},
+		{"a finding from before the load", old, t0.AddDate(0, 0, -10), []Signal{exploit(old)}, load, TellBacklog, ""},
+		{"no load", old, made, []Signal{exploit(old)}, Loads{}, TellNews, ""},
 	} {
-		if got, key := Tell(c.f, c.r, t0, c.loads); got != c.want || key != c.key {
+		r := Urgency("CVE-2023-90001", CVEFacts{Published: c.published, Signals: c.signals}, Target{FirstSeen: c.seen}, nil, t0)
+		if got, key := Tell(Finding{FirstSeen: c.seen}, r, t0, c.loads); got != c.want || key != c.key {
 			t.Errorf("%s: %v %q, want %v %q", c.name, got, key, c.want, c.key)
 		}
 	}

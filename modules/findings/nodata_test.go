@@ -36,12 +36,26 @@ func TestNoRecordYet_AScannableEntryIsAQuestionUntilItsRecord(t *testing.T) {
 			if err != nil || len(qs) != 1 || qs[0].CVE != cve || !qs[0].Detail.NVDPending || e.count(`SELECT count(*) FROM fnd_finding`) != 0 {
 				t.Fatalf("before any record: questions %+v %v, want one waiting for the data and no finding", qs, err)
 			}
+			awaits := func() bool {
+				t.Helper()
+				w, err := e.svc.AwaitsMatch(t.Context(), cve)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return w
+			}
+			if !awaits() {
+				t.Fatal("before any record: the scan of the entry is not told to wait")
+			}
 			e.feeds.vulns = []Vuln{c.record}
 			if _, err := e.svc.Reconcile(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			if n, q := e.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`), e.count(`SELECT count(*) FROM fnd_question`); n != c.findings || q != 0 {
 				t.Fatalf("after the record: %d findings, %d questions; want %d and none", n, q, c.findings)
+			}
+			if awaits() {
+				t.Fatal("after the record: the scan of the entry is still told to wait")
 			}
 		})
 	}

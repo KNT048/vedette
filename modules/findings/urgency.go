@@ -117,6 +117,8 @@ type Rating struct {
 	Since        time.Time
 	Internet     bool
 	InternetSeen time.Time
+	// Older: the finding was first seen outside its CVE's reporting window (foundOlder), as every finding a load of older CVEs brings is.
+	Older bool
 }
 
 // FirstRunWindow is how long after a first load (of the box itself, of a signal source, of the catalogue) the rises of what that load
@@ -147,9 +149,9 @@ const (
 //   - an attack here is news;
 //   - a rise that a first load brought, inside FirstRunWindow after that load, is a line of that load's summary: T before the day of
 //     the box's install (key "install"); a reason that came with its source's first load (key: the source and the load's day); a
-//     finding the catalogue's first load made, with T before that load's day (key: "catalogue" and the day); a finding first seen since
-//     the day before a load of the older CVEs (Loads.OldTier; the pass that found it may be a day older than the load's end), with T before that day (key: "older" and the day). A reason first seen
-//     after its load is news, also inside the window;
+//     finding the catalogue's first load made, with T before that load's day (key: "catalogue" and the day); what a load of
+//     the older CVEs brought (olderLoadBrought; key: "older" and the load's day). A reason first seen after its load is news, also inside
+//     the window;
 //   - else it is news when T or the finding itself is within RecentKEV (a late range or a device added later makes a new finding of
 //     an old flaw: news);
 //   - else it is old news: counted, silent.
@@ -175,7 +177,7 @@ func Tell(f Finding, r Rating, now time.Time, loads Loads) (Telling, string) {
 		return TellFirstRun, newest.Source + "-" + newest.LoadedAt.UTC().Format("20060102")
 	case inWindow(loads.Catalogue) && t.Before(day(loads.Catalogue)) && !f.FirstSeen.Before(day(loads.Catalogue).Add(-24*time.Hour)):
 		return TellFirstRun, "catalogue-" + loads.Catalogue.UTC().Format("20060102")
-	case inWindow(loads.OldTier) && t.Before(day(loads.OldTier)) && !f.FirstSeen.Before(day(loads.OldTier).Add(-24*time.Hour)):
+	case olderLoadBrought(f, r, now, loads.OldTier):
 		return TellFirstRun, "older-" + loads.OldTier.UTC().Format("20060102")
 	}
 	latest := t
@@ -186,6 +188,23 @@ func Tell(f Finding, r Rating, now time.Time, loads Loads) (Telling, string) {
 		return TellNews, ""
 	}
 	return TellBacklog, ""
+}
+
+// olderLoadBrought says a load of older CVEs that ended at load is why finding f rises to r. A load is routine (any new product asks for
+// one), so the time since it says nothing by itself; each of these must hold, and a rise for any other reason keeps its own alert:
+//   - the CVE is an older one (Rating.Older);
+//   - no reason of it is fresh: an exploit or a listing of the week before the load, or since, is news whatever brought the ranges;
+//   - the finding was made by the matches the load asked for, which run as it ends (CheckLateAfter bounds a pass over a large box), and
+//     this is its first rating: one that was there already rises because something else changed.
+func olderLoadBrought(f Finding, r Rating, now, load time.Time) bool {
+	if load.IsZero() || now.Before(load) || !r.Older || now.Sub(f.FirstSeen) > CheckLateAfter {
+		return false
+	}
+	day := load.UTC().Truncate(24 * time.Hour)
+	if f.FirstSeen.Before(day.Add(-24*time.Hour)) || f.FirstSeen.After(load.Add(CheckLateAfter)) {
+		return false
+	}
+	return !slices.ContainsFunc(r.Reasons, func(x Reason) bool { return !x.Since.Before(day.Add(-RecentKEV)) })
 }
 
 // Urgency is the one function that rates a finding: the most urgent layer whose rule holds.
@@ -231,7 +250,7 @@ func Urgency(cve string, c CVEFacts, t Target, attacks []Attack, now time.Time) 
 		}
 		return cmp.Or(cmp.Compare(a.Layer, b.Layer), a.Since.Compare(b.Since), strings.Compare(a.Source, b.Source))
 	})
-	r := Rating{Layer: UrgencyUpdate, Reasons: rs, Internet: t.Internet, InternetSeen: t.InternetSeen}
+	r := Rating{Layer: UrgencyUpdate, Reasons: rs, Internet: t.Internet, InternetSeen: t.InternetSeen, Older: foundOlder(c, t)}
 	if len(rs) > 0 {
 		r.Layer, r.Since = rs[0].Layer, rs[0].Since
 	}

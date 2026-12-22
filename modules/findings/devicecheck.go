@@ -61,7 +61,8 @@ type DeviceCheck struct {
 	Late      bool    `json:"late"`
 	Muted     bool    `json:"muted"`
 	// MissingData names the vulnerability sources (feed ids) behind the state: the ones a waiting_data device still waits for, or the
-	// ones a checked device was checked without because the box gave up on them. Empty otherwise.
+	// ones a checked device was checked without because the box gave up on them. A new device that waits for the older CVEs of its
+	// software (olderwait.go) is waiting_data naming olderCVEs. Empty otherwise.
 	MissingData []string `json:"missing_data"`
 	Reason      *string  `json:"reason"`
 	// Pairs is what the vulnerability data says of the device's software, as the last match pass stored it (fnd_verdict): read for the
@@ -224,11 +225,11 @@ type checkRow struct {
 	failed   bool // the last match of the device failed, after its last good one
 }
 
-// checkOf is the one rule of a device's check state. row is nil for a device never matched; waiting is when the oldest match still
+// checkOf is the one rule of a device's check state. older: it waits for the older CVEs of its software (olderwait.go). row is nil for a device never matched; waiting is when the oldest match still
 // asked of it was queued (zero when none is); passes is how many passes ended since the service started. A device the match could
 // read a line of is checked, whatever its other lines: a line that waits for its version is an item to review (the device's badge
 // counts it, DeviceStatusOf), never "cannot check" of a device whose other software was matched.
-func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now time.Time) DeviceCheck {
+func checkOf(row *checkRow, waiting time.Time, passes int, dataReady, older bool, now time.Time) DeviceCheck {
 	c := DeviceCheck{State: CheckChecked}
 	if row != nil {
 		at := store.FormatTS(row.at)
@@ -236,6 +237,8 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now t
 	}
 	switch {
 	case row == nil && !dataReady: // nothing can be matched before the first load of the vulnerability data
+		c.State = CheckWaitingData
+	case older && (row == nil || !row.readable): // a device a match read something of shows that, whatever is still to come
 		c.State = CheckWaitingData
 	case !dataReady && waiting.IsZero() && !row.failed && row.readable:
 		// matched against data that was not all there yet: "no CVE found" proves nothing until the feeds loaded once
@@ -329,10 +332,13 @@ func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]D
 	now, passes := s.now(), int(s.passes.Load())
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
-		c := checkOf(have[id], waiting[id], passes, dataReady, now)
+		c := checkOf(have[id], waiting[id], passes, dataReady, s.olderWait.waits(id), now)
 		switch c.State {
 		case CheckWaitingData:
 			c.MissingData = dataWaiting
+			if dataReady {
+				c.MissingData = []string{olderCVEs}
+			}
 		case CheckChecked:
 			c.MissingData = dataGaveUp
 		}

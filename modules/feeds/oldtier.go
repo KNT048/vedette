@@ -155,6 +155,7 @@ func touchOld(ctx context.Context, tx *sql.Tx, cve string, now time.Time) error 
 type pruneReach struct {
 	tier, ok bool
 	cves     []string
+	products []string // the products the devices run: their names stay in the scope of the last load (feeds_old_scope)
 }
 
 // oldTierNoPassAfter is how long after the start a prune waits for a pass that counted every device before it is the plain rule again.
@@ -182,7 +183,7 @@ func (s *Service) pruneReachOf(ctx context.Context, now time.Time) (pruneReach, 
 		}
 		return pruneReach{tier: true}, nil
 	}
-	return pruneReach{tier: true, ok: true, cves: r.CVEs}, nil
+	return pruneReach{tier: true, ok: true, cves: r.CVEs, products: r.Products}, nil
 }
 
 // pruneOldTier notes the outside CVEs the pass reached and drops the ones the tier keeps no longer: the rows not reached within
@@ -191,6 +192,9 @@ func (s *Service) pruneReachOf(ctx context.Context, now time.Time) (pruneReach, 
 func pruneOldTier(ctx context.Context, tx *sql.Tx, w Window, now time.Time, kept string, r pruneReach) error {
 	if !r.tier || !r.ok {
 		return nil
+	}
+	if err := pruneOldScope(ctx, tx, now, r.products); err != nil {
+		return err
 	}
 	if !w.EveryAge && len(r.cves) > 0 {
 		ids, err := json.Marshal(r.cves)
@@ -203,6 +207,28 @@ AND c.cve NOT IN (SELECT value FROM json_each(?4))
 ON CONFLICT(cve) DO UPDATE SET last_reached = excluded.last_reached`, store.FormatTS(now), string(ids), store.FormatTS(w.Cutoff), kept); err != nil {
 			return fmt.Errorf("feeds: prune old tier: %w", err)
 		}
+	}
+	return nil
+}
+
+// pruneOldScope keeps feeds_old_scope to the products whose older CVEs the tier still holds: filled_at becomes the last time a pass saw
+// the product, and a product no device has run for oldReachGrace leaves with its CVEs, so a device that brings it back asks for them
+// again. The names of the rules stay.
+func pruneOldScope(ctx context.Context, tx *sql.Tx, now time.Time, products []string) error {
+	names := make([]string, 0, len(products))
+	for _, p := range products {
+		names = append(names, clipScope(p))
+	}
+	ids, err := json.Marshal(names)
+	if err != nil {
+		return fmt.Errorf("feeds: old tier scope: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE feeds_old_scope SET filled_at = ? WHERE name IN (SELECT value FROM json_each(?))`, store.FormatTS(now), string(ids)); err != nil {
+		return fmt.Errorf("feeds: old tier scope: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_old_scope WHERE filled_at < ? AND substr(name, 1, ?) <> ?`,
+		store.FormatTS(now.Add(-oldReachGrace)), len(scopeRulePrefix), scopeRulePrefix); err != nil {
+		return fmt.Errorf("feeds: old tier scope: %w", err)
 	}
 	return nil
 }
@@ -248,9 +274,20 @@ func (s *Service) OldTierLoading(ctx context.Context) (bool, error) {
 	if on, err := s.oldFeedsOn(ctx); err != nil || !on {
 		return false, err // a fill cannot finish while a feed it reads is off: nothing says it is loading
 	}
+	if s.olderAsked() {
+		return true, nil // a load from the CVE pack is asked for or running
+	}
+	r, ok, err := s.reach(ctx)
+	if err != nil || ok && len(productNames(r)) == 0 {
+		return false, err // no device runs a product with older CVEs to load
+	}
 	c, err := s.st.nvdCursor(ctx, selectorOldTier)
 	if err != nil || c == nil || c.Mode != modeDone {
 		return err == nil, err
+	}
+	if ok && s.packCanOlder(ctx) {
+		missing, err := s.olderMissing(ctx, r, true)
+		return len(missing) > 0, err
 	}
 	return s.oldTierOwed(ctx, s.now())
 }
@@ -269,10 +306,11 @@ func (s *Service) oldFeedsOn(ctx context.Context) (bool, error) {
 // oldTierOwed says a fill of the tier is due now: a pass counted every device since the start (Deps.Reach ok), no fill is under way, and
 // the tier was never filled, or a product the devices run is not in the scope of the last fill (a package never is one), or the
 // tier is empty though the last fill kept some (a rollback's prune emptied it through the foreign key). Not within everyAgeCooldown of the
-// last fill's start, except for a rule named by a release the last fill did not read under (scopeRulePrefix). A gap longer than recentMaxSpan has already dropped the tier and the fill's mark (dropOldTier).
+// last fill's start, and never for a pass that names no product (no device yet) nor while the CVE pack's older part can bring them
+// (olderFor: no whole list is read for a product then), except for a rule named by a release the last fill did not read under (scopeRulePrefix). A gap longer than recentMaxSpan has already dropped the tier and the fill's mark (dropOldTier).
 func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) {
 	r, ok, err := s.reach(ctx)
-	if err != nil || !ok {
+	if err != nil || !ok || len(productNames(r)) == 0 || s.packCanOlder(ctx) {
 		return false, err
 	}
 	c, err := s.st.nvdCursor(ctx, selectorOldTier)
@@ -308,17 +346,36 @@ func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) 
 	return false, nil
 }
 
-// oldTierAskAgain is the least time between two pulls ReachMoved asks for: a pull that failed is not asked for again at every pass, the
+// oldTierAskAgain is the least time between two pulls askOldTier asks for: a pull that failed is not asked for again at every pass, the
 // feed's back-off decides when it is tried again.
 const oldTierAskAgain = 6 * time.Hour
 
-// ReachMoved is told after each match pass that handed what the devices run (Deps.Reach). When a fill of the old tier is owed (never
+// ReachMoved is told after each match pass that handed what the devices run (Deps.Reach). What their products miss of the older CVEs comes
+// from the CVE pack's older part when the box can read it (olderFor), else from a fill of the whole lists (askOldTier).
+func (s *Service) ReachMoved(ctx context.Context) {
+	r, ok, err := s.reach(ctx)
+	if err != nil {
+		s.Log.WarnContext(ctx, "feeds: reading what the devices run failed", "error", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	switch state, err := s.olderFor(ctx, r, true); {
+	case err != nil:
+		s.Log.WarnContext(ctx, "feeds: reading which older CVEs the devices' software misses failed", "error", err)
+	case state == OlderUnavailable:
+		s.askOldTier(ctx)
+	}
+}
+
+// askOldTier asks for the pull that fills the old tier from the whole lists. When a fill of the old tier is owed (never
 // filled, a rule a release names that the last fill did not read under, a product the devices gained) it asks for the CVE Program's
 // pull now, as "Fetch now" does: the pull starts the fill (recordsOldTier) at the heavy lane's next run, whatever the feed's schedule
 // or back-off says (never sooner than the source allows, nor while NVD asked to wait). Without it the fill waited for the feed's next
 // due pull: on a box updated from a release without the tier, its older CVEs stayed out until then. One ask per oldTierAskAgain at
 // most; a fill under way, or a feed the fill reads that is off, asks for nothing.
-func (s *Service) ReachMoved(ctx context.Context) {
+func (s *Service) askOldTier(ctx context.Context) {
 	now := s.now()
 	if last := s.oldTierAsked.Load(); last != 0 && now.Sub(time.Unix(0, last)) < oldTierAskAgain {
 		return
@@ -392,11 +449,17 @@ func (s *Service) recentOwed(ctx context.Context, url string) (bool, error) {
 	return owed, err
 }
 
-// recordsOwed is Store.recordsOwed and a fill of the old tier that is owed now.
+// recordsOwed is Store.recordsOwed, the look at the changes since a CVE pack's day, and a fill of the old tier that is owed now.
 func (s *Service) recordsOwed(ctx context.Context, url string) (bool, error) {
 	owed, err := s.st.recordsOwed(ctx, url)
-	if err != nil || owed || s.Reach == nil {
+	if err != nil || owed {
 		return owed, err
+	}
+	if pack, err := s.st.packRecordsOwed(ctx); err != nil || pack != nil { // the changes since a CVE pack's day
+		return pack != nil, err
+	}
+	if s.Reach == nil {
+		return false, nil
 	}
 	cur, err := s.st.nvdCursor(ctx, selectorRecord)
 	if err != nil || cur == nil || cur.Mode != modeDone {

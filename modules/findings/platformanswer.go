@@ -217,7 +217,7 @@ func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, 
 		in2.install = installFor(s2, a, in.ver)
 		m, out := judge(a, s2, in2, v, key, now)
 		switch {
-		case out == outMatch && (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.HasTemplate:
+		case out == outMatch && (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.scanDecides():
 			// the product name alone (or an old CVE without version evidence): no finding, the CVE stays "could not be checked"
 			return AnswerOutcomeUnknown, fmt.Sprintf("Vedette has no version evidence to decide %s there; it stays under \"Could not be checked\".", v.CVE)
 		case out == outMatch:

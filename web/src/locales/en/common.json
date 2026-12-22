@@ -137,7 +137,7 @@
       "possible": "Vedette can't tell yet whether this CVE affects the device, usually because the exact version is missing. It isn't counted as an open finding.",
       "checking": "Vedette is matching this device against the exploited CVEs. The result shows when the check ends.",
       "cannot_check": "Vedette can't check this device yet: nothing it knows of it has a version to match.",
-      "waiting_data": "Vedette is still loading its vulnerability data for the first time. It checks this device as soon as it is in.",
+      "waiting_data": "Vedette is still loading the vulnerability data it checks this device against. It checks the device as soon as the data is in.",
       "late": "This check waits longer than usual. Vedette keeps trying; open the device to see when it was last checked.",
       "version_unknown": "Vedette knows what this device is or runs, but not which version, so no exploited CVE can be matched. Open it to add the version.",
       "nothing_known": "Vedette doesn't know what runs on this device, so it can't check it. Open it to see what would help.",

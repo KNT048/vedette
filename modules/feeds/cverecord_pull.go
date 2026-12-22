@@ -286,7 +286,7 @@ func (s *Service) buildCVERecords(ctx context.Context, src sourceRow, p pullPlan
 	p.out = outcome{OK: true, Bytes: int(min(run.bytes, int64(^uint(0)>>1))), Records: total}
 	p.out.Accepted, p.out.Rejected, p.out.Reasons = run.byID+run.fromBulk+run.reparsed, st.Rejected, st.Reasons
 	p.out.Note = run.note(failed)
-	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = run.kevChanged, run.kevFirst && len(run.kevChanged) > 0, run.catalogue
+	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = run.kevChanged, (run.kevFirst || s.firstAfterPack(ctx, src)) && len(run.kevChanged) > 0, run.catalogue
 	return p, nil
 }
 
@@ -652,6 +652,18 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 	}
 	if started, err := s.recordsOwn(ctx, run, *cur, now); started || err != nil {
 		return err
+	}
+	owed, err := s.st.packRecordsOwed(ctx)
+	if err != nil {
+		return err
+	}
+	if owed != nil { // records came from the CVE pack: every change since its day is looked at again, for the CVEs it brought
+		c := *cur
+		c.Until = minTime(c.Until, owed.Until)
+		if err := s.recordsChanges(ctx, run, c, now); err != nil {
+			return err
+		}
+		return s.packRecordsRead(ctx, *owed)
 	}
 	if now.Sub(cur.To) >= recordDeltaEvery {
 		return s.recordsChanges(ctx, run, *cur, now)

@@ -260,6 +260,10 @@ func (f scanFindings) OpenFindingsOfCVE(ctx context.Context, cve string) ([]scan
 	return out, nil
 }
 
+func (f scanFindings) AwaitsMatch(ctx context.Context, cve string) (bool, error) {
+	return f.svc.AwaitsMatch(ctx, cve)
+}
+
 func (f scanFindings) FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error) {
 	return f.svc.FindingIDsOfCVE(ctx, cve)
 }

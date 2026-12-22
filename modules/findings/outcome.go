@@ -368,6 +368,9 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 		late, ferr := s.matchNow(ctx, toMatch, done, head, byEvents)
 		failed, pending = ferr, pending || late
 	}
+	if slices.ContainsFunc(toMatch, s.olderWait.waits) { // a new device waits for the older CVEs of its software: its result is read later
+		pending = true
+	}
 	if pending {
 		// a write with no event (findings' own change) has none to follow: read later, only the matches it left running tell
 		after := int64(0)
@@ -833,8 +836,17 @@ func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Ti
 	out := oc.Outcome{State: oc.Settled, Since: oc.Millis{Time: since}, Devices: []string{device}}
 	inflight, last, known := s.matches.state(device)
 	matchedSince := known && !last.startedAt.Before(since)
+	if !matchedSince && s.passes.Load() == 0 {
+		// the reader is past the write's events but nothing was matched: the box restarted while the device waited for its data, and the
+		// first pass matches it
+		if never, err := s.neverMatched(ctx, device); err != nil {
+			return oc.Outcome{}, fmt.Errorf("findings: reading when a device was checked: %w", err)
+		} else if never && after > 0 {
+			inflight = true
+		}
+	}
 	switch {
-	case inflight:
+	case inflight, s.olderWait.waits(device): // or a new device that waits for the older CVEs of its software (olderwait.go)
 		out.State = oc.Pending
 	case matchedSince && last.err != nil && !errors.Is(last.err, ErrUnknownAsset):
 		out.State, out.FailedWhy = oc.Failed, failedWhy(last.err)

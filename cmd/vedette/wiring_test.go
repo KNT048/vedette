@@ -85,6 +85,17 @@ func decodeAs[T any](e events.Event) T {
 // onFirst is on for one event name.
 func (s *stack) onFirst(name string, fn events.Handler) { s.on(fn, name) }
 
+// withPack has the box take the CVE pack, as main has it. Nothing is downloaded: no job runs in a stack.
+func (s *stack) withPack() *feeds.Service {
+	s.t.Helper()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	fs.VerifyRelease = releaseVerifier(s.d.PackTrust)
+	return fs
+}
+
 // events is how many events of name the stack's own reader saw.
 func (s *stack) events(name string) int {
 	s.idle()
@@ -150,6 +161,12 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	// a box that takes no CVE pack: a new device does not wait for the older CVEs of its software (withPack turns it on)
+	if fs, err := feedsService(*d); err != nil {
+		t.Fatal(err)
+	} else {
+		fs.VerifyRelease = nil
 	}
 	if d.Findings != nil {
 		d.Findings.SetMatchWait(time.Minute) // a person's write answers the result however slow the machine is
@@ -595,10 +612,21 @@ func (s *stack) startRuns() {
 	s.t.Cleanup(s.d.Runs.Close)
 }
 
-// The pass that counted every device tells feeds (ReachMoved): an owed fill of the older CVEs asks for the CVE records pull at once,
-// though that feed is in its back-off after a failed pull (a box updated from a release without the fill).
+// The pass that counted every device tells feeds (ReachMoved): the older CVEs of the devices' software are asked for at once. A box that
+// may read the project's CVE pack takes them from it and leaves the CVE records feed in its back-off; one whose CVE records come from an
+// address of its own asks for that feed's pull, which fills them from the whole list, whatever the back-off says.
 func TestWiringACompletePassAsksForTheOlderCVEsFill(t *testing.T) {
 	t.Parallel()
+	for name, c := range map[string]struct{ url, want string }{
+		"the CVE pack":          {"", "retry_wait"},
+		"an address of its own": {"https://cves.example.org/cvelist", "queued"},
+	} {
+		t.Run(name, func(t *testing.T) { t.Parallel(); passAsksForOlderCVEs(t, c.url, c.want) })
+	}
+}
+
+func passAsksForOlderCVEs(t *testing.T, url, want string) {
+	t.Helper()
 	s := newStack(t)
 	now := time.Now().UTC()
 	if err := s.d.DB.Write(t.Context(), func(tx *sql.Tx) error {
@@ -608,6 +636,15 @@ func TestWiringACompletePassAsksForTheOlderCVEsFill(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if url != "" {
+		if err := s.d.DB.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET url = ? WHERE id = 'cve-org'`, url)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.withPack()
 	s.kev("CVE-2026-1001", "Fortinet", "FortiOS")
 	s.addFortiGate()
 	state := func() any {
@@ -630,7 +667,14 @@ func TestWiringACompletePassAsksForTheOlderCVEsFill(t *testing.T) {
 	if _, err := s.d.Findings.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := state(); got != "queued" {
-		t.Fatalf("after a pass that counted every device: %v, want queued (the fill of the older CVEs asked for)", got)
+	if got := state(); got != want {
+		t.Fatalf("after a pass that counted every device: %v, want %s", got, want)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loading, err := fs.OldTierLoading(t.Context()); err != nil || !loading {
+		t.Fatalf("the older CVEs are not said to load: %v %v", loading, err)
 	}
 }

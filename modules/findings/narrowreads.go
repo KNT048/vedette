@@ -31,6 +31,21 @@ func (s *Service) OpenFindingsOfCVE(ctx context.Context, cve string) ([]Ref, err
 	return out, nil
 }
 
+// AwaitsMatch says a finding of the CVE may still open by itself on a device it concerns: a device's question about it waits for the first
+// record of the CVE (scanDecides), or a new device waits for the older CVEs of its software before its first match (olderwait.go). Asked
+// before OpenFindingsOfCVE, a false answer means that read holds what they came to.
+func (s *Service) AwaitsMatch(ctx context.Context, cve string) (bool, error) {
+	if s.olderWait.any() {
+		return true, nil
+	}
+	var waits bool
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM fnd_question WHERE cve = ? AND json_extract(detail, '$.nvd_pending') = 1)`,
+		cve).Scan(&waits); err != nil {
+		return false, fmt.Errorf("findings: reading the questions of %s: %w", cve, err)
+	}
+	return waits, nil
+}
+
 // FindingIDsOfCVE returns the ids of the findings of one CVE in every state.
 func (s *Service) FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT id FROM fnd_finding WHERE cve = ?`, cve)

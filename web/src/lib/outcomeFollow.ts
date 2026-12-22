@@ -1,6 +1,7 @@
 // A person's write whose result was still coming when the box answered (`outcome.state` pending: the device's match went on past the
 // request's wait; or failed while another device still matched): the device page reads it later (GET /findings/outcome, with the
-// write's `since`, `follow.after` and `follow.other_changes`) and says "Your last change (09:21): …" until it settled. Every write that
+// write's `since`, `follow.after` and `follow.other_changes`) and says "Your last change (09:21): …" until it settled; on any other page
+// the shell reads it (components/common/OutcomeFollower), refreshes the lists and says it once. Every write that
 // answers `outcome` passes its answer through `follow` (web/src/test/outcomeGuard.test.ts holds it), so no page has to remember to.
 // Kept for the browser tab (sessionStorage), so a reload of the device page still says what came of the change. The later read is one
 // query per (device, write) (useLaterOutcome): every line that says the result of that write reads the same answer.
@@ -78,7 +79,10 @@ export function useFollowed(device: string): Followed | undefined {
   return useSyncExternalStore(subscribe, all, all).find((x) => x.device === device)
 }
 
-/** How often the device page reads a pending result: every 2 s for the first minute, then every 10 s (a match of a large device
+/** Every change whose result is read later (OutcomeFollower). */
+export const useAllFollowed = (): Followed[] => useSyncExternalStore(subscribe, all, all)
+
+/** How often the shell reads a pending result: every 2 s for the first minute, then every 10 s (a match of a large device
  *  takes minutes). A test shortens it. */
 export const FOLLOW_POLL = { fast: 2_000, slow: 10_000, fastFor: 60_000 }
 

@@ -52,8 +52,12 @@ A person's write that changes what the match reads of a device answers what came
 still coming and where, never a fixed "saved, checks again". `Settle(ctx, devices, actor, write)` (`outcome.go`) takes the devices'
 findings and questions (`snapshot`), runs the write, matches in the request the devices the write named (inventory's events, through
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
-goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
-(10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
+goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box (a match takes the device's
+lock first, then a slot, so saves queued on one device never hold up another device's), waits at most `MatchWait` (1.5 s), and
+answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
+lists and says it. No match runs inside the write: a device that changed while it was matched (read again inside the write, before
+anything is written) is read and matched again outside it, three tries in all, and only the last one matches inside the write
+(`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
 saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
 ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
 running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is

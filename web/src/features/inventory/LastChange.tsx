@@ -1,8 +1,6 @@
 // "Your last change (09:21): …" on the device page: a person's change whose match was still running when the box answered (outcome
 // pending) is read again (GET /findings/outcome with the write's since and follow, useLaterOutcome) until it settled, then says what
-// came of it until the person dismisses it. Nothing when no change of this device is waiting (web/src/lib/outcomeFollow.ts).
-import { useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+// came of it until the person dismisses it. The shell reads it again and refreshes the lists (OutcomeFollower). Nothing when no change of this device is waiting (web/src/lib/outcomeFollow.ts).
 import { useTranslation } from 'react-i18next'
 import { Notice } from '@/components/common/PageHeader'
 import { outcomeResult } from '@/components/common/ActionResult'
@@ -14,18 +12,7 @@ import { forget, useFollowed, useLaterOutcome } from '@/lib/outcomeFollow'
 export function LastChange({ device }: { device: { id: string; name: string } }) {
   const { t } = useTranslation('common')
   const f = useFollowed(device.id)
-  const qc = useQueryClient()
-  const q = useLaterOutcome(device.id, f)
-  // once it settled, the page reads the device and its findings again so the lists show what the result says
-  const state = q.data?.state
-  const was = useRef(state)
-  useEffect(() => {
-    if (state && state !== 'pending' && was.current !== state) {
-      void qc.invalidateQueries({ queryKey: ['inventory', 'device', device.id] })
-      void qc.invalidateQueries({ queryKey: ['findings'] })
-    }
-    was.current = state
-  }, [state, qc, device.id])
+  const q = useLaterOutcome(device.id, f, false)
   if (!f) return null
   const title = t('outcome.lastChange', { time: fmtWhen(f.since) })
   const dismiss = (

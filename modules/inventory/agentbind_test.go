@@ -28,3 +28,28 @@ func TestContract_AnAgentIsBoundToADeviceWithAnotherCard(t *testing.T) {
 		})
 	}
 }
+
+// DHCP gave a device's address to another machine that no sensor has seen yet. That machine's agent reports again and again, and
+// its own claim becomes the row's main card: the row is still the first machine's, so the agent is never bound to it and never
+// moves it to where the second machine goes next.
+func TestContract_AnAgentsOwnClaimNeverBindsItToAnotherMachinesRow(t *testing.T) {
+	const third = "3c:22:fb:00:00:03"
+	for _, joined := range []bool{false, true} {
+		e := newEnv(t)
+		e.record(dhcp(burnt2, "10.0.18.20", "")...)
+		id := e.idOf("10.0.18.20")
+		if joined {
+			e.record(dhcp(third, "10.0.18.30", "")...)
+			if err := e.svc.Merge(e.ctx(), admin, id, e.idOf("10.0.18.30")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, ip := range []string{"10.0.18.20", "10.0.18.20", "10.0.18.60"} {
+			e.tick(time.Minute)
+			e.record(osq(ip)...) // the other machine: card burnt1
+		}
+		if e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND agent_key IS NULL AND ip IS NOT '10.0.18.60'`, id) != 1 {
+			t.Errorf("joined=%v: the other machine's agent took the device's row", joined)
+		}
+	}
+}

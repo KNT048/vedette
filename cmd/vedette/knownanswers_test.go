@@ -178,7 +178,7 @@ func answerDevices(t *testing.T, k knownAnswers, vulns []findings.Vuln) []findin
 			id = r.ID
 		} else {
 			k.byWay["reported"]++
-			id = b.windowsReport(fmt.Sprintf("pc-%03d", i), fmt.Sprintf("192.168.%d.%d", 40+i/200, 1+i%200), c)
+			id = b.windowsReport(i, c)
 		}
 		a, ok, err := inv.MatchInput(ctx, id)
 		if err != nil || !ok || len(a.Software) == 0 {
@@ -190,10 +190,12 @@ func answerDevices(t *testing.T, k knownAnswers, vulns []findings.Vuln) []findin
 }
 
 // windowsReport is a Windows machine's first osquery report: the release of c, or for a program a release it runs on with the program in
-// its list. It returns the device.
-func (b *reporterBox) windowsReport(host, addr string, c answerCase) string {
+// its list. n numbers the machine (its name, address and card). It returns the device.
+func (b *reporterBox) windowsReport(n int, c answerCase) string {
 	t := b.t
 	t.Helper()
+	b.skew.Add(int64(time.Minute)) // machines enrol one after the other, not all at once
+	addr := fmt.Sprintf("192.168.%d.%d", 40+n/200, 1+n%200)
 	name, version := c.Line, c.Version
 	programs := []map[string]string{{"name": "Microsoft Edge", "version": "143.0.3650.80", "publisher": "Microsoft Corporation"}}
 	if c.Program != "" {
@@ -206,14 +208,14 @@ func (b *reporterBox) windowsReport(host, addr string, c answerCase) string {
 	dot := strings.LastIndexByte(version, '.')
 	build, rev := version[:dot], version[dot+1:]
 	os := map[string]string{"name": name, "version": build, "build": strings.TrimPrefix(build, "10.0."), "platform": "windows", "arch": "64-bit"}
-	m := b.machine(host, addr, os, "programs")
+	m := b.machine(fmt.Sprintf("pc-%03d", n), addr, os, "programs")
 	snap := func(name string, rows ...map[string]string) map[string]any {
 		return map[string]any{"name": name, "action": "snapshot", "snapshot": rows}
 	}
 	m.post("/intake/osquery/log", map[string]any{"node_key": m.key, "log_type": "result", "data": []any{
 		snap("os_version", os),
 		snap("os_revision", map[string]string{"name": name, "version": build, "revision": rev, "arch": "64-bit"}),
-		snap("interfaces", map[string]string{"mac": fmt.Sprintf("52:54:00:00:%02x:%02x", len(host), b.skew.Add(int64(time.Minute))/int64(time.Minute)%256), "address": addr}),
+		snap("interfaces", map[string]string{"mac": fmt.Sprintf("52:54:00:00:%02x:%02x", n/256, n%256), "address": addr}),
 		snap("programs", programs...),
 	}})
 	addrs, err := b.s.d.Inventory.AddressMap(t.Context())
@@ -237,8 +239,9 @@ func answer(a findings.Asset, vulns []findings.Vuln, cve string, now time.Time) 
 		return answerAffected
 	case has(m.NotAffected):
 		return answerNotAffected
-	case has(m.Asked, m.NameOnly, m.Aged, m.Unlisted, m.OtherPlatform),
-		slices.ContainsFunc(m.Unchecked, func(u findings.Unchecked) bool { return u.CVE == cve }),
+	// only what a person is shown: the lists of matches a rule set aside (Aged, NameOnly, Unlisted, OtherPlatform, Silenced) show nothing by
+	// themselves, and a question is in Unchecked too
+	case slices.ContainsFunc(m.Unchecked, func(u findings.Unchecked) bool { return u.CVE == cve }),
 		slices.ContainsFunc(m.NotComparable, func(n findings.NotComparable) bool { return n.CVE == cve }),
 		slices.ContainsFunc(m.NeedVersion, func(n findings.VersionNeeded) bool { return slices.Contains(n.CVEs, cve) }):
 		return answerUndecided

@@ -357,7 +357,7 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 			v.CVE, winNames(others), d.rel.Display)}, true
 	}
 	// WIN-NOISE-2: Microsoft fixed the flaw in or before the month of the update this build carries. It comes before the
-	// released-after-the-fix proof, which holds without the build's month (a release NVD gives no fix builds for), and names the build and
+	// released-after-the-fix proof, which holds without the build's month (no update of it listed, no fix build in NVD's lists), and names the build and
 	// the month.
 	if m, ok := winMonthRule(d, in.winBuild, v, now); ok {
 		return m, true

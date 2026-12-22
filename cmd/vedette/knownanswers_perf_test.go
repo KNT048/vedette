@@ -139,12 +139,16 @@ func answerCopy(t *testing.T, src string, clock func() time.Time) (findingsFeeds
 }
 
 // answerEntry is an entry without what no case reads or the repository may not hold: the Linux distributions' package data (no case is a
-// distribution's package) and VulnCheck's listing.
+// distribution's package), VulnCheck's listing, EPSS scores, and the day of the last evidence, which on a box may be its own network's alert
+// (the listing's or the publication's day takes its place).
 func answerEntry(v findings.Vuln) findings.Vuln {
 	v.Distro, v.DistroLoading, v.DistroKept, v.DistroFirstLoad, v.DistroOn, v.DistroFresh = nil, nil, nil, nil, nil, nil
-	v.Stamp = ""
+	v.Stamp, v.EPSS = "", 0
 	if v.Source == "vulncheck-kev" {
 		v.Vendor, v.Product, v.Name, v.RequiredAction, v.DateAdded, v.Source = "", "", "", "", time.Time{}, ""
+	}
+	if v.EvidenceAt = v.DateAdded; v.EvidenceAt.IsZero() {
+		v.EvidenceAt = v.Published
 	}
 	return v
 }

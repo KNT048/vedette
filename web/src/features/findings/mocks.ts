@@ -16,7 +16,7 @@ import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
 import { BAD_REVIEW, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
 import { deviceCheckOf, setCheckMuted } from './checkMocks'
-import { possibleHandlers } from './possibleMocks'
+import { possibleHandlers, versionSkips } from './possibleMocks'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
 
 interface Vuln { cve: string; vendor: string; product: string; name: string; required_action: string; links: string[]; date_added: string; due_date: string | null; ransomware: boolean; epss: number | null; has_template: boolean }
@@ -440,6 +440,15 @@ export const handlers = [
     if (!setCheckMuted(String(params.id), !!b.muted)) return fail(409, 'not_applicable', 'Only a device that cannot be checked yet can have this marker hidden.')
     audit(b.muted ? 'findings.check_muted' : 'findings.check_unmuted', String(params.id), '')
     return HttpResponse.json({ muted: !!b.muted })
+  }),
+  http.post(`${API}/findings/version-skip`, async ({ request }) => {
+    const denied = guard('operator')
+    if (denied) return denied
+    const b = (await request.json()) as { device: string; software: string; skip: boolean }
+    const k = `${b.device}|${b.software}`
+    versionSkips.set([...versionSkips.get().filter((x) => x !== k), ...(b.skip ? [k] : [])])
+    audit(b.skip ? 'findings.version_skipped' : 'findings.version_unskipped', b.device, '')
+    return HttpResponse.json({ skipped: b.skip })
   }),
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied

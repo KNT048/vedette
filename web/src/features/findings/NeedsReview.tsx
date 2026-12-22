@@ -27,7 +27,7 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { kindIcon } from '@/features/inventory/kinds'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
-import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview } from './api'
+import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview, useSkipVersion } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
 import { asAsset, shortLine } from './parts'
 import { NotAdded, NotAddedChip } from './NotAdded'
@@ -61,7 +61,7 @@ type WaitingLine = PossibleCounts['version_waiting'][number]
 /** The chips' counts: the rows of each state, the waiting state's count lines (one row each) and the lines with no version (one item
  *  each, under Needs you), so they add up to the tab's badge. */
 const withLines = (counts: Record<ReviewState, number>, groups: DistroGroup[], lines: WaitingLine[]): Record<ReviewState, number> =>
-  ({ ...counts, you: counts.you + lines.length, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
+  ({ ...counts, you: counts.you + lines.filter((w) => !w.skipped).length, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
 const EMPTY_WAITING: WaitingLine[] = []
 /** The lines with no version a search matches: by device, software or an every-version CVE. */
 const waitingMatches = (lines: WaitingLine[], needle: string) => (needle ? lines.filter((w) => [w.device.name, w.device.ip ?? '', w.software?.name ?? '', ...w.every_version].join(' ').toLowerCase().includes(needle)) : lines)
@@ -231,9 +231,11 @@ function VersionWaitingLines({ lines, devices }: { lines: WaitingLine[]; devices
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [editing, setEditing] = useState<WaitingLine | null>(null)
+  const [showSkipped, setShowSkipped] = useState(false)
+  const skipped = lines.filter((w) => w.skipped).length
   return (
     <div className="grid gap-1" data-testid="version-waiting">
-      {lines.map((w) => {
+      {lines.filter((w) => showSkipped || !w.skipped).map((w) => {
         const sw = w.software?.name ?? t('nr.version.firmware')
         if (w.reason === 'windows_revision') return <WindowsRevisionLine key={`${w.device.id}|${w.software?.id ?? ''}`} w={w} devices={devices} onType={() => setEditing(w)} />
         return (
@@ -244,13 +246,35 @@ function VersionWaitingLines({ lines, devices }: { lines: WaitingLine[]; devices
                 {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
                 : t('nr.version.cves', { count: w.count, n: fmt(w.count) })}
             </span>
-            {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t('nr.version.addOf', { software: sw, device: w.device.name })} onClick={() => setEditing(w)}>{t('nr.version.add')}</Button>
-              : <TextLink to={`/devices/${encodeURIComponent(w.device.id)}`} className="text-sm">{t('nr.version.openDevice')}</TextLink>}
+            <span className="flex flex-wrap items-center gap-3">
+              {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t('nr.version.addOf', { software: sw, device: w.device.name })} onClick={() => setEditing(w)}>{t('nr.version.add')}</Button>
+                : <TextLink to={`/devices/${encodeURIComponent(w.device.id)}`} className="text-sm">{t('nr.version.openDevice')}</TextLink>}
+              <SkipButton w={w} />
+            </span>
           </div>
         )
       })}
+      {skipped ? <button type="button" className="justify-self-start text-meta link" aria-expanded={showSkipped} onClick={() => setShowSkipped((v) => !v)}>
+        {t(showSkipped ? 'nr.version.hideSkipped' : 'nr.version.showSkipped', { count: skipped })}</button> : null}
       {editing?.software ? <VersionDialog sw={{ id: editing.software.id, display: editing.software.name, version: null }} assetId={editing.device.id} deviceName={editing.device.name} onClose={() => setEditing(null)} /> : null}
     </div>
+  )
+}
+
+/** Skip a version prompt the person does not care about (it counts nowhere until a new exploited CVE reaches the line), or bring a
+ *  skipped one back. */
+function SkipButton({ w }: { w: WaitingLine }) {
+  const { t } = useTranslation('findings')
+  const roles = useRoles()
+  const skip = useSkipVersion()
+  const sw = w.software?.name ?? t('nr.version.firmware')
+  return (
+    <Button size="sm" variant="ghost" disabled={!roles.operator} busy={skip.isPending} busyLabel={t('common:busy.saving')}
+      title={roles.needOperator ?? (w.skipped ? undefined : t('nr.version.skipHint'))}
+      aria-label={t(w.skipped ? 'nr.version.unskipOf' : 'nr.version.skipOf', { software: sw, device: w.device.name })}
+      onClick={() => skip.mutate({ device: w.device.id, software: w.software?.id ?? '', skip: !w.skipped })}>
+      {t(w.skipped ? 'nr.version.unskip' : 'nr.version.skip')}
+    </Button>
   )
 }
 
@@ -273,6 +297,7 @@ function WindowsRevisionLine({ w, devices, onType }: { w: WaitingLine; devices: 
       <span className="flex flex-wrap items-center gap-3">
         <TextLink to="/devices/setup?tab=agents" className="text-sm">{t('nr.windows.agent')}</TextLink>
         {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator ?? t('nr.windows.typeHint')} aria-label={t('nr.windows.typeOf', { device: w.device.name })} onClick={onType}>{t('nr.windows.type')}</Button> : null}
+        <SkipButton w={w} />
       </span>
     </div>
   )
@@ -457,12 +482,12 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
                     onShow('confirm')
                   }} />)}
               </ListTable>
-            ) : shownLines.length ? null
+            ) : shownLines.some((w) => !w.skipped) ? null
               : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
               : picked === 'waiting' && groups.length ? null
               // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise; the waiting groups and
               // the lines with no version are the box's own
-              : all.length || groups.length || lines.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length || groups.length || lines.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
+              : all.length || groups.length || lines.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length || groups.length || lines.some((w) => !w.skipped) ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
             {/* under the exploited rows of the group; with nothing else to review, under "Nothing needs you" */}
             {!needle && groups.length && (picked === 'waiting' || !all.length) ? <DistroCountLines groups={groups} devices={!device} /> : null}
           </>
@@ -529,7 +554,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
           <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
             actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)}
-              options={REVIEW_STATES.filter((s) => chips[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: chips[s], title: t(`nr.stateHint.${s}`) }))} />
+              options={REVIEW_STATES.filter((s) => chips[s] || s === picked || (s === 'you' && waiting.some((w) => w.skipped))).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: chips[s], title: t(`nr.stateHint.${s}`) }))} />
           </ListToolbar>
           {shownLines.length ? <VersionWaitingLines lines={shownLines} devices={false} /> : null}
           {lines.length ? (

@@ -149,7 +149,7 @@ describe('CVEs the distribution has not assessed', () => {
 
 describe('a line with no version', () => {
   const fortigate: PossibleCounts['version_waiting'][number] = {
-    device: { ...device, id: 'a-fw01', name: 'FW-01' }, software: { id: 'sw-fgt', name: 'FortiGate', version: null }, reason: 'version', build: '', releases: [], count: 52, exploited: 23,
+    device: { ...device, id: 'a-fw01', name: 'FW-01' }, software: { id: 'sw-fgt', name: 'FortiGate', version: null }, reason: 'version', build: '', releases: [], count: 52, exploited: 23, skipped: false,
     every_version: ['CVE-2024-21762', 'CVE-2023-27997'],
   }
 
@@ -171,7 +171,16 @@ describe('a line with no version', () => {
     serve([], [], { version_waiting: [{ ...fortigate, device, count: 1, exploited: 0, every_version: [] }] })
     renderApp('/devices/a-web01?tab=possible')
     const item = await screen.findByTestId('version-waiting-line', {}, T)
-    expect(item).toHaveTextContent(/^FortiGate: add its version\. Vedette cannot check 1 CVE without it\.Add its version$/)
+    expect(item).toHaveTextContent(/^FortiGate: add its version\. Vedette cannot check 1 CVE without it\.Add versionSkip$/)
+  })
+
+  it('a skipped line leaves the list and the counts, and Show brings it in reach again', async () => {
+    serve([], [], { version_waiting: [{ ...fortigate, skipped: true }] })
+    renderApp('/findings?tab=review')
+    await userEvent.click(await screen.findByRole('button', { name: 'Show 1 skipped' }, T))
+    expect(screen.getByRole('button', { name: 'Stop skipping the version of FortiGate on FW-01' })).toBeInTheDocument()
+    expect(chip(/^Needs you/)).not.toHaveTextContent(/1$/)
+    expect(reviewRows({ ...possibleCounts(), version_waiting: [{ ...fortigate, skipped: true }] })).toBe(reviewRows({ ...possibleCounts(), version_waiting: [] }))
   })
 
   it('the device\'s findings line says how many lines need their version', () => {
@@ -183,7 +192,7 @@ describe('a line with no version', () => {
   it('a Windows build without its monthly update: the build, both releases it may be, the exploited CVEs, the agent or the full build', async () => {
     const pc: PossibleCounts['version_waiting'][number] = {
       device: { ...device, id: 'a-pc02', name: 'PC-02' }, software: { id: 'sw-win', name: 'Windows (build 26100)', version: null }, reason: 'windows_revision',
-      build: '10.0.26100', releases: ['Windows 11 24H2', 'Windows Server 2025'], count: 47, exploited: 2, every_version: ['CVE-2025-62215', 'CVE-2025-33073'],
+      build: '10.0.26100', releases: ['Windows 11 24H2', 'Windows Server 2025'], count: 47, exploited: 2, skipped: false, every_version: ['CVE-2025-62215', 'CVE-2025-33073'],
     }
     serve([], [], { version_waiting: [pc] })
     renderApp('/findings?tab=review')

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Collapse } from '@/components/ui/collapse'
 import { SettingsGroup } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
@@ -47,15 +48,13 @@ export default function RulesTab() {
               )}
             </div>
             {/* read-only and always the same: folded, one click away */}
-            <div className="grid gap-2">
+            <div>
               <ExpandToggle open={builtinOpen} onToggle={() => setBuiltinOpen((o) => !o)} controls="ai-rules-builtin">{t('harness.rules.builtinShow', { count: r.builtin.length })}</ExpandToggle>
-              {builtinOpen ? (
-                <div id="ai-rules-builtin">
-                  <List label={t('harness.rules.builtinTitle')}>
-                    {r.builtin.map((b) => <ListRow key={b.id} title={b.text} actions={<Chip tone="off">{t('harness.builtIn')}</Chip>} />)}
-                  </List>
-                </div>
-              ) : null}
+              <Collapse id="ai-rules-builtin" open={builtinOpen} className="pt-2">
+                <List label={t('harness.rules.builtinTitle')}>
+                  {r.builtin.map((b) => <ListRow key={b.id} title={b.text} actions={<Chip tone="off">{t('harness.builtIn')}</Chip>} />)}
+                </List>
+              </Collapse>
             </div>
             {edit ? <RuleDialog rule={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
             {del ? <ConfirmDelete title={t('harness.rules.deleteTitle')} body={del.text} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.rules.deleted')) } })} /> : null}

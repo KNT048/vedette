@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { CalendarClock, Play } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { ErrorState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -84,20 +85,18 @@ function Summary({ s, name, runNow, blocked }: { s: Schedule; name: string; runN
       {next && blocked && s.enabled ? <p className="text-meta text-warn">{next}</p> : null}
       {s.last_skip_reason ? <p className="text-meta text-warn">{t('skipped', { time: s.last_skip_at ? when(s.last_skip_at) : '', reason: s.last_skip_reason })}</p> : null}
       {s.upcoming.length > 1 || s.last_run_id || s.updated_by ? (
-        <div className="grid gap-1.5">
+        <div>
           <ExpandToggle open={details} onToggle={() => setDetails(!details)} controls={panel} label={t('detailsOf', { name })}>{t('details')}</ExpandToggle>
-          {details ? (
-            <div id={panel} className="grid gap-2 border-l-2 border-rule pl-4 text-sm">
-              {s.enabled && !paused && !blocked && s.upcoming.length ? (
-                <div className="grid gap-0.5">
-                  <p className="font-medium">{t('preview.title')}</p>
-                  <ol className="grid gap-0.5">{s.upcoming.map((u) => <li key={u}>{when(u)}</li>)}</ol>
-                </div>
-              ) : null}
-              {s.last_run_id ? <p>{s.last_due_at ? t('lastStart', { time: when(s.last_due_at) }) : null} <Link to={`/runs/${s.last_run_id}`} className="link">{t('run.openLast')}</Link></p> : null}
-              {s.updated_by && s.updated_at ? <p className="text-meta text-muted">{t('changedBy', { who: s.updated_by, time: when(s.updated_at) })}</p> : null}
-            </div>
-          ) : null}
+          <Collapse id={panel} open={details} className="pt-1.5"><div className="grid gap-2 border-l-2 border-rule pl-4 text-sm">
+            {s.enabled && !paused && !blocked && s.upcoming.length ? (
+              <div className="grid gap-0.5">
+                <p className="font-medium">{t('preview.title')}</p>
+                <ol className="grid gap-0.5">{s.upcoming.map((u) => <li key={u}>{when(u)}</li>)}</ol>
+              </div>
+            ) : null}
+            {s.last_run_id ? <p>{s.last_due_at ? t('lastStart', { time: when(s.last_due_at) }) : null} <Link to={`/runs/${s.last_run_id}`} className="link">{t('run.openLast')}</Link></p> : null}
+            {s.updated_by && s.updated_at ? <p className="text-meta text-muted">{t('changedBy', { who: s.updated_by, time: when(s.updated_at) })}</p> : null}
+          </div></Collapse>
         </div>
       ) : null}
       {editing ? <EditDialog s={s} name={name} onClose={() => setEditing(false)} /> : null}

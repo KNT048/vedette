@@ -49,8 +49,8 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
       meta={[block.findings.length > 1 || block.cause_rest ? t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause }) : null,
         [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest, block.findings.length)].filter(Boolean).join(' ') || null]}
       actions={rows.length ? <Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
-        onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button> : undefined}>
-      {open ? <div id={panel}><CveList rows showStatus ordered label={t('byDevice.cvesOf', { fix: what })}
+        onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button> : undefined}
+      panel={<CveList rows showStatus ordered label={t('byDevice.cvesOf', { fix: what })}
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, held: f.held, to: `/findings/${encodeURIComponent(f.id)}` }))}
         action={(i) => (
           <>
@@ -60,8 +60,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
             <Button size="sm" variant="ghost" className="h-7" disabled={!can} title={need} aria-label={t('byDevice.handleOneOf', { cve: i.cve, device: device.name })}
               onClick={() => onHandle({ device, rows: all.filter((r) => r.id === i.id) })}>{t('byDevice.handleOne')}</Button>
           </>
-        )} /></div> : null}
-    </ListRow>
+        )} />} />
   )
 }
 
@@ -105,8 +104,7 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
     <ListRow label={card.device.name} rank={rank} {...deviceRow(card.device, { status: card.status })}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggle', { device: card.device.name }) }}
       meta={[<>{counts}{urgency ? <span>{urgency}</span> : null}</>, top ? t('byDevice.worst', { fix: title(top.fix, top.software), cve: top.cause }) : null]}
-      actions={!card.device.added && !card.device.ignored ? <NotAdded asset={asAsset(card.device)} findings={card.findings} /> : null}>
-      {open ? <div id={panel} className="grid gap-3">{groups(false)}</div> : null}
-    </ListRow>
+      actions={!card.device.added && !card.device.ignored ? <NotAdded asset={asAsset(card.device)} findings={card.findings} /> : null}
+      panel={<div className="grid gap-3">{groups(false)}</div>} />
   )
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Code } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { Notice, Section } from '@/components/common/PageHeader'
 import { CveList } from '@/components/common/status'
 import { EmptyState, QueryState } from '@/components/common/States'
@@ -234,7 +235,7 @@ function NewGroup({ group, rows, total, noDevices, fold = false }: { group: Grou
   if (!n) return null
   const title = t(`newx.group.${group}`)
   return (
-    <section aria-label={title} className="grid gap-2" data-group={group}>
+    <section aria-label={title} data-group={group}>
       <div className="grid gap-0.5">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
           {fold ? <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls={id}>{title}</ExpandToggle> : title}
@@ -242,7 +243,7 @@ function NewGroup({ group, rows, total, noDevices, fold = false }: { group: Grou
         </h3>
         <p className="text-meta text-muted">{t(`newx.groupLine.${group === 'off' && noDevices ? 'noDevices' : group}`)}</p>
       </div>
-      {open ? <div id={id}><RowList boxed label={title}>{rows.map((r) => <NewRowItem key={r.key} r={r} group={group} />)}</RowList></div> : null}
+      <Collapse id={id} open={open} className="pt-2"><RowList boxed label={title}>{rows.map((r) => <NewRowItem key={r.key} r={r} group={group} />)}</RowList></Collapse>
     </section>
   )
 }

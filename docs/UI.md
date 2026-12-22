@@ -100,8 +100,14 @@ by role: `rounded-sm` 4 px chips, checkboxes, segments; `rounded-md` 6 px button
 `rounded-lg` 8 px dialogs, popovers, menus, tooltips (**fix** `dialog.tsx`, `InfoTip`, `dropdown-menu.tsx`); `rounded-full`
 counters, switches and the ⓘ. **Shadow**: none on anything in the page (edges are `rule` borders); `shadow-md` popovers,
 menus, tooltips, `shadow-lg` dialogs and the drawer. In dark, overlays keep the border because shadows barely show
-([Material elevation](https://m3.material.io/styles/elevation/overview)). **Motion**: 150 ms ease-out, only in answer to an
-action (open, expand); none on load; progress fills may ease over 700 ms (`JobProgress`); `prefers-reduced-motion` honoured globally.
+([Material elevation](https://m3.material.io/styles/elevation/overview)). **Motion**: one ease-out curve and
+three durations (`--motion-fast` 120 ms, `--motion-base` 180 ms, `--motion-slow` 240 ms, index.css), only in answer to an action; none on
+load. Everything that opens in the page opens the same way: `Collapse` (rows, "Details", menu groups; `ListRow` takes the part as `panel`)
+and every `<details>` are pulled down to their height and fade in over 240 ms, and fold back over 180 ms. Never `{open ? … : null}`
+under a toggle. The space above the part is its own padding, not a `gap` of the parent (a gap jumps). The mark of the chosen tab or
+segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a page change, a tab's content, rows added
+by "Show more", the rail toggle (it would reflow the whole page every frame), a list that refreshes itself. Progress fills may ease over 700 ms
+(`JobProgress`); `prefers-reduced-motion` honoured globally.
 
 ## 2. App shell (`app/Layout.tsx`; **build** `app/Sidebar.tsx`, `app/nav.ts`; one caller, so in `app/`, not `components/`)
 
@@ -121,7 +127,8 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
   default v1 box (Preview modules off) Lookup is therefore a plain item and Intrusion detection is not drawn. A real group's header is a disclosure
   button (`aria-expanded`, chevron); the group holding the current page stays open (closing it would hide where you are), so its header is `aria-disabled` and
   says "holds this page". Groups are drawn only once `/modules` has answered (no header that turns into an item). First visit: every group closed except the one holding the current page, which opens by
-  itself without overwriting the saved state. Open groups and the rail choice are saved per user in `localStorage`
+  itself without overwriting the saved state and stays open for the visit until the person closes it. Opening a group never closes another: with three
+  short groups there is no room to win, and the entries below would slide away from the pointer. Open groups and the rail choice are saved per user in `localStorage`
   (`vedette.nav.<userId>`, reads and writes in try/catch; on failure the first-visit default).
 - **Badges** come from one cheap read, `GET /findings/overview` (cached on the box, shared with Home through the same
   query key `['findings','model','overview']`, 60 s refresh, paused in a hidden tab). A plain selector table in `app/nav.ts` maps it to

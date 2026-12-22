@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { SettingsGroups } from '@/components/common/SettingsLayout'
 import { Drawer, DrawerFacts, DrawerSection } from '@/components/common/Drawer'
@@ -277,27 +278,25 @@ function Hosts({ items }: { items: Feed[] }) {
   const rows = useMemo(() => [...items].sort((a, b) => Number(b.builtin) - Number(a.builtin)), [items])
   const hosts = new Set(items.filter((f) => f.enabled).map((f) => hostOf(f.url))).size
   return (
-    <section id="feeds-hosts" className="mb-8 grid gap-2 border-t border-rule pt-5">
+    <section id="feeds-hosts" className="mb-8 border-t border-rule pt-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls="feeds-hosts-list">{t('hosts.title')}</ExpandToggle>
         <span className="text-meta text-faint">{t('hosts.count', { count: hosts })}</span>
         <InfoTip topic={t('hosts.title')}>{t('hosts.descriptionInfo')}</InfoTip>
       </div>
-      {open ? (
-        <div id="feeds-hosts-list" className="grid gap-2 pl-1">
-          <p className="text-meta text-muted">{t('hosts.description')}</p>
-          <ul className="grid gap-1 text-sm">
-            {rows.map((f) => (
-              <li key={f.id} className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-meta">{hostOf(f.url)}</span>
-                <span className="text-meta text-muted">{f.name}{f.builtin ? '' : `, ${t('hosts.yours')}`}{f.enabled ? '' : `, ${t('hosts.off')}`}</span>
-                {f.id === 'cisa-kev' && f.enabled && f.url === f.default_url ? <span className="text-meta text-muted">{t('hosts.cisaMirror')}</span> : null}
-              </li>
-            ))}
-          </ul>
-          <p className="text-meta"><TextLink to="/settings/privacy">{t('hosts.privacy')}</TextLink></p>
-        </div>
-      ) : null}
+      <Collapse id="feeds-hosts-list" open={open} className="grid gap-2 pt-2 pl-1">
+        <p className="text-meta text-muted">{t('hosts.description')}</p>
+        <ul className="grid gap-1 text-sm">
+          {rows.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-mono text-meta">{hostOf(f.url)}</span>
+              <span className="text-meta text-muted">{f.name}{f.builtin ? '' : `, ${t('hosts.yours')}`}{f.enabled ? '' : `, ${t('hosts.off')}`}</span>
+              {f.id === 'cisa-kev' && f.enabled && f.url === f.default_url ? <span className="text-meta text-muted">{t('hosts.cisaMirror')}</span> : null}
+            </li>
+          ))}
+        </ul>
+        <p className="text-meta"><TextLink to="/settings/privacy">{t('hosts.privacy')}</TextLink></p>
+      </Collapse>
     </section>
   )
 }

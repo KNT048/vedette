@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Collapse } from '@/components/ui/collapse'
 import { Card } from '@/components/common/Card'
 import { SettingsGroup } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
@@ -65,9 +66,9 @@ export default function HooksTab() {
                 ))}
               </List>
             </div>
-            <div className="grid gap-2">
+            <div>
               <ExpandToggle open={trying} onToggle={() => setTrying((o) => !o)} controls="ai-hooks-try">{t('harness.hooks.tryTitle')}</ExpandToggle>
-              {trying ? <div id="ai-hooks-try" className="grid gap-2"><p className="text-meta text-muted">{t('harness.hooks.tryBody')}</p><TestBox idPrefix="try" /></div> : null}
+              <Collapse id="ai-hooks-try" open={trying} className="grid gap-2 pt-2"><p className="text-meta text-muted">{t('harness.hooks.tryBody')}</p><TestBox idPrefix="try" /></Collapse>
             </div>
             {edit ? <HookDialog hook={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
             {del ? <ConfirmDelete title={t('harness.hooks.deleteTitle', { name: del.name })} body={t('harness.hooks.deleteBody')} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.hooks.deleted')) } })} /> : null}

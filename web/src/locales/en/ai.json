@@ -955,7 +955,10 @@
     "goneBody": "It was removed, or it belongs to another person. Start a new conversation.",
     "hello": "What do you want to know?",
     "history": "History",
-    "newShort": "New"
+    "newShort": "New",
+    "open": "Open",
+    "ready": "Your question is answered",
+    "elsewhere": "Still answering in another conversation: {{q}}"
   },
   "usage": {
     "title": "AI usage"
@@ -1047,8 +1050,6 @@
   },
   "act": {
     "applied": "Applied it on {{device}}?",
-    "checking": "The check is running.",
-    "openDevice": "Open the device",
     "check_device": {
       "what": "Scan the ports and services now:",
       "button": "Check now"

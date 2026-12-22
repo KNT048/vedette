@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Sparkles, Square, X } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState, ModuleOff, QueryState } from '@/components/common/States'
@@ -9,7 +11,7 @@ import { Textarea } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
 import { cn } from '@/lib/utils'
-import { useAsk, useConversation, useSuggestions } from './api'
+import { ASK_DRAFT, useAsk, useAsking, useConversation, useSuggestions } from './api'
 import { Answer, Asked } from './AskAnswer'
 import { AskSteps } from './AskSteps'
 import { ToSettings, useAiGate } from './parts'
@@ -18,6 +20,9 @@ import { ToSettings, useAiGate } from './parts'
 // questions of one conversation (AskTurns; 409 conversation_full).
 const ASK_MAX = 2000
 const ASK_TURNS = 30
+
+/** The conversation on screen, null while the page is not open: an answer that comes later has to know what the person looks at by then. */
+const view: { now: { id: string | null; select: (id: string | null) => void; answered: (q: string) => void } | null } = { now: null }
 
 export interface About { kind: 'device' | 'finding' | 'incident'; id: string }
 
@@ -41,15 +46,40 @@ function Thread({ id, select, q, setQ, about, dropAbout }: Parameters<typeof Ask
   const { t, i18n } = useTranslation('ai')
   const gate = useAiGate('operator', 'ask-my-data')
   const conv = useConversation(id)
-  const ask = useAsk()
-  const abort = useRef<AbortController | null>(null)
+  const navigate = useNavigate()
+  const held = useRef(q)
+  useEffect(() => { held.current = q })
+  useEffect(() => {
+    const mine = { id, select, answered: (x: string) => { if (held.current === x) setQ('') } }
+    view.now = mine
+    return () => { if (view.now === mine) view.now = null }
+  })
+  const ask = useAsk((v, r) => {
+    const from = v.conversation_id ?? null
+    const now = view.now
+    if (r) { // answered: it is no draft any more, whichever page is open
+      try { if (sessionStorage.getItem(ASK_DRAFT) === v.question) sessionStorage.removeItem(ASK_DRAFT) } catch { /* storage blocked */ }
+      now?.answered(v.question)
+    }
+    if (now && now.id === from) {
+      if (r && !from) now.select(r.conversation_id)
+      return
+    }
+    // the person is somewhere else by now: they are told, never moved
+    const to = r?.conversation_id ?? from
+    const action = to ? { label: t('chat.open'), onClick: () => void navigate(`/assistant?c=${encodeURIComponent(to)}`) } : undefined
+    if (r) toast.success(t('chat.ready'), { description: v.question, action })
+    else { now?.answered(v.question); toast.error(t('ask.failed'), { description: v.question, action }) }
+  })
+  const asking = useAsking()
   const turns = conv.data?.turns ?? []
   // The answer just given is shown at once, before the conversation is read again (no flash of the thread without it), and as it came
   // back (the memories it suggested are said only then). A question asked elsewhere is not shown in this conversation.
   const mine = ask.data && ask.data.conversation_id === id ? ask.data : null
   const shown = mine ? (turns.some((x) => x.id === mine.id) ? turns.map((x) => (x.id === mine.id ? mine : x)) : [...turns, mine]) : turns
-  const here = (ask.variables?.conversation_id ?? null) === id
-  const running = ask.isPending
+  const asked = asking ?? ask.variables
+  const here = (asked?.conversation_id ?? null) === id
+  const running = !!asking
   const pending = running && here
   const failed = !running && ask.error && here ? ask.error : null
   const gone = conv.error instanceof ApiError && conv.error.code === 'conversation_not_found' && shown.length === 0
@@ -65,15 +95,16 @@ function Thread({ id, select, q, setQ, about, dropAbout }: Parameters<typeof Ask
 
   function run(text: string) {
     if (text.trim().length < 3 || text.length > ASK_MAX || atLimit) return
-    abort.current = new AbortController()
-    ask.mutate({ question: text, progress_id: crypto.randomUUID(), signal: abort.current.signal, ...(id ? { conversation_id: id } : chip ? { about: chip } : {}) }, {
-      onSuccess: (r) => { setQ(''); if (!id) select(r.conversation_id) },
-    })
+    ask.mutate({ question: text, progress_id: crypto.randomUUID(), abort: new AbortController(), ...(id ? { conversation_id: id } : chip ? { about: chip } : {}) })
   }
   // The question is still held by the page, so it is back in the box as soon as nothing runs.
   function stop() {
-    abort.current?.abort()
+    asking?.abort.abort()
     ask.reset()
+  }
+
+  function back() {
+    select(asked?.conversation_id ?? null)
   }
 
   if (gone) return <EmptyState title={t('chat.gone')} action={<Button variant="primary" onClick={() => select(null)}>{t('chat.new')}</Button>}>{t('chat.goneBody')}</EmptyState>
@@ -94,7 +125,7 @@ function Thread({ id, select, q, setQ, about, dropAbout }: Parameters<typeof Ask
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
           placeholder={id ? t('chat.followPlaceholder') : t('ask.placeholder')} aria-invalid={long ? true : undefined} aria-describedby={long ? 'ai-q-error' : undefined}
           className="max-h-48 min-h-9 flex-1 resize-none border-0 bg-transparent px-0 py-1.5 shadow-none [field-sizing:content] hover:border-0 focus-visible:ring-0" />
-        <Button ai type="submit" variant="primary" disabled={!gate.canRun || q.trim().length < 3 || long} busy={ask.isPending} busyLabel={t('common:busy.asking')} title={gate.reason}>{t('ask.submit')}</Button>
+        <Button ai type="submit" variant="primary" disabled={!gate.canRun || q.trim().length < 3 || long} busy={running} busyLabel={t('common:busy.asking')} title={gate.reason}>{t('ask.submit')}</Button>
       </div>
       {long ? <p id="ai-q-error" className="px-1 text-meta text-danger">{t('ask.tooLong', { max: ASK_MAX, n: q.length })}</p>
         : q.length >= ASK_MAX * 0.8 ? <p className="px-1 text-right text-caption tabular-nums text-faint">{t('ask.count', { n: q.length, max: ASK_MAX })}</p> : null}
@@ -111,14 +142,19 @@ function Thread({ id, select, q, setQ, about, dropAbout }: Parameters<typeof Ask
       ) : null}
       {pending ? (
         <div className="grid gap-3">
-          <Asked question={ask.variables?.question ?? ''} />
-          {ask.variables?.progress_id ? <AskSteps id={ask.variables.progress_id} /> : null}
+          <Asked question={asked?.question ?? ''} />
+          {asked?.progress_id ? <AskSteps id={asked.progress_id} /> : null}
         </div>
       ) : null}
       {/* A question can take up to two minutes (modules/ai askDefaultTimeout); say so while it runs */}
-      <div className={pending ? 'flex flex-wrap items-center justify-between gap-2' : 'sr-only'}>
-        <BusyNote busy={pending}>{t('ask.working')}</BusyNote>
-        {pending ? <Button size="sm" onClick={stop}><Square aria-hidden />{t('ask.stop')}</Button> : null}
+      <div className={running ? 'flex flex-wrap items-center justify-between gap-2' : 'sr-only'}>
+        <BusyNote busy={running}>{here ? t('ask.working') : t('chat.elsewhere', { q: asked?.question ?? '', interpolation: { escapeValue: false } })}</BusyNote>
+        {running ? (
+          <div className="flex gap-2">
+            {here ? null : <Button size="sm" onClick={back}>{t('chat.open')}</Button>}
+            <Button size="sm" onClick={stop}><Square aria-hidden />{t('ask.stop')}</Button>
+          </div>
+        ) : null}
       </div>
       {failed ? (
         <div className="grid gap-3" role="region" aria-label={t('ask.answerFor', { q: ask.variables?.question ?? '' })}>
@@ -133,7 +169,7 @@ function Thread({ id, select, q, setQ, about, dropAbout }: Parameters<typeof Ask
         {fresh && suggested.length ? (
           <div role="group" aria-label={t('ask.suggested')} className="flex flex-wrap justify-center gap-2">
             {suggested.map((text) => (
-              <Button ai key={text} size="sm" className="h-auto min-h-8 whitespace-normal rounded-full py-1 text-left" disabled={!gate.canRun || running} busy={running && ask.variables?.question === text} busyLabel={t('common:busy.asking')} title={gate.reason} onClick={() => { setQ(text); run(text) }}>{text}</Button>
+              <Button ai key={text} size="sm" className="h-auto min-h-8 whitespace-normal rounded-full py-1 text-left" disabled={!gate.canRun || running} busy={running && asked?.question === text} busyLabel={t('common:busy.asking')} title={gate.reason} onClick={() => { setQ(text); run(text) }}>{text}</Button>
             ))}
           </div>
         ) : null}

@@ -169,6 +169,36 @@ describe('assistant: while a question runs, suggestions, history, about (S-AI-5)
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('an answer that comes while another conversation is open moves nobody: it is told, with a way there', async () => {
+    const said = vi.spyOn(toast, 'success')
+    server.use(http.get('*/api/v1/ai/conversations/:id', ({ params }) => HttpResponse.json({ id: params.id, title: 'Other', turns: [result({ id: 'ask-0', conversation_id: String(params.id), question: 'older question', commands: [] })] })),
+      http.get('*/api/v1/ai/conversations', () => HttpResponse.json({ items: [{ id: 'chat-b', title: 'Other talk', questions: 1, updated_at: '2026-11-13T05:00:00.000Z' }] })))
+    const { answer } = held()
+    renderApp('/assistant')
+    await send('what is here')
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Other talk/ }))
+    expect(await screen.findByText('Still answering in another conversation: what is here')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    answer()
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Your question is answered', expect.objectContaining({ description: 'what is here' })))
+    expect(screen.getByRole('region', { name: 'Answer to: older question' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Follow-up question' })).toHaveValue('')
+  })
+
+  it('a question answered while the person was on another page is no draft when they return', async () => {
+    const said = vi.spyOn(toast, 'success')
+    const { answer } = held()
+    renderApp('/assistant')
+    await send('what is here')
+    await userEvent.click(screen.getByRole('link', { name: 'Usage' }))
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull())
+    expect(sessionStorage.getItem('vedette.ask.draft')).toBe('what is here')
+    answer()
+    await waitFor(() => expect(said).toHaveBeenCalled())
+    expect(sessionStorage.getItem('vedette.ask.draft')).toBeNull()
+  })
+
   it('suggestions are worded here, three at most, and one sends the question as shown', async () => {
     const { bodies } = held()
     server.use(http.get('*/api/v1/ai/ask/suggestions', () => HttpResponse.json({ items: [{ key: 'fix_first', device: '' }, { key: 'limit_rdp', device: 'PC <1> & 2' }, { key: 'incidents', device: '' }, { key: 'review_devices', device: '' }] })))
@@ -247,26 +277,45 @@ describe('assistant: what a person may do next (S-AI-5)', () => {
   }
 
   it('a block for a device offers its check once, and says the check runs', async () => {
+    const said = vi.spyOn(toast, 'success')
     server.use(http.post('*/api/v1/scanning/engines/nmap-discovery/run', () => HttpResponse.json({ engine: 'nmap-discovery', id: 'r1', label: 'Check', target_id: 'a-srvad', started_at: '2026-11-13T05:00:00.000Z', progress: null, queued: false }, { status: 202 })))
     const answer = (await answered({ commands: [{ ...command, device: { id: 'a-srvad', name: 'SRV-AD' } }], actions: [srv] }))!
     expect(await within(answer).findByText('Applied it on SRV-AD?')).toBeInTheDocument()
     const buttons = within(answer).getAllByRole('button', { name: 'Check now' })
     expect(buttons).toHaveLength(1)
     await userEvent.click(buttons[0]!)
-    expect(await within(answer).findByText(/The check is running/)).toBeInTheDocument()
-    expect(within(answer).getByRole('link', { name: 'Open the device' })).toHaveAttribute('href', '/devices/a-srvad')
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Scan started'))
     expect(JSON.parse(ran.find((r) => r.url.endsWith('/nmap-discovery/run'))!.body)).toEqual({ targets: ['a-srvad'] })
   })
 
   it("a refused check says the box's reason", async () => {
     server.use(http.post('*/api/v1/scanning/engines/nmap-discovery/run', () => HttpResponse.json({ error: { code: 'excluded', message: 'This device is excluded from scans.' } }, { status: 409 })))
+    const said = vi.spyOn(toast, 'error')
     const answer = (await answered({ actions: [srv] }))!
     await userEvent.click(await within(answer).findByRole('button', { name: 'Check now' }))
-    expect(await within(answer).findByRole('alert')).toHaveTextContent('This device is excluded from scans.')
+    await waitFor(() => expect(said).toHaveBeenCalledWith('This device is excluded from scans.'))
+  })
+
+  it('a device outside the automatic scans asks for consent, and the check goes with it', async () => {
+    server.use(http.post('*/api/v1/scanning/engines/nmap-discovery/run', () => HttpResponse.json({ error: { code: 'needs_consent', message: 'Confirm it.', details: { target: 'a-srvad', reason: 'outside_networks' } } }, { status: 400 })))
+    const answer = (await answered({ actions: [srv] }))!
+    await userEvent.click(await within(answer).findByRole('button', { name: 'Check now' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('an old card changes nothing that was done since: a resolved incident and an added device say so', async () => {
+    server.use(http.get('*/api/v1/notify/incidents/:id', () => HttpResponse.json({ incident: { status: 'resolved' }, previews: [] })), http.get('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ asset: { approved: true }, suspicious: true })))
+    const answer = (await answered({ actions: [action('resolve_incident', 'inc-1', 'Scan', '/incidents/inc-1'), action('approve_device', 'a-new', 'New phone', '/devices/a-new')] }))!
+    await userEvent.click(await within(answer).findByRole('button', { name: 'Resolve' }))
+    expect(await within(answer).findByText('The incident is resolved.')).toBeInTheDocument()
+    await userEvent.click(within(answer).getByRole('button', { name: 'Add device' }))
+    expect(await within(answer).findByText('The device is added.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(ran).toEqual([])
   })
 
   it('an operator gets no check, and can add a device; after it the card has no button', async () => {
-    server.use(http.post('*/api/v1/inventory/devices/:id/approve', () => HttpResponse.json({ ok: true })))
+    server.use(http.post('*/api/v1/inventory/devices/:id/approve', () => HttpResponse.json({ ok: true })), http.get('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ asset: { approved: false }, suspicious: false })))
     const answer = (await answered({ commands: [{ ...command, device: { id: 'a-srvad', name: 'SRV-AD' } }], actions: [action('approve_device', 'a-new', 'New phone', '/devices/a-new')] }, 'operator'))!
     expect(await within(answer).findByRole('link', { name: 'New phone' })).toHaveAttribute('href', '/devices/a-new')
     expect(within(answer).queryByRole('button', { name: 'Check now' })).toBeNull()
@@ -278,7 +327,7 @@ describe('assistant: what a person may do next (S-AI-5)', () => {
   })
 
   it('nothing runs before the press, and resolving an incident asks first, with a note', async () => {
-    server.use(http.patch('*/api/v1/notify/incidents/:id', () => HttpResponse.json({})))
+    server.use(http.patch('*/api/v1/notify/incidents/:id', () => HttpResponse.json({})), http.get('*/api/v1/notify/incidents/:id', () => HttpResponse.json({ incident: { status: 'new' }, previews: [] })))
     const answer = (await answered({ actions: [action('resolve_incident', 'inc-1', 'Scan from a guest device', '/incidents/inc-1')] }))!
     const open = await within(answer).findByRole('button', { name: 'Resolve' })
     expect(ran).toEqual([])

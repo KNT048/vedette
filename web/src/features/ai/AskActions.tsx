@@ -1,17 +1,19 @@
 import { lazy, Suspense, useId, useState } from 'react'
 import { Link } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
+import { api } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { useFinding } from '@/features/findings/api'
 import { deviceName, hasIp, isOpen } from '@/features/findings/basis'
 import { useDeviceAction } from '@/features/inventory/api'
 import { useSetStatus } from '@/features/notify/api'
-import { useRunDiscovery, useScanning } from '@/features/scanning/api'
-import { boxLevel } from '@/features/scanning/canScan'
-import { ScopeButton } from '@/features/scanning/Fixes'
+import type { IncidentDetail } from '@/features/notify/types'
+import type { DeviceDetail } from '@/features/inventory/types'
+import { ScanNowButton } from '@/features/scanning/ScanNow'
 import { ActionError } from './parts'
 import type { AskAction } from './types'
 
@@ -21,35 +23,26 @@ const HandleDialog = lazy(() => import('@/features/findings/HandleDialog').then(
 /** A box path only: the link of a card never leaves the box. */
 const local = (href: string) => (/^\/(?!\/)/.test(href) ? href : '/')
 
-/**
- * "Check now" for one device, for an administrator only (POST /scanning/engines/nmap-discovery/run). A box that cannot scan says
- * why with the fix instead of the button; any other refusal is the box's own sentence.
- */
-function CheckNow({ id, href, onDone }: { id: string; href: string; onDone?: () => void }) {
-  const { t } = useTranslation(['ai', 'scanning'])
-  const scanning = useScanning()
-  const run = useRunDiscovery()
-  const box = boxLevel(scanning.data)
-  if (run.isSuccess) return <p role="status" className="text-meta text-ok">{t('act.checking')} <Link to={local(href)} className="link">{t('act.openDevice')}</Link></p>
-  if (box === 'scope') return <div className="flex flex-wrap items-center gap-2 text-meta text-warn">{t('scanning:addScan.noCommitment')} <ScopeButton /></div>
-  if (box === 'discovery_off') return <p className="text-meta text-warn">{t('scanning:addScan.discoveryOff')} <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="link">{t('scanning:scanNow.turnOnDiscovery')}</Link></p>
-  return (
-    <div className="grid justify-items-start gap-2">
-      <Button size="sm" busy={run.isPending} busyLabel={t('common:busy.starting')} onClick={() => run.mutate({ targets: [id] }, { onSuccess: onDone })}>{t('act.check_device.button')}</Button>
-      <ActionError error={run.error} />
-    </div>
-  )
+/** "Check now" for one device: the device page's own button, so a device that needs consent, a queued run and a box that cannot scan are said the same way. */
+const CheckNow = ({ id }: { id: string }) => {
+  const { t } = useTranslation('ai')
+  return <ScanNowButton targets={[id]} label={t('act.check_device.button')} variant="secondary" size="sm" />
+}
+
+/** Reads what a card is about on the press, never from the cache: an answer can be days old, and pressing must not undo what someone did since. */
+function useFresh<T>(path: string) {
+  return useMutation({ mutationFn: () => api.get<T>(path) })
 }
 
 /** Under a command block for one device: after the person ran it, have the box look again. Nothing for a person who cannot. */
 export function AskApplied({ device }: { device: { id: string; name: string } }) {
-  const { t } = useTranslation(['ai', 'scanning'])
+  const { t } = useTranslation('ai')
   const admin = useCan('admin')
   if (!admin) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">
       <span>{t('act.applied', { device: device.name, interpolation: { escapeValue: false } })}</span>
-      <CheckNow id={device.id} href={`/devices/${encodeURIComponent(device.id)}`} />
+      <CheckNow id={device.id} />
     </div>
   )
 }
@@ -57,11 +50,12 @@ export function AskApplied({ device }: { device: { id: string; name: string } })
 function Approve({ action }: { action: AskAction }) {
   const { t } = useTranslation('ai')
   const { approve } = useDeviceAction(action.id)
-  if (approve.isSuccess) return <p role="status" className="text-meta text-ok">{t('act.approve_device.done')}</p>
+  const now = useFresh<DeviceDetail>(`/inventory/devices/${encodeURIComponent(action.id)}`)
+  if (approve.isSuccess || now.data?.asset.approved) return <p role="status" className="text-meta text-ok">{t('act.approve_device.done')}</p>
   return (
     <div className="grid justify-items-start gap-2">
-      <Button size="sm" busy={approve.isPending} busyLabel={t('common:busy.adding')} onClick={() => approve.mutate()}>{t('act.approve_device.button')}</Button>
-      <ActionError error={approve.error} />
+      <Button size="sm" busy={now.isPending || approve.isPending} busyLabel={t('common:busy.adding')} onClick={() => now.mutate(undefined, { onSuccess: (d) => { if (!d.asset.approved) approve.mutate() } })}>{t('act.approve_device.button')}</Button>
+      <ActionError error={now.error ?? approve.error} />
     </div>
   )
 }
@@ -93,11 +87,13 @@ function Resolve({ action }: { action: AskAction }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const set = useSetStatus()
+  const now = useFresh<IncidentDetail>(`/notify/incidents/${encodeURIComponent(action.id)}`)
   const noteId = useId()
-  if (set.isSuccess) return <p role="status" className="text-meta text-ok">{t('act.resolve_incident.done')}</p>
+  if (set.isSuccess || now.data?.incident.status === 'resolved') return <p role="status" className="text-meta text-ok">{t('act.resolve_incident.done')}</p>
   return (
     <>
-      <Button size="sm" className="justify-self-start" onClick={() => { set.reset(); setOpen(true) }}>{t('act.resolve_incident.button')}</Button>
+      <Button size="sm" className="justify-self-start" busy={now.isPending} busyLabel={t('common:busy.working')} onClick={() => now.mutate(undefined, { onSuccess: (i) => { if (i.incident.status !== 'resolved') { set.reset(); setOpen(true) } } })}>{t('act.resolve_incident.button')}</Button>
+      <ActionError error={now.error} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={t('act.resolve_incident.title')} description={action.name}>
           <Field label={t('act.resolve_incident.note')} htmlFor={noteId}><Textarea id={noteId} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
@@ -122,7 +118,7 @@ export function AskActions({ actions }: { actions: AskAction[] }) {
       {actions.map((a) => (
         <section key={`${a.kind}:${a.id}`} aria-label={`${t(`act.${a.kind}.what`)} ${a.name}`} className="grid gap-2 rounded-lg border border-rule bg-surface px-3 py-2.5 [overflow-wrap:anywhere]">
           <p className="text-sm text-ink">{t(`act.${a.kind}.what`)} <Link to={local(a.href)} className="link font-medium">{a.name}</Link></p>
-          {a.kind === 'check_device' ? (admin ? <CheckNow id={a.id} href={a.href} /> : null)
+          {a.kind === 'check_device' ? (admin ? <CheckNow id={a.id} /> : null)
             : !operator ? null
               : a.kind === 'approve_device' ? <Approve action={a} />
                 : a.kind === 'handle_finding' ? <Handle action={a} />

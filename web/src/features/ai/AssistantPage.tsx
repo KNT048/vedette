@@ -4,13 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { History, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useUsage } from './api'
+import { ASK_DRAFT as DRAFT, useUsage } from './api'
 import { AskChat, type About } from './AskChat'
 import { AskHistory } from './AskHistory'
 import { useAiGate } from './parts'
 import { AiBudgetPrompt } from './Budget'
-
-const DRAFT = 'vedette.ask.draft'
 
 /** `?about=device:<id>` (or finding, incident): what the person was looking at when they chose to ask. */
 function parseAbout(v: string | null): About | null {

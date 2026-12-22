@@ -34,7 +34,7 @@ type packWorld struct {
 	srv      *httptest.Server
 	items    []string // NVD's records
 	fixed    string   // what NVD's API answers as the fixed version ("1.2" in the copy)
-	days     []string // the days the CVE Program's archive is published for
+	days     []string // the releases of the CVE Program that hold its archive
 	records  int      // records in the archive
 	kev      int      // entries of CISA's list
 	busy     int      // requests answered 503 first
@@ -46,7 +46,7 @@ type packWorld struct {
 
 func newPackWorld(t *testing.T) *packWorld {
 	t.Helper()
-	w := &packWorld{t: t, now: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC), fixed: "1.2", days: []string{"2026-12-21", "2026-12-20"}, records: 40, kev: 3, hosts: map[string]bool{}}
+	w := &packWorld{t: t, now: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC), fixed: "1.2", days: []string{"cve_2026-12-21_2300Z", "cve_2026-12-21_0000Z", "cve_2026-12-20_2300Z"}, records: 40, kev: 3, hosts: map[string]bool{}}
 	for i := range 40 {
 		pub := w.now.AddDate(0, 0, -30)
 		if i%2 == 1 {
@@ -116,7 +116,7 @@ func (w *packWorld) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_, _ = fmt.Fprintf(rw, `{"totalResults":%d,"vulnerabilities":[%s]}`, len(out), strings.Join(out, ","))
-	case slices.ContainsFunc(w.days, func(d string) bool { return strings.HasSuffix(p, "/"+d+"_all_CVEs_at_midnight.zip.zip") }):
+	case slices.ContainsFunc(w.days, func(d string) bool { return strings.HasSuffix(p, "/"+d+"/"+d[4:14]+"_all_CVEs_at_midnight.zip.zip") }):
 		var inner, outer bytes.Buffer
 		zi := zip.NewWriter(&inner)
 		for i := range w.records {
@@ -187,7 +187,11 @@ func TestPackBuild(t *testing.T) {
 	if waited < 30*time.Second+20*6*time.Second {
 		t.Errorf("waited %s in all", waited)
 	}
-	if w.metaRead != 4 { // the release changed under the first download: both files were fetched again
+	w.days = append(w.days, "cve_2026-12-22_0000Z") // the day's own midnight, from the first release of the day
+	if m, _, _, err := w.build(); err != nil || !m.RecordsAsOf.Equal(w.now.Truncate(24*time.Hour)) {
+		t.Errorf("the newest archive was not taken: %s, %v", m.RecordsAsOf, err)
+	}
+	if w.metaRead != 6 { // the release changed under the first download: both files were fetched again (the second build read it twice)
 		t.Errorf("the meta file was read %d times", w.metaRead)
 	}
 }
@@ -200,7 +204,7 @@ func TestPackBuild_Refuses(t *testing.T) {
 	}{
 		"NVD says otherwise":          {func(w *packWorld) { w.fixed = "9.9" }, "differs from NVD"},
 		"CISA's list is short":        {func(w *packWorld) { w.kev = 1 }, "CISA's list"},
-		"no archive of the last days": {func(w *packWorld) { w.days = []string{"2026-12-15"} }, "no archive"},
+		"no archive of the last days": {func(w *packWorld) { w.days = []string{"cve_2026-12-15_2300Z"} }, "no archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

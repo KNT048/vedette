@@ -216,19 +216,20 @@ func (b *packBuilder) archive(ctx context.Context, path string, now time.Time) (
 	day := now.Truncate(24 * time.Hour)
 	for back := range packArchiveDays + 1 {
 		midnight := day.AddDate(0, 0, -back)
-		_, _, u, err := feeds.PackAddresses(midnight)
+		_, _, addresses, err := feeds.PackAddresses(midnight)
 		if err != nil {
 			return time.Time{}, err
 		}
-		err = b.save(ctx, u, path, packMaxZip)
-		var se *statusError
-		if errors.As(err, &se) && se.code == http.StatusNotFound {
-			continue
+		for _, u := range addresses {
+			err := b.save(ctx, u, path, packMaxZip)
+			if err == nil {
+				return midnight, nil
+			}
+			var se *statusError
+			if !errors.As(err, &se) || se.code != http.StatusNotFound {
+				return time.Time{}, fmt.Errorf("the CVE Program's archive: %w", err)
+			}
 		}
-		if err != nil {
-			return time.Time{}, fmt.Errorf("the CVE Program's archive: %w", err)
-		}
-		return midnight, nil
 	}
 	return time.Time{}, fmt.Errorf("the CVE Program published no archive of the last %d days", packArchiveDays)
 }

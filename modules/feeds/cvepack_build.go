@@ -134,13 +134,15 @@ func BuildPack(ctx context.Context, src PackSources, dir, version, tag string, n
 }
 
 // PackAddresses are where a pack's sources are published, as a box reads them: NVD's copy, its meta file, and the CVE Program's archive
-// of the whole list as of day's midnight (UTC). PackRedirectHost is the one other host GitHub serves release files from.
-func PackAddresses(day time.Time) (nvdXZ, nvdMeta, recordsZip string, err error) {
+// of the whole list as of day's midnight (UTC), which every hourly release of that day carries: the first (published about 00:40 that
+// day), then the last, the one a box reads.
+func PackAddresses(day time.Time) (nvdXZ, nvdMeta string, recordsZip []string, err error) {
 	src, err := recordSourceOf(recordsRepo)
 	if err != nil {
-		return "", "", "", err
+		return "", "", nil, err
 	}
-	return mirrorBaseURL + mirrorXZ, mirrorBaseURL + mirrorMetaFor, src.archiveURL(day, true), nil
+	last := src.archiveURL(day, true)
+	return mirrorBaseURL + mirrorXZ, mirrorBaseURL + mirrorMetaFor, []string{strings.Replace(last, "_2300Z/", "_0000Z/", 1), last}, nil
 }
 
 // PackRedirectHost is the host a release file of PackAddresses may be redirected to.
@@ -155,7 +157,8 @@ type NVDCopyCheck struct {
 
 // CheckNVDCopy applies to NVD's copy the checks a box applies before it trusts it (nvd_mirror.go): checksum, count, the rules of its
 // two times, and random older records asked of NVD's own API. A box takes the records of CISA's list from NVD's API and never from the
-// copy; a pack takes them from the copy, so here every one of them is compared with the API too. ask fetches one address of NVD's API,
+// copy; a pack takes them from the copy, so here every one of them is compared with the API too, and none may differ (none of 1,861 did
+// on 2026-12-22). ask fetches one address of NVD's API,
 // within its rate limit.
 func CheckNVDCopy(ctx context.Context, src PackSources, now time.Time, ask func(ctx context.Context, url string) ([]byte, error)) (NVDCopyCheck, error) {
 	var out NVDCopyCheck
@@ -317,7 +320,7 @@ func CheckNVDCopy(ctx context.Context, src PackSources, now time.Time, ask func(
 	switch {
 	case out.Sampled < mirrorNeed || out.Exploited*2 < len(src.KEV):
 		return out, packBad("too few records of NVD's copy could be compared with NVD's API (%d older ones, %d of the %d on CISA's list)", out.Sampled, out.Exploited, len(src.KEV))
-	case out.SampledDiff*100 > out.Sampled*mirrorMismatchPercent || out.ExploitedDiff*100 > out.Exploited*mirrorMismatchPercent:
+	case out.SampledDiff*100 > out.Sampled*mirrorMismatchPercent || out.ExploitedDiff > 0:
 		return out, packBad("NVD's copy differs from NVD's API (%d of %d older records, %d of %d on CISA's list)", out.SampledDiff, out.Sampled, out.ExploitedDiff, out.Exploited)
 	}
 	return out, nil

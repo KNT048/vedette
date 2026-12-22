@@ -94,7 +94,7 @@ func (d *fakeData) setAssets(a ...ai.AssetRow) {
 	d.assets = a
 }
 
-// summaryRead is the one read of the devices every question makes for the counts it carries (boxSummary), before any tool runs.
+// summaryRead is the one read of the devices a question makes: for the counts it carries, and kept for its tools (askSnapshot).
 const summaryRead = 1
 
 func (d *fakeData) readCount() int {
@@ -633,8 +633,16 @@ func TestAskLoopIsBounded(t *testing.T) {
 	if len(reqs) != 7 { // 5 turns in which tools run, 2 that only take an answer
 		t.Fatalf("provider turns = %d", len(reqs))
 	}
-	if n := a.data.readCount(); n != 12+summaryRead { // at most 12 calls in all
-		t.Fatalf("tools ran %d times", n)
+	ran := 0
+	for _, r := range reqs {
+		for _, x := range toolResults(r) {
+			if !x.IsError {
+				ran++
+			}
+		}
+	}
+	if ran != 12 || a.data.readCount() != summaryRead { // at most 12 calls in all, over one read of the devices
+		t.Fatalf("tools ran %d times, the devices were read %d times", ran, a.data.readCount())
 	}
 	for i, r := range toolResults(reqs[6]) { // the turns after the fifth are refused with a note
 		if !r.IsError || !strings.Contains(r.Content, "tool limit") {
@@ -1136,7 +1144,7 @@ func TestAskFourCallsPerTurn(t *testing.T) {
 	a.fake.play(turn{calls: []provider.ToolCall{c, c, c, c, c}}, turn{text: "Done."})
 	a.ask("Count the devices please", 200, "")
 	res := toolResults(a.fake.askRequests()[1])
-	if len(res) != 5 || res[3].IsError || !res[4].IsError || !strings.Contains(res[4].Content, "tool limit") || a.data.readCount() != 4+summaryRead {
+	if len(res) != 5 || res[3].IsError || !res[4].IsError || !strings.Contains(res[4].Content, "tool limit") || a.data.readCount() != summaryRead {
 		t.Fatalf("results = %+v, reads = %d", res, a.data.readCount())
 	}
 }

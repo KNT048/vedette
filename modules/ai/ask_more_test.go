@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -131,6 +132,10 @@ func TestAskSuggestionsFollowTheBox(t *testing.T) {
 	a.data.mu.Lock()
 	a.data.findings = nil
 	a.data.mu.Unlock()
+	if got := keys(); got == "" { // kept a minute
+		t.Error("the suggestions were read again at once")
+	}
+	a.clock.Add(time.Minute)
 	if got := keys(); got != "" {
 		t.Errorf("an empty box suggests %q", got)
 	}

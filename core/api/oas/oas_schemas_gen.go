@@ -1995,7 +1995,8 @@ type AiGetAiConversationsIDOKTurnsItemCommandsItem struct {
 	// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
 	// knowledge of the AI, to check against the vendor's documentation.
 	Basis AiGetAiConversationsIDOKTurnsItemCommandsItemBasis `json:"basis"`
-	// IP addresses in the code that no tool result of this question named: the person checks them first.
+	// IP addresses in the code or the undo that neither the person nor the inventory named, and the hosts
+	// of its web addresses: the person checks them first.
 	Check []string `json:"check"`
 	// The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>.
 	Code string `json:"code"`
@@ -2011,6 +2012,8 @@ type AiGetAiConversationsIDOKTurnsItemCommandsItem struct {
 	Title string `json:"title"`
 	// The lines that put it back.
 	Undo string `json:"undo"`
+	// Lines of undo that fetch and run a program or destroy data.
+	UndoWarnings []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem `json:"undo_warnings"`
 	// How to check that it works, in a sentence or two.
 	Verify string `json:"verify"`
 	// Risky lines as the box read them, marked on their line.
@@ -2062,6 +2065,11 @@ func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetTitle() string {
 // GetUndo returns the value of Undo.
 func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetUndo() string {
 	return s.Undo
+}
+
+// GetUndoWarnings returns the value of UndoWarnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetUndoWarnings() []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem {
+	return s.UndoWarnings
 }
 
 // GetVerify returns the value of Verify.
@@ -2122,6 +2130,11 @@ func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetTitle(val string) {
 // SetUndo sets the value of Undo.
 func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetUndo(val string) {
 	s.Undo = val
+}
+
+// SetUndoWarnings sets the value of UndoWarnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetUndoWarnings(val []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) {
+	s.UndoWarnings = val
 }
 
 // SetVerify sets the value of Verify.
@@ -2242,6 +2255,42 @@ func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) SetLabel
 // SetName sets the value of Name.
 func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) SetName(val string) {
 	s.Name = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetText(val string) {
+	s.Text = val
 }
 
 type AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem struct {
@@ -6267,7 +6316,8 @@ type AiPostAiAskOKCommandsItem struct {
 	// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
 	// knowledge of the AI, to check against the vendor's documentation.
 	Basis AiPostAiAskOKCommandsItemBasis `json:"basis"`
-	// IP addresses in the code that no tool result of this question named: the person checks them first.
+	// IP addresses in the code or the undo that neither the person nor the inventory named, and the hosts
+	// of its web addresses: the person checks them first.
 	Check []string `json:"check"`
 	// The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>.
 	Code string `json:"code"`
@@ -6283,6 +6333,8 @@ type AiPostAiAskOKCommandsItem struct {
 	Title string `json:"title"`
 	// The lines that put it back.
 	Undo string `json:"undo"`
+	// Lines of undo that fetch and run a program or destroy data.
+	UndoWarnings []AiPostAiAskOKCommandsItemUndoWarningsItem `json:"undo_warnings"`
 	// How to check that it works, in a sentence or two.
 	Verify string `json:"verify"`
 	// Risky lines as the box read them, marked on their line.
@@ -6334,6 +6386,11 @@ func (s *AiPostAiAskOKCommandsItem) GetTitle() string {
 // GetUndo returns the value of Undo.
 func (s *AiPostAiAskOKCommandsItem) GetUndo() string {
 	return s.Undo
+}
+
+// GetUndoWarnings returns the value of UndoWarnings.
+func (s *AiPostAiAskOKCommandsItem) GetUndoWarnings() []AiPostAiAskOKCommandsItemUndoWarningsItem {
+	return s.UndoWarnings
 }
 
 // GetVerify returns the value of Verify.
@@ -6394,6 +6451,11 @@ func (s *AiPostAiAskOKCommandsItem) SetTitle(val string) {
 // SetUndo sets the value of Undo.
 func (s *AiPostAiAskOKCommandsItem) SetUndo(val string) {
 	s.Undo = val
+}
+
+// SetUndoWarnings sets the value of UndoWarnings.
+func (s *AiPostAiAskOKCommandsItem) SetUndoWarnings(val []AiPostAiAskOKCommandsItemUndoWarningsItem) {
+	s.UndoWarnings = val
 }
 
 // SetVerify sets the value of Verify.
@@ -6514,6 +6576,42 @@ func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) SetLabel(val string) {
 // SetName sets the value of Name.
 func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) SetName(val string) {
 	s.Name = val
+}
+
+type AiPostAiAskOKCommandsItemUndoWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetText(val string) {
+	s.Text = val
 }
 
 type AiPostAiAskOKCommandsItemWarningsItem struct {

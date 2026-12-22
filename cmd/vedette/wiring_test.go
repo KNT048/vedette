@@ -151,6 +151,9 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if d.Findings != nil {
+		d.Findings.SetMatchWait(time.Minute) // a person's write answers the result however slow the machine is
+	}
 	d.Bus.Start() // as main: the readers run once the services are built
 	api, err := server.New(server.Config{API: newHandler(t.Context(), *d), Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: reg, Log: log})
 	if err != nil {

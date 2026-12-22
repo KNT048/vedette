@@ -26,9 +26,16 @@ import (
 // run side by side on one device, and the one that comes second skips its match when the first already read past its change: the
 // reader skips a device a person's match read after its events (MatchForEvents), a person's match one the reader read after the write.
 
-// MatchWait is how long a person's write waits in the request for the matches of its devices (Settle). A small device matches in about
-// a second; a device of a thousand findings takes 10 to 30 s on a small box, and is answered pending.
-const MatchWait = 10 * time.Second
+// MatchWait is how long a person's write waits in the request for the matches of its devices (Settle). A small device matches in well
+// under a second, so its result is in the answer; a device of a thousand findings takes seconds on a small box: it is answered pending,
+// and the page reads the result later, so nobody waits in front of a form.
+const MatchWait = 1500 * time.Millisecond
+
+// SetMatchWait replaces MatchWait for this service: a test that reads a settled answer must not depend on how fast its machine is.
+func (s *Service) SetMatchWait(d time.Duration) { s.matchWait = d }
+
+// matchTries is how many times a device that changes while it is matched is matched before the last try matches it inside the write.
+const matchTries = 3
 
 // Why a device was matched (the cause of the log line of each match).
 const (
@@ -232,23 +239,48 @@ func (s *Service) matchLogged(ctx context.Context, assetID string, c matchCause)
 	_, last, known := s.matches.state(assetID)
 	skip := known && last.err == nil && (c.name == causeReader && c.last > 0 && last.head >= c.last ||
 		c.name == causePerson && (last.started.After(c.after) || c.afterSeq > 0 && last.head >= c.afterSeq))
-	start, startedAt := time.Now(), s.now()
+	if !skip && c.name == causePerson { // the device's lock first, then a slot: a second save of one device waits without taking a slot from another device's
+		slots := s.matches.slot()
+		select {
+		case slots <- struct{}{}:
+		case <-s.life().Done():
+			return res, fmt.Errorf("findings: the service stopped before the device's match: %w", s.life().Err())
+		}
+		defer func() { <-slots }()
+		var done context.CancelFunc
+		ctx, done = eventContext(ctx) // the wait for a slot takes nothing from the match's own time
+		defer done()
+		defer context.AfterFunc(s.life(), done)() //nolint:contextcheck // as above
+	}
+	start := time.Now()
 	if !skip {
-		head := s.eventHead(ctx)
 		// marked in a defer: a match that panics reads back as failed (the panic goes on to its caller's recover)
-		func() {
+		try := func(read rereadMode) (moved bool) {
+			head, start, startedAt := s.eventHead(ctx), time.Now(), s.now() // of this try: it reads the device again, so every change before it
 			defer func() {
 				r := recover()
 				if r != nil {
 					err = fmt.Errorf("findings: matching device %q panicked: %v", assetID, r)
 				}
-				s.matches.mark(assetID, matchMark{head: head, started: start, startedAt: startedAt, at: s.now(), err: err})
+				if moved = errors.Is(err, errDeviceMoved); !moved {
+					s.matches.mark(assetID, matchMark{head: head, started: start, startedAt: startedAt, at: s.now(), err: err})
+				}
 				if r != nil {
 					panic(r)
 				}
 			}()
-			res, err = s.matchDevice(ctx, assetID)
-		}()
+			res, err = s.matchDevice(ctx, assetID, read)
+			return false // moved is set by the defer
+		}
+		for n := 1; ; n++ {
+			read := rereadRetry
+			if n == matchTries {
+				read = rereadInWrite
+			}
+			if !try(read) {
+				break
+			}
+		}
 	}
 	end := time.Now()
 	lag := s.now().Sub(c.queued)
@@ -453,16 +485,9 @@ wait:
 	return got < len(devices), failed
 }
 
-// personMatch is one device's match for a person's write, in its own goroutine: it waits for one of the PersonMatchSlots (or the
-// service's end), and a panic of the match is its error, logged, never the end of the process.
+// personMatch is one device's match for a person's write, in its own goroutine: it waits for the device's lock and then for one of the
+// PersonMatchSlots (or the service's end), and a panic of the match is its error, logged, never the end of the process.
 func (s *Service) personMatch(ctx context.Context, id string, c matchCause) (err error) {
-	slots := s.matches.slot()
-	select {
-	case slots <- struct{}{}:
-	case <-s.life().Done():
-		return fmt.Errorf("findings: the service stopped before the device's match: %w", s.life().Err())
-	}
-	defer func() { <-slots }()
 	defer func() {
 		if r := recover(); r != nil {
 			s.cfg.Log.ErrorContext(ctx, "findings: a device's match panicked", "device", id, "panic", fmt.Sprint(r), "stack", string(debug.Stack()))

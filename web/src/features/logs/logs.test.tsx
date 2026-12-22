@@ -795,4 +795,20 @@ describe('logs: the AI digest is a view of its own', () => {
     expect(await screen.findByRole('radio', { name: 'Bad destinations' }, { timeout: 5000 })).toBeChecked()
     await waitFor(() => expect(screen.queryByRole('radio', { name: 'AI digest' })).toBeNull())
   })
+
+  it('a digest being made is still running when the person comes back from another view, so it is not asked for twice', async () => {
+    let asked = 0
+    server.use(http.post('*/api/v1/ai/logs/digest', async () => { asked++; await new Promise<void>(() => {}) }))
+    renderApp('/logs?view=ai')
+    const button = await screen.findByRole('button', { name: 'Regenerate now' }, { timeout: 5000 })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    await waitFor(() => expect(asked).toBe(1))
+    await userEvent.click(screen.getByRole('radio', { name: 'All lines' }))
+    expect(screen.queryByText(/Reading the logs and asking your AI/)).not.toBeVisible()
+    await userEvent.click(screen.getByRole('radio', { name: 'AI digest' }))
+    expect(screen.getByText(/Reading the logs and asking your AI/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Regenerate now' })).toBeNull()
+    expect(asked).toBe(1)
+  })
 })

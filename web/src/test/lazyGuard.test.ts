@@ -13,9 +13,6 @@ const SRC = resolve(process.cwd(), 'src') // vitest runs from web/
 
 const ALLOWED: Record<string, string> = {
   'app/router.tsx': 'the component gallery, in development builds only',
-  'features/ai/index.tsx': 'the AI settings and panels: to move to load and loadedPart',
-  'features/ai/AiSettings.tsx': 'the advanced tab: to move to loadedPart',
-  'features/ai/parts.tsx': 'the connection dialog: to move to loadedPart',
 }
 
 /** Whether a source takes `lazy` from React, by name or through the namespace (a route's own `lazy:` property is another thing). */
@@ -40,8 +37,8 @@ describe('lazy guard', () => {
 
   it('every Settings section names its file, unless it opens a page elsewhere or is drawn from code already here', () => {
     const own = settingsSections.filter((s) => !s.load && !s.to).map((s) => s.id).sort()
-    // ai: see ALLOWED; channels, siem: in the first bundle, so there is nothing to wait for
-    expect(own).toEqual(['ai', 'channels', 'siem'])
+    // channels, siem: in the first bundle, so there is nothing to wait for
+    expect(own).toEqual(['channels', 'siem'])
     expect(features.length).toBeGreaterThan(5)
   })
 })

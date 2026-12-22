@@ -363,9 +363,9 @@ func (s *Service) buildNVD(ctx context.Context, src sourceRow, p pullPlan) (pull
 			return p, err
 		}
 		var from, to time.Time
-		if have > 0 && src.Status == "ok" && src.LastSuccess != nil && now.Sub(*src.LastSuccess) < nvdIncrementalDays*24*time.Hour {
+		if have > 0 && !s.packReloads(ctx, src) && src.Status == "ok" && src.LastSuccess != nil && now.Sub(*src.LastSuccess) < nvdIncrementalDays*24*time.Hour {
 			from, to = src.LastSuccess.Add(-24*time.Hour), now
-		} else if pack, ok := s.st.packImported(ctx); ok && src.LastSuccess == nil && now.Sub(pack.Until) < nvdIncrementalDays*24*time.Hour {
+		} else if pack, ok := s.st.packImported(ctx); ok && !s.packReloads(ctx, src) && src.LastSuccess == nil && now.Sub(pack.Until) < nvdIncrementalDays*24*time.Hour {
 			from, to = pack.Until.Add(-24*time.Hour), now // the pack brought these records: only what NVD changed since
 		}
 		run = &nvdRun{url: src.URL, full: from.IsZero(), from: from, to: to, records: map[string]NVDRecord{}, updated: now}

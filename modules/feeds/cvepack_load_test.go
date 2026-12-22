@@ -48,14 +48,17 @@ func packVerify(msg, sig []byte) error {
 // packBox is a new box, the pack's server, and fakes of the CISA list, NVD's API and the CVE Program's files.
 type packBox struct {
 	*env
-	o     *origin
-	srv   *packServer
-	wakes *wakes
-	mu    sync.Mutex
-	nvd   map[string]string // the CVEs NVD's API holds, as its cve objects; those changed inside a window asked for are its answer
-	down  bool              // NVD does not answer
-	asked []string          // NVD's requests
-	told  int               // OlderLoaded
+	o          *origin
+	srv        *packServer
+	wakes      *wakes
+	mu         sync.Mutex
+	held       map[string]string        // the records of the packs, as NVD answers for their ID
+	nvd        map[string]string        // the CVEs NVD's API holds, as its cve objects; those changed inside a window asked for are its answer
+	forge      func(item string) string // changes the records a published pack holds
+	everything bool                     // the fills and walks are answered from held too
+	down       bool                     // NVD does not answer
+	asked      []string                 // NVD's requests
+	told       int                      // OlderLoaded
 }
 
 func packRecordOf(cve, day, product string) []byte {
@@ -77,6 +80,20 @@ func (b *packBox) publish(now time.Time, change func(m *PackManifest)) PackManif
 	fix.items = append(fix.items, packOld("CVE-2022-5001", "box", "1.4", packLongAgo), packOld("CVE-2022-5002", "gadget", "1.4", packLongAgo),
 		packOld("CVE-2022-5003", "thirdname", "1.4", packLongAgo), packOld("CVE-2021-7000", "listed", "1.4", packLongAgo),
 		strings.Replace(packOld("CVE-2015-0001", "listed", "1.4", packLongAgo), "2022-03-01", "2015-03-01", 1))
+	for i := range 40 { // the rest of what the older part holds
+		fix.items = append(fix.items, packOld(fmt.Sprintf("CVE-2022-60%02d", i), "filler", "1.4", packLongAgo))
+	}
+	fix.items[0] = mirrorModRE.ReplaceAllString(fix.items[0], `"lastModified":"`+fix.modified.Format("2006-01-02T15:04:05.000")+`"`)
+	b.mu.Lock()
+	for _, it := range fix.items {
+		b.held[it[7:7+strings.Index(it[7:], `"`)]] = it
+	}
+	b.mu.Unlock()
+	if b.forge != nil {
+		for i := range fix.items {
+			fix.items[i] = b.forge(fix.items[i])
+		}
+	}
 	fix.build()
 	zip := dailyArchive(b.t, map[string][]byte{
 		"cves/2026/1xxx/CVE-2026-1003.json": packRecordOf("CVE-2026-1003", now.AddDate(0, 0, -30).Format(time.DateOnly), "box"),
@@ -118,7 +135,7 @@ func (b *packBox) publish(now time.Time, change func(m *PackManifest)) PackManif
 func newPackBox(t *testing.T) *packBox {
 	t.Helper()
 	e, o := pullEnv(t)
-	b := &packBox{env: e, o: o, srv: &packServer{files: map[string][]byte{}}, wakes: &wakes{}, nvd: map[string]string{}}
+	b := &packBox{env: e, o: o, srv: &packServer{files: map[string][]byte{}}, wakes: &wakes{}, nvd: map[string]string{}, held: map[string]string{}}
 	e.setNow(packNow)
 	e.only(kevFeedID, nvdFeedID, recentFeedID, cveOrgFeedID)
 	e.mirror(kevFeedID, o.url("/kev"))
@@ -208,6 +225,26 @@ func (b *packBox) serveNVD(w http.ResponseWriter, r *http.Request) {
 			if mod, ok := nvdTime(at[:strings.Index(at, `"`)]); ok && !mod.Before(from) && !mod.After(to) {
 				out = append(out, `{"cve":`+rec+`}`)
 			}
+		}
+	}
+	if b.everything && (kind == "pub" || kind == "kev" || kind == "all") {
+		from, _ := time.Parse("2006-01-02T15:04:05.000Z", q.Get("pubStartDate"))
+		to, _ := time.Parse("2006-01-02T15:04:05.000Z", q.Get("pubEndDate"))
+		for id, rec := range b.held {
+			at := rec[strings.Index(rec, `"published":"`)+13:]
+			pub, _ := nvdTime(at[:strings.Index(at, `"`)])
+			if kind == "all" || kind == "pub" && !pub.Before(from) && pub.Before(to) || kind == "kev" && (id == "CVE-2021-7000" || id == "CVE-2015-0001") {
+				out = append(out, `{"cve":`+rec+`}`)
+			}
+		}
+	}
+	if kind == "id" {
+		rec, ok := b.nvd[q.Get("cveId")]
+		if !ok {
+			rec, ok = b.held[q.Get("cveId")]
+		}
+		if ok {
+			out = append(out, `{"cve":`+rec+`}`)
 		}
 	}
 	_, _ = fmt.Fprintf(w, `{"totalResults":%d,"vulnerabilities":[%s]}`, len(out), strings.Join(out, ","))

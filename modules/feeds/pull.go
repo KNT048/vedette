@@ -651,6 +651,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if err != nil {
 					return err
 				}
+				if afterPack { // the pack's records of the same CVEs, before these replace them
+					if err := packCompareKEV(ctx, tx, p.nvd, p.out.Finished); err != nil {
+						return err
+					}
+				}
 				w, err := writeNVDRecords(ctx, tx, p.nvd, ret, p.out.Finished)
 				if err != nil {
 					return err

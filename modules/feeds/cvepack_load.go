@@ -269,6 +269,12 @@ func (s *Service) packSay(text string) {
 // withPackNote is r with what the CVE pack says of a feed that has not ended a pull of its own yet: that the pack is loading (nothing
 // else runs for the feed then), or up to when the data it brought goes.
 func (s *Service) withPackNote(ctx context.Context, r sourceRow) sourceRow {
+	if r.Enabled && (r.ID == recentFeedID || r.ID == cveOrgFeedID) {
+		if note := s.packCheckNote(ctx, r.ID); note != "" {
+			text := strings.TrimSpace(orEmpty(r.Error) + " " + note)
+			r.Error = &text
+		}
+	}
 	if r.LastSuccess != nil || !r.Enabled || r.ID != recentFeedID && r.ID != cveOrgFeedID && r.ID != nvdFeedID {
 		return r
 	}
@@ -379,6 +385,11 @@ func (s *Service) packFetch(ctx context.Context, now time.Time) (PackManifest, e
 	if err != nil {
 		return PackManifest{}, err
 	}
+	if bad, err := s.st.packBad(ctx, m.Version); err != nil {
+		return PackManifest{}, err
+	} else if bad {
+		return PackManifest{}, packBad("it did not agree with NVD before")
+	}
 	for _, sel := range []string{selectorPack, selectorPackOlder} {
 		used, err := s.st.nvdCursor(ctx, sel)
 		if err != nil {
@@ -441,7 +452,7 @@ func (s *Service) packFile(ctx context.Context, m PackManifest, part string) (st
 		if err := s.packDownload(ctx, m, f, path); err != nil {
 			return "", err
 		}
-		err := packCheck(path, f)
+		err := packIntact(path, f)
 		if err == nil {
 			return path, nil
 		}
@@ -452,7 +463,7 @@ func (s *Service) packFile(ctx context.Context, m PackManifest, part string) (st
 	}
 }
 
-func packCheck(path string, f PackFile) error {
+func packIntact(path string, f PackFile) error {
 	r, err := os.Open(path) //nolint:gosec // the module's own work file, its name checked by the manifest's rule
 	if err != nil {
 		return diskError(err)
@@ -610,6 +621,16 @@ func (s *Service) packImport(ctx context.Context, m PackManifest) error {
 	if err := w.write(ctx, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorPack, at) }); err != nil {
 		return err
 	}
+	check, err := s.packCheckOf(ctx, m, PackRecent)
+	if err != nil {
+		return err
+	}
+	saveCheck := func(tx *sql.Tx) error {
+		if check == nil {
+			return nil
+		}
+		return savePackCheck(ctx, tx, *check, s.now())
+	}
 	f := m.Files[0]
 	of := f.NVD + f.Records
 	flush := func(next int) error {
@@ -620,7 +641,9 @@ func (s *Service) packImport(ctx context.Context, m PackManifest) error {
 			return errPackSlow
 		}
 		at.NextIndex = next
-		if err := w.flush(ctx, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorPack, at) }); err != nil {
+		if err := w.flush(ctx, func(tx *sql.Tx) error {
+			return errors.Join(saveCheck(tx), saveNVDCursor(ctx, tx, selectorPack, at))
+		}); err != nil {
 			return err
 		}
 		s.packSay(fmt.Sprintf("Loading the project's daily CVE pack: %s of %s records stored.", grouped(next), grouped(of)))
@@ -630,12 +653,21 @@ func (s *Service) packImport(ctx context.Context, m PackManifest) error {
 		return nil
 	}
 	if err := readPackFile(ctx, path, f, at.NextIndex, nil, func(l packLine, next int) error {
+		if err := packLineBad(m, l); err != nil {
+			return err
+		}
+		if check != nil && l.NVD != nil {
+			check.draw(*l.NVD)
+		}
 		if w.add(l) < packBatch {
 			return nil
 		}
 		return flush(next)
 	}); err != nil {
 		return err
+	}
+	if check != nil {
+		check.Drawn = true
 	}
 	if err := flush(of); err != nil {
 		return err
@@ -668,8 +700,7 @@ func (s *Service) packImport(ctx context.Context, m PackManifest) error {
 }
 
 // packAbandon marks the pack as not used and, when some of it was stored, makes the records it brought count as not read from NVD: the
-// load without the pack only fills gaps (nvd_mirror.go), and would leave what NVD changed since the pack as the pack had it. The CVE
-// records need nothing: the read of the whole list replaces every record read before its midnight.
+// load without the pack only fills gaps (nvd_mirror.go), and would leave what NVD changed since the pack as the pack had it (forgetPack).
 func (s *Service) packAbandon(ctx context.Context, m PackManifest) error {
 	row, _, _, err := s.st.packRow(ctx)
 	if err != nil {
@@ -678,11 +709,14 @@ func (s *Service) packAbandon(ctx context.Context, m PackManifest) error {
 	now := s.now()
 	out := recentCursor{URL: packURL(packRefused, m.Version), Mode: modeDone, From: now, To: now, Until: now}
 	s.packClean()
+	if row != nil && row.NextIndex > 0 {
+		if err := s.forgetPack(ctx, true, now); err != nil {
+			return err
+		}
+	}
 	return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
-		if row != nil && row.NextIndex > 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET nvd_at = NULL WHERE nvd_at IS NOT NULL AND cve NOT IN (`+missingKEVSQL+`)`); err != nil {
-				return fmt.Errorf("feeds: CVE pack: %w", err)
-			}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM core_setting WHERE key = ?`, packCheckKey); err != nil { // its part was not read whole
+			return fmt.Errorf("feeds: CVE pack: %w", err)
 		}
 		return saveNVDCursor(ctx, tx, selectorPack, out)
 	})
@@ -741,6 +775,9 @@ func (w *packStore) add(l packLine) int {
 // write runs fn in a transaction, unless one of the two feeds changed since the load began.
 func (w *packStore) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	stale := false
+	if w.s.afterPackWrite != nil {
+		defer func(t time.Time) { w.s.afterPackWrite(time.Since(t)) }(time.Now())
+	}
 	err := writeDB(ctx, w.s.DB, func(tx *sql.Tx) error {
 		for _, was := range []sourceRow{w.nvd, w.records} {
 			row, err := sourceTx(ctx, tx, was.ID)

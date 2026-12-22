@@ -151,11 +151,14 @@ func (s *Service) olderMissing(ctx context.Context, r Reach, full bool) ([]strin
 }
 
 // packCanOlder says the box can read the pack's older part: it may use the pack (packRows), the module is on, the CVEs of every age are
-// not all kept already, and no read of the part failed in the last packRetry.
+// not all kept already, no read of the part failed in the last packRetry, and no pack was refused by its check in the last packBadWait.
 func (s *Service) packCanOlder(ctx context.Context) bool {
 	s.pack.mu.Lock()
 	failed := s.pack.failed
 	s.pack.mu.Unlock()
+	if bad, err := s.st.nvdCursor(ctx, selectorPackBad); err != nil || bad != nil && (bad.Mode != modeDone || s.now().Sub(bad.From) < packBadWait) {
+		return false // the last pack did not agree with NVD: the whole lists are read
+	}
 	if now := s.now(); !failed.IsZero() && !now.Before(failed) && now.Sub(failed) < packRetry || !s.Modules.Enabled("feeds") {
 		return false
 	}
@@ -249,14 +252,8 @@ func (s *Service) endOlder(failed bool) {
 // packRest is the pack's job on a box whose data is in: the loads of older CVEs asked for, NVD's changes still owed, the named CVEs
 // without a record, the older part downloaded ahead on a new box, and the files no load can use any more removed.
 func (s *Service) packRest(ctx context.Context) error {
-	for {
-		asks := s.takeOlder()
-		if len(asks) == 0 {
-			break
-		}
-		if err := s.runOlder(ctx, asks); err != nil {
-			return err
-		}
+	if err := s.runAsked(ctx); err != nil {
+		return err
 	}
 	if owed, err := s.st.nvdCursor(ctx, selectorPackNVD); err != nil {
 		return err
@@ -274,7 +271,34 @@ func (s *Service) packRest(ctx context.Context) error {
 	}
 	s.packPrefetch(ctx)
 	s.packTidy(ctx)
+	if err := s.packCleanUp(ctx); err != nil {
+		return err
+	}
+	for more := true; more; { // the check against NVD comes last, and steps aside for a device's older CVEs after every question
+		if err := s.runAsked(ctx); err != nil {
+			return err
+		}
+		if more, err = s.packCheckStep(ctx); err != nil {
+			return err
+		}
+	}
+	if s.olderAsked() { // asked for during the last question
+		return s.runAsked(ctx)
+	}
 	return ctx.Err()
+}
+
+// runAsked makes the loads asked for, until none waits.
+func (s *Service) runAsked(ctx context.Context) error {
+	for {
+		asks := s.takeOlder()
+		if len(asks) == 0 {
+			return nil
+		}
+		if err := s.runOlder(ctx, asks); err != nil {
+			return err
+		}
+	}
 }
 
 // runOlder makes one load and says what came of it. Only a stop of the job is an error: what was asked for waits for the next run then.
@@ -402,9 +426,19 @@ func (s *Service) loadOlder(ctx context.Context, asks []olderAsk) error {
 	}
 	// One read decides from NVD's lines, then from the CVE Program's. A CVE only its CVE record admits had its NVD line passed by: a
 	// second read of NVD's lines brings those.
+	check, err := s.packCheckOf(ctx, m, PackOlder)
+	if err != nil {
+		return err
+	}
 	f, late := m.Files[1], map[string]bool{}
 	if err := readPackFile(ctx, path, f, 0, nil, func(l packLine, _ int) error {
+		if err := packLineBad(m, l); err != nil {
+			return err
+		}
 		if l.NVD != nil {
+			if check != nil {
+				check.draw(*l.NVD)
+			}
 			if !wanted[l.NVD.CVE] && !admit.nvd(*l.NVD) {
 				return nil
 			}
@@ -419,6 +453,13 @@ func (s *Service) loadOlder(ctx context.Context, asks []olderAsk) error {
 		}
 		return add(l)
 	}); err != nil {
+		if errors.Is(err, ErrPack) { // signed, and not what it says: what was stored of it is taken back (packCheckStep)
+			c := newPackCheck(m, PackOlder)
+			c.Drawn, c.Verdict = true, packDiffers
+			if serr := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, *c, now) }); serr != nil {
+				err = errors.Join(err, serr)
+			}
+		}
 		return err
 	}
 	if len(late) > 0 {
@@ -439,7 +480,15 @@ func (s *Service) loadOlder(ctx context.Context, asks []olderAsk) error {
 	if err != nil {
 		return err
 	}
-	if err := ps.write(ctx, func(tx *sql.Tx) error { return oweChanges(ctx, tx, m, now, left) }); err != nil {
+	if err := ps.write(ctx, func(tx *sql.Tx) error {
+		if check != nil {
+			check.Drawn = true
+			if err := savePackCheck(ctx, tx, *check, now); err != nil {
+				return err
+			}
+		}
+		return oweChanges(ctx, tx, m, now, left)
+	}); err != nil {
 		return err
 	}
 	changed := s.olderChanges(ctx, &admit, packChangesWait)

@@ -1840,7 +1840,7 @@ func (s *Store) MatchStamp(ctx context.Context) (string, error) {
 || ';' || (SELECT count(*) || '/' || COALESCE(max(updated_at), '') FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))
 || ';' || (SELECT count(*) || '/' || COALESCE(max(c.updated_at), '') FROM feeds_cve c WHERE c.cve IN (SELECT cve FROM feeds_kev))
 || ';' || COALESCE((SELECT group_concat(url || '/' || win_from || '/' || win_to, ',') FROM (SELECT url, win_from, win_to FROM feeds_nvd_cursor
-WHERE selector IN ('`+selectorPack+`', '`+selectorPackOlder+`', '`+selectorPackNVD+`') AND mode = 'done' ORDER BY selector)), '')`).Scan(&stamp)
+WHERE selector IN ('`+selectorPack+`', '`+selectorPackOlder+`', '`+selectorPackNVD+`', '`+selectorPackBad+`') AND mode = 'done' ORDER BY selector)), '')`).Scan(&stamp)
 	if err != nil {
 		return "", fmt.Errorf("feeds: match stamp: %w", err)
 	}

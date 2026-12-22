@@ -31,6 +31,12 @@ requests. `DataLoadState` waits for them, so the devices are matched with today'
 import stops holding the devices and is named as missing. When the pack is more than 3 days old, the CVE Program's daily files no
 longer reach back to it, and its whole list is read in the background after NVD's update.
 
+Once the devices have their data, the box checks the pack: it asks NVD, one request at a time, for 20 to 30 records drawn at random from
+the file and compares them (`modules/feeds/cvepack_check.go`). It waits behind every feed that asks NVD and behind any device's older
+CVEs. While NVD does not answer, the check stays owed and the pack in use. A pack that does not agree is dropped: its records count as
+not read, the feeds load them from their sources as if there had been no pack, and the Feeds page says why. The `older` part gets a check of
+its own when it is first read.
+
 ## When the data counts as loaded
 
 `feeds.Store.DataLoadState` (`modules/feeds/store_kev.go`) decides it. The data is loaded when both of these hold:

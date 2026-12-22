@@ -195,6 +195,7 @@ type Service struct {
 	wait             func(ctx context.Context, d time.Duration) error // tests: replaces the real waits of the NVD pull
 	free             func(dir string) (int64, bool)                   // tests: replaces the free disk space the CVE records download checks
 	afterMirrorBatch func(next int)                                   // tests: runs after each batch of NVD's copy has committed
+	afterPackWrite   func(took time.Duration)                         // tests: runs after each transaction of a load from the CVE pack
 	afterPackBatch   func(next int)                                   // tests: runs after each batch of the CVE pack has committed
 	mirror           *mirrorSeam                                      // tests: the addresses of NVD's copy on GitHub (nil: the real ones)
 	claimSeed        map[string][]claimDoc                            // tests: replaces the release's seed of exploitation claims (nil: the release's)

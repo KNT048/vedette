@@ -231,7 +231,7 @@ func TestPackOlder_NamedCVEs(t *testing.T) {
 	if count(t, b.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2022-5002' AND nvd_at IS NOT NULL AND record_at IS NOT NULL`) != 1 {
 		t.Fatal("the named CVE has no record")
 	}
-	if rowsOf(t, b.db, "feeds_old_scope") != 0 || b.kinds("all")+b.kinds("id") != 0 {
+	if rowsOf(t, b.db, "feeds_old_scope") != 0 || b.kinds("all")+b.kinds("id CVE-2022-5002")+b.kinds("id CVE-2019-1000") != 0 {
 		t.Fatalf("scope %d rows, NVD asked %v", rowsOf(t, b.db, "feeds_old_scope"), b.asked)
 	}
 	at := b.cursor(selectorPackOlder).From

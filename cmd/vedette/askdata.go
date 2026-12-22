@@ -62,6 +62,10 @@ func aiAskArea(d *deps) func(context.Context, string) (ai.AreaData, bool, error)
 	}
 }
 
+// askWhatKinds are the incidents whose "What happened" is worded from what the box measured. Every other kind goes without it: a log incident quotes the
+// line and the account names tried, which can hold a password typed in the wrong field (PRIVACY flow 3). A new kind is left out until it is added here.
+var askWhatKinds = []notify.IncidentKind{notify.IncidentTrap, notify.IncidentBadAddress, notify.IncidentUnknownDevice, notify.IncidentIntrusion}
+
 func askIncidents(ctx context.Context, d *deps) (ai.AreaData, error) {
 	list, err := newNotify(d).Incidents(ctx)
 	if err != nil {
@@ -79,14 +83,16 @@ func askIncidents(ctx context.Context, d *deps) (ai.AreaData, error) {
 		return 1
 	})
 	for _, i := range list {
-		// the logs module ends What with a sample of the line: the assistant gets the kind of line and never the line (PRIVACY flow 3)
-		what, _, _ := strings.Cut(i.What, "Example line:")
+		what := ""
+		if slices.Contains(askWhatKinds, i.Kind) {
+			what = aiVal(i.What, 240)
+		}
 		var devs []string
 		for _, v := range i.Devices {
 			devs = append(devs, aiVal(v.Name, 64))
 		}
 		out.Rows = append(out.Rows, ai.AskRow{Href: "/incidents/" + i.ID, Cells: []string{aiVal(i.Title, 200), string(i.Severity), string(i.Status), strings.Join(devs, ", "), i.LastSeen,
-			strconv.Itoa(i.Count), aiVal(what, 240), aiVal(i.Action, 240)}})
+			strconv.Itoa(i.Count), what, aiVal(i.Action, 240)}})
 	}
 	return out, nil
 }

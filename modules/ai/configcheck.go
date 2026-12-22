@@ -42,9 +42,10 @@ var riskText = map[string]string{ //nolint:gosec // sentences for the page, not 
 const maxConfigWarnings = 20
 
 var (
-	regDZero  = regexp.MustCompile(`/d\s+0(\s|$)`)
-	wanName   = regexp.MustCompile(`(?i)\b(wan\d*|outside|internet|untrust(ed)?|external|ppp\d*|pppoe\d*|dialer\d*)\b`)
-	mgmtPorts = map[string]bool{"22": true, "23": true, "80": true, "161": true, "443": true, "3389": true, "5900": true, "8080": true, "8291": true, "8443": true, "8728": true, "8729": true,
+	profileOffRE = regexp.MustCompile(`-enabled[\s:]+["']?\$?false`)
+	regDZero     = regexp.MustCompile(`/d\s+0(\s|$)`)
+	wanName      = regexp.MustCompile(`(?i)\b(wan\d*|outside|internet|untrust(ed)?|external|ppp\d*|pppoe\d*|dialer\d*)\b`)
+	mgmtPorts    = map[string]bool{"22": true, "23": true, "80": true, "161": true, "443": true, "3389": true, "5900": true, "8080": true, "8291": true, "8443": true, "8728": true, "8729": true,
 		"ssh": true, "telnet": true, "http": true, "https": true, "snmp": true, "rdp": true, "winbox": true}
 	mgmtServices = []string{"http", "https", "ssh", "telnet", "snmp", "fgfm", "winbox", "www", "www-ssl", "api", "api-ssl", "rdp"}
 )
@@ -489,7 +490,7 @@ func checkHostCommand(f []string, low string, n int, add func(int, string)) {
 		}
 	case cmd == "ufw" && arg(1) == "disable", cmd == "setenforce" && arg(1) == "0",
 		cmd == "netsh" && strings.Contains(low, "advfirewall") && strings.Contains(low, "state off"),
-		cmd == "set-netfirewallprofile" && strings.Contains(low, "-enabled false"),
+		cmd == "set-netfirewallprofile" && profileOffRE.MatchString(low),
 		cmd == "set-mppreference" && strings.Contains(low, "disable") && strings.Contains(low, "$true"):
 		add(n, RiskProtectOff)
 	case cmd == "ufw" && arg(1) == "default" && arg(2) == "allow" && arg(3) != "outgoing":

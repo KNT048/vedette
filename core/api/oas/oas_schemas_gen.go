@@ -68510,7 +68510,8 @@ func (s *DetectionGetDetectionOverviewOKAlerts) SetTotal(val int) {
 }
 
 type DetectionGetDetectionOverviewOKBadAddresses struct {
-	// The same count by day: seven 24-hour days that end now, oldest first; they add up to the total.
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
 	Daily7d []int `json:"daily_7d"`
 	// Connections to listed addresses in the window, seen in received logs or on the mirror port; the list
 	// is GET /logs/bad-connections.
@@ -68640,12 +68641,14 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalText(data []byte
 type DetectionGetDetectionOverviewOKWatchersItem struct {
 	// Null when nothing can be done here (unavailable).
 	Action NilDetectionGetDetectionOverviewOKWatchersItemAction `json:"action"`
-	// The same count by day: seven 24-hour days that end now, oldest first; they add up to the total.
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
 	Daily7d []int `json:"daily_7d"`
 	// One plain sentence for the row, for display only (for example "3 of 4 log sources are sending.");
 	// logic reads state.
 	Detail string `json:"detail"`
-	// What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts.
+	// What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs
+	// showed and the log anomalies; the ones the mirror port showed; alerts.
 	Detections7d int `json:"detections_7d"`
 	// Traps = decoy services and honey tokens (honeypot); logs = received logs matched against bad-address
 	// feeds and checked for anomalies (logs); mirror_port = DNS, TLS SNI, HTTP Host and flow metadata read

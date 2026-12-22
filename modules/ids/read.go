@@ -426,7 +426,7 @@ func ReadAttacked(ctx context.Context, q *sql.DB, since time.Time) ([]Attack, er
 type Summary struct {
 	Alerts, Affected int       // alerts with activity in the window, and those whose attacked device is affected by a CVE they name
 	LastEvent        time.Time // the newest event of any alert (zero when none)
-	LastSeen         []string  // the last event of each alert counted in Alerts (RFC 3339, UTC)
+	Daily            [7]int    // the alerts with activity on each 24-hour day from since on (the last one takes the rest): an alert that repeats counts on each of its days, so the days can add up to more than Alerts
 }
 
 // Summarize counts the alerts with activity since a time.
@@ -435,12 +435,21 @@ func (s *Service) Summarize(ctx context.Context, since time.Time) (Summary, erro
 	if err != nil {
 		return Summary{}, err
 	}
-	rows = fold(rows)
 	var sum Summary
-	sum.Alerts = len(rows)
-	for _, a := range rows {
-		sum.LastSeen = append(sum.LastSeen, a.LastSeen)
+	type onDay struct {
+		k   alertKey
+		day int
 	}
+	seen := map[onDay]bool{}
+	for _, a := range rows { // one row an hour, before they are folded into one alert
+		d := onDay{keyOf(a), max(0, min(6, int(a.lastTS.Sub(since)/(24*time.Hour))))}
+		if !seen[d] {
+			seen[d] = true
+			sum.Daily[d.day]++
+		}
+	}
+	rows = fold(rows)
+	sum.Alerts = len(rows)
 	var last string
 	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT coalesce(max(last_ts), '') FROM ids_alert`).Scan(&last); err != nil {
 		return Summary{}, fmt.Errorf("ids: reading the last alert: %w", err)

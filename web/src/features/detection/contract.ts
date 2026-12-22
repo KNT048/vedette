@@ -77,7 +77,7 @@ export const WatcherState = z.enum(['watching', 'quiet', 'failed', 'not_set_up',
 export const WatcherAction = z.enum(['view', 'set_up', 'fix', 'turn_on'])
   .describe('The one action of the row: view = open its page; set_up = add what feeds it; fix = open what stopped; turn_on = turn its module on (Settings, Modules)')
 
-const Daily = z.array(z.number().int().min(0)).length(7).describe('The same count by day: seven 24-hour days that end now, oldest first; they add up to the total')
+const Daily = z.array(z.number().int().min(0)).length(7).describe('The same count by day: seven 24-hour days that end now, oldest first. They add up to the total, except for ips_events, where an alert that repeats counts on each of its days')
 
 export const Watcher = z.object({
   id: WatcherId,
@@ -85,7 +85,7 @@ export const Watcher = z.object({
   state: WatcherState,
   detail: z.string().max(300).describe('One plain sentence for the row, for display only (for example "3 of 4 log sources are sending."); logic reads state'),
   last_input_at: iso.nullable().describe('When it last saw something: a trap hit, a log line, a packet on the mirror port, an IPS event; null when never'),
-  detections_7d: z.number().int().min(0).describe('What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts'),
+  detections_7d: z.number().int().min(0).describe('What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs showed and the log anomalies; the ones the mirror port showed; alerts'),
   daily_7d: Daily,
   action: WatcherAction.nullable().describe('null when nothing can be done here (unavailable)'),
 })

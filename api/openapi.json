@@ -32174,7 +32174,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts"
+                            "description": "What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs showed and the log anomalies; the ones the mirror port showed; alerts"
                           },
                           "daily_7d": {
                             "minItems": 7,
@@ -32185,7 +32185,7 @@
                               "minimum": 0,
                               "maximum": 9007199254740991
                             },
-                            "description": "The same count by day: seven 24-hour days that end now, oldest first; they add up to the total"
+                            "description": "The same count by day: seven 24-hour days that end now, oldest first. They add up to the total, except for ips_events, where an alert that repeats counts on each of its days"
                           },
                           "action": {
                             "anyOf": [
@@ -32275,7 +32275,7 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
-                          "description": "The same count by day: seven 24-hour days that end now, oldest first; they add up to the total"
+                          "description": "The same count by day: seven 24-hour days that end now, oldest first. They add up to the total, except for ips_events, where an alert that repeats counts on each of its days"
                         }
                       },
                       "required": [

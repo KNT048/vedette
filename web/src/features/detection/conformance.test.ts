@@ -69,7 +69,7 @@ const steps: Step[] = [
       expect(b.kinds.map((k: { kind: string }) => k.kind)).toEqual(DETECTION_KINDS)
       for (const k of b.kinds) expect(k.new).toBeLessThanOrEqual(k.incidents)
       const sum = (days: number[]) => days.reduce((n, x) => n + x, 0)
-      for (const w of b.watchers) expect(sum(w.daily_7d), w.id).toBe(w.detections_7d)
+      for (const w of b.watchers) w.id === 'ips_events' ? expect(sum(w.daily_7d)).toBeGreaterThanOrEqual(w.detections_7d) : expect(sum(w.daily_7d), w.id).toBe(w.detections_7d)
       expect(sum(b.bad_addresses.daily_7d)).toBe(b.bad_addresses.total)
       expect(b.alerts.affected).toBeLessThanOrEqual(b.alerts.total)
     } },

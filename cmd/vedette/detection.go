@@ -148,7 +148,12 @@ func (h *detectionHandlers) overview(ctx context.Context) detOverview {
 	}
 
 	traps := h.traps(ctx, now)
-	logsW, ipsSources := h.logs(ctx, kindDays)
+	// what received logs raised: the connections they showed (not the mirror port's) and the anomalies
+	logDays := kindDays[notify.IncidentLogAnomaly]
+	for i := range logDays {
+		logDays[i] += v.BadAddresses.Daily[i] - mirrorDays[i]
+	}
+	logsW, ipsSources := h.logs(ctx, logDays)
 	mirror := h.mirror(ctx, mirrorDays)
 	ipsW, sum := h.ips(ctx, now, ipsSources)
 	v.Alerts.Total, v.Alerts.Affected = sum.Alerts, sum.Affected
@@ -225,7 +230,7 @@ type ipsFeed struct {
 	sources      []ipsSource
 }
 
-func (h *detectionHandlers) logs(ctx context.Context, kindDays map[notify.IncidentKind][7]int) (detWatcher, ipsFeed) {
+func (h *detectionHandlers) logs(ctx context.Context, days [7]int) (detWatcher, ipsFeed) {
 	const id, mod = "logs", "logs"
 	if !h.on(mod) {
 		return watcher(id, mod, "off", "The Logs module is off.", "turn_on"), ipsFeed{}
@@ -239,10 +244,6 @@ func (h *detectionHandlers) logs(ctx context.Context, kindDays map[notify.Incide
 	if err != nil {
 		h.d.Log.WarnContext(ctx, "detection: reading the log sources", "err", err)
 		return failed, ipsFeed{logsOn: true}
-	}
-	days, anomalies := kindDays[notify.IncidentBadAddress], kindDays[notify.IncidentLogAnomaly]
-	for i, n := range anomalies {
-		days[i] += n
 	}
 	var last time.Time
 	sending := 0
@@ -351,14 +352,7 @@ func (h *detectionHandlers) ips(ctx context.Context, now time.Time, feed ipsFeed
 	default:
 		w = watcher(id, mod, "watching", clip300("IPS events are read from "+strings.Join(sending, ", ")+"."), "view")
 	}
-	var days [7]int
-	for _, x := range sum.LastSeen {
-		if at, err := time.Parse(time.RFC3339Nano, x); err == nil {
-			days[6-max(0, min(6, int(now.Sub(at)/(24*time.Hour))))]++
-		}
-	}
-	w.raised(days)
-	w.LastInputAt = tsPtr(sum.LastEvent)
+	w.Detections, w.Daily, w.LastInputAt = sum.Alerts, sum.Daily, tsPtr(sum.LastEvent)
 	return w, sum
 }
 

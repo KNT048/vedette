@@ -440,8 +440,8 @@ func TestFirstRunSummaryCountsTheKeptFindings(t *testing.T) {
 	}
 }
 
-// An incident counts on the day of its latest activity, and one quiet for more than seven days on none.
-func TestKindDaysCountsAnIncidentOnItsLatestDay(t *testing.T) {
+// An incident counts once, on the day it opened, also when it repeats later; one quiet for more than seven days counts on none.
+func TestKindDaysCountsAnIncidentOnTheDayItOpened(t *testing.T) {
 	e := newEnv(t)
 	e.telegram(notify.Low)
 	e.plain()
@@ -457,6 +457,10 @@ func TestKindDaysCountsAnIncidentOnItsLatestDay(t *testing.T) {
 	open("a.example")
 	e.clock.Add(3 * 24 * time.Hour)
 	open("b.example")
+	again := notify.IncidentInput{Kind: notify.IncidentBadAddress, Source: "10.0.0.9", Target: "a.example", Title: "A device reached a known-bad name", Severity: notify.High, Link: "/logs"}
+	if _, created, err := e.svc.OpenIncident(e.ctx(), again); err != nil || created {
+		t.Fatalf("the repeat: created %v, %v", created, err)
+	}
 	days, err := e.svc.KindDays(e.ctx(), e.clock.Now())
 	if err != nil {
 		t.Fatal(err)

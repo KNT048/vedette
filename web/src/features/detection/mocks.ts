@@ -121,11 +121,11 @@ async function traps(): Promise<Watcher> {
   return { ...base, ...seen, state: 'quiet', detail: 'The Trap IPs are starting.', action: 'view' }
 }
 
-async function logs(sources: SourcesResponse | null, incidents: Incident[], ms: number): Promise<Watcher> {
+async function logs(sources: SourcesResponse | null, incidents: Incident[], hits: Hit[], ms: number): Promise<Watcher> {
   const base = { id: 'logs' as const, module: 'logs', last_input_at: null, ...none }
   if (!isOn('logs')) return { ...base, state: 'off', detail: 'The Logs module is off.', action: 'turn_on' }
   const list = sources?.sources ?? []
-  const seen = raised(incidents.filter((i) => (i.kind === 'bad_address' || i.kind === 'log_anomaly') && inWindow(i, ms)).map((i) => i.last_seen))
+  const seen = raised([...incidents.filter((i) => i.kind === 'log_anomaly' && inWindow(i, ms)).map((i) => i.last_seen), ...hits.filter((h) => !h.seen_via.startsWith('span_')).map((h) => h.ts)])
   const last_input_at = newest(list.map((s) => s.last_received))
   if (list.length === 0) return { ...base, ...seen, state: 'not_set_up', detail: 'No device sends its logs to the box yet.', action: 'set_up' }
   const sending = list.filter((s) => s.state === 'receiving').length
@@ -179,7 +179,7 @@ async function overview(): Promise<Overview> {
   })
   return {
     generated_at: nowIso(), window_days: 7,
-    watchers: [await traps(), await logs(sources, incidents, ms), mirrorPort(hits), ipsEvents(sources, ms)],
+    watchers: [await traps(), await logs(sources, incidents, hits, ms), mirrorPort(hits), ipsEvents(sources, ms)],
     kinds,
     bad_addresses: { total: bad.detections_7d, daily_7d: bad.daily_7d },
     alerts: { total: recent.length, affected: recent.map(view).filter((a) => a.findings.some((f) => f.status === 'under_attack')).length },

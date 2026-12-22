@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { networkStore } from '@/mocks/network'
 import { installStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { badAddressRow } from './DetectionPage'
-import type { Watcher } from './types'
+import { DETECTION_KINDS, WATCHER_IDS, type Overview, type Watcher } from './types'
 
 const T = { timeout: 5000 }
 const row = async (id: string) => within(await screen.findByTestId(`watcher-${id}`, undefined, T))
@@ -79,16 +81,46 @@ describe('intrusion detection page', () => {
 })
 
 describe('intrusion detection: the tiles', () => {
-  it('a working sensor shows its count of 7 days and a bar for each day; one that is not set up has neither', async () => {
-    networkStore.update((s) => ({ ...s, span: { ...s.span, enabled: false, interface: null }, ifaces: s.ifaces.map((i) => (i.role === 'span' ? { ...i, role: 'unused' as const } : i)) }))
+  it('a working sensor shows its count of 7 days and a bar for each day', async () => {
     renderApp('/detection')
     const ips = await row('ips_events')
     expect(ips.getByText('4')).toBeInTheDocument()
     expect(ips.getByText('detections in 7 days')).toBeInTheDocument()
     expect(ips.getByRole('img', { name: 'Firewall IPS events by day: 6 days ago: 0; 5 days ago: 0; 4 days ago: 0; 3 days ago: 1; 2 days ago: 0; 1 day ago: 1; Last 24 hours: 2' })).toBeInTheDocument()
+  })
+
+  const overview = (patch: (o: Overview) => Overview) => server.use(http.get('*/api/v1/detection/overview', () => HttpResponse.json(patch({
+    generated_at: '2026-12-22T03:00:00.000Z', window_days: 7, alerts: { total: 0, affected: 0 }, bad_addresses: { total: 3, daily_7d: [0, 0, 0, 0, 0, 0, 3] },
+    kinds: DETECTION_KINDS.map((kind) => ({ kind, incidents: kind === 'bad_address' ? 3 : 0, new: kind === 'bad_address' ? 2 : 0 })),
+    watchers: WATCHER_IDS.map((id) => ({ id, module: 'x', state: 'quiet', detail: 'Stopped.', last_input_at: null, detections_7d: id === 'logs' ? 3 : 0, daily_7d: [0, 0, 0, 0, 0, 0, id === 'logs' ? 3 : 0], action: 'fix' })),
+  }))))
+
+  it('a sensor that is not set up and raised nothing has no count and no bars, only what it needs', async () => {
+    overview((o) => ({ ...o, watchers: o.watchers.map((w) => ({ ...w, state: 'not_set_up', action: 'set_up' })) }))
+    renderApp('/detection')
     const mirror = await row('mirror_port')
     expect(mirror.queryByRole('img')).toBeNull()
     expect(mirror.queryByText(/in 7 days/)).toBeNull()
+    expect(mirror.getByRole('link', { name: 'Set up a mirror port' })).toBeInTheDocument()
+  })
+
+  it('the logs tile counts both kinds of incident logs raise, so it never says none beside its own detections', async () => {
+    overview((o) => o)
+    renderApp('/detection')
+    const logs = await row('logs')
+    expect(logs.getByRole('link', { name: '2 new incidents' })).toHaveAttribute('href', '/incidents?kind=bad_address')
+    expect(logs.queryByText('No incidents in 7 days')).toBeNull()
+  })
+
+  it('once what feeds it stopped or was removed, the bad-address tile still shows its count and leads to the list', async () => {
+    for (const state of ['quiet', 'not_set_up'] as const) {
+      overview((o) => ({ ...o, watchers: o.watchers.map((w) => ({ ...w, state })) }))
+      const page = renderApp('/detection')
+      const bad = await row('bad-addresses')
+      expect(bad.getByText('3')).toBeInTheDocument()
+      expect(bad.getByRole('link', { name: 'Open bad destinations' })).toHaveAttribute('href', '/logs?view=bad')
+      page.unmount()
+    }
   })
 
   it('does not list bad connections: Logs has that list, and the tile leads to it', async () => {

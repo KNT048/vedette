@@ -780,3 +780,19 @@ describe('logs: "Add a log source" from another page opens the add dialog', () =
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('logs: the AI digest is a view of its own', () => {
+  it('is not under the lists; its chip shows it alone, and with AI off there is no chip and its address shows the bad destinations', async () => {
+    const page = renderApp('/logs')
+    await userEvent.click(await screen.findByRole('radio', { name: 'AI digest' }, { timeout: 5000 }))
+    expect(await screen.findByRole('heading', { name: 'AI log digest' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: /device, destination or feed/ })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'All lines' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'AI log digest' })).toBeNull())
+    page.unmount()
+    modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: false } : m)))
+    renderApp('/logs?view=ai')
+    expect(await screen.findByRole('radio', { name: 'Bad destinations' }, { timeout: 5000 })).toBeChecked()
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'AI digest' })).toBeNull())
+  })
+})

@@ -680,3 +680,20 @@ func TestAnEmptyAlertListIsAnEmptyArray(t *testing.T) {
 		}
 	}
 }
+
+// An alert that repeats is one alert, and counts on each day it had an event.
+func TestSummaryCountsARepeatedAlertOnEachOfItsDays(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	one := e.fixtures()[:1]
+	for _, ago := range []time.Duration{50 * time.Hour, 26 * time.Hour, 3 * time.Hour, time.Hour} {
+		e.offer(ago, one...)
+	}
+	sum, err := e.svc.Summarize(t.Context(), e.now.Add(-7*24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Alerts != 1 || sum.Daily != [7]int{0, 0, 0, 0, 1, 1, 1} {
+		t.Fatalf("summary %+v", sum)
+	}
+}

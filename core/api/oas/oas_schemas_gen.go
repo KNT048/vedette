@@ -68411,11 +68411,11 @@ func (s *DetectionGetDetectionAlertsWindow) UnmarshalText(data []byte) error {
 }
 
 type DetectionGetDetectionOverviewOK struct {
-	Alerts      DetectionGetDetectionOverviewOKAlerts `json:"alerts"`
-	GeneratedAt time.Time                             `json:"generated_at"`
+	Alerts       DetectionGetDetectionOverviewOKAlerts       `json:"alerts"`
+	BadAddresses DetectionGetDetectionOverviewOKBadAddresses `json:"bad_addresses"`
+	GeneratedAt  time.Time                                   `json:"generated_at"`
 	// Every kind, in the order of DetectionKind, zero included.
-	Kinds          []DetectionGetDetectionOverviewOKKindsItem    `json:"kinds"`
-	MirrorPortHits DetectionGetDetectionOverviewOKMirrorPortHits `json:"mirror_port_hits"`
+	Kinds []DetectionGetDetectionOverviewOKKindsItem `json:"kinds"`
 	// In display order: traps, logs, mirror_port, ips_events; a watcher this install cannot run is listed
 	// as unavailable, an engine the box does not have is never listed.
 	Watchers   []DetectionGetDetectionOverviewOKWatchersItem `json:"watchers"`
@@ -68427,6 +68427,11 @@ func (s *DetectionGetDetectionOverviewOK) GetAlerts() DetectionGetDetectionOverv
 	return s.Alerts
 }
 
+// GetBadAddresses returns the value of BadAddresses.
+func (s *DetectionGetDetectionOverviewOK) GetBadAddresses() DetectionGetDetectionOverviewOKBadAddresses {
+	return s.BadAddresses
+}
+
 // GetGeneratedAt returns the value of GeneratedAt.
 func (s *DetectionGetDetectionOverviewOK) GetGeneratedAt() time.Time {
 	return s.GeneratedAt
@@ -68435,11 +68440,6 @@ func (s *DetectionGetDetectionOverviewOK) GetGeneratedAt() time.Time {
 // GetKinds returns the value of Kinds.
 func (s *DetectionGetDetectionOverviewOK) GetKinds() []DetectionGetDetectionOverviewOKKindsItem {
 	return s.Kinds
-}
-
-// GetMirrorPortHits returns the value of MirrorPortHits.
-func (s *DetectionGetDetectionOverviewOK) GetMirrorPortHits() DetectionGetDetectionOverviewOKMirrorPortHits {
-	return s.MirrorPortHits
 }
 
 // GetWatchers returns the value of Watchers.
@@ -68457,6 +68457,11 @@ func (s *DetectionGetDetectionOverviewOK) SetAlerts(val DetectionGetDetectionOve
 	s.Alerts = val
 }
 
+// SetBadAddresses sets the value of BadAddresses.
+func (s *DetectionGetDetectionOverviewOK) SetBadAddresses(val DetectionGetDetectionOverviewOKBadAddresses) {
+	s.BadAddresses = val
+}
+
 // SetGeneratedAt sets the value of GeneratedAt.
 func (s *DetectionGetDetectionOverviewOK) SetGeneratedAt(val time.Time) {
 	s.GeneratedAt = val
@@ -68465,11 +68470,6 @@ func (s *DetectionGetDetectionOverviewOK) SetGeneratedAt(val time.Time) {
 // SetKinds sets the value of Kinds.
 func (s *DetectionGetDetectionOverviewOK) SetKinds(val []DetectionGetDetectionOverviewOKKindsItem) {
 	s.Kinds = val
-}
-
-// SetMirrorPortHits sets the value of MirrorPortHits.
-func (s *DetectionGetDetectionOverviewOK) SetMirrorPortHits(val DetectionGetDetectionOverviewOKMirrorPortHits) {
-	s.MirrorPortHits = val
 }
 
 // SetWatchers sets the value of Watchers.
@@ -68506,6 +68506,35 @@ func (s *DetectionGetDetectionOverviewOKAlerts) SetAffected(val int) {
 
 // SetTotal sets the value of Total.
 func (s *DetectionGetDetectionOverviewOKAlerts) SetTotal(val int) {
+	s.Total = val
+}
+
+type DetectionGetDetectionOverviewOKBadAddresses struct {
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
+	Daily7d []int `json:"daily_7d"`
+	// Connections to listed addresses in the window, seen in received logs or on the mirror port; the list
+	// is GET /logs/bad-connections.
+	Total int `json:"total"`
+}
+
+// GetDaily7d returns the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) GetDaily7d() []int {
+	return s.Daily7d
+}
+
+// GetTotal returns the value of Total.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) GetTotal() int {
+	return s.Total
+}
+
+// SetDaily7d sets the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) SetDaily7d(val []int) {
+	s.Daily7d = val
+}
+
+// SetTotal sets the value of Total.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) SetTotal(val int) {
 	s.Total = val
 }
 
@@ -68609,244 +68638,17 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalText(data []byte
 	}
 }
 
-type DetectionGetDetectionOverviewOKMirrorPortHits struct {
-	// The newest five; the full list is GET /logs/bad-connections.
-	Latest []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem `json:"latest"`
-	// Bad-address hits seen through the mirror port in the window.
-	Total int `json:"total"`
-}
-
-// GetLatest returns the value of Latest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) GetLatest() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem {
-	return s.Latest
-}
-
-// GetTotal returns the value of Total.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) GetTotal() int {
-	return s.Total
-}
-
-// SetLatest sets the value of Latest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) SetLatest(val []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) {
-	s.Latest = val
-}
-
-// SetTotal sets the value of Total.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) SetTotal(val int) {
-	s.Total = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem struct {
-	Dest     string                                                          `json:"dest"`
-	DestKind DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind `json:"dest_kind"`
-	// The inventory device with src_ip; null when none has it.
-	Device NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice `json:"device"`
-	// Threat feeds that list the destination.
-	Feeds   []string                                                       `json:"feeds"`
-	SeenVia DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia `json:"seen_via"`
-	// IPv4 or IPv6 address as the event names it.
-	SrcIP string    `json:"src_ip"`
-	Ts    time.Time `json:"ts"`
-}
-
-// GetDest returns the value of Dest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDest() string {
-	return s.Dest
-}
-
-// GetDestKind returns the value of DestKind.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDestKind() DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind {
-	return s.DestKind
-}
-
-// GetDevice returns the value of Device.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDevice() NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
-	return s.Device
-}
-
-// GetFeeds returns the value of Feeds.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetFeeds() []string {
-	return s.Feeds
-}
-
-// GetSeenVia returns the value of SeenVia.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetSeenVia() DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia {
-	return s.SeenVia
-}
-
-// GetSrcIP returns the value of SrcIP.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetSrcIP() string {
-	return s.SrcIP
-}
-
-// GetTs returns the value of Ts.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetTs() time.Time {
-	return s.Ts
-}
-
-// SetDest sets the value of Dest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDest(val string) {
-	s.Dest = val
-}
-
-// SetDestKind sets the value of DestKind.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDestKind(val DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) {
-	s.DestKind = val
-}
-
-// SetDevice sets the value of Device.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDevice(val NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) {
-	s.Device = val
-}
-
-// SetFeeds sets the value of Feeds.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetFeeds(val []string) {
-	s.Feeds = val
-}
-
-// SetSeenVia sets the value of SeenVia.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetSeenVia(val DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) {
-	s.SeenVia = val
-}
-
-// SetSrcIP sets the value of SrcIP.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetSrcIP(val string) {
-	s.SrcIP = val
-}
-
-// SetTs sets the value of Ts.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetTs(val time.Time) {
-	s.Ts = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind string
-
-const (
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP     DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind = "ip"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind = "domain"
-)
-
-// AllValues returns all DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind values.
-func (DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) AllValues() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind {
-	return []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind{
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) MarshalText() ([]byte, error) {
-	switch s {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) UnmarshalText(data []byte) error {
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind(data) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// GetID returns the value of ID.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) GetName() string {
-	return s.Name
-}
-
-// SetID sets the value of ID.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetName(val string) {
-	s.Name = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia string
-
-const (
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS  DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_dns"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni  DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_sni"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_http"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_flow"
-)
-
-// AllValues returns all DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia values.
-func (DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) AllValues() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia {
-	return []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia{
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) MarshalText() ([]byte, error) {
-	switch s {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) UnmarshalText(data []byte) error {
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia(data) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type DetectionGetDetectionOverviewOKWatchersItem struct {
 	// Null when nothing can be done here (unavailable).
 	Action NilDetectionGetDetectionOverviewOKWatchersItemAction `json:"action"`
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
+	Daily7d []int `json:"daily_7d"`
 	// One plain sentence for the row, for display only (for example "3 of 4 log sources are sending.");
 	// logic reads state.
 	Detail string `json:"detail"`
-	// What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts.
+	// What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs
+	// showed and the log anomalies; the ones the mirror port showed; alerts.
 	Detections7d int `json:"detections_7d"`
 	// Traps = decoy services and honey tokens (honeypot); logs = received logs matched against bad-address
 	// feeds and checked for anomalies (logs); mirror_port = DNS, TLS SNI, HTTP Host and flow metadata read
@@ -68869,6 +68671,11 @@ type DetectionGetDetectionOverviewOKWatchersItem struct {
 // GetAction returns the value of Action.
 func (s *DetectionGetDetectionOverviewOKWatchersItem) GetAction() NilDetectionGetDetectionOverviewOKWatchersItemAction {
 	return s.Action
+}
+
+// GetDaily7d returns the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKWatchersItem) GetDaily7d() []int {
+	return s.Daily7d
 }
 
 // GetDetail returns the value of Detail.
@@ -68904,6 +68711,11 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) GetState() DetectionGetDet
 // SetAction sets the value of Action.
 func (s *DetectionGetDetectionOverviewOKWatchersItem) SetAction(val NilDetectionGetDetectionOverviewOKWatchersItemAction) {
 	s.Action = val
+}
+
+// SetDaily7d sets the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKWatchersItem) SetDaily7d(val []int) {
+	s.Daily7d = val
 }
 
 // SetDetail sets the value of Detail.
@@ -232857,53 +232669,6 @@ func (o NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) Get() (v DetectionGe
 
 // Or returns value if set, or given parameter if does not.
 func (o NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) Or(d DetectionGetDetectionAlertsOKItemsItemSrcDevice) DetectionGetDetectionAlertsOKItemsItemSrcDevice {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewNilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice returns new NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice with value set to v.
-func NewNilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice(v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
-	return NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice{
-		Value: v,
-	}
-}
-
-// NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice is nullable DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice.
-type NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice struct {
-	Value DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetTo(v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) IsNull() bool {
-	return o.Null
-}
-
-// SetToNull sets value to null.
-func (o *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetToNull() {
-	o.Null = true
-	var v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Get() (v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Or(d DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
 	if v, ok := o.Get(); ok {
 		return v
 	}

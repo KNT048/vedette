@@ -129671,6 +129671,10 @@ func (s *DetectionGetDetectionOverviewOK) encodeFields(e *jx.Encoder) {
 		s.Alerts.Encode(e)
 	}
 	{
+		e.FieldStart("bad_addresses")
+		s.BadAddresses.Encode(e)
+	}
+	{
 		e.FieldStart("generated_at")
 		json.EncodeDateTime(e, s.GeneratedAt)
 	}
@@ -129681,10 +129685,6 @@ func (s *DetectionGetDetectionOverviewOK) encodeFields(e *jx.Encoder) {
 			elem.Encode(e)
 		}
 		e.ArrEnd()
-	}
-	{
-		e.FieldStart("mirror_port_hits")
-		s.MirrorPortHits.Encode(e)
 	}
 	{
 		e.FieldStart("watchers")
@@ -129702,9 +129702,9 @@ func (s *DetectionGetDetectionOverviewOK) encodeFields(e *jx.Encoder) {
 
 var jsonFieldsNameOfDetectionGetDetectionOverviewOK = [6]string{
 	0: "alerts",
-	1: "generated_at",
-	2: "kinds",
-	3: "mirror_port_hits",
+	1: "bad_addresses",
+	2: "generated_at",
+	3: "kinds",
 	4: "watchers",
 	5: "window_days",
 }
@@ -129728,8 +129728,18 @@ func (s *DetectionGetDetectionOverviewOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"alerts\"")
 			}
-		case "generated_at":
+		case "bad_addresses":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.BadAddresses.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bad_addresses\"")
+			}
+		case "generated_at":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.GeneratedAt = v
@@ -129741,7 +129751,7 @@ func (s *DetectionGetDetectionOverviewOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"generated_at\"")
 			}
 		case "kinds":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Kinds = make([]DetectionGetDetectionOverviewOKKindsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -129757,16 +129767,6 @@ func (s *DetectionGetDetectionOverviewOK) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"kinds\"")
-			}
-		case "mirror_port_hits":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				if err := s.MirrorPortHits.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"mirror_port_hits\"")
 			}
 		case "watchers":
 			requiredBitSet[0] |= 1 << 4
@@ -129968,6 +129968,131 @@ func (s *DetectionGetDetectionOverviewOKAlerts) UnmarshalJSON(data []byte) error
 }
 
 // Encode implements json.Marshaler.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("daily_7d")
+		e.ArrStart()
+		for _, elem := range s.Daily7d {
+			e.Int(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("total")
+		e.Int(s.Total)
+	}
+}
+
+var jsonFieldsNameOfDetectionGetDetectionOverviewOKBadAddresses = [2]string{
+	0: "daily_7d",
+	1: "total",
+}
+
+// Decode decodes DetectionGetDetectionOverviewOKBadAddresses from json.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKBadAddresses to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "daily_7d":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Daily7d = make([]int, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int
+					v, err := d.Int()
+					elem = int(v)
+					if err != nil {
+						return err
+					}
+					s.Daily7d = append(s.Daily7d, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"daily_7d\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Total = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DetectionGetDetectionOverviewOKBadAddresses")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDetectionGetDetectionOverviewOKBadAddresses) {
+					name = jsonFieldsNameOfDetectionGetDetectionOverviewOKBadAddresses[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *DetectionGetDetectionOverviewOKKindsItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -130142,530 +130267,6 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalJSON(data []byte
 }
 
 // Encode implements json.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("latest")
-		e.ArrStart()
-		for _, elem := range s.Latest {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("total")
-		e.Int(s.Total)
-	}
-}
-
-var jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHits = [2]string{
-	0: "latest",
-	1: "total",
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHits from json.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKMirrorPortHits to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "latest":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Latest = make([]DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Latest = append(s.Latest, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"latest\"")
-			}
-		case "total":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Int()
-				s.Total = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"total\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DetectionGetDetectionOverviewOKMirrorPortHits")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHits) {
-					name = jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHits[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("dest")
-		e.Str(s.Dest)
-	}
-	{
-		e.FieldStart("dest_kind")
-		s.DestKind.Encode(e)
-	}
-	{
-		e.FieldStart("device")
-		s.Device.Encode(e)
-	}
-	{
-		e.FieldStart("feeds")
-		e.ArrStart()
-		for _, elem := range s.Feeds {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("seen_via")
-		s.SeenVia.Encode(e)
-	}
-	{
-		e.FieldStart("src_ip")
-		e.Str(s.SrcIP)
-	}
-	{
-		e.FieldStart("ts")
-		json.EncodeDateTime(e, s.Ts)
-	}
-}
-
-var jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItem = [7]string{
-	0: "dest",
-	1: "dest_kind",
-	2: "device",
-	3: "feeds",
-	4: "seen_via",
-	5: "src_ip",
-	6: "ts",
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem from json.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "dest":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Dest = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"dest\"")
-			}
-		case "dest_kind":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				if err := s.DestKind.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"dest_kind\"")
-			}
-		case "device":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Device.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"device\"")
-			}
-		case "feeds":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				s.Feeds = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Feeds = append(s.Feeds, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"feeds\"")
-			}
-		case "seen_via":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				if err := s.SeenVia.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"seen_via\"")
-			}
-		case "src_ip":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				v, err := d.Str()
-				s.SrcIP = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"src_ip\"")
-			}
-		case "ts":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.Ts = v
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"ts\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) {
-					name = jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind as json.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind from json.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind(v) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain
-	default:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("id")
-		e.Str(s.ID)
-	}
-	{
-		e.FieldStart("name")
-		e.Str(s.Name)
-	}
-}
-
-var jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice = [2]string{
-	0: "id",
-	1: "name",
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice from json.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.ID = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"id\"")
-			}
-		case "name":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Name = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"name\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) {
-					name = jsonFieldsNameOfDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia as json.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia from json.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia(v) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow
-	default:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *DetectionGetDetectionOverviewOKWatchersItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -130677,6 +130278,14 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) encodeFields(e *jx.Encoder
 	{
 		e.FieldStart("action")
 		s.Action.Encode(e)
+	}
+	{
+		e.FieldStart("daily_7d")
+		e.ArrStart()
+		for _, elem := range s.Daily7d {
+			e.Int(elem)
+		}
+		e.ArrEnd()
 	}
 	{
 		e.FieldStart("detail")
@@ -130704,14 +130313,15 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfDetectionGetDetectionOverviewOKWatchersItem = [7]string{
+var jsonFieldsNameOfDetectionGetDetectionOverviewOKWatchersItem = [8]string{
 	0: "action",
-	1: "detail",
-	2: "detections_7d",
-	3: "id",
-	4: "last_input_at",
-	5: "module",
-	6: "state",
+	1: "daily_7d",
+	2: "detail",
+	3: "detections_7d",
+	4: "id",
+	5: "last_input_at",
+	6: "module",
+	7: "state",
 }
 
 // Decode decodes DetectionGetDetectionOverviewOKWatchersItem from json.
@@ -130733,8 +130343,28 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"action\"")
 			}
-		case "detail":
+		case "daily_7d":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Daily7d = make([]int, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int
+					v, err := d.Int()
+					elem = int(v)
+					if err != nil {
+						return err
+					}
+					s.Daily7d = append(s.Daily7d, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"daily_7d\"")
+			}
+		case "detail":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Detail = string(v)
@@ -130746,7 +130376,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"detail\"")
 			}
 		case "detections_7d":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.Detections7d = int(v)
@@ -130758,7 +130388,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"detections_7d\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.ID.Decode(d); err != nil {
 					return err
@@ -130768,7 +130398,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "last_input_at":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.LastInputAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -130778,7 +130408,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"last_input_at\"")
 			}
 		case "module":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Module = string(v)
@@ -130790,7 +130420,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"module\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -130809,7 +130439,7 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -375086,50 +374716,6 @@ func (s NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice as json.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Encode(e *jx.Encoder) {
-	if o.Null {
-		e.Null()
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice from json.
-func (o *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice
-		o.Value = v
-		o.Null = true
-		return nil
-	}
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

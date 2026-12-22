@@ -391,6 +391,8 @@
     "badTitle": "Connections to addresses on a threat feed",
     "newTitle": "Kinds of line never seen before from that source",
     "spikesTitle": "Kinds of line far above their daily average",
+    "ai": "AI digest",
+    "aiTitle": "What the AI says to look at first",
     "eventsTitle": "Every line received, {{lines}} per hour now"
   },
   "titleRange": "{{bad}} {{range}}. Today: {{fresh}}, {{spikes}}.",

@@ -2169,6 +2169,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatchAsset_ASettledListProvesNothing`, `TestMatchAsset_XPEraEntriesAreNeverClosedByTheirList`,
   `TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves`, `TestMatchAsset_ShippedComparesWithTheFirstPublicBuildsUpdate`,
   `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
+- **INV-15m** Windows updates are cumulative, so a flaw of Windows Microsoft fixed in or before the month whose update a build carries is
+  fixed in the build, whatever releases its entry names (`winMonthRule`). Which month that is, Microsoft's release information on the box
+  says (`winUpdateMonth`: the newest of `core/winrel` `Updates` of the device's release at or below its revision); what the matched
+  entries hold never changes it, so no single entry can take the month away from a release. Only for a release that information names no
+  update of at or below the build is it read from the entries' own fix builds (`winBuildMonth`). Where the release information dates the
+  build it dates the fixes of the other releases an entry lists too (`winFixedAfter`): one first released after the build's month keeps
+  the entry open, whenever the CVE was published. A fix build no listed update dates says nothing either way; the published month and the
+  other guards of `winMonthRule` still have to hold. `TestWindowsMonth_NoEntryTakesItAway`,
+  `TestWindowsMonth_AFixReleasedAfterTheBuildKeepsTheEntryOpen`, `TestWindowsMonth_ReleaseInformationIsALowerBound`.
 - **INV-15w** A Windows line with its build and no monthly update revision (version exactly `10.0.<build>`, `winBuildOnlyOf`: a
   network read such as NTLM's version field, or a person who typed only the build) decides no CVE either way: every Windows fix is a
   revision of a build, and the build alone may be any monthly update of it (24H2 and Server 2025 share 26100; 17763, 19044 and 26100

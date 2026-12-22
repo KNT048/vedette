@@ -32,10 +32,10 @@ const (
 	HeaderCSRF    = "X-CSRF-Token"
 )
 
-// Session lifetimes: a session ends after 4 hours without a request or 7 days after sign-in,
+// Session lifetimes: a session ends after 24 hours without a request or 7 days after sign-in,
 // whichever comes first. last_seen is refreshed at most once a minute, so a request storm does not write.
 const (
-	IdleTimeout     = 4 * time.Hour
+	IdleTimeout     = 24 * time.Hour
 	AbsoluteTimeout = 7 * 24 * time.Hour
 	touchEvery      = time.Minute
 	// touchWait is how long a request waits for last_seen to be refreshed. The refresh is a courtesy: when

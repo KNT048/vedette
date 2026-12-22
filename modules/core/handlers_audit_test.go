@@ -110,7 +110,7 @@ func TestContract_INV17_AuditDateFilters(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	admin := w.setupAdmin() // 2026-11-09T08:00:00Z, time zone Asia/Ho_Chi_Minh (UTC+7)
-	// A session idles out after 4 hours, so the administrator signs in again after each jump of the clock.
+	// A session idles out after 24 hours, so the administrator signs in again after each jump of the clock.
 	jump := func(d time.Duration) {
 		w.env.Clock.Advance(d)
 		admin = w.client()

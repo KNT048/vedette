@@ -142,7 +142,7 @@ func PackAddresses(day time.Time) (nvdXZ, nvdMeta string, recordsZip []string, e
 		return "", "", nil, err
 	}
 	last := src.archiveURL(day, true)
-	return mirrorBaseURL + mirrorXZ, mirrorBaseURL + mirrorMetaFor, []string{strings.Replace(last, "_2300Z/", "_0000Z/", 1), last}, nil
+	return mirrorBaseURL + mirrorXZ, mirrorBaseURL + mirrorMetaFor, []string{firstRelease(last), last}, nil
 }
 
 // PackRedirectHost is the host a release file of PackAddresses may be redirected to.

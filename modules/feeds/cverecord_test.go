@@ -786,6 +786,42 @@ func TestCVERecordsByID_BusyAndBadFiles(t *testing.T) {
 	}
 }
 
+// The CVE Program published no 23:00 release that day: the same list is read from the day's first release, a cut download included.
+func TestCVERecords_WholeListWithoutTheLastRelease(t *testing.T) {
+	t.Parallel()
+	e, o, _ := recordEnv(t, true)
+	e.setNow(time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC))
+	archive := dailyArchive(t, map[string][]byte{"cves/2024/3xxx/CVE-2024-3400.json": fixture(t, "cveorg/CVE-2024-3400.json")})
+	tries := 0
+	o.serve("/repo/releases/download/cve_2026-11-20_2300Z/2026-11-20_all_CVEs_at_midnight.zip.zip", http.NotFound)
+	o.serve("/repo/releases/download/cve_2026-11-20_0000Z/2026-11-20_all_CVEs_at_midnight.zip.zip", func(w http.ResponseWriter, r *http.Request) {
+		tries++
+		if tries == 1 { // the first answer stops half way
+			w.Header().Set("Content-Length", fmt.Sprint(len(archive)))
+			_, _ = w.Write(archive[:len(archive)/2])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}
+		http.ServeContent(w, r, "a.zip", time.Time{}, bytes.NewReader(archive))
+	})
+	for range 2 {
+		if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hits := o.all()
+	if last := hits[len(hits)-1]; last.header.Get("Range") != fmt.Sprintf("bytes=%d-", len(archive)/2) {
+		t.Fatalf("not resumed: %+v", last)
+	}
+	cur, err := e.svc.st.nvdCursor(t.Context(), selectorRecord)
+	if err != nil || cur == nil || cur.Mode != modeDone || !cur.Until.Equal(time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("cursor %+v %v", cur, err)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2024-3400' AND record_at IS NOT NULL`); n != 1 {
+		t.Fatalf("stored %d", n)
+	}
+}
+
 // The whole list: the daily archive downloads (a cut download goes on from its last byte), only the records the catalogue keeps are
 // stored (a CVE it holds, one published inside the window), the file is deleted, and the next pull reads the change log: the day that is
 // over from its archive of changes, what it does not hold by ID, today's when few.

@@ -117,14 +117,14 @@ func TestPack_RefusesWhatTheManifestDoesNotSay(t *testing.T) {
 			t.Errorf("%s: %v, want ErrPack", name, err)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(dir, m.Files[0].Name))
+	b, err := os.ReadFile(filepath.Join(dir, m.Files[0].Name)) //nolint:gosec // G304: a file the test itself wrote
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := readPackPart(bytes.NewReader(b[:len(b)/2]), m.Files[0], 0, nil, func(packLine, int) error { return nil }); !errors.Is(err, ErrPack) {
 		t.Errorf("half a file: %v, want ErrPack", err)
 	}
-	mb, err := os.ReadFile(filepath.Join(dir, PackManifestFile))
+	mb, err := os.ReadFile(filepath.Join(dir, PackManifestFile)) //nolint:gosec // G304: a file the test itself wrote
 	if err != nil {
 		t.Fatal(err)
 	}

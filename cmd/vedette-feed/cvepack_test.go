@@ -385,3 +385,72 @@ func TestPackRelease(t *testing.T) {
 		t.Errorf("the manifest: %s", manifest)
 	}
 }
+
+// A published pack that does not verify is taken as no pack when the release before is read, and a new one is built and released; the
+// same pack among the files to publish is an error.
+func TestVerify_ABadPublishedPackIsNoPack(t *testing.T) {
+	t.Parallel()
+	secret, pub := signTestKey(t)
+	env := func(string) string { return secret }
+	f := newReviewFixture(t)
+	if err := os.Remove(filepath.Join(f.base, "research.json.minisig")); err != nil {
+		t.Fatal(err)
+	}
+	_, f.pack, _, _ = newPackWorld(t).build()
+	f.carryRun(t)
+	var out bytes.Buffer
+	for _, dir := range []string{f.base, f.out} {
+		if err := runSign([]string{"--dir", dir, "--pubkey", pub}, &out, &out, env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good, goodSig := readOrNil(filepath.Join(f.out, "cve-pack.json")), readOrNil(filepath.Join(f.out, "cve-pack.json.minisig"))
+	key, err := parseSecretKey(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := bytes.Replace(good, []byte(feeds.PackSchema), []byte("vedette.cvepack.v2"), 1)
+	for name, c := range map[string]struct{ manifest, sig []byte }{
+		"not signed":        {good, nil},
+		"damaged":           {good[:len(good)/2], goodSig},
+		"changed":           {append(bytes.Clone(good), '\n'), goodSig},
+		"a later format":    {later, key.sign(feeds.PackStatement(later), "file:cve-pack.json")},
+		"a damaged signing": {good, []byte("x")},
+	} {
+		mp, sp := filepath.Join(f.base, "cve-pack.json"), filepath.Join(f.base, "cve-pack.json.minisig")
+		_ = os.Remove(sp)
+		_ = os.WriteFile(mp, c.manifest, 0o600)
+		if c.sig != nil {
+			_ = os.WriteFile(sp, c.sig, 0o600)
+		}
+		args := []string{"--dir", f.base, "--pubkey", pub}
+		if err := runVerify(args, &out, &out); err == nil {
+			t.Errorf("%s: a strict verify took it", name)
+		}
+		out.Reset()
+		if err := runVerify(append(args, "--drop-bad-pack"), &out, &out); err != nil {
+			t.Errorf("%s: it stopped the run: %v", name, err)
+		}
+		if !strings.Contains(out.String(), "::warning::the published CVE pack does not verify") || !strings.Contains(out.String(), "research.json 2026.12.18.1 ") {
+			t.Errorf("%s: printed %q", name, out.String())
+		}
+		if fileExists(mp) || fileExists(sp) || !fileExists(filepath.Join(f.base, "research.json")) {
+			t.Errorf("%s: left in the base: the wrong files", name)
+		}
+	}
+	// the run goes on as if there had been none: a new pack is released
+	_, f.pack, _, _ = newPackWorld(t).build()
+	if plan, _ := f.carryRun(t); !plan.Release || len(plan.Parts) != 2 {
+		t.Errorf("no new pack was released: %+v", plan)
+	}
+	// a wrong feed file still stops it, and a good pack stays
+	_ = os.WriteFile(filepath.Join(f.base, "cve-pack.json"), good, 0o600)
+	_ = os.WriteFile(filepath.Join(f.base, "cve-pack.json.minisig"), goodSig, 0o600)
+	if err := runVerify([]string{"--dir", f.base, "--pubkey", pub, "--drop-bad-pack"}, &out, &out); err != nil || !fileExists(filepath.Join(f.base, "cve-pack.json")) {
+		t.Errorf("a good pack was dropped: %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(f.base, "research.json.minisig"), []byte("x"), 0o600)
+	if err := runVerify([]string{"--dir", f.base, "--pubkey", pub, "--drop-bad-pack"}, &out, &out); err == nil {
+		t.Error("a feed file with a damaged signature passed")
+	}
+}

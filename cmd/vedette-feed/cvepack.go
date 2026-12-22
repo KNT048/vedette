@@ -450,6 +450,16 @@ func verifyPack(dir string, trust relkeys.Trust, stdout io.Writer) (int, error) 
 	return 1, nil
 }
 
+// dropBadPack removes the pack's manifest and signature from dir.
+func dropBadPack(dir string) error {
+	for _, n := range []string{feeds.PackManifestFile, feeds.PackManifestFile + ".minisig"} {
+		if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, iofs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkNewPack says whether the pack in dir can be released: nil with a note when it cannot.
 func (r *reviewRun) checkNewPack(dir string) *feeds.PackManifest {
 	if dir == "" {

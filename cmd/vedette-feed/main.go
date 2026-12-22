@@ -124,7 +124,7 @@ var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--m
 	"       vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss]\n" +
 	"       vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--identity-maintainer DIR] [--cap-usd X]\n" +
 	"       vedette-feed sign --dir DIR --pubkey KEY\n" +
-	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...]")
+	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...] [--drop-bad-pack]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,

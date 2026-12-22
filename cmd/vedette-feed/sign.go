@@ -4,7 +4,7 @@ package main
 // box checks them.
 //
 //	vedette-feed sign --dir DIR --pubkey KEY
-//	vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...]
+//	vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...] [--drop-bad-pack]
 //
 // sign signs every feed file in DIR that has no signature next to it (a file carried forward from the previous release keeps the
 // signature it was published with) over the statement a box rebuilds for it (each file's own header: communityfeed, openjdkfacts,
@@ -14,6 +14,8 @@ package main
 // never publishes. verify checks every feed file in DIR against the keys given (a release's keys and the feed key: what a box
 // trusts) and prints each file's version and SHA-256. The CVE pack's manifest (cvepack.go) is signed and checked the same way over its
 // own statement, with the hashes of its two parts: sign wants both beside a new manifest, verify checks them when they are there.
+// --drop-bad-pack is for the files of the release before, never for what a run publishes: a pack that is not signed, is damaged or is of
+// a later format is removed from DIR with a warning, as if that release had none, so it cannot hold back the other feed files.
 
 import (
 	"bytes"
@@ -198,6 +200,7 @@ func runVerify(args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	dir := fs.String("dir", "", "the directory of the release's files")
 	var pub keysFlag
+	dropPack := fs.Bool("drop-bad-pack", false, "remove a CVE pack that does not verify from --dir with a warning instead of failing (the release before, not the one to publish)")
 	fs.Var(&pub, "pubkey", "a public key a box trusts for the feed (repeat: the release keys and the feed key)")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *dir == "" || len(pub) == 0 {
 		return errUsage
@@ -232,10 +235,17 @@ func runVerify(args []string, stdout, stderr io.Writer) error {
 		n++
 	}
 	packs, err := verifyPack(*dir, trust, stdout)
-	if err != nil {
+	dropped := err != nil && *dropPack
+	switch {
+	case dropped:
+		_, _ = fmt.Fprintf(stdout, "::warning::the published CVE pack does not verify (%s): it is taken as no pack\n", oneLine(err.Error(), 200))
+		if err := dropBadPack(*dir); err != nil {
+			return fmt.Errorf("verify: the CVE pack: %w", err)
+		}
+	case err != nil:
 		return fmt.Errorf("verify: the CVE pack: %w", err)
 	}
-	if n+packs == 0 {
+	if n+packs == 0 && !dropped {
 		return fmt.Errorf("verify: no feed file in %s", *dir)
 	}
 	return nil

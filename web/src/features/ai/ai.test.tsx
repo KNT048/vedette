@@ -42,6 +42,14 @@ const clearProfiles = () => { aiProfilesStore.set([]); aiAssignStore.update((a) 
 
 beforeEach(() => sessionStorage.clear()) // the half-typed question of Ask AI is kept per tab
 
+/** Types a question into the box of a new conversation and sends it. */
+const askPage = async (question: string) => {
+  const box = await screen.findByRole('textbox', { name: 'Question' })
+  await waitFor(() => expect(box).toBeEnabled())
+  fireEvent.change(box, { target: { value: question } })
+  await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+}
+
 describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   it('the log of calls says a call the provider did not answer failed, not blocked by the cap (S-AI-4)', async () => {
     renderApp('/assistant?tab=usage')
@@ -71,10 +79,9 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     expect(document.body.textContent).not.toMatch(/\$|USD|VND|₫|price|per million/i)
   })
 
-  it('suggested question: the AI block is labelled with model and profile, the table is computed from inventory, tools are read-only', async () => {
+  it('an answer is labelled as AI generated, says which model and profile answered, the table is computed from inventory, tools are read-only', async () => {
     renderApp('/assistant')
-    await enabled(await screen.findByRole('button', { name: 'Which machines still expose RDP?' })) // a chip under the question box
-    await userEvent.click(screen.getByRole('button', { name: 'Which machines still expose RDP?' }))
+    await askPage('Which machines still expose RDP?')
     const region = await screen.findByRole('region', { name: /Answer to: Which machines still expose RDP/ })
     expect(within(region).getByText('AI-generated · review before use')).toBeInTheDocument()
     expect(within(region).getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeInTheDocument() // the primary profile of "Ask your data"
@@ -96,8 +103,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
 
   it('"Which NAS has findings?" answers about NAS only, not every finding', async () => {
     renderApp('/assistant')
-    await enabled(await screen.findByRole('button', { name: 'Which NAS has findings?' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Which NAS has findings?' }))
+    await askPage('Which NAS has findings?')
     const region = await screen.findByRole('region', { name: /Answer to: Which NAS has findings/ })
     expect(within(region).getByText(/There are \d+ NAS/)).toBeInTheDocument()
     expect(within(region).queryByText(/WordPress/)).toBeNull()
@@ -116,8 +122,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   it('with an empty inventory the answer says so instead of claiming nothing is open', async () => {
     assetsStore.set([])
     renderApp('/assistant')
-    await enabled(await screen.findByRole('button', { name: 'Which machines still expose RDP?' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Which machines still expose RDP?' }))
+    await askPage('Which machines still expose RDP?')
     expect(await screen.findByText(/The inventory has no devices yet/)).toBeInTheDocument()
   })
 
@@ -134,7 +139,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
     // While the AI works the button is busy and a note says how long it may take
     expect(await screen.findByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByText(/this can take up to two minutes/)).toBeInTheDocument()
+    expect(screen.getByText(/This can take up to two minutes/)).toBeInTheDocument()
     answer()
     expect(await screen.findByRole('alert')).toHaveTextContent('The provider did not answer.')
     // The failure stands where the answer would be, with the question; no "No questions yet" under it
@@ -170,23 +175,23 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     }
   })
 
-  it('a question longer than the box takes (500) says so and Ask stays off; near the limit a counter shows', async () => {
+  it('a question longer than the box takes (2000) says so and Ask stays off; near the limit a counter shows', async () => {
     renderApp('/assistant')
     const box = await screen.findByLabelText('Question')
     await enabled(box)
     await userEvent.click(box)
-    await userEvent.paste('x'.repeat(420))
-    expect(screen.getByText('420 of 500 characters')).toBeInTheDocument()
+    await userEvent.paste('x'.repeat(1620))
+    expect(screen.getByText('1620 of 2000 characters')).toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'x'.repeat(12000) } }) // a programmatic fill skips maxLength
-    expect(box).toHaveAccessibleDescription('A question has 500 characters at most; this one has 12000. Shorten it, then ask.')
+    expect(box).toHaveAccessibleDescription('A question has 2000 characters at most; this one has 12000. Shorten it, then ask.')
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })
 
   it('a viewer sees the meter but cannot ask', async () => {
     renderApp('/assistant', { role: 'viewer' })
-    const btn = await screen.findByRole('button', { name: 'Which machines still expose RDP?' })
-    expect(btn).toBeDisabled()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Which machines still expose RDP?' })).toHaveAttribute('title', expect.stringMatching(/Operator/)))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ask' })).toHaveAttribute('title', expect.stringMatching(/Operator/)))
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+    expect(screen.queryByRole('group', { name: 'Suggested questions' })).toBeNull()
     await userEvent.click(screen.getByRole('link', { name: 'Usage' }))
     expect(await screen.findByRole('progressbar')).toBeInTheDocument()
   })

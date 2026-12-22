@@ -104,6 +104,24 @@ func (UnimplementedHandler) AiGetAiAskConnections(ctx context.Context) (r *AiGet
 	return r, ht.ErrNotImplemented
 }
 
+// AiGetAiAskProgressID implements ai_get_ai_ask_progress_id operation.
+//
+// How far a running question of the signed-in person is; 404 when none runs under this id.
+//
+// GET /ai/ask/progress/{id}
+func (UnimplementedHandler) AiGetAiAskProgressID(ctx context.Context, params AiGetAiAskProgressIDParams) (r *AiGetAiAskProgressIDOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiGetAiAskSuggestions implements ai_get_ai_ask_suggestions operation.
+//
+// Up to three questions worth asking now, from the state of the box (no AI call).
+//
+// GET /ai/ask/suggestions
+func (UnimplementedHandler) AiGetAiAskSuggestions(ctx context.Context) (r *AiGetAiAskSuggestionsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiGetAiAssignments implements ai_get_ai_assignments operation.
 //
 // Job assignments: each AI job has a primary and fallback profile; privacy rule.

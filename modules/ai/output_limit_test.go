@@ -115,11 +115,11 @@ func TestAskACutTurnRunsNoTool(t *testing.T) {
 	}
 	a.fake.mu.Unlock()
 	a.ask("Which machines still expose RDP?", 502, "ai_cut_off")
-	if a.data.readCount() != 0 {
+	if a.data.readCount() != summaryRead {
 		t.Fatal("a tool of a cut turn ran")
 	}
 	reqs := a.fake.askRequests()
-	if len(reqs) != 2 || reqs[0].MaxTokens != 6000 || reqs[1].MaxTokens != 12000 {
+	if len(reqs) != 2 || reqs[0].MaxTokens != 8000 || reqs[1].MaxTokens != 16000 {
 		t.Fatalf("requests = %d", len(reqs))
 	}
 }

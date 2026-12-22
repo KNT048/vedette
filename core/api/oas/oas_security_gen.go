@@ -44,6 +44,8 @@ var operationRolesSession = map[string][]string{
 	AiGetAiActivitySettingsOperation:                                 []string{},
 	AiGetAiActivityVerifyOperation:                                   []string{},
 	AiGetAiAskConnectionsOperation:                                   []string{},
+	AiGetAiAskProgressIDOperation:                                    []string{},
+	AiGetAiAskSuggestionsOperation:                                   []string{},
 	AiGetAiAssignmentsOperation:                                      []string{},
 	AiGetAiAssignmentsSuggestionOperation:                            []string{},
 	AiGetAiConfigOperation:                                           []string{},

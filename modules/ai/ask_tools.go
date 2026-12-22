@@ -18,8 +18,8 @@ import (
 	"github.com/knt048/vedette/core/conn/read"
 )
 
-// The read tools of "Ask your data" (S-AI-5, INV-14): six of the box (search_assets, list_findings, get_finding,
-// device_updates, lookup_cve, lookup_ioc) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
+// The read tools of "Ask your data" (S-AI-5, INV-14): eight of the box (search_assets, list_findings, get_finding,
+// device_updates, lookup_cve, lookup_ioc, events_around, read_box) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
 // schema (unknown fields, wrong types, out-of-range numbers and malformed ids are refused before anything is read), the answer is
 // capped in rows and bytes, and every text field is cleaned: the loop fences it and runs the hooks on it (ask_loop.go).
 
@@ -68,8 +68,8 @@ type toolImpl struct {
 // Limits of the result of one call. Every turn of a question sends the whole conversation again, so a result is paid for
 // once per turn that follows it: the lists are summaries (counts over everything that matched, then the first rows) and small.
 const (
-	askResultBytes = 4 << 10  // what one call returns to the model
-	askTotalBytes  = 12 << 10 // what all calls of one question return
+	askResultBytes = 8 << 10  // what one call returns to the model
+	askTotalBytes  = 32 << 10 // what all calls of one question return
 	askRowsDefault = 10
 	askRowsMax     = 50
 	askMaxArgs     = 4 << 10 // the arguments of one call, encoded
@@ -264,9 +264,9 @@ func productTool(name, desc, schema string, spec map[string]argSpec, required []
 
 // productTools are the tools of the box. A tool whose data door is missing is not offered: the model is never told of a tool that
 // would only fail.
-func (s *Service) productTools() []toolImpl {
+func (s *Service) productTools(data Data) []toolImpl {
 	var out []toolImpl
-	if d := s.cfg.Data; d != nil {
+	if d := data; d != nil {
 		out = append(out,
 			productTool("search_assets", searchAssetsDesc, searchAssetsSchema, searchAssetsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolSearchAssets(ctx, d, a) }, JobLogInvestigate),
 			productTool("list_findings", listFindingsDesc, listFindingsSchema, listFindingsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolListFindings(ctx, d, a) }),
@@ -274,7 +274,7 @@ func (s *Service) productTools() []toolImpl {
 			productTool("lookup_ioc", lookupIOCDesc, lookupIOCSchema, map[string]argSpec{"kind": {kind: "string", enum: []string{"ip", "domain"}}, "value": {kind: "string", max: 253}}, []string{"kind", "value"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupIOC(ctx, d, a) }, JobLogInvestigate),
 		)
 	}
-	if d, up := s.cfg.Data, s.cfg.Updates; d != nil && up != nil {
+	if d, up := data, s.cfg.Updates; d != nil && up != nil {
 		out = append(out, productTool("device_updates", deviceUpdatesDesc, deviceUpdatesSchema, deviceUpdatesArgs, []string{"device"}, func(ctx context.Context, a map[string]any) (toolOut, error) {
 			return s.toolDeviceUpdates(ctx, d, up, a)
 		}))
@@ -284,8 +284,11 @@ func (s *Service) productTools() []toolImpl {
 	}
 	if s.cfg.LogAround != nil {
 		t := productTool("events_around", eventsAroundDesc, eventsAroundSchema, eventsAroundArgs, []string{"ip"}, s.toolEventsAround)
-		t.Jobs = []Job{JobLogInvestigate}
+		t.Jobs = []Job{JobAskMyData, JobLogInvestigate}
 		out = append(out, t)
+	}
+	if s.cfg.AskArea != nil {
+		out = append(out, s.readBoxTool(data))
 	}
 	return out
 }

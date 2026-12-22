@@ -66,6 +66,7 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 	// the log-digest job reads the digest of the logs module (ailogdigest.go)
 	cfg.LogDigest = aiLogDigest(d)
 	cfg.LogAround = aiLogAround(d)
+	cfg.AskArea = aiAskArea(d) // the parts of the box read_box reads (askdata.go)
 
 	if d.Reg != nil { // a nil *modreg.Registry inside the interface would not compare equal to nil
 		cfg.Modules = d.Reg

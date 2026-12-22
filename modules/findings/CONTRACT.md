@@ -928,8 +928,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the version is at or past (`namedByRelease`), with evidence that says the AI inferred it. When the
   line the AI wrote does not place the version (it named the product or the start of the range), the line is the train of the quote's own
   "before X" that the version is on (`onQuotedTrain`, at least two numbers), so the same quote gives the same answer whatever words the AI
-  put in the line; it also speaks for the other releases of that train before X, with no new research. A reading stored as unsure for that
-  reason alone is read this way too (`heal`), with no AI call (`TestInferredReading_TheTrainComesFromTheQuote`)
+  put in the line; it also speaks for the other releases of that train before X, with no new research. Both only when every
+  release of the train in the quote is written as the end or the start of a range (`boundsOnly`): "7.2.3 and later before 7.2.9" says
+  nothing for 7.2.1. A reading of the CVE record stored as unsure for that reason alone is read this way too (`heal`), with no AI call,
+  unless the question holds a row of the product's own on that train (`ownRowsOnLine`); it never stands as the older answer of a finding
+  (`TestInferredReading_TheTrainComesFromTheQuote`, `TestHeal_OnlyWhatTheLineWordsHeldBack`)
   (`TestLineReading_AnInferenceFromAnotherProductsLineOnlyOpens`, `TestLineStatement_AnInferredReadingIsNeverAFix`,
   `TestLineReading_AnInferenceFromARangeOfTheOtherProductsLine`).
   Asymmetry: inside the stated affected releases is a finding by itself (range origin

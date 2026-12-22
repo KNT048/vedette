@@ -48,10 +48,7 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 			return winFixOf(ci, f)
 		}
 	}
-	var key []identity
-	if keyedTo(s, v) {
-		key = keyIDs(v)
-	}
+	in, key := fixNames(in, rowKeys(s), v)
 	exact := func() (Fix, bool) { // an exact release the CVE record's CNA lists, and the fix on its train its finding rests on
 		fix, ok := cnaExactFixOf(s, in, v, key)
 		return Fix{Kind: FixUpdate, Version: fix}, ok

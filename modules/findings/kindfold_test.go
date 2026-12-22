@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/content/cpenames"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -279,7 +280,7 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if want := "rule:names-3-" + productid.ModelAliasesStamp(); scopeRule != want {
+	if want := "rule:names-4-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp(); scopeRule != want {
 		t.Errorf("scopeRule %q, want %q: the rule names its data, so a regenerated alias file fills every box once more", scopeRule, want)
 	}
 }

@@ -143,8 +143,14 @@ func boundedRow(c CPE, af Affected) bool {
 }
 
 // foldNote is the sentence a finding adds when only a kind fold of the line's names reaches v's rows (no row names the line's own
-// product): how NVD writes the product, so the reader sees why the line and the CVE meet. "" otherwise.
+// product): how NVD writes the product, so the reader sees why the line and the CVE meet. "" otherwise. in is the reading the match
+// took: it holds further stems only when they opened the finding (readNames).
 func foldNote(in swInfo, v Vuln) string {
+	if in.hasShort() {
+		if n := foldNote(in.exact(), v); n != "" {
+			return n
+		}
+	}
 	named := ""
 	for _, af := range v.Affected {
 		c, err := af.cpe()
@@ -162,6 +168,10 @@ func foldNote(in swInfo, v Vuln) string {
 	}
 	if named == "" {
 		return ""
+	}
+	if in.hasShort() {
+		return fmt.Sprintf("NVD writes this product as %s: the same name apart from a release year, an edition, the maker's company word or a last word "+
+			"\"server\" or \"suite\".", clean(named))
 	}
 	return fmt.Sprintf("NVD writes this product as %s; Vedette reads one maker's product as one however each list spells it: "+
 		"the maker's legal-form words, a version or note after the name, and a trailing \"firmware\", \"hardware\" or \"software\" aside.", clean(named))

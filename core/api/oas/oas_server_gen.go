@@ -481,6 +481,12 @@ type Handler interface {
 	//
 	// GET /core/setup/restore
 	CoreGetCoreSetupRestore(ctx context.Context) (NilCoreGetCoreSetupRestoreOK, error)
+	// CoreGetCoreSkips implements core_get_core_skips operation.
+	//
+	// The optional prompts an administrator skipped.
+	//
+	// GET /core/skips
+	CoreGetCoreSkips(ctx context.Context) (*CoreGetCoreSkipsOK, error)
 	// CoreGetCoreStatus implements core_get_core_status operation.
 	//
 	// Health basics of the box for every role: free and total disk space of the data directory, how the
@@ -886,6 +892,13 @@ type Handler interface {
 	//
 	// POST /core/setup/restore/upload
 	CorePostCoreSetupRestoreUpload(ctx context.Context, req CorePostCoreSetupRestoreUploadReq, params CorePostCoreSetupRestoreUploadParams) (*CorePostCoreSetupRestoreUploadOK, error)
+	// CorePostCoreSkips implements core_post_core_skips operation.
+	//
+	// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:; any other
+	// is 400 invalid_key.
+	//
+	// POST /core/skips
+	CorePostCoreSkips(ctx context.Context, req *CorePostCoreSkipsReq) (*CorePostCoreSkipsOK, error)
 	// CorePostCoreUpdatesApply implements core_post_core_updates_apply operation.
 	//
 	// Install the new version of one component; for the software it starts a run (UpdatesState.run, 409

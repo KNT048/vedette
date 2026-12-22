@@ -19899,6 +19899,21 @@ func (s *CoreGetCoreSetupRestoreOKStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+type CoreGetCoreSkipsOK struct {
+	// The keys of the skipped prompts.
+	Keys []string `json:"keys"`
+}
+
+// GetKeys returns the value of Keys.
+func (s *CoreGetCoreSkipsOK) GetKeys() []string {
+	return s.Keys
+}
+
+// SetKeys sets the value of Keys.
+func (s *CoreGetCoreSkipsOK) SetKeys(val []string) {
+	s.Keys = val
+}
+
 // Health basics of the box that every role may read: times, a yes/no and byte counts only.
 type CoreGetCoreStatusOK struct {
 	// The filesystem of the box's data directory; null when it cannot be read.
@@ -47134,6 +47149,46 @@ func (s CorePostCoreSetupRestoreUploadReq) Read(p []byte) (n int, err error) {
 		return 0, io.EOF
 	}
 	return s.Data.Read(p)
+}
+
+type CorePostCoreSkipsOK struct {
+	// The keys of the skipped prompts.
+	Keys []string `json:"keys"`
+}
+
+// GetKeys returns the value of Keys.
+func (s *CorePostCoreSkipsOK) GetKeys() []string {
+	return s.Keys
+}
+
+// SetKeys sets the value of Keys.
+func (s *CorePostCoreSkipsOK) SetKeys(val []string) {
+	s.Keys = val
+}
+
+type CorePostCoreSkipsReq struct {
+	Key  string `json:"key"`
+	Skip bool   `json:"skip"`
+}
+
+// GetKey returns the value of Key.
+func (s *CorePostCoreSkipsReq) GetKey() string {
+	return s.Key
+}
+
+// GetSkip returns the value of Skip.
+func (s *CorePostCoreSkipsReq) GetSkip() bool {
+	return s.Skip
+}
+
+// SetKey sets the value of Key.
+func (s *CorePostCoreSkipsReq) SetKey(val string) {
+	s.Key = val
+}
+
+// SetSkip sets the value of Skip.
+func (s *CorePostCoreSkipsReq) SetSkip(val bool) {
+	s.Skip = val
 }
 
 type CorePostCoreUpdatesApplyOK struct {

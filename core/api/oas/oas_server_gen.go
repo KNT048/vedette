@@ -1717,6 +1717,15 @@ type Handler interface {
 	//
 	// POST /findings/review/confirm
 	FindingsPostFindingsReviewConfirm(ctx context.Context, req *FindingsPostFindingsReviewConfirmReq) (*FindingsPostFindingsReviewConfirmOK, error)
+	// FindingsPostFindingsVersionSkip implements findings_post_findings_version_skip operation.
+	//
+	// Skip (skip true) or bring back the version prompt of one software line of a device (software empty:
+	// its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt
+	// back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped /
+	// findings.version_unskipped.
+	//
+	// POST /findings/version-skip
+	FindingsPostFindingsVersionSkip(ctx context.Context, req *FindingsPostFindingsVersionSkipReq) (*FindingsPostFindingsVersionSkipOK, error)
 	// HoneypotDeleteHoneypotTokensID implements honeypot_delete_honeypot_tokens_id operation.
 	//
 	// Delete a honey token; the planted copy stops alerting.

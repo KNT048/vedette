@@ -135362,6 +135362,9 @@ type FindingsGetFindingsOverviewOKPossibleVersionWaitingItem struct {
 	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
 	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
 	Releases []string `json:"releases"`
+	// A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it
+	// only on request. false again once an exploited CVE reaches the line that was not there at the skip.
+	Skipped bool `json:"skipped"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware `json:"software"`
@@ -135402,6 +135405,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReleases() 
 	return s.Releases
 }
 
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSkipped() bool {
+	return s.Skipped
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSoftware() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
 	return s.Software
@@ -135440,6 +135448,11 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReason(val 
 // SetReleases sets the value of Releases.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReleases(val []string) {
 	s.Releases = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetSkipped(val bool) {
+	s.Skipped = val
 }
 
 // SetSoftware sets the value of Software.
@@ -137473,6 +137486,9 @@ type FindingsGetFindingsPossibleOKCountsVersionWaitingItem struct {
 	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
 	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
 	Releases []string `json:"releases"`
+	// A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it
+	// only on request. false again once an exploited CVE reaches the line that was not there at the skip.
+	Skipped bool `json:"skipped"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware `json:"software"`
@@ -137513,6 +137529,11 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReleases() []
 	return s.Releases
 }
 
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSkipped() bool {
+	return s.Skipped
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSoftware() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
 	return s.Software
@@ -137551,6 +137572,11 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReason(val Fi
 // SetReleases sets the value of Releases.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReleases(val []string) {
 	s.Releases = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetSkipped(val bool) {
+	s.Skipped = val
 }
 
 // SetSoftware sets the value of Software.
@@ -175534,6 +175560,56 @@ func (s *FindingsPostFindingsReviewConfirmReq) SetIds(val []string) {
 // SetIncludeExploited sets the value of IncludeExploited.
 func (s *FindingsPostFindingsReviewConfirmReq) SetIncludeExploited(val []string) {
 	s.IncludeExploited = val
+}
+
+type FindingsPostFindingsVersionSkipOK struct {
+	Skipped bool `json:"skipped"`
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FindingsPostFindingsVersionSkipOK) GetSkipped() bool {
+	return s.Skipped
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsPostFindingsVersionSkipOK) SetSkipped(val bool) {
+	s.Skipped = val
+}
+
+type FindingsPostFindingsVersionSkipReq struct {
+	Device   string `json:"device"`
+	Skip     bool   `json:"skip"`
+	Software string `json:"software"`
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsPostFindingsVersionSkipReq) GetDevice() string {
+	return s.Device
+}
+
+// GetSkip returns the value of Skip.
+func (s *FindingsPostFindingsVersionSkipReq) GetSkip() bool {
+	return s.Skip
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsPostFindingsVersionSkipReq) GetSoftware() string {
+	return s.Software
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsPostFindingsVersionSkipReq) SetDevice(val string) {
+	s.Device = val
+}
+
+// SetSkip sets the value of Skip.
+func (s *FindingsPostFindingsVersionSkipReq) SetSkip(val bool) {
+	s.Skip = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsPostFindingsVersionSkipReq) SetSoftware(val string) {
+	s.Software = val
 }
 
 // HoneypotDeleteHoneypotTokensIDNoContent is response for HoneypotDeleteHoneypotTokensID operation.

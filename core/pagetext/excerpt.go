@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The budgets of the passages cut from one page.
@@ -33,11 +34,42 @@ const (
 	LabelHeading = "[heading] "
 )
 
-// reLabel finds the labels in a quote.
+// Labels of the lines of a CVE record's digest (findings' researchDigest): the appliance's, never the record's words. A label added
+// here is written into recordLabels too, so a quote never keeps it.
+const (
+	LabelDescription = "Description: "
+	LabelSolution    = "Vendor's solution: "
+	LabelWorkaround  = "Workaround: "
+	LabelRecordRow   = "Row: "
+	LabelReference   = "Reference: "
+)
+
+var recordLabels = []string{LabelDescription, LabelSolution, LabelWorkaround, LabelRecordRow, LabelReference}
+
+// minUnlabelled is the shortest rest a record label is dropped from: a quote check refuses a shorter quote (12 characters), so a page's
+// own short line that starts with the same word ("Workaround: none") stays whole.
+const minUnlabelled = 12
+
+// reLabel finds the labels of an excerpt in a quote.
 var reLabel = regexp.MustCompile(`\[(?:table header|row|section|section lead|heading)\] ?`)
 
-// DropLabels removes the appliance's labels from a text (a quote the AI copied with them).
-func DropLabels(s string) string { return reLabel.ReplaceAllString(s, "") }
+// DropLabels removes the appliance's labels from a text (a quote the AI copied with them): an excerpt's labels anywhere, a record
+// digest's label only at the start, where the digest writes it. What is left is still a run of the text it was copied from, so a page
+// whose own sentence starts with the same word still holds the quote.
+func DropLabels(s string) string {
+	s = strings.TrimSpace(reLabel.ReplaceAllString(s, ""))
+	plain := strings.ReplaceAll(s, "’", "'") // as a model may write the apostrophe of "Vendor's"
+	for _, l := range recordLabels {
+		if len(plain) < len(l) || !strings.EqualFold(plain[:len(l)], l) {
+			continue
+		}
+		_, rest, _ := strings.Cut(s, ":") // every label ends at its first colon
+		if rest = strings.TrimSpace(rest); utf8.RuneCountInString(rest) >= minUnlabelled {
+			return rest
+		}
+	}
+	return s
+}
 
 var (
 	reAdvisory  = []*regexp.Regexp{regexp.MustCompile(`\b([A-Za-z]{2,8})[-_]?(\d{2,4})[-_:](\d{1,7})\b`), regexp.MustCompile(`\b([A-Za-z]{2,6})(\d{4,8})\b`)}

@@ -147,3 +147,21 @@ func TestIDPattern_ManyAdvisories(t *testing.T) {
 		}
 	}
 }
+
+func TestDropLabels(t *testing.T) {
+	for in, want := range map[string]string{
+		"Row: acme widget: affected from 3.0 before 3.4.2 [cna]": "acme widget: affected from 3.0 before 3.4.2 [cna]",
+		"Vendor's solution: Upgrade to 3.4.2 or above.":          "Upgrade to 3.4.2 or above.",
+		"Vendor’s solution: Upgrade to 3.4.2 or above.":          "Upgrade to 3.4.2 or above.",
+		"description: a flaw in the viewer":                      "a flaw in the viewer",
+		"[row] Row: acme widget 3.4.2 | fixed":                   "acme widget 3.4.2 | fixed",
+		"Workaround: none":                                       "Workaround: none",                        // too short to check without its first word
+		"See the Workaround: turn the viewer off":                "See the Workaround: turn the viewer off", // the page's own words
+		"Rows: 1.2.3 and later are affected":                     "Rows: 1.2.3 and later are affected",
+		"[section lead] Fixed in 3.4.2.":                         "Fixed in 3.4.2.",
+	} {
+		if got := DropLabels(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

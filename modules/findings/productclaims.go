@@ -170,9 +170,15 @@ func withPageDefaults(ranges, defaults []communityfeed.Claim, dropped map[string
 
 // productClaims are the product claims a stored reading of the box's own research may share (ResearchDetail.Claims), as communityfeed
 // claims of the record as it is now: none for a reading another box shared, a product with no standard id or another wire scheme than
-// the one they were kept in; never a claim whose quote is a row of the CVE record (every box reads those), nor one that no longer
+// the one they were kept in; never a claim whose quote is a row of the CVE record or no words of the record it cites (mayLeave), nor one that no longer
 // validates; a page's default only with its page's ranges (withPageDefaults).
 func productClaims(st LineStatement, rec CVERecordText) []communityfeed.Claim {
+	return detailClaims(st, rec, true)
+}
+
+// detailClaims is productClaims, with the rule on what the feed takes (mayLeave) only when leaving: a person's "no" covers the facts
+// whatever they quote (refusals.facts).
+func detailClaims(st LineStatement, rec CVERecordText, leaving bool) []communityfeed.Claim {
 	if st.Research == nil || st.IsCommunity() || len(st.Research.Detail.Claims) == 0 {
 		return nil
 	}
@@ -189,7 +195,7 @@ func productClaims(st LineStatement, rec CVERecordText) []communityfeed.Claim {
 			QuoteCheck: rc.QuoteCheck, Model: communityfeed.ModelFamily(st.Model), ResearchedAt: communityfeed.Day(st.AskedAt),
 			RecordModified: communityfeed.RecordTime(rec.Modified)}
 		_, okURL := claimURL(st.CVE, recordPage(st.CVE, rc.URL), rec.Refs)
-		ok := okURL && rc.Scheme == scheme && !recordRow(rec, rc.Quote) && communityfeed.Sendable(c)
+		ok := okURL && rc.Scheme == scheme && (!leaving || mayLeave(rec, rc.URL, rc.Quote)) && communityfeed.Sendable(c)
 		switch {
 		case rc.Scope == communityfeed.ScopeDefault:
 			if ok {

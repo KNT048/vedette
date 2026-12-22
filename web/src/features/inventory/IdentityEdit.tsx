@@ -23,7 +23,7 @@ import type { AssetKind } from '@/lib/types'
 import type { DeviceDetail, Observation } from './types'
 import { changedFindings, focusResult, useIdentityWords, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
-import { OS_FAMILIES, otherSystem, pickOf, RELEASE_RE } from './osChoices'
+import { OS_FAMILIES, otherSystem, pickOf, RELEASE_RE, namesComputerOs, windowsProductName } from './osChoices'
 
 type Observed = NonNullable<DeviceDetail['asset']['os']>
 type OsCorrection = NonNullable<DeviceDetail['asset']['os_correction']>
@@ -240,6 +240,9 @@ function OsForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: Identity
   const overrides = own && next && otherSystem(next, own.value) ? statedBy(t, own) : null
   // the choice is what the sources detect: nothing is pinned, so nothing is used "until you go back"
   const followsSources = !!next && !!detected && same(next, detected.value)
+  // the device cannot be checked and nothing on it is read: a computer's system name will not change that, said before the save
+  const picking = chosen()
+  const needsMore = d.check?.state === 'cannot_check' && !d.asset.software.some((s) => !s.not_installed) && !!picking && namesComputerOs(picking)
   const now = c ? `${c.value} · ${t('identity.setByHand', { date: fmtDate(c.set_at) })}` : d.asset.os ? `${d.asset.os.value} · ${seenText(t, d.asset.os)}` : null
   const option = (key: OsChoice, n: string, label: ReactNode, sub: string | null) => <Choice key={key} id={`${id}-${n}`} value={key} label={label} sub={sub} />
   return (
@@ -293,6 +296,7 @@ function OsForm({ d, out, onClose, suggested }: { d: DeviceDetail; out: Identity
             {detected && same(next, detected.value) ? t(c ? 'identity.os.isDetectedBack' : 'identity.os.isDetected', { os: next }) : t('identity.os.willBe', { os: next })}
           </p>
         ) : null}
+        {needsMore && !done.saved ? <p className="text-meta text-muted" data-testid="os-needs-more">{t(windowsProductName(picking) ? 'identity.os.needsBuild' : 'identity.os.needsSoftware')}</p> : null}
         {overrides && !done.saved ? <p className="text-meta text-warn [overflow-wrap:anywhere]" data-testid="os-overrides">{t('identity.os.overrides', { theirs: upperFirst(overrides) })}</p>
           : choice !== 'detected' && !followsSources && !done.saved ? <p className="text-meta text-warn">{t('identity.os.everywhere')}</p> : null}
         <DialogFooter error={save} result={done.result}>

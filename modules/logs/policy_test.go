@@ -17,8 +17,11 @@ func (e *env) setPolicy(id string, save bool, hours int, limit int64) {
 		v = limit
 	}
 	if err := e.cfg.Write(e.t.Context(), func(tx *sql.Tx) error {
-		for _, table := range []string{"logs_sources", "logs_other_sources"} {
-			if _, err := tx.ExecContext(e.t.Context(), `UPDATE `+table+` SET save_lines = ?, keep_hours = ?, max_bytes = ? WHERE id = ?`, save, hours, v, id); err != nil {
+		for _, q := range []string{
+			`UPDATE logs_sources SET save_lines = ?, keep_hours = ?, max_bytes = ? WHERE id = ?`,
+			`UPDATE logs_other_sources SET save_lines = ?, keep_hours = ?, max_bytes = ? WHERE id = ?`,
+		} {
+			if _, err := tx.ExecContext(e.t.Context(), q, save, hours, v, id); err != nil {
 				return err
 			}
 		}

@@ -55,7 +55,7 @@
 
    Safe checks, Traps, Logs, Intrusion detection, AI and Reports are Preview modules: the two bundles leave them off. Pick them under **Custom**, or turn each on later from its row in **Settings → Modules**.
 
-7. **Extras (optional)**. The box is set up and you are signed in. Connect what you already have: a **VulnCheck key** (more exploited CVEs, often before CISA lists them; the community key is free), an **AI model** (offered when the AI assistant module is on) and an **alert channel**. Each opens the same form as its page in **Settings**, and shows **Added** once it is saved. Press **Go to Home** when you are done, or **Skip for now**: Settings keeps each of them, and Home reminds you of the alert channel until one is on.
+7. **Extras (optional)**. The box is set up and you are signed in. Connect what you already have: a **VulnCheck key** (more exploited CVEs, often before CISA lists them; the community key is free: [how to get one](09-vulncheck-key.md)), an **AI model** (offered when the AI assistant module is on) and an **alert channel**. Each opens the same form as its page in **Settings**, and shows **Added** once it is saved. Press **Go to Home** when you are done, or **Skip for now**: Settings keeps each of them, and Home reminds you of the alert channel until one is on.
 
    ![The optional Extras step](images/01-setup-extras.webp)
 

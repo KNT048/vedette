@@ -1,8 +1,9 @@
 package inventory
 
 import (
-	"net/netip"
+	"database/sql"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -35,25 +36,30 @@ func TestProfileText_HoldsNoNameAddressTitleOrCertificate(t *testing.T) {
 	}
 }
 
-// profileEnv is readerEnv with the box's own gate table and three devices with the same card maker's profile.
-func profileEnv(t *testing.T) (*applierEnv, *fakeReader, Settings) {
+// profileEnv is readerEnv with the box's own gate table, scanning on inside 10.20.0.0/24 at 40 packets a second.
+func profileEnv(t *testing.T) (*applierEnv, *fakeReader) {
 	e, f := readerEnv(t)
 	e.svc.gates = appliedGates
-	confirmed := "2026-12-01T00:00:00.000Z"
-	st := Settings{LANRanges: []string{"10.20.0.0/24"}, FragileKinds: slices.Clone(defaultFragileKinds), ScopeConfirmedAt: &confirmed}
-	st.Active.Enabled, st.Active.Rate = true, 40
-	return e, f, st
+	for k, v := range map[string]string{"lan_ranges": `["10.20.0.0/24"]`, "scope": `{"confirmed_at":"2026-12-01T00:00:00.000Z","confirmed_by":"op@example.test"}`,
+		"active": `{"enabled":true,"days":[1],"from":"22:00","to":"05:00","rate":40,"exclusions":[]}`} {
+		e.exec(`INSERT INTO inv_setting (key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, 'system') ON CONFLICT (key) DO UPDATE SET value = excluded.value`, k, v, e.ts())
+	}
+	return e, f
 }
 
-// policy is ScanPolicy of the device with the settings st, its gentle scan done.
-func (e *applierEnv) policy(id string, st Settings) ScanDecision {
+// scanned gives the device an address in the scan networks and its gentle scan done.
+func (e *applierEnv) scanned(id, ip string) {
 	e.t.Helper()
-	f, _, err := e.svc.scanFactsIn(e.t.Context(), e.db.Reader(), id)
+	e.exec(`UPDATE inv_asset SET ip = ?, first_scan_at = ? WHERE id = ?`, ip, e.ts(), id)
+}
+
+func (e *applierEnv) policy(id string) ScanDecision {
+	e.t.Helper()
+	d, err := e.svc.ScanPolicy(e.t.Context(), id)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	f.addr, f.firstScan = netip.MustParseAddr("10.20.0.7"), true
-	return decideScan(f, st, nil)
+	return d
 }
 
 const dellProfile = "card maker: Dell Inc."
@@ -78,22 +84,23 @@ func TestProfileType_OpensTheVersionsScanOnlyWhenNothingFragileFits(t *testing.T
 		{"nothing", TextReading{CannotTell: true, Confidence: "low"}, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			e, f, st := profileEnv(t)
+			e, f := profileEnv(t)
 			e.device("a1", "", "passive", "Dell Inc.")
+			e.scanned("a1", "10.20.0.7")
 			f.answers[dellProfile] = c.r
 			e.pass()
 			if got := e.applied("a1", SourceAI); slices.Contains(got, "kind="+c.r.Type) != c.applied {
 				t.Fatalf("applied %v, want the type: %v (asked %q)", got, c.applied, f.texts())
 			}
-			d := e.policy("a1", st)
+			d := e.policy("a1")
 			if d.Allowed || d.Reason != ReasonUnclassifiedPassiveOnly || d.VersionsOnly != c.versions {
 				t.Fatalf("policy %+v, want refused with versions only %v", d, c.versions)
 			}
 			if c.versions && d.Rate != 10 {
 				t.Errorf("rate %d, want a quarter of 40", d.Rate)
 			}
-			if v := decideVuln(scanFacts{addr: netip.MustParseAddr("10.20.0.7"), kind: "unknown", origin: "discovered", regular: "follow", likely: "server"}, st, nil, false, false); v.Allowed {
-				t.Error("a likely type let the vulnerability check run by itself")
+			if v, err := e.svc.VulnScanPolicy(t.Context(), "a1", false, false); err != nil || v.Allowed {
+				t.Errorf("a likely type let the vulnerability check run by itself: %+v, %v", v, err)
 			}
 		})
 	}
@@ -101,9 +108,10 @@ func TestProfileType_OpensTheVersionsScanOnlyWhenNothingFragileFits(t *testing.T
 
 func TestProfileType_AFragileFlagNeverAndAPersonsWordHold(t *testing.T) {
 	t.Parallel()
-	e, f, st := profileEnv(t)
-	for _, id := range []string{"a1", "a2", "a3", "a4"} {
+	e, f := profileEnv(t)
+	for i, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.device(id, "", "passive", "Dell Inc.")
+		e.scanned(id, "10.20.0."+strconv.Itoa(10+i))
 	}
 	f.answers[dellProfile] = TextReading{Type: "server", Confidence: "high"}
 	e.pass()
@@ -116,13 +124,13 @@ func TestProfileType_AFragileFlagNeverAndAPersonsWordHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]bool{"a1": true, "a2": false, "a3": false, "a4": false} {
-		if d := e.policy(id, st); d.VersionsOnly != want || d.Allowed {
+		if d := e.policy(id); d.VersionsOnly != want || d.Allowed {
 			t.Errorf("%s: %+v, want versions only %v", id, d, want)
 		}
 	}
 	// a kind the admin added to the fragile ones holds too
-	st.FragileKinds = append(st.FragileKinds, "server")
-	if d := e.policy("a1", st); d.VersionsOnly {
+	e.exec(`INSERT INTO inv_setting (key, value, updated_at, updated_by) VALUES ('fragile_kinds', '["printer","server"]', ?, 'system') ON CONFLICT (key) DO UPDATE SET value = excluded.value`, e.ts())
+	if d := e.policy("a1"); d.VersionsOnly {
 		t.Errorf("a likely type of a fragile kind of this box: %+v", d)
 	}
 	// a pass with nothing new asks nothing; a device whose type a source states loses the read one
@@ -151,5 +159,74 @@ func TestProfileType_TheRulesGuessIsAWarningToo(t *testing.T) {
 	}
 	if _, ok := profileValue(k, saysText{kind: saysProfile, hash: "h", careful: st.carefulTypes(nil)}); !ok {
 		t.Error("a server the rules say nothing of")
+	}
+}
+
+// The scan rests on what the box holds when it asks, not on a type read before: a port that names a camera, a profile that changed, the
+// source or the AI off, or another source's careful type each hold the device passive again before the next pass.
+func TestVersionsMayBeRead_OnlyOnWhatTheBoxHoldsNow(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		change func(e *applierEnv, f *fakeReader)
+		want   bool
+	}{
+		{"nothing changed", func(*applierEnv, *fakeReader) {}, true},
+		{"a new profile", func(e *applierEnv, _ *fakeReader) { e.observe("a1", "os", "nmap", "Linux 5.15") }, false},
+		{"the source off", func(e *applierEnv, _ *fakeReader) {
+			if err := e.svc.SetSourceOn(e.t.Context(), "op@example.test", SourceAI, false); err != nil {
+				e.t.Fatal(err)
+			}
+		}, false},
+		{"the reading off", func(_ *applierEnv, f *fakeReader) { f.hold = false }, false},
+		{"another source says an access point", func(e *applierEnv, _ *fakeReader) { e.appliedKind("a1", "recog", "ap") }, false},
+		{"another source says a router", func(e *applierEnv, _ *fakeReader) { e.appliedKind("a1", "recog", "router") }, true},
+		{"the AI says an access point, another source a router", func(e *applierEnv, _ *fakeReader) {
+			e.appliedKind("a1", "ai", "ap")
+			e.appliedKind("a1", "recog", "router")
+		}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, f := profileEnv(t)
+			e.device("a1", "", "passive", "Dell Inc.")
+			e.scanned("a1", "10.20.0.7")
+			f.answers[dellProfile] = TextReading{Type: "server", Confidence: "high"}
+			e.pass()
+			if !e.policy("a1").VersionsOnly {
+				t.Fatal("the type opens nothing before the change")
+			}
+			c.change(e, f)
+			if d := e.policy("a1"); d.VersionsOnly != c.want || d.Allowed {
+				t.Errorf("%+v, want versions only %v", d, c.want)
+			}
+		})
+	}
+}
+
+// appliedKind makes src's applied type of the device kind.
+func (e *applierEnv) appliedKind(id, src, kind string) {
+	e.t.Helper()
+	e.exec(`INSERT INTO inv_identity_applied (asset_id, field, source, value, value_key, evidence, product, version, certainty, heard_at, applied_at)
+		VALUES (?1, 'kind', ?2, ?3, ?3, 'x:y', '', '', 0.9, ?4, ?4) ON CONFLICT (asset_id, field, source) DO UPDATE SET value = excluded.value, value_key = excluded.value_key`, id, src, kind, e.ts())
+}
+
+// A type applied or withdrawn announces the device, so a scan that rests on it is held to the policy again; nothing is matched for it.
+func TestAppliedTypeAnnouncesTheDevice(t *testing.T) {
+	t.Parallel()
+	e, _ := profileEnv(t)
+	e.device("a1", "", "passive", "Dell Inc.")
+	v := []AppliedValue{{Field: "kind", Value: "server", Evidence: profileEvidence + "h", Certainty: 0.9, HeardAt: e.ts()}}
+	for i, vals := range [][]AppliedValue{v, v, nil} {
+		o := &outbox{}
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := e.svc.SetApplied(t.Context(), tx, o, "a1", SourceAI, vals)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		want := i != 1 // the same type again is no news
+		if got := len(o.events) == 1; got != want {
+			t.Errorf("write %d: %d events, want one: %v", i, len(o.events), want)
+		}
 	}
 }

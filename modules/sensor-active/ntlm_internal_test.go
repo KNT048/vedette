@@ -55,7 +55,7 @@ func TestGentleTitlesRecordsTheWindowsBuildLine(t *testing.T) {
 	rec := &swCalls{}
 	s := &Service{}
 	s.obs, s.sw, s.svc = rec, rec, rec
-	if err := s.recordHost(context.Background(), "a-1", h.addr, h, nmapargv.GentleTitles, nil); err != nil {
+	if err := s.recordHost(context.Background(), "a-1", h.addr, h, nmapargv.GentleTitles, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.calls) != 1 {
@@ -88,7 +88,7 @@ func TestGentleTitlesNTLMNeedsCorroboration(t *testing.T) {
 	rec := &swCalls{}
 	s := &Service{}
 	s.obs, s.sw, s.svc = rec, rec, rec
-	if err := s.recordHost(context.Background(), "a-1", h.addr, h, nmapargv.GentleTitles, nil); err != nil {
+	if err := s.recordHost(context.Background(), "a-1", h.addr, h, nmapargv.GentleTitles, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.calls) != 0 {
@@ -110,7 +110,7 @@ func TestFullScanReplacesTheNTLMLine(t *testing.T) {
 		rec := &swCalls{}
 		s := &Service{}
 		s.obs, s.sw, s.svc = rec, rec, rec
-		if err := s.recordHost(context.Background(), "a-1", h.addr, h, kind, nil); err != nil {
+		if err := s.recordHost(context.Background(), "a-1", h.addr, h, kind, nil, false); err != nil {
 			t.Fatal(err)
 		}
 		if len(rec.calls) != 1 || !slices.Contains(rec.calls[0].scope, observe.InstanceNTLM) {

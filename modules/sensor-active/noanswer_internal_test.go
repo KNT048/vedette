@@ -82,7 +82,7 @@ func TestNoAnswerKeepsServicesAndSoftware(t *testing.T) {
 	s := &Service{log: slog.New(slog.DiscardHandler), clock: time.Now, obs: rec, sw: rec, svc: rec}
 	prev := DeviceFound{Reach: "top1000", Open: 3, Ports: []FoundPort{{Port: 22, Proto: "tcp"}, {Port: 53, Proto: "tcp"}, {Port: 443, Proto: "tcp"}}}
 	f := foundOf(h, nmapargv.Normal, false, []DeviceFound{prev})
-	if err := s.recordHost(context.Background(), "a1", h.addr, h, nmapargv.Normal, f.NoAnswer); err != nil {
+	if err := s.recordHost(context.Background(), "a1", h.addr, h, nmapargv.Normal, f.NoAnswer, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.scopes) != 1 || inRanges(rec.scopes[0].Ports, 22) || !inRanges(rec.scopes[0].Ports, 21) || !inRanges(rec.scopes[0].Ports, 53) {
@@ -94,7 +94,7 @@ func TestNoAnswerKeepsServicesAndSoftware(t *testing.T) {
 	// a complete check (22 refused the connection): software and every scanned port are replaced
 	rec2 := &recordingSinks{}
 	s.obs, s.sw, s.svc = rec2, rec2, rec2
-	if err := s.recordHost(context.Background(), "a1", h.addr, h, nmapargv.Normal, nil); err != nil {
+	if err := s.recordHost(context.Background(), "a1", h.addr, h, nmapargv.Normal, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if rec2.swCalls != 1 || len(rec2.scopes) != 1 || !inRanges(rec2.scopes[0].Ports, 22) {

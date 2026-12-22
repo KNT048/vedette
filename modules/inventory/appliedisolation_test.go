@@ -15,7 +15,7 @@ import (
 
 // The keystone of the identity applier (INV-67): an applied identity reaches the pages that read the effective identity, and no
 // code that matches findings, decides scan policy, a device's kind for behaviour, a response or an AI context reads it, with one reviewed exception:
-// the applied type lets a device of unknown type have the versions of its services read (likelyKindSQL, INV-8). The applied
+// the applied type lets a device of unknown type have the versions of its services read (versionsMayBeRead, INV-8). The applied
 // values live in their own tables, so every reader of inv_asset and inv_observation reads what the sources observed. The test walks
 // every non-test Go file and holds these lists apart:
 //
@@ -37,7 +37,7 @@ var appliedReaders = []string{
 var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "EffectiveIdentity", "effectiveIdentity", "appliedRowsOf", "RejectedApplied",
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
 	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates",
-	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown", "AIIdentityPass", "OnReapply", "reapplied", "likelyKindSQL",
+	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown", "AIIdentityPass", "OnReapply", "reapplied",
 	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied,
 	// Detail.ShownApplied, ListRow.ShownApplied); listPage builds the Devices list's answer from DevicesPage
 	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied", "listPage", "ListPage", "ListRow"}
@@ -75,7 +75,7 @@ var appliedUsers = []string{
 	"modules/inventory/handlers.go:InventoryGetInventoryDevicesID", // the device page (DetailPage)
 	"modules/inventory/handlers.go:InventoryGetInventoryExportCsv", // the export (ExportCSV)
 	"modules/inventory/reads.go:DevicesPage",
-	"modules/inventory/scanpolicy.go:(decl)",                                            // scanCols: the likely type, for the versions scan of a device of unknown type only
+	"modules/inventory/profile.go:versionsMayBeRead",                                    // the one scan an applied type opens: the versions of a device of unknown type
 	"modules/inventory/devicesquery.go:shows",                                           // the search's text matches an applied value the row shows
 	"modules/inventory/handlers.go:InventoryGetInventoryIdentityGates",                  // the window of each source's field
 	"modules/inventory/handlers.go:InventoryPostInventoryIdentityGatesSourceFieldReset", // an admin lifts a demotion

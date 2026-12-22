@@ -123,10 +123,6 @@ func ValueKey(field, value string) string {
 // ("15.1R7.9", "15.0(2)SE11", "10.1.14-h6", "20.04"); a bare number ("10", "2019") is not.
 var osVersionWordRE = regexp.MustCompile(`^[0-9]+(?:[.\-_(][^\s]*|[A-Za-z][^\s]*)$`)
 
-// likelyKindSQL is the type an applying source gives the row of inv_asset being read, Recog's before the AI layer's, "" when none. The
-// scan policy reads it, and only to let the versions of a device's services be read while its type is unknown (ScanDecision.VersionsOnly).
-const likelyKindSQL = `coalesce((SELECT i.value FROM inv_identity_applied i WHERE i.asset_id = inv_asset.id AND i.field = 'kind' ORDER BY i.source = 'recog' DESC LIMIT 1), '')`
-
 // appliedRow is a row of inv_identity_applied, or a value on its way to become one.
 type appliedRow struct {
 	field, value, key, evidence, product, version string
@@ -365,7 +361,7 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 	}
 	now := s.now()
 	var added, gone []string
-	osMoved := false
+	osMoved, kindMoved := false, false
 	for _, f := range appliedFields {
 		was, had := old[f]
 		n, has := want[f]
@@ -387,6 +383,7 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 			}
 			gone = append(gone, fmt.Sprintf("%s %s (%s)", fieldWord[f], was.value, reason))
 			osMoved = osMoved || (f == "os" && was.product != "")
+			kindMoved = kindMoved || f == "kind"
 			continue
 		case had && was.diffKey() == n.diffKey():
 			if was.value == n.value && was.evidence == n.evidence && was.certainty == n.certainty && was.heardAt == n.heardAt {
@@ -410,13 +407,14 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 		}
 		added = append(added, fieldWord[f]+" "+n.value)
 		osMoved = osMoved || (f == "os" && (n.product != "" || was.product != ""))
+		kindMoved = kindMoved || f == "kind"
 	}
 	if len(added) == 0 && len(gone) == 0 {
 		return res, nil
 	}
 	res.Changed = true
-	if osMoved && o != nil { // the OS line the device's findings read moved
-		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+	if (osMoved || kindMoved) && o != nil { // the OS line the device's findings read moved, or the type a versions scan in progress rests on (INV-8)
+		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: osMoved})
 	}
 	action, detail := "inventory.identity_applied", string(src)+": "+strings.Join(added, ", ")
 	switch {

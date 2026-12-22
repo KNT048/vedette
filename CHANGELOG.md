@@ -109,6 +109,7 @@ Published on the stable channel. Devices are found and named from what they say 
 - API: `GET /detection/overview` no longer has `mirror_port_hits`; each sensor has `daily_7d`, and `bad_addresses` is new. (#1994)
 
 ### Fixed
+- Every Windows 11 24H2 computer was asked about flaws Microsoft had fixed years before, because one vulnerability entry could hide which monthly update its build carries. The month now comes from Microsoft's own release information. On a test box's data 127 such questions went away and one finding that applies only to Windows Server closed. (#2006)
 - An entry just added to an exploited list no longer opens a finding on the product's name before any record of the CVE exists. It is a question until then.
 - The older CVEs of a software that was gone from every device for more than a week are loaded again when it comes back.
 - On a new box, devices no longer show as checked with part of their findings while the vulnerability data is still loading (a FortiGate showed 7 findings for about 9 minutes before its full 99), and an exploited CVE no longer opens a finding on a product name alone before NVD's affected versions arrive (such findings stayed open after the versions ruled the device out). A source that keeps failing (5 pulls in a row, or nothing after 6 hours) is no longer waited for, and the device page names what is missing. Once loaded, a later failed pull does not take a box back. (#1947, #1957)

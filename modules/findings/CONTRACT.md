@@ -1590,9 +1590,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   list's name, stored key or product name is changed, and no product or maker is named in the rule. A further stem only opens: where
   the line's own names say anything about a CVE, that answer stands unchanged; else it may open a finding or a question, never a "not
   affected", a ruled-out reading, a proof or a close, so an open finding is held after an update until a person confirms (`readNames`,
-  `rangeProofs`; "Do you have it?" reads the same stems, inventory INV-15). `scopeRule` is `rule:names-4-<stamps>`.
+  `rangeProofs`; "Do you have it?" reads the same stems, inventory INV-15). The fix named follows the same order (`fixNames`). `scopeRule` is `rule:names-4-<stamps>`.
   `TestMatch_AFurtherStemOfTheLineOpensTheFinding`, `TestMatch_AFurtherStemProvesNothingAfterAnUpdate`,
-  `TestMatch_AnExactNamesAnswerIsNeverChanged`, `TestLineForms_OnlyProgramsAndPickedLines`, `TestLineForms_EveryExploitedName`
+  `TestMatch_AnExactNamesAnswerIsNeverChanged`, `TestMatch_AFurtherStemIsNeverRuledOut`, `TestFixOf_FollowsTheNameTheFindingRestsOn`,
+  `TestLineForms_OnlyProgramsAndPickedLines`, `TestLineForms_EveryExploitedName`
   (core/productid).
 - **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
   row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of

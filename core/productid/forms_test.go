@@ -208,3 +208,20 @@ func TestLineForms_TierWords(t *testing.T) {
 		}
 	}
 }
+
+// The dictionary's makers are read once and not kept: only the names' hashes stay.
+func TestLoadNames_KeepsNoMakerOfTheDictionary(t *testing.T) {
+	inDictionary("x", "x")
+	kept, makers := 0, map[string]bool{}
+	cpenames.Each(func(v, _ string) {
+		if !makers[v] {
+			makers[v] = true
+			if _, ok := makerKeys.m.Load(v); ok {
+				kept++
+			}
+		}
+	})
+	if len(makers) < 10000 || kept > len(makers)/10 { // other tests of the package cache the makers they name
+		t.Errorf("%d of the dictionary's %d makers are in the key cache", kept, len(makers))
+	}
+}

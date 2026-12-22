@@ -1311,8 +1311,8 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			" A person confirmed that this software is " + clean(cmpNonEmpty(p.Title, p.Product)) + ".")
 	}
 	held := false // the chosen product's range holds a version of another numbering (aiGuard)
+	byAI := false
 	if d.own != nil && d.own[i] != nil {
-		var byAI bool
 		var ownInfo swInfo
 		chosen := out
 		if m, out, ownInfo, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
@@ -1331,7 +1331,17 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		return
 	}
 	fromMatch := false
-	if q, ok := quieted(a, s, info, v, keyed, nm, held, m, out, now); ok {
+	q, quiet := quieted(a, s, info, v, keyed, nm, held, m, out, now)
+	if quiet && info.hasShort() { // a further stem only opens: where a rule opens nothing, the row reads as its own names alone read it
+		keys := d.keys[i]
+		if d.own != nil && d.own[i] != nil && !byAI {
+			keys = d.own[i].keys
+		}
+		info, keyed = info.exact(), keyedBy(ownKeys(keys), ek)
+		m, out = matchOne(a, s, info, v, keyed, key, nm, now)
+		q, quiet = quieted(a, s, info, v, keyed, nm, held, m, out, now)
+	}
+	if quiet {
 		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
 		// pair is listed for a person's answer to an earlier question of it
 		fromMatch = out == outMatch

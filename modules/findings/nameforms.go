@@ -83,6 +83,26 @@ func (in swInfo) exact() swInfo {
 	return in
 }
 
+// fixNames is the line read as in, and entry v's key when it reaches the line (keys: rowKeys), as the readers of a fix read them: by the
+// line's own names alone where one of them meets the entry, as the match then decides the line (readNames), else by its further stems too.
+// So the fix named is one of the product the finding rests on.
+func fixNames(in swInfo, keys []string, v Vuln) (swInfo, []identity) {
+	ek := keyOf(v)
+	if own := ownKeys(keys); in.hasShort() || len(own) != len(keys) {
+		exact := in.exact()
+		if keyedBy(own, ek) {
+			return exact, keyIDs(v)
+		}
+		if len(fixedPartsOf(exact, v, nil).ents) > 0 {
+			return exact, nil
+		}
+	}
+	if keyedBy(keys, ek) {
+		return in, keyIDs(v)
+	}
+	return in, nil
+}
+
 // readNames is matchOne of one row by all its names (keys: rowKeys; key: keyIDs of v, or nil). Where the line has further stems, its
 // reading without them decides whenever it says anything; the one with them is taken only for a finding or a question the own names do
 // not reach. So an exact name's answer never changes and a further stem never says "not affected". in and keyed are those of the reading

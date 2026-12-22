@@ -45,9 +45,9 @@ func loadNames() {
 	last, maker := "", ""
 	cpenames.Each(func(v, p string) {
 		if v != last {
-			last, maker = v, makerKey(v) // not MakerKey: tens of thousands of makers would fill its cache
+			last, maker = v, makerKey(v) // not MakerKey, nor ProductStem below: their cache would keep every maker of the dictionary
 		}
-		names.dictionary[nameHash(maker, ProductStem(p, v))] = struct{}{}
+		names.dictionary[nameHash(maker, productStem(p, v, maker))] = struct{}{}
 	})
 	var kev []struct{ Vendor, Product string }
 	_ = json.Unmarshal(catalogdata.KEVProducts, &kev) // embedded data the catalogue's load already reads
@@ -113,7 +113,8 @@ func releaseCuts(product string, tiers map[string]bool) (cuts []string) {
 // makerTail is product without the maker's name in front and the company words of that name after it ("Acme Software Tool" of "Acme
 // Software" is "Tool"; ProductStem drops only "Acme"). ok only when a company word was dropped.
 func makerTail(vendor, product string) (string, bool) {
-	mk, class, nv, n := makerSpellingsOf(vendor)
+	mk := MakerKey(vendor)
+	class, nv, n := makerSpellingsOf(vendor, mk)
 	of := makerWords(vendor)
 	ws := strings.Fields(product)
 	lead := ""

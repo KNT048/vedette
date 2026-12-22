@@ -126,6 +126,51 @@ func TestMatch_AnExactNamesAnswerIsNeverChanged(t *testing.T) {
 	}
 }
 
+// The fix named is one of the product the finding rests on: where the line's own name meets the entry, the rows of a further stem name none.
+func TestFixOf_FollowsTheNameTheFindingRestsOn(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2024-0001", "Microsoft", "Visual Studio 2019",
+		Affected{CPE: "cpe:2.3:a:microsoft:visual_studio_2019:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "16.0", EndExcl: "16.11.30"}},
+		Affected{CPE: "cpe:2.3:a:microsoft:visual_studio:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "15.0", EndExcl: "17.8.0"}})
+	s := formsLine("agent", "Microsoft Corporation", "Visual Studio 2019", "16.11.5")
+	a := formsAsset(s)
+	if !newSWInfo(s, "").hasShort() {
+		t.Fatal("the line has no further stem: the test compares nothing")
+	}
+	if f := FixOf(a, s, v); f.Kind != FixUpdate || f.Version != "16.11.30" {
+		t.Errorf("the fix is %+v, want the release of the line's own name", f)
+	}
+	for name, f := range map[string]*FixedIn{"on the line": FixedInOn(a, s, v), "for the device": FixedInFor(a, v)} {
+		if f == nil || f.Fixed != "16.11.30" {
+			t.Errorf("fixed in, %s: %+v, want 16.11.30", name, f)
+		}
+	}
+	z := zimbraLine("10.0.8") // only a further stem meets the entry: its rows name the fix
+	if f := FixOf(formsAsset(z), z, zimbraVuln()); f.Kind != FixUpdate || f.Version != "10.0.9" {
+		t.Errorf("the fix of a finding a further stem opened is %+v, want 10.0.9", f)
+	}
+}
+
+// A rule that opens nothing (a version past every affected one, evidence too old) finds nothing to rule out in a further stem's reading:
+// the pair is as if the names never met, with no row, no reason and no verdict.
+func TestMatch_AFurtherStemIsNeverRuledOut(t *testing.T) {
+	t.Parallel()
+	aged := sharePointVuln()
+	aged.Published, aged.EvidenceAt = formsNow.AddDate(-EvidenceAge-1, 0, 0), formsNow.AddDate(-EvidenceAge-1, 0, 0)
+	for name, c := range map[string]struct {
+		s Software
+		v Vuln
+	}{
+		"past every affected version": {sharePointLine("Subscription Edition", "16.0.18526.20508"), sharePointVuln()},
+		"evidence too old":            {sharePointLine("Subscription Edition", "16.0.18526.20424"), aged},
+	} {
+		dm := newDevMatch(formsAsset(c.s), []Vuln{c.v}, formsNow)
+		if e := dm.read(0); len(e.outs) != 0 || len(e.silenced) != 0 || len(e.unchecked) != 0 {
+			t.Errorf("%s: outcomes %+v, silenced %+v, unchecked %+v, want none", name, e.outs, e.silenced, e.unchecked)
+		}
+	}
+}
+
 // Only a program the agent read or a line a person gave has further stems: a distribution's package, a device's firmware, an operating
 // system, hardware and a guess have none, neither as names nor as keys.
 func TestLineForms_OnlyProgramsAndPickedLines(t *testing.T) {

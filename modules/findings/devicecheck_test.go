@@ -95,7 +95,7 @@ func TestDeviceCheck_State(t *testing.T) {
 		{name: "nothing known", row: row(false, knownNothing, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
 		{name: "muted", row: row(false, knownSome, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
 	} {
-		got := checkOf(c.row, c.waiting, c.passes, true, now)
+		got := checkOf(c.row, c.waiting, c.passes, true, false, now)
 		reason := ""
 		if got.Reason != nil {
 			reason = *got.Reason

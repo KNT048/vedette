@@ -60,6 +60,11 @@ type ServiceConfig struct {
 	// OlderLoading says a fill of the older CVEs of the devices' software is owed or under way (feeds Service.OldTierLoading), for the
 	// coverage. nil: never.
 	OlderLoading func(ctx context.Context) bool
+	// OlderAwaited says whether the older CVEs of the products r names are on their way to the catalogue (feeds Service.OlderFor), and
+	// starts their load when they are missing; false when they are in or cannot be brought now. It answers at once, and says true for a few
+	// minutes at most. A device no match has read yet waits for them (olderwait.go); OlderLoaded is to be called when they are in. nil:
+	// nothing is waited for.
+	OlderAwaited func(ctx context.Context, r Reach) (bool, error)
 	// Urgency is what the urgency pass rates findings with (UrgencySources); a nil Facts: the pass does not run.
 	Urgency UrgencySources
 	// Checker reads a possible CVE's references and asks the AI (possiblecheck.go); nil: no check of possible findings (the AI module
@@ -136,6 +141,7 @@ type Service struct {
 	news       atomic.Bool         // feed news a reader could not hand on arrived: the job runs the pass once more (NoteNews)
 	dataWatch  atomic.Bool         // a match held for the first data load watches for its end (datawait.go)
 	heldLoad   atomic.Bool         // a match was held for the first data load and no pass counted every device since (firstLoadMark)
+	olderWait  olderWait           // the new devices that wait for the older CVEs of their software (olderwait.go)
 	lastPass   atomic.Int64        // how long the last match pass took, in ns (the estimate of a queued request)
 	passes     atomic.Int64        // match passes ended since the service started (a device still unmatched after two is late)
 	pass       passState           // the one match pass at a time, and a person's request for one (rematch.go)
@@ -596,6 +602,7 @@ func (s *Service) matchDevice(ctx context.Context, assetID string, read rereadMo
 		return UpsertResult{}, fmt.Errorf("findings: reading the device to match: %w", err)
 	}
 	if !ok {
+		s.olderWait.done(assetID)
 		return UpsertResult{}, fmt.Errorf("findings: matching device %q: %w", assetID, ErrUnknownAsset)
 	}
 	if s.holdForData(ctx) { // the first data load has not ended: nothing is written; the pass matches the device once it has (datawait.go)
@@ -607,7 +614,12 @@ func (s *Service) matchDevice(ctx context.Context, assetID string, read rereadMo
 	if err != nil {
 		return UpsertResult{}, err
 	}
-	win, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned), assetID)
+	scope := NewMatchScope([]Asset{a}, pinned)
+	if s.holdForOlder(ctx, assetID, scope) { // a new device whose older CVEs are on their way: nothing is written; matched once they are in
+		return UpsertResult{}, nil
+	}
+	defer s.olderWait.done(assetID)
+	win, err := s.matchSet(ctx, scope, assetID)
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}

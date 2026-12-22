@@ -628,6 +628,10 @@ func (s *Service) urgencyInputs(ctx context.Context, fs []Finding, now time.Time
 		if in.loads, err = s.cfg.Urgency.Loads(ctx); err != nil {
 			return in, fmt.Errorf("findings: urgency: reading the first-run window: %w", err)
 		}
+		// a load from the CVE pack beside a fill of the whole lists that has not ended is no fill's end, but what it brings is as old
+		if at := s.olderWait.loadedAt(); at.After(in.loads.OldTier) {
+			in.loads.OldTier = at
+		}
 	}
 	return in, nil
 }

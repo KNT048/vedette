@@ -15,10 +15,10 @@ func TestHaveScope_OnlyTheDeclaredDeviceIsScoped(t *testing.T) {
 	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
 	e := newEnv(t)
 	e.feeds.vulns = []Vuln{
-		{CVE: "CVE-2009-0556", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2022-03-03"), HasTemplate: true},  // a scan checks them: product matches stay findings
-		{CVE: "CVE-2026-21508", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2026-10-27"), HasTemplate: true}, // same week, earlier
-		{CVE: "CVE-2026-21509", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2026-11-01"), HasTemplate: true}, // the answered one
-		{CVE: "CVE-2026-30001", Vendor: "QNAP", Product: "Photo Station", HasTemplate: true},                               // no date: kept
+		{CVE: "CVE-2009-0556", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2022-03-03"), HasTemplate: true, NVDAnswered: true},  // a scan checks them: product matches stay findings
+		{CVE: "CVE-2026-21508", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2026-10-27"), HasTemplate: true, NVDAnswered: true}, // same week, earlier
+		{CVE: "CVE-2026-21509", Vendor: "QNAP", Product: "Photo Station", DateAdded: day("2026-11-01"), HasTemplate: true, NVDAnswered: true}, // the answered one
+		{CVE: "CVE-2026-30001", Vendor: "QNAP", Product: "Photo Station", HasTemplate: true, NVDAnswered: true},                               // no date: kept
 	}
 	declared := Asset{ID: "a-declared", Name: "QNAP", Software: nas("").Software}
 	e.inv.match["a-declared"] = declared

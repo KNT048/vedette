@@ -1828,6 +1828,13 @@ func buildServices(ctx context.Context, d *deps) error {
 		loading, err := fs.OldTierLoading(ctx)
 		return err == nil && loading
 	}
+	cfg.OlderAwaited = func(ctx context.Context, r findings.Reach) (bool, error) { // a new device waits for the older CVEs of its software
+		if feed.on != nil && !feed.on() {
+			return false, nil
+		}
+		state, err := fs.OlderFor(ctx, feedsReach(r))
+		return state == feeds.OlderLoading, err
+	}
 	if d.Inventory != nil {
 		d.CatalogueGate = newCatalogueGate(d.Inventory.CatalogueSettled)
 		cfg.StartGate = d.CatalogueGate.wait
@@ -1860,6 +1867,12 @@ func buildServices(ctx context.Context, d *deps) error {
 		return err
 	}
 	d.FindingsFeeds = &feed
+	// The devices that wait are matched first, then every other one. The wake alone (feedsDeps) is dropped while a pass runs.
+	fs.OlderLoaded = func(context.Context) {
+		if d.Reg == nil || d.Reg.Enabled("findings") {
+			d.Findings.OlderLoaded()
+		}
+	}
 	var gate server.ModuleGate // a nil *modreg.Registry inside the interface would not compare equal to nil
 	if d.Reg != nil {
 		gate = d.Reg

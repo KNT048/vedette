@@ -26,7 +26,7 @@ func qnapVuln(affected ...Affected) Vuln {
 // finding, the scan's target, so the lifecycle tests keep a product finding to work on.
 func qnapScanned() Vuln {
 	v := qnapVuln()
-	v.HasTemplate = true
+	v.HasTemplate, v.NVDAnswered = true, true // NVD answered, with no affected version yet
 	return v
 }
 

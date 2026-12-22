@@ -139,7 +139,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
     // While the AI works the button is busy and a note says how long it may take
     expect(await screen.findByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByText(/this can take up to two minutes/)).toBeInTheDocument()
+    expect(screen.getByText(/This can take up to two minutes/)).toBeInTheDocument()
     answer()
     expect(await screen.findByRole('alert')).toHaveTextContent('The provider did not answer.')
     // The failure stands where the answer would be, with the question; no "No questions yet" under it

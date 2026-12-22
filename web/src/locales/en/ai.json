@@ -51,7 +51,7 @@
     "placeholder": "Ask a question, or for the commands to secure a device",
     "submit": "Ask",
     "suggested": "Suggested questions",
-    "working": "Looking up your data and asking your AI… this can take up to two minutes.",
+    "working": "This can take up to two minutes.",
     "empty": "No questions yet. Pick a suggested question or type your own.",
     "failed": "No answer: the question did not get through.",
     "tooLong": "A question has {{max}} characters at most; this one has {{n}}. Shorten it, then ask.",

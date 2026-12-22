@@ -81,6 +81,16 @@ export function Answer({ r }: { r: AskResult }) {
   const blocked = hooks.some((h) => h.action !== 'mask')
   const masked = blocked ? [] : hooks
   const fold = !(refused === 'refused' && !r.model && !masked.length)
+  // an answer with commands is about running them: the rows it was read from go with how it was answered
+  const table = r.table ? (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-sm font-semibold text-ink">{t('ask.tableTitle', { n: r.table.rows.length })}</h3>
+        <p className="text-caption text-faint">{t('ask.tableNote')}</p>
+      </div>
+      <DataTable urlKey="ask-answer" caption={t('ask.tableCaption', { q: r.question })} data={r.table.rows} columns={cols} pageSize={20} search={r.table.rows.length > 20} />
+    </div>
+  ) : null
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" aria-label={t('ask.answerFor', { q: r.question })} role="region">
       <Asked question={r.question} />
@@ -103,15 +113,7 @@ export function Answer({ r }: { r: AskResult }) {
         ))}
         {actions.length ? <AskActions actions={actions} /> : null}
       </Suspense>
-      {r.table ? (
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="text-sm font-semibold text-ink">{t('ask.tableTitle', { n: r.table.rows.length })}</h3>
-            <p className="text-caption text-faint">{t('ask.tableNote')}</p>
-          </div>
-          <DataTable urlKey="ask-answer" caption={t('ask.tableCaption', { q: r.question })} data={r.table.rows} columns={cols} pageSize={20} search={r.table.rows.length > 20} />
-        </div>
-      ) : null}
+      {commands.length ? null : table}
       {blocked ? (
         <Card level={3} title={t('ask.hooksTitle')} className="text-sm">
           <Hooks hooks={hooks} />
@@ -140,6 +142,7 @@ export function Answer({ r }: { r: AskResult }) {
                   </ul>
                 </div>
               )}
+              {commands.length ? table : null}
               {masked.length ? <div className="grid gap-1"><p className="font-medium text-ink">{t('ask.hooksTitle')}</p><Hooks hooks={masked} /></div> : null}
               {r.memories_suggested > 0 ? <p className="text-muted">{t('logs.suggested', { count: r.memories_suggested })} {admin ? <Link to="/settings/ai?tab=memory" className="link">{t('logs.suggestedLink')}</Link> : null}</p> : null}
             </div>

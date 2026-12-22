@@ -1,6 +1,6 @@
 // Mock API of the ai module (S-AI-1, S-AI-3..6). The shared configuration, profiles, assignments and the shared usage gauge live in mocks/stores.ts.
 // An API key is NEVER stored or returned: only the last 4 characters are kept (SYS-4). All displayed text is English.
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, dataMode, newId, nowIso } from '@/mocks/db'
@@ -12,7 +12,7 @@ import { harnessHandlers } from './harness-mocks'
 import { activityHandlers, recordActivity } from './activity'
 import { askConnectionHandlers } from './askConnectionsMock'
 import type { ActivityInput } from './activity'
-import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, DigestItem, ExplainResult, FetchedSource, LogDigest, NewsResult, ProfileInput, ToolCall, Usage } from './types'
+import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, DigestItem, ExplainResult, FetchedSource, LogDigest, NewsResult, ProfileInput, ToolCall, Usage, AskProgress, AskSuggestion } from './types'
 import { fmtDate } from '@/lib/format'
 
 interface Kev { cve: string; vendor: string; product: string; name: string; description: string; required_action: string; links: string[]; date_added: string; ransomware: boolean; has_template: boolean }
@@ -280,6 +280,21 @@ function keepAsk(a: AskResult) {
   const keep = new Set(conversationsOf(me()).map((c) => c.id))
   asks.update((l) => l.filter((x) => x.asked_by !== me() || keep.has(x.conversation_id)))
 }
+/** The steps of the questions running now, by the progress id the page made. */
+const running = new Map<string, AskProgress>()
+/** Up to three questions worth asking, from the sample data (modules/ai: no AI call). */
+function suggestions(): AskSuggestion[] {
+  const assets = assetsStore.get()
+  const nameOf = (a: (typeof assets)[number]) => a.name ?? a.hostname ?? a.ip
+  const out: AskSuggestion[] = []
+  if (findingsStore.get().some((f) => f.status === 'confirmed' || f.status === 'suspected')) out.push({ key: 'fix_first', device: '' })
+  for (const [port, key] of [[3389, 'limit_rdp'], [23, 'close_telnet'], [445, 'limit_smb']] as const) {
+    const a = assets.find((x) => x.services.some((s) => s.port === port))
+    if (a) out.push({ key, device: nameOf(a) })
+  }
+  if (assets.some((a) => !a.approved)) out.push({ key: 'review_devices', device: '' })
+  return out.slice(0, 3)
+}
 const digests = collection<Record<string, LogDigest>>('ai_log_digests', () => ({}))
 
 const vulnOf = (id: string) => vulns.find((v) => v.cve === id.toUpperCase())
@@ -491,6 +506,12 @@ export const handlers = [
 
   http.get(`${API}/ai/usage`, () => guard('viewer') ?? HttpResponse.json(usage())),
   http.get(`${API}/ai/runs`, () => guard('viewer') ?? HttpResponse.json({ items: allRuns().slice(0, 200) })),
+  http.get(`${API}/ai/ask/suggestions`, () => guard('operator') ?? HttpResponse.json({ items: suggestions() })),
+  http.get(`${API}/ai/ask/progress/:id`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const p = running.get(String(params.id))
+    return p ? HttpResponse.json(p) : fail(404, 'not_found', 'No question is running under this id.')
+  }),
   http.get(`${API}/ai/conversations`, () => guard('viewer') ?? HttpResponse.json({ items: conversationsOf(me()) })),
   http.get(`${API}/ai/conversations/:id`, ({ params }) => {
     const denied = guard('viewer'); if (denied) return denied
@@ -508,10 +529,10 @@ export const handlers = [
 
   http.post(`${API}/ai/ask`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ question: string; conversation_id?: string }>(request)
+    const b = await body<{ question: string; conversation_id?: string; progress_id?: string; about?: { kind: string; id: string } }>(request)
     const q = String(b.question ?? '').trim()
     if (!aiAvailable('ask-my-data')) return notReady('ask-my-data')
-    if (q.length < 3 || q.length > 500) return fail(400, 'invalid_question', 'The question must be 3 to 500 characters. For example: "Which machines still expose RDP?"')
+    if (q.length < 3 || q.length > 2000) return fail(400, 'invalid_question', 'The question must be 3 to 2000 characters. For example: "Which machines still expose RDP?"')
     const conversation_id = b.conversation_id ?? newId('chat')
     if (b.conversation_id) {
       const n = turnsOf(b.conversation_id).length
@@ -525,13 +546,21 @@ export const handlers = [
     const at = (step: AskHookHit['step'], hits: HookHit[], tool?: string): AskHookHit[] => hits.map((h) => ({ ...h, step, ...(tool ? { tool } : {}) }))
     const hooks: AskHookHit[] = at('question', pre.hits)
     if (pre.outcome === 'blocked' || pre.outcome === 'held') {
-      const refused: AskResult = { id: newId('ask'), conversation_id, question: pre.hits.some((h) => h.id === 'block-pii') ? '[question hidden: contains personal data]' : q, asked_at: nowIso(), answer: [pre.text], table: null, tool_calls: [], citations: [], model: '', profile: '', tokens: { input: 0, output: 0 }, hooks, memories_suggested: 0 }
+      const refused: AskResult = { id: newId('ask'), conversation_id, question: pre.hits.some((h) => h.id === 'block-pii') ? '[question hidden: contains personal data]' : q, asked_at: nowIso(), answer: [pre.text], table: null, commands: [], actions: [], tool_calls: [], citations: [], model: '', profile: '', tokens: { input: 0, output: 0 }, hooks, memories_suggested: 0 }
       keepAsk(refused)
       recordActivity({ job: 'ask-my-data', profile: '', model: '', hooks: pre.hits.map((h) => h.name), tools: [], input: q, output: pre.text, summary: `Question not sent: ${pre.text}`, tokens_in: 0, tokens_out: 0, result: 'blocked_by_hook' })
       return HttpResponse.json(refused)
     }
     const sent = pre.text
-    const ans = answerQuestion(sent)
+    // what the person came from (about): the sample answers name the device, the box adds its facts
+    const aboutDevice = b.about?.kind === 'device' ? assetsStore.get().find((a) => a.id === b.about!.id) : undefined
+    const ans = answerQuestion(aboutDevice ? `${sent} ${aboutDevice.name ?? aboutDevice.hostname ?? aboutDevice.ip}` : sent)
+    if (b.progress_id) {
+      running.set(b.progress_id, { steps: ans.tool_calls.map((tc) => ({ tool: tc.tool, area: '', result: tc.result })), writing: true })
+      // in the browser the sample answer takes a moment, so the steps can be seen
+      await delay(import.meta.env.MODE === 'test' ? 0 : 2000)
+      running.delete(b.progress_id)
+    }
     // A hook before calling a tool and after the AI answers
     ans.tool_calls = ans.tool_calls.map((tc) => {
       const r = runHooks(tc.args, 'before_tool', defs)
@@ -542,7 +571,7 @@ export const handlers = [
     for (const l of lines) hooks.push(...at('answer', l.hits))
     const stop = lines.find((l) => l.outcome === 'blocked' || l.outcome === 'held')
     ans.answer = stop ? [stop.text] : lines.map((l) => l.text)
-    if (stop) ans.table = null
+    if (stop) { ans.table = null; ans.commands = []; ans.actions = [] }
     const rows = ans.table?.rows.length ?? 0
     const tin = 820 + rows * 35, tout = 140 + rows * 22
     const uniqNames = [...new Set(hooks.map((h) => h.name))]
@@ -552,7 +581,7 @@ export const handlers = [
     const words = new Set(sent.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 5))
     memoryStore.update((l) => l.map((m) => (m.enabled && m.text.toLowerCase().split(/[^a-z0-9-]+/).some((w) => words.has(w)) ? { ...m, last_used_at: nowIso() } : m)))
     const uniq = hooks.filter((h, i) => hooks.findIndex((x) => x.id === h.id && x.action === h.action && x.when === h.when && x.message === h.message && x.step === h.step && x.tool === h.tool) === i)
-    const res: AskResult = { id: newId('ask'), conversation_id, question: sent, asked_at: nowIso(), ...ans, model: c.profile!.model, profile: c.profile!.name, tokens: { input: tin, output: tout }, hooks: uniq, memories_suggested: 0 }
+    const res: AskResult = { id: newId('ask'), conversation_id, question: sent, asked_at: nowIso(), ...ans, commands: ans.commands ?? [], actions: ans.actions ?? [], model: c.profile!.model, profile: c.profile!.name, tokens: { input: tin, output: tout }, hooks: uniq, memories_suggested: 0 }
     keepAsk(res)
     // memory suggestions (S-AI-7): at most one per answer that used a tool, only while allowed, never the same text twice; history reads back 0
     const fact = 'FW-HQ is the only firewall and the gateway of the office network.'

@@ -53,7 +53,7 @@ func (s *Service) queueOwedNormal(ctx context.Context, windowStart time.Time) er
 			}
 			return err
 		}
-		if !dec.Allowed || dec.Never {
+		if !dec.checkable() {
 			continue
 		}
 		o, err := s.owedState(ctx, id, since)
@@ -106,7 +106,7 @@ func (s *Service) owedState(ctx context.Context, id string, since string) (owed,
 }
 
 // owedReason is why the window queues a check for a device that has none queued: "first_check" (no check reached it yet),
-// "normal_owed" (only a gentle look so far, and no normal scan in the last owedRetry), or "" (nothing is owed, or one is queued).
+// "normal_owed" (only a gentle look so far, and no normal scan in the last owedRetry), "versions_owed" (the same of a device of unknown type whose versions may be read), or "" (nothing is owed, or one is queued).
 func owedReason(dec Decision, o owed) string {
 	switch {
 	case o.queuedNow > 0:
@@ -115,6 +115,8 @@ func owedReason(dec Decision, o owed) string {
 	case !dec.Fragile && !dec.Unclassified && !dec.FirstGentle && o.gentle > 0 && o.busy == 0:
 		// only a device whose look so far was gentle: any other device's scan is the queue's and the weekly round's
 		return "normal_owed"
+	case dec.VersionsOnly && !dec.Fragile && o.gentle > 0 && o.busy == 0:
+		return "versions_owed"
 	}
 	return ""
 }

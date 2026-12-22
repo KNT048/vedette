@@ -925,7 +925,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   to another line of the product when the quote names a line containing the version (`readingFor`, `coversLine`), by the product's
   scheme or the generic order (`verdictFor`). An inferred reading is decided from its basis, not its quote: it never gives a fix, and when its quote names its stated line only through releases of it ("115.42" for line 115) it speaks for a
   version on that line before every such release, a release that starts a range ("from 115.1.0", "after 115.1.0") being a lower bound
-  the version is at or past (`namedByRelease`), with evidence that says the AI inferred it
+  the version is at or past (`namedByRelease`), with evidence that says the AI inferred it. When the
+  line the AI wrote does not place the version (it named the product or the start of the range), the line is the train of the quote's own
+  "before X" that the version is on (`onQuotedTrain`, at least two numbers), so the same quote gives the same answer whatever words the AI
+  put in the line; it also speaks for the other releases of that train before X, with no new research. Both only when every
+  release of the train in the quote is written as the end or the start of a range (`boundsOnly`): "7.2.3 and later before 7.2.9" says
+  nothing for 7.2.1. A reading of the CVE record stored as unsure for that reason alone is read this way too (`heal`), with no AI call,
+  unless the question holds a row of the product's own on that train (`ownRowsOnLine`); it never stands as the older answer of a finding
+  (`TestInferredReading_TheTrainComesFromTheQuote`, `TestHeal_OnlyWhatTheLineWordsHeldBack`)
   (`TestLineReading_AnInferenceFromAnotherProductsLineOnlyOpens`, `TestLineStatement_AnInferredReadingIsNeverAFix`,
   `TestLineReading_AnInferenceFromARangeOfTheOtherProductsLine`).
   Asymmetry: inside the stated affected releases is a finding by itself (range origin
@@ -1251,7 +1258,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
   lines in turn, a CVE an exploited list added in the last 7 days first, the newest addition first, one day's additions by CVE id (`freshFirst`, `TestResearch_AFreshlyExploitedCVEGoesFirst`: the ai module releases the research's reads in four parts of the day, ai INV-6e), then the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
-  and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
+  and its devices matched again when it stored a check or a reading, for several CVEs at once (`laterMatch`: the first CVE of a run and an
+  exploited one called affected at once, the others at most once per four times the last match's length, 15 seconds to 5 minutes, and
+  before the run ends): a look that found every reading still standing (the same page,
   or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
   with no match, and one whose pages could not be read waits a day like a possible CVE's (`TestResearchWorker_AnUnreadDueLineWaitsADay`; `TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,
@@ -2319,6 +2328,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
   ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure
   to report (`TestKeptLists_TheServiceStoppingEndsTheBackground`, `TestOverview_TheServiceStoppingEndsTheBackground`).
+- **INV-74** Every read that shows findings shares two derivations of the whole box while nothing changed: the possible CVEs and the step of
+  each fix block (displaykept.go, `displayTx`). A kept value belongs to one state: the findings' writes, the devices' changes, the
+  feeds' stamp, the learned Windows releases and the ignored devices; any of them moving retires it, and a person's saved change moves
+  the state before its answer goes out. It is computed from a read that saw that state, kept only when nothing was left out
+  (`TestDisplayKept_AnIncompleteAnswerIsNotKept`), and never older than 10 minutes. What depends on the clock or on this process's
+  memory (due, held, unread) is set on every read. A read that decides what is written (`FixFindings`, `ConfirmReview`, a check's or
+  the research worker's choice) always computes (`TestDisplayKept_DecidingReadsCompute`).
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

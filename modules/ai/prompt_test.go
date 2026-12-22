@@ -226,3 +226,22 @@ func TestPromptNamesTheOrganizationZone(t *testing.T) {
 		t.Fatal("no zone: nothing said")
 	}
 }
+
+// What two calls of a job share is their first bytes, so a provider's prompt cache holds it (INV-25).
+func TestPrompt_WhatEveryCallSharesComesFirst(t *testing.T) {
+	build := func(q Instruction, data string) Prompt {
+		p, err := PromptBuilder{}.Build(PromptInput{Job: JobResearchCVEs, Task: researchTaskExcerpts + researchTraps, Zone: "Asia/Ho_Chi_Minh", Question: q,
+			Data: []DataBlock{Untrusted(SourceFeed, "digest", data)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	a, b := build("one", "first"), build("two", "second")
+	if a.Stable != b.Stable || a.System[:a.Stable] != b.System[:b.Stable] {
+		t.Fatal("two calls of a job differ in what is marked as shared")
+	}
+	if strings.Contains(a.System[:a.Stable], a.Fence) || len(a.System)-a.Stable > 1000 {
+		t.Errorf("the shared part is %d of %d bytes, or holds the per-call token", a.Stable, len(a.System))
+	}
+}

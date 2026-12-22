@@ -390,6 +390,29 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 	return s.overview(ctx, w)
 }
 
+// HitDays counts the hits on the traps' services (tests left out, as Trap.Hits7d) over the seven 24-hour days that end now: index 0 is
+// the oldest day, 6 the last 24 hours.
+func (s *Service) HitDays(ctx context.Context, now time.Time) ([7]int, error) {
+	var out [7]int
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT 6 - max(0, min(6, cast(julianday(?1) - julianday(ts) AS INTEGER))) AS day, count(*) FROM hp_hits
+		WHERE is_test = 0 AND kind = 'service' AND service IS NOT NULL AND ts >= ?2 GROUP BY day`, store.FormatTS(now), store.FormatTS(now.Add(-7*24*time.Hour)))
+	if err != nil {
+		return out, fmt.Errorf("honeypot: count hits by day: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var day, n int
+		if err := rows.Scan(&day, &n); err != nil {
+			return out, fmt.Errorf("honeypot: count hits by day: %w", err)
+		}
+		out[day] = n
+	}
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("honeypot: count hits by day: %w", err)
+	}
+	return out, nil
+}
+
 func (s *Service) overview(ctx context.Context, w *world) (Overview, error) {
 	db := s.db.Reader()
 	now := s.now()

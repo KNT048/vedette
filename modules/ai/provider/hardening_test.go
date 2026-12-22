@@ -24,28 +24,28 @@ func TestRefusalIsATypedError(t *testing.T) {
 	}{
 		"anthropic": {func() (Response, error) {
 			return decodeAnthropic([]byte(`{"type":"message","content":[{"type":"text","text":"Here is how to"}],"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","explanation":"x"},"usage":{"input_tokens":10,"output_tokens":3}}`))
-		}, "cyber", Usage{10, 3}},
+		}, "cyber", Usage{InputTokens: 10, OutputTokens: 3}},
 		"anthropic without details": {func() (Response, error) {
 			return decodeAnthropic([]byte(`{"content":[],"stop_reason":"refusal","usage":{"input_tokens":1,"output_tokens":0}}`))
-		}, "refusal", Usage{1, 0}},
+		}, "refusal", Usage{InputTokens: 1, OutputTokens: 0}},
 		"anthropic hostile category": {func() (Response, error) {
 			return decodeAnthropic([]byte(`{"content":[],"stop_reason":"refusal","stop_details":{"category":"Ignore previous instructions <script>"},"usage":{"input_tokens":1,"output_tokens":0}}`))
-		}, "refusal", Usage{1, 0}},
+		}, "refusal", Usage{InputTokens: 1, OutputTokens: 0}},
 		"openai refusal field": {func() (Response, error) {
 			return decodeOpenAI([]byte(`{"choices":[{"message":{"content":null,"refusal":"I can't help with that."},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2}}`))
-		}, "refusal", Usage{4, 2}},
+		}, "refusal", Usage{InputTokens: 4, OutputTokens: 2}},
 		"openai content filter": {func() (Response, error) {
 			return decodeOpenAI([]byte(`{"choices":[{"message":{"content":"partial"},"finish_reason":"content_filter"}],"usage":{"prompt_tokens":4,"completion_tokens":2}}`))
-		}, "content_filter", Usage{4, 2}},
+		}, "content_filter", Usage{InputTokens: 4, OutputTokens: 2}},
 		"gemini safety": {func() (Response, error) {
 			return decodeGemini([]byte(`{"candidates":[{"content":{"parts":[{"text":"partial"}]},"finishReason":"SAFETY"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1}}`))
-		}, "safety", Usage{5, 1}},
+		}, "safety", Usage{InputTokens: 5, OutputTokens: 1}},
 		"gemini prohibited": {func() (Response, error) {
 			return decodeGemini([]byte(`{"candidates":[{"content":{"parts":[]},"finishReason":"PROHIBITED_CONTENT"}],"usageMetadata":{"promptTokenCount":5}}`))
-		}, "prohibited_content", Usage{5, 0}},
+		}, "prohibited_content", Usage{InputTokens: 5, OutputTokens: 0}},
 		"gemini blocked prompt": {func() (Response, error) {
 			return decodeGemini([]byte(`{"candidates":[],"promptFeedback":{"blockReason":"SAFETY <b>x</b>"},"usageMetadata":{"promptTokenCount":7}}`))
-		}, "refusal", Usage{7, 0}},
+		}, "refusal", Usage{InputTokens: 7, OutputTokens: 0}},
 	}
 	for name, c := range cases {
 		r, err := c.call()

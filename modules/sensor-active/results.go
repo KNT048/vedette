@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/winrel"
@@ -257,6 +258,15 @@ func sweepObservations(h host) []observe.Observation {
 		out = append(out, observe.Observation{AssetHint: hint, Field: observe.Vendor, Value: h.vendor, Source: observe.Nmap, Confidence: 0.6})
 	}
 	return out
+}
+
+// withoutOpenKinds leaves out of obs a type that would open the device to the scans the box makes by itself. The versions scan the box
+// made of a device of unknown type (Decision.VersionsOnly) was allowed on what the device most likely is, so what its ports or its NTLM
+// answer say ("a Windows computer", which a machine's control panel is too) must not lift its care: only a type that keeps it stays.
+func withoutOpenKinds(obs []observe.Observation) []observe.Observation {
+	return slices.DeleteFunc(obs, func(o observe.Observation) bool {
+		return o.Field == observe.Kind && slices.Contains([]string{"pc", "server", "router", "switch", "firewall", "web"}, devicetypes.ActsAs(o.Value))
+	})
 }
 
 // deviceObservations is what a service scan of the given shape says about a device that the inventory already knows by IP.

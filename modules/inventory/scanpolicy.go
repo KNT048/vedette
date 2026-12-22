@@ -38,6 +38,10 @@ type ScanDecision struct {
 	// is fragile, its kind is still unknown, a person set regular_scan=never. sensor-active's identification for Scan now picks its
 	// scan shape from them, and refuses Never.
 	Fragile, Unclassified, Never bool
+	// VersionsOnly is set by ScanPolicy only, on a refusal of an unclassified device after its gentle scan (Allowed stays false): what
+	// the device most likely is says a scan does not harm it (versionsMayBeRead), so its services' versions may be read (-sV, no -O) at
+	// a quarter of the rate (Rate), at most once a week (INV-8). Every other scan stays refused.
+	VersionsOnly bool
 }
 
 // Reasons of a ScanDecision.
@@ -94,7 +98,16 @@ func (s *Service) ScanPolicy(ctx context.Context, assetID string) (ScanDecision,
 	if err != nil {
 		return ScanDecision{}, err
 	}
-	return decideScan(f, st, box), nil
+	d := decideScan(f, st, box)
+	if d.Reason == ReasonUnclassifiedPassiveOnly && !d.Never {
+		if d.VersionsOnly, err = s.versionsMayBeRead(ctx, assetID, st); err != nil {
+			return ScanDecision{}, err
+		}
+		if d.VersionsOnly {
+			d.Rate = max(1, st.Active.Rate/4)
+		}
+	}
+	return d, nil
 }
 
 // decideScan is ScanPolicy's rule over the device row f: the device's own state that no switch changes (the box, ignored, no address),

@@ -131,6 +131,7 @@ func decodeGemini(data []byte) (Response, error) {
 			In      *int `json:"promptTokenCount"`
 			Out     int  `json:"candidatesTokenCount"`
 			Thought int  `json:"thoughtsTokenCount"`
+			Cached  int  `json:"cachedContentTokenCount"` // part of promptTokenCount
 		} `json:"usageMetadata"`
 		Model    string `json:"modelVersion"`
 		Feedback struct {
@@ -150,7 +151,7 @@ func decodeGemini(data []byte) (Response, error) {
 	usageOK := false
 	if w.Usage.In != nil {
 		if o, ok := usage(w.Usage.In, &out); ok && w.Usage.Thought >= 0 && w.Usage.Thought <= MaxUsageTokens {
-			u, usageOK = Usage{o.InputTokens, o.OutputTokens + w.Usage.Thought}, true
+			u, usageOK = Usage{InputTokens: o.InputTokens, OutputTokens: o.OutputTokens + w.Usage.Thought}.cached(w.Usage.Cached, 0), true
 		}
 	}
 	if len(w.Candidates) == 0 {

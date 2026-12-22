@@ -99,6 +99,11 @@ type Request struct {
 	// Effort asks a model that weighs how much to think and use tools for that much: "high" (Messages API output_config.effort; the
 	// other adapters ignore it); "" leaves the provider's default.
 	Effort string
+	// CachePrefix is the length of the start of System that every call of the job shares, when the caller expects another such call
+	// within minutes: what is worth keeping in the provider's prompt cache (cache.go). 0 = none.
+	CachePrefix int
+	// CacheTurns marks a conversation that goes on (a tool loop): the next request starts with all of this one.
+	CacheTurns bool
 	// Timeout bounds this request when it is longer than the client's own timeout (Config.Timeout): a research turn whose provider-side
 	// tools search and read for minutes. Zero = the client's. The caller's context can only make it shorter.
 	Timeout time.Duration
@@ -138,8 +143,22 @@ const (
 	StopRefusal StopReason = "refusal"
 )
 
-// Usage counts tokens as reported by the provider.
-type Usage struct{ InputTokens, OutputTokens int }
+// Usage counts tokens as reported by the provider. InputTokens is every token of the prompt; CachedTokens are those of them the provider
+// read from its prompt cache, CacheWriteTokens those it stored there (0 when it reports none).
+type Usage struct{ InputTokens, OutputTokens, CachedTokens, CacheWriteTokens int }
+
+// Plus is the usage of two requests together.
+func (u Usage) Plus(v Usage) Usage {
+	return Usage{u.InputTokens + v.InputTokens, u.OutputTokens + v.OutputTokens, u.CachedTokens + v.CachedTokens, u.CacheWriteTokens + v.CacheWriteTokens}
+}
+
+// cached sets how much of the prompt came from and went to the cache; a count outside the prompt is not believed.
+func (u Usage) cached(read, write int) Usage {
+	if read >= 0 && write >= 0 && read <= u.InputTokens && write <= u.InputTokens-read {
+		u.CachedTokens, u.CacheWriteTokens = read, write
+	}
+	return u
+}
 
 // Response is the normalised reply.
 type Response struct {
@@ -288,7 +307,7 @@ func usage(in, out *int) (Usage, bool) {
 	if in == nil || out == nil || *in < 0 || *out < 0 || *in > MaxUsageTokens || *out > MaxUsageTokens {
 		return Usage{}, false
 	}
-	return Usage{*in, *out}, true
+	return Usage{InputTokens: *in, OutputTokens: *out}, true
 }
 
 // keyShaped matches the beginning of common API keys, which providers sometimes echo back in error text.

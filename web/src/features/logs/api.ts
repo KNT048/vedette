@@ -5,6 +5,13 @@ import type { Digest, EventsResponse, EventWindow, IocPairs, LogSource, SiemConf
 export const useSources = () => useQuery({ queryKey: ['logs', 'sources'], queryFn: () => api.get<SourcesResponse>('/logs/sources') })
 // Operator and up (the addresses of dropped senders); refreshed with the rest of the page (query key under 'logs').
 export const useUnknownSenders = (enabled: boolean) => useQuery({ queryKey: ['logs', 'unknown-senders'], queryFn: () => api.get<UnknownSendersResponse>('/logs/unknown-senders'), enabled })
+export function useIgnoreSender() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { ip: string; ignore: boolean }) => api.post<UnknownSendersResponse>('/logs/unknown-senders/ignore', v),
+    onSuccess: (d) => qc.setQueryData(['logs', 'unknown-senders'], d),
+  })
+}
 export const useDigest = () => useQuery({ queryKey: ['logs', 'digest'], queryFn: () => api.get<Digest>('/logs/digest') })
 
 /** One page of the connections to known-bad addresses, one row per device and destination; searched, ordered and paged by the box. */

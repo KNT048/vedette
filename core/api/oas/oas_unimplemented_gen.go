@@ -3319,6 +3319,16 @@ func (UnimplementedHandler) LogsPostLogsSources(ctx context.Context, req *LogsPo
 	return r, ht.ErrNotImplemented
 }
 
+// LogsPostLogsUnknownSendersIgnore implements logs_post_logs_unknown_senders_ignore operation.
+//
+// Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are
+// dropped either way.
+//
+// POST /logs/unknown-senders/ignore
+func (UnimplementedHandler) LogsPostLogsUnknownSendersIgnore(ctx context.Context, req *LogsPostLogsUnknownSendersIgnoreReq) (r *LogsPostLogsUnknownSendersIgnoreOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LogsPutLogsSiem implements logs_put_logs_siem operation.
 //
 // Save SIEM forwarding configuration (syslog, CEF or JSON webhook).

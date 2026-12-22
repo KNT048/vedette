@@ -339,6 +339,7 @@ var Operations = map[string]Operation{
 	"logs_get_logs_unknown_senders":                                    {Method: "GET", Path: "/logs/unknown-senders", MinRole: Operator, Tag: "logs"},
 	"logs_post_logs_siem_test":                                         {Method: "POST", Path: "/logs/siem/test", MinRole: Admin, Tag: "logs"},
 	"logs_post_logs_sources":                                           {Method: "POST", Path: "/logs/sources", MinRole: Admin, Tag: "logs"},
+	"logs_post_logs_unknown_senders_ignore":                            {Method: "POST", Path: "/logs/unknown-senders/ignore", MinRole: Admin, Tag: "logs"},
 	"logs_put_logs_siem":                                               {Method: "PUT", Path: "/logs/siem", MinRole: Admin, Tag: "logs"},
 	"logs_put_logs_sources_id":                                         {Method: "PUT", Path: "/logs/sources/{id}", MinRole: Admin, Tag: "logs"},
 	"logs_put_logs_sources_id_storage":                                 {Method: "PUT", Path: "/logs/sources/{id}/storage", MinRole: Admin, Tag: "logs"},

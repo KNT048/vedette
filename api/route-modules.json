@@ -329,6 +329,7 @@
   "POST /inventory/snmp/notices/dismiss": "sensor-active",
   "POST /logs/siem/test": "logs",
   "POST /logs/sources": "logs",
+  "POST /logs/unknown-senders/ignore": "logs",
   "POST /notify/channels/{type}/test": "notify",
   "POST /notify/email-signin": "notify",
   "POST /notify/email-signin/{id}": "notify",

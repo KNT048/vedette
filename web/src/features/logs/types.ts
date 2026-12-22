@@ -12,6 +12,7 @@ export type LogMirror = z.infer<typeof C.LogMirror>
 export type SourcesResponse = z.infer<typeof C.SourcesResponse>
 export type BoxTls = z.infer<typeof C.BoxTls>
 export type UnknownSender = z.infer<typeof C.UnknownSender>
+export type IgnoredSender = z.infer<typeof C.IgnoredSender>
 export type UnknownSendersResponse = z.infer<typeof C.UnknownSendersResponse>
 export type NewItem = z.infer<typeof C.NewItem>
 export type SpikeItem = z.infer<typeof C.SpikeItem>

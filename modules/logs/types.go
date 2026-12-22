@@ -165,9 +165,16 @@ type UnknownSender struct {
 	LastSeen time.Time `json:"last_seen"`
 }
 
+// IgnoredSender is an address an administrator ignored among the dropped senders.
+type IgnoredSender struct {
+	IP        string    `json:"ip"`
+	IgnoredAt time.Time `json:"ignored_at"`
+}
+
 // UnknownSendersView is the answer of GET /logs/unknown-senders.
 type UnknownSendersView struct {
-	Items []UnknownSender `json:"items"`
+	Items   []UnknownSender `json:"items"`
+	Ignored []IgnoredSender `json:"ignored"`
 }
 
 // Event is one stored line as the API shows it (LogEvent).

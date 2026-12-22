@@ -56,7 +56,7 @@ goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's ma
 lock first, then a slot, so saves queued on one device never hold up another device's), waits at most `MatchWait` (1.5 s), and
 answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
 lists and says it. No match runs inside the write: a device that changed while it was matched (read again inside the write, before
-anything is written) is read and matched again outside it, three tries in all, and only the last one matches inside the write
+anything is written) is read and matched again outside it, three tries in all (two in the hourly pass), and only the last one matches inside the write
 (`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
 saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
 ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left

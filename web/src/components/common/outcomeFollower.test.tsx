@@ -10,6 +10,7 @@ import { server } from '@/test/server'
 import { outcome } from '@/test/outcome'
 import { sessionStore } from '@/mocks/stores'
 import { follow, FOLLOW_POLL } from '@/lib/outcomeFollow'
+import { LastChange } from '@/features/inventory/LastChange'
 import { OutcomeFollower } from './OutcomeFollower'
 
 let lists = 0
@@ -66,5 +67,56 @@ describe('OutcomeFollower', () => {
     await waitFor(() => expect(asked.size).toBe(11))
     expect(most).toBeLessThanOrEqual(4)
     expect(screen.queryByText(/Your last change/)).toBeNull()
+  })
+
+  it('a read that fails on the way (a restart, no network) is tried again until the result is in', async () => {
+    let reads = 0
+    server.use(http.get('*/api/v1/findings/outcome', () => {
+      reads++
+      if (reads === 1) return HttpResponse.json(outcome({ state: 'pending' }))
+      if (reads === 2) return new HttpResponse(null, { status: 502 })
+      if (reads === 3) return HttpResponse.error()
+      return HttpResponse.json(outcome({ closed: ['CVE-2026-1'] }))
+    }))
+    show('/findings')
+    pending(['a-1'])
+    expect(await screen.findByText(/^Your last change .+ 1 finding closed/)).toBeInTheDocument()
+    expect(screen.queryByText(/still matching/)).toBeNull()
+  })
+
+  it('a result is said once, also when the shell is drawn again, and never to another person', async () => {
+    let reads = 0
+    server.use(http.get('*/api/v1/findings/outcome', () => { reads++; return HttpResponse.json(outcome({ closed: ['CVE-2026-1'] })) }))
+    const first = show('/findings')
+    pending(['a-1'])
+    await screen.findByText(/^Your last change/)
+    first.unmount()
+    toast.dismiss()
+    const again = show('/findings')
+    await waitFor(() => expect(lists).toBeGreaterThan(2))
+    expect(reads).toBe(1)
+    again.unmount()
+    pending(['a-2']) // left waiting when the session ended
+    sessionStore.set({ userId: 'u-view' })
+    const before = lists
+    show('/findings')
+    await waitFor(() => expect(lists).toBeGreaterThan(before))
+    await waitFor(() => expect(sessionStorage.getItem('vedette.outcome.follow')).toBe('[]'))
+    expect(reads).toBe(1)
+  })
+
+  it('the device page says a result read elsewhere without reading it again', async () => {
+    let reads = 0
+    server.use(http.get('*/api/v1/findings/outcome', () => HttpResponse.json(++reads === 1 ? outcome({ closed: ['CVE-2026-1'] }) : outcome({ state: 'pending' }))))
+    const list = show('/findings')
+    pending(['a-1'])
+    await screen.findByText(/^Your last change/)
+    list.unmount()
+    render(
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter><LastChange device={{ id: 'a-1', name: 'core-1' }} /></MemoryRouter></QueryClientProvider>,
+    )
+    expect(screen.getByTestId('last-change')).toHaveTextContent('1 finding closed (CVE-2026-1).')
+    expect(screen.getByRole('button', { name: 'Dismiss the result of your last change' })).toBeInTheDocument()
+    expect(reads).toBe(1)
   })
 })

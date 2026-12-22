@@ -7,20 +7,20 @@ import { outcomeResult } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/lib/errorText'
 import { fmtWhen } from '@/lib/format'
-import { forget, useFollowed, useLaterOutcome } from '@/lib/outcomeFollow'
+import { forget, isFinalError, useFollowed, useLaterOutcome } from '@/lib/outcomeFollow'
 
 export function LastChange({ device }: { device: { id: string; name: string } }) {
   const { t } = useTranslation('common')
   const f = useFollowed(device.id)
-  const q = useLaterOutcome(device.id, f, false)
+  const q = useLaterOutcome(device.id, f?.result ? undefined : f, false)
   if (!f) return null
   const title = t('outcome.lastChange', { time: fmtWhen(f.since) })
   const dismiss = (
     <Button size="sm" variant="ghost" aria-label={t('outcome.dismissLabel')} onClick={() => forget(device.id)}>{t('outcome.dismiss')}</Button>
   )
-  if (q.isError) return <Notice tone="warn" role="status" data-testid="last-change" title={title} actions={dismiss}>{errorText(q.error)}</Notice>
+  if (!f.result && isFinalError(q.error)) return <Notice tone="warn" role="status" data-testid="last-change" title={title} actions={dismiss}>{errorText(q.error)}</Notice>
   // before the first read: the write's own answer said it was still matching
-  const o = q.data ?? null
+  const o = f.result ?? q.data ?? null
   const words = outcomeResult(t, o ?? undefined, { device, here: true })
   const pending = !o || o.state === 'pending'
   return (

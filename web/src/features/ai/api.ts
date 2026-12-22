@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
+import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
 
 /** enabled false: not asked (the AI module is off, so /ai/config is 404). */
 export const useAiConfig = (enabled = true) => useQuery({ queryKey: ['ai', 'config'], queryFn: () => api.get<AiConfigView>('/ai/config'), enabled })
@@ -52,11 +52,39 @@ export const useConversations = (enabled = true) => useQuery({ queryKey: ['ai', 
 export const useConversation = (id: string | null) =>
   useQuery({ queryKey: ['ai', 'conversations', id], queryFn: () => api.get<ConversationDetail>(`/ai/conversations/${encodeURIComponent(id!)}`), enabled: !!id })
 
-/** A question, as a new conversation or the next turn of one (conversation_id). */
-export function useAsk() {
-  const done = useInvalidateAi()
-  return useMutation({ mutationFn: (b: { question: string; conversation_id?: string }) => api.post<AskResult>('/ai/ask', b), onSettled: done })
+export interface AskInput {
+  question: string; conversation_id?: string; progress_id?: string; about?: { kind: 'device' | 'finding' | 'incident'; id: string }
+  /** Stop aborts it, also from a page opened after the question was asked. Not part of the request body. */
+  abort: AbortController
 }
+
+/** Where the tab keeps a question that is not answered yet. */
+export const ASK_DRAFT = 'vedette.ask.draft'
+const ASKING = ['ai', 'asking']
+/** The question that is running now, asked from this page or before the person left it; null when none is. */
+export function useAsking(): AskInput | null {
+  const live = useMutationState({ filters: { mutationKey: ASKING, status: 'pending' }, select: (m) => m.state.variables as AskInput })
+  return live.find((v) => !v.abort.signal.aborted) ?? null
+}
+
+/** A question, as a new conversation or the next turn of one (conversation_id). */
+export function useAsk(over: (v: AskInput, r: AskResult | null) => void) {
+  const done = useInvalidateAi()
+  return useMutation({
+    mutationKey: ASKING,
+    mutationFn: ({ abort, ...b }: AskInput) => api.post<AskResult>('/ai/ask', b, { signal: abort.signal }),
+    // here and not in mutate(): these run also when the person has left the page
+    onSettled: (r, _error, v) => { void done(); if (!v.abort.signal.aborted) over(v, r ?? null) },
+  })
+}
+
+/** The steps of a running question, read every 700 ms while this is mounted. 404 (not started yet, or over) is silent. */
+export const useProgress = (id: string) =>
+  useQuery({ queryKey: ['ai', 'progress', id], queryFn: () => api.get<AskProgress>(`/ai/ask/progress/${encodeURIComponent(id)}`), refetchInterval: 700, retry: false, gcTime: 0 })
+
+/** Up to three questions worth asking now, from the state of the box (no AI call). A failure shows none. */
+export const useSuggestions = (enabled: boolean) =>
+  useQuery({ queryKey: ['ai', 'suggestions'], queryFn: () => api.get<{ items: AskSuggestion[] }>('/ai/ask/suggestions'), enabled, retry: false })
 
 export function useDeleteConversation() {
   const done = useInvalidateAi()

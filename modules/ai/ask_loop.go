@@ -18,15 +18,15 @@ import (
 // by Offered and nothing runs. Each call goes through the before_tool hooks on its arguments, runs under a deadline, and its result is
 // capped, run through the before-AI hooks on its own (a result a hook stops is replaced by a short note and the call goes on, as for
 // memory and knowledge pieces) and sent back as fenced data (WrapToolResult). The loop is bounded in turns, calls, bytes, input tokens
-// and time.
+// and time. The call that ends a question with commands (ask_commands.go) has limits of its own.
 const (
-	askMaxRounds = 4                // turns in which tools run; the two after that only take an answer
+	askMaxRounds = 5                // turns in which tools run; the two after that only take an answer
 	askMaxTurns  = askMaxRounds + 2 // model turns in all
-	askMaxCalls  = 8                // tool calls of one question
+	askMaxCalls  = 12               // tool calls of one question
 	// askInputBudget: every turn sends the whole conversation again, so the input of a question grows with each turn. After the first
 	// turn, the tools of a turn run only while the input spent so far plus twice that turn's own input (the next turn costs at least as
 	// much, and the answer after it as much again) stays within this; otherwise the model is told to answer from what it has.
-	askInputBudget     = 16_000
+	askInputBudget     = 40_000
 	askMaxCallsPerTurn = 4
 	askMaxRecorded     = 24              // calls written to the activity row and the answer
 	askDefaultTimeout  = 2 * time.Minute // the whole question: every model turn and every tool
@@ -52,13 +52,25 @@ type toolSession struct {
 	n         int // calls so far, refused ones too
 	bytesSent int
 	spent     bool // the input budget of the question allows no further tool turn (askInputBudget)
+	data      Data // the devices and findings as this question sees them (askSnapshot); nil = the box has none
+	hooks     *HookRunner
+	last      bool         // the last model turn: commands are taken as they are, there is no turn to send them back in
+	run       *askRun      // what the page shows while the question runs; nil = nobody asked for it
+	typed     string       // what the person typed in this conversation: its addresses need no check note
+	tries     int          // calls of answer_with_commands so far
+	repaired  bool         // the risky lines were sent back once
+	commands  []AskCommand // the accepted blocks; with them, answer is the text that ends the question
+	answer    string
 	leftOut   bool // a call did not run, or its result was not sent, to keep within the budget of the question (tokens or bytes)
 }
 
 func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
 	ts := &toolSession{svc: s, job: job, impl: map[string]toolImpl{}}
+	if s.cfg.Data != nil {
+		ts.data = &askSnapshot{Data: s.cfg.Data}
+	}
 	pw := jobPowers[job]
-	tools := s.productTools()
+	tools := append(s.productTools(ts.data), ts.commandsImpl())
 	if slices.Contains(pw.classes, toolConnLAN) || slices.Contains(pw.classes, toolConnOut) { // only a job whose row names connections asks them
 		tools = append(tools, s.connectionTools(ctx)...)
 	}
@@ -114,6 +126,7 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	// the model wrote never reaches the answer, the history or the activity row (M1).
 	shownArgs := "[not run]"
 	record := func(result string, act *ActivityTool) {
+		defer ts.run.end(result)
 		if len(ts.calls) >= askMaxRecorded { // a model that floods calls fills no more than this many lines of a row
 			return
 		}
@@ -126,7 +139,12 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		res.Content, res.IsError = msg, true
 		return res
 	}
-	ts.n++
+	ends := tc.Name == commandsTool // the call that ends the question: outside the limits of the lookups, with its own
+	if ends {
+		ts.tries++
+	} else {
+		ts.n++
+	}
 	// the offer is the only authority: a name that ForModel did not offer (a write tool, a disabled or invented one) never runs
 	t, offered := Offered(ts.job, ts.tools, tc.Name)
 	impl, known := ts.impl[tc.Name]
@@ -134,10 +152,15 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		record("not available", nil)
 		return fail("That tool is not available. Use only the tools you were given.")
 	}
+	ts.run.begin(t.Name, areaOf(tc))
 	act := func(outcome string) *ActivityTool {
 		return &ActivityTool{Name: t.Name, Access: AccessRead, Args: argsNote(shownArgs, outcome)}
 	}
-	if turn >= askMaxRounds || ts.n > askMaxCalls || inTurn >= askMaxCallsPerTurn || ts.spent {
+	if ends && ts.tries > commandsMaxTries {
+		record("limit reached", act("skipped"))
+		return fail("The box did not accept the commands. Answer in words, without commands, and say so.")
+	}
+	if !ends && (turn >= askMaxRounds || ts.n > askMaxCalls || inTurn >= askMaxCallsPerTurn || ts.spent) {
 		ts.leftOut = ts.leftOut || ts.spent
 		record("limit reached", act("skipped"))
 		return fail(refusedLimit)
@@ -158,7 +181,11 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	// The arguments are the model's words, so they go through the hooks like a question: written out once as canonical JSON (a \u
 	// escape cannot hide a word from a pattern), the personal-data hook first, then the before_tool hooks. A mask that leaves no
 	// valid JSON object is a refusal.
-	canon, cerr := canonicalJSON(tc.Arguments)
+	maxArgs := askMaxArgs
+	if ends {
+		maxArgs = commandsMaxArgs
+	}
+	canon, cerr := canonicalJSON(tc.Arguments, maxArgs)
 	if cerr != nil {
 		shownArgs = "[invalid]"
 		record("invalid arguments", act("error"))
@@ -186,6 +213,11 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		shownArgs = "[withheld by hook " + who + "]"
 		record("withheld by hook "+who, act("withheld"))
 		return fail("This call was stopped by a rule of the company and did not run.")
+	}
+	if ends && (pii.Outcome == OutcomeMasked || pre.Outcome == OutcomeMasked) { // a masked command is another command
+		shownArgs = pre.Text
+		record("invalid arguments", act("error"))
+		return fail("Invalid arguments: the call holds personal data or text a rule of the company masks. Write a placeholder in its place.")
 	}
 	args := pre.Text
 	shownArgs = args
@@ -220,6 +252,10 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 			if said, ok := ts.fencedFailure(ctx, hooks, prompt, t.Name, cf.text); ok {
 				msg = "The tool failed. What the connection said, as data:\n" + said
 			}
+		}
+		if ends { // the reason is the box's own words
+			record("sent back: "+clipRunes(cleanText(strings.TrimPrefix(msg, "Invalid arguments: ")), 160), act("error"))
+			return fail(msg)
 		}
 		record("error", act("error"))
 		return fail(msg)
@@ -327,11 +363,11 @@ func argsNote(shown, outcome string) string {
 }
 
 // canonicalJSON writes the arguments of a call as one JSON object with sorted keys and no escaping of readable characters.
-func canonicalJSON(raw json.RawMessage) (string, error) {
+func canonicalJSON(raw json.RawMessage, limit int) (string, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return "{}", nil
 	}
-	if len(raw) > askMaxArgs {
+	if len(raw) > limit {
 		return "", errBadArgs{"the arguments are too long"}
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -354,6 +390,7 @@ func canonicalJSON(raw json.RawMessage) (string, error) {
 // results is a turn that carries internal data. The tokens of all turns are added; the other fields are those of the last answer.
 func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner, prompt Prompt, req provider.Request) (CallResult, error) {
 	ts := spec.tools
+	ts.hooks = hooks
 	timeout := s.cfg.AskTimeout
 	if timeout <= 0 {
 		timeout = askDefaultTimeout
@@ -394,10 +431,15 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		if res.Response.Stop == provider.StopMaxTokens { // cut at the output limit even after the router's retry: the calls in it may be
 			return merged(), nil // half written, so none runs; RunJob names the cut answer
 		}
-		if len(calls) == 0 || (turn >= askMaxTurns-1 && strings.TrimSpace(res.Response.Text) != "") {
+		ts.last = turn == askMaxTurns-1
+		if len(calls) == 0 {
 			return merged(), nil
 		}
-		if turn == askMaxTurns-1 {
+		ends := slices.ContainsFunc(calls, func(c provider.ToolCall) bool { return c.Name == commandsTool })
+		if ts.last && !ends && strings.TrimSpace(res.Response.Text) != "" {
+			return merged(), nil
+		}
+		if ts.last && !ends {
 			return merged(), ErrBadOutput // the last turn still asks for tools and says nothing
 		}
 		ts.spent = turn > 0 && usage.InputTokens+2*res.Response.Usage.InputTokens > askInputBudget
@@ -406,9 +448,30 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		for i, tc := range calls {
 			results = append(results, ts.runCall(lctx, hooks, prompt, tc, turn, i))
 		}
+		if ts.commands != nil { // accepted: its answer is the answer, no turn more
+			last.Response.Text, last.Response.Stop = ts.answer, provider.StopEnd
+			return merged(), nil
+		}
+		if ts.last { // the commands were refused and no turn is left: the words that came with them, if any
+			if strings.TrimSpace(res.Response.Text) != "" {
+				return merged(), nil
+			}
+			return merged(), ErrBadOutput
+		}
 		msgs = append(msgs, provider.Message{Role: provider.RoleTool, ToolResults: results})
 	}
 	return merged(), ErrBadOutput
+}
+
+// areaOf is the area a read_box call names, for the page; "" when it names none of them.
+func areaOf(tc provider.ToolCall) string {
+	var a struct {
+		Area string `json:"area"`
+	}
+	if tc.Name != readBoxTool || json.Unmarshal(tc.Arguments, &a) != nil || !slices.Contains(AskAreas(), a.Area) {
+		return ""
+	}
+	return a.Area
 }
 
 // note says, for the activity row, how many calls were made and how many did not run (counts only).

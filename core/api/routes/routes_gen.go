@@ -34,6 +34,8 @@ var Operations = map[string]Operation{
 	"ai_get_ai_activity_settings":                                      {Method: "GET", Path: "/ai/activity/settings", MinRole: Admin, Tag: "ai"},
 	"ai_get_ai_activity_verify":                                        {Method: "GET", Path: "/ai/activity/verify", MinRole: Operator, Tag: "ai"},
 	"ai_get_ai_ask_connections":                                        {Method: "GET", Path: "/ai/ask/connections", MinRole: Admin, Tag: "ai"},
+	"ai_get_ai_ask_progress_id":                                        {Method: "GET", Path: "/ai/ask/progress/{id}", MinRole: Operator, Tag: "ai"},
+	"ai_get_ai_ask_suggestions":                                        {Method: "GET", Path: "/ai/ask/suggestions", MinRole: Operator, Tag: "ai"},
 	"ai_get_ai_assignments":                                            {Method: "GET", Path: "/ai/assignments", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_assignments_suggestion":                                 {Method: "GET", Path: "/ai/assignments/suggestion", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_config":                                                 {Method: "GET", Path: "/ai/config", MinRole: Viewer, Tag: "ai"},

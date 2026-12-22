@@ -9,7 +9,7 @@ import (
 // tool that sends its arguments out of the box (a connection) to one job only: Ask, where a person asks and an administrator allows
 // each connection outside the network. Every tool of the box a row names exists.
 func TestJobPowersCoverEveryJobAndGiveSendingToolsToAskOnly(t *testing.T) {
-	known := []string{"device_updates", "events_around", "fetch_page", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", "search_assets"}
+	known := []string{commandsTool, readBoxTool, "device_updates", "events_around", "fetch_page", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", "search_assets"}
 	for _, j := range Jobs() {
 		p, ok := jobPowers[j]
 		if !ok || p.writes == "" || p.egress == "" {
@@ -35,7 +35,7 @@ func TestJobPowersCoverEveryJobAndGiveSendingToolsToAskOnly(t *testing.T) {
 			t.Errorf("%s reads public text only and may not have tools", j)
 		}
 	}
-	if jobPowers[JobLogInvestigate].permits(toolConnLAN, "conn_x__y") || !jobPowers[JobAskMyData].permits(toolBox, "search_assets") || jobPowers[JobAskMyData].permits(toolBox, "events_around") {
+	if jobPowers[JobLogInvestigate].permits(toolConnLAN, "conn_x__y") || !jobPowers[JobAskMyData].permits(toolBox, "search_assets") || jobPowers[JobLogInvestigate].permits(toolBox, commandsTool) {
 		t.Error("permits")
 	}
 }

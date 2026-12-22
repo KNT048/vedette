@@ -44,10 +44,11 @@ function csrfToken(): string | null {
  *  so without it nobody is signed in on this browser. */
 export const hasSessionCookie = (): boolean => CSRF_COOKIE.test(document.cookie)
 
-async function request<T>(method: string, path: string, body?: unknown, file?: { blob: Blob; headers: Record<string, string> }): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, file?: { blob: Blob; headers: Record<string, string> }, signal?: AbortSignal): Promise<T> {
   const csrf = method === 'GET' ? null : csrfToken()
   const res = await fetch(`${location.origin}/api/v1${path}`, {
     method,
+    signal,
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json', 'Accept-Language': lang(), ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
@@ -67,7 +68,8 @@ async function request<T>(method: string, path: string, body?: unknown, file?: {
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  /** `signal` gives the request up: the box sees the connection close and stops what it can (a question to the AI). */
+  post: <T>(path: string, body?: unknown, opts?: { signal?: AbortSignal }) => request<T>('POST', path, body ?? {}, undefined, opts?.signal),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),

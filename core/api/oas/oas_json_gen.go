@@ -358168,6 +358168,10 @@ func (s *LogsGetLogsSourcesOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *LogsGetLogsSourcesOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("auto_bytes")
+		s.AutoBytes.Encode(e)
+	}
+	{
 		e.FieldStart("box")
 		s.Box.Encode(e)
 	}
@@ -358196,6 +358200,10 @@ func (s *LogsGetLogsSourcesOK) encodeFields(e *jx.Encoder) {
 		s.MaxBytes.Encode(e)
 	}
 	{
+		e.FieldStart("mirror")
+		s.Mirror.Encode(e)
+	}
+	{
 		e.FieldStart("oldest_line_at")
 		s.OldestLineAt.Encode(e, json.EncodeDateTime)
 	}
@@ -358204,8 +358212,8 @@ func (s *LogsGetLogsSourcesOK) encodeFields(e *jx.Encoder) {
 		s.Paused.Encode(e)
 	}
 	{
-		e.FieldStart("retention_days")
-		e.Int(s.RetentionDays)
+		e.FieldStart("shared_bytes")
+		s.SharedBytes.Encode(e)
 	}
 	{
 		e.FieldStart("sources")
@@ -358221,19 +358229,21 @@ func (s *LogsGetLogsSourcesOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLogsGetLogsSourcesOK = [12]string{
-	0:  "box",
-	1:  "disk_floor_bytes",
-	2:  "disk_free_bytes",
-	3:  "disk_total_bytes",
-	4:  "logs_bytes",
-	5:  "logs_used_bytes",
-	6:  "max_bytes",
-	7:  "oldest_line_at",
-	8:  "paused",
-	9:  "retention_days",
-	10: "sources",
-	11: "space_cut",
+var jsonFieldsNameOfLogsGetLogsSourcesOK = [14]string{
+	0:  "auto_bytes",
+	1:  "box",
+	2:  "disk_floor_bytes",
+	3:  "disk_free_bytes",
+	4:  "disk_total_bytes",
+	5:  "logs_bytes",
+	6:  "logs_used_bytes",
+	7:  "max_bytes",
+	8:  "mirror",
+	9:  "oldest_line_at",
+	10: "paused",
+	11: "shared_bytes",
+	12: "sources",
+	13: "space_cut",
 }
 
 // Decode decodes LogsGetLogsSourcesOK from json.
@@ -358245,8 +358255,18 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "box":
+		case "auto_bytes":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.AutoBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auto_bytes\"")
+			}
+		case "box":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Box.Decode(d); err != nil {
 					return err
@@ -358256,7 +358276,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"box\"")
 			}
 		case "disk_floor_bytes":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.DiskFloorBytes.Decode(d); err != nil {
 					return err
@@ -358266,7 +358286,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"disk_floor_bytes\"")
 			}
 		case "disk_free_bytes":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.DiskFreeBytes.Decode(d); err != nil {
 					return err
@@ -358276,7 +358296,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"disk_free_bytes\"")
 			}
 		case "disk_total_bytes":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.DiskTotalBytes.Decode(d); err != nil {
 					return err
@@ -358286,7 +358306,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"disk_total_bytes\"")
 			}
 		case "logs_bytes":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.LogsBytes.Decode(d); err != nil {
 					return err
@@ -358296,7 +358316,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"logs_bytes\"")
 			}
 		case "logs_used_bytes":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.LogsUsedBytes.Decode(d); err != nil {
 					return err
@@ -358306,7 +358326,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"logs_used_bytes\"")
 			}
 		case "max_bytes":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.MaxBytes.Decode(d); err != nil {
 					return err
@@ -358315,8 +358335,18 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"max_bytes\"")
 			}
+		case "mirror":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Mirror.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mirror\"")
+			}
 		case "oldest_line_at":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.OldestLineAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -358326,7 +358356,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"oldest_line_at\"")
 			}
 		case "paused":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Paused.Decode(d); err != nil {
 					return err
@@ -358335,20 +358365,18 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"paused\"")
 			}
-		case "retention_days":
-			requiredBitSet[1] |= 1 << 1
+		case "shared_bytes":
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
-				v, err := d.Int()
-				s.RetentionDays = int(v)
-				if err != nil {
+				if err := s.SharedBytes.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"retention_days\"")
+				return errors.Wrap(err, "decode field \"shared_bytes\"")
 			}
 		case "sources":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.Sources = make([]LogsGetLogsSourcesOKSourcesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -358366,7 +358394,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sources\"")
 			}
 		case "space_cut":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.SpaceCut.Decode(d); err != nil {
 					return err
@@ -358386,7 +358414,7 @@ func (s *LogsGetLogsSourcesOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -358831,6 +358859,352 @@ func (s *LogsGetLogsSourcesOKBoxTLSKind) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *LogsGetLogsSourcesOKMirror) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *LogsGetLogsSourcesOKMirror) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str("span")
+	}
+	{
+		e.FieldStart("iface")
+		e.Str(s.Iface)
+	}
+	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("kept_bytes")
+		e.Int(s.KeptBytes)
+	}
+	{
+		e.FieldStart("last_packet_at")
+		s.LastPacketAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("lines_per_hour")
+		e.Int(s.LinesPerHour)
+	}
+	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("oldest_line_at")
+		s.OldestLineAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("packets_per_s")
+		e.Int(s.PacketsPerS)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfLogsGetLogsSourcesOKMirror = [12]string{
+	0:  "id",
+	1:  "iface",
+	2:  "keep_hours",
+	3:  "kept_bytes",
+	4:  "last_packet_at",
+	5:  "lines_per_hour",
+	6:  "max_bytes",
+	7:  "name",
+	8:  "oldest_line_at",
+	9:  "packets_per_s",
+	10: "save_lines",
+	11: "state",
+}
+
+// Decode decodes LogsGetLogsSourcesOKMirror from json.
+func (s *LogsGetLogsSourcesOKMirror) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsGetLogsSourcesOKMirror to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "iface":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Iface = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"iface\"")
+			}
+		case "keep_hours":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "kept_bytes":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.KeptBytes = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_bytes\"")
+			}
+		case "last_packet_at":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.LastPacketAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_packet_at\"")
+			}
+		case "lines_per_hour":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.LinesPerHour = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lines_per_hour\"")
+			}
+		case "max_bytes":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "oldest_line_at":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.OldestLineAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"oldest_line_at\"")
+			}
+		case "packets_per_s":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.PacketsPerS = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packets_per_s\"")
+			}
+		case "save_lines":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
+		case "state":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode LogsGetLogsSourcesOKMirror")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfLogsGetLogsSourcesOKMirror) {
+					name = jsonFieldsNameOfLogsGetLogsSourcesOKMirror[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *LogsGetLogsSourcesOKMirror) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsGetLogsSourcesOKMirror) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsGetLogsSourcesOKMirrorKeepHours as json.
+func (s LogsGetLogsSourcesOKMirrorKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsGetLogsSourcesOKMirrorKeepHours from json.
+func (s *LogsGetLogsSourcesOKMirrorKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsGetLogsSourcesOKMirrorKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsGetLogsSourcesOKMirrorKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsGetLogsSourcesOKMirrorKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsGetLogsSourcesOKMirrorKeepHours) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsGetLogsSourcesOKMirrorState as json.
+func (s LogsGetLogsSourcesOKMirrorState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes LogsGetLogsSourcesOKMirrorState from json.
+func (s *LogsGetLogsSourcesOKMirrorState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsGetLogsSourcesOKMirrorState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch LogsGetLogsSourcesOKMirrorState(v) {
+	case LogsGetLogsSourcesOKMirrorStateReceiving:
+		*s = LogsGetLogsSourcesOKMirrorStateReceiving
+	case LogsGetLogsSourcesOKMirrorStateSilent:
+		*s = LogsGetLogsSourcesOKMirrorStateSilent
+	default:
+		*s = LogsGetLogsSourcesOKMirrorState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsGetLogsSourcesOKMirrorState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsGetLogsSourcesOKMirrorState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *LogsGetLogsSourcesOKPaused) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -358985,6 +359359,14 @@ func (s *LogsGetLogsSourcesOKSourcesItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("kept_bytes")
+		e.Int(s.KeptBytes)
+	}
+	{
 		e.FieldStart("kind")
 		s.Kind.Encode(e)
 	}
@@ -358997,8 +359379,16 @@ func (s *LogsGetLogsSourcesOKSourcesItem) encodeFields(e *jx.Encoder) {
 		e.Int(s.LinesPerHour)
 	}
 	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("oldest_line_at")
+		s.OldestLineAt.Encode(e, json.EncodeDateTime)
 	}
 	{
 		e.FieldStart("port")
@@ -359007,6 +359397,10 @@ func (s *LogsGetLogsSourcesOKSourcesItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("proto")
 		s.Proto.Encode(e)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
 	}
 	{
 		e.FieldStart("sender_ip")
@@ -359018,7 +359412,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLogsGetLogsSourcesOKSourcesItem = [15]string{
+var jsonFieldsNameOfLogsGetLogsSourcesOKSourcesItem = [20]string{
 	0:  "asset_id",
 	1:  "asset_matches",
 	2:  "asset_name",
@@ -359026,14 +359420,19 @@ var jsonFieldsNameOfLogsGetLogsSourcesOKSourcesItem = [15]string{
 	4:  "client_cert_sha256",
 	5:  "created_at",
 	6:  "id",
-	7:  "kind",
-	8:  "last_received",
-	9:  "lines_per_hour",
-	10: "name",
-	11: "port",
-	12: "proto",
-	13: "sender_ip",
-	14: "state",
+	7:  "keep_hours",
+	8:  "kept_bytes",
+	9:  "kind",
+	10: "last_received",
+	11: "lines_per_hour",
+	12: "max_bytes",
+	13: "name",
+	14: "oldest_line_at",
+	15: "port",
+	16: "proto",
+	17: "save_lines",
+	18: "sender_ip",
+	19: "state",
 }
 
 // Decode decodes LogsGetLogsSourcesOKSourcesItem from json.
@@ -359041,7 +359440,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode LogsGetLogsSourcesOKSourcesItem to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -359127,8 +359526,30 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
-		case "kind":
+		case "keep_hours":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "kept_bytes":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.KeptBytes = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_bytes\"")
+			}
+		case "kind":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -359138,7 +359559,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "last_received":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.LastReceived.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -359148,7 +359569,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_received\"")
 			}
 		case "lines_per_hour":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.LinesPerHour = int(v)
@@ -359159,8 +359580,18 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lines_per_hour\"")
 			}
+		case "max_bytes":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
 		case "name":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -359171,8 +359602,18 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "oldest_line_at":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				if err := s.OldestLineAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"oldest_line_at\"")
+			}
 		case "port":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.Port = int(v)
@@ -359184,7 +359625,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"port\"")
 			}
 		case "proto":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Proto.Decode(d); err != nil {
 					return err
@@ -359193,8 +359634,20 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"proto\"")
 			}
+		case "save_lines":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
 		case "sender_ip":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.SenderIP = string(v)
@@ -359206,7 +359659,7 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sender_ip\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -359224,9 +359677,10 @@ func (s *LogsGetLogsSourcesOKSourcesItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -359472,6 +359926,38 @@ func (s LogsGetLogsSourcesOKSourcesItemAssetVia) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LogsGetLogsSourcesOKSourcesItemAssetVia) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsGetLogsSourcesOKSourcesItemKeepHours as json.
+func (s LogsGetLogsSourcesOKSourcesItemKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsGetLogsSourcesOKSourcesItemKeepHours from json.
+func (s *LogsGetLogsSourcesOKSourcesItemKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsGetLogsSourcesOKSourcesItemKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsGetLogsSourcesOKSourcesItemKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsGetLogsSourcesOKSourcesItemKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsGetLogsSourcesOKSourcesItemKeepHours) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -360308,6 +360794,14 @@ func (s *LogsPostLogsSourcesCreated) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("kept_bytes")
+		e.Int(s.KeptBytes)
+	}
+	{
 		e.FieldStart("kind")
 		s.Kind.Encode(e)
 	}
@@ -360320,8 +360814,16 @@ func (s *LogsPostLogsSourcesCreated) encodeFields(e *jx.Encoder) {
 		e.Int(s.LinesPerHour)
 	}
 	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("oldest_line_at")
+		s.OldestLineAt.Encode(e, json.EncodeDateTime)
 	}
 	{
 		e.FieldStart("port")
@@ -360330,6 +360832,10 @@ func (s *LogsPostLogsSourcesCreated) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("proto")
 		s.Proto.Encode(e)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
 	}
 	{
 		e.FieldStart("sender_ip")
@@ -360341,7 +360847,7 @@ func (s *LogsPostLogsSourcesCreated) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLogsPostLogsSourcesCreated = [15]string{
+var jsonFieldsNameOfLogsPostLogsSourcesCreated = [20]string{
 	0:  "asset_id",
 	1:  "asset_matches",
 	2:  "asset_name",
@@ -360349,14 +360855,19 @@ var jsonFieldsNameOfLogsPostLogsSourcesCreated = [15]string{
 	4:  "client_cert_sha256",
 	5:  "created_at",
 	6:  "id",
-	7:  "kind",
-	8:  "last_received",
-	9:  "lines_per_hour",
-	10: "name",
-	11: "port",
-	12: "proto",
-	13: "sender_ip",
-	14: "state",
+	7:  "keep_hours",
+	8:  "kept_bytes",
+	9:  "kind",
+	10: "last_received",
+	11: "lines_per_hour",
+	12: "max_bytes",
+	13: "name",
+	14: "oldest_line_at",
+	15: "port",
+	16: "proto",
+	17: "save_lines",
+	18: "sender_ip",
+	19: "state",
 }
 
 // Decode decodes LogsPostLogsSourcesCreated from json.
@@ -360364,7 +360875,7 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode LogsPostLogsSourcesCreated to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -360450,8 +360961,30 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
-		case "kind":
+		case "keep_hours":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "kept_bytes":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.KeptBytes = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_bytes\"")
+			}
+		case "kind":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -360461,7 +360994,7 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "last_received":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.LastReceived.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -360471,7 +361004,7 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_received\"")
 			}
 		case "lines_per_hour":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.LinesPerHour = int(v)
@@ -360482,8 +361015,18 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lines_per_hour\"")
 			}
+		case "max_bytes":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
 		case "name":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -360494,8 +361037,18 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "oldest_line_at":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				if err := s.OldestLineAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"oldest_line_at\"")
+			}
 		case "port":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.Port = int(v)
@@ -360507,7 +361060,7 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"port\"")
 			}
 		case "proto":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Proto.Decode(d); err != nil {
 					return err
@@ -360516,8 +361069,20 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"proto\"")
 			}
+		case "save_lines":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
 		case "sender_ip":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.SenderIP = string(v)
@@ -360529,7 +361094,7 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sender_ip\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -360547,9 +361112,10 @@ func (s *LogsPostLogsSourcesCreated) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -360795,6 +361361,38 @@ func (s LogsPostLogsSourcesCreatedAssetVia) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LogsPostLogsSourcesCreatedAssetVia) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsPostLogsSourcesCreatedKeepHours as json.
+func (s LogsPostLogsSourcesCreatedKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsPostLogsSourcesCreatedKeepHours from json.
+func (s *LogsPostLogsSourcesCreatedKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPostLogsSourcesCreatedKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsPostLogsSourcesCreatedKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsPostLogsSourcesCreatedKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPostLogsSourcesCreatedKeepHours) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -361362,228 +361960,6 @@ func (s LogsPostLogsSourcesReqProto) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LogsPostLogsSourcesReqProto) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *LogsPutLogsRetentionOK) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *LogsPutLogsRetentionOK) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("retention_days")
-		e.Int(s.RetentionDays)
-	}
-}
-
-var jsonFieldsNameOfLogsPutLogsRetentionOK = [1]string{
-	0: "retention_days",
-}
-
-// Decode decodes LogsPutLogsRetentionOK from json.
-func (s *LogsPutLogsRetentionOK) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode LogsPutLogsRetentionOK to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "retention_days":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Int()
-				s.RetentionDays = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"retention_days\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode LogsPutLogsRetentionOK")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfLogsPutLogsRetentionOK) {
-					name = jsonFieldsNameOfLogsPutLogsRetentionOK[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *LogsPutLogsRetentionOK) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *LogsPutLogsRetentionOK) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *LogsPutLogsRetentionReq) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *LogsPutLogsRetentionReq) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("days")
-		s.Days.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfLogsPutLogsRetentionReq = [1]string{
-	0: "days",
-}
-
-// Decode decodes LogsPutLogsRetentionReq from json.
-func (s *LogsPutLogsRetentionReq) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode LogsPutLogsRetentionReq to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "days":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.Days.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"days\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode LogsPutLogsRetentionReq")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfLogsPutLogsRetentionReq) {
-					name = jsonFieldsNameOfLogsPutLogsRetentionReq[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *LogsPutLogsRetentionReq) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *LogsPutLogsRetentionReq) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes LogsPutLogsRetentionReqDays as json.
-func (s LogsPutLogsRetentionReqDays) Encode(e *jx.Encoder) {
-	e.Float64(float64(s))
-}
-
-// Decode decodes LogsPutLogsRetentionReqDays from json.
-func (s *LogsPutLogsRetentionReqDays) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode LogsPutLogsRetentionReqDays to nil")
-	}
-	v, err := d.Float64()
-	if err != nil {
-		return err
-	}
-	*s = LogsPutLogsRetentionReqDays(v)
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s LogsPutLogsRetentionReqDays) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *LogsPutLogsRetentionReqDays) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -362489,6 +362865,14 @@ func (s *LogsPutLogsSourcesIDOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("kept_bytes")
+		e.Int(s.KeptBytes)
+	}
+	{
 		e.FieldStart("kind")
 		s.Kind.Encode(e)
 	}
@@ -362501,8 +362885,16 @@ func (s *LogsPutLogsSourcesIDOK) encodeFields(e *jx.Encoder) {
 		e.Int(s.LinesPerHour)
 	}
 	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("oldest_line_at")
+		s.OldestLineAt.Encode(e, json.EncodeDateTime)
 	}
 	{
 		e.FieldStart("port")
@@ -362511,6 +362903,10 @@ func (s *LogsPutLogsSourcesIDOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("proto")
 		s.Proto.Encode(e)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
 	}
 	{
 		e.FieldStart("sender_ip")
@@ -362522,7 +362918,7 @@ func (s *LogsPutLogsSourcesIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLogsPutLogsSourcesIDOK = [15]string{
+var jsonFieldsNameOfLogsPutLogsSourcesIDOK = [20]string{
 	0:  "asset_id",
 	1:  "asset_matches",
 	2:  "asset_name",
@@ -362530,14 +362926,19 @@ var jsonFieldsNameOfLogsPutLogsSourcesIDOK = [15]string{
 	4:  "client_cert_sha256",
 	5:  "created_at",
 	6:  "id",
-	7:  "kind",
-	8:  "last_received",
-	9:  "lines_per_hour",
-	10: "name",
-	11: "port",
-	12: "proto",
-	13: "sender_ip",
-	14: "state",
+	7:  "keep_hours",
+	8:  "kept_bytes",
+	9:  "kind",
+	10: "last_received",
+	11: "lines_per_hour",
+	12: "max_bytes",
+	13: "name",
+	14: "oldest_line_at",
+	15: "port",
+	16: "proto",
+	17: "save_lines",
+	18: "sender_ip",
+	19: "state",
 }
 
 // Decode decodes LogsPutLogsSourcesIDOK from json.
@@ -362545,7 +362946,7 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDOK to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -362631,8 +363032,30 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
-		case "kind":
+		case "keep_hours":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "kept_bytes":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.KeptBytes = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_bytes\"")
+			}
+		case "kind":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -362642,7 +363065,7 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "last_received":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.LastReceived.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -362652,7 +363075,7 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_received\"")
 			}
 		case "lines_per_hour":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.LinesPerHour = int(v)
@@ -362663,8 +363086,18 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lines_per_hour\"")
 			}
+		case "max_bytes":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
 		case "name":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -362675,8 +363108,18 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "oldest_line_at":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				if err := s.OldestLineAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"oldest_line_at\"")
+			}
 		case "port":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.Port = int(v)
@@ -362688,7 +363131,7 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"port\"")
 			}
 		case "proto":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Proto.Decode(d); err != nil {
 					return err
@@ -362697,8 +363140,20 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"proto\"")
 			}
+		case "save_lines":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
 		case "sender_ip":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.SenderIP = string(v)
@@ -362710,7 +363165,7 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sender_ip\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -362728,9 +363183,10 @@ func (s *LogsPutLogsSourcesIDOK) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -362976,6 +363432,38 @@ func (s LogsPutLogsSourcesIDOKAssetVia) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LogsPutLogsSourcesIDOKAssetVia) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsPutLogsSourcesIDOKKeepHours as json.
+func (s LogsPutLogsSourcesIDOKKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsPutLogsSourcesIDOKKeepHours from json.
+func (s *LogsPutLogsSourcesIDOKKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDOKKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsPutLogsSourcesIDOKKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsPutLogsSourcesIDOKKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPutLogsSourcesIDOKKeepHours) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -363543,6 +364031,322 @@ func (s LogsPutLogsSourcesIDReqProto) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LogsPutLogsSourcesIDReqProto) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *LogsPutLogsSourcesIDStorageOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *LogsPutLogsSourcesIDStorageOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
+	}
+}
+
+var jsonFieldsNameOfLogsPutLogsSourcesIDStorageOK = [3]string{
+	0: "keep_hours",
+	1: "max_bytes",
+	2: "save_lines",
+}
+
+// Decode decodes LogsPutLogsSourcesIDStorageOK from json.
+func (s *LogsPutLogsSourcesIDStorageOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDStorageOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "keep_hours":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "max_bytes":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
+		case "save_lines":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode LogsPutLogsSourcesIDStorageOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfLogsPutLogsSourcesIDStorageOK) {
+					name = jsonFieldsNameOfLogsPutLogsSourcesIDStorageOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *LogsPutLogsSourcesIDStorageOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPutLogsSourcesIDStorageOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsPutLogsSourcesIDStorageOKKeepHours as json.
+func (s LogsPutLogsSourcesIDStorageOKKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsPutLogsSourcesIDStorageOKKeepHours from json.
+func (s *LogsPutLogsSourcesIDStorageOKKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDStorageOKKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsPutLogsSourcesIDStorageOKKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsPutLogsSourcesIDStorageOKKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPutLogsSourcesIDStorageOKKeepHours) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *LogsPutLogsSourcesIDStorageReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *LogsPutLogsSourcesIDStorageReq) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("keep_hours")
+		s.KeepHours.Encode(e)
+	}
+	{
+		e.FieldStart("max_bytes")
+		s.MaxBytes.Encode(e)
+	}
+	{
+		e.FieldStart("save_lines")
+		e.Bool(s.SaveLines)
+	}
+}
+
+var jsonFieldsNameOfLogsPutLogsSourcesIDStorageReq = [3]string{
+	0: "keep_hours",
+	1: "max_bytes",
+	2: "save_lines",
+}
+
+// Decode decodes LogsPutLogsSourcesIDStorageReq from json.
+func (s *LogsPutLogsSourcesIDStorageReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDStorageReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "keep_hours":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.KeepHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"keep_hours\"")
+			}
+		case "max_bytes":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.MaxBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_bytes\"")
+			}
+		case "save_lines":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.SaveLines = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"save_lines\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode LogsPutLogsSourcesIDStorageReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfLogsPutLogsSourcesIDStorageReq) {
+					name = jsonFieldsNameOfLogsPutLogsSourcesIDStorageReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *LogsPutLogsSourcesIDStorageReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPutLogsSourcesIDStorageReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsPutLogsSourcesIDStorageReqKeepHours as json.
+func (s LogsPutLogsSourcesIDStorageReqKeepHours) Encode(e *jx.Encoder) {
+	e.Float64(float64(s))
+}
+
+// Decode decodes LogsPutLogsSourcesIDStorageReqKeepHours from json.
+func (s *LogsPutLogsSourcesIDStorageReqKeepHours) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LogsPutLogsSourcesIDStorageReqKeepHours to nil")
+	}
+	v, err := d.Float64()
+	if err != nil {
+		return err
+	}
+	*s = LogsPutLogsSourcesIDStorageReqKeepHours(v)
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LogsPutLogsSourcesIDStorageReqKeepHours) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LogsPutLogsSourcesIDStorageReqKeepHours) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -393561,6 +394365,50 @@ func (s NilLogsGetLogsSiemOKLastTest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilLogsGetLogsSiemOKLastTest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LogsGetLogsSourcesOKMirror as json.
+func (o NilLogsGetLogsSourcesOKMirror) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes LogsGetLogsSourcesOKMirror from json.
+func (o *NilLogsGetLogsSourcesOKMirror) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilLogsGetLogsSourcesOKMirror to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v LogsGetLogsSourcesOKMirror
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilLogsGetLogsSourcesOKMirror) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilLogsGetLogsSourcesOKMirror) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

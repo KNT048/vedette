@@ -664,7 +664,7 @@ Offline (air-gapped network): not built. `/core/updates/bundle` is in the API co
 | Source | How collected |
 |---|---|
 | Container logs | `LogDriver=journald`, one tag per container; JSON application logs with level and request ID; **secrets are never logged** (SYS-4); `journald` limits (`SystemMaxUse`, proposal 1 GiB) |
-| Device logs (`logs` module) | syslog lines in `logs.db` beside `vedette.db`, not in the backup; kept by retention days and a storage limit (Logs → Retention: 4 GB by default, 1 GB up or no limit), always leaving 10% of the disk free (5 to 20 GB); `RUNBOOK.md` §10 |
+| Device logs (`logs` module) | syslog lines in `logs.db` beside `vedette.db`, not in the backup; each source keeps its own by time (24 hours to 180 days) and size, or saves none (Logs → Settings); all of them together take at most 70% of the space there is for logs, always leaving 10% of the disk free (5 to 20 GB); `RUNBOOK.md` §10 |
 | Health | the module + container health page (status/health reported by `vedette-host`), job history, feed errors, sensor health (packets seen or not) |
 | Audit | `core_audit` (SYS-3), including commands sent to `vedette-host`; the hash-chained AI/response log, kept 1 year by default |
 | Download | Settings → Data and backups downloads all the box's logs (audit, AI, response, scan probes, alerts, device logs) as JSON/CSV (S-CORE-6) |

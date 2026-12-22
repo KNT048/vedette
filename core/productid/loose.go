@@ -163,7 +163,9 @@ var noteWords = map[string]bool{
 // front ("Zabbix Agent" of Zabbix is "agent", as NVD's zabbix_agent of zabbix is) and a trailing firmware/hardware/software word.
 // A product named only by its maker's name keeps it ("Zalo" of Zalo is "zalo"), and so does one whose rest is a number or shorter
 // than three characters ("PCRE2" of PCRE is "pcre2").
-func ProductStem(product, vendor string) string { return productStem(product, vendor, MakerKey(vendor)) }
+func ProductStem(product, vendor string) string {
+	return productStem(product, vendor, MakerKey(vendor))
+}
 
 // productStem is ProductStem with the vendor's MakerKey given.
 func productStem(product, vendor, maker string) string {

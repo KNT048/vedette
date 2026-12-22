@@ -337,7 +337,7 @@ func CheckConfig(code string) []ConfigWarning {
 		case cmd == "username" && (slices.Contains(f, "password") || slices.Contains(f, "secret")),
 			cmd == "enable" && len(f) > 1 && (f[1] == "password" || f[1] == "secret"),
 			cmd == "snmp-server" && len(f) > 1 && (f[1] == "community" || f[1] == "user"),
-			cmd == "crypto" && strings.Contains(low, " key "),
+			cmd == "crypto" && strings.Contains(low, " key ") && !slices.Contains(f, "generate"), // the device's own key pair is no new sign-in
 			cmd == "password" && strings.HasPrefix(cisco, "line"):
 			add(n, RiskCredential)
 		case cmd == "no" && len(f) > 1 && f[1] == "logging",
@@ -492,7 +492,7 @@ func checkHostCommand(f []string, low string, n int, add func(int, string)) {
 		cmd == "set-netfirewallprofile" && strings.Contains(low, "-enabled false"),
 		cmd == "set-mppreference" && strings.Contains(low, "disable") && strings.Contains(low, "$true"):
 		add(n, RiskProtectOff)
-	case cmd == "ufw" && arg(1) == "default" && arg(2) == "allow":
+	case cmd == "ufw" && arg(1) == "default" && arg(2) == "allow" && arg(3) != "outgoing":
 		add(n, RiskBroadAllow)
 	case cmd == "ufw" && arg(1) == "allow":
 		from := ""

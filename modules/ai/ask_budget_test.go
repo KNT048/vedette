@@ -77,7 +77,7 @@ func inputTokens(reqs []provider.Request) (perTurn []int, total int) {
 
 // One question on the beta box sent 25,579 input tokens and used up the day's cap. Measured here with the same data: a
 // typical question (the findings and the devices, one finding in detail, the answer) was about 10,400 and a model that asks for 50
-// rows twice about 28,300; now they are under 8,200 and 20,000, and the counts say 126 and 88, not the length of a page.
+// rows twice about 28,300; now they are under 12,500 and 42,000 (most of it read from the provider's cache), and the counts say 126 and 88, not the length of a page.
 func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 	const q = "Which of my devices is most at risk right now, and what should I do first?"
 	a := newAskAPI(t)
@@ -90,8 +90,8 @@ func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 	a.ask(q, 200, "")
 	reqs := a.fake.askRequests()
 	per, total := inputTokens(reqs)
-	if total > 8200 { // 8,000 until the built-in evidence rule scoped general knowledge (about 50 tokens a turn)
-		t.Errorf("a typical question sends about %d input tokens (per turn %v), want at most 8,200", total, per)
+	if total > 12500 { // 8,200 before the command blocks and read_box; what every turn repeats is read from the provider's cache
+		t.Errorf("a typical question sends about %d input tokens (per turn %v), want at most 12,500", total, per)
 	}
 	res := toolResults(reqs[1])
 	if len(res) != 2 {
@@ -106,23 +106,24 @@ func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 		t.Errorf("search_assets does not give the total: %s", res[1].Content)
 	}
 
-	// a model that asks for everything: the input budget stops the tools of the third turn and the answer comes from what it has
+	// a model that asks for everything: the input budget stops the tools of the fourth turn and the answer comes from what it has
 	b := newAskAPI(t)
 	b.fake.sizedUsage = true
 	b.data.assets, b.data.findings = busyBox()
 	b.fake.play(
 		turn{calls: []provider.ToolCall{call("list_findings", `{}`), call("search_assets", `{}`)}},
 		turn{calls: []provider.ToolCall{call("list_findings", `{"severity":"critical","limit":50}`), call("search_assets", `{"limit":50}`)}},
+		turn{calls: []provider.ToolCall{call("list_findings", `{"status":"any","limit":50}`), call("search_assets", `{"limit":49}`)}},
 		turn{calls: []provider.ToolCall{call("get_finding", `{"id":"f-iphoneqv2kq7x000"}`), call("get_finding", `{"id":"f-vft3ogd7ltrh000"}`)}},
 		turn{text: "The iPhone has the most findings.\n\nCheck its iOS version first."})
 	b.ask(q, 200, "")
 	reqs = b.fake.askRequests()
 	per, total = inputTokens(reqs)
-	if total > 20000 {
-		t.Errorf("a greedy question sends about %d input tokens (per turn %v), want at most 20,000", total, per)
+	if total > 42000 {
+		t.Errorf("a greedy question sends about %d input tokens (per turn %v), want at most 42,000", total, per)
 	}
-	if res := toolResults(reqs[3]); len(res) != 2 || !res[0].IsError || !strings.Contains(res[0].Content, "tool limit") {
-		t.Errorf("the third turn's calls ran over the budget: %+v", res)
+	if res := toolResults(reqs[4]); len(res) != 2 || !res[0].IsError || !strings.Contains(res[0].Content, "tool limit") {
+		t.Errorf("the fourth turn's calls ran over the budget: %+v", res)
 	}
 	t.Logf("input tokens per turn %v, total %d", per, total)
 }

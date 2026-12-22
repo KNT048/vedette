@@ -94,6 +94,9 @@ func (d *fakeData) setAssets(a ...ai.AssetRow) {
 	d.assets = a
 }
 
+// summaryRead is the one read of the devices every question makes for the counts it carries (boxSummary), before any tool runs.
+const summaryRead = 1
+
 func (d *fakeData) readCount() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -254,11 +257,11 @@ func TestAskRolesRoutesAndLimits(t *testing.T) {
 	a.want("GET", "/ai/conversations", "viewer", "", 200, "")
 	a.want("POST", "/ai/ask", "operator", q, 200, "")
 	a.want("POST", "/ai/ask", "admin", q, 200, "")
-	// the limits of the mock: 3 to 500 characters of the trimmed text
+	// the limits of the mock: 3 to 2,000 characters of the trimmed text
 	a.want("POST", "/ai/ask", "operator", `{"question":"ab"}`, 400, "")
 	a.want("POST", "/ai/ask", "operator", `{"question":"   ab   "}`, 400, "invalid_question")
-	a.want("POST", "/ai/ask", "operator", `{"question":"`+strings.Repeat("x", 501)+`"}`, 400, "")
-	a.want("POST", "/ai/ask", "operator", `{"question":"`+strings.Repeat("x", 500)+`"}`, 200, "")
+	a.want("POST", "/ai/ask", "operator", `{"question":"`+strings.Repeat("x", 2001)+`"}`, 400, "")
+	a.want("POST", "/ai/ask", "operator", `{"question":"`+strings.Repeat("x", 2000)+`"}`, 200, "")
 	a.want("POST", "/ai/ask", "operator", `{}`, 400, "")
 	gate.Set("ai", false)
 	a.want("POST", "/ai/ask", "operator", q, 404, "")
@@ -319,7 +322,7 @@ func TestAskToolLoopAnswerTableAndLabels(t *testing.T) {
 	if len(reqs) != 2 {
 		t.Fatalf("provider calls = %d", len(reqs))
 	}
-	if fmt.Sprint(names(reqs[0].Tools)) != "[device_updates get_finding list_findings lookup_cve lookup_ioc search_assets]" {
+	if fmt.Sprint(names(reqs[0].Tools)) != "[answer_with_commands device_updates events_around get_finding list_findings lookup_cve lookup_ioc search_assets]" {
 		t.Fatalf("tools offered = %v", names(reqs[0].Tools))
 	}
 	res := toolResults(reqs[1])
@@ -548,7 +551,7 @@ func TestAskToolArgumentsAreCheckedAtTheEdge(t *testing.T) {
 		if len(res) != 1 || !res[0].IsError || !strings.Contains(res[0].Content, c.want) {
 			t.Errorf("%s: result = %+v, want %q", c.name, res, c.want)
 		}
-		if a.data.readCount() != before {
+		if a.data.readCount() != before+summaryRead {
 			t.Errorf("%s: the data was read", c.name)
 		}
 		a.fake.mu.Lock()
@@ -599,7 +602,7 @@ func TestAskResultsAreCapped(t *testing.T) {
 	reqs := a.fake.askRequests()
 	sent, refused := 0, 0
 	for _, res := range toolResults(reqs[1]) { // the first four calls
-		if len(res.Content) > 4<<10+300 {
+		if len(res.Content) > 8<<10+300 {
 			t.Errorf("a result of %d bytes", len(res.Content))
 		}
 	}
@@ -612,7 +615,7 @@ func TestAskResultsAreCapped(t *testing.T) {
 			}
 		}
 	}
-	if sent == 0 || sent > 3 || refused == 0 { // 12 KiB in all: three results of about 4 KiB, then the rest are not sent
+	if sent == 0 || sent > 4 || refused == 0 { // 32 KiB in all: four results of about 8 KiB, then the rest are not sent
 		t.Fatalf("results sent = %d, refused for size = %d", sent, refused)
 	}
 	table := got["table"].(map[string]any)
@@ -627,19 +630,19 @@ func TestAskLoopIsBounded(t *testing.T) {
 	a.fake.play(turn{calls: []provider.ToolCall{c, c, c, c}}) // a model that never stops
 	a.ask("Keep going please", 502, "ai_bad_format")
 	reqs := a.fake.askRequests()
-	if len(reqs) != 6 { // 4 turns in which tools run, 2 that only take an answer
+	if len(reqs) != 7 { // 5 turns in which tools run, 2 that only take an answer
 		t.Fatalf("provider turns = %d", len(reqs))
 	}
-	if n := a.data.readCount(); n != 8 { // at most 8 calls in all
+	if n := a.data.readCount(); n != 12+summaryRead { // at most 12 calls in all
 		t.Fatalf("tools ran %d times", n)
 	}
-	for i, r := range toolResults(reqs[5]) { // the turns after the fourth are refused with a note
+	for i, r := range toolResults(reqs[6]) { // the turns after the fifth are refused with a note
 		if !r.IsError || !strings.Contains(r.Content, "tool limit") {
 			t.Errorf("call %d of the last turn: %+v", i, r)
 		}
 	}
 	rows := a.activity()
-	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) > 24 || rows[0].TokensIn != 6*14 {
+	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) > 24 || rows[0].TokensIn != 7*14 {
 		t.Fatalf("row = %+v", rows)
 	}
 	if got := rows[0].Summary; !strings.Contains(got, "kept asking") {
@@ -886,7 +889,7 @@ func TestAskBeforeToolHooksSeeTheArguments(t *testing.T) {
 	a.fake.play(turn{calls: []provider.ToolCall{call("search_assets", `{"text":"payroll"}`)}}, turn{text: "That search was stopped."})
 	got := a.ask("Find the payroll machine", 200, "")
 	res := toolResults(a.fake.askRequests()[1])
-	if len(res) != 1 || !res[0].IsError || a.data.readCount() != 0 {
+	if len(res) != 1 || !res[0].IsError || a.data.readCount() != summaryRead {
 		t.Fatalf("results = %+v, reads = %d", res, a.data.readCount())
 	}
 	if h := list(got["hooks"]); len(h) != 1 || h[0].(map[string]any)["when"] != "before_tool" {
@@ -1022,7 +1025,7 @@ func TestAskBlockedToolArgumentsAreStoredAsAPlaceholder(t *testing.T) {
 	if strings.Contains(all, "payroll") || strings.Contains(all, `\u0070`) || !strings.Contains(all, "[withheld by hook No finance tool]") {
 		t.Fatalf("stored: %s", all)
 	}
-	if a.data.readCount() != 0 { // a \u escape is not a way round the hook
+	if a.data.readCount() != summaryRead { // a \u escape is not a way round the hook
 		t.Fatal("the tool ran")
 	}
 }
@@ -1133,7 +1136,7 @@ func TestAskFourCallsPerTurn(t *testing.T) {
 	a.fake.play(turn{calls: []provider.ToolCall{c, c, c, c, c}}, turn{text: "Done."})
 	a.ask("Count the devices please", 200, "")
 	res := toolResults(a.fake.askRequests()[1])
-	if len(res) != 5 || res[3].IsError || !res[4].IsError || !strings.Contains(res[4].Content, "tool limit") || a.data.readCount() != 4 {
+	if len(res) != 5 || res[3].IsError || !res[4].IsError || !strings.Contains(res[4].Content, "tool limit") || a.data.readCount() != 4+summaryRead {
 		t.Fatalf("results = %+v, reads = %d", res, a.data.readCount())
 	}
 }

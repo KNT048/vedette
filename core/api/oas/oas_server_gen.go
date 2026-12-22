@@ -69,6 +69,18 @@ type Handler interface {
 	//
 	// GET /ai/ask/connections
 	AiGetAiAskConnections(ctx context.Context) (*AiGetAiAskConnectionsOK, error)
+	// AiGetAiAskProgressID implements ai_get_ai_ask_progress_id operation.
+	//
+	// How far a running question of the signed-in person is; 404 when none runs under this id.
+	//
+	// GET /ai/ask/progress/{id}
+	AiGetAiAskProgressID(ctx context.Context, params AiGetAiAskProgressIDParams) (*AiGetAiAskProgressIDOK, error)
+	// AiGetAiAskSuggestions implements ai_get_ai_ask_suggestions operation.
+	//
+	// Up to three questions worth asking now, from the state of the box (no AI call).
+	//
+	// GET /ai/ask/suggestions
+	AiGetAiAskSuggestions(ctx context.Context) (*AiGetAiAskSuggestionsOK, error)
 	// AiGetAiAssignments implements ai_get_ai_assignments operation.
 	//
 	// Job assignments: each AI job has a primary and fallback profile; privacy rule.

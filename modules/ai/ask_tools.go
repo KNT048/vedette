@@ -18,8 +18,8 @@ import (
 	"github.com/knt048/vedette/core/conn/read"
 )
 
-// The read tools of "Ask your data" (S-AI-5, INV-14): six of the box (search_assets, list_findings, get_finding,
-// device_updates, lookup_cve, lookup_ioc) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
+// The read tools of "Ask your data" (S-AI-5, INV-14): eight of the box (search_assets, list_findings, get_finding,
+// device_updates, lookup_cve, lookup_ioc, events_around, read_box) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
 // schema (unknown fields, wrong types, out-of-range numbers and malformed ids are refused before anything is read), the answer is
 // capped in rows and bytes, and every text field is cleaned: the loop fences it and runs the hooks on it (ask_loop.go).
 
@@ -68,8 +68,8 @@ type toolImpl struct {
 // Limits of the result of one call. Every turn of a question sends the whole conversation again, so a result is paid for
 // once per turn that follows it: the lists are summaries (counts over everything that matched, then the first rows) and small.
 const (
-	askResultBytes = 4 << 10  // what one call returns to the model
-	askTotalBytes  = 12 << 10 // what all calls of one question return
+	askResultBytes = 8 << 10  // what one call returns to the model
+	askTotalBytes  = 32 << 10 // what all calls of one question return
 	askRowsDefault = 10
 	askRowsMax     = 50
 	askMaxArgs     = 4 << 10 // the arguments of one call, encoded
@@ -284,8 +284,11 @@ func (s *Service) productTools() []toolImpl {
 	}
 	if s.cfg.LogAround != nil {
 		t := productTool("events_around", eventsAroundDesc, eventsAroundSchema, eventsAroundArgs, []string{"ip"}, s.toolEventsAround)
-		t.Jobs = []Job{JobLogInvestigate}
+		t.Jobs = []Job{JobAskMyData, JobLogInvestigate}
 		out = append(out, t)
+	}
+	if s.cfg.AskArea != nil {
+		out = append(out, s.readBoxTool())
 	}
 	return out
 }

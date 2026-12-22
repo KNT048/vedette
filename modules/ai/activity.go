@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/chain"
+	"github.com/knt048/vedette/modules/ai/provider"
 )
 
 // ActivityResult is how a call ended.
@@ -68,6 +69,9 @@ type ActivityEntry struct {
 	// Retried is set when the answer was cut at the output limit and a second request with a higher limit was sent (Router.retryCut),
 	// so a limit that is too small shows in the log; stored beside the row, not hashed (migration 0008).
 	Retried bool `json:"-"`
+	// TokensCached are the tokens of TokensIn the provider read from its prompt cache (billed at a fraction of the price), as it reports
+	// them; stored beside the row, not hashed (migration 0006).
+	TokensCached int `json:"-"`
 	// countTag is the tag of a call counted by a daily number (JobSpec.countTag): every row of the call, answered or failed, starts its
 	// summary with it. Not stored as a field.
 	countTag   string
@@ -84,6 +88,11 @@ type ActivityEntry struct {
 	Links      []ActivityLink `json:"links,omitempty"`
 	PrevHash   string         `json:"prev_hash"`
 	Hash       string         `json:"hash"`
+}
+
+// use sets the tokens of the call.
+func (e *ActivityEntry) use(u provider.Usage) {
+	e.TokensIn, e.TokensOut, e.TokensCached = u.InputTokens, u.OutputTokens, u.CachedTokens
 }
 
 // FormatTS formats a time the way every ts column is stored: UTC, milliseconds, trailing Z.

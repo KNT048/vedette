@@ -2423,7 +2423,7 @@ CREATE TABLE logs_sources (
     proto      TEXT NOT NULL CHECK (proto IN ('udp', 'tcp', 'tls')),
     port       INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
     created_at TEXT NOT NULL CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
-, signatures_since TEXT CHECK (signatures_since IS NULL OR signatures_since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), client_cert_sha256 TEXT NOT NULL DEFAULT '' CHECK (client_cert_sha256 = '' OR (length(client_cert_sha256) = 64 AND client_cert_sha256 NOT GLOB '*[^0-9a-f]*'))) WITHOUT ROWID;
+, signatures_since TEXT CHECK (signatures_since IS NULL OR signatures_since GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), client_cert_sha256 TEXT NOT NULL DEFAULT '' CHECK (client_cert_sha256 = '' OR (length(client_cert_sha256) = 64 AND client_cert_sha256 NOT GLOB '*[^0-9a-f]*')), save_lines INTEGER NOT NULL DEFAULT 1, keep_hours INTEGER NOT NULL DEFAULT 720, max_bytes INTEGER) WITHOUT ROWID;
 
 CREATE TABLE logs_retention (
     id   INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -2445,6 +2445,14 @@ CREATE TABLE logs_siem (
 );
 
 CREATE UNIQUE INDEX logs_sources_sender_uq ON logs_sources (sender_ip);
+
+CREATE TABLE logs_other_sources (
+    id         TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+    name       TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+    save_lines INTEGER NOT NULL CHECK (save_lines IN (0, 1)),
+    keep_hours INTEGER NOT NULL CHECK (keep_hours > 0),
+    max_bytes  INTEGER CHECK (max_bytes IS NULL OR max_bytes > 0)
+) WITHOUT ROWID;
 
 -- module ids
 
@@ -2529,7 +2537,7 @@ CREATE TABLE ai_activity (
     links       TEXT    CHECK (links IS NULL OR json_valid(links)),
     prev_hash   TEXT    NOT NULL CHECK (length(prev_hash) = 64),
     hash        TEXT    NOT NULL CHECK (length(hash) = 64)
-, outcome TEXT CHECK (outcome IS NULL OR outcome IN ('capped', 'not_sent')), stop TEXT CHECK (stop IS NULL OR stop IN ('end', 'max_tokens', 'tool_use', 'other')), retried INTEGER NOT NULL DEFAULT 0 CHECK (retried IN (0, 1)));
+, outcome TEXT CHECK (outcome IS NULL OR outcome IN ('capped', 'not_sent')), stop TEXT CHECK (stop IS NULL OR stop IN ('end', 'max_tokens', 'tool_use', 'other')), retried INTEGER NOT NULL DEFAULT 0 CHECK (retried IN (0, 1)), tokens_cached INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE ai_result (
     id          TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
@@ -2900,3 +2908,9 @@ CREATE INDEX logs_ioc_hits_ts ON logs_ioc_hits (ts);
 CREATE INDEX logs_ioc_hits_pair ON logs_ioc_hits (src_ip, dest, ts);
 
 CREATE INDEX logs_ioc_hits_listed ON logs_ioc_hits (src_ip, listed_as, ts);
+
+CREATE TABLE logs_source_size (
+    source_id TEXT    NOT NULL PRIMARY KEY CHECK (length(source_id) BETWEEN 1 AND 64),
+    bytes     INTEGER NOT NULL CHECK (bytes >= 0),
+    lines     INTEGER NOT NULL CHECK (lines >= 0)
+) WITHOUT ROWID;

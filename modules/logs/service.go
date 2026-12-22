@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -94,6 +93,8 @@ type Config struct {
 	// Alert sends a system notice to the administrators (id, a title, a plain text): the purge tells them once when the disk floor, not
 	// their storage limit, deleted logs (space.go). Wiring passes notify's system notice path; an error is only logged. Nil: none is sent.
 	Alert func(ctx context.Context, id, title, text, link string) error
+	// Mirror is the mirror (SPAN) port the passive sensor listens on, nil when none is set (or its module is off). Nil: never one.
+	Mirror func(ctx context.Context) (*MirrorPort, error)
 }
 
 // Service owns logs_sources and logs_retention (main database) and logs_events and the counters (logs.db). Every
@@ -130,6 +131,8 @@ type Service struct {
 	timeUp   func(chunks int) bool
 	// afterStart, when set by a test, runs right after the "logs.purge_started" row is written.
 	afterStart func()
+	// afterCount, when set by a test, runs in settleSizes between counting the lines and writing the sizes.
+	afterCount func()
 	// afterMaxRead, when set by a test, runs in limitsFor between reading the storage limit and keeping it in the cache.
 	afterMaxRead func()
 	// changed wakes the syslog listener (capacity 1) when the sources change; listening is the running listener, nil when none.
@@ -160,6 +163,8 @@ type Service struct {
 	iocWarned    atomic.Pointer[string]
 	relayMu      sync.Mutex
 	relayKeep    [][]events.Event // announcements of logs.db changes not relayed yet (relayOrKeep)
+	mirrorMu     sync.Mutex
+	mirrorSaved  map[mirrorLine]bool // the lines saved of a mirror batch that comes again (MatchMirror)
 	iocMu        sync.Mutex
 	iocHour      int64
 	iocTimeout   time.Duration // iocLookupTimeout; a field so that a test can lower it
@@ -264,9 +269,6 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 		return SourcesView{}, err
 	}
 	out := SourcesView{Sources: make([]Source, 0, len(rows))}
-	if out.RetentionDays, err = s.Retention(ctx); err != nil {
-		return SourcesView{}, err
-	}
 	if out.Box, err = s.box(ctx); err != nil {
 		return SourcesView{}, err
 	}
@@ -285,13 +287,22 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 	if err != nil {
 		return SourcesView{}, err
 	}
+	pol, err := s.policies(ctx)
+	if err != nil {
+		return SourcesView{}, err
+	}
+	kept, err := s.kept(ctx)
+	if err != nil {
+		return SourcesView{}, err
+	}
+	out.Mirror = s.mirrorView(ctx, pol[MirrorSourceID], kept[MirrorSourceID], perHour[MirrorSourceID])
 	devices, err := s.devicesFor(ctx, rows)
 	if err != nil {
 		return SourcesView{}, err
 	}
 	now := s.now()
 	for _, r := range rows {
-		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never"}
+		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never", Policy: pol[r.ID].Policy, Kept: kept[r.ID]}
 		if t, ok := seen[r.ID]; ok {
 			src.LastReceived = &t
 			src.State = "receiving"
@@ -615,7 +626,7 @@ func (s *Service) UpdateSource(ctx context.Context, user, id string, in Input) (
 	return s.view(ctx, id)
 }
 
-// DeleteSource removes a source (DELETE /logs/sources/{id}). The lines it sent are kept until retention expires (INV-4).
+// DeleteSource removes a source (DELETE /logs/sources/{id}). The lines it sent are kept by the rules it had, under its name (INV-4).
 func (s *Service) DeleteSource(ctx context.Context, user, id string) error {
 	err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
 		var name string
@@ -626,41 +637,18 @@ func (s *Service) DeleteSource(ctx context.Context, user, id string) error {
 		if err != nil {
 			return fmt.Errorf("logs: reading a source: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_other_sources (id, name, save_lines, keep_hours, max_bytes) SELECT id, name, 0, keep_hours, max_bytes FROM logs_sources WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("logs: keeping the rules of a deleted source: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_sources WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("logs: deleting a source: %w", err)
 		}
-		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.source_delete", Target: name, Detail: "logs already received are kept for the retention period"})
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.source_delete", Target: name, Detail: "logs already received are kept as long as the source kept them"})
 	})
 	if err == nil {
 		s.sourcesChanged()
 	}
 	return err
-}
-
-// Retention returns how many days received lines are kept.
-func (s *Service) Retention(ctx context.Context) (int, error) {
-	var days int
-	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT days FROM logs_retention WHERE id = 1`).Scan(&days); err != nil {
-		return 0, fmt.Errorf("logs: reading retention: %w", err)
-	}
-	return days, nil
-}
-
-// SetRetention changes the retention (PUT /logs/retention). The next purge applies it (POST-3).
-func (s *Service) SetRetention(ctx context.Context, user string, days int) (int, error) {
-	if !slices.Contains(RetentionChoices, days) {
-		return 0, apierr.New(400, "bad_days", "Retention must be 7, 30, 90 or 180 days.")
-	}
-	err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE logs_retention SET days = ? WHERE id = 1`, days); err != nil {
-			return fmt.Errorf("logs: saving retention: %w", err)
-		}
-		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.retention", Target: "retention", Detail: fmt.Sprintf("%d days", days)})
-	})
-	if err != nil {
-		return 0, err
-	}
-	return days, nil
 }
 
 // Digest is the answer of GET /logs/digest: the lines of the last 24 hours, the new kinds of line, the spikes (INV-6) and the connections to

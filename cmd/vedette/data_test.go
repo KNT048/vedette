@@ -152,7 +152,7 @@ func TestExport_PolicyClassifiesEveryColumn(t *testing.T) {
 		// The hash chain of the AI activity log (verifiable offline) and the hash of the inputs an AI result was made from: digests, not secrets.
 		"ai_activity.prev_hash": true, "ai_activity.hash": true, "ai_activity.input_hash": true, "ai_activity.output_hash": true, "ai_result.inputs_hash": true,
 		// Counts of tokens used (the log export keeps them too), not tokens as in credentials.
-		"ai_activity.tokens_in": true, "ai_activity.tokens_out": true, "ai_result.tokens_in": true, "ai_result.tokens_out": true,
+		"ai_activity.tokens_in": true, "ai_activity.tokens_out": true, "ai_activity.tokens_cached": true, "ai_result.tokens_in": true, "ai_result.tokens_out": true,
 		// The digest of the version and the CVE record's stamp a check of a possible CVE was made for: public facts, not a secret.
 		"fnd_possible_check.evidence_hash": true,
 		// The digests of the CVE record's stamp and of a public page's text an AI reading of a vendor's statement was made from.
@@ -207,7 +207,7 @@ func TestExport_PolicyClassifiesEveryColumn(t *testing.T) {
 	slices.Sort(skipAll)
 	want := []string{"ai_memory_rejected", "core_email_code", "core_email_code_send", "core_event_cursor", "core_event_log", "core_secret", "core_sensor_cert", "core_session", "core_user_totp", "feeds_cna", "feeds_cve", "feeds_cve_copy", "feeds_cve_metric", "feeds_cve_old", "feeds_cve_range", "feeds_cve_ref", "feeds_data_loaded", "feeds_distro_listed", "feeds_epss", "feeds_epss_baseline", "feeds_epss_hist", "feeds_fix_history", "feeds_fix_history_read", "feeds_identity", "feeds_ioc", "feeds_ioc_source", "feeds_line_cve", "feeds_line_status", "feeds_line_support", "feeds_nvd_cursor", "feeds_old_scope", "feeds_release_line", "fnd_device_check", "fnd_reads_kept", "fnd_verdict", "inv_recog", "inv_says",
 		// logs.db: the data export reads vedette.db only (received lines leave through GET /core/logs/export)
-		"logs_anomaly_sent", "logs_events", "logs_ioc_hits", "logs_signature_addrs", "logs_signature_buckets", "logs_signature_daily", "logs_source_buckets", "logs_source_seen", "logs_volume",
+		"logs_anomaly_sent", "logs_events", "logs_ioc_hits", "logs_signature_addrs", "logs_signature_buckets", "logs_signature_daily", "logs_source_buckets", "logs_source_seen", "logs_source_size", "logs_volume",
 		"notify_slack_button", "notify_slack_final", "notify_slack_team", "notify_tg_button", "oidc_flow", "resp_link_codes", "resp_tokens", "sa_ask", "sa_upnp"}
 	if !slices.Equal(skipAll, want) {
 		t.Errorf("tables left out of the export whole:\n got %q\nwant %q", skipAll, want)

@@ -219,10 +219,7 @@ type oaiChunk struct {
 		} `json:"delta"`
 		Finish *string `json:"finish_reason"`
 	} `json:"choices"`
-	Usage *struct {
-		In  *int `json:"prompt_tokens"`
-		Out *int `json:"completion_tokens"`
-	} `json:"usage"`
+	Usage *oaiUsage       `json:"usage"`
 	Error json.RawMessage `json:"error"`
 }
 
@@ -239,6 +236,7 @@ type oaiFold struct {
 	finish  string
 	usageIn *int
 	usageOu *int
+	usage   *oaiUsage
 }
 
 func (f *oaiFold) add(data []byte) error {
@@ -253,7 +251,7 @@ func (f *oaiFold) add(data []byte) error {
 		f.model = c.Model
 	}
 	if c.Usage != nil && c.Usage.In != nil && c.Usage.Out != nil {
-		f.usageIn, f.usageOu = c.Usage.In, c.Usage.Out
+		f.usageIn, f.usageOu, f.usage = c.Usage.In, c.Usage.Out, c.Usage
 	}
 	for _, ch := range c.Choices {
 		if ch.Index != 0 {
@@ -367,7 +365,7 @@ func (f *oaiFold) body(done bool) ([]byte, error) {
 	}
 	w := map[string]any{"model": f.model, "choices": []any{map[string]any{"message": m, "finish_reason": f.finish}}}
 	if f.usageIn != nil && f.usageOu != nil {
-		w["usage"] = map[string]any{"prompt_tokens": *f.usageIn, "completion_tokens": *f.usageOu}
+		w["usage"] = f.usage
 	}
 	return json.Marshal(w)
 }

@@ -34,7 +34,7 @@ func asciiLower(s string) string {
 	}, s)
 }
 
-// Events searches the stored lines (GET /logs/events): the time window (never longer than the retention), one source or
+// Events searches the stored lines (GET /logs/events): the time window, one source or
 // all, and a keyword matched in the line and in the source's name, case-insensitively for ASCII letters. It returns the
 // EventsPage newest; with no keyword Total counts the matching rows up to CountCap (INV-5). A keyword search is a scan, so at most
 // MaxSearches run at once on a box and each has SearchTimeout: it walks back from the newest line (scanNewest) and, when the time is
@@ -44,12 +44,12 @@ func (s *Service) Events(ctx context.Context, q EventQuery) (EventsView, error) 
 	if !ok {
 		return EventsView{}, apierr.New(400, "bad_window", "The time range must be 1h, 24h or 7d.")
 	}
-	days, err := s.Retention(ctx)
+	pol, err := s.policies(ctx)
 	if err != nil {
 		return EventsView{}, err
 	}
-	if keep := time.Duration(days) * 24 * time.Hour; span > keep {
-		span = keep
+	if p, ok := pol[q.Source]; ok { // a line past its time is not shown while the hourly purge has not come yet
+		span = min(span, p.keep())
 	}
 	sctx, cancel := context.WithTimeout(ctx, s.searchTimeout)
 	defer cancel()
@@ -59,7 +59,7 @@ func (s *Service) Events(ctx context.Context, q EventQuery) (EventsView, error) 
 	case <-sctx.Done():
 		return EventsView{}, searchBusy()
 	}
-	v, err := s.search(sctx, q, span)
+	v, err := s.search(sctx, q, span, pol)
 	// Out of time: the driver may answer with the deadline error or, when the deadline cuts a scan that is running, with its own
 	// "interrupted" error; either way the search's deadline has passed and the caller's context has not.
 	if err != nil && ctx.Err() == nil && errors.Is(sctx.Err(), context.DeadlineExceeded) {
@@ -69,7 +69,7 @@ func (s *Service) Events(ctx context.Context, q EventQuery) (EventsView, error) 
 	return v, err
 }
 
-func (s *Service) search(ctx context.Context, q EventQuery, span time.Duration) (EventsView, error) {
+func (s *Service) search(ctx context.Context, q EventQuery, span time.Duration, pol map[string]namedPolicy) (EventsView, error) {
 	needle := asciiLower(strings.TrimSpace(q.Q))
 	if utf8.RuneCountInString(needle) > 200 {
 		needle = string([]rune(needle)[:200])
@@ -82,8 +82,11 @@ func (s *Service) search(ctx context.Context, q EventQuery, span time.Duration) 
 	var byName []string // sources whose name contains the keyword
 	for _, r := range rows {
 		names[r.ID] = r.Name
-		if needle != "" && strings.Contains(asciiLower(r.Name), needle) {
-			byName = append(byName, r.ID)
+	}
+	otherNames(pol, names)
+	for id, name := range names {
+		if needle != "" && strings.Contains(asciiLower(name), needle) {
+			byName = append(byName, id)
 		}
 	}
 	vol := s.cfg.Volume.Reader()
@@ -261,7 +264,7 @@ func (s *Service) readMatches(ctx context.Context, vol *sql.DB, where string, ar
 		e.ID = "le-" + strconv.FormatInt(id, 10)
 		e.SourceName = names[e.SourceID]
 		if e.SourceName == "" {
-			e.SourceName = e.SourceID // the source was deleted: its lines stay (INV-4), named by id as in the mock
+			e.SourceName = e.SourceID // a source deleted before the box kept the names of deleted sources
 		}
 		e.withHeader()
 		evs = append(evs, e)

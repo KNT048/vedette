@@ -361,7 +361,7 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 	}
 	now := s.now()
 	var added, gone []string
-	osMoved := false
+	osMoved, kindMoved := false, false
 	for _, f := range appliedFields {
 		was, had := old[f]
 		n, has := want[f]
@@ -383,6 +383,7 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 			}
 			gone = append(gone, fmt.Sprintf("%s %s (%s)", fieldWord[f], was.value, reason))
 			osMoved = osMoved || (f == "os" && was.product != "")
+			kindMoved = kindMoved || f == "kind"
 			continue
 		case had && was.diffKey() == n.diffKey():
 			if was.value == n.value && was.evidence == n.evidence && was.certainty == n.certainty && was.heardAt == n.heardAt {
@@ -406,13 +407,14 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 		}
 		added = append(added, fieldWord[f]+" "+n.value)
 		osMoved = osMoved || (f == "os" && (n.product != "" || was.product != ""))
+		kindMoved = kindMoved || f == "kind"
 	}
 	if len(added) == 0 && len(gone) == 0 {
 		return res, nil
 	}
 	res.Changed = true
-	if osMoved && o != nil { // the OS line the device's findings read moved
-		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+	if (osMoved || kindMoved) && o != nil { // the OS line the device's findings read moved, or the type a versions scan in progress rests on (INV-8)
+		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: osMoved})
 	}
 	action, detail := "inventory.identity_applied", string(src)+": "+strings.Join(added, ", ")
 	switch {
@@ -826,10 +828,10 @@ func sourceName(src AppliedSource) string {
 	return "Recog"
 }
 
-// withdrawField deletes every value src applies of field, on every device, and announces the devices whose OS line it took.
+// withdrawField deletes every value src applies of field, on every device, and announces the devices whose OS line or type it took.
 func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src AppliedSource, field string) (int64, error) {
-	if field == "os" && o != nil {
-		rows, err := tx.QueryContext(ctx, `SELECT asset_id FROM inv_identity_applied WHERE source = ? AND field = 'os' AND product <> ''`, string(src))
+	if (field == "os" || field == "kind") && o != nil {
+		rows, err := tx.QueryContext(ctx, `SELECT asset_id FROM inv_identity_applied WHERE source = ? AND field = ? AND (field = 'kind' OR product <> '')`, string(src), field)
 		if err != nil {
 			return 0, fmt.Errorf("inventory: read applied lines: %w", err)
 		}
@@ -839,7 +841,7 @@ func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src 
 				_ = rows.Close()
 				return 0, err
 			}
-			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: field == "os"})
 		}
 		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return 0, err
@@ -973,8 +975,9 @@ func (s *Service) WithdrawSource(ctx context.Context, actor string, src AppliedS
 		if err != nil {
 			return err
 		}
-		if r, ok := rows["os"]; ok && r.product != "" {
-			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+		_, kind := rows["kind"]
+		if r, ok := rows["os"]; ok && r.product != "" || kind {
+			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: ok && r.product != ""})
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_applied WHERE asset_id = ? AND source = ?`, id, string(src)); err != nil {
 			return fmt.Errorf("inventory: withdraw a source: %w", err)

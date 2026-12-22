@@ -948,6 +948,9 @@ func (s *Service) evidenceKind(ctx context.Context, q querier, id string, src Ap
 		}
 		return k, n > 0, nil
 	case SourceAI:
+		if strings.HasPrefix(evidence, profileEvidence) { // what the box holds of the device; every pass derives it again (addProfiles)
+			return saysProfile, true, nil
+		}
 		err := q.QueryRowContext(ctx, `SELECT kind FROM inv_says WHERE asset_id = ? AND text_hash = ?`, id, evidence).Scan(&kind)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", false, nil

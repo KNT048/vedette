@@ -4,6 +4,28 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Upgrade notes
+- Each log source keeps its own logs now. The retention you had chosen is given to every source you have, and the 4 GB storage limit every box got by default is replaced by an automatic one: all sources together take at most 70% of the space there is for logs, and always leave 10% of the disk free (5 to 20 GB). So a busy firewall may now use much more than 4 GB, up to its days. To keep a smaller size, set a storage limit for the source, or a lower shared limit, under Logs → Settings. A limit you had chosen yourself stays as the shared limit.
+
+### Added
+- Logs → Settings: every log source has its own storage. Turn saving off and the box still reads the lines for bad destinations, new log types and alerts, and keeps none, not even an example of a new log type (for logs you already store elsewhere). Turn it on and choose how long lines are kept (24 hours, or 7, 30, 90 or 180 days) and, if you want, how much space they may take; whichever comes first deletes the oldest lines of that source only. When all sources together pass the shared limit, the source that keeps the most loses its oldest lines first, so one noisy device no longer pushes out the logs of the others.
+- The mirror (SPAN) port is listed as a log source, with its state. Saving its logs is off by default: turned on, the box keeps which device looked up or connected to what, never the content of the traffic, and you can search it under All lines. `PRIVACY.md` and Settings → Privacy describe it.
+- AI calls use the provider's prompt cache: the instructions every call of a job shares come first, so OpenAI, Gemini, DeepSeek and local servers reuse them by themselves, and Claude (also through OpenRouter) is asked to. On a CVE research with Claude Sonnet 5.5, 3,780 of about 7,200 input tokens are read from the cache.
+- Devices of unknown type: your AI now reads what kind of device each one most likely is, from the maker, model, system and open ports the box holds, never its name or address. The type shows as not confirmed, with Not this. When neither the AI nor Vedette's own rules see a printer, camera, access point, industrial or other fragile device in it, the scanner also reads the versions of its services, which such devices never had read before, so their CVEs can be matched.
+
+### Changed
+- Logs has one Settings button; it replaces the Sources and Kept buttons, and the sources and their storage are on one page. The button shows how many sources are not sending.
+- The logs of a deleted source keep its name, and stay as long as the source kept them.
+- Connections to bad destinations are kept for 180 days, whatever the log sources keep.
+- API: `PUT /logs/retention` is replaced by `PUT /logs/sources/{id}/storage`, and `GET /logs/sources` no longer has `retention_days`; each source carries its own.
+- CVE research of what the box already read asks for medium effort instead of high: the same verdicts on 50 of 52 real questions, about a fifth cheaper and a third faster.
+- During a CVE research run a device is matched again for several CVEs at once instead of after each one, so a long run no longer waits for the matching of a large computer. An exploited CVE found to affect a device is still matched at once.
+
+### Fixed
+- CVEs your AI found to affect a device, with the vendor's own sentence, stayed "Can't match yet" when the AI wrote the product instead of the version in one field. The box now reads the release line from the sentence itself, and the answers it already holds count, with no new AI call: a test box with Office LTSC 2024 opened 543 findings, one of them on CISA's exploited list.
+- CVE research works with Claude models that take no effort setting, such as Claude Haiku 4.5: the provider refused every request.
+- An answer the provider reports as not matching the required format is asked again later instead of counting as the question's failure.
+
 ## [1.2.4] - 2026-12-22
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.

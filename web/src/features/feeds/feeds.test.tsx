@@ -6,6 +6,7 @@ import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { eachOption } from '@/test/formMatrix'
 import { server } from '@/test/server'
 import { api } from '@/lib/api'
+import { guideOf } from '@/lib/guides'
 import { briefOfVuln } from './briefSamples'
 import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
@@ -495,6 +496,10 @@ describe('feeds: the missing VulnCheck key is added where the row says so (docs/
     await userEvent.click((await screen.findAllByRole('button', { name: 'Off: add your VulnCheck API key' }))[0]!)
     const dlg = await screen.findByRole('dialog', { name: 'VulnCheck KEV settings' })
     expect(within(dlg).getByLabelText('VulnCheck API key')).toBeInTheDocument()
+    // the steps to get one open beside the form, which stays open for the key
+    const how = within(dlg).getByRole('link', { name: 'How to get a free key' })
+    expect(how).toHaveAttribute('href', `/help/${guideOf('/settings/feeds')}`)
+    expect(how).toHaveAttribute('target', '_blank')
   })
 })
 

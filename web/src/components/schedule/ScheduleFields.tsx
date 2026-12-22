@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { Collapse } from '@/components/ui/collapse'
+import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, Input, Label, Select } from '@/components/ui/input'
 import { DateField } from '@/components/ui/date-field'
@@ -69,15 +71,14 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
   )
 
   return (
-    <div className="grid gap-4">
+    <div>
       {onOff ? (
         <div className="flex items-center gap-3">
           <Switch id={id('on')} checked={d.enabled} disabled={disabled} onCheckedChange={(v) => set({ enabled: v })} />
           <Label htmlFor={id('on')}>{t('fields.on')}</Label>
         </div>
       ) : null}
-      {on ? (
-        <>
+      <Collapse open={on} className={cn('grid gap-4', onOff && 'pt-4')}>
           {freqs.length > 1 ? (
             <Field label={t('fields.repeat')} htmlFor={id('freq')} hint={reason} error={at('freq')} className="max-w-xs">
               <Select id={id('freq')} value={d.freq} disabled={disabled} onChange={(e) => set({ freq: e.target.value as Freq, at: d.at || (e.target.value === 'interval' ? '' : '02:00') })}>
@@ -134,34 +135,32 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
             </Field>
           ) : null}
 
-          <div className="grid gap-3">
+          <div>
             <ExpandToggle open={more} onToggle={() => setMore(!more)} controls={id('more')}>{t('fields.more')}</ExpandToggle>
-            {more ? (
-              <div id={id('more')} className="grid gap-4 border-l-2 border-rule pl-4">
-                {windows.length > 1 || d.window !== windows[0] ? (
-                  <Field label={t('fields.window')} htmlFor={id('window')} error={at('window')} className="max-w-sm">
-                    <Select id={id('window')} value={d.window} disabled={disabled} onChange={(e) => {
-                      const w = e.target.value as WindowMode
-                      // chosen days start as every day (then the person narrows them), never as none
-                      set(w === 'custom' && d.windowDays.length === 0 ? { window: w, windowDays: [...DAYS] } : { window: w })
-                    }}>
-                      {windows.map((w) => <option key={w} value={w}>{t(`windowMode.${w}`)}</option>)}
-                    </Select>
-                  </Field>
-                ) : null}
-                {d.window === 'global' ? <Link to="/scans?tab=policy#window" className="w-fit text-meta link">{t('fields.scanWindowLink')}</Link> : null}
-                {d.window === 'custom' ? (
-                  <div className="grid gap-1.5">
-                    <WindowFields idPrefix={id('win')} disabled={disabled} value={{ days: d.windowDays, from: d.windowFrom, to: d.windowTo }}
-                      onChange={(w) => set({ windowDays: w.days, windowFrom: w.from, windowTo: w.to })} />
-                    {at('window_days') ?? at('window_from') ?? at('window_to') ? <p className="text-meta text-danger">{at('window_days') ?? at('window_from') ?? at('window_to')}</p> : null}
-                  </div>
-                ) : null}
-                <Field label={t('fields.resumeOn')} htmlFor={id('resume')} hint={t('fields.resumeOnHint')} error={at('paused_until')} className="w-48">
-                  <DateField id={id('resume')} className="w-full" value={d.resumeOn} disabled={disabled} onChange={(v) => set({ resumeOn: v })} />
+            <Collapse id={id('more')} open={more} className="pt-3"><div className="grid gap-4 border-l-2 border-rule pl-4">
+              {windows.length > 1 || d.window !== windows[0] ? (
+                <Field label={t('fields.window')} htmlFor={id('window')} error={at('window')} className="max-w-sm">
+                  <Select id={id('window')} value={d.window} disabled={disabled} onChange={(e) => {
+                    const w = e.target.value as WindowMode
+                    // chosen days start as every day (then the person narrows them), never as none
+                    set(w === 'custom' && d.windowDays.length === 0 ? { window: w, windowDays: [...DAYS] } : { window: w })
+                  }}>
+                    {windows.map((w) => <option key={w} value={w}>{t(`windowMode.${w}`)}</option>)}
+                  </Select>
                 </Field>
-              </div>
-            ) : null}
+              ) : null}
+              {d.window === 'global' ? <Link to="/scans?tab=policy#window" className="w-fit text-meta link">{t('fields.scanWindowLink')}</Link> : null}
+              {d.window === 'custom' ? (
+                <div className="grid gap-1.5">
+                  <WindowFields idPrefix={id('win')} disabled={disabled} value={{ days: d.windowDays, from: d.windowFrom, to: d.windowTo }}
+                    onChange={(w) => set({ windowDays: w.days, windowFrom: w.from, windowTo: w.to })} />
+                  {at('window_days') ?? at('window_from') ?? at('window_to') ? <p className="text-meta text-danger">{at('window_days') ?? at('window_from') ?? at('window_to')}</p> : null}
+                </div>
+              ) : null}
+              <Field label={t('fields.resumeOn')} htmlFor={id('resume')} hint={t('fields.resumeOnHint')} error={at('paused_until')} className="w-48">
+                <DateField id={id('resume')} className="w-full" value={d.resumeOn} disabled={disabled} onChange={(v) => set({ resumeOn: v })} />
+              </Field>
+            </div></Collapse>
           </div>
 
           {unlisted ? <p role="alert" className="text-meta text-danger">{unlisted}</p> : null}
@@ -180,8 +179,7 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
               ) : <p className="text-sm text-muted">{t('preview.none')}</p>}
             </div>
           ) : null}
-        </>
-      ) : null}
+      </Collapse>
     </div>
   )
 }

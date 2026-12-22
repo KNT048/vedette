@@ -74,6 +74,20 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     expect(again.getByRole('button', { name: 'Assets' })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('a group opened by its page stays open when the person moves on, until they close it; opening another group closes none', async () => {
+    const u = userEvent.setup()
+    renderApp('/devices')
+    const nav = within(await mainNav())
+    await nav.findByRole('button', { name: 'Assets, holds this page' })
+    await u.click(nav.getByRole('button', { name: 'Detect' }))
+    await u.click(nav.getByRole('link', { name: named('Home') }))
+    const assets = await nav.findByRole('button', { name: 'Assets' })
+    expect(assets).toHaveAttribute('aria-expanded', 'true') // the entries under the pointer did not slide away
+    expect(nav.getByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'true')
+    await u.click(assets)
+    expect(assets).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('a group with one visible entry is that plain entry, a group with none is not drawn (default v1 box: Preview modules off)', async () => {
     off('honeypot', 'logs', 'response', 'ai', 'reports', 'scan')
     renderApp('/')

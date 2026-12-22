@@ -828,10 +828,10 @@ func sourceName(src AppliedSource) string {
 	return "Recog"
 }
 
-// withdrawField deletes every value src applies of field, on every device, and announces the devices whose OS line it took.
+// withdrawField deletes every value src applies of field, on every device, and announces the devices whose OS line or type it took.
 func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src AppliedSource, field string) (int64, error) {
-	if field == "os" && o != nil {
-		rows, err := tx.QueryContext(ctx, `SELECT asset_id FROM inv_identity_applied WHERE source = ? AND field = 'os' AND product <> ''`, string(src))
+	if (field == "os" || field == "kind") && o != nil {
+		rows, err := tx.QueryContext(ctx, `SELECT asset_id FROM inv_identity_applied WHERE source = ? AND field = ? AND (field = 'kind' OR product <> '')`, string(src), field)
 		if err != nil {
 			return 0, fmt.Errorf("inventory: read applied lines: %w", err)
 		}
@@ -841,7 +841,7 @@ func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src 
 				_ = rows.Close()
 				return 0, err
 			}
-			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: field == "os"})
 		}
 		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return 0, err
@@ -975,8 +975,9 @@ func (s *Service) WithdrawSource(ctx context.Context, actor string, src AppliedS
 		if err != nil {
 			return err
 		}
-		if r, ok := rows["os"]; ok && r.product != "" {
-			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true})
+		_, kind := rows["kind"]
+		if r, ok := rows["os"]; ok && r.product != "" || kind {
+			o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: ok && r.product != ""})
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_applied WHERE asset_id = ? AND source = ?`, id, string(src)); err != nil {
 			return fmt.Errorf("inventory: withdraw a source: %w", err)

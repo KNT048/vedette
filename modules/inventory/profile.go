@@ -129,7 +129,7 @@ func (s *Service) profileOf(ctx context.Context, q querier, d Device) (text, has
 
 // versionsMayBeRead says a device of unknown type may have the versions of its services read (ScanDecision.VersionsOnly), decided on what
 // the box holds now, never on a type that went stale: some source applies a type to it, the source is on, no applied type is a careful
-// one, each stands next to what the box's own rules guess of the device now, and a type the AI layer read is of the profile the device
+// one, each stands next to what the box's own rules guess of the device now and to every type the AI layer read its profile may be, and a type the AI layer read is of the profile the device
 // has now, while the AI's values may be held.
 func (s *Service) versionsMayBeRead(ctx context.Context, id string, st Settings) (bool, error) {
 	q := s.db.Reader()
@@ -162,9 +162,24 @@ func (s *Service) versionsMayBeRead(ctx context.Context, id string, st Settings)
 		return false, err
 	}
 	s.addGuesses(ctx, []*AssetCore{&items[0].AssetCore})
+	text, hash, err := s.profileOf(ctx, q, items[0])
+	if err != nil {
+		return false, err
+	}
+	var others []string // what the AI read of the profile the device has now, also when its own type was not applied: a warning about any source's type
+	if text != "" && s.reader != nil {
+		kept, err := s.reader.Kept(ctx, []string{hash})
+		if err != nil {
+			return false, err
+		}
+		if k, ok := kept[hash]; ok {
+			others = append(slices.Clone(k.CouldBe), k.Type)
+			others = slices.DeleteFunc(others, func(t string) bool { return t == "" })
+		}
+	}
 	stands := st.carefulTypes(items[0].Guess)
 	for _, r := range types {
-		if !stands(r.value, nil) {
+		if !stands(r.value, others) {
 			return false, nil
 		}
 	}
@@ -174,10 +189,6 @@ func (s *Service) versionsMayBeRead(ctx context.Context, id string, st Settings)
 		}
 		if hold, _ := s.reader.State(ctx); !hold {
 			return false, nil
-		}
-		_, hash, err := s.profileOf(ctx, q, items[0])
-		if err != nil {
-			return false, err
 		}
 		return r.evidence == profileEvidence+hash, nil
 	}

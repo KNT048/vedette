@@ -185,6 +185,22 @@ func TestVersionsMayBeRead_OnlyOnWhatTheBoxHoldsNow(t *testing.T) {
 			e.appliedKind("a1", "ai", "ap")
 			e.appliedKind("a1", "recog", "router")
 		}, false},
+		{"the AI only warned of an access point, another source says a router", func(e *applierEnv, f *fakeReader) {
+			for h, k := range f.kept {
+				k.CouldBe = []string{"ap"}
+				f.kept[h] = k
+			}
+			e.exec(`DELETE FROM inv_identity_applied`)
+			e.appliedKind("a1", "recog", "router")
+		}, false},
+		{"the AI is unsure of a camera, another source says a router", func(e *applierEnv, f *fakeReader) {
+			for h, k := range f.kept {
+				k.Type, k.Confidence = "camera", "low"
+				f.kept[h] = k
+			}
+			e.exec(`DELETE FROM inv_identity_applied`)
+			e.appliedKind("a1", "recog", "router")
+		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e, f := profileEnv(t)
@@ -228,5 +244,25 @@ func TestAppliedTypeAnnouncesTheDevice(t *testing.T) {
 		if got := len(o.events) == 1; got != want {
 			t.Errorf("write %d: %d events, want one: %v", i, len(o.events), want)
 		}
+	}
+}
+
+// A field withdrawn from every device, by people's answers or by the source switched off, announces each device that lost its type.
+func TestWithdrawnTypeAnnouncesEveryDevice(t *testing.T) {
+	t.Parallel()
+	e, _ := profileEnv(t)
+	for _, id := range []string{"a1", "a2"} {
+		e.device(id, "", "passive", "Dell Inc.")
+		e.appliedKind(id, "ai", "server")
+	}
+	o := &outbox{}
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := e.svc.withdrawField(t.Context(), tx, o, SourceAI, "kind")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(o.events) != 2 {
+		t.Errorf("%d events for two devices that lost their type", len(o.events))
 	}
 }

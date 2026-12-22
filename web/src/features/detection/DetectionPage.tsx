@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { Globe, Radar, ScrollText, ShieldAlert, Waypoints, type LucideIcon } from 'lucide-react'
 import { PageHeader, Section } from '@/components/common/PageHeader'
-import { Card } from '@/components/common/Card'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { useListParams } from '@/components/common/listParams'
-import { ListRow, ListToolbar, RowList } from '@/components/common/ListParts'
+import { ListToolbar } from '@/components/common/ListParts'
 import { EmptyState, ErrorState, Loading, QueryState } from '@/components/common/States'
 import { StateDot, type StateTone } from '@/components/common/StateDot'
 import { CveList, SeverityChip } from '@/components/common/status'
@@ -13,9 +14,10 @@ import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/input'
 import { fmtAgo, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useInstallKind } from '@/lib/modules'
+import { cn } from '@/lib/utils'
 import { useAlerts, useOverview } from './api'
 import { actionTarget } from './places'
-import { AlertLine, DeviceLink } from './parts'
+import { AlertLine, DayBars } from './parts'
 import { AlertDrawer } from './alertParts'
 import { ALERT_WINDOWS, type Alert, type AlertSort, type AlertWindow, type DetectionKind, type KindCount, type Overview, type Watcher, type WatcherState } from './types'
 
@@ -25,9 +27,9 @@ export const STATE_TONE: Record<WatcherState | 'watching' | 'quiet' | 'not_set_u
 const KIND_OF: Record<Watcher['id'] | 'bad_addresses', DetectionKind> = { traps: 'trap', logs: 'log_anomaly', mirror_port: 'bad_address', ips_events: 'intrusion', bad_addresses: 'bad_address' }
 
 /**
- * Intrusion detection is the health of what watches the network: each sensor with its state, its last input, what it raised and its
- * one action, then the evidence of the two that the page owns (the latest bad addresses on the mirror port, the intrusion alerts).
- * What they raised is handled in Incidents.
+ * Coverage is the health of what watches the network: one tile per sensor with its state, what it raised by day, its last input and
+ * its one action, then the intrusion alerts, the one list this page owns. The bad connections are listed in Logs, and what the
+ * sensors raised is handled in Incidents.
  */
 export default function DetectionPage() {
   const { t } = useTranslation('detection')
@@ -39,8 +41,7 @@ export default function DetectionPage() {
         actions={<Button asChild><Link to="/incidents">{t('openIncidents')}</Link></Button>} />
       {ov.error ? <ErrorState error={ov.error} onRetry={() => void ov.refetch()} /> : ov.isPending ? <Loading /> : (
         <>
-          <Watchers watchers={ov.data.watchers} kinds={ov.data.kinds} />
-          <MirrorHits hits={ov.data.mirror_port_hits} />
+          <Watchers d={ov.data} />
           {ov.data.watchers.some((w) => w.id === 'ips_events' && w.state !== 'off') ? <Alerts /> : null}
         </>
       )}
@@ -91,68 +92,85 @@ function badAddressState(watchers: Watcher[], container: boolean): { state: 'wat
   return { state: 'not_set_up', sources: [], last, to }
 }
 
-/** "7 new incidents" (or "8 incidents") of the kind a sensor raises, linking to them; nothing when it raised none. */
+/** "7 new incidents" (or "8 incidents") of the kind a sensor raises, linking to them; "No incidents" when it raised none. */
 function Raised({ k }: { k: KindCount | undefined }) {
   const { t } = useTranslation('detection')
-  if (!k || k.incidents === 0) return null
+  if (!k || k.incidents === 0) return <span>{t('raised.none')}</span>
   return <Link to={`/incidents?kind=${k.kind}`} className="link">{k.new > 0 ? t('raised.new', { count: k.new }) : t('raised.all', { count: k.incidents })}</Link>
 }
 
-function Watchers({ watchers, kinds }: { watchers: Watcher[]; kinds: KindCount[] }) {
+const ICON: Record<Watcher['id'] | 'bad_addresses', LucideIcon> = { traps: Radar, logs: ScrollText, mirror_port: Waypoints, ips_events: ShieldAlert, bad_addresses: Globe }
+
+/** One sensor as a tile: its name and state, what it raised in 7 days with a bar for each day, one line on its input and when it last
+ *  saw something, then its incidents and its one action. A sensor that does not run has no figure: only what it needs. */
+function Tile({ id, testId, name, state, count, daily, raised, detail, last, action, className, children }: {
+  id: keyof typeof ICON; testId: string; name: string; state: WatcherState; count: number; daily: number[]; raised?: ReactNode
+  detail: ReactNode; last: string | null; action: { to: string; label: string } | null; className?: string; children?: ReactNode
+}) {
   const { t } = useTranslation('detection')
-  const container = useInstallKind() === 'container'
-  const bad = badAddressRow(watchers, container)
-  const names = bad.sources.map((x) => t(`badAddresses.source.${x}`)).join(t('badAddresses.and'))
-  const logsOff = bad.to.startsWith('/settings/modules')
-  const kind = (id: keyof typeof KIND_OF) => kinds.find((k) => k.kind === KIND_OF[id])
-  const action = (to: string, label: string, primary: boolean) => <Button asChild size="sm" variant={primary ? 'primary' : 'secondary'}><Link to={to}>{label}</Link></Button>
-  const last = (at: string | null) => (at ? <span title={fmtDateTime(at)}>{t('watching.last', { when: fmtAgo(at) })}</span> : t('watching.never'))
+  const Icon = ICON[id]
+  const idle = state === 'not_set_up' || state === 'off' || state === 'unavailable'
+  const needs = state === 'quiet' || state === 'failed' || state === 'not_set_up'
   return (
-    <Section id="watching" title={t('watching.title')} description={t('watching.description')}>
-      <Card flush>
-        <RowList flush label={t('watching.title')}>
-          {[...watchers.map((w) => {
-            const to = actionTarget(w, container)
-            const needs = w.state === 'quiet' || w.state === 'failed' || w.state === 'not_set_up'
-            return (
-              <ListRow key={w.id} testId={`watcher-${w.id}`} title={t(`watcher.${w.id}`)} off={w.state === 'off' || w.state === 'unavailable'}
-                badges={<StateDot tone={STATE_TONE[w.state]}><span data-state={w.state}>{t(`state.${w.state}`)}</span></StateDot>}
-                meta={[w.detail, w.state === 'unavailable' || w.state === 'not_set_up' || w.state === 'off' ? null : <>{last(w.last_input_at)}<span aria-hidden>·</span><span>{t('watching.raised', { count: w.detections_7d })}</span>{w.id === 'mirror_port' ? null : <Raised k={kind(w.id)} />}</>]}
-                actions={w.action && to ? action(to, t(`action.${w.action}.${w.id}`), needs) : null} />
-            )
-          }),
-          <ListRow key="bad-addresses" testId="watcher-bad-addresses" title={t('badAddresses.name')}
-            badges={<StateDot tone={STATE_TONE[bad.state]}><span data-state={bad.state}>{t(`state.${bad.state}`)}</span></StateDot>}
-            meta={[t(`badAddresses.${bad.state}`, { sources: names }), bad.state === 'not_set_up' ? null : <>{last(bad.last)}<Raised k={kind('bad_addresses')} /></>]}
-            actions={action(bad.to, t(bad.state === 'watching' ? 'badAddresses.view' : bad.state === 'quiet' ? 'badAddresses.check' : logsOff ? 'action.turn_on.logs' : 'action.set_up.logs'), bad.state !== 'watching')}>
-            {bad.dnsGap ? (
-              <p className="text-meta text-warn" data-testid="bad-addresses-dns-gap">
-                {t('badAddresses.dnsGap')} <Link to={bad.dnsGap} className="link">{t('badAddresses.dnsGapAction')}</Link>
-              </p>
-            ) : null}
-          </ListRow>]}
-        </RowList>
-      </Card>
-    </Section>
+    <li data-testid={testId} className={cn('flex min-w-0 flex-col rounded-lg border border-rule bg-surface', className)}>
+      <div className="flex flex-1 flex-col gap-2.5 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={cn('flex min-w-0 items-center gap-2 text-sm font-semibold', (state === 'off' || state === 'unavailable') && 'text-muted')}><Icon aria-hidden className="size-4 shrink-0 text-faint" />{name}</h2>
+          <StateDot tone={STATE_TONE[state]}><span data-state={state}>{t(`state.${state}`)}</span></StateDot>
+        </div>
+        {idle ? null : (
+          <div className="flex items-end justify-between gap-4">
+            <p className="grid min-w-0 text-meta text-muted">
+              <span className="text-display font-semibold text-ink tabular-nums">{fmtNumber(count)}</span>
+              <span>{t('watching.raised', { count })}</span>
+            </p>
+            <DayBars values={daily} name={name} />
+          </div>
+        )}
+        <p className="text-meta text-muted">
+          {detail}{idle ? null : <>{' '}<span className="text-faint" title={last ? fmtDateTime(last) : undefined}>{last ? t('watching.last', { when: fmtAgo(last) }) : t('watching.never')}</span></>}
+        </p>
+        {children}
+      </div>
+      {idle && !action ? null : (
+        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule px-4 py-1.5 text-meta text-faint">
+          {idle ? null : raised}
+          {action ? <span className="ml-auto">{needs || state === 'off' ? <Button asChild size="sm"><Link to={action.to}>{action.label}</Link></Button> : <Link to={action.to} className="link">{action.label}</Link>}</span> : null}
+        </div>
+      )}
+    </li>
   )
 }
 
-function MirrorHits({ hits }: { hits: Overview['mirror_port_hits'] }) {
+function Watchers({ d }: { d: Overview }) {
   const { t } = useTranslation('detection')
-  if (hits.total === 0) return null
+  const container = useInstallKind() === 'container'
+  const bad = badAddressRow(d.watchers, container)
+  const names = bad.sources.map((x) => t(`badAddresses.source.${x}`)).join(t('badAddresses.and'))
+  const kind = (id: keyof typeof KIND_OF) => d.kinds.find((k) => k.kind === KIND_OF[id])
   return (
-    <Section id="mirror-hits" title={t('mirror.title', { count: hits.total })} description={t('mirror.description')} actions={<Link to="/logs?view=bad" className="link text-meta">{t('mirror.all')}</Link>}>
-      <Card flush>
-        <RowList flush label={t('mirror.title', { count: hits.total })}>
-          {hits.latest.map((h) => (
-            <div key={`${h.ts}-${h.src_ip}-${h.dest}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
-              <span className="min-w-0 font-medium"><DeviceLink device={h.device} ip={h.src_ip} /><span aria-hidden className="text-faint"> → </span><span className="[overflow-wrap:anywhere]">{h.dest}</span></span>
-              <span className="text-meta text-faint">{t(`via.${h.seen_via}`)} · {h.feeds.join(', ')}</span>
-              <span className="ml-auto text-meta text-faint" title={fmtDateTime(h.ts)}>{fmtAgo(h.ts)}</span>
-            </div>
-          ))}
-        </RowList>
-      </Card>
+    <Section id="watching" label={t('watching.title')}>
+      {/* five tiles fill two rows: three, then two wider ones (the bad-address tile says the most); in two columns the last takes a row */}
+      <ul aria-label={t('watching.title')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        {d.watchers.map((w, i) => {
+          const to = actionTarget(w, container)
+          return (
+            <Tile key={w.id} id={w.id} testId={`watcher-${w.id}`} name={t(`watcher.${w.id}`)} state={w.state} count={w.detections_7d} daily={w.daily_7d}
+              detail={w.detail} last={w.last_input_at} className={i < 3 ? 'xl:col-span-2' : 'xl:col-span-3'}
+              raised={w.id === 'mirror_port' || w.state === 'unavailable' ? null : <Raised k={kind(w.id)} />}
+              action={w.action && to ? { to, label: t(`action.${w.action}.${w.id}`) } : null} />
+          )
+        })}
+        <Tile id="bad_addresses" testId="watcher-bad-addresses" name={t('badAddresses.name')} state={bad.state} count={d.bad_addresses.total} daily={d.bad_addresses.daily_7d}
+          detail={t(`badAddresses.${bad.state}`, { sources: names })} last={bad.last} className="sm:col-span-2 xl:col-span-3" raised={<Raised k={kind('bad_addresses')} />}
+          action={{ to: bad.to, label: t(bad.state === 'watching' ? 'badAddresses.view' : bad.state === 'quiet' ? 'badAddresses.check' : bad.to.startsWith('/settings/modules') ? 'action.turn_on.logs' : 'action.set_up.logs') }}>
+          {bad.dnsGap ? (
+            <p className="text-meta text-warn" data-testid="bad-addresses-dns-gap">
+              {t('badAddresses.dnsGap')} <Link to={bad.dnsGap} className="link">{t('badAddresses.dnsGapAction')}</Link>
+            </p>
+          ) : null}
+        </Tile>
+      </ul>
     </Section>
   )
 }

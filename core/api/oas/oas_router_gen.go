@@ -16714,7 +16714,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = DetectionGetDetectionOverviewOperation
-							r.summary = "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any detection module is off"
+							r.summary = "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off"
 							r.operationID = "detection_get_detection_overview"
 							r.operationGroup = ""
 							r.pathPattern = "/detection/overview"

@@ -77,6 +77,8 @@ export const WatcherState = z.enum(['watching', 'quiet', 'failed', 'not_set_up',
 export const WatcherAction = z.enum(['view', 'set_up', 'fix', 'turn_on'])
   .describe('The one action of the row: view = open its page; set_up = add what feeds it; fix = open what stopped; turn_on = turn its module on (Settings, Modules)')
 
+const Daily = z.array(z.number().int().min(0)).length(7).describe('The same count by day: seven 24-hour days that end now, oldest first; they add up to the total')
+
 export const Watcher = z.object({
   id: WatcherId,
   module: z.string().regex(/^[a-z0-9-]{1,40}$/).describe('The module that runs it: honeypot, logs, sensor-passive, ids'),
@@ -84,6 +86,7 @@ export const Watcher = z.object({
   detail: z.string().max(300).describe('One plain sentence for the row, for display only (for example "3 of 4 log sources are sending."); logic reads state'),
   last_input_at: iso.nullable().describe('When it last saw something: a trap hit, a log line, a packet on the mirror port, an IPS event; null when never'),
   detections_7d: z.number().int().min(0).describe('What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts'),
+  daily_7d: Daily,
   action: WatcherAction.nullable().describe('null when nothing can be done here (unavailable)'),
 })
 
@@ -94,24 +97,14 @@ export const KindCount = z.object({
   new: z.number().int().min(0).describe('Of those, the ones nobody acknowledged or resolved yet'),
 })
 
-export const MirrorHit = z.object({
-  ts: iso,
-  src_ip: ip,
-  device: DeviceRef.nullable().describe('The inventory device with src_ip; null when none has it'),
-  dest: z.string().max(253),
-  dest_kind: z.enum(['ip', 'domain']),
-  seen_via: z.enum(['span_dns', 'span_sni', 'span_http', 'span_flow']),
-  feeds: z.array(z.string()).describe('Threat feeds that list the destination'),
-})
-
 export const Overview = z.object({
   generated_at: iso,
   window_days: z.literal(7),
   watchers: z.array(Watcher).describe('In display order: traps, logs, mirror_port, ips_events; a watcher this install cannot run is listed as unavailable, an engine the box does not have is never listed'),
   kinds: z.array(KindCount).describe('Every kind, in the order of DetectionKind, zero included'),
-  mirror_port_hits: z.object({
-    total: z.number().int().min(0).describe('Bad-address hits seen through the mirror port in the window'),
-    latest: z.array(MirrorHit).max(5).describe('The newest five; the full list is GET /logs/bad-connections'),
+  bad_addresses: z.object({
+    total: z.number().int().min(0).describe('Connections to listed addresses in the window, seen in received logs or on the mirror port; the list is GET /logs/bad-connections'),
+    daily_7d: Daily,
   }),
   alerts: z.object({
     total: z.number().int().min(0).describe('Intrusion alerts with activity in the window; 0 while the ids module is off'),
@@ -122,7 +115,7 @@ export const Overview = z.object({
 const id = z.object({ id: z.string().max(64) })
 
 export const endpoints = defineEndpoints([
-  { method: 'get', path: '/detection/overview', summary: 'Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any detection module is off', stories: ['S-IDS-1', 'S-LOG-4', 'S-HP-1', 'S-ALERT-3'], role: 'viewer', response: Overview },
+  { method: 'get', path: '/detection/overview', summary: 'Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off', stories: ['S-IDS-1', 'S-LOG-4', 'S-HP-1', 'S-ALERT-3'], role: 'viewer', response: Overview },
   { method: 'get', path: '/detection/alerts', summary: 'Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device\'s findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination) and CVE; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve', stories: ['S-IDS-1'], role: 'viewer',
     query: z.object({
       window: AlertWindow,

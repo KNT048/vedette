@@ -906,6 +906,32 @@ type KindCount struct {
 	LastSeenAt time.Time // the newest activity of the kind in the window; zero when none
 }
 
+// KindDays counts the incidents of each kind by the day of their latest activity, over the seven 24-hour days that end now: index 0 is
+// the oldest day, 6 the last 24 hours. A kind without activity is absent.
+func (s *Service) KindDays(ctx context.Context, now time.Time) (map[IncidentKind][7]int, error) {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind, 6 - max(0, min(6, cast(julianday(?1) - julianday(last_seen) AS INTEGER))) AS day, count(*)
+		FROM notify_incident WHERE last_seen >= ?2 GROUP BY kind, day`, store.FormatTS(now), store.FormatTS(now.AddDate(0, 0, -7)))
+	if err != nil {
+		return nil, fmt.Errorf("notify: count incidents by day: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[IncidentKind][7]int{}
+	for rows.Next() {
+		var k string
+		var day, n int
+		if err := rows.Scan(&k, &day, &n); err != nil {
+			return nil, fmt.Errorf("notify: count incidents by day: %w", err)
+		}
+		d := out[IncidentKind(k)]
+		d[day] = n
+		out[IncidentKind(k)] = d
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("notify: count incidents by day: %w", err)
+	}
+	return out, nil
+}
+
 // KindCounts counts the incidents of every kind with activity (last_seen) at or after since: the kinds of IncidentKinds in their order,
 // then any other kind that has incidents. The kind is an open vocabulary.
 func (s *Service) KindCounts(ctx context.Context, since time.Time) ([]KindCount, error) {

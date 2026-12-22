@@ -439,3 +439,29 @@ func TestFirstRunSummaryCountsTheKeptFindings(t *testing.T) {
 		t.Fatalf("title %q layer %d severity %q CVEs %v", n.Title, n.Layer, n.Severity, n.CVEs)
 	}
 }
+
+// An incident counts on the day of its latest activity, and one quiet for more than seven days on none.
+func TestKindDaysCountsAnIncidentOnItsLatestDay(t *testing.T) {
+	e := newEnv(t)
+	e.telegram(notify.Low)
+	e.plain()
+	open := func(target string) {
+		t.Helper()
+		in := notify.IncidentInput{Kind: notify.IncidentBadAddress, Source: "10.0.0.9", Target: target, Title: "A device reached a known-bad name", Severity: notify.High, Link: "/logs"}
+		if _, created, err := e.svc.OpenIncident(e.ctx(), in); err != nil || !created {
+			t.Fatalf("incident %s: created %v, %v", target, created, err)
+		}
+	}
+	open("old.example")
+	e.clock.Add(5 * 24 * time.Hour)
+	open("a.example")
+	e.clock.Add(3 * 24 * time.Hour)
+	open("b.example")
+	days, err := e.svc.KindDays(e.ctx(), e.clock.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := days[notify.IncidentBadAddress]; got != [7]int{0, 0, 0, 1, 0, 0, 1} || len(days) != 1 {
+		t.Fatalf("days %v", days)
+	}
+}

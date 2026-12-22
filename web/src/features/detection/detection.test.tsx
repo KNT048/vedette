@@ -78,8 +78,29 @@ describe('intrusion detection page', () => {
   })
 })
 
+describe('intrusion detection: the tiles', () => {
+  it('a working sensor shows its count of 7 days and a bar for each day; one that is not set up has neither', async () => {
+    networkStore.update((s) => ({ ...s, span: { ...s.span, enabled: false, interface: null }, ifaces: s.ifaces.map((i) => (i.role === 'span' ? { ...i, role: 'unused' as const } : i)) }))
+    renderApp('/detection')
+    const ips = await row('ips_events')
+    expect(ips.getByText('4')).toBeInTheDocument()
+    expect(ips.getByText('detections in 7 days')).toBeInTheDocument()
+    expect(ips.getByRole('img', { name: 'Firewall IPS events by day: 6 days ago: 0; 5 days ago: 0; 4 days ago: 0; 3 days ago: 1; 2 days ago: 0; 1 day ago: 1; Last 24 hours: 2' })).toBeInTheDocument()
+    const mirror = await row('mirror_port')
+    expect(mirror.queryByRole('img')).toBeNull()
+    expect(mirror.queryByText(/in 7 days/)).toBeNull()
+  })
+
+  it('does not list bad connections: Logs has that list, and the tile leads to it', async () => {
+    renderApp('/detection')
+    const bad = await row('bad-addresses')
+    expect(bad.getByRole('link', { name: 'Open bad destinations' })).toHaveAttribute('href', '/logs?view=bad')
+    expect(screen.queryByText(/seen on the mirror port/)).toBeNull()
+  })
+})
+
 describe('intrusion detection: the bad-address row says what feeds it', () => {
-  const w = (id: Watcher['id'], state: Watcher['state'], last: string | null = null): Watcher => ({ id, module: 'x', state, detail: '', last_input_at: last, detections_7d: 0, action: null })
+  const w = (id: Watcher['id'], state: Watcher['state'], last: string | null = null): Watcher => ({ id, module: 'x', state, detail: '', last_input_at: last, detections_7d: 0, daily_7d: [0, 0, 0, 0, 0, 0, 0], action: null })
   it('watching while the mirror port or received logs are; else it needs one of them, with the step to take', () => {
     expect(badAddressRow([w('logs', 'watching', '2026-11-24T00:00:00.000Z'), w('mirror_port', 'not_set_up')])).toMatchObject({ state: 'watching', sources: ['logs'], last: '2026-11-24T00:00:00.000Z' })
     expect(badAddressRow([w('logs', 'quiet'), w('mirror_port', 'not_set_up')])).toMatchObject({ state: 'quiet', to: '/logs?tab=sources' })

@@ -36,6 +36,7 @@ type (
 		Detail      string  `json:"detail"`
 		LastInputAt *string `json:"last_input_at"`
 		Detections  int     `json:"detections_7d"`
+		Daily       [7]int  `json:"daily_7d"`
 		Action      *string `json:"action"`
 	}
 	detKind struct {
@@ -43,28 +44,15 @@ type (
 		Incidents int    `json:"incidents"`
 		New       int    `json:"new"`
 	}
-	detDevice struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	detMirrorHit struct {
-		TS       string     `json:"ts"`
-		SrcIP    string     `json:"src_ip"`
-		Device   *detDevice `json:"device"`
-		Dest     string     `json:"dest"`
-		DestKind string     `json:"dest_kind"`
-		SeenVia  string     `json:"seen_via"`
-		Feeds    []string   `json:"feeds"`
-	}
 	detOverview struct {
-		GeneratedAt string       `json:"generated_at"`
-		WindowDays  int          `json:"window_days"`
-		Watchers    []detWatcher `json:"watchers"`
-		Kinds       []detKind    `json:"kinds"`
-		MirrorHits  struct {
-			Total  int            `json:"total"`
-			Latest []detMirrorHit `json:"latest"`
-		} `json:"mirror_port_hits"`
+		GeneratedAt  string       `json:"generated_at"`
+		WindowDays   int          `json:"window_days"`
+		Watchers     []detWatcher `json:"watchers"`
+		Kinds        []detKind    `json:"kinds"`
+		BadAddresses struct {
+			Total int    `json:"total"`
+			Daily [7]int `json:"daily_7d"`
+		} `json:"bad_addresses"`
 		Alerts struct {
 			Total    int `json:"total"`
 			Affected int `json:"affected"`
@@ -84,6 +72,17 @@ func (h *detectionHandlers) available(id string) bool {
 		}
 	}
 	return false
+}
+
+// raised sets what a watcher raised in the window: the count of each day and their sum, so the figure and its chart always agree.
+func (w *detWatcher) raised(days [7]int) { w.Detections, w.Daily = sumDays(days), days }
+
+func sumDays(days [7]int) int {
+	n := 0
+	for _, d := range days {
+		n += d
+	}
+	return n
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -121,6 +120,7 @@ func (h *detectionHandlers) overview(ctx context.Context) detOverview {
 
 	// Incidents of the window by kind (notify).
 	counts := map[notify.IncidentKind]notify.KindCount{}
+	var kindDays map[notify.IncidentKind][7]int
 	if h.on(notify.ModuleID) {
 		kc, err := newNotify(&h.d).KindCounts(ctx, since)
 		if err != nil { // the counts show zero; the watchers still say what they can (a read error never fails the whole page)
@@ -129,51 +129,35 @@ func (h *detectionHandlers) overview(ctx context.Context) detOverview {
 		for _, c := range kc {
 			counts[c.Kind] = c
 		}
+		if kindDays, err = newNotify(&h.d).KindDays(ctx, now); err != nil {
+			h.d.Log.WarnContext(ctx, "detection: counting the incidents by day", "err", err)
+		}
 	}
 	for _, k := range notify.IncidentKinds {
 		v.Kinds = append(v.Kinds, detKind{Kind: string(k), Incidents: counts[k].Incidents, New: counts[k].New})
 	}
 
-	// Mirror port hits (logs matches them).
-	var hits []detMirrorHit
-	logsSvc := logsService(h.d)
-	if h.on("logs") && logsSvc != nil {
-		all, err := logsSvc.IocHits(ctx, since, 0)
+	// Connections to listed addresses (logs matches them): all of them, and the ones the mirror port saw.
+	var mirrorDays [7]int
+	if logsSvc := logsService(h.d); h.on("logs") && logsSvc != nil {
+		all, mirror, err := logsSvc.IocDays(ctx, now)
 		if err != nil {
-			h.d.Log.WarnContext(ctx, "detection: reading the mirror port hits", "err", err)
+			h.d.Log.WarnContext(ctx, "detection: counting the bad connections by day", "err", err)
 		}
-		for _, x := range all {
-			if !strings.HasPrefix(x.SeenVia, "span_") {
-				continue
-			}
-			m := detMirrorHit{TS: store.FormatTS(x.TS), SrcIP: x.SrcIP, Dest: x.Dest, DestKind: x.DestKind, SeenVia: x.SeenVia, Feeds: x.Feeds}
-			if m.Feeds == nil {
-				m.Feeds = []string{}
-			}
-			if x.AssetID != nil && x.AssetName != nil {
-				m.Device = &detDevice{ID: *x.AssetID, Name: *x.AssetName}
-			}
-			hits = append(hits, m)
-		}
-		slices.SortStableFunc(hits, func(a, b detMirrorHit) int { return strings.Compare(b.TS, a.TS) })
-	}
-	v.MirrorHits.Total = len(hits)
-	v.MirrorHits.Latest = hits[:min(5, len(hits))]
-	if v.MirrorHits.Latest == nil {
-		v.MirrorHits.Latest = []detMirrorHit{}
+		v.BadAddresses.Total, v.BadAddresses.Daily, mirrorDays = sumDays(all), all, mirror
 	}
 
-	traps := h.traps(ctx)
-	logsW, ipsSources := h.logs(ctx, counts)
-	mirror := h.mirror(ctx, len(hits))
-	ipsW, sum := h.ips(ctx, since, ipsSources)
+	traps := h.traps(ctx, now)
+	logsW, ipsSources := h.logs(ctx, kindDays)
+	mirror := h.mirror(ctx, mirrorDays)
+	ipsW, sum := h.ips(ctx, now, ipsSources)
 	v.Alerts.Total, v.Alerts.Affected = sum.Alerts, sum.Affected
 	v.Watchers = []detWatcher{traps, logsW, mirror, ipsW}
 	return v
 }
 
 // traps is the honeypot's watcher: its Trap IPs and their hits.
-func (h *detectionHandlers) traps(ctx context.Context) detWatcher {
+func (h *detectionHandlers) traps(ctx context.Context, now time.Time) detWatcher {
 	const id, mod = "traps", "honeypot"
 	if !h.available(mod) {
 		return watcher(id, mod, "unavailable", "This install cannot run traps: they need the system helper of an appliance install.", "")
@@ -189,16 +173,18 @@ func (h *detectionHandlers) traps(ctx context.Context) detWatcher {
 		h.d.Log.WarnContext(ctx, "detection: reading the honeypot overview", "err", err)
 		return watcher(id, mod, "failed", "The trap state could not be read.", "fix")
 	}
+	days, err := h.d.Honeypot.HitDays(ctx, now)
+	if err != nil {
+		h.d.Log.WarnContext(ctx, "detection: counting the trap hits by day", "err", err)
+	}
 	var last string
-	hits := 0
 	for _, t := range ov.Traps {
-		hits += t.Hits7d
 		if t.LastHitAt != nil && *t.LastHitAt > last {
 			last = *t.LastHitAt
 		}
 	}
 	set := func(w detWatcher) detWatcher {
-		w.Detections = hits
+		w.raised(days)
 		if last != "" {
 			w.LastInputAt = ptr(last)
 		}
@@ -239,7 +225,7 @@ type ipsFeed struct {
 	sources      []ipsSource
 }
 
-func (h *detectionHandlers) logs(ctx context.Context, counts map[notify.IncidentKind]notify.KindCount) (detWatcher, ipsFeed) {
+func (h *detectionHandlers) logs(ctx context.Context, kindDays map[notify.IncidentKind][7]int) (detWatcher, ipsFeed) {
 	const id, mod = "logs", "logs"
 	if !h.on(mod) {
 		return watcher(id, mod, "off", "The Logs module is off.", "turn_on"), ipsFeed{}
@@ -254,7 +240,10 @@ func (h *detectionHandlers) logs(ctx context.Context, counts map[notify.Incident
 		h.d.Log.WarnContext(ctx, "detection: reading the log sources", "err", err)
 		return failed, ipsFeed{logsOn: true}
 	}
-	det := counts[notify.IncidentBadAddress].Incidents + counts[notify.IncidentLogAnomaly].Incidents
+	days, anomalies := kindDays[notify.IncidentBadAddress], kindDays[notify.IncidentLogAnomaly]
+	for i, n := range anomalies {
+		days[i] += n
+	}
 	var last time.Time
 	sending := 0
 	var ips []ipsSource
@@ -285,7 +274,8 @@ func (h *detectionHandlers) logs(ctx context.Context, counts map[notify.Incident
 		}
 		w = watcher(id, mod, "watching", strconv.Itoa(sending)+" of "+strconv.Itoa(n)+" log sources are sending.", action)
 	}
-	w.Detections, w.LastInputAt = det, tsPtr(last)
+	w.raised(days)
+	w.LastInputAt = tsPtr(last)
 	return w, ipsFeed{logsOn: true, read: true, sources: ips}
 }
 
@@ -297,7 +287,7 @@ func maxT(a, b time.Time) time.Time {
 }
 
 // mirror is the passive sensor's mirror (SPAN) port watcher.
-func (h *detectionHandlers) mirror(ctx context.Context, hits int) detWatcher {
+func (h *detectionHandlers) mirror(ctx context.Context, days [7]int) detWatcher {
 	const id, mod = "mirror_port", "sensor-passive"
 	if !h.on(mod) {
 		return watcher(id, mod, "off", "The network sensor module is off.", "turn_on")
@@ -322,17 +312,18 @@ func (h *detectionHandlers) mirror(ctx context.Context, hits int) detWatcher {
 	default:
 		w = watcher(id, mod, "quiet", "The mirror port carries no traffic.", "fix")
 	}
-	w.Detections, w.LastInputAt = hits, tsPtr(st.LastPacket)
+	w.raised(days)
+	w.LastInputAt = tsPtr(st.LastPacket)
 	return w
 }
 
 // ips is the ids module's watcher: the IPS events read from the firewall logs.
-func (h *detectionHandlers) ips(ctx context.Context, since time.Time, feed ipsFeed) (detWatcher, idsmodule.Summary) {
+func (h *detectionHandlers) ips(ctx context.Context, now time.Time, feed ipsFeed) (detWatcher, idsmodule.Summary) {
 	const id, mod = "ips_events", idsmodule.ModuleID
 	if !h.on(mod) {
 		return watcher(id, mod, "off", "Reading IPS events from firewall logs is off.", "turn_on"), idsmodule.Summary{}
 	}
-	sum, err := idsService(h.d).Summarize(ctx, since)
+	sum, err := idsService(h.d).Summarize(ctx, now.Add(-detectionWindow))
 	if err != nil {
 		h.d.Log.WarnContext(ctx, "detection: reading the intrusion alerts", "err", err)
 		return watcher(id, mod, "failed", "The intrusion alerts could not be read.", "fix"), idsmodule.Summary{}
@@ -360,7 +351,14 @@ func (h *detectionHandlers) ips(ctx context.Context, since time.Time, feed ipsFe
 	default:
 		w = watcher(id, mod, "watching", clip300("IPS events are read from "+strings.Join(sending, ", ")+"."), "view")
 	}
-	w.Detections, w.LastInputAt = sum.Alerts, tsPtr(sum.LastEvent)
+	var days [7]int
+	for _, x := range sum.LastSeen {
+		if at, err := time.Parse(time.RFC3339Nano, x); err == nil {
+			days[6-max(0, min(6, int(now.Sub(at)/(24*time.Hour))))]++
+		}
+	}
+	w.raised(days)
+	w.LastInputAt = tsPtr(sum.LastEvent)
 	return w, sum
 }
 

@@ -32092,7 +32092,7 @@
     "/detection/overview": {
       "get": {
         "operationId": "detection_get_detection_overview",
-        "summary": "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any detection module is off",
+        "summary": "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
         "tags": [
           "detection"
         ],
@@ -32176,6 +32176,17 @@
                             "maximum": 9007199254740991,
                             "description": "What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts"
                           },
+                          "daily_7d": {
+                            "minItems": 7,
+                            "maxItems": 7,
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "description": "The same count by day: seven 24-hour days that end now, oldest first; they add up to the total"
+                          },
                           "action": {
                             "anyOf": [
                               {
@@ -32202,6 +32213,7 @@
                           "detail",
                           "last_input_at",
                           "detections_7d",
+                          "daily_7d",
                           "action"
                         ],
                         "additionalProperties": false
@@ -32245,100 +32257,30 @@
                       },
                       "description": "Every kind, in the order of DetectionKind, zero included"
                     },
-                    "mirror_port_hits": {
+                    "bad_addresses": {
                       "type": "object",
                       "properties": {
                         "total": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Bad-address hits seen through the mirror port in the window"
+                          "description": "Connections to listed addresses in the window, seen in received logs or on the mirror port; the list is GET /logs/bad-connections"
                         },
-                        "latest": {
-                          "maxItems": 5,
+                        "daily_7d": {
+                          "minItems": 7,
+                          "maxItems": 7,
                           "type": "array",
                           "items": {
-                            "type": "object",
-                            "properties": {
-                              "ts": {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              "src_ip": {
-                                "type": "string",
-                                "maxLength": 45,
-                                "description": "IPv4 or IPv6 address as the event names it"
-                              },
-                              "device": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "id": {
-                                        "type": "string"
-                                      },
-                                      "name": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "required": [
-                                      "id",
-                                      "name"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "The inventory device with src_ip; null when none has it"
-                              },
-                              "dest": {
-                                "type": "string",
-                                "maxLength": 253
-                              },
-                              "dest_kind": {
-                                "type": "string",
-                                "enum": [
-                                  "ip",
-                                  "domain"
-                                ]
-                              },
-                              "seen_via": {
-                                "type": "string",
-                                "enum": [
-                                  "span_dns",
-                                  "span_sni",
-                                  "span_http",
-                                  "span_flow"
-                                ]
-                              },
-                              "feeds": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                },
-                                "description": "Threat feeds that list the destination"
-                              }
-                            },
-                            "required": [
-                              "ts",
-                              "src_ip",
-                              "device",
-                              "dest",
-                              "dest_kind",
-                              "seen_via",
-                              "feeds"
-                            ],
-                            "additionalProperties": false
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           },
-                          "description": "The newest five; the full list is GET /logs/bad-connections"
+                          "description": "The same count by day: seven 24-hour days that end now, oldest first; they add up to the total"
                         }
                       },
                       "required": [
                         "total",
-                        "latest"
+                        "daily_7d"
                       ],
                       "additionalProperties": false
                     },
@@ -32370,7 +32312,7 @@
                     "window_days",
                     "watchers",
                     "kinds",
-                    "mirror_port_hits",
+                    "bad_addresses",
                     "alerts"
                   ],
                   "additionalProperties": false

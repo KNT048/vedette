@@ -68,7 +68,9 @@ const steps: Step[] = [
       expect(b.watchers.map((w: { id: string }) => w.id)).toEqual(WATCHER_IDS)
       expect(b.kinds.map((k: { kind: string }) => k.kind)).toEqual(DETECTION_KINDS)
       for (const k of b.kinds) expect(k.new).toBeLessThanOrEqual(k.incidents)
-      expect(b.mirror_port_hits.latest.length).toBe(Math.min(5, b.mirror_port_hits.total))
+      const sum = (days: number[]) => days.reduce((n, x) => n + x, 0)
+      for (const w of b.watchers) expect(sum(w.daily_7d), w.id).toBe(w.detections_7d)
+      expect(sum(b.bad_addresses.daily_7d)).toBe(b.bad_addresses.total)
       expect(b.alerts.affected).toBeLessThanOrEqual(b.alerts.total)
     } },
   { name: 'overview without a session', role: null, path: '/detection/overview', status: 401, code: 'unauthenticated' },

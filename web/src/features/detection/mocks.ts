@@ -16,7 +16,7 @@ import type { Finding } from '@/lib/types'
 import type { HpOverview } from '@/features/honeypot/types'
 import type { Incident, IncidentsResponse } from '@/features/notify/types'
 import type { IocHit, SourcesResponse } from '@/features/logs/types'
-import { DETECTION_KINDS, type Alert, type AlertIncident, type AlertWindow, type DeviceRef, type FindingStatus, type KindCount, type MirrorHit, type Overview, type Severity, type Watcher } from './types'
+import { DETECTION_KINDS, type Alert, type AlertIncident, type AlertWindow, type DeviceRef, type FindingStatus, type KindCount, type Overview, type Severity, type Watcher } from './types'
 
 type Stored = Omit<Alert, 'src_device' | 'dst_device' | 'findings' | 'severity'> & { src_asset_id: string | null; dst_asset_id: string | null; incident: AlertIncident | null }
 
@@ -45,7 +45,6 @@ const idsOn = (): boolean => isOn('ids')
 const offFail = () => fail(404, 'not_found', 'Not found.')
 
 const ref = (a: { id: string; hostname: string | null; ip: string } | undefined): DeviceRef | null => (a ? { id: a.id, name: a.hostname ?? a.ip } : null)
-const deviceAt = (ip: string) => ref(assetsStore.get().find((x) => x.ip === ip))
 const deviceOf = (id: string | null) => (id ? ref(assetsStore.get().find((x) => x.id === id)) : null)
 // The new status vocabulary of a finding the alert names: an open one is under attack (the attack is in the alert); a handled one keeps its
 // handling. The shared store keeps an accepted risk as not_relevant, with its last day in the findings mock's own table.
@@ -96,13 +95,25 @@ const newest = (xs: Array<string | null | undefined>) => xs.filter((x): x is str
 // The log kinds of devices that write IPS or IDS events (modules/ids NativeIPS).
 const IPS_KINDS = ['fortigate', 'sophos', 'sonicwall', 'paloalto', 'meraki', 'pfsense', 'opnsense', 'ubiquiti', 'unifi', 'suricata']
 
+const DAY = 864e5
+/** The times counted by day over the seven 24-hour days that end now, oldest first, and their total. */
+function raised(times: string[]) {
+  const daily_7d = Array<number>(7).fill(0)
+  for (const ts of times) {
+    const age = Math.floor((Date.now() - new Date(ts).getTime()) / DAY)
+    if (age < 7) daily_7d[6 - Math.max(0, age)]! += 1
+  }
+  return { detections_7d: daily_7d.reduce((n, x) => n + x, 0), daily_7d }
+}
+const none = raised([])
+
 async function traps(): Promise<Watcher> {
-  const base = { id: 'traps' as const, module: 'honeypot', last_input_at: null, detections_7d: 0 }
+  const base = { id: 'traps' as const, module: 'honeypot', last_input_at: null, ...none }
   if (!moduleAvailable('honeypot')) return { ...base, state: 'unavailable', detail: 'This install cannot run traps: they need the system helper of an appliance install.', action: null }
   if (!isOn('honeypot')) return { ...base, state: 'off', detail: 'The Honeypot module is off.', action: 'turn_on' }
   const hp = await read<HpOverview>('/honeypot')
   if (!hp) return { ...base, state: 'failed', detail: 'The trap state could not be read.', action: 'fix' }
-  const seen = { last_input_at: newest(hp.traps.map((t) => t.last_hit_at)), detections_7d: hp.traps.reduce((n, t) => n + t.hits_7d, 0) }
+  const seen = { last_input_at: newest(hp.traps.map((t) => t.last_hit_at)), ...raised((peek<Array<{ ts: string; kind?: string; is_test: boolean }>>('hp_hits') ?? []).filter((h) => (h.kind ?? 'service') === 'service' && !h.is_test).map((h) => h.ts)) }
   const t = hp.trap_ips
   if (t.enabled === 0) return { ...base, ...seen, state: 'not_set_up', detail: 'No Trap IP is switched on.', action: 'set_up' }
   if (t.listening > 0) return { ...base, ...seen, state: 'watching', detail: `${t.listening} of ${t.enabled} Trap IPs are listening.`, action: t.failing > 0 ? 'fix' : 'view' }
@@ -111,19 +122,20 @@ async function traps(): Promise<Watcher> {
 }
 
 async function logs(sources: SourcesResponse | null, incidents: Incident[], ms: number): Promise<Watcher> {
-  const base = { id: 'logs' as const, module: 'logs', last_input_at: null, detections_7d: 0 }
+  const base = { id: 'logs' as const, module: 'logs', last_input_at: null, ...none }
   if (!isOn('logs')) return { ...base, state: 'off', detail: 'The Logs module is off.', action: 'turn_on' }
   const list = sources?.sources ?? []
-  const detections_7d = incidents.filter((i) => (i.kind === 'bad_address' || i.kind === 'log_anomaly') && inWindow(i, ms)).length
+  const seen = raised(incidents.filter((i) => (i.kind === 'bad_address' || i.kind === 'log_anomaly') && inWindow(i, ms)).map((i) => i.last_seen))
   const last_input_at = newest(list.map((s) => s.last_received))
-  if (list.length === 0) return { ...base, detections_7d, state: 'not_set_up', detail: 'No device sends its logs to the box yet.', action: 'set_up' }
+  if (list.length === 0) return { ...base, ...seen, state: 'not_set_up', detail: 'No device sends its logs to the box yet.', action: 'set_up' }
   const sending = list.filter((s) => s.state === 'receiving').length
-  if (sending === 0) return { ...base, detections_7d, last_input_at, state: 'quiet', detail: `None of the ${list.length} log sources sent anything in the last hour.`, action: 'fix' }
-  return { ...base, detections_7d, last_input_at, state: 'watching', detail: `${sending} of ${list.length} log sources are sending.`, action: sending < list.length ? 'fix' : 'view' }
+  if (sending === 0) return { ...base, ...seen, last_input_at, state: 'quiet', detail: `None of the ${list.length} log sources sent anything in the last hour.`, action: 'fix' }
+  return { ...base, ...seen, last_input_at, state: 'watching', detail: `${sending} of ${list.length} log sources are sending.`, action: sending < list.length ? 'fix' : 'view' }
 }
 
-function mirrorPort(hits: MirrorHit[]): Watcher {
-  const base = { id: 'mirror_port' as const, module: 'sensor-passive', last_input_at: null, detections_7d: hits.length }
+type Hit = Omit<IocHit, 'asset_id' | 'asset_name'>
+function mirrorPort(hits: Hit[]): Watcher {
+  const base = { id: 'mirror_port' as const, module: 'sensor-passive', last_input_at: null, ...raised(hits.filter((h) => h.seen_via.startsWith('span_')).map((h) => h.ts)) }
   if (!isOn('sensor-passive')) return { ...base, state: 'off', detail: 'The network sensor module is off.', action: 'turn_on' }
   if (installStore.get().kind === 'container') {
     const c = containerSensorStore.get()
@@ -139,10 +151,10 @@ function mirrorPort(hits: MirrorHit[]): Watcher {
 }
 
 function ipsEvents(sources: SourcesResponse | null, ms: number): Watcher {
-  const base = { id: 'ips_events' as const, module: 'ids', last_input_at: null, detections_7d: 0 }
+  const base = { id: 'ips_events' as const, module: 'ids', last_input_at: null, ...none }
   if (!idsOn()) return { ...base, state: 'off', detail: 'Reading IPS events from firewall logs is off.', action: 'turn_on' }
   const recent = alerts.get().filter((s) => inWindow(s, ms))
-  const seen = { last_input_at: newest(alerts.get().map((s) => s.last_seen)), detections_7d: recent.length }
+  const seen = { last_input_at: newest(alerts.get().map((s) => s.last_seen)), ...raised(recent.map((s) => s.last_seen)) }
   const ips = isOn('logs') ? (sources?.sources ?? []).filter((s) => IPS_KINDS.includes(s.kind)) : []
   if (ips.length === 0) return { ...base, ...seen, state: 'not_set_up', detail: 'No firewall that writes IPS events sends its logs to the box.', action: 'set_up' }
   const sending = ips.filter((s) => s.state === 'receiving')
@@ -154,14 +166,9 @@ async function overview(): Promise<Overview> {
   const ms = 7 * 864e5
   const sources = isOn('logs') ? await read<SourcesResponse>('/logs/sources') : null
   const incidents = isOn('notify') ? (await read<IncidentsResponse>('/notify/incidents'))?.incidents ?? [] : []
-  // Bad-address hits seen through the mirror port: the logs module matches them (it reads the feeds).
-  let hits: MirrorHit[] = []
-  if (isOn('logs') && (await read('/logs/bad-connections?window=7d&limit=1'))) {
-    hits = (peek<Array<Omit<IocHit, 'asset_id' | 'asset_name'>>>('logs_ioc_hits') ?? [])
-      .filter((h) => h.seen_via.startsWith('span_') && new Date(h.ts).getTime() >= Date.now() - ms)
-      .sort((a, b) => b.ts.localeCompare(a.ts) || a.id.localeCompare(b.id))
-      .map((h) => ({ ts: h.ts, src_ip: h.src_ip, device: deviceAt(h.src_ip), dest: h.dest, dest_kind: h.dest_kind, seen_via: h.seen_via as MirrorHit['seen_via'], feeds: h.feeds }))
-  }
+  // Connections to listed addresses: the logs module matches them (it reads the feeds).
+  const hits = isOn('logs') && (await read('/logs/bad-connections?window=7d&limit=1')) ? peek<Hit[]>('logs_ioc_hits') ?? [] : []
+  const bad = raised(hits.map((h) => h.ts))
   const recent = idsOn() ? alerts.get().filter((s) => inWindow(s, ms)) : []
   // Intrusion incidents are counted from the alerts that carry them; the other kinds from the notify incidents.
   const intrusion = new Map(recent.filter((s) => s.incident).map((s) => [s.incident!.id, s.incident!.status]))
@@ -174,7 +181,7 @@ async function overview(): Promise<Overview> {
     generated_at: nowIso(), window_days: 7,
     watchers: [await traps(), await logs(sources, incidents, ms), mirrorPort(hits), ipsEvents(sources, ms)],
     kinds,
-    mirror_port_hits: { total: hits.length, latest: hits.slice(0, 5) },
+    bad_addresses: { total: bad.detections_7d, daily_7d: bad.daily_7d },
     alerts: { total: recent.length, affected: recent.map(view).filter((a) => a.findings.some((f) => f.status === 'under_attack')).length },
   }
 }

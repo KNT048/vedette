@@ -38,9 +38,13 @@ export interface SettingsSection {
   switchOf?: ModuleId
   minRole: Role
   order: number
-  element: ReactNode
+  /** The section's page, a file of its own. The settings route reads it, with the feature's words, before the section opens (as a
+   *  page's route `lazy` does), so a section never draws a skeleton for its own code. */
+  load?: () => Promise<{ default: ComponentType }>
+  /** Only for a section that is not a file of its own; a React.lazy inside it brings the skeleton back (src/test/lazyGuard.test.ts). */
+  element?: ReactNode
   /** A page that lives outside Settings (Scans, in the main menu): the settings search still finds it by its name and words and
-   *  opens it there; the settings nav lists it only while a search matches it. `element` is unused. */
+   *  opens it there; the settings nav lists it only while a search matches it. It has no `load`. */
   to?: string
 }
 
@@ -69,10 +73,15 @@ function withNamespaces(routes: RouteObject[] | undefined, ns: string[]): RouteO
     } as RouteObject
   })
 }
+/** The same for a Settings section: its file and its feature's words. */
+function sectionWithNamespaces(s: SettingsSection, ns: string[]): SettingsSection {
+  const { load } = s
+  return load ? { ...s, load: () => Promise.all([load(), loadNamespaces(ns)]).then(([m]) => m) } : s
+}
 export const features: Feature[] = Object.values(mods).map((m) => {
   const f = m.feature
   const ns = f.namespaces ?? [f.id]
-  return { ...f, routes: withNamespaces(f.routes, ns) ?? [], publicRoutes: withNamespaces(f.publicRoutes, ns) }
+  return { ...f, routes: withNamespaces(f.routes, ns) ?? [], publicRoutes: withNamespaces(f.publicRoutes, ns), settings: f.settings?.map((s) => sectionWithNamespaces(s, ns)) }
 })
 export const navItems = features.flatMap((f) => f.nav ?? []).sort((a, b) => a.order - b.order)
 export const settingsSections = features.flatMap((f) => f.settings ?? []).sort((a, b) => SETTINGS_GROUPS.indexOf(a.group) - SETTINGS_GROUPS.indexOf(b.group) || a.order - b.order)

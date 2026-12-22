@@ -1,17 +1,16 @@
-import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
-import { Loading, RequireModule } from '@/components/common/States'
+import { loadedPart } from '@/components/common/loadedPart'
+import { RequireModule } from '@/components/common/States'
 import { useModuleEnabled } from '@/lib/modules'
 import { useDefinition, useReportDocument } from './api'
-import { emptyReport, NextSend, ReportActions } from './ReportTab'
+import ReportTab, { emptyReport, NextSend, ReportActions } from './ReportTab'
 
-const ReportTab = lazy(() => import('./ReportTab'))
-const HistoryTab = lazy(() => import('./HistoryTab'))
-const SettingsTab = lazy(() => import('./SettingsTab'))
-const PdplTab = lazy(() => import('./PdplTab'))
+const HistoryTab = loadedPart(() => import('./HistoryTab'))
+const SettingsTab = loadedPart(() => import('./SettingsTab'))
+const PdplTab = loadedPart(() => import('./PdplTab'))
 
 /**
  * Reports (S-REP-1, S-REP-2). The header says when the report goes out next and to whom (on the Report and History tabs: Settings sets
@@ -26,17 +25,18 @@ export default function ReportsPage() {
   const def = useDefinition(on)
   const doc = useReportDocument(on && tab === 'report')
   const live = tab === 'report' && !!doc.data && !emptyReport(doc.data)
-  const tabPanel = (panel: React.ReactNode) => <Suspense fallback={<Loading />}>{panel}</Suspense>
+  // the line of the next sending and the actions keep their place while they are read, so the report under them does not move
+  const line = on && (tab === 'report' || tab === 'history') && !def.isError
   return (
     <>
-      <PageHeader title={t('common:shell.reports')} summary={on && def.data && (tab === 'report' || tab === 'history') ? <NextSend def={def.data} /> : null} stories={['S-REP-1', 'S-REP-2']}
-        actions={on && live ? <ReportActions recipients={def.data?.recipients} /> : null} />
+      <PageHeader title={t('common:shell.reports')} summary={line ? <div className="min-h-5.5">{def.data ? <NextSend def={def.data} /> : null}</div> : null} stories={['S-REP-1', 'S-REP-2']}
+        actions={on && live ? <ReportActions recipients={def.data?.recipients} /> : on && tab === 'report' && doc.isPending ? <span aria-hidden className="h-9" /> : null} />
       <RequireModule module="reports">
         <PageTabs label={t('page.tabs')} tabs={[
-          { id: 'report', label: t('page.report'), panel: tabPanel(<ReportTab />) },
-          { id: 'history', label: t('page.history'), panel: tabPanel(<HistoryTab />) },
-          { id: 'settings', label: t('page.settings'), panel: tabPanel(<SettingsTab />) },
-          { id: 'pdpl', label: t('page.pdpl'), panel: tabPanel(<PdplTab />) },
+          { id: 'report', label: t('page.report'), panel: <ReportTab /> },
+          { id: 'history', label: t('page.history'), panel: <HistoryTab /> },
+          { id: 'settings', label: t('page.settings'), panel: <SettingsTab /> },
+          { id: 'pdpl', label: t('page.pdpl'), panel: <PdplTab /> },
         ]} />
       </RequireModule>
     </>

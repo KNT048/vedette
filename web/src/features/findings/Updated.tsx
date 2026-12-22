@@ -239,19 +239,21 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
  *   may scan the device now, else the reason;
  * - typed (manual): the version dialog, one line or a menu of the lines.
  * Nothing when Vedette cannot tell which software, and no control with nothing behind it (#944: an unknown source gets none). The
- * page draws it through `children`: `action` goes into the header's actions, `note` under its title.
+ * page draws it through `children`: `action` goes into the header's actions, `note` under its title. Most are known
+ * only once the device's software is read; `line` says at once that an agent read it, so the page keeps the note's line from the start.
  */
-export function FindingUpdate({ f, children }: { f: FindingDetail; children: (u: { action: ReactNode; note: ReactNode }) => ReactNode }) {
+export function FindingUpdate({ f, children }: { f: FindingDetail; children: (u: { action: ReactNode; note: ReactNode; line: boolean }) => ReactNode }) {
   const q = useDeviceSoftware(f.asset?.id)
   const lines = f.asset ? softwareFor(q.data?.asset.software, f.cve) : []
   const active = isOpen(f.status)
   const agent = lines.filter((s) => s.source === 'agent')
-  const scanned = active && lines.some((s) => SCAN_READ.has(s.source))
+  // until the software is read, the finding's own version says whether a scan gave it: the button is there from the start, not added later
+  const scanned = active && (q.isPending ? SCAN_READ.has(f.known_version?.source ?? '') : lines.some((s) => SCAN_READ.has(s.source)))
   const typed = lines.filter((s) => s.source === 'manual')
   const ask = useAgentAsk(f.asset, active && agent.length > 0, agent.some((s) => isOsSoftware(s.vendor, s.product)), !!q.data?.asset.is_box)
   const fixed = f.fixed_in?.kind === 'fixed' ? f.fixed_in.fixed : undefined
   const asset = f.asset
   const action = asset ? <>{ask.action}{scanned ? <CheckNow asset={asset} part="action" /> : null}<TypedUpdate asset={asset} lines={typed} fixed={fixed} active={active} /></> : null
   const note = asset && (ask.note || scanned) ? <>{ask.note}{scanned ? <CheckNow asset={asset} part="note" /> : null}</> : null
-  return children({ action, note })
+  return children({ action, note, line: active && !!asset && (f.known_version?.source === 'agent' || !!f.evidence?.agent) })
 }

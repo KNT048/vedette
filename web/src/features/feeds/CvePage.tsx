@@ -19,7 +19,7 @@ import { ApiError } from '@/lib/api'
 import { TierCvePage, TierDevices } from './TierCvePage'
 import { YouHaveCell } from './YouHaveCell'
 import { useModuleEnabled } from '@/lib/modules'
-import { useCveFindings, useCveOpenCount } from '@/features/findings/api'
+import { useCveFindings } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import { briefSentence, briefStatus } from './brief'
 import { BriefFacts } from './BriefParts'
@@ -66,8 +66,11 @@ function Brief({ b }: { b: CveDetail }) {
   // an old CVE: a device that matches by name only is listed but is no finding; said beside the list, only when it lists devices
   const old = !!k && !!b.matched?.length && !!b.published && b.published < yearAgo()
   // the reader's devices that have this CVE open, each with its own fix: What to do leads with them
-  const findingsOn = useModuleEnabled('findings') === true
-  const { hits } = useCveFindings(b.cve, findingsOn)
+  const findings = useModuleEnabled('findings')
+  const findingsOn = findings !== false // not known yet counts as on: the places below are held for it
+  const { query, hits } = useCveFindings(b.cve, findings === true)
+  // until they are read, the devices the box answers Yes for say how many to expect: that much of the step's place is held
+  const waiting = findingsOn && query.isPending ? (b.matched ?? []).filter((m) => m.how === 'yes').length : 0
   const title = useFixTitle()
   const yours = [...new Map(hits.map((h) => [`${h.device.id}\n${h.block.fix.key}`, { id: h.finding.id, device: h.device.name, fix: title(h.block.fix, h.block.software) }])).values()]
   return (
@@ -84,11 +87,11 @@ function Brief({ b }: { b: CveDetail }) {
         <aside aria-label={t('cve.matched')} className="min-w-0 xl:col-start-2 xl:row-start-1">
           <Section id="devices" title={t('cve.matched')} stories={['S-FEED-1', 'S-TIER-4']}
             info={old ? <><p>{t('cve.oldNote', { date: fmtDate(b.published) })}</p><p>{t('cve.oldNoteInfo')}</p></> : undefined}>
-            {k ? <Devices b={b} /> : <TierDevices cve={b.cve} />}
+            {k ? <Devices b={b} findingsOn={findingsOn} openFindings={hits.length} /> : <TierDevices cve={b.cve} />}
           </Section>
         </aside>
         <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          <CveBriefSections b={b} yours={yours} />
+          <CveBriefSections b={b} yours={yours} waiting={waiting} />
           <Slot name="cve.panels" props={{ cve: b.cve }} />
         </div>
         <aside aria-label={t('cve.facts')} className="min-w-0 xl:col-start-2 xl:row-start-2">
@@ -103,11 +106,8 @@ function Brief({ b }: { b: CveDetail }) {
 
 /** The devices whose product matches the exploited-list entry, each with Vedette's answer (Yes / Maybe), and the way to their open
  *  findings; when none matches, the plain No and how to add one. */
-function Devices({ b }: { b: CveDetail }) {
+function Devices({ b, findingsOn, openFindings }: { b: CveDetail; findingsOn: boolean; openFindings: number }) {
   const { t } = useTranslation('feeds')
-  // "See findings" only when this CVE has open findings (a matched device may not be a finding, or all are closed)
-  const findingsOn = useModuleEnabled('findings') === true
-  const openFindings = useCveOpenCount(b.cve, findingsOn) ?? 0
   if (b.matched === null) return <ModuleOff module="inventory" />
   return (
     <div className="grid gap-3">
@@ -129,7 +129,11 @@ function Devices({ b }: { b: CveDetail }) {
         </ActionList>
       )}
       {b.matched.length && b.not_affected ? <p className="text-meta text-muted">{t('cve.notAffected', { count: b.not_affected })}</p> : null}
-      {openFindings > 0 ? <TextLink to={`/findings?cve=${b.cve}`} className="w-fit text-sm">{t('cve.toFindings', { count: openFindings })}</TextLink> : null}
+      {/* "See findings" only when this CVE has open findings (a matched device may not be a finding, or all are closed); its line is kept
+          under a list of devices, so the link arrives without moving what follows */}
+      {openFindings > 0 || (findingsOn && b.matched.length) ? (
+        <div className="min-h-5 text-sm">{openFindings > 0 ? <TextLink to={`/findings?cve=${b.cve}`} className="w-fit">{t('cve.toFindings', { count: openFindings })}</TextLink> : null}</div>
+      ) : null}
     </div>
   )
 }

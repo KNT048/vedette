@@ -1,14 +1,11 @@
-import { lazy, Suspense, type ComponentType } from 'react'
+import type { ComponentType } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ScanSearch } from 'lucide-react'
 import type { Feature } from '@/app/feature'
-import { Loading } from '@/components/common/States'
 import { ScansRunningIndicator } from './ScanNow'
 import { DeviceCheckNow, DevicesActions, DevicesHeaderActions } from './DeviceActions'
 import { LastChecks } from './LastChecks'
 import { runsHref, SCANS } from './places'
-
-const ScanningPage = lazy(() => import('./ScanningPage'))
 
 /** Scans was Scans: an old link (with its ?tab= and #part) opens the same place on Scans, which maps old tab names. */
 function ScanningMoved() {
@@ -22,7 +19,7 @@ export const feature: Feature = {
   id: 'scanning',
   routes: [
     // `/scans` also takes the links of the old Vulnerability scans page (`?run=`, `?target=`, its tab names): ScanningPage forwards them.
-    { path: 'scans', element: <Suspense fallback={<Loading />}><ScanningPage /></Suspense> },
+    { path: 'scans', lazy: () => import('./ScanningPage').then((m) => ({ Component: m.default })) },
     { path: 'settings/scanning', Component: ScanningMoved },
     // One run of any engine; every "Open the run" comes here. /runs alone is the list, on the Runs tab of Scans.
     { path: 'runs/:id', lazy: () => import('./RunPage').then((m) => ({ Component: m.default })) },
@@ -42,5 +39,5 @@ export const feature: Feature = {
     'device.checkNow': DeviceCheckNow as ComponentType<Record<string, unknown>>,
   },
   // Not a settings page any more: the settings search still finds "Scans" (and its words) and opens it in the main menu.
-  settings: [{ id: 'scanning', label: 'common:shell.scans', group: 'detection', module: 'core', minRole: 'viewer', order: 10, element: null, to: SCANS }],
+  settings: [{ id: 'scanning', label: 'common:shell.scans', group: 'detection', module: 'core', minRole: 'viewer', order: 10, to: SCANS }],
 }

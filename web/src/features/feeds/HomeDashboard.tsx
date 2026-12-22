@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -13,6 +13,7 @@ import { FixRow, CveRow, ListActions, ListHead, ListSection, ListSkeleton, ListT
 import { Sparkline } from '@/components/common/Sparkline'
 import { Illustration } from '@/components/common/Illustration'
 import { ErrorState } from '@/components/common/States'
+import { loadedPart } from '@/components/common/loadedPart'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
@@ -38,8 +39,8 @@ import { whenOf } from './when'
 import { errorText } from '@/lib/errorText'
 
 // The add-device dialog is inventory's; Home loads it only when the button is pressed, so the Home chunk does not carry it.
-const AddDialog = lazy(() => import('@/features/inventory/AddDialog').then((m) => ({ default: m.AddDialog })))
-const AddRangeDialog = lazy(() => import('./AddRangeDialog').then((m) => ({ default: m.AddRangeDialog })))
+const AddDialog = loadedPart(async () => ({ default: (await import('@/features/inventory/AddDialog')).AddDialog }), null)
+const AddRangeDialog = loadedPart(async () => ({ default: (await import('./AddRangeDialog')).AddRangeDialog }), null)
 
 /** The page's one h1 starts with "Today" for a screen reader, whatever the headline says. */
 function Title({ children }: { children?: ReactNode }) {
@@ -520,18 +521,16 @@ function useOnboarding(s: Overview, firstRun: boolean): ReactNode {
     <>
       <GetStarted s={s} steps={steps} onHide={firstRun ? undefined : hide} />
       {adding ? (
-        <Suspense fallback={null}>
-          {/* A device added here changes the counts: ask the overview again. */}
-          {adding === 'device'
-            ? <AddDialog open onOpenChange={(o) => { if (!o) { setAdding(null); void qc.invalidateQueries({ queryKey: KEY }) } }} />
-            : <AddRangeDialog open onOpenChange={(o) => { if (!o) setAdding(null) }} />}
-        </Suspense>
+        // A device added here changes the counts: ask the overview again.
+        adding === 'device'
+          ? <AddDialog open onOpenChange={(o) => { if (!o) { setAdding(null); void qc.invalidateQueries({ queryKey: KEY }) } }} />
+          : <AddRangeDialog open onOpenChange={(o) => { if (!o) setAdding(null) }} />
       ) : null}
     </>
   )
 }
 
-/** Home's shape while the overview is on its way: the headline, the posture and the list, in skeletons. */
+/** Home's shape while the overview is on its way: the headline, the posture (its three parts stacked on a phone) and the list, in skeletons. */
 function HomeSkeleton() {
   const { t } = useTranslation('feeds')
   return (
@@ -541,7 +540,7 @@ function HomeSkeleton() {
         <span className="skeleton h-7 w-full max-w-120 rounded-sm" />
         <span className="skeleton h-3.5 w-full max-w-90 rounded-sm" />
       </div>
-      <div className="mb-8 grid h-44 grid-cols-1 overflow-hidden rounded-lg border border-rule bg-surface md:grid-cols-[1.7fr_1fr_1fr]">
+      <div className="mb-8 grid h-120 grid-cols-1 md:h-52 overflow-hidden rounded-lg border border-rule bg-surface md:grid-cols-[1.7fr_1fr_1fr]">
         {[0, 1, 2].map((i) => <div key={i} className="grid content-start gap-3 border-rule px-5 py-4.5 md:[&+&]:border-l"><span className="skeleton h-3 w-24 rounded-sm" /><span className="skeleton h-7 w-16 rounded-sm" /><span className="skeleton h-2 w-full rounded-full" /></div>)}
       </div>
       <div className="mb-8 overflow-hidden rounded-lg border border-rule bg-surface"><ListSkeleton rows={4} /></div>

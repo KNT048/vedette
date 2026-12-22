@@ -25,19 +25,21 @@ export type YourFix = { id: string; device: string; fix: string }
 
 /** What to do: install a fixed release, the vendor's solution or the workaround, and what each exploited list asks with its date.
  *  With `yours` (the reader's devices that have the CVE open) the step leads with their own fix, each opening its finding, and the
- *  full table of fixed releases folds in with every affected version; without, the table of fixed releases per train leads. */
-export function BriefTodo({ b, mark, known, yours = [] }: { b: CveBrief; mark?: FixMark | null; known?: string | null; yours?: YourFix[] }) {
+ *  full table of fixed releases folds in with every affected version; without, the table of fixed releases per train leads.
+ *  `waiting`: how many devices that lead is still being read for; their place is held, so the sections under it do not move. */
+export function BriefTodo({ b, mark, known, yours = [], waiting = 0 }: { b: CveBrief; mark?: FixMark | null; known?: string | null; yours?: YourFix[]; waiting?: number }) {
   const { t } = useTranslation('feeds')
   const advisory = fixLink(b)
   const product = b.display ?? b.products[0] ?? known ?? t('brief.theProduct')
   const rows = fixRows(b).length > 0
   const own = yours.length > 0
+  const held = !own && waiting > 0
   return (
     <ol className="grid max-w-[80ch] list-decimal gap-2.5 pl-5 text-sm marker:text-faint">
       <li className="pl-1">
         <div className="grid gap-2.5">
           <p>
-            {own ? t('brief.todo.yoursLead', { count: yours.length }) : rows ? t('brief.todo.install') : advisory ? t('brief.todo.fix') : t('brief.todo.search', { product, cve: b.cve })}
+            {held ? <span aria-hidden className="skeleton inline-block h-2.5 w-52 max-w-full rounded-xs" /> : own ? t('brief.todo.yoursLead', { count: yours.length }) : rows ? t('brief.todo.install') : advisory ? t('brief.todo.fix') : t('brief.todo.search', { product, cve: b.cve })}
             {advisory ? <>{' '}<TextLink href={advisory} title={advisory}>{t('brief.advisory')}</TextLink></> : null}
           </p>
           {own ? (
@@ -49,8 +51,12 @@ export function BriefTodo({ b, mark, known, yours = [] }: { b: CveBrief; mark?: 
                 </li>
               ))}
             </ul>
+          ) : held ? (
+            <div role="status" aria-label={t('common:loading')} className="grid overflow-hidden rounded-lg border border-rule [&>span+span]:border-t [&>span+span]:border-rule">
+              {Array.from({ length: waiting }, (_, i) => <span key={i} aria-hidden className="flex h-9 items-center px-3.5"><span className="skeleton h-2.5 w-3/5 rounded-xs" /></span>)}
+            </div>
           ) : rows ? <FixTable b={b} mark={mark} /> : advisory ? null : <p className="text-meta text-faint">{t('brief.affected.noFix')}</p>}
-          <AffectedAll b={b} fixes={own && rows ? <FixTable b={b} mark={mark} /> : undefined} />
+          <AffectedAll b={b} fixes={(own || held) && rows ? <FixTable b={b} mark={mark} /> : undefined} />
         </div>
       </li>
       <BriefRemedy b={b} />
@@ -104,17 +110,18 @@ export function BriefDescription({ b }: { b: CveBrief }) {
  * The brief's sections in their order: What to do, Exploit evidence, Description, References (and, in a drawer, the facts). The
  * CVE page draws them as page sections; a finding's drawer as drawer sections (`variant="drawer"`). `todo={false}` leaves out
  * What to do for a page that says it with the device's own version; `mark` marks the device's own row in the fixed releases;
- * `known` names the product when the brief does not; `yours` leads What to do with the reader's own devices and their fix.
+ * `known` names the product when the brief does not; `yours` leads What to do with the reader's own devices and their fix
+ * (`waiting`: how many of them are still being read).
  */
-export function CveBriefSections({ b, variant = 'page', todo = true, facts = false, mark, known, yours }: {
-  b: CveBrief; variant?: 'page' | 'drawer'; todo?: boolean; facts?: boolean; mark?: FixMark | null; known?: string | null; yours?: YourFix[]
+export function CveBriefSections({ b, variant = 'page', todo = true, facts = false, mark, known, yours, waiting }: {
+  b: CveBrief; variant?: 'page' | 'drawer'; todo?: boolean; facts?: boolean; mark?: FixMark | null; known?: string | null; yours?: YourFix[]; waiting?: number
 }) {
   const { t } = useTranslation('feeds')
   const refs = briefSources(b).length > 0
   const described = !!(b.description || b.title || b.lists[0]?.description)
   return (
     <>
-      {todo ? <Part id="todo" title={t('brief.todo.title')} variant={variant}><BriefTodo b={b} mark={mark} known={known} yours={yours} /></Part> : null}
+      {todo ? <Part id="todo" title={t('brief.todo.title')} variant={variant}><BriefTodo b={b} mark={mark} known={known} yours={yours} waiting={waiting} /></Part> : null}
       <Part id="evidence" title={t('brief.evidence.title')} variant={variant}><BriefEvidence b={b} /></Part>
       {described ? <Part id="description" title={t('cve.description')} variant={variant}><BriefDescription b={b} /></Part> : null}
       {refs ? <Part id="sources" title={t('brief.sources')} variant={variant}><BriefSources b={b} /></Part> : null}

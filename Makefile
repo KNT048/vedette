@@ -12,7 +12,10 @@ IMAGE_VERSION ?= 0.0.0-dev
 # test channel only (scripts/dev/install-artifacts.sh, #469): the public throwaway keys compiled into core; the Containerfile refuses it unless VERSION has -test.
 TEST_KEYS_B64 ?=
 IMAGE_TAG ?= dev
-PIN_ARGS := $(foreach v,GOLANG_IMAGE DEBIAN_IMAGE DISTROLESS_IMAGE NUCLEI_VERSION NUCLEI_SRC_SHA256 NMAP_MIN_VERSION SCAN_PACK_VERSION OPENCANARY_VERSION SAMBA_MIN_VERSION,--build-arg $(v)=$($(v))) --build-arg VERSION=$(IMAGE_VERSION)
+# Which kept Go cache the image builds use (RUN --mount=type=cache): "release" only for a plain version built from a clean commit that is on
+# origin/main, so nothing a test version or an unmerged branch compiled can be linked into a release.
+GO_CACHE = $(if $(findstring -,$(IMAGE_VERSION)),test,$(shell if [ -z "$$(git status --porcelain --untracked-files=no 2>&1)" ] && git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then echo release; else echo unmerged; fi))
+PIN_ARGS = $(foreach v,GOLANG_IMAGE DEBIAN_IMAGE DISTROLESS_IMAGE NUCLEI_VERSION NUCLEI_SRC_SHA256 NMAP_MIN_VERSION SCAN_PACK_VERSION OPENCANARY_VERSION SAMBA_MIN_VERSION,--build-arg $(v)=$($(v))) --build-arg VERSION=$(IMAGE_VERSION) --build-arg GO_CACHE=$(GO_CACHE)
 PACK_DIR := deploy/containers/scan-base/pack
 # Multi-arch images: `make images` builds sensor, scan-base and core for PLATFORMS as one manifest list per image.
 PLATFORMS ?= linux/amd64,linux/arm64

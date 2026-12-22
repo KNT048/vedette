@@ -19,9 +19,11 @@ ARG TEST_KEYS_B64=""
 ARG TARGETOS
 ARG TARGETARCH
 # The compiler's cache and the downloaded modules stay on the build machine between builds and are shared by the Go steps of all images
-# (the same packages were compiled from nothing up to four times per release). Neither reaches the image; `go mod verify` checks the
-# kept modules against go.sum on every build.
-RUN --mount=type=cache,id=vedette-go-build,target=/root/.cache/go-build --mount=type=cache,id=vedette-go-mod,target=/go/pkg/mod set -eu; \
+# (the same packages were compiled from nothing up to four times per release); neither reaches the image. Compiled packages are not checked
+# again when they are linked, so GO_CACHE (Makefile) gives builds of merged code a cache no other build writes. `go mod verify` finds a
+# kept module changed since its download; the build checks its sums against go.sum.
+ARG GO_CACHE=test
+RUN --mount=type=cache,id=vedette-go-build-${GO_CACHE},target=/root/.cache/go-build --mount=type=cache,id=vedette-go-mod-${GO_CACHE},target=/go/pkg/mod set -eu; \
     printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "VERSION must be SemVer without v, got '${VERSION}'" >&2; exit 1; }; \
     printf '%s' "${MIN_SEQUENCE}" | grep -Eq '^(0|[1-9][0-9]{0,17})$' || { echo "MIN_SEQUENCE must be a plain decimal number, got '${MIN_SEQUENCE}'" >&2; exit 1; }; \
     if [ -n "${TEST_KEYS_B64}" ]; then \
@@ -56,7 +58,7 @@ COPY deploy/osquery/PINS /pins/osquery.pins
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 # The packages stay on the build machine between builds (each platform's build downloaded all of them again). The pinned checksums below
 # are checked on the copies on every build; a step that fails empties the kept files, so the next one downloads them again.
-RUN --mount=type=cache,id=vedette-osquery,target=/cache set -eu; \
+RUN --mount=type=cache,id=vedette-osquery,target=/cache,sharing=locked set -eu; \
     trap 'rm -rf /cache/*' EXIT; \
     . /pins/osquery.pins; \
     [ -n "${OSQUERY_VERSION}" ] && [ -n "${OSQUERY_DEB_AMD64_SHA256}" ] && [ -n "${OSQUERY_RPM_X86_64_SHA256}" ] && [ -n "${OSQUERY_DEB_ARM64_SHA256}" ] && [ -n "${OSQUERY_RPM_AARCH64_SHA256}" ] && [ -n "${OSQUERY_MSI_SHA256}" ] || { echo "deploy/osquery/PINS is incomplete" >&2; exit 1; }; \
@@ -64,7 +66,7 @@ RUN --mount=type=cache,id=vedette-osquery,target=/cache set -eu; \
     deba="osquery_${OSQUERY_VERSION}-1.linux_arm64.deb"; rpma="osquery-${OSQUERY_VERSION}-1.linux.aarch64.rpm"; \
     mkdir -p -m 0755 /out; \
     for f in "${deb}" "${rpm}" "${deba}" "${rpma}" "${msi}"; do \
-      [ -s "/cache/${f}" ] || curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 -o "/cache/${f}" "https://github.com/osquery/osquery/releases/download/${OSQUERY_VERSION}/${f}"; \
+      [ -s "/cache/${f}" ] || { curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 -o "/cache/${f}.part" "https://github.com/osquery/osquery/releases/download/${OSQUERY_VERSION}/${f}"; mv "/cache/${f}.part" "/cache/${f}"; }; \
       cp "/cache/${f}" "/out/${f}"; \
     done; \
     echo "${OSQUERY_DEB_AMD64_SHA256}  /out/${deb}" | sha256sum -c -; \

@@ -93,6 +93,9 @@ type Prompt struct {
 	System string
 	User   string
 	Fence  string
+	// Stable is the length of the start of System that is the same in every call of the job (the rules, the company's rules, the task, the
+	// zone): the per-call token comes after it, so a provider's prompt cache holds it (provider.Request.CachePrefix).
+	Stable int
 }
 
 // PromptBuilder assembles prompts. The zero value uses crypto/rand for the fence token.
@@ -140,6 +143,7 @@ func (b PromptBuilder) Build(in PromptInput) (Prompt, error) {
 		fmt.Fprintf(&sys, "\nTimes ending in Z are UTC; all other times, and yours, are in %s.\n", in.Zone)
 	}
 
+	stable := sys.Len()
 	var user strings.Builder
 	user.WriteString(string(in.Question))
 	fence := ""
@@ -156,7 +160,7 @@ func (b PromptBuilder) Build(in PromptInput) (Prompt, error) {
 			fmt.Fprintf(&user, "\n\n<<<DATA-%s kind=%s source=%q>>>\n%s\n<<<END-DATA-%s>>>", fence, d.Kind, sourceLabel(d.Source), cleanUntrusted(d.Text), fence)
 		}
 	}
-	return Prompt{System: sys.String(), User: user.String(), Fence: fence}, nil
+	return Prompt{System: sys.String(), User: user.String(), Fence: fence, Stable: stable}, nil
 }
 
 // token draws a fresh 128-bit token that occurs nowhere in the user-visible inputs.

@@ -32,15 +32,18 @@ func (o *openAI) Complete(ctx context.Context, r Request) (Response, error) {
 	if r.Web != nil {
 		return Response{}, ErrNoWebTools
 	}
-	body, err := o.encode(r)
-	if err != nil {
-		return Response{}, err
-	}
 	headers := map[string]string{}
 	if o.h.key.IsSet() {
 		headers["Authorization"] = "Bearer " + o.h.key.Reveal()
 	}
-	return o.stream(ctx, r.Timeout, headers, body)
+	r.Effort = "" // not a field this adapter sends
+	return withOptional(o.plainKey(), r, func(r Request) (Response, error) {
+		body, err := o.encode(r)
+		if err != nil {
+			return Response{}, err
+		}
+		return o.stream(ctx, r.Timeout, headers, body)
+	})
 }
 
 // stream sends the request streamed (stream.go) and decodes the folded answer like a non-streamed one. A server that ignores "stream"
@@ -89,7 +92,8 @@ func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[
 			return res, perr
 		}
 		plainServers.Store(o.plainKey(), true)
-		res.Usage = Usage{InputTokens: min(res.Usage.InputTokens+spent.InputTokens, MaxUsageTokens), OutputTokens: min(res.Usage.OutputTokens+spent.OutputTokens, MaxUsageTokens)}
+		res.Usage = Usage{InputTokens: min(res.Usage.InputTokens+spent.InputTokens, MaxUsageTokens), OutputTokens: min(res.Usage.OutputTokens+spent.OutputTokens, MaxUsageTokens),
+			CachedTokens: res.Usage.CachedTokens, CacheWriteTokens: res.Usage.CacheWriteTokens}
 		return res, nil
 	}
 	return decodeOpenAI(data)
@@ -111,6 +115,18 @@ func refusesStreaming(err error) bool {
 	return errors.As(err, &pe) && errors.Is(pe.Kind, ErrRequest) && (pe.Status == 400 || pe.Status == 404 || pe.Status == 415 || pe.Status == 422)
 }
 
+// oaiUsage is the token count of an answer; what came from the cache is part of prompt_tokens (prompt_tokens_details at OpenAI and most
+// servers, prompt_cache_hit_tokens at DeepSeek).
+type oaiUsage struct {
+	In      *int `json:"prompt_tokens"`
+	Out     *int `json:"completion_tokens"`
+	Hit     int  `json:"prompt_cache_hit_tokens,omitempty"`
+	Details *struct {
+		Cached int `json:"cached_tokens"`
+		Write  int `json:"cache_write_tokens"`
+	} `json:"prompt_tokens_details,omitempty"`
+}
+
 type oaiToolCall struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`
@@ -122,7 +138,7 @@ type oaiToolCall struct {
 
 type oaiMessage struct {
 	Role       string        `json:"role"`
-	Content    *string       `json:"content"`
+	Content    any           `json:"content"` // *string, or content blocks (cache.go)
 	ToolCalls  []oaiToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string        `json:"tool_call_id,omitempty"`
 }
@@ -131,14 +147,18 @@ func (o *openAI) encode(r Request) (map[string]any, error) {
 	var msgs []oaiMessage
 	str := func(s string) *string { return &s }
 	if r.System != "" {
-		msgs = append(msgs, oaiMessage{Role: "system", Content: str(r.System)})
+		var system any = str(r.System)
+		if stable, rest, ok := r.split(); ok && markedByRouter(o.h.base.Hostname(), o.model) {
+			system = textBlocks(stable, rest)
+		}
+		msgs = append(msgs, oaiMessage{Role: "system", Content: system})
 	}
 	for _, m := range r.Messages {
 		switch m.Role {
 		case RoleUser:
 			msgs = append(msgs, oaiMessage{Role: "user", Content: str(m.Text)})
 		case RoleAssistant:
-			am := oaiMessage{Role: "assistant"}
+			am := oaiMessage{Role: "assistant", Content: (*string)(nil)}
 			if m.Text != "" || len(m.ToolCalls) == 0 {
 				am.Content = str(m.Text)
 			}
@@ -165,6 +185,9 @@ func (o *openAI) encode(r Request) (map[string]any, error) {
 		body["max_tokens"] = r.MaxTokens
 	} else {
 		body["max_completion_tokens"] = r.MaxTokens
+	}
+	if stable, _, ok := r.split(); ok && o.h.base.Hostname() == "api.openai.com" {
+		body["prompt_cache_key"] = cacheKey(o.model, stable)
 	}
 	if len(r.Tools) > 0 {
 		ts := make([]map[string]any, 0, len(r.Tools))
@@ -198,10 +221,7 @@ func decodeOpenAI(data []byte) (Response, error) {
 			} `json:"message"`
 			Finish string `json:"finish_reason"`
 		} `json:"choices"`
-		Usage struct {
-			In  *int `json:"prompt_tokens"`
-			Out *int `json:"completion_tokens"`
-		} `json:"usage"`
+		Usage oaiUsage        `json:"usage"`
 		Error json.RawMessage `json:"error"`
 	}
 	if err := json.Unmarshal(data, &w); err != nil {
@@ -216,6 +236,12 @@ func decodeOpenAI(data []byte) (Response, error) {
 	u, ok := usage(w.Usage.In, w.Usage.Out)
 	if !ok {
 		return Response{}, badResponse("missing or out-of-range token usage")
+	}
+	u = u.cached(w.Usage.Hit, 0)
+	if d := w.Usage.Details; d != nil && d.Cached > 0 {
+		u = u.cached(d.Cached, d.Write)
+	} else if d != nil {
+		u = u.cached(u.CachedTokens, d.Write)
 	}
 	c := w.Choices[0]
 	if c.Message.Refusal != nil && *c.Message.Refusal != "" {

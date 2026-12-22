@@ -159,6 +159,7 @@ func (s *Service) lineRefs(ctx context.Context, cves []string) *lineRefs {
 	}
 	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, cves)) // only the pinned CVEs: the adapter reads nothing more
 	if err != nil {
+		markPartial(ctx)
 		s.cfg.Log.WarnContext(ctx, "findings: the ranges of possible CVEs could not be read; their lines group nothing", "error", err)
 		return nil
 	}
@@ -180,6 +181,7 @@ func (r *lineRefs) line(ctx context.Context, id, sw string) (Asset, Software, bo
 	if !read {
 		got, found, err := r.s.cfg.Inventory.MatchInput(ctx, id)
 		if err != nil {
+			markPartial(ctx)
 			r.s.cfg.Log.WarnContext(ctx, "findings: a device of possible CVEs could not be read", "asset", id, "error", err)
 		}
 		if found && err == nil {
@@ -225,6 +227,7 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 	}
 	signalled, err := s.cfg.Feeds.Exploited(ctx, uniqueIDs(cves))
 	if err != nil {
+		markPartial(ctx)
 		s.cfg.Log.WarnContext(ctx, "findings: reading the exploitation signals of possible CVEs failed; none is deferred", "error", err)
 		return nil
 	}
@@ -376,6 +379,7 @@ func (s *Service) unsupportedAnchors(ctx context.Context, items []PossibleItem, 
 	tagged, err := s.cfg.Feeds.Unsupported(ctx, uniqueIDs(cves))
 	if err != nil || len(tagged) == 0 {
 		if err != nil {
+			markPartial(ctx)
 			s.cfg.Log.WarnContext(ctx, "findings: reading the records tagged unsupported failed", "error", err)
 		}
 		return

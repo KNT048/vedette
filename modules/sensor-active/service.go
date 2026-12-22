@@ -1133,7 +1133,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if err != nil {
 		return stopped(err)
 	}
-	if !dec.Allowed {
+	if !dec.Allowed && (all || !dec.VersionsOnly) {
 		// scanning off and an unconfirmed scope are states of the box, not of the device: the device stays queued
 		switch dec.Reason {
 		case reasonScanningOff:
@@ -1183,6 +1183,9 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if dec.FirstGentle {
 		kind, rate = gentleShape(dec), 1
 	}
+	if dec.VersionsOnly {
+		kind = nmapargv.Versions // never -O: the device's type is still unknown
+	}
 	if all {
 		r, why := allPortsPlan(dec, st)
 		if why != "" { // checked again here, under the lock: the device may have turned fragile since it was picked (FORBID-5)
@@ -1219,7 +1222,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 		if dec.FirstGentle {
 			markErr = s.inv.MarkFirstScan(store.Detach(ctx), assetID)
 		}
-		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed))
+		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed, dec.VersionsOnly))
 	}
 	switch {
 	case err == nil:
@@ -1266,7 +1269,7 @@ func weeklyAnswered(hosts []host, ip netip.Addr) error {
 // ports it looked at; the weekly scan of every port replaces the services of every port (it read no versions), then the services
 // and the software of the ports its -sV follow-up read; a gentle scan (top 100, no -sV) and an Extra run that alone saw the device only add ports,
 // and never wipe what a normal scan found.
-func (s *Service) recordDevice(ctx context.Context, jobID, assetID string, ip netip.Addr, hosts []host, kind nmapargv.Kind, extraFailed bool) error {
+func (s *Service) recordDevice(ctx context.Context, jobID, assetID string, ip netip.Addr, hosts []host, kind nmapargv.Kind, extraFailed, auto bool) error {
 	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	i := slices.IndexFunc(hosts, func(h host) bool { return h.addr == ip })
@@ -1277,7 +1280,7 @@ func (s *Service) recordDevice(ctx context.Context, jobID, assetID string, ip ne
 	// what this check found, in words for History and the device page, compared with what was known before it records
 	prev := s.beforeRecord(ctx, assetID, jobID, ip)
 	f := foundOf(h, kind, extraFailed, prev)
-	if err := s.recordHost(ctx, assetID, ip, h, kind, f.NoAnswer); err != nil {
+	if err := s.recordHost(ctx, assetID, ip, h, kind, f.NoAnswer, auto); err != nil {
 		return err
 	}
 	s.saveFound(ctx, assetID, ip, f)
@@ -1291,9 +1294,13 @@ const statedInstance = observe.StatedInstance
 // recordHost stores the result of h on the device (recordDevice). keep are the ports open at the previous check that sent nothing
 // back this time (DeviceFound.NoAnswer): the check is incomplete for them, so their services stay out of the replace scope and the
 // software is not replaced (a banner read on such a port would go with a list that missed it); a second check with no answer from
-// them replaces both.
-func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr, h host, kind nmapargv.Kind, keep []int) error {
-	if obs := deviceObservations(h, kind); len(obs) > 0 {
+// them replaces both. auto: the versions scan the box made by itself of a device of unknown type (withoutOpenKinds).
+func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr, h host, kind nmapargv.Kind, keep []int, auto bool) error {
+	obs := deviceObservations(h, kind)
+	if auto {
+		obs = withoutOpenKinds(obs)
+	}
+	if len(obs) > 0 {
 		if err := s.obs.Record(ctx, obs); err != nil {
 			return fmt.Errorf("sensoractive: recording observations: %w", err)
 		}
@@ -1740,7 +1747,7 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 		if dec.FirstGentle && kind.IsGentle() {
 			markErr = s.inv.MarkFirstScan(store.Detach(ctx), assetID)
 		}
-		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed))
+		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed, false))
 	}
 	switch {
 	case err == nil:
@@ -1940,7 +1947,8 @@ func (s *Service) checkRunOf(ctx context.Context, cur *running, assetID string) 
 		_, why := allPortsPlan(dec, st)
 		allGone = serr != nil || why != ""
 	}
-	if err != nil || !dec.Allowed || (dec.FirstGentle && !gentle) || (dec.Rate > 0 && dec.Rate < rate) || titlesGone || allGone {
+	refused := !dec.Allowed && (!dec.VersionsOnly || weekly || (kind != nmapargv.Versions && !gentle))
+	if err != nil || refused || (dec.FirstGentle && !gentle) || (dec.Rate > 0 && dec.Rate < rate) || titlesGone || allGone {
 		why := policyStop(dec, dec.Reason)
 		if errors.Is(err, ErrNotFound) {
 			why = errDeviceGone
@@ -1977,7 +1985,7 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 // by it, so what is queued is what stays queued.
 func queueKeeps(dec Decision) bool {
 	held := dec.Reason == reasonScanningOff || dec.Reason == reasonScopeNotConfirmed
-	return dec.Allowed || (held && scopeOn(dec.Scope))
+	return dec.checkable() || (held && scopeOn(dec.Scope))
 }
 
 // scopeOn says the inventory's scope reason is one the box scans by itself (inventory.ScanScope.On): inside a network, or included

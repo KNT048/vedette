@@ -20,6 +20,7 @@ var reasonWords = map[string]string{
 	"first_check":   "no check reached the device yet",
 	"scan_on":       "its network scan was turned on",
 	"normal_owed":   "it is owed a full scan after its gentle look",
+	"versions_owed": "what it most likely is may have its versions read",
 	"gentle_titles": "it waits for its gentle look",
 	"check_now":     "a person asked to check it",
 	"queued":        "it was queued",

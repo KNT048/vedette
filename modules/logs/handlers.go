@@ -61,6 +61,22 @@ func (h *LogsHandlers) LogsGetLogsUnknownSenders(ctx context.Context) (*oas.Logs
 	return into[oas.LogsGetLogsUnknownSendersOK](v)
 }
 
+// LogsPostLogsUnknownSendersIgnore implements logs_post_logs_unknown_senders_ignore (admin).
+func (h *LogsHandlers) LogsPostLogsUnknownSendersIgnore(ctx context.Context, req *oas.LogsPostLogsUnknownSendersIgnoreReq) (*oas.LogsPostLogsUnknownSendersIgnoreOK, error) {
+	user, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.IgnoreSender(ctx, user, req.IP, req.Ignore); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.UnknownSenders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsPostLogsUnknownSendersIgnoreOK](v)
+}
+
 // LogsPostLogsSources implements logs_post_logs_sources (admin).
 func (h *LogsHandlers) LogsPostLogsSources(ctx context.Context, req *oas.LogsPostLogsSourcesReq) (*oas.LogsPostLogsSourcesCreated, error) {
 	user, err := actor(ctx)

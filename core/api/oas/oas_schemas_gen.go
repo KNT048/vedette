@@ -220340,7 +220340,15 @@ func (s *LogsGetLogsSourcesOKSpaceCutBy) UnmarshalText(data []byte) error {
 }
 
 type LogsGetLogsUnknownSendersOK struct {
+	// The addresses an administrator ignored, the latest first.
+	Ignored []LogsGetLogsUnknownSendersOKIgnoredItem `json:"ignored"`
+	// Ignored addresses are left out.
 	Items []LogsGetLogsUnknownSendersOKItemsItem `json:"items"`
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *LogsGetLogsUnknownSendersOK) GetIgnored() []LogsGetLogsUnknownSendersOKIgnoredItem {
+	return s.Ignored
 }
 
 // GetItems returns the value of Items.
@@ -220348,9 +220356,39 @@ func (s *LogsGetLogsUnknownSendersOK) GetItems() []LogsGetLogsUnknownSendersOKIt
 	return s.Items
 }
 
+// SetIgnored sets the value of Ignored.
+func (s *LogsGetLogsUnknownSendersOK) SetIgnored(val []LogsGetLogsUnknownSendersOKIgnoredItem) {
+	s.Ignored = val
+}
+
 // SetItems sets the value of Items.
 func (s *LogsGetLogsUnknownSendersOK) SetItems(val []LogsGetLogsUnknownSendersOKItemsItem) {
 	s.Items = val
+}
+
+type LogsGetLogsUnknownSendersOKIgnoredItem struct {
+	IgnoredAt time.Time `json:"ignored_at"`
+	IP        string    `json:"ip"`
+}
+
+// GetIgnoredAt returns the value of IgnoredAt.
+func (s *LogsGetLogsUnknownSendersOKIgnoredItem) GetIgnoredAt() time.Time {
+	return s.IgnoredAt
+}
+
+// GetIP returns the value of IP.
+func (s *LogsGetLogsUnknownSendersOKIgnoredItem) GetIP() string {
+	return s.IP
+}
+
+// SetIgnoredAt sets the value of IgnoredAt.
+func (s *LogsGetLogsUnknownSendersOKIgnoredItem) SetIgnoredAt(val time.Time) {
+	s.IgnoredAt = val
+}
+
+// SetIP sets the value of IP.
+func (s *LogsGetLogsUnknownSendersOKIgnoredItem) SetIP(val string) {
+	s.IP = val
 }
 
 type LogsGetLogsUnknownSendersOKItemsItem struct {
@@ -221791,6 +221829,184 @@ func (s *LogsPostLogsSourcesReqProto) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type LogsPostLogsUnknownSendersIgnoreOK struct {
+	// The addresses an administrator ignored, the latest first.
+	Ignored []LogsPostLogsUnknownSendersIgnoreOKIgnoredItem `json:"ignored"`
+	// Ignored addresses are left out.
+	Items []LogsPostLogsUnknownSendersIgnoreOKItemsItem `json:"items"`
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *LogsPostLogsUnknownSendersIgnoreOK) GetIgnored() []LogsPostLogsUnknownSendersIgnoreOKIgnoredItem {
+	return s.Ignored
+}
+
+// GetItems returns the value of Items.
+func (s *LogsPostLogsUnknownSendersIgnoreOK) GetItems() []LogsPostLogsUnknownSendersIgnoreOKItemsItem {
+	return s.Items
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *LogsPostLogsUnknownSendersIgnoreOK) SetIgnored(val []LogsPostLogsUnknownSendersIgnoreOKIgnoredItem) {
+	s.Ignored = val
+}
+
+// SetItems sets the value of Items.
+func (s *LogsPostLogsUnknownSendersIgnoreOK) SetItems(val []LogsPostLogsUnknownSendersIgnoreOKItemsItem) {
+	s.Items = val
+}
+
+type LogsPostLogsUnknownSendersIgnoreOKIgnoredItem struct {
+	IgnoredAt time.Time `json:"ignored_at"`
+	IP        string    `json:"ip"`
+}
+
+// GetIgnoredAt returns the value of IgnoredAt.
+func (s *LogsPostLogsUnknownSendersIgnoreOKIgnoredItem) GetIgnoredAt() time.Time {
+	return s.IgnoredAt
+}
+
+// GetIP returns the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreOKIgnoredItem) GetIP() string {
+	return s.IP
+}
+
+// SetIgnoredAt sets the value of IgnoredAt.
+func (s *LogsPostLogsUnknownSendersIgnoreOKIgnoredItem) SetIgnoredAt(val time.Time) {
+	s.IgnoredAt = val
+}
+
+// SetIP sets the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreOKIgnoredItem) SetIP(val string) {
+	s.IP = val
+}
+
+type LogsPostLogsUnknownSendersIgnoreOKItemsItem struct {
+	// Datagrams and connections dropped since the syslog listener last started.
+	Count int `json:"count"`
+	// The sender address as the socket saw it (IPv4, or IPv6 when the box listens on IPv6).
+	IP       string    `json:"ip"`
+	LastSeen time.Time `json:"last_seen"`
+	// How these messages arrived: one item per address and protocol, so a sender that used two protocols
+	// is two items.
+	Proto LogsPostLogsUnknownSendersIgnoreOKItemsItemProto `json:"proto"`
+}
+
+// GetCount returns the value of Count.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) GetCount() int {
+	return s.Count
+}
+
+// GetIP returns the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) GetIP() string {
+	return s.IP
+}
+
+// GetLastSeen returns the value of LastSeen.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) GetLastSeen() time.Time {
+	return s.LastSeen
+}
+
+// GetProto returns the value of Proto.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) GetProto() LogsPostLogsUnknownSendersIgnoreOKItemsItemProto {
+	return s.Proto
+}
+
+// SetCount sets the value of Count.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetIP sets the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) SetIP(val string) {
+	s.IP = val
+}
+
+// SetLastSeen sets the value of LastSeen.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) SetLastSeen(val time.Time) {
+	s.LastSeen = val
+}
+
+// SetProto sets the value of Proto.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItem) SetProto(val LogsPostLogsUnknownSendersIgnoreOKItemsItemProto) {
+	s.Proto = val
+}
+
+// How these messages arrived: one item per address and protocol, so a sender that used two protocols
+// is two items.
+type LogsPostLogsUnknownSendersIgnoreOKItemsItemProto string
+
+const (
+	LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoUDP LogsPostLogsUnknownSendersIgnoreOKItemsItemProto = "udp"
+	LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTCP LogsPostLogsUnknownSendersIgnoreOKItemsItemProto = "tcp"
+	LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTLS LogsPostLogsUnknownSendersIgnoreOKItemsItemProto = "tls"
+)
+
+// AllValues returns all LogsPostLogsUnknownSendersIgnoreOKItemsItemProto values.
+func (LogsPostLogsUnknownSendersIgnoreOKItemsItemProto) AllValues() []LogsPostLogsUnknownSendersIgnoreOKItemsItemProto {
+	return []LogsPostLogsUnknownSendersIgnoreOKItemsItemProto{
+		LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoUDP,
+		LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTCP,
+		LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTLS,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsUnknownSendersIgnoreOKItemsItemProto) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoUDP:
+		return []byte(s), nil
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTCP:
+		return []byte(s), nil
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTLS:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsUnknownSendersIgnoreOKItemsItemProto) UnmarshalText(data []byte) error {
+	switch LogsPostLogsUnknownSendersIgnoreOKItemsItemProto(data) {
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoUDP:
+		*s = LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoUDP
+		return nil
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTCP:
+		*s = LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTCP
+		return nil
+	case LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTLS:
+		*s = LogsPostLogsUnknownSendersIgnoreOKItemsItemProtoTLS
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsUnknownSendersIgnoreReq struct {
+	Ignore bool   `json:"ignore"`
+	IP     string `json:"ip"`
+}
+
+// GetIgnore returns the value of Ignore.
+func (s *LogsPostLogsUnknownSendersIgnoreReq) GetIgnore() bool {
+	return s.Ignore
+}
+
+// GetIP returns the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreReq) GetIP() string {
+	return s.IP
+}
+
+// SetIgnore sets the value of Ignore.
+func (s *LogsPostLogsUnknownSendersIgnoreReq) SetIgnore(val bool) {
+	s.Ignore = val
+}
+
+// SetIP sets the value of IP.
+func (s *LogsPostLogsUnknownSendersIgnoreReq) SetIP(val string) {
+	s.IP = val
 }
 
 type LogsPutLogsSiemOK struct {

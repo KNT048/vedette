@@ -21,7 +21,9 @@ import { fmtAgo, fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
 import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
 import { useCan } from '@/lib/session'
-import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useSources, useUnknownSenders } from './api'
+import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useIgnoreSender, useSources, useUnknownSenders } from './api'
+import { errorText } from '@/lib/errorText'
+import { toast } from 'sonner'
 import { CATALOG } from './catalog'
 import { LAN_RANGE } from './places'
 import { actionTarget } from '@/features/detection/places'
@@ -52,11 +54,16 @@ function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesRespons
     if (!g) list.push({ ip: u.ip, protos: [u.proto], count: u.count, last_seen: u.last_seen })
     else { g.protos.push(u.proto); g.count += u.count; if (u.last_seen > g.last_seen) g.last_seen = u.last_seen }
   }
-  if (!list.length) return null
+  const ignore = useIgnoreSender()
+  const [showIgnored, setShowIgnored] = useState(false)
+  const ignored = q.data?.ignored ?? []
+  if (!list.length && !ignored.length) return null
+  const change = (ip: string, on: boolean) => ignore.mutate({ ip, ignore: on }, { onError: (e) => toast.error(errorText(e)) })
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const container = !data.box.ip && !!data.box.lan
   return (
-    <section aria-labelledby="unknown-senders-title">
+    <div className="grid gap-2">
+    {list.length ? <section aria-labelledby="unknown-senders-title">
     <Notice tone="warn" title={<span id="unknown-senders-title">{t('unknown.title')}</span>} info={<>
       <p>{t('unknown.notSourceInfo')} {t('unknown.otherProtoInfo')}</p>
       {container ? <p>{t('unknown.container')}</p> : null}
@@ -72,16 +79,33 @@ function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesRespons
               <span className="min-w-0 flex-1">
                 {declared ? t('unknown.otherProto', { ...facts, name: declared.name, declared: declared.proto.toUpperCase() }) : t('unknown.notSource', facts)}
               </span>
+              <span className="flex flex-wrap items-center gap-2">
               {declared
                 ? <Button size="sm" disabled={!isAdmin} title={need} onClick={() => onEdit(declared)}>{t('unknown.edit', { name: declared.name })}</Button>
                 : <Button size="sm" disabled={!isAdmin} title={need} onClick={() => onAdd({ ip: u.ip, proto: u.protos.includes('udp') ? 'udp' : u.protos[0]! })} aria-label={t('unknown.addFor', { ip: u.ip })}>{t('unknown.add')}</Button>}
+              <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} busy={ignore.isPending && ignore.variables?.ip === u.ip} busyLabel={t('common:busy.saving')} title={need ?? t('unknown.ignoreHint')} aria-label={t('unknown.ignoreOf', { ip: u.ip })} onClick={() => change(u.ip, true)}>{t('unknown.ignore')}</Button>
+              </span>
             </li>
           )
         })}
       </ul>
       {list.some((u) => u.protos.includes('udp')) ? <p className="mt-2 text-muted">{t('unknown.forged')}</p> : null}
     </Notice>
-    </section>
+    </section> : null}
+    {ignored.length ? (
+      <div className="grid justify-items-start gap-1 text-meta">
+        <button type="button" className="link" aria-expanded={showIgnored} onClick={() => setShowIgnored((v) => !v)}>
+          {t(showIgnored ? 'unknown.hideIgnored' : 'unknown.showIgnored', { count: ignored.length })}
+        </button>
+        {showIgnored ? <ul className="grid gap-1">{ignored.map((i) => (
+          <li key={i.ip} className="flex flex-wrap items-center gap-2">
+            <span>{i.ip}</span>
+            <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} busy={ignore.isPending && ignore.variables?.ip === i.ip} busyLabel={t('common:busy.saving')} title={need} aria-label={t('unknown.unignoreOf', { ip: i.ip })} onClick={() => change(i.ip, false)}>{t('unknown.unignore')}</Button>
+          </li>
+        ))}</ul> : null}
+      </div>
+    ) : null}
+    </div>
   )
 }
 

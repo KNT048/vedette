@@ -93,6 +93,15 @@ export function badConnections(p: URLSearchParams) {
 const unknownSenders = collection<UnknownSender[]>('logs_unknown_senders', () => [
   { ip: '192.168.10.3', proto: 'udp', count: 418, last_seen: new Date(Date.now() - 45e3).toISOString() },
 ], () => [])
+const ignoredSenders = collection<{ ip: string; ignored_at: string }[]>('logs_ignored_senders', () => [], () => [])
+/** Like the box: a sender a source now takes over the protocol it used is left out (a UDP source takes TCP too), as is an ignored
+ *  address; the 10 seen most recently. */
+function unknownView() {
+  const declared = sources.get()
+  const ignored = ignoredSenders.get()
+  const items = unknownSenders.get().filter((u) => !ignored.some((i) => i.ip === u.ip) && !declared.some((s) => s.sender_ip === u.ip && (s.proto === u.proto || (s.proto === 'udp' && u.proto === 'tcp')))).sort((a, b) => b.last_seen.localeCompare(a.last_seen)).slice(0, 10)
+  return { items, ignored }
+}
 // The mirror port as a source: the card the network mock has as its SPAN port, with its own rules; saving is off until someone turns it on.
 const mirrorKeep = collection<SourceStorage>('logs_mirror', () => ({ save_lines: false, keep_hours: 168, max_bytes: null }))
 // The shared limit someone chose (bytes, null = automatic).
@@ -320,12 +329,18 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get(`${API}/logs/unknown-senders`, () => {
-    const denied = guard('operator'); if (denied) return denied
-    // Like the box: a sender a source now takes over the protocol it used is left out (a UDP source takes TCP too); the 10 seen most recently.
-    const declared = sources.get()
-    const items = unknownSenders.get().filter((u) => !declared.some((s) => s.sender_ip === u.ip && (s.proto === u.proto || (s.proto === 'udp' && u.proto === 'tcp')))).sort((a, b) => b.last_seen.localeCompare(a.last_seen)).slice(0, 10)
-    return HttpResponse.json({ items })
+  http.get(`${API}/logs/unknown-senders`, () => guard('operator') ?? HttpResponse.json(unknownView())),
+
+  http.post(`${API}/logs/unknown-senders/ignore`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ ip: string; ignore: boolean }>(request)
+    if (!b.ip) return fail(400, 'invalid_ip', 'Enter an IP address.')
+    const list = ignoredSenders.get()
+    if (list.some((i) => i.ip === b.ip) !== b.ignore) {
+      ignoredSenders.set(b.ignore ? [{ ip: b.ip, ignored_at: new Date().toISOString() }, ...list] : list.filter((i) => i.ip !== b.ip))
+      audit(b.ignore ? 'logs.sender_ignore' : 'logs.sender_unignore', b.ip, '')
+    }
+    return HttpResponse.json(unknownView())
   }),
 
   http.get(`${API}/logs/digest`, () => {

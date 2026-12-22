@@ -326,6 +326,7 @@ const (
 	LogsGetLogsUnknownSendersOperation                               OperationName = "LogsGetLogsUnknownSenders"
 	LogsPostLogsSiemTestOperation                                    OperationName = "LogsPostLogsSiemTest"
 	LogsPostLogsSourcesOperation                                     OperationName = "LogsPostLogsSources"
+	LogsPostLogsUnknownSendersIgnoreOperation                        OperationName = "LogsPostLogsUnknownSendersIgnore"
 	LogsPutLogsSiemOperation                                         OperationName = "LogsPutLogsSiem"
 	LogsPutLogsSourcesIDOperation                                    OperationName = "LogsPutLogsSourcesID"
 	LogsPutLogsSourcesIDStorageOperation                             OperationName = "LogsPutLogsSourcesIDStorage"

@@ -95092,11 +95092,169 @@
                           "last_seen"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Ignored addresses are left out"
+                    },
+                    "ignored": {
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ip": {
+                            "type": "string",
+                            "maxLength": 45
+                          },
+                          "ignored_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "ip",
+                          "ignored_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The addresses an administrator ignored, the latest first"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "ignored"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/unknown-senders/ignore": {
+      "post": {
+        "operationId": "logs_post_logs_unknown_senders_ignore",
+        "summary": "Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are dropped either way",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "string",
+                    "maxLength": 45
+                  },
+                  "ignore": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "ip",
+                  "ignore"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ip": {
+                            "type": "string",
+                            "maxLength": 45,
+                            "description": "The sender address as the socket saw it (IPv4, or IPv6 when the box listens on IPv6)"
+                          },
+                          "proto": {
+                            "type": "string",
+                            "enum": [
+                              "udp",
+                              "tcp",
+                              "tls"
+                            ],
+                            "description": "How these messages arrived: one item per address and protocol, so a sender that used two protocols is two items"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Datagrams and connections dropped since the syslog listener last started"
+                          },
+                          "last_seen": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "ip",
+                          "proto",
+                          "count",
+                          "last_seen"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Ignored addresses are left out"
+                    },
+                    "ignored": {
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ip": {
+                            "type": "string",
+                            "maxLength": 45
+                          },
+                          "ignored_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "ip",
+                          "ignored_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The addresses an administrator ignored, the latest first"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "ignored"
                   ],
                   "additionalProperties": false
                 }

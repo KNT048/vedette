@@ -587,6 +587,8 @@
       "inventory.ignore": "Ignore a device (not watched)",
       "inventory.unignore": "Stop ignoring a device",
       "logs.export_refused": "Log download refused",
+      "logs.sender_ignore": "Ignored a syslog address",
+      "logs.sender_unignore": "Stopped ignoring a syslog address",
       "logs.purge": "Delete received log lines",
       "logs.purge_started": "Start deleting received log lines",
       "logs.retention": "Change log retention",

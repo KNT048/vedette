@@ -19,6 +19,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Devices of unknown type: your AI now reads what kind of device each one most likely is, from the maker, model, system and open ports the box holds, never its name or address. The type shows as not confirmed, with Not this. When neither the AI nor Vedette's own rules see a printer, camera, access point, industrial or other fragile device in it, the scanner also reads the versions of its services, which such devices never had read before, so their CVEs can be matched.
 
 ### Changed
+- A new box starts with the project's signed daily CVE pack (the records of the NVD and the CVE Program) instead of reading both lists itself, so its devices are checked much sooner. When a device brings new software, on any box, the older CVEs of it come from the same pack instead of a 790 MB read. Without a usable pack Vedette loads the data as before. `PRIVACY.md` and Settings → Privacy describe the download.
+- A new device's first list of findings includes the older CVEs of its software. While they load, the device says it is waiting for data.
 - The Ask AI page is one column: the answer first, how it was answered folded away, earlier conversations behind History. A question can be 2,000 characters long.
 - Logs has one Settings button; it replaces the Sources and Kept buttons, and the sources and their storage are on one page. The button shows how many sources are not sending.
 - The logs of a deleted source keep its name, and stay as long as the source kept them.
@@ -28,6 +30,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - During a CVE research run a device is matched again for several CVEs at once instead of after each one, so a long run no longer waits for the matching of a large computer. An exploited CVE found to affect a device is still matched at once.
 
 ### Fixed
+- An entry just added to an exploited list no longer opens a finding on the product's name before any record of the CVE exists. It is a question until then.
+- The older CVEs of a software that was gone from every device for more than a week are loaded again when it comes back.
 - CVEs your AI found to affect a device, with the vendor's own sentence, stayed "Can't match yet" when the AI wrote the product instead of the version in one field. The box now reads the release line from the sentence itself, and the answers it already holds count, with no new AI call: a test box with Office LTSC 2024 opened 543 findings, one of them on CISA's exploited list.
 - CVE research works with Claude models that take no effort setting, such as Claude Haiku 4.5: the provider refused every request.
 - An answer the provider reports as not matching the required format is asked again later instead of counting as the question's failure.

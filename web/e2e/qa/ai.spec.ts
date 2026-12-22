@@ -36,6 +36,13 @@ const openAdvanced = async (dlg: Locator) => {
   if (!(await dlg.locator('#pf-base_url').isVisible())) await dlg.getByText('Advanced', { exact: true }).click()
 }
 
+/** Types a question on Ask AI and sends it. */
+async function ask(page: Page, question: string) {
+  const box = page.getByRole('textbox', { name: /^(Question|Follow-up question)$/ })
+  await box.fill(question)
+  await box.press('Enter')
+}
+
 test.describe('ai: clean install', () => {
   test('no profile yet: every page guides to add one; no sample data; no console errors', async ({ page }) => {
     const errors = collectErrors(page)
@@ -107,10 +114,11 @@ test.describe('ai: clean install', () => {
     await page.goto('/assistant/usage') // the month's token count is on the Usage page
     await expect(page.getByLabel('Tokens used this month against the monthly budget').first()).toBeVisible()
     await page.goto('/assistant')
-    await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await ask(page, 'Which machines still expose RDP?')
     // a clean install already lists the box itself as its first device (inventory mock, 830c3ad), so the answer comes from one device; the empty-inventory answer is covered by vitest
     await expect(page.getByText(/No device in the inventory has RDP/)).toBeVisible()
-    await expect(page.getByText('Sources: Inventory: only the Vedette box searched')).toBeVisible()
+    await page.getByText('How this was answered', { exact: true }).click() // the sources are behind the fold
+    await expect(page.getByText(/Inventory: only the Vedette box searched/)).toBeVisible()
     await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
     await shot(page, 'ai', `assistant-clean-asked-${device(page)}`)
     // the Logs page has no log source yet: no AI panel is built (nothing to summarise)
@@ -225,7 +233,7 @@ test.describe('ai: sample data', () => {
     await expect(page.getByLabel('Primary model for Explain findings', { exact: true })).toHaveValue(/.+/)
     // the privacy rule blocks sending internal data to the cloud: the question still runs through the internal profile
     await page.goto('/assistant')
-    await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await ask(page, 'Which machines still expose RDP?')
     await page.getByText('How this was answered', { exact: true }).first().click()
     await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible()
     // remove the primary profile: the fallback needs a primary profile
@@ -246,7 +254,7 @@ test.describe('ai: sample data', () => {
     await dlg.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('AI model saved').first()).toBeVisible()
     await page.goto('/assistant')
-    await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await ask(page, 'Which machines still expose RDP?')
     await page.getByText('How this was answered', { exact: true }).first().click()
     await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible() // the fallback of "Ask your data"
     await page.getByRole('link', { name: 'Usage', exact: true }).click()
@@ -255,7 +263,7 @@ test.describe('ai: sample data', () => {
     await shot(page, 'ai', `fallback-${device(page)}`)
   })
 
-  test('ask your data: suggested questions, free text, a question with nothing in the data; table links to the device; conversations survive reload', async ({ page }) => {
+  test('ask your data: a suggestion with its commands, free text, a question with nothing in the data; table links to the device; conversations survive reload', async ({ page }) => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/assistant')
@@ -263,13 +271,18 @@ test.describe('ai: sample data', () => {
     await expect(page.getByLabel('Tokens used this month against the monthly budget').first()).toBeVisible()
     await page.goto('/assistant')
     for (const [q, re] of [['Which machines still expose RDP?', /devices? (has|have) RDP/], ['Which devices are not added yet?', /devices? (is|are) not added yet/], ['Which findings are confirmed?', /findings? (is|are) confirmed/], ['Which NAS has findings?', /There (is|are) \d+ NAS/], ['Which cameras are Hikvision?', /cameras? and recorders?/], ['Which machines run an operating system near end of support?', /out of support or about to be/]] as const) {
-      await page.getByRole('button', { name: 'New conversation' }).click() // the suggestions start a conversation
-      await page.getByText('Suggested questions').click()
-      await page.getByRole('button', { name: q }).click()
+      await page.getByRole('button', { name: 'New conversation' }).click()
+      await ask(page, q)
       await expect(page.getByText(re).first()).toBeVisible()
       await page.getByText('How this was answered', { exact: true }).last().click()
       await expect(page.getByRole('region').filter({ hasText: 'You asked:' }).getByText('Read-only tools called')).toBeVisible()
     }
+    // a suggestion follows the state of the box, and an answer that changes something carries the commands to run by hand
+    await page.getByRole('button', { name: 'New conversation' }).click()
+    await page.getByRole('button', { name: /^How do I limit RDP on / }).click()
+    await expect(page.getByRole('button', { name: /^Copy: Limit RDP on / })).toBeVisible()
+    await page.getByLabel('Admin network', { exact: true }).fill('192.168.10.0/24')
+    await expect(page.locator('pre').first()).toContainText('192.168.10.0/24')
     await shot(page, 'ai', `assistant-answer-${device(page)}`)
     await expectAccessible(page, 'assistant with an answer')
     const box = page.getByRole('textbox', { name: 'Follow-up question' }) // the last suggestion's conversation
@@ -283,8 +296,9 @@ test.describe('ai: sample data', () => {
     await box.fill('ab')
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
     await page.reload()
+    await page.getByRole('button', { name: 'History' }).click()
     const list = page.getByRole('navigation', { name: 'Your conversations' })
-    await expect(list.getByRole('button', { name: /^Which machines run an operating system/ })).toHaveAttribute('aria-current', 'page') // ?c= keeps it open
+    await expect(list.getByRole('button', { name: /^How do I limit RDP on / })).toHaveAttribute('aria-current', 'page') // ?c= keeps it open
     await list.getByRole('button', { name: /^Which devices are not added yet\?/ }).click()
     await page.getByRole('table', { name: /Results for the question/ }).getByRole('link').first().click()
     await expect(page).toHaveURL(/\/devices\//)
@@ -301,7 +315,7 @@ test.describe('ai: sample data', () => {
     await page.getByRole('button', { name: 'Save changes' }).click() // the budget and the level save together
     await expect(page.getByText('AI settings saved').first()).toBeVisible()
     await page.goto('/assistant')
-    await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await ask(page, 'Which machines still expose RDP?')
     // by now the month has passed 1,000 tokens, whatever the date
     await expect(page.getByRole('alert').first()).toContainText("This month's AI budget is used up")
     await page.getByRole('link', { name: 'Usage', exact: true }).click()
@@ -330,7 +344,7 @@ test.describe('ai: sample data', () => {
     await expect(page.getByText('Could not fetch').first()).toBeVisible()
     await shot(page, 'ai', `cve-panels-${device(page)}`)
     await expectAccessible(page, 'cve + ai')
-    await page.goto('/logs')
+    await page.goto('/logs?view=ai')
     await expect(page.getByText('AI log digest')).toBeVisible()
     await expect(page.getByText(/is under RDP password guessing/)).toBeVisible()
     await page.getByText('How this was made', { exact: true }).first().click()
@@ -352,7 +366,7 @@ test.describe('ai: sample data', () => {
       await expect(page.getByText(`${name} removed`).first()).toBeVisible()
     }
     await expect(page.getByText('No AI model yet').first()).toBeVisible()
-    await page.goto('/logs')
+    await page.goto('/logs?view=ai')
     await expect(page.getByText('AI log digest')).toBeVisible()
     await expect(page.getByText('No AI model yet').first()).toBeVisible()
     const btn = page.getByRole('button', { name: 'Regenerate now' })
@@ -365,7 +379,7 @@ test.describe('ai: sample data', () => {
 
   test('viewer (director): sees the meter, cannot ask, cannot change profiles, and is told which role is needed', async ({ page }) => {
     await sampleStart(page)
-    const s = page.getByRole('button', { name: 'Which machines still expose RDP?' })
+    const s = page.getByRole('button', { name: 'Ask', exact: true })
     // switch the session by editing the store and reloading; retry if a late write from the old page overwrites it
     await expect(async () => {
       await asUser(page, 'u-view')
@@ -373,7 +387,6 @@ test.describe('ai: sample data', () => {
       await expect(s).toHaveAttribute('title', /Operator/, { timeout: 4000 })
     }).toPass({ timeout: 60_000 })
     await expect(s).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
     await page.getByRole('link', { name: 'Usage', exact: true }).click()
     await expect(page.getByRole('progressbar')).toBeVisible()
     await page.goto('/settings/ai')
@@ -410,11 +423,11 @@ test.describe('ai: appearance', () => {
       const errors = collectErrors(page)
       await page.emulateMedia({ colorScheme: scheme })
       await sampleStart(page)
-      for (const [path, name] of [['/assistant', 'assistant'], ['/settings/ai', 'settings'], ['/cve/CVE-2022-27593', 'cve'], ['/logs', 'logs']] as const) {
+      for (const [path, name] of [['/assistant', 'assistant'], ['/settings/ai', 'settings'], ['/cve/CVE-2022-27593', 'cve'], ['/logs?view=ai', 'logs']] as const) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         if (name === 'assistant') {
-          await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+          await ask(page, 'Which machines still expose RDP?')
           await expect(page.getByRole('region').filter({ hasText: 'You asked:' })).toBeVisible()
         }
         await page.waitForLoadState('networkidle')

@@ -459,6 +459,10 @@ function Content() {
   const feedsOn = useModuleEnabled('feeds')
   const aiOn = useModuleEnabled('ai') !== false
   const [params, setParams] = useSearchParams()
+  // Once opened, the AI digest stays mounted (hidden) while another view is shown: a digest being made takes a minute or two, and its
+  // progress, its error and its busy button must still be there when the person comes back. It is not asked for before it is opened.
+  const [aiOpened, setAiOpened] = useState(false)
+  if (aiOn && !aiOpened && params.get('view') === 'ai') setAiOpened(true)
   const { hash, search } = useLocation()
   const keep = useKeepListParams()
   // the Bad destinations list's range and order (its URL keys), so the headline counts what the list shows
@@ -544,7 +548,8 @@ function Content() {
             { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
             ...(aiOn ? [{ value: 'ai' as const, label: t('views.ai'), title: t('views.aiTitle') }] : []),
           ]} />
-          {view === 'ai' ? <Slot name="logs.panels" props={{}} /> : view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
+          {aiOn && aiOpened ? <div hidden={view !== 'ai'}><Slot name="logs.panels" props={{}} /></div> : null}
+          {view === 'ai' ? null : view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
         </>
       )}
     </>

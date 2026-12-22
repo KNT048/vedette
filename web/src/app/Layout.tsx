@@ -7,6 +7,7 @@ import { TwoStepAsk } from '@/features/core/TwoStepPrompt'
 import { PageModule } from '@/lib/v1'
 import { Logo } from '@/components/brand/Logo'
 import { Loading } from '@/components/common/States'
+import { OutcomeFollower } from '@/components/common/OutcomeFollower'
 import { Slot } from '@/components/common/Slot'
 import { SampleDataNote } from '@/components/common/SampleDataNote'
 import { useDeepLinkTarget } from '@/components/common/DependencyLink'
@@ -89,6 +90,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
           </DrawerContent>
         </Dialog>
         <RevokedBanner />
+        <OutcomeFollower />
         <main id="main" tabIndex={-1} key={loc.pathname} className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8">
           <PageModule.Provider value={navItemOf(loc.pathname)?.module ?? null}>{loading ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}</PageModule.Provider>
         </main>

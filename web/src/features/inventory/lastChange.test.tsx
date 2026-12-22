@@ -10,12 +10,13 @@ import { server } from '@/test/server'
 import { outcome } from '@/test/outcome'
 import { sessionStore } from '@/mocks/stores'
 import { follow, FOLLOW_POLL } from '@/lib/outcomeFollow'
+import { OutcomeFollower } from '@/components/common/OutcomeFollower'
 import { LastChange } from './LastChange'
 
 const device = { id: 'a-1', name: 'core-1' }
 const show = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter><LastChange device={device} /></MemoryRouter>
+    <MemoryRouter initialEntries={['/devices/a-1']}><OutcomeFollower /><LastChange device={device} /></MemoryRouter>
   </QueryClientProvider>,
 )
 

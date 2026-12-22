@@ -708,7 +708,7 @@ func TestContract_POST1_EventsSurviveACancelledContextAfterCommit(t *testing.T) 
 	defer cancel()
 	pub := &ctxPub{db: e.db, cancel: cancel}
 	e.svc.cfg.Publisher = pub
-	vulns := []Vuln{qnapScanned(), {CVE: "CVE-2021-0001", Vendor: "QNAP", Product: "Photo Station", HasTemplate: true}}
+	vulns := []Vuln{qnapScanned(), {CVE: "CVE-2021-0001", Vendor: "QNAP", Product: "Photo Station", HasTemplate: true, NVDAnswered: true}}
 	res, err := e.svc.UpsertFromMatch(ctx, nas("6.1.1"), vulns)
 	if err != nil || len(res.Created) != 2 {
 		t.Fatalf("result = %+v err=%v", res, err)

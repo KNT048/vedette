@@ -35,7 +35,8 @@ import (
 //   - a target the device's rows do not list (an arm64 PC, rows for x64 only) proves nothing (review L1); a device whose target is
 //     not known is affected when it is inside every target's range, outside when outside every one (review M1);
 //   - when the rows above say Unknown or are not there, a flaw of Windows Microsoft published in or before the month of the update the
-//     build carries, read from the list's own fix builds, is ruled out (winBuildMonth and winMonthRule below).
+//     build carries, as Microsoft's release information dates the build (else as the list's own fix builds do), is ruled out
+//     (winBuildMonth and winMonthRule below).
 //
 // Nothing here closes on a guess: every No is a proof (proofRange or proofRelease), and everything else is a finding.
 
@@ -356,7 +357,7 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 			v.CVE, winNames(others), d.rel.Display)}, true
 	}
 	// WIN-NOISE-2: Microsoft fixed the flaw in or before the month of the update this build carries. It comes before the
-	// released-after-the-fix proof, which holds without the build's month (a release NVD gives no fix builds for), and names the build and
+	// released-after-the-fix proof, which holds without the build's month (no update of it listed, no fix build in NVD's lists), and names the build and
 	// the month.
 	if m, ok := winMonthRule(d, in.winBuild, v, now); ok {
 		return m, true
@@ -715,8 +716,9 @@ func windowsFixedIn(in swInfo, v Vuln) (*FixedIn, bool) {
 
 // WIN-NOISE-2: Windows updates are cumulative. Each month Microsoft ships one update per release line, and
 // NVD's ranges of the flaws it fixes end at that update's build ("windows_11_24h2 < 10.0.26100.2033" for the CVEs Microsoft published on
-// 8 October 2024). So the list itself says which month's update a build carries, and a flaw of Windows Microsoft fixed in or before that
-// month is fixed in the build, whatever releases NVD's entry names.
+// 8 October 2024). So a flaw of Windows Microsoft fixed in or before the month whose update a build carries is fixed in the build, whatever
+// releases NVD's entry names. Which month that is, Microsoft's release information says (core/winrel Updates: every monthly update of every
+// release with its day); the list is only read for it where that names no update at or below the build.
 
 // monthKey is a calendar month, year*12 + month-1 (UTC).
 type monthKey int
@@ -733,11 +735,22 @@ func (m monthKey) String() string {
 // winBuild is the month of the update a Windows release row's build carries (winBuildMonth).
 type winBuild struct {
 	month monthKey // the newest monthly update the build carries; 0: not known
+	// dated: Microsoft's release information gives the month (winUpdateMonth), not the list. The fixes of other releases are dated by it
+	// too then (winFixedAfter).
+	dated bool
 	// otherAt is the build of the other kind on the same build (Windows 11 24H2 for Server 2025) that the device's month corresponds
 	// to after Microsoft numbered the two apart: the highest of the lowest fix builds NVD gives that release per month, months up to the
 	// device's (the lowest, so a CVE fixed by a later update does not raise it). A row of the other kind ending above it is a fix after
 	// the device's month (review r2 #2 of #806). 0: not known.
 	otherAt int
+}
+
+// source says in a sentence what the month is read from.
+func (b winBuild) source() string {
+	if b.dated {
+		return "by Microsoft's release information"
+	}
+	return "the newest month whose fixes NVD lists at or below this build"
 }
 
 // winUndated is the month a fix build of a CVE without its published day counts in (year 1, the earliest of all): it may stop the walk,
@@ -811,7 +824,40 @@ func winUnpinned(c CPE, d winDev) bool {
 	return true
 }
 
-// winBuildMonth reads from the list which month's update the device's build carries. Each row of the device's numbering whose
+// winUpdateMonth is the month of the newest monthly update Microsoft's release information lists for the device's release at or below its
+// revision: a build is cumulative, so it carries that update whatever came between it and the next one. false when none is listed (no
+// release information read yet, a release its pages leave out, a build older than the first update listed).
+func winUpdateMonth(d winDev) (monthKey, bool) {
+	var day time.Time
+	for _, u := range winrel.Updates(d.rel.Build, d.rel.Server) {
+		if u.Rev <= d.rev && u.Day.After(day) {
+			day = u.Day
+		}
+	}
+	return monthKeyOf(day), !day.IsZero()
+}
+
+// winFixedAfter says whether row l's range ends at a fix build Microsoft released after month m, by its release information: the day of
+// the first monthly update of that build at or above the revision. A CVE is published before its fix at times (CVE-2025-47827: June 2025,
+// fixed in October) or gets a second fix years later (CVE-2022-26923), and then its published month says nothing of the build. false for a
+// row without a fix build or one no update dates: another row or the published month speaks for the entry.
+func winFixedAfter(l winListed, r VersionRange, m monthKey) bool {
+	b := winBoundRE.FindStringSubmatch(r.EndExcl)
+	if l.old || b == nil {
+		return false
+	}
+	build, _ := strconv.Atoi(b[1])
+	rev, _ := strconv.Atoi(b[2])
+	u, ok := winFirstUpdate(build, l.server, rev)
+	return ok && monthKeyOf(u.Day) > m
+}
+
+// winBuildMonth is which month's update the device's build carries: the month Microsoft's release information gives (winUpdateMonth), whatever
+// the list holds, so no entry can take it away. One record did when the list alone gave it: CVE-2020-17103, published in December 2020 and
+// fixed again in June 2026, names Windows Server 2025 below 10.0.26100.32995, a revision Windows 11 24H2 on the same build never reaches, and
+// the walk below stopped at its first month for every 24H2 device.
+//
+// Without it the month is read from the list. Each row of the device's numbering whose
 // range ends at a fix build gives a pair: the month NVD published the CVE (Microsoft publishes a Windows CVE on the Patch Tuesday of its
 // fix) and that build. A month's bar is its highest fix build, so a CVE published before its fix (CVE-2023-36884: July 2023, fixed in
 // August's 10.0.19044.3324) raises it and an out-of-band build below the month's update does not lower it. Walking the months in order,
@@ -857,6 +903,9 @@ func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 			bars[m] = max(bars[m], rev)
 		}
 	}
+	if month, ok := winUpdateMonth(d); ok {
+		return winBuild{month: month, dated: true, otherAt: winOtherAt(otherLow, month)}
+	}
 	if len(own) == 0 {
 		return winBuild{} // NVD gives no fix build of the device's own release or line
 	}
@@ -881,12 +930,19 @@ func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 	if b.month == 0 {
 		return winBuild{}
 	}
-	for m, low := range otherLow {
-		if m <= b.month && m != winUndated {
-			b.otherAt = max(b.otherAt, low)
+	b.otherAt = winOtherAt(otherLow, b.month)
+	return b
+}
+
+// winOtherAt is winBuild.otherAt for a device of month m, from the lowest fix build of the other kind per month.
+func winOtherAt(otherLow map[monthKey]int, m monthKey) int {
+	at := 0
+	for lm, low := range otherLow {
+		if lm <= m && lm != winUndated {
+			at = max(at, low)
 		}
 	}
-	return b
+	return at
 }
 
 // winMonthRule rules entry v out when Microsoft fixed it in or before the month of the update the device's build carries. It
@@ -900,7 +956,9 @@ func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 // of #806). The CVE's month is the day NVD published it. When the CVE gives a fix build in the device's numbering, that build is below
 // the device's and its month may be the build's own (its month's bar counts it). Otherwise the CVE must be from an earlier month (a flaw
 // published before its fix, as CVE-2023-36884 on 11 July 2023, fixed on 8 August, is a month ahead at most) and CISA (or VulnCheck) must
-// have listed it at least winListedMargin ago (a listing is when Microsoft and NVD revisit an old CVE).
+// have listed it at least winListedMargin ago (a listing is when Microsoft and NVD revisit an old CVE). Where Microsoft's release
+// information dates the build (winBuild.dated) it dates the fixes of the other releases listed too: one released after the build's month
+// (winFixedAfter) keeps the entry open, whenever the CVE was published.
 func winMonthRule(d winDev, b winBuild, v Vuln, now time.Time) (winVerdict, bool) {
 	if b.month == 0 || v.Published.IsZero() || winRevised[v.CVE] {
 		return winVerdict{}, false
@@ -932,6 +990,9 @@ func winMonthRule(d winDev, b winBuild, v Vuln, now time.Time) (winVerdict, bool
 			return winVerdict{}, false
 		}
 		same, oth := winKinship(l, d)
+		if !same && b.dated && winFixedAfter(l, af.Range, b.month) {
+			return winVerdict{}, false
+		}
 		if oth && cm >= d.otherUntil() { // numbered apart from the device's: its fix build tells only against the other kind's own builds
 			if rev, ok := winFixRev(c, af.Range, d, true); ok && rev > b.otherAt {
 				return winVerdict{}, false // the stored data says the fix came after the device's month (review r2 #2 of #806)
@@ -957,8 +1018,8 @@ func winMonthRule(d winDev, b winBuild, v Vuln, now time.Time) (winVerdict, bool
 	if !windows || cm > b.month || !lineFix && (cm == b.month || !listed) {
 		return winVerdict{}, false
 	}
-	return winVerdict{t: No, proof: proofRelease, note: fmt.Sprintf("Not affected: build %d.%s of %s carries Microsoft's monthly update of %s (the newest month whose fixes NVD lists at or below this build), and Microsoft published %s on %s, in or before that month. Windows updates are cumulative, so this build has the fix. Vedette closed this by itself and reopens it if a later match says the device is affected.",
-		d.rel.Build, d.ubr, d.rel.Display, b.month, v.CVE, orgtime.CalendarDay(v.Published))}, true
+	return winVerdict{t: No, proof: proofRelease, note: fmt.Sprintf("Not affected: build %d.%s of %s carries Microsoft's monthly update of %s (%s), and Microsoft published %s on %s, in or before that month. Windows updates are cumulative, so this build has the fix. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+		d.rel.Build, d.ubr, d.rel.Display, b.month, b.source(), v.CVE, orgtime.CalendarDay(v.Published))}, true
 }
 
 // winEndsAbove says whether a range's end is at the device's build or line and not below its revision, or there without a revision

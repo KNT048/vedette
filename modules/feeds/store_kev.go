@@ -239,6 +239,8 @@ func (d DataLoad) Ready() bool { return len(d.Waiting) == 0 }
 // answer existed (an update of a box that loaded under an earlier release) is loaded. A source that failed dataGiveUpFailures pulls in a
 // row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up on: the box stops waiting and the devices show what
 // is known, with the source named until it ends a pull or a person turns it off (stillGivenUp); the "loaded once" fact itself stays.
+// A box whose data came with the CVE pack (cvepack_load.go) waits for the same pulls, which then only catch up from the pack's day, and
+// for a vulnerability source at most packCatchUp after the import; an exploited list is waited for as ever.
 func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, error) {
 	var gave string
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT gave_up FROM feeds_data_loaded WHERE id = 'data'`).Scan(&gave)
@@ -276,6 +278,8 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 		r.created, _ = time.Parse(time.RFC3339Nano, created)
 		return r, nil
 	}
+	pack, imported := s.packImported(ctx)
+	caughtUp := imported && now.Sub(pack.From) >= packCatchUp // the pack's data is in: a source that has not caught up stops holding the devices
 	var out DataLoad
 	check := func(ids []string, needOne bool) error {
 		var waiting, gave []string
@@ -292,7 +296,7 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 			switch {
 			case r.ok:
 				anyOK = true
-			case r.failures >= dataGiveUpFailures || !r.created.IsZero() && now.Sub(r.created) >= dataGiveUpAfter:
+			case r.failures >= dataGiveUpFailures || !r.created.IsZero() && now.Sub(r.created) >= dataGiveUpAfter || !needOne && caughtUp:
 				gave = append(gave, id)
 			default:
 				waiting = append(waiting, id)

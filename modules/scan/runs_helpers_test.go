@@ -147,8 +147,9 @@ type fakeFindings struct {
 	mu        sync.Mutex
 	list      []FindingRef
 	confirmed []Evidence
-	confirms  []string // asset|cve
-	lists     int      // List calls
+	confirms  []string        // asset|cve
+	lists     int             // List calls
+	awaits    map[string]bool // CVEs a device waits for the record of
 }
 
 func (f *fakeFindings) listCalls() int {
@@ -181,6 +182,12 @@ func (f *fakeFindings) OpenFindingsOfCVE(_ context.Context, cve string) ([]Findi
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeFindings) AwaitsMatch(_ context.Context, cve string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.awaits[cve], nil
 }
 
 func (f *fakeFindings) FindingIDsOfCVE(_ context.Context, cve string) ([]string, error) {

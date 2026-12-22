@@ -168,10 +168,13 @@ func TestWiringNewKEVEntryIsAnnouncedOnceAcrossAStopDuringTheFollowUpPulls(t *te
 				t.Fatalf("the first fill stored %d entries", n)
 			}
 
-			// The next pull lists a Fortinet entry that has a public scan template (so the device's finding does not wait for versions,
-			// and scan rescans it); the box stops while the next feed is asked about the entry.
+			// The next pull lists a Fortinet entry that has a CVE record and a public scan template (so the device's finding does not wait
+			// for versions, and scan rescans it); the box stops while the next feed is asked about the entry.
 			if err := s.d.DB.Write(t.Context(), func(tx *sql.Tx) error {
 				now := store.FormatTS(time.Now().UTC())
+				if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, published, updated_at) VALUES (?, ?, ?)`, tc.cve, now, now); err != nil {
+					return err
+				}
 				_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies)
 VALUES (?, 'public_exploit', 'nuclei-templates', ?, ?, ?, 1)`, tc.cve, now, now, now)
 				return err

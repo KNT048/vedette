@@ -186,7 +186,7 @@
     "lateLast": "It takes longer than usual. Last good check {{when}}.",
     "lateNever": "It takes longer than usual. It has not been checked yet.",
     "waitingTitle": "Waiting for vulnerability data",
-    "waitingBody": "Vedette is still loading {{sources}}. It checks this device as soon as {{sources}} is in.",
+    "waitingBody": "Vedette is still loading {{sources}}. It checks this device as soon as that is in.",
     "missingBody": "This check does not include {{sources}}: Vedette could not load it. It adds it when it loads.",
     "dataSource": {
       "cisa-kev": "the CISA exploited list",
@@ -194,6 +194,7 @@
       "nvd-kev": "NVD affected versions",
       "nvd-recent": "NVD records",
       "cve-org": "the CVE records",
+      "older-cves": "the older CVEs of its software",
       "other": "vulnerability data"
     },
     "firstMatch": {

@@ -65,6 +65,12 @@
 //
 // (review.go: deterministic checks, then a once-per-item trust review by the model that can only quarantine, under a daily cap of
 // US$2; sign.go: the feed key's signatures over each file's statement, and the box's own check of them).
+//
+// The CVE pack a new box starts with (cvepack.go) is built beside them, with no secret, by
+//
+//	vedette-feed pack-build --dir DIR [--previous FILE]
+//
+// and joins the release through review --pack DIR.
 package main
 
 import (
@@ -115,9 +121,10 @@ var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--m
 	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
 	"       vedette-feed bulletins-read --dir DIR [--sources FILE]\n" +
 	"       vedette-feed advisories-fetch --dir DIR [--sources FILE] [--kev FILE] [--max-docs N] [--source ID]\n" +
-	"       vedette-feed review --base DIR --run DIR --out DIR --state DIR --summary FILE [--cap-usd X] [--approved-withdrawals FILE]\n" +
+	"       vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss]\n" +
+	"       vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--identity-maintainer DIR] [--cap-usd X]\n" +
 	"       vedette-feed sign --dir DIR --pubkey KEY\n" +
-	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...]")
+	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...] [--drop-bad-pack]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
@@ -133,6 +140,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 			return runBulletinsRead(ctx, args[1:], stdout, stderr)
 		case "advisories-fetch":
 			return runAdvisoriesFetch(ctx, args[1:], stdout, stderr)
+		case "pack-build":
+			return runPackBuild(ctx, args[1:], newPackBuilder(stdout), stderr)
 		case "sign":
 			return runSign(args[1:], stdout, stderr, os.Getenv)
 		case "verify":

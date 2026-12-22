@@ -37,7 +37,7 @@ func feedsService(d deps) (*feeds.Service, error) {
 		Fetcher: feeds.Fetcher{Client: feedsClient, Version: version}, Clock: d.Clock, Zone: orgTimeZone(&d), DataDir: d.DataDir} // built after core (buildServices)
 	fd.Fetcher.BoxAddrs = machineAddrs(&d) // Never Vedette itself; unknown host addresses allow only global unicast pulls
 	fd.Fetcher.Self = vedetteSelf(&d)      // the honeypot's decoys: every port
-	// the OpenJDK facts are read only under a signature of the release keys
+	// the project's signed feed files (the OpenJDK facts, the CVE pack) are read only under a signature of the release keys or the feed key
 	fd.VerifyRelease = releaseVerifier(d.PackTrust)
 	var built *feeds.Service // set once the service is built, before any request reads it
 	if d.Inventory != nil {
@@ -72,6 +72,10 @@ func feedsService(d deps) (*feeds.Service, error) {
 	if d.Wake != nil { // Fetch all and a CISA list's first load start the pull lanes now (modules/feeds/lanes.go)
 		wake := d.Wake
 		fd.Wake = func(job string) { wake("feeds", job) }
+	}
+	if d.Wake != nil { // older CVEs came in from the CVE pack: every device is matched again now, not at the next hourly pass
+		wake := d.Wake
+		fd.OlderLoaded = func(context.Context) { wake("findings", "reconcile") }
 	}
 	// The alert of the CISA list (both copies failing at two checks in a row, or six checks old) and its "up to date
 	// again" go to the admins' alert channels through notify's system notice path, as the AI budget and activity-log alerts do

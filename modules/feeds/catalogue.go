@@ -44,10 +44,13 @@ type retention struct {
 	cutoff   time.Time
 	keep     map[string]bool
 	everyAge bool // every record NVD did not reject
-	all      bool // every record (tests that write NVD answers directly)
+	all      bool // every record (a load of the CVE pack, which chose them; tests that write NVD answers directly)
 	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
 	// on GitHub never replaces a record the box asked NVD's API for).
 	gapsOnly bool
+	// readAt, when set, is stored as the time NVD's records were read (nvd_at) instead of now: a load of the CVE pack stamps the pack's
+	// time, which says of a row that it is the pack's until a pull of the box's own replaces it (packStore, forgetPack).
+	readAt time.Time
 	// old admits the older records of the devices' software (the old tier, oldtier.go); set by the pull from Deps.Reach, zero admits none.
 	old oldAdmit
 }
@@ -89,6 +92,10 @@ type nvdWrite struct {
 func writeNVDRecords(ctx context.Context, tx *sql.Tx, recs []NVDRecord, ret retention, now time.Time) (nvdWrite, error) {
 	var out nvdWrite
 	stamp := store.FormatTS(now)
+	readAt := stamp
+	if !ret.readAt.IsZero() {
+		readAt = store.FormatTS(ret.readAt)
+	}
 	kev, err := stringSet(ctx, tx, `SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev')`)
 	if err != nil {
 		return out, err
@@ -207,7 +214,7 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 		if err := appleNoteAdded(ctx, tx, r.CVE, r.Description, added); err != nil {
 			return out, err
 		}
-		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, stamp, r.Description, string(cwe), stamp); err != nil {
+		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, readAt, r.Description, string(cwe), stamp); err != nil {
 			return out, fmt.Errorf("feeds: catalogue %s: %w", r.CVE, err)
 		}
 		if !rejected && !ret.keep[r.CVE] && ret.old.outside(r.Published) && ret.old.nvd(r) { // kept only for the devices' software
@@ -1831,14 +1838,16 @@ const matchStampFeeds = `'alma-osv', 'alpine-osv', 'cisa-kev', 'cisco-psirt', 'c
 
 // MatchStamp changes whenever what KevVulns, KevAffected and DistroFixes return may have changed: the last pull time and
 // rev (turned on or off) of the feeds that write them (each written in the pull's own transaction), and the count and newest change
-// of the exploited-list entries and of their catalogue rows. findings (through cmd/vedette) keeps one read of the list per stamp,
+// of the exploited-list entries and of their catalogue rows; and the loads from the CVE pack, which are no feed's pull. findings (through cmd/vedette) keeps one read of the list per stamp,
 // instead of reading the ranges once per device.
 func (s *Store) MatchStamp(ctx context.Context) (string, error) {
 	var stamp sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT (SELECT group_concat(id || '=' || COALESCE(last_fetch, '') || '/' || rev, ',') FROM
 (SELECT id, last_fetch, rev FROM feeds_source WHERE id IN (`+matchStampFeeds+`) ORDER BY id))
 || ';' || (SELECT count(*) || '/' || COALESCE(max(updated_at), '') FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))
-|| ';' || (SELECT count(*) || '/' || COALESCE(max(c.updated_at), '') FROM feeds_cve c WHERE c.cve IN (SELECT cve FROM feeds_kev))`).Scan(&stamp)
+|| ';' || (SELECT count(*) || '/' || COALESCE(max(c.updated_at), '') FROM feeds_cve c WHERE c.cve IN (SELECT cve FROM feeds_kev))
+|| ';' || COALESCE((SELECT group_concat(url || '/' || win_from || '/' || win_to, ',') FROM (SELECT url, win_from, win_to FROM feeds_nvd_cursor
+WHERE selector IN ('`+selectorPack+`', '`+selectorPackOlder+`', '`+selectorPackNVD+`', '`+selectorPackBad+`') AND mode = 'done' ORDER BY selector)), '')`).Scan(&stamp)
 	if err != nil {
 		return "", fmt.Errorf("feeds: match stamp: %w", err)
 	}

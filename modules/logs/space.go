@@ -381,8 +381,8 @@ func (s *Service) noteSpaceCut(ctx context.Context, byDisk bool) error {
 
 // tellDisk keeps the one alert of a disk shortage. A pass that deleted lines because of the disk floor tells the administrators, unless
 // they were told already (the mark is in logs.db, so a restart does not tell them again). A pass that finds the disk floor no longer
-// holding the logs down (the storage limit is under the disk room, or the pages in use are at most 80% of it: below where a cut
-// leaves them, 90%) clears the mark, so the next shortage is told again. The mark is set before the alert is sent: at most one.
+// holding the logs down (the pages in use are at most 80% of the disk room: below where a cut leaves them, 90%; a shared limit
+// under the room does not say so, because it counts lines and not pages) clears the mark, so the next shortage is told again. The mark is set before the alert is sent: at most one.
 func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk, quiet bool) error {
 	if !l.disk {
 		return nil
@@ -408,7 +408,7 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk,
 		if err := s.cfg.Alert(store.Detach(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: the alert about the full disk was not sent", "error", err)
 		}
-	case marked && !cutByDisk && (l.cap() <= l.room || used <= l.room/10*8):
+	case marked && !cutByDisk && used <= l.room/10*8:
 		if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_alerted_at = NULL WHERE id = 1`)
 			return err

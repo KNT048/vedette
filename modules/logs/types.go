@@ -135,8 +135,8 @@ type SourcesView struct {
 	LogsBytes     *int64 `json:"logs_bytes"`
 	DiskFreeBytes *int64 `json:"disk_free_bytes"`
 	// SharedBytes is what the kept logs of every source together may take now, and AutoBytes what that is with no limit chosen (null: the
-	// disk was not read yet). MaxBytes is the lower shared limit an administrator chose (null: automatic). LogsUsedBytes is the pages logs.db uses, what the limit counts. DiskTotalBytes is the
-	// size of the data directory's filesystem and DiskFloorBytes what the logs always leave free on it. OldestLineAt is the oldest line kept
+	// disk was not read yet). MaxBytes is the lower shared limit an administrator chose (null: automatic). LogsUsedBytes is what the
+	// sources keep by their own sizes, what the limit counts. DiskTotalBytes is the size of the data directory's filesystem and DiskFloorBytes what the logs always leave free on it. OldestLineAt is the oldest line kept
 	// (null: none), SpaceCut the last time lines were deleted for space (null: never). Each is null when it cannot be read.
 	SharedBytes    *int64     `json:"shared_bytes"`
 	AutoBytes      *int64     `json:"auto_bytes"`

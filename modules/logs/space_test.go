@@ -165,6 +165,28 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	}
 }
 
+// One alert per shortage: while the pages stay near the disk room the mark stays, also when the shared limit is under the room (it counts
+// lines, and pages with lines of several sources take more); it goes once they are well under it.
+func TestTheDiskAlertIsNotRepeatedNearTheRoom(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	sent := &alerts{}
+	e.svc.cfg.Alert = sent.send
+	l := limits{max: 700, disk: true, share: 5000, room: 1000}
+	for i, step := range []struct {
+		used   int64
+		cut    bool
+		alerts int
+	}{{890, true, 1}, {950, false, 1}, {890, true, 1}, {790, false, 1}, {890, true, 2}} {
+		if err := e.svc.tellDisk(t.Context(), l, step.used, step.cut, false); err != nil {
+			t.Fatal(err)
+		}
+		if sent.n() != step.alerts {
+			t.Fatalf("step %d: %d alerts, want %d", i, sent.n(), step.alerts)
+		}
+	}
+}
+
 // A storage limit the disk room is under does not stop the floor: the bound is the lower of the two, and the audit says which.
 func TestTheDiskFloorBoundsALimitTheDiskCannotHold(t *testing.T) {
 	t.Parallel()

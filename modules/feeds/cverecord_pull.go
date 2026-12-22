@@ -913,10 +913,16 @@ func (s *Service) saveRecordCursorAt(ctx context.Context, run *recordRun, select
 // downloadArchive gets the rest of the daily archive into path (the file's size is where it goes on), at most recordRate bytes a second,
 // until the pull's budget leaves only recordReadReserve. done: the file is whole.
 func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *recentCursor, path string) (done bool, err error) {
-	done, got, err := s.resumeDownload(ctx, downloadJob{
+	job := downloadJob{
 		URL: run.from.archiveURL(cur.From, true), Max: recordArchiveMax, Redirect: run.from.redirect, Reserve: recordReadReserve,
 		Guess: recordArchiveSize, What: "the CVE Program's whole list",
-	}, cur, path)
+	}
+	done, got, err := s.resumeDownload(ctx, job, cur, path)
+	var se *StatusError
+	if errors.As(err, &se) && se.Code == http.StatusNotFound {
+		job.URL = firstRelease(job.URL)
+		done, got, err = s.resumeDownload(ctx, job, cur, path)
+	}
 	run.bytes += got
 	if errors.Is(err, ErrFileChanged) { // another file under the same name: start it over
 		run.notes = append(run.notes, "The CVE Program's whole list changed during its download; Vedette downloads it again from the start.")
@@ -924,6 +930,11 @@ func (s *Service) downloadArchive(ctx context.Context, run *recordRun, cur *rece
 	}
 	return done, err
 }
+
+// firstRelease is the address of the same whole list in the day's first release: every hourly release of a day carries it, and the CVE
+// Program sometimes publishes no release for an hour (none for 23:00 on 2026-12-20). A read keeps its day until that day's files are
+// gone, so without this it would ask for a missing file for recordArchiveKeep.
+func firstRelease(archive string) string { return strings.Replace(archive, "_2300Z/", "_0000Z/", 1) }
 
 // downloadJob is one big file a pull downloads over several pulls (the CVE Program's daily archive, NVD's copy on GitHub).
 type downloadJob struct {

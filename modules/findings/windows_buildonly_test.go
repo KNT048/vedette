@@ -193,7 +193,7 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 		t.Errorf("reached %v, want none", res.Reached)
 	}
 	readable, known := checkReading(winOneRelease, res)
-	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, winNow)
+	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, false, winNow)
 	if c.State != CheckCannotCheck || c.Reason == nil || *c.Reason != ReasonVersionUnknown {
 		t.Errorf("check %+v, want cannot_check, version_unknown", c)
 	}
@@ -211,7 +211,7 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 		t.Error("the match does not say a line waits")
 	}
 	readable, known = checkReading(withIIS, res)
-	if c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, winNow); c.State != CheckChecked {
+	if c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, false, winNow); c.State != CheckChecked {
 		t.Errorf("check beside a checked line %+v, want checked", c)
 	}
 }

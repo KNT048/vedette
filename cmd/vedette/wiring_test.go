@@ -85,6 +85,17 @@ func decodeAs[T any](e events.Event) T {
 // onFirst is on for one event name.
 func (s *stack) onFirst(name string, fn events.Handler) { s.on(fn, name) }
 
+// withPack has the box take the CVE pack, as main has it. Nothing is downloaded: no job runs in a stack.
+func (s *stack) withPack() *feeds.Service {
+	s.t.Helper()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	fs.VerifyRelease = releaseVerifier(s.d.PackTrust)
+	return fs
+}
+
 // events is how many events of name the stack's own reader saw.
 func (s *stack) events(name string) int {
 	s.idle()
@@ -150,6 +161,12 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	// a box that takes no CVE pack: a new device does not wait for the older CVEs of its software (withPack turns it on)
+	if fs, err := feedsService(*d); err != nil {
+		t.Fatal(err)
+	} else {
+		fs.VerifyRelease = nil
 	}
 	if d.Findings != nil {
 		d.Findings.SetMatchWait(time.Minute) // a person's write answers the result however slow the machine is
@@ -627,6 +644,7 @@ func passAsksForOlderCVEs(t *testing.T, url, want string) {
 			t.Fatal(err)
 		}
 	}
+	s.withPack()
 	s.kev("CVE-2026-1001", "Fortinet", "FortiOS")
 	s.addFortiGate()
 	state := func() any {

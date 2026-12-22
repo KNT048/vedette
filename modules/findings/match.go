@@ -369,7 +369,8 @@ type Vuln struct {
 	// (sureOld) and is never asked a question about it.
 	OutsideWindow bool
 	// HasTemplate: a safe scan template checks the CVE (nuclei). The age rule never drops such a pair (#803): the
-	// scan engines plan their checks from the device's findings, so the finding must stay for a scan to confirm or clear it.
+	// scan engines plan their checks from the device's findings, so the finding must stay for a scan to confirm or clear it (scanDecides:
+	// once a source has a record of the CVE).
 	HasTemplate bool
 	Affected    []Affected
 	Source      string // "" or "cisa-kev": the CISA list; "vulncheck-kev": VulnCheck KEV; names the list in evidence texts
@@ -800,7 +801,7 @@ func otherLines(best Match, matched []Match, v Vuln, now time.Time) []Match {
 		if m.SoftwareID == "" || m.SoftwareID == best.SoftwareID {
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(m) && !v.HasTemplate || !versionBacked(m) && !v.HasTemplate {
+		if aged(v, now) && !confirmedMatch(m) && !v.scanDecides() || !versionBacked(m) && !v.scanDecides() {
 			continue
 		}
 		if i, ok := at[m.SoftwareID]; ok {
@@ -919,6 +920,19 @@ func confirmedMatch(m Match) bool {
 func versionBacked(m Match) bool {
 	return m.Basis != BasisProduct || m.backed || m.eol
 }
+
+// answered says a source has a record of the CVE: NVD answered for its affected versions, or a record (NVD's or the CVE Program's) gave its
+// publication day. An entry an exploited list has just added has neither until the feeds bring one: nothing says yet which versions it
+// is about.
+func (v Vuln) answered() bool {
+	return v.NVDAnswered || len(v.Affected) > 0 || !v.Published.IsZero()
+}
+
+// scanDecides says a match of v on the product's name alone stays a finding, for the safe check to confirm or clear: a check reads the
+// CVE, and a source has a record of it. Before any has, the pair is a question (no_nvd_data, waiting for the data): the closing gate rightly
+// holds a finding of an exploited CVE on anything weaker than a statement, so one opened on the name would stay although the record then
+// leaves the version out.
+func (v Vuln) scanDecides() bool { return v.HasTemplate && v.answered() }
 
 // Gap is, for a match MatchResult.NameOnly lists, why no version could be compared ("Vedette cannot compare version 15.2(4)M3 of …").
 func (m Match) Gap() string { return m.gap }
@@ -1624,7 +1638,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			}
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(*best) && !v.HasTemplate { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
+		if aged(v, now) && !confirmedMatch(*best) && !v.scanDecides() { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
 			r := *best
 			r.said = best.Evidence.Summary
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
@@ -1654,7 +1668,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			decided[v.CVE] = needs
 			continue
 		}
-		if !versionBacked(*best) && !v.HasTemplate { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
+		if !versionBacked(*best) && !v.scanDecides() { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
 			r := *best
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
 			if listed && isMultiProduct(v.Product) && len(rowEntries(sws[bestRow], infos[bestRow], v)) == 0 {

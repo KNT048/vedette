@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Download, Plus } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { Notice, Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -674,12 +675,12 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
           )
         }} />
       {old.length ? (
-        <div className="grid justify-items-start gap-1.5">
+        <div>
           <Button size="sm" variant="ghost" aria-expanded={showOld} aria-controls="agents-replaced" onClick={() => setShowOld((v) => !v)}>
             {t(showOld ? 'agents.machines.hideReplaced' : 'agents.machines.showReplaced', { count: old.length })}
           </Button>
-          {showOld ? (
-            <ul id="agents-replaced" aria-label={t('agents.machines.replacedCaption')} className="grid w-full gap-3 sm:gap-1.5">
+          <Collapse id="agents-replaced" open={showOld} className="pt-1.5">
+            <ul aria-label={t('agents.machines.replacedCaption')} className="grid w-full gap-3 sm:gap-1.5">
               {old.map((n) => {
                 const k = tokens.get(n.token_id)
                 return (
@@ -693,7 +694,7 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
                 )
               })}
             </ul>
-          ) : null}
+          </Collapse>
         </div>
       ) : null}
     </div>

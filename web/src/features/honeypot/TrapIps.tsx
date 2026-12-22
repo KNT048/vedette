@@ -164,9 +164,8 @@ function TrapIpRow({ d, smbNamed, admin, needAdmin, toggle, onEdit, onRemove }: 
             <DropdownMenuItem danger disabled={!admin} onSelect={onRemove} aria-label={t('trapIp.deleteLabel', { name: d.name })}>{t('common:delete')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </>}>
-      {open ? <div id={`trap-ip-${d.id}`}><TrapIpDetails d={d} /></div> : null}
-    </ListRow>
+      </>}
+      panel={<TrapIpDetails d={d} />} />
   )
 }
 

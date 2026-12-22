@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RotateCcw } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { StateDot } from '@/components/common/StateDot'
 import { ExpandToggle } from '@/components/common/ListParts'
 import { Button } from '@/components/ui/button'
@@ -285,18 +286,16 @@ function Deliveries({ d, admin, onSetupChannel }: { d: IncidentDetail; admin: bo
         </ul>
       ) : null}
       {d.previews.length ? (
-        <div className="grid gap-2">
+        <div>
           <ExpandToggle open={shown} onToggle={() => setShown((v) => !v)} controls="incident-messages">{t('detail.showMessages', { count: d.previews.length })}</ExpandToggle>
-          {shown ? (
-            <div id="incident-messages" className="grid gap-3">
-              {d.previews.map((p) => (
-                <div key={p.channel} className="grid gap-1">
-                  <p className="text-meta font-medium text-faint">{t(`ch.${p.channel}`)}</p>
-                  <MessagePreview preview={p} label={t(`ch.${p.channel}`)} />
-                </div>
-              ))}
-            </div>
-          ) : null}
+          <Collapse id="incident-messages" open={shown} className="grid gap-3 pt-2">
+            {d.previews.map((p) => (
+              <div key={p.channel} className="grid gap-1">
+                <p className="text-meta font-medium text-faint">{t(`ch.${p.channel}`)}</p>
+                <MessagePreview preview={p} label={t(`ch.${p.channel}`)} />
+              </div>
+            ))}
+          </Collapse>
         </div>
       ) : null}
     </div>

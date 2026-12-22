@@ -297,7 +297,7 @@
   --radius-xl: 12px;
 
   /* Motion (see "Motion" below the theme): one ease-out curve and three durations, fast 120 ms (hover, small state changes, exits),
-     base 180 ms (menus, popovers, fades, height), slow 240 ms (dialogs and sheets, the larger moves). A plain `transition` uses fast. */
+     base 180 ms (menus, popovers, fades, folding back), slow 240 ms (dialogs, sheets, a part opening on its height). A plain `transition` uses fast. */
   --ease-out: cubic-bezier(.2, .7, .2, 1);
   --default-transition-duration: var(--motion-fast);
   --default-transition-timing-function: var(--ease-out);
@@ -305,6 +305,7 @@
   --animate-pulse-ring: pulse-ring 1.8s var(--ease-out) infinite;
   --animate-pop: pop var(--motion-base) var(--ease-out);
   --animate-pop-out: pop-out var(--motion-fast) var(--ease-out) forwards;
+  --animate-clip: clip var(--motion-slow);
   --animate-fade: fade var(--motion-base) var(--ease-out);
   --animate-fade-out: fade-out var(--motion-fast) var(--ease-out) forwards;
   --animate-dialog-in: dialog-in var(--motion-slow) var(--ease-out);
@@ -318,6 +319,7 @@
   /* A menu lifts 4 px towards the side it opens on (Radix sets data-side): down under its trigger, up above it. */
   @keyframes pop { from { opacity: 0; transform: translateY(var(--lift, -4px)); } }
   @keyframes pop-out { to { opacity: 0; transform: translateY(var(--lift, -4px)); } }
+  @keyframes clip { from, to { overflow: hidden; } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes fade-out { to { opacity: 0; } }
   @keyframes dialog-in { from { opacity: 0; transform: scale(.96); } }
@@ -396,12 +398,22 @@
 
 /* Motion. The tokens: --motion-fast 120 ms, --motion-base 180 ms, --motion-slow 240 ms and --ease-out (in the theme above); in a class,
    duration-(--motion-base). What moves, and only in answer to the person: a sheet slides in, a dialog scales and fades, a menu or popover
-   fades and lifts, a group opens and closes on its height (Collapse), a figure counts to its new value (CountUp), a toast slides, a
+   fades and lifts, a part that opens is pulled down to its height and folds back faster (Collapse; every <details> below), the mark of
+   the chosen tab or segment slides over (useSlide), a figure counts to its new value (CountUp), a toast slides, a
    skeleton shimmers. Nothing moves on its own except a state that is still going on (a spinner, a progress bar, the shimmer, the
    under-attack pulse). */
 :root { --motion-fast: 120ms; --motion-base: 180ms; --motion-slow: 240ms; }
 [data-side="top"] { --lift: 4px; }
 [data-side="left"], [data-side="right"] { --lift: 0px; }
+
+/* Every <details> opens as Collapse does. Where the browser cannot ease to a content height yet (interpolate-size) it only fades. The
+   content is clipped while it moves and never at rest, so a focus ring or a list over its edge is not cut. */
+details { interpolate-size: allow-keywords; }
+details::details-content {
+  block-size: 0; opacity: 0; overflow: hidden;
+  transition: block-size var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out), content-visibility var(--motion-base) allow-discrete;
+}
+details[open]::details-content { block-size: auto; opacity: 1; overflow: visible; transition-duration: var(--motion-slow); animation: var(--animate-clip); }
 
 /* A figure that counts to its new value when it changes (components/common/CountUp.tsx). The number is a registered integer, so the
    browser interpolates it; the text a screen reader reads (and a copy takes) is the final value, in the element itself. */
@@ -428,5 +440,5 @@
     --animate-pulse-ring: none;
   }
   html { scroll-behavior: auto; }
-  [data-collapse], .count-up { transition-duration: 0s !important; }
+  [data-collapse], .count-up, details::details-content { transition-duration: 0s !important; }
 }

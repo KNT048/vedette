@@ -100,9 +100,9 @@ function TokenRow({ k, smbName, noSmb, onRemove }: { k: Token; smbName: string |
             <DropdownMenuItem danger disabled={!admin} onSelect={onRemove} aria-label={t('token.deleteLabel', { name: k.name })}>{t('common:delete')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </>}>
-      {open ? (
-        <div id={`token-${k.id}`} className="grid gap-3 md:grid-cols-2">
+      </>}
+      panel={(
+        <div className="grid gap-3 md:grid-cols-2">
           <CodeBlock code={k.type === 'credential' ? `user: ${k.value}\npassword: ${k.password ?? ''}` : k.value} label={t(`token.valueLabel.${k.type}`)} />
           <div className="grid content-start gap-1 text-meta">
             <div className="flex items-start gap-1">
@@ -115,8 +115,7 @@ function TokenRow({ k, smbName, noSmb, onRemove }: { k: Token; smbName: string |
             </div>
           </div>
         </div>
-      ) : null}
-    </ListRow>
+      )} />
   )
 }
 

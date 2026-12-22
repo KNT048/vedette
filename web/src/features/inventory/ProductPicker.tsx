@@ -98,7 +98,7 @@ export function ProductPicker({ value, onChange, label, listOpenRef, error, seed
         />
         {value ? <Button onClick={() => onChange(null)}>{t('picker.change')}</Button> : null}
         {listVisible ? (
-          <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-rule bg-surface shadow-md">
+          <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-rule bg-surface shadow-md animate-pop">
             <ul id={listId} role="listbox" aria-label={label} className="max-h-60 overflow-y-auto p-1">
               {items.map((it, i) => {
                 const Icon = kindIcon(it.kind)

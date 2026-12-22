@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
@@ -48,12 +48,36 @@ describe('the CVE page', () => {
     expect(await within(todo).findByText(/Your NAS-PHOTOS/)).toBeInTheDocument()
     expect(within(todo).queryByRole('status')).toBeNull()
   })
+
+  it('devices read later than a moment go under the general step, which is never kept from the reader', async () => {
+    const open = hold('/findings/devices')
+    renderApp('/cve/CVE-2022-27593')
+    const todo = (await screen.findByRole('heading', { name: 'What to do' })).closest('section')!
+    const general = await within(todo).findByText(/^Search Photo Station/)
+    expect(within(todo).queryByRole('status')).toBeNull()
+    open()
+    const mine = await within(todo).findByText(/Your NAS-PHOTOS/)
+    expect(general).toBeInTheDocument()
+    expect(before(general, mine)).toBe(true)
+  })
+
+  it('the general step is there when the box cannot say which modules are on', async () => {
+    server.use(http.get('*/api/v1/modules', () => new HttpResponse(null, { status: 500 })))
+    renderApp('/cve/CVE-2022-27593')
+    const todo = (await screen.findByRole('heading', { name: 'What to do' })).closest('section')!
+    expect(await within(todo).findByText(/^Search Photo Station/)).toBeInTheDocument()
+  })
 })
 
 describe('the finding page', () => {
-  it('is drawn without its view when that is late', async () => {
+  it('waits a moment for its view, and is drawn without it when that is late', async () => {
     const open = hold('/findings/f-1/view')
+    let read = 0
+    server.use(http.get('*/api/v1/findings/f-1', () => { read = performance.now(); return undefined }))
     renderApp('/findings/f-1')
+    await waitFor(() => expect(read).toBeGreaterThan(0))
+    await new Promise((r) => setTimeout(r, 150)) // the finding is here, its view is not
+    expect(screen.queryByRole('tab', { name: 'Summary' })).toBeNull()
     expect(await screen.findByRole('tab', { name: 'Summary' }, { timeout: 5000 })).toBeInTheDocument()
     open()
   })

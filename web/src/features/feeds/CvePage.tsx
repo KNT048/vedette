@@ -19,6 +19,7 @@ import { ApiError } from '@/lib/api'
 import { TierCvePage, TierDevices } from './TierCvePage'
 import { YouHaveCell } from './YouHaveCell'
 import { useModuleEnabled } from '@/lib/modules'
+import { useSteady } from '@/lib/useAtMost'
 import { useCveFindings } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import { briefSentence, briefStatus } from './brief'
@@ -70,7 +71,9 @@ function Brief({ b }: { b: CveDetail }) {
   const findingsOn = findings !== false // not known yet counts as on: the places below are held for it
   const { query, hits } = useCveFindings(b.cve, findings === true)
   // until they are read, the devices the box answers Yes for say how many to expect: that much of the step's place is held
-  const waiting = findingsOn && query.isPending ? (b.matched ?? []).filter((m) => m.how === 'yes').length : 0
+  // (for a moment only: read later than that, they go under the general step already drawn)
+  const { held, late } = useSteady(findingsOn && query.isPending)
+  const waiting = held ? (b.matched ?? []).filter((m) => m.how === 'yes').length : 0
   const title = useFixTitle()
   const yours = [...new Map(hits.map((h) => [`${h.device.id}\n${h.block.fix.key}`, { id: h.finding.id, device: h.device.name, fix: title(h.block.fix, h.block.software) }])).values()]
   return (
@@ -91,7 +94,7 @@ function Brief({ b }: { b: CveDetail }) {
           </Section>
         </aside>
         <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          <CveBriefSections b={b} yours={yours} waiting={waiting} />
+          <CveBriefSections b={b} yours={yours} waiting={waiting} late={late} />
           <Slot name="cve.panels" props={{ cve: b.cve }} />
         </div>
         <aside aria-label={t('cve.facts')} className="min-w-0 xl:col-start-2 xl:row-start-2">

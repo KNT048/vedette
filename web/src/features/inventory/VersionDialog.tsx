@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api'
 import { useDeviceAction } from './api'
 import type { SoftwareLine } from './types'
 import { errorText } from '@/lib/errorText'
+import { windowsBuildOnly, windowsVersion } from './validate'
 
 /** "Change the version" of software a person declared (edit version); empty removes it. One value is asked, by what the line is: a
  *  distribution package also takes its package release (as the package manager shows it), anything else the version as the vendor
@@ -31,7 +32,7 @@ export function VersionDialog({ sw, assetId, deviceName, onClose: leave }: { sw:
   const [conflict, setConflict] = useState<string | null>(null)
   if (!sw) return null
   const send = (confirm: boolean) => {
-    const version = value.trim()
+    const version = windowsVersion(sw.display, value.trim())
     const release = pkg.trim()
     const pkgChanged = withPkg && release !== (sw.pkg_version ?? '')
     const versionChanged = version !== (sw.version ?? '')
@@ -58,7 +59,7 @@ export function VersionDialog({ sw, assetId, deviceName, onClose: leave }: { sw:
       {/* a line with no version yet is given one ("Type the version" on the device's check card): the title says set, not change */}
       <DialogContent title={t(sw.version?.trim() ? 'software.editTitle' : 'software.setTitle', { name: sw.display })} description={t('software.editBody')} info={t('software.editBodyInfo')}>
         <form onSubmit={save} className="grid gap-4" noValidate>
-          <Field label={t('add.version')} htmlFor="sw-version" hint={withPkg ? t('add.versionHint') : t('software.versionVendorHint')}>
+          <Field label={t('add.version')} htmlFor="sw-version" hint={windowsBuildOnly(sw.display, sw.version ?? '') ? t('add.buildHint') : withPkg ? t('add.versionHint') : t('software.versionVendorHint')}>
             <Input id="sw-version" value={value} readOnly={!!result} maxLength={40} placeholder={t('add.versionPlaceholder')} aria-describedby="sw-version-hint" onChange={(e) => { setValue(e.target.value); setError(null); setConflict(null) }} />
           </Field>
           <p className="text-meta text-muted">{t('software.newerWins')}</p>

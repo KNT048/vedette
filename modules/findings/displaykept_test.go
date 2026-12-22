@@ -8,6 +8,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/knt048/vedette/core/api/oas"
 )
 
 // stampedFeeds is fakeFeeds with a stamp the test moves, as the binary's feeds have one: with it the display reads keep what they share.
@@ -379,6 +381,43 @@ func TestKeptSlot(t *testing.T) {
 		wg.Wait()
 		if v, err := c.get(t.Context(), key, now, false, func(context.Context) (int, error) { return 9, nil }); v != 9 || err != nil {
 			t.Errorf("after a failure: %d %v, want a new computation", v, err)
+		}
+	})
+}
+
+// The lists and Home's overview that are kept in the background do not take an incomplete answer either: the one before stays, and the
+// next computation replaces it.
+func TestDisplayKept_TheKeptListsRefuseAnIncompleteAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, f := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
+		*e.clock = time.Now()
+		fh := NewFindingHandlers(t.Context(), e.svc, e.inv, f, nil)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		deferred := func() int {
+			t.Helper()
+			out, _, err := keptRead[oas.FindingsGetFindingsPossibleOK](t.Context(), fh, keptPossible, possibleArgs{P: Page{Limit: PageMax}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return out.Counts.Deferred
+		}
+		if n := deferred(); n != 1 {
+			t.Fatalf("%d deferred, want 1", n)
+		}
+		fails := 0
+		f.exploited = func(context.Context) error { fails++; return errors.New("disk I/O error") }
+		e.svc.changed(t.Context())
+		time.Sleep(overviewQuiet)
+		synctest.Wait()
+		if n := deferred(); n != 1 || fails == 0 {
+			t.Fatalf("%d deferred after %d failed reads, want the answer kept before", n, fails)
+		}
+		f.exploited = nil
+		time.Sleep(keptBackoffMax)
+		synctest.Wait()
+		if n := deferred(); n != 1 {
+			t.Fatalf("%d deferred once the read works again, want 1", n)
 		}
 	})
 }

@@ -311,13 +311,17 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 	go func() {
 		cctx, cancel := context.WithTimeout(k.life(ctx), keptTimeout)
 		defer cancel()
+		cctx, partial := notePartial(cctx)
 		v, err := e.op.compute(withPublic(cctx, k.publicSource()), k.svc, e.args) // one read of the public issues per answer
 		var body []byte
 		if err == nil {
 			body, err = json.Marshal(v)
 		}
-		f.body, f.err = body, err
 		k.mu.Lock()
+		if err == nil && partial.Load() && e.failures < partialTries {
+			body, err = nil, errPartial
+		}
+		f.body, f.err = body, err
 		if e.flight == f {
 			e.flight = nil
 		}

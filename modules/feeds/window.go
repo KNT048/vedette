@@ -451,7 +451,8 @@ func noteAttacks(ctx context.Context, tx *sql.Tx, seen []AttackSeen, now time.Ti
 		first, last := store.FormatTS(f), store.FormatTS(l)
 		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies, url)
 VALUES (?, ?, ?, ?, ?, ?, 1, '')
-ON CONFLICT(cve, kind, source) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen)`,
+ON CONFLICT(cve, kind, source) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen)
+WHERE excluded.first_seen < first_seen OR excluded.last_seen > last_seen`,
 			a.CVE, SignalAttackedHere, attackedHereSource, first, stamp, last); err != nil {
 			return fmt.Errorf("feeds: note an attacked CVE: %w", err)
 		}

@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -107,19 +108,40 @@ type partialCtx struct{}
 // warnPartial logs that a derivation goes on without something it could not read, and marks the kept value being computed in ctx, if
 // any, as incomplete: its own reader still gets the answer, no other one does.
 func (s *Service) warnPartial(ctx context.Context, msg string, args ...any) {
+	markPartial(ctx)
+	s.cfg.Log.WarnContext(ctx, msg, args...)
+}
+
+func markPartial(ctx context.Context) {
 	if p, ok := ctx.Value(partialCtx{}).(*atomic.Bool); ok {
 		p.Store(true)
 	}
-	s.cfg.Log.WarnContext(ctx, msg, args...)
 }
+
+// notePartial is ctx with a mark of its own, for a computation whose answer is kept (keptReads, Home's overview).
+func notePartial(ctx context.Context) (context.Context, *atomic.Bool) {
+	p := new(atomic.Bool)
+	return context.WithValue(ctx, partialCtx{}, p), p
+}
+
+// errPartial is the failure of a computation that left out something it could not read: the answer kept before stays, and it is tried
+// again after the usual wait. After partialTries in a row the incomplete answer is taken, as a read that stays broken would otherwise
+// leave the lists without one.
+var errPartial = errors.New("findings: a part of the data could not be read")
+
+const partialTries = 2
 
 // get is the kept value of key, or compute's, kept for the next reader when it is complete: not when it failed, left out something it
 // could not read (warnPartial) or its reader went away meanwhile. A reader that finds the value being computed waits for it, and
 // computes its own when it was not kept. renew: a value older than displayRenew is computed again, the readers served the old one
 // until the new one is there.
 func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, renew bool, compute func(ctx context.Context) (T, error)) (T, error) {
-	partial := new(atomic.Bool)
-	cctx := context.WithValue(ctx, partialCtx{}, partial)
+	cctx, partial := notePartial(ctx)
+	defer func() {
+		if partial.Load() { // the answer this one is part of is incomplete too
+			markPartial(ctx)
+		}
+	}()
 	whole := func(err error) bool { return err == nil && !partial.Load() && ctx.Err() == nil }
 	c.mu.Lock()
 	if e := c.cur; e != nil && e.key == key && now.Sub(e.at) < displayMax && !now.Before(e.at) {

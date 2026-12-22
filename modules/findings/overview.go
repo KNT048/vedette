@@ -233,8 +233,16 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 		h.mu.Unlock()
 		return c, nil
 	}
-	o, err := h.computeOverview(ctx, src, notifyOn, now)
+	pctx, partial := notePartial(ctx)
+	o, err := h.computeOverview(pctx, src, notifyOn, now)
 	h.mu.Lock()
+	if err == nil && partial.Load() && h.failures < partialTries {
+		if c.val == nil { // nothing kept before: this request's answer, kept for nobody
+			h.mu.Unlock()
+			return overviewCache{val: o, gen: gen, notifyOn: notifyOn, at: now}, nil
+		}
+		err = errPartial
+	}
 	if err != nil {
 		h.failures++
 		h.lastErr = err

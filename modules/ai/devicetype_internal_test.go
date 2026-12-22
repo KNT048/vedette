@@ -30,16 +30,18 @@ func TestDeviceReading_TypeGoesWhenItsWarningCannotBeRead(t *testing.T) {
 	for _, c := range []struct {
 		r    DeviceReading
 		want string
+		warn []string
 	}{
-		{DeviceReading{Type: "firewall", CouldBe: []string{"ap"}}, "firewall"},
-		{DeviceReading{Type: "firewall", CouldBe: []string{"wifi thing"}}, ""},
-		{DeviceReading{Type: "toaster"}, ""},
-		{DeviceReading{Type: "unknown"}, ""},
-		{DeviceReading{Type: "server", CannotTell: true}, ""},
+		{DeviceReading{Type: "firewall", CouldBe: []string{"ap"}}, "firewall", []string{"ap"}},
+		{DeviceReading{Type: "firewall", CouldBe: []string{"wifi thing", "pc"}}, "", []string{"pc", "iot"}},
+		{DeviceReading{Type: "toaster"}, "", []string{"iot"}},
+		{DeviceReading{Type: "unknown"}, "", nil},
+		{DeviceReading{CouldBe: []string{"camera"}}, "", []string{"camera"}},
+		{DeviceReading{Type: "server", CannotTell: true}, "", nil},
 	} {
 		r := c.r
-		if r.checkType(); r.Type != c.want || (c.want == "" && r.CouldBe != nil) {
-			t.Errorf("%+v: type %q, could be %v, want type %q", c.r, r.Type, r.CouldBe, c.want)
+		if r.checkType(); r.Type != c.want || !slices.Equal(r.CouldBe, c.warn) {
+			t.Errorf("%+v: type %q, could be %v, want %q and %v", c.r, r.Type, r.CouldBe, c.want, c.warn)
 		}
 	}
 }

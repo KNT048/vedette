@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -146,14 +145,29 @@ func (a *deviceAnswer) check(offered map[int]map[string]bool) error {
 }
 
 // checkType keeps a type only when the reading tells and it and every other type it names are types of the inventory: a word outside the
-// list, there or among the others, may be the warning the box needs, so the type goes, never the warning alone.
+// list, there or among the others, may be the warning the box needs, so the type goes and "iot", a careful type, stands for the word.
+// The other types stay without a type too: they warn about a type another source gives.
 func (r *DeviceReading) checkType() {
 	known := func(t string) bool { return devicetypes.Valid(t) && t != devicetypes.Unknown }
-	if r.CannotTell || r.Type == "" || !known(r.Type) || slices.ContainsFunc(r.CouldBe, func(t string) bool { return !known(t) }) {
-		if r.Type != "" {
-			r.Dropped = append(r.Dropped, "type")
+	unread := r.Type != "" && r.Type != devicetypes.Unknown && !known(r.Type)
+	var others []string
+	for _, t := range r.CouldBe {
+		switch {
+		case known(t):
+			others = append(others, t)
+		case t != "" && t != devicetypes.Unknown:
+			unread = true
 		}
-		r.Type, r.CouldBe = "", nil
+	}
+	if r.CouldBe = others; unread {
+		r.CouldBe = append(r.CouldBe, "iot")
+	}
+	if len(r.CouldBe) > keptTypesMax {
+		r.CouldBe = r.CouldBe[len(r.CouldBe)-keptTypesMax:]
+		r.CouldBe[0] = "iot" // more than the box keeps: no list to read a safe type from
+	}
+	if r.Type != "" && (r.CannotTell || unread || !known(r.Type)) {
+		r.Type, r.Dropped = "", append(r.Dropped, "type")
 	}
 }
 

@@ -241,8 +241,8 @@ test.describe('logs: log sources (S-LOG-1)', () => {
   })
 })
 
-test.describe('logs: digest, event search, retention', () => {
-  test('digest, a search with no result, time range, retention change then reload', async ({ page }) => {
+test.describe('logs: digest, event search, storage', () => {
+  test('digest, a search with no result, time range, storage change then reload', async ({ page }) => {
     const errors = collectErrors(page)
     await startWithSample(page)
     await page.goto('/logs')
@@ -262,11 +262,17 @@ test.describe('logs: digest, event search, retention', () => {
     await page.getByLabel('Keyword', { exact: true }).fill('')
     await page.getByRole('button', { name: '1 hour' }).click()
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'RT-BACKUP' })
-    await page.goto('/logs?tab=retention') // the retention has its own page
-    await page.getByLabel('Keep logs for', { exact: true }).selectOption('90')
-    await expect(page.getByText('Log retention saved.')).toBeVisible()
+    // what a source keeps: the mirror port, not saved until someone turns it on
+    await page.goto('/logs?tab=sources')
+    await page.getByRole('button', { name: 'Storage for Mirror port (SPAN)' }).click()
+    const dlg = page.getByRole('dialog', { name: 'Saved logs: Mirror port (SPAN)' })
+    await dlg.getByRole('switch', { name: 'Save logs' }).click()
+    await dlg.getByLabel('Keep for').selectOption('24')
+    await dlg.getByRole('textbox', { name: 'Storage limit' }).fill('2')
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(visible(page.getByText('24 hours, up to 2 GB'))).toBeVisible()
     await page.reload()
-    await expect(page.getByLabel('Keep logs for', { exact: true })).toHaveValue('90')
+    await expect(visible(page.getByText('24 hours, up to 2 GB'))).toBeVisible()
     expect(errors).toEqual([])
   })
 
@@ -339,7 +345,7 @@ test('viewer: change buttons are disabled with a reason', async ({ page }) => {
   await expect(add).toBeDisabled()
   await expect(add).toHaveAttribute('title', /Admin/)
   await page.goto('/logs?tab=retention')
-  await expect(page.getByLabel('Keep logs for', { exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Change the shared limit' })).toBeDisabled()
 })
 
 test.describe('logs: clean install', () => {

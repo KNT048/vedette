@@ -63,9 +63,10 @@ func isControl(r rune) bool {
 // Ingest stores a batch of received lines in one transaction on logs.db: at most one write per batch, never on the
 // main database, so a flood never waits for the core writer and never holds it. Lines of a source that is not declared
 // are dropped and counted (FORBID-5). At most MaxBatch lines (ErrBatchTooLarge). A line's time is its receive time,
-// receive time, and one outside [now - retention, now] (zero, in the future, older than the retention) is now: a line
-// dated on the retention boundary would be deleted by the next purge. When the pages logs.db uses pass the bound (the
-// storage limit, or the disk room: limits, read from a cache) the purge job is woken (at most one purge at a time, in the job); Ingest
+// receive time, and one outside [now - what its source keeps, now] (zero, in the future, older) is now: a line
+// dated on that boundary would be deleted by the next purge. The lines of a source that does not save them (Policy) are read like the
+// others, for the counters, the matching and Received, and are not written. When what the sources keep passes the shared limit, or
+// the pages of logs.db the disk room (limits, read from a cache), the purge job is woken (at most one purge at a time, in the job); Ingest
 // never waits for it. While storing is paused (the disk is nearly full for reasons other than the logs: settlePause) the lines of
 // declared sources are not written to logs_events and are counted (IngestResult.Dropped); the counters, the IOC hits and Received go
 // on as usual, and the purge is not woken.
@@ -82,11 +83,10 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		return res, err
 	}
 	now := s.ts()
-	days, err := s.Retention(ctx)
+	pol, err := s.policies(ctx)
 	if err != nil {
 		return res, err
 	}
-	oldest := now.Add(-time.Duration(days) * 24 * time.Hour)
 	type key struct {
 		source string
 		bucket int64
@@ -94,17 +94,21 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	buckets := map[key]int{}
 	seen := map[string]time.Time{}
 	keep := make([]Line, 0, len(lines))
+	save := make([]Line, 0, len(lines))
 	for _, l := range lines {
 		if known[l.SourceID] == "" {
 			res.Unknown++
 			continue
 		}
-		if l.At.IsZero() || l.At.After(now) || l.At.Before(oldest) {
-			l.At = now // the time is the receive time: one outside [now - retention, now] is a bug of the sender or of the listener
+		if l.At.IsZero() || l.At.After(now) || l.At.Before(now.Add(-pol[l.SourceID].keep())) {
+			l.At = now // the time is the receive time: one outside the time its source keeps is a bug of the sender or of the listener
 		}
 		l.At = l.At.UTC().Truncate(time.Millisecond)
 		l.Text = sanitizeLine(l.Text)
 		keep = append(keep, l)
+		if pol[l.SourceID].SaveLines {
+			save = append(save, l)
+		}
 		buckets[key{l.SourceID, l.At.Unix() / bucketSeconds}]++
 		if l.At.After(seen[l.SourceID]) {
 			seen[l.SourceID] = l.At
@@ -120,19 +124,26 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	space, spaceErr := s.spaceNow(ctx)
 	paused := spaceErr == nil && space.paused
 	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
+	for k, v := range sigs.daily { // the sample is a copy of a line: none is kept of a source that does not save its lines
+		if !pol[k.source].SaveLines {
+			v.sample = ""
+		}
+	}
 	hits, _ := s.matchIOC(ctx, sigs.conns, names) // before the transaction: the writer is not held while the feeds are read
 	var size pages
+	var total int64
+	var full bool
 	var fresh []iocRow
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		fresh = fresh[:0]
 		if !paused {
-			if err := storeLines(ctx, tx, keep); err != nil {
+			if full, err = storeLines(ctx, tx, save, pol); err != nil {
 				return err
 			}
 		}
 		for k, n := range buckets {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO logs_source_buckets (source_id, bucket, lines) VALUES (?, ?, ?) ON CONFLICT (source_id, bucket) DO UPDATE SET lines = lines + excluded.lines`, k.source, k.bucket, n); err != nil {
-				return fmt.Errorf("logs: counting lines: %w", err)
+			if err := countLines(ctx, tx, k.source, k.bucket, n); err != nil {
+				return err
 			}
 		}
 		for id, at := range seen {
@@ -144,6 +155,9 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 			return err
 		}
 		if err := s.storeIOC(ctx, tx, hits, &fresh); err != nil {
+			return err
+		}
+		if total, err = keptBytes(ctx, tx); err != nil { // one row per source
 			return err
 		}
 		size, err = measure(ctx, tx) // two PRAGMAs of the transaction: no scan
@@ -162,34 +176,63 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		}
 		s.cfg.Received(ctx, out)
 	}
+	res.Unsaved = len(keep) - len(save)
 	if paused {
-		s.drop(len(keep))
-		res.Dropped = len(keep)
+		s.drop(len(save))
+		res.Dropped = len(save)
 		return res, nil
 	}
-	res.Stored = len(keep)
-	if spaceErr == nil && size.used > space.effective() {
+	res.Stored = len(save)
+	if full || (spaceErr == nil && space.over(total, size.used)) {
 		s.startPurge()
 	}
 	return res, nil
 }
 
-// storeLines writes the lines of a batch to logs_events and adds their bytes to logs_volume.line_bytes (an older binary reads it).
-func storeLines(ctx context.Context, tx *sql.Tx, lines []Line) error {
+// storeLines writes the lines of a batch to logs_events and adds their bytes to the size of their source and to logs_volume.line_bytes
+// (an older binary reads it). full says that a source is now over its own limit.
+func storeLines(ctx context.Context, tx *sql.Tx, lines []Line, pol map[string]namedPolicy) (full bool, err error) {
+	if len(lines) == 0 {
+		return false, nil
+	}
 	ins, err := tx.PrepareContext(ctx, `INSERT INTO logs_events (ts, source_id, line) VALUES (?, ?, ?)`)
 	if err != nil {
-		return fmt.Errorf("logs: storing lines: %w", err)
+		return false, fmt.Errorf("logs: storing lines: %w", err)
 	}
 	defer func() { _ = ins.Close() }()
-	added := 0
+	added := int64(0)
+	per := map[string]sourceSize{}
 	for _, l := range lines {
-		added += len(l.Text)
+		added += int64(len(l.Text))
+		z := per[l.SourceID]
+		z.bytes, z.lines = z.bytes+int64(len(l.Text)), z.lines+1
+		per[l.SourceID] = z
 		if _, err := ins.ExecContext(ctx, store.FormatTS(l.At), l.SourceID, l.Text); err != nil {
-			return fmt.Errorf("logs: storing a line: %w", err)
+			return false, fmt.Errorf("logs: storing a line: %w", err)
+		}
+	}
+	for id, z := range per {
+		if err := addSize(ctx, tx, id, z.bytes, z.lines); err != nil {
+			return false, err
+		}
+		if limit := pol[id].MaxBytes; limit != nil {
+			now := sourceSize{}
+			if err := tx.QueryRowContext(ctx, `SELECT bytes, lines FROM logs_source_size WHERE source_id = ?`, id).Scan(&now.bytes, &now.lines); err != nil {
+				return false, fmt.Errorf("logs: reading the size of a source: %w", err)
+			}
+			full = full || now.disk() > *limit
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1`, added); err != nil {
-		return fmt.Errorf("logs: counting bytes: %w", err)
+		return false, fmt.Errorf("logs: counting bytes: %w", err)
+	}
+	return full, nil
+}
+
+// countLines adds n lines to a source's 5-minute counter.
+func countLines(ctx context.Context, tx *sql.Tx, source string, bucket int64, n int) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_source_buckets (source_id, bucket, lines) VALUES (?, ?, ?) ON CONFLICT (source_id, bucket) DO UPDATE SET lines = lines + excluded.lines`, source, bucket, n); err != nil {
+		return fmt.Errorf("logs: counting lines: %w", err)
 	}
 	return nil
 }

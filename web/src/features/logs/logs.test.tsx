@@ -178,10 +178,10 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(screen.queryByRole('table', { name: 'Log sources currently received' })).not.toBeInTheDocument()
     await expectNoA11yViolations()
     // the sources are one level down
-    await userEvent.click(screen.getByRole('link', { name: 'Sources 3/4' }))
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Settings/ }))
     const sources = await screen.findByRole('table', { name: 'Log sources currently received' })
-    expect(within(sources).getAllByRole('row')).toHaveLength(5)
-    expect(within(sources).getAllByText('Receiving')).toHaveLength(3)
+    expect(within(sources).getAllByRole('row')).toHaveLength(6) // the header, the mirror port and four devices
+    expect(within(sources).getAllByText('Receiving')).toHaveLength(4)
     // A UDP source's TCP lines are kept too, so the column says both; the mock's sources are UDP
     expect(within(sources).getAllByText(/^UDP and TCP \d+$/).length).toBeGreaterThan(0)
     expect(within(sources).queryByText(/^UDP \d+$/)).toBeNull()
@@ -190,17 +190,16 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     await expectNoA11yViolations()
   })
 
-  it('sources and storage are one level down; the old #anchors and tabs land on their place; other query parameters stay', async () => {
+  it('the sources and what they keep are on one Settings page; the old #anchors and tabs land on their place; other query parameters stay', async () => {
     const view = renderApp('/logs')
-    expect(await screen.findByRole('link', { name: 'Sources 3/4' })).toHaveAttribute('href', '/logs?tab=sources')
-    expect(screen.getByRole('link', { name: 'Kept 30 days' })).toHaveAttribute('href', '/logs?tab=retention')
+    expect(await screen.findByRole('link', { name: 'Settings 1 not sending' })).toHaveAttribute('href', '/logs?tab=sources')
     expect(screen.getByRole('radio', { name: /^Bad destinations/ })).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(screen.getByRole('radio', { name: /^All lines/ }))
     expect(await screen.findByLabelText('Keyword')).toBeInTheDocument()
     view.unmount()
-    for (const [where, place] of [['?x=1#sources', 'Log sources'], ['?x=1#retention', 'Log retention'], ['?x=1&tab=retention#main', 'Log retention']] as const) {
+    for (const where of ['?x=1#sources', '?x=1#retention', '?x=1&tab=retention#main']) {
       const v = renderApp(`/logs${where}`)
-      expect(await screen.findByRole('heading', { level: 1, name: place })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Log settings' })).toBeInTheDocument()
       expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' })).toHaveAttribute('href', '/logs')
       v.unmount()
     }
@@ -229,7 +228,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('a source found by the address its SNMP is read from is the device, not "Not in the inventory"', async () => {
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-      box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, retention_days: 30,
+      box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, mirror: null,
       sources: [{ id: 'ls-1', kind: 'fortigate', name: 'Edge firewall', sender_ip: '192.168.20.1', asset_id: 'a-fw', asset_name: 'Edge firewall', asset_via: 'snmp_read', asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' }],
     })))
     renderApp('/logs?tab=sources')
@@ -241,7 +240,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('a source address that two devices have lists both and does not say it is missing', async () => {
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-      box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, retention_days: 30,
+      box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, mirror: null,
       sources: [{ id: 'ls-1', kind: 'fortigate', name: 'FW', sender_ip: '192.168.20.1', asset_id: null, asset_name: null, asset_via: null, asset_matches: [{ id: 'a-1', name: 'Core switch', via: null }, { id: 'a-2', name: 'Edge firewall', via: 'snmp_read' }], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' }],
     })))
     renderApp('/logs?tab=sources')
@@ -384,8 +383,8 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(screen.getByRole('button', { name: 'Delete FW-HQ' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Device setup for FW-HQ' })).toBeEnabled()
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
-    await userEvent.click(await screen.findByRole('link', { name: /^Kept \d+ days$/ }))
-    expect(await screen.findByLabelText('Keep logs for')).toBeDisabled()
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Settings/ }))
+    expect(await screen.findByRole('button', { name: 'Change the shared limit' })).toBeDisabled()
     const res = await fetch(`${location.origin}/api/v1/logs/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     expect(res.status).toBe(403)
   })
@@ -425,47 +424,8 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(screen.queryByRole('button', { name: 'Search older lines' })).not.toBeInTheDocument()
   })
 
-  it('the retention card shows the space the kept logs use and the space free on the box; an unreadable value says so', async () => {
-    const a = renderApp('/logs?tab=retention')
-    const used = (await screen.findByText('Used by kept logs')).nextElementSibling
-    expect(used).toHaveTextContent('3.6 GB') // the pages in use, what the storage limit counts (the file is 3.7 GB)
-    expect(screen.getByText('Free on the box').nextElementSibling).toHaveTextContent('212.0 GB')
-    a.unmount()
-    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], retention_days: 30, logs_bytes: null, logs_used_bytes: null, disk_free_bytes: null })))
-    renderApp('/logs?tab=retention')
-    expect((await screen.findByText('Free on the box')).nextElementSibling).toHaveTextContent('Not available')
-    expect(screen.getByText('Used by kept logs').nextElementSibling).toHaveTextContent('Not available')
-  })
-
-  it('changing the retention period', async () => {
-    renderApp('/logs?tab=retention')
-    await userEvent.selectOptions(await screen.findByLabelText('Keep logs for'), '90')
-    expect(await screen.findByText('Log retention saved.')).toBeInTheDocument()
-    expect(((await getJson('/logs/sources')).retention_days)).toBe(90)
-  })
-
-  it('shortening the retention asks first: Cancel keeps it, Delete older lines saves; lengthening needs no dialog', async () => {
-    renderApp('/logs?tab=retention')
-    const select = await screen.findByLabelText('Keep logs for')
-    await userEvent.selectOptions(select, '7')
-    const dialog = await screen.findByRole('dialog', { name: 'Keep logs for 7 days only?' })
-    expect(within(dialog).getByText('Log lines older than 7 days will be deleted at the next cleanup (within about an hour) and cannot be restored.')).toBeInTheDocument()
-    await expectNoA11yViolations(dialog)
-    expect((await getJson('/logs/sources')).retention_days).toBe(30)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect((await getJson('/logs/sources')).retention_days).toBe(30)
-    await userEvent.selectOptions(select, '7')
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete older lines' }))
-    await waitFor(async () => expect((await getJson('/logs/sources')).retention_days).toBe(7))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await userEvent.selectOptions(select, '180')
-    await waitFor(async () => expect((await getJson('/logs/sources')).retention_days).toBe(180))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
   it('no sources yet: the empty state says what to do and nothing else is shown', async () => {
-    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], retention_days: 30 })))
+    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], mirror: null })))
     renderApp('/logs')
     expect(await screen.findByText('No device is sending logs to the box yet.')).toBeInTheDocument()
     expect(screen.getByText('No log sources yet')).toBeInTheDocument()
@@ -475,7 +435,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('no sources yet, but syslog arrives: the sender is named once with every protocol it used, a way to add it and a forgery warning', async () => {
     server.use(
-      http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '10.142.0.141', hostname: 'vedette' }, sources: [], retention_days: 30 })),
+      http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '10.142.0.141', hostname: 'vedette' }, sources: [], mirror: null })),
       http.get('*/api/v1/logs/unknown-senders', () => HttpResponse.json({ items: [
         { ip: '10.142.0.145', proto: 'tcp', count: 1, last_seen: new Date().toISOString() },
         { ip: '10.142.0.145', proto: 'udp', count: 2, last_seen: new Date(Date.now() - 60e3).toISOString() },
@@ -494,7 +454,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('the box address is unknown (no LAN range yet): the page says so and the setup shows a clear placeholder', async () => {
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-      box: { ip: null, hostname: 'vedette', lan: null, iface: 'eth0' }, retention_days: 30,
+      box: { ip: null, hostname: 'vedette', lan: null, iface: 'eth0' }, mirror: null,
       sources: [{ id: 'ls-9', kind: 'nginx', name: 'WEB-1', sender_ip: '10.0.0.5', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: new Date().toISOString() }],
     })))
     renderApp('/logs?tab=sources')
@@ -511,7 +471,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('the box address is unknown and the reader is not an administrator: no link to the administrator\'s Devices setup, who to ask instead (#875)', async () => {
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-      box: { ip: null, hostname: 'vedette', lan: null, iface: 'eth0' }, retention_days: 30,
+      box: { ip: null, hostname: 'vedette', lan: null, iface: 'eth0' }, mirror: null,
       sources: [{ id: 'ls-9', kind: 'nginx', name: 'WEB-1', sender_ip: '10.0.0.5', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: new Date().toISOString() }],
     })))
     renderApp('/logs?tab=sources', { role: 'operator' })
@@ -525,17 +485,12 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('a container that cannot see its own address in the declared LAN range says to use the address of the machine, not to add a range', async () => {
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-      box: { ip: null, hostname: 'vedette', lan: '192.168.50.0/24', iface: 'eth0' }, retention_days: 30,
+      box: { ip: null, hostname: 'vedette', lan: '192.168.50.0/24', iface: 'eth0' }, mirror: null,
       sources: [{ id: 'ls-9', kind: 'nginx', name: 'WEB-1', sender_ip: '192.168.50.5', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: new Date().toISOString() }],
     })))
     renderApp('/logs?tab=sources')
     expect(await screen.findByText(/cannot see its own address in your LAN range 192\.168\.50\.0\/24.*the one you open this page on/)).toBeInTheDocument()
     expect(screen.queryByText(/add your LAN range first/)).not.toBeInTheDocument()
-    // no line yet: no size estimate for the retention
-    const ret = renderApp('/logs?tab=retention')
-    expect(await screen.findByText(/no size estimate yet/)).toBeInTheDocument()
-    expect(screen.queryByText(/take about/)).not.toBeInTheDocument()
-    ret.unmount()
     await userEvent.click(await screen.findByRole('button', { name: 'Device setup for WEB-1' }))
     const alert = within(await screen.findByRole('dialog', { name: /Set up WEB-1/ })).getByRole('alert')
     expect(alert).toHaveTextContent('Use the address of the machine that runs Vedette')
@@ -552,7 +507,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     renderApp('/logs')
     expect(await screen.findByText('No log line received yet.')).toBeInTheDocument()
     lines = 34
-    await userEvent.click(screen.getByRole('link', { name: /^Sources / }))
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Settings/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
     expect(await screen.findByText(/^Today: logs look normal/)).toBeInTheDocument()
@@ -589,7 +544,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     renderApp('/logs')
     expect(await screen.findByText('1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
     hits = [hit('h-1', true), hit('h-2', false)]
-    await userEvent.click(screen.getByRole('link', { name: /^Sources / }))
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Settings/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
     expect(await screen.findByText('1 connection and 1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
@@ -598,7 +553,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('syslog from an address that is not a source is named, with a way to add it; a viewer does not see addresses (S-LOG-1)', async () => {
     server.use(
       http.get('*/api/v1/logs/sources', () => HttpResponse.json({
-        box: { ip: null, hostname: 'vedette', lan: '192.168.1.0/24', iface: 'eth0' }, retention_days: 30,
+        box: { ip: null, hostname: 'vedette', lan: '192.168.1.0/24', iface: 'eth0' }, mirror: null,
         sources: [{ id: 'ls-1', kind: 'fortigate', name: 'FW-HQ', sender_ip: '192.168.1.1', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' },
           { id: 'ls-2', kind: 'cisco-asa', name: 'RT-1', sender_ip: '192.168.1.2', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'tcp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' }],
       })),

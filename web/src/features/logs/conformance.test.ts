@@ -12,7 +12,7 @@ import { server } from '@/test/server'
 import type { ZodType } from 'zod'
 import { sessionStore } from '@/mocks/stores'
 import type { Role } from '@/lib/session'
-import { Digest, EventsResponse, LogSource, SiemConfig, SourcesResponse } from './contract'
+import { Digest, EventsResponse, LogSource, SiemConfig, SourcesResponse, SourceStorage } from './contract'
 
 const REAL = import.meta.env.VITE_LOGS_REAL_URL as string | undefined
 const USER: Record<Role, string> = { admin: 'u-admin', operator: 'u-op', viewer: 'u-view' }
@@ -76,6 +76,7 @@ async function call(target: 'mock' | 'real', s: Step, c: Ctx): Promise<Res> {
 }
 
 const SRC = (over: Record<string, unknown> = {}) => ({ kind: 'fortigate', name: 'conf-fw', sender_ip: '192.168.77.5', proto: 'udp', port: 514, ...over })
+const KEEP = (over: Record<string, unknown> = {}) => ({ save_lines: true, keep_hours: 720, max_bytes: null, ...over })
 const KEY = 'conformance-key-0123456789'
 const SIEM = (over: Record<string, unknown> = {}) => ({ enabled: false, format: 'syslog', host: '192.168.77.50', port: 514, proto: 'udp', url: '', events: ['findings', 'alerts'], ...over })
 const ID = (c: Ctx) => `/logs/sources/${c.id}`
@@ -83,11 +84,11 @@ const ID = (c: Ctx) => `/logs/sources/${c.id}`
 const steps: Step[] = [
   // ---- reads and roles
   { name: 'sources', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse,
-    check: (b) => { expect([7, 30, 90, 180]).toContain(b.retention_days); expect(typeof b.box.hostname).toBe('string') } },
+    check: (b) => { expect(b.shared_bytes).toBeGreaterThan(0); expect(typeof b.box.hostname).toBe('string') } },
   { name: 'no session', role: null, method: 'GET', path: '/logs/sources', status: 401, code: 'unauthenticated' },
   { name: 'viewer cannot add a source', role: 'viewer', method: 'POST', path: '/logs/sources', body: SRC(), status: 403, code: 'forbidden' },
   { name: 'operator cannot add a source', role: 'operator', method: 'POST', path: '/logs/sources', body: SRC(), status: 403, code: 'forbidden' },
-  { name: 'operator cannot change the retention', role: 'operator', method: 'PUT', path: '/logs/retention', body: { days: 7 }, status: 403, code: 'forbidden' },
+  { name: 'operator cannot change what a source keeps', role: 'operator', method: 'PUT', path: '/logs/sources/span/storage', body: KEEP(), status: 403, code: 'forbidden' },
   { name: 'viewer cannot delete a source', role: 'viewer', method: 'DELETE', path: '/logs/sources/ls-1', status: 403, code: 'forbidden' },
 
   // ---- sources
@@ -111,6 +112,16 @@ const steps: Step[] = [
   { name: 'edit an unknown source', role: 'admin', method: 'PUT', path: '/logs/sources/ls-nope', body: SRC({ sender_ip: '192.168.77.9' }), status: 404, code: 'not_found' },
   { name: 'delete an unknown source', role: 'admin', method: 'DELETE', path: '/logs/sources/ls-nope', status: 404, code: 'not_found' },
 
+  // ---- what a source keeps
+  { name: 'a new source saves for 30 days with no limit', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse,
+    check: (b, c) => expect(b.sources.find((s: { id: string }) => s.id === c.id)).toMatchObject({ save_lines: true, keep_hours: 720, max_bytes: null, kept_bytes: 0, oldest_line_at: null }) },
+  { name: 'keep 24 hours, at most 0.5 GB', role: 'admin', method: 'PUT', path: (c) => `${ID(c)}/storage`, body: KEEP({ keep_hours: 24, max_bytes: 5e8 }), status: 200, schema: SourceStorage, check: (b) => expect(b).toEqual({ save_lines: true, keep_hours: 24, max_bytes: 5e8 }) },
+  { name: 'keep 14 days', role: 'admin', method: 'PUT', path: (c) => `${ID(c)}/storage`, body: KEEP({ keep_hours: 336 }), status: 400, code: 'bad_keep', real: { code: 'invalid' } },
+  { name: 'a limit under 0.1 GB', role: 'admin', method: 'PUT', path: (c) => `${ID(c)}/storage`, body: KEEP({ max_bytes: 99_999_999 }), status: 400, code: 'bad_storage_limit' },
+  { name: 'what an unknown source keeps', role: 'admin', method: 'PUT', path: '/logs/sources/ls-nope/storage', body: KEEP(), status: 404, code: 'not_found' },
+  { name: 'save the mirror port for 7 days', role: 'admin', method: 'PUT', path: '/logs/sources/span/storage', body: KEEP({ keep_hours: 168 }), status: 200, schema: SourceStorage },
+  { name: 'the mirror port off again', role: 'admin', method: 'PUT', path: '/logs/sources/span/storage', body: KEEP({ save_lines: false, keep_hours: 168 }), status: 200, check: (b) => expect(b.save_lines).toBe(false) },
+
   // ---- events
   { name: 'events of the last 24 hours', role: 'viewer', method: 'GET', path: '/logs/events?window=24h', status: 200, schema: EventsResponse,
     check: (b) => { expect(b.events.length).toBeLessThanOrEqual(200); expect(b.total).toBeGreaterThanOrEqual(b.events.length) } },
@@ -125,16 +136,13 @@ const steps: Step[] = [
   { name: 'delete the source', role: 'admin', method: 'DELETE', path: ID, status: 204 },
   { name: 'delete the second source', role: 'admin', method: 'DELETE', path: (c) => `/logs/sources/${c.id2}`, status: 204 },
   { name: 'delete it again', role: 'admin', method: 'DELETE', path: ID, status: 404, code: 'not_found' },
-  { name: 'retention 90 days', role: 'admin', method: 'PUT', path: '/logs/retention', body: { days: 90 }, status: 200, check: (b) => expect(b).toEqual({ retention_days: 90 }) },
-  { name: 'it is read back', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse, check: (b) => expect(b.retention_days).toBe(90) },
-  { name: 'retention 14 days', role: 'admin', method: 'PUT', path: '/logs/retention', body: { days: 14 }, status: 400, code: 'bad_days', real: { code: 'invalid' } },
-  { name: 'retention back to 30 days', role: 'admin', method: 'PUT', path: '/logs/retention', body: { days: 30 }, status: 200, check: (b) => expect(b.retention_days).toBe(30) },
   { name: 'storage limit: under 1 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 999_999_999 }, status: 400, code: 'bad_storage_limit' },
   { name: 'storage limit: over 100,000 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 100_000_000_000_001 }, status: 400, code: 'bad_storage_limit' },
   { name: 'storage limit: an operator cannot change it', role: 'operator', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 403, code: 'forbidden' },
-  { name: 'storage limit: no limit', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: null }) },
+  { name: 'storage limit: automatic', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: null }) },
   { name: 'storage limit: read back as null', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse, check: (b) => expect(b.max_bytes).toBeNull() },
-  { name: 'storage limit: back to 4 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 4_000_000_000 }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: 4_000_000_000 }) },
+  { name: 'storage limit: 8 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 8_000_000_000 }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: 8_000_000_000 }) },
+  { name: 'storage limit: back to automatic', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 200 },
   // ---- SIEM: the same refusals as the box, in the same order (format, destination, events, key; a webhook without a key last)
   { name: 'siem: viewer cannot read it', role: 'viewer', method: 'GET', path: '/logs/siem', status: 403, code: 'forbidden' },
   { name: 'siem: unknown format', role: 'admin', method: 'PUT', path: '/logs/siem', body: SIEM({ format: 'xml' }), status: 400, code: 'bad_format', real: { code: 'invalid' } },

@@ -594,9 +594,7 @@ func TestPurgeDropsOldSignatureCounters(t *testing.T) {
 		put(h)
 	}
 	for _, days := range []int{180, 7} { // the long retention first: it keeps every sample
-		if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", days); err != nil {
-			t.Fatal(err)
-		}
+		e.keepDays(days)
 		if _, err := e.svc.Purge(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -1559,7 +1557,7 @@ func TestContract_Counts_BucketsAreKeptOneDay(t *testing.T) {
 func TestPurgeBlanksSamplesByRange(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	r, err := e.vol.Reader().QueryContext(t.Context(), `EXPLAIN QUERY PLAN `+blankSamplesSQL, "2026-11-02", "2026-11-02T10:00:00.000Z")
+	r, err := e.vol.Reader().QueryContext(t.Context(), `EXPLAIN QUERY PLAN `+blankSamplesSQL, "2026-11-02", "2026-11-02T10:00:00.000Z", "ls-1")
 	if err != nil {
 		t.Fatal(err)
 	}

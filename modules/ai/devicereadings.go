@@ -34,6 +34,9 @@ type KeptDeviceReading struct {
 	Confidence string    `json:"confidence"`
 }
 
+// keptTypesMax is the most other types a reading of a profile keeps.
+const keptTypesMax = 8
+
 // deviceKeyPrefix starts the ai_setting key of a kept reading.
 const deviceKeyPrefix = "device:"
 
@@ -62,7 +65,7 @@ func (r *KeptDeviceReading) check() error {
 	if err := oneOf("confidence", r.Confidence, "high", "medium", "low"); err != nil {
 		return err
 	}
-	if len(r.CouldBe) > 8 {
+	if len(r.CouldBe) > keptTypesMax {
 		return errors.New("ai: a kept device reading names too many other types")
 	}
 	for _, t := range append([]string{r.Type}, r.CouldBe...) {

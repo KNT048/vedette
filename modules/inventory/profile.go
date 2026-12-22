@@ -74,10 +74,6 @@ func profileText(d AssetCore, services []ServiceRow) string {
 // not the box, not ignored, not one whose type any source states.
 func (s *Service) addProfiles(ctx context.Context, devs []readDevice) ([]readDevice, error) {
 	q := s.db.Reader()
-	set := s.recogSet()
-	if set == nil {
-		return devs, nil
-	}
 	st, err := loadSettings(ctx, q)
 	if err != nil {
 		return nil, err
@@ -97,19 +93,14 @@ func (s *Service) addProfiles(ctx context.Context, devs []readDevice) ([]readDev
 	}
 	day := store.FormatTS(s.clock().UTC().Truncate(24 * time.Hour)) // the profile is what the box holds today; one time a day, so a pass that finds nothing new writes nothing
 	for _, d := range items {
-		text := profileText(d.AssetCore, d.Services)
-		if text == "" {
-			continue
-		}
-		names, err := s.ownNamesOf(ctx, q, d.ID)
+		text, hash, err := s.profileOf(ctx, q, d)
 		if err != nil {
 			return nil, err
 		}
-		if text = redactAgain(set, saysProfile, text, names); text == "" {
+		if text == "" {
 			continue
 		}
-		sum := sha256.Sum256([]byte(saysProfile + "\x1f" + text))
-		t := saysText{kind: saysProfile, hash: hex.EncodeToString(sum[:]), text: text, heard: day, careful: st.carefulTypes(d.Guess)}
+		t := saysText{kind: saysProfile, hash: hash, text: text, heard: day, careful: st.carefulTypes(d.Guess)}
 		if i, ok := at[d.ID]; ok {
 			devs[i].texts = append(devs[i].texts, t)
 			continue
@@ -117,6 +108,91 @@ func (s *Service) addProfiles(ctx context.Context, devs []readDevice) ([]readDev
 		devs = append(devs, readDevice{id: d.ID, texts: []saysText{t}})
 	}
 	return devs, nil
+}
+
+// profileOf is the device's profile as it may be sent, and its hash; "" when it has none.
+func (s *Service) profileOf(ctx context.Context, q querier, d Device) (text, hash string, err error) {
+	set := s.recogSet()
+	if text = profileText(d.AssetCore, d.Services); text == "" || set == nil {
+		return "", "", nil
+	}
+	names, err := s.ownNamesOf(ctx, q, d.ID)
+	if err != nil {
+		return "", "", err
+	}
+	if text = redactAgain(set, saysProfile, text, names); text == "" {
+		return "", "", nil
+	}
+	sum := sha256.Sum256([]byte(saysProfile + "\x1f" + text))
+	return text, hex.EncodeToString(sum[:]), nil
+}
+
+// versionsMayBeRead says a device of unknown type may have the versions of its services read (ScanDecision.VersionsOnly), decided on what
+// the box holds now, never on a type that went stale: some source applies a type to it, the source is on, no applied type is a careful
+// one, each stands next to what the box's own rules guess of the device now and to every type the AI layer read its profile may be, and a type the AI layer read is of the profile the device
+// has now, while the AI's values may be held.
+func (s *Service) versionsMayBeRead(ctx context.Context, id string, st Settings) (bool, error) {
+	q := s.db.Reader()
+	types := map[AppliedSource]appliedRow{}
+	for _, src := range appliedSources {
+		rows, err := appliedRowsOf(ctx, q, id, src)
+		if err != nil {
+			return false, err
+		}
+		r, ok := rows["kind"]
+		if !ok {
+			continue
+		}
+		if st.carefulType(r.value) {
+			return false, nil
+		}
+		on, err := sourceOn(ctx, q, src)
+		if err != nil {
+			return false, err
+		}
+		if on {
+			types[src] = r
+		}
+	}
+	if len(types) == 0 {
+		return false, nil
+	}
+	items, err := s.loadDevices(ctx, q, `WHERE a.id = ?`, 0, id)
+	if err != nil || len(items) == 0 {
+		return false, err
+	}
+	s.addGuesses(ctx, []*AssetCore{&items[0].AssetCore})
+	text, hash, err := s.profileOf(ctx, q, items[0])
+	if err != nil {
+		return false, err
+	}
+	var others []string // what the AI read of the profile the device has now, also when its own type was not applied: a warning about any source's type
+	if text != "" && s.reader != nil {
+		kept, err := s.reader.Kept(ctx, []string{hash})
+		if err != nil {
+			return false, err
+		}
+		if k, ok := kept[hash]; ok {
+			others = append(slices.Clone(k.CouldBe), k.Type)
+			others = slices.DeleteFunc(others, func(t string) bool { return t == "" })
+		}
+	}
+	stands := st.carefulTypes(items[0].Guess)
+	for _, r := range types {
+		if !stands(r.value, others) {
+			return false, nil
+		}
+	}
+	if r, ok := types[SourceAI]; ok {
+		if s.reader == nil {
+			return false, nil
+		}
+		if hold, _ := s.reader.State(ctx); !hold {
+			return false, nil
+		}
+		return r.evidence == profileEvidence+hash, nil
+	}
+	return true, nil
 }
 
 // defaultFragileKinds are the kinds fragile as shipped: a box whose admin shortened the list is still not told a printer is safe to scan.

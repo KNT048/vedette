@@ -218887,10 +218887,12 @@ func (s *LogsGetLogsSiemOKProto) UnmarshalText(data []byte) error {
 }
 
 type LogsGetLogsSourcesOK struct {
-	Box LogsGetLogsSourcesOKBox `json:"box"`
+	// What shared_bytes is with no limit chosen: 70% of the space there is for logs (what they use plus
+	// what is free), less when the disk floor allows less; null when the disk cannot be read.
+	AutoBytes NilInt                  `json:"auto_bytes"`
+	Box       LogsGetLogsSourcesOKBox `json:"box"`
 	// Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB):
-	// past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be
-	// read.
+	// past it the oldest lines are deleted whatever the limits; null when the filesystem cannot be read.
 	DiskFloorBytes NilInt `json:"disk_floor_bytes"`
 	// Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read.
 	DiskFreeBytes NilInt `json:"disk_free_bytes"`
@@ -218899,22 +218901,32 @@ type LogsGetLogsSourcesOK struct {
 	// Disk space the kept logs take, in bytes (the log database and its write-ahead log); null when it
 	// cannot be read.
 	LogsBytes NilInt `json:"logs_bytes"`
-	// Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit
-	// counts; null when it cannot be read.
+	// About how much disk space the kept logs of every source use, in bytes: the sum of their kept_bytes,
+	// what the shared limit counts. The log database itself (logs_bytes) can be larger, about half as much
+	// again after limits have cut some sources for a while; null when it cannot be read.
 	LogsUsedBytes NilInt `json:"logs_used_bytes"`
-	// The storage limit: the disk space the kept logs of every sender together may take, in bytes; null =
-	// no limit (the disk floor still applies).
+	// The lower shared limit an administrator chose, in bytes; null = automatic.
 	MaxBytes NilInt `json:"max_bytes"`
+	// The mirror (SPAN) port as a log source; null when no network card is set as one.
+	Mirror NilLogsGetLogsSourcesOKMirror `json:"mirror"`
 	// Receive time of the oldest line kept; null when none is kept.
 	OldestLineAt NilDateTime `json:"oldest_line_at"`
 	// Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box
 	// keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by
 	// itself). null = lines are stored.
-	Paused        NilLogsGetLogsSourcesOKPaused     `json:"paused"`
-	RetentionDays int                               `json:"retention_days"`
-	Sources       []LogsGetLogsSourcesOKSourcesItem `json:"sources"`
+	Paused NilLogsGetLogsSourcesOKPaused `json:"paused"`
+	// The disk space the kept logs of every source together may take now, in bytes: the lowest of
+	// max_bytes, auto_bytes and what leaves the disk floor free. Past it the oldest lines of the source
+	// that keeps the most are deleted.
+	SharedBytes NilInt                            `json:"shared_bytes"`
+	Sources     []LogsGetLogsSourcesOKSourcesItem `json:"sources"`
 	// The last time the oldest lines were deleted for space rather than age; null when never.
 	SpaceCut NilLogsGetLogsSourcesOKSpaceCut `json:"space_cut"`
+}
+
+// GetAutoBytes returns the value of AutoBytes.
+func (s *LogsGetLogsSourcesOK) GetAutoBytes() NilInt {
+	return s.AutoBytes
 }
 
 // GetBox returns the value of Box.
@@ -218952,6 +218964,11 @@ func (s *LogsGetLogsSourcesOK) GetMaxBytes() NilInt {
 	return s.MaxBytes
 }
 
+// GetMirror returns the value of Mirror.
+func (s *LogsGetLogsSourcesOK) GetMirror() NilLogsGetLogsSourcesOKMirror {
+	return s.Mirror
+}
+
 // GetOldestLineAt returns the value of OldestLineAt.
 func (s *LogsGetLogsSourcesOK) GetOldestLineAt() NilDateTime {
 	return s.OldestLineAt
@@ -218962,9 +218979,9 @@ func (s *LogsGetLogsSourcesOK) GetPaused() NilLogsGetLogsSourcesOKPaused {
 	return s.Paused
 }
 
-// GetRetentionDays returns the value of RetentionDays.
-func (s *LogsGetLogsSourcesOK) GetRetentionDays() int {
-	return s.RetentionDays
+// GetSharedBytes returns the value of SharedBytes.
+func (s *LogsGetLogsSourcesOK) GetSharedBytes() NilInt {
+	return s.SharedBytes
 }
 
 // GetSources returns the value of Sources.
@@ -218975,6 +218992,11 @@ func (s *LogsGetLogsSourcesOK) GetSources() []LogsGetLogsSourcesOKSourcesItem {
 // GetSpaceCut returns the value of SpaceCut.
 func (s *LogsGetLogsSourcesOK) GetSpaceCut() NilLogsGetLogsSourcesOKSpaceCut {
 	return s.SpaceCut
+}
+
+// SetAutoBytes sets the value of AutoBytes.
+func (s *LogsGetLogsSourcesOK) SetAutoBytes(val NilInt) {
+	s.AutoBytes = val
 }
 
 // SetBox sets the value of Box.
@@ -219012,6 +219034,11 @@ func (s *LogsGetLogsSourcesOK) SetMaxBytes(val NilInt) {
 	s.MaxBytes = val
 }
 
+// SetMirror sets the value of Mirror.
+func (s *LogsGetLogsSourcesOK) SetMirror(val NilLogsGetLogsSourcesOKMirror) {
+	s.Mirror = val
+}
+
 // SetOldestLineAt sets the value of OldestLineAt.
 func (s *LogsGetLogsSourcesOK) SetOldestLineAt(val NilDateTime) {
 	s.OldestLineAt = val
@@ -219022,9 +219049,9 @@ func (s *LogsGetLogsSourcesOK) SetPaused(val NilLogsGetLogsSourcesOKPaused) {
 	s.Paused = val
 }
 
-// SetRetentionDays sets the value of RetentionDays.
-func (s *LogsGetLogsSourcesOK) SetRetentionDays(val int) {
-	s.RetentionDays = val
+// SetSharedBytes sets the value of SharedBytes.
+func (s *LogsGetLogsSourcesOK) SetSharedBytes(val NilInt) {
+	s.SharedBytes = val
 }
 
 // SetSources sets the value of Sources.
@@ -219240,6 +219267,218 @@ func (s *LogsGetLogsSourcesOKBoxTLSKind) UnmarshalText(data []byte) error {
 	}
 }
 
+type LogsGetLogsSourcesOKMirror struct {
+	// The id its lines carry (source_id of GET /logs/events) and that PUT /logs/sources/{id}/storage takes.
+	ID string `json:"id"`
+	// The network card set as the mirror (SPAN) port.
+	Iface string `json:"iface"`
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsGetLogsSourcesOKMirrorKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source take now.
+	KeptBytes    int         `json:"kept_bytes"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Lines stored in the last hour; 0 while they are not saved.
+	LinesPerHour int `json:"lines_per_hour"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	Name     string `json:"name"`
+	// Receive time of the oldest stored line of this source; null when none is stored.
+	OldestLineAt NilDateTime `json:"oldest_line_at"`
+	PacketsPerS  int         `json:"packets_per_s"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool `json:"save_lines"`
+	// Receiving = traffic of other devices arrives on the card; silent = no cable link, no traffic, or
+	// only the box's own.
+	State LogsGetLogsSourcesOKMirrorState `json:"state"`
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsSourcesOKMirror) GetID() string {
+	return s.ID
+}
+
+// GetIface returns the value of Iface.
+func (s *LogsGetLogsSourcesOKMirror) GetIface() string {
+	return s.Iface
+}
+
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsGetLogsSourcesOKMirror) GetKeepHours() LogsGetLogsSourcesOKMirrorKeepHours {
+	return s.KeepHours
+}
+
+// GetKeptBytes returns the value of KeptBytes.
+func (s *LogsGetLogsSourcesOKMirror) GetKeptBytes() int {
+	return s.KeptBytes
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *LogsGetLogsSourcesOKMirror) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetLinesPerHour returns the value of LinesPerHour.
+func (s *LogsGetLogsSourcesOKMirror) GetLinesPerHour() int {
+	return s.LinesPerHour
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsGetLogsSourcesOKMirror) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// GetName returns the value of Name.
+func (s *LogsGetLogsSourcesOKMirror) GetName() string {
+	return s.Name
+}
+
+// GetOldestLineAt returns the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOKMirror) GetOldestLineAt() NilDateTime {
+	return s.OldestLineAt
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *LogsGetLogsSourcesOKMirror) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsGetLogsSourcesOKMirror) GetSaveLines() bool {
+	return s.SaveLines
+}
+
+// GetState returns the value of State.
+func (s *LogsGetLogsSourcesOKMirror) GetState() LogsGetLogsSourcesOKMirrorState {
+	return s.State
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsSourcesOKMirror) SetID(val string) {
+	s.ID = val
+}
+
+// SetIface sets the value of Iface.
+func (s *LogsGetLogsSourcesOKMirror) SetIface(val string) {
+	s.Iface = val
+}
+
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsGetLogsSourcesOKMirror) SetKeepHours(val LogsGetLogsSourcesOKMirrorKeepHours) {
+	s.KeepHours = val
+}
+
+// SetKeptBytes sets the value of KeptBytes.
+func (s *LogsGetLogsSourcesOKMirror) SetKeptBytes(val int) {
+	s.KeptBytes = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *LogsGetLogsSourcesOKMirror) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetLinesPerHour sets the value of LinesPerHour.
+func (s *LogsGetLogsSourcesOKMirror) SetLinesPerHour(val int) {
+	s.LinesPerHour = val
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsGetLogsSourcesOKMirror) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
+// SetName sets the value of Name.
+func (s *LogsGetLogsSourcesOKMirror) SetName(val string) {
+	s.Name = val
+}
+
+// SetOldestLineAt sets the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOKMirror) SetOldestLineAt(val NilDateTime) {
+	s.OldestLineAt = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *LogsGetLogsSourcesOKMirror) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsGetLogsSourcesOKMirror) SetSaveLines(val bool) {
+	s.SaveLines = val
+}
+
+// SetState sets the value of State.
+func (s *LogsGetLogsSourcesOKMirror) SetState(val LogsGetLogsSourcesOKMirrorState) {
+	s.State = val
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsGetLogsSourcesOKMirrorKeepHours float64
+
+const (
+	LogsGetLogsSourcesOKMirrorKeepHours24   LogsGetLogsSourcesOKMirrorKeepHours = 24
+	LogsGetLogsSourcesOKMirrorKeepHours168  LogsGetLogsSourcesOKMirrorKeepHours = 168
+	LogsGetLogsSourcesOKMirrorKeepHours720  LogsGetLogsSourcesOKMirrorKeepHours = 720
+	LogsGetLogsSourcesOKMirrorKeepHours2160 LogsGetLogsSourcesOKMirrorKeepHours = 2160
+	LogsGetLogsSourcesOKMirrorKeepHours4320 LogsGetLogsSourcesOKMirrorKeepHours = 4320
+)
+
+// AllValues returns all LogsGetLogsSourcesOKMirrorKeepHours values.
+func (LogsGetLogsSourcesOKMirrorKeepHours) AllValues() []LogsGetLogsSourcesOKMirrorKeepHours {
+	return []LogsGetLogsSourcesOKMirrorKeepHours{
+		LogsGetLogsSourcesOKMirrorKeepHours24,
+		LogsGetLogsSourcesOKMirrorKeepHours168,
+		LogsGetLogsSourcesOKMirrorKeepHours720,
+		LogsGetLogsSourcesOKMirrorKeepHours2160,
+		LogsGetLogsSourcesOKMirrorKeepHours4320,
+	}
+}
+
+// Receiving = traffic of other devices arrives on the card; silent = no cable link, no traffic, or
+// only the box's own.
+type LogsGetLogsSourcesOKMirrorState string
+
+const (
+	LogsGetLogsSourcesOKMirrorStateReceiving LogsGetLogsSourcesOKMirrorState = "receiving"
+	LogsGetLogsSourcesOKMirrorStateSilent    LogsGetLogsSourcesOKMirrorState = "silent"
+)
+
+// AllValues returns all LogsGetLogsSourcesOKMirrorState values.
+func (LogsGetLogsSourcesOKMirrorState) AllValues() []LogsGetLogsSourcesOKMirrorState {
+	return []LogsGetLogsSourcesOKMirrorState{
+		LogsGetLogsSourcesOKMirrorStateReceiving,
+		LogsGetLogsSourcesOKMirrorStateSilent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesOKMirrorState) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesOKMirrorStateReceiving:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKMirrorStateSilent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesOKMirrorState) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesOKMirrorState(data) {
+	case LogsGetLogsSourcesOKMirrorStateReceiving:
+		*s = LogsGetLogsSourcesOKMirrorStateReceiving
+		return nil
+	case LogsGetLogsSourcesOKMirrorStateSilent:
+		*s = LogsGetLogsSourcesOKMirrorStateSilent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type LogsGetLogsSourcesOKPaused struct {
 	// Lines of declared sources not stored since then (counted in memory: from 0 after a restart).
 	LinesDropped int `json:"lines_dropped"`
@@ -219279,17 +219518,29 @@ type LogsGetLogsSourcesOKSourcesItem struct {
 	AssetVia NilLogsGetLogsSourcesOKSourcesItemAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString                            `json:"client_cert_sha256"`
-	CreatedAt        time.Time                            `json:"created_at"`
-	ID               string                               `json:"id"`
-	Kind             LogsGetLogsSourcesOKSourcesItemKind  `json:"kind"`
-	LastReceived     NilDateTime                          `json:"last_received"`
-	LinesPerHour     int                                  `json:"lines_per_hour"`
-	Name             string                               `json:"name"`
-	Port             int                                  `json:"port"`
-	Proto            LogsGetLogsSourcesOKSourcesItemProto `json:"proto"`
-	SenderIP         string                               `json:"sender_ip"`
-	State            LogsGetLogsSourcesOKSourcesItemState `json:"state"`
+	ClientCertSHA256 NilString `json:"client_cert_sha256"`
+	CreatedAt        time.Time `json:"created_at"`
+	ID               string    `json:"id"`
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsGetLogsSourcesOKSourcesItemKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source take now.
+	KeptBytes    int                                 `json:"kept_bytes"`
+	Kind         LogsGetLogsSourcesOKSourcesItemKind `json:"kind"`
+	LastReceived NilDateTime                         `json:"last_received"`
+	LinesPerHour int                                 `json:"lines_per_hour"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	Name     string `json:"name"`
+	// Receive time of the oldest stored line of this source; null when none is stored.
+	OldestLineAt NilDateTime                          `json:"oldest_line_at"`
+	Port         int                                  `json:"port"`
+	Proto        LogsGetLogsSourcesOKSourcesItemProto `json:"proto"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool                                 `json:"save_lines"`
+	SenderIP  string                               `json:"sender_ip"`
+	State     LogsGetLogsSourcesOKSourcesItemState `json:"state"`
 }
 
 // GetAssetID returns the value of AssetID.
@@ -219327,6 +219578,16 @@ func (s *LogsGetLogsSourcesOKSourcesItem) GetID() string {
 	return s.ID
 }
 
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetKeepHours() LogsGetLogsSourcesOKSourcesItemKeepHours {
+	return s.KeepHours
+}
+
+// GetKeptBytes returns the value of KeptBytes.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetKeptBytes() int {
+	return s.KeptBytes
+}
+
 // GetKind returns the value of Kind.
 func (s *LogsGetLogsSourcesOKSourcesItem) GetKind() LogsGetLogsSourcesOKSourcesItemKind {
 	return s.Kind
@@ -219342,9 +219603,19 @@ func (s *LogsGetLogsSourcesOKSourcesItem) GetLinesPerHour() int {
 	return s.LinesPerHour
 }
 
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
 // GetName returns the value of Name.
 func (s *LogsGetLogsSourcesOKSourcesItem) GetName() string {
 	return s.Name
+}
+
+// GetOldestLineAt returns the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetOldestLineAt() NilDateTime {
+	return s.OldestLineAt
 }
 
 // GetPort returns the value of Port.
@@ -219355,6 +219626,11 @@ func (s *LogsGetLogsSourcesOKSourcesItem) GetPort() int {
 // GetProto returns the value of Proto.
 func (s *LogsGetLogsSourcesOKSourcesItem) GetProto() LogsGetLogsSourcesOKSourcesItemProto {
 	return s.Proto
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetSaveLines() bool {
+	return s.SaveLines
 }
 
 // GetSenderIP returns the value of SenderIP.
@@ -219402,6 +219678,16 @@ func (s *LogsGetLogsSourcesOKSourcesItem) SetID(val string) {
 	s.ID = val
 }
 
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetKeepHours(val LogsGetLogsSourcesOKSourcesItemKeepHours) {
+	s.KeepHours = val
+}
+
+// SetKeptBytes sets the value of KeptBytes.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetKeptBytes(val int) {
+	s.KeptBytes = val
+}
+
 // SetKind sets the value of Kind.
 func (s *LogsGetLogsSourcesOKSourcesItem) SetKind(val LogsGetLogsSourcesOKSourcesItemKind) {
 	s.Kind = val
@@ -219417,9 +219703,19 @@ func (s *LogsGetLogsSourcesOKSourcesItem) SetLinesPerHour(val int) {
 	s.LinesPerHour = val
 }
 
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
 // SetName sets the value of Name.
 func (s *LogsGetLogsSourcesOKSourcesItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetOldestLineAt sets the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetOldestLineAt(val NilDateTime) {
+	s.OldestLineAt = val
 }
 
 // SetPort sets the value of Port.
@@ -219430,6 +219726,11 @@ func (s *LogsGetLogsSourcesOKSourcesItem) SetPort(val int) {
 // SetProto sets the value of Proto.
 func (s *LogsGetLogsSourcesOKSourcesItem) SetProto(val LogsGetLogsSourcesOKSourcesItemProto) {
 	s.Proto = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetSaveLines(val bool) {
+	s.SaveLines = val
 }
 
 // SetSenderIP sets the value of SenderIP.
@@ -219543,6 +219844,28 @@ func (s *LogsGetLogsSourcesOKSourcesItemAssetVia) UnmarshalText(data []byte) err
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsGetLogsSourcesOKSourcesItemKeepHours float64
+
+const (
+	LogsGetLogsSourcesOKSourcesItemKeepHours24   LogsGetLogsSourcesOKSourcesItemKeepHours = 24
+	LogsGetLogsSourcesOKSourcesItemKeepHours168  LogsGetLogsSourcesOKSourcesItemKeepHours = 168
+	LogsGetLogsSourcesOKSourcesItemKeepHours720  LogsGetLogsSourcesOKSourcesItemKeepHours = 720
+	LogsGetLogsSourcesOKSourcesItemKeepHours2160 LogsGetLogsSourcesOKSourcesItemKeepHours = 2160
+	LogsGetLogsSourcesOKSourcesItemKeepHours4320 LogsGetLogsSourcesOKSourcesItemKeepHours = 4320
+)
+
+// AllValues returns all LogsGetLogsSourcesOKSourcesItemKeepHours values.
+func (LogsGetLogsSourcesOKSourcesItemKeepHours) AllValues() []LogsGetLogsSourcesOKSourcesItemKeepHours {
+	return []LogsGetLogsSourcesOKSourcesItemKeepHours{
+		LogsGetLogsSourcesOKSourcesItemKeepHours24,
+		LogsGetLogsSourcesOKSourcesItemKeepHours168,
+		LogsGetLogsSourcesOKSourcesItemKeepHours720,
+		LogsGetLogsSourcesOKSourcesItemKeepHours2160,
+		LogsGetLogsSourcesOKSourcesItemKeepHours4320,
 	}
 }
 
@@ -220007,7 +220330,7 @@ func (s *LogsGetLogsSourcesOKSourcesItemState) UnmarshalText(data []byte) error 
 
 type LogsGetLogsSourcesOKSpaceCut struct {
 	At time.Time `json:"at"`
-	// Limit = the storage limit; disk = the disk floor.
+	// Limit = the shared limit; disk = the disk floor.
 	By LogsGetLogsSourcesOKSpaceCutBy `json:"by"`
 }
 
@@ -220031,7 +220354,7 @@ func (s *LogsGetLogsSourcesOKSpaceCut) SetBy(val LogsGetLogsSourcesOKSpaceCutBy)
 	s.By = val
 }
 
-// Limit = the storage limit; disk = the disk floor.
+// Limit = the shared limit; disk = the disk floor.
 type LogsGetLogsSourcesOKSpaceCutBy string
 
 const (
@@ -220236,17 +220559,29 @@ type LogsPostLogsSourcesCreated struct {
 	AssetVia NilLogsPostLogsSourcesCreatedAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString                       `json:"client_cert_sha256"`
-	CreatedAt        time.Time                       `json:"created_at"`
-	ID               string                          `json:"id"`
-	Kind             LogsPostLogsSourcesCreatedKind  `json:"kind"`
-	LastReceived     NilDateTime                     `json:"last_received"`
-	LinesPerHour     int                             `json:"lines_per_hour"`
-	Name             string                          `json:"name"`
-	Port             int                             `json:"port"`
-	Proto            LogsPostLogsSourcesCreatedProto `json:"proto"`
-	SenderIP         string                          `json:"sender_ip"`
-	State            LogsPostLogsSourcesCreatedState `json:"state"`
+	ClientCertSHA256 NilString `json:"client_cert_sha256"`
+	CreatedAt        time.Time `json:"created_at"`
+	ID               string    `json:"id"`
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsPostLogsSourcesCreatedKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source take now.
+	KeptBytes    int                            `json:"kept_bytes"`
+	Kind         LogsPostLogsSourcesCreatedKind `json:"kind"`
+	LastReceived NilDateTime                    `json:"last_received"`
+	LinesPerHour int                            `json:"lines_per_hour"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	Name     string `json:"name"`
+	// Receive time of the oldest stored line of this source; null when none is stored.
+	OldestLineAt NilDateTime                     `json:"oldest_line_at"`
+	Port         int                             `json:"port"`
+	Proto        LogsPostLogsSourcesCreatedProto `json:"proto"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool                            `json:"save_lines"`
+	SenderIP  string                          `json:"sender_ip"`
+	State     LogsPostLogsSourcesCreatedState `json:"state"`
 }
 
 // GetAssetID returns the value of AssetID.
@@ -220284,6 +220619,16 @@ func (s *LogsPostLogsSourcesCreated) GetID() string {
 	return s.ID
 }
 
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsPostLogsSourcesCreated) GetKeepHours() LogsPostLogsSourcesCreatedKeepHours {
+	return s.KeepHours
+}
+
+// GetKeptBytes returns the value of KeptBytes.
+func (s *LogsPostLogsSourcesCreated) GetKeptBytes() int {
+	return s.KeptBytes
+}
+
 // GetKind returns the value of Kind.
 func (s *LogsPostLogsSourcesCreated) GetKind() LogsPostLogsSourcesCreatedKind {
 	return s.Kind
@@ -220299,9 +220644,19 @@ func (s *LogsPostLogsSourcesCreated) GetLinesPerHour() int {
 	return s.LinesPerHour
 }
 
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPostLogsSourcesCreated) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
 // GetName returns the value of Name.
 func (s *LogsPostLogsSourcesCreated) GetName() string {
 	return s.Name
+}
+
+// GetOldestLineAt returns the value of OldestLineAt.
+func (s *LogsPostLogsSourcesCreated) GetOldestLineAt() NilDateTime {
+	return s.OldestLineAt
 }
 
 // GetPort returns the value of Port.
@@ -220312,6 +220667,11 @@ func (s *LogsPostLogsSourcesCreated) GetPort() int {
 // GetProto returns the value of Proto.
 func (s *LogsPostLogsSourcesCreated) GetProto() LogsPostLogsSourcesCreatedProto {
 	return s.Proto
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsPostLogsSourcesCreated) GetSaveLines() bool {
+	return s.SaveLines
 }
 
 // GetSenderIP returns the value of SenderIP.
@@ -220359,6 +220719,16 @@ func (s *LogsPostLogsSourcesCreated) SetID(val string) {
 	s.ID = val
 }
 
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsPostLogsSourcesCreated) SetKeepHours(val LogsPostLogsSourcesCreatedKeepHours) {
+	s.KeepHours = val
+}
+
+// SetKeptBytes sets the value of KeptBytes.
+func (s *LogsPostLogsSourcesCreated) SetKeptBytes(val int) {
+	s.KeptBytes = val
+}
+
 // SetKind sets the value of Kind.
 func (s *LogsPostLogsSourcesCreated) SetKind(val LogsPostLogsSourcesCreatedKind) {
 	s.Kind = val
@@ -220374,9 +220744,19 @@ func (s *LogsPostLogsSourcesCreated) SetLinesPerHour(val int) {
 	s.LinesPerHour = val
 }
 
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPostLogsSourcesCreated) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
 // SetName sets the value of Name.
 func (s *LogsPostLogsSourcesCreated) SetName(val string) {
 	s.Name = val
+}
+
+// SetOldestLineAt sets the value of OldestLineAt.
+func (s *LogsPostLogsSourcesCreated) SetOldestLineAt(val NilDateTime) {
+	s.OldestLineAt = val
 }
 
 // SetPort sets the value of Port.
@@ -220387,6 +220767,11 @@ func (s *LogsPostLogsSourcesCreated) SetPort(val int) {
 // SetProto sets the value of Proto.
 func (s *LogsPostLogsSourcesCreated) SetProto(val LogsPostLogsSourcesCreatedProto) {
 	s.Proto = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsPostLogsSourcesCreated) SetSaveLines(val bool) {
+	s.SaveLines = val
 }
 
 // SetSenderIP sets the value of SenderIP.
@@ -220500,6 +220885,28 @@ func (s *LogsPostLogsSourcesCreatedAssetVia) UnmarshalText(data []byte) error {
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsPostLogsSourcesCreatedKeepHours float64
+
+const (
+	LogsPostLogsSourcesCreatedKeepHours24   LogsPostLogsSourcesCreatedKeepHours = 24
+	LogsPostLogsSourcesCreatedKeepHours168  LogsPostLogsSourcesCreatedKeepHours = 168
+	LogsPostLogsSourcesCreatedKeepHours720  LogsPostLogsSourcesCreatedKeepHours = 720
+	LogsPostLogsSourcesCreatedKeepHours2160 LogsPostLogsSourcesCreatedKeepHours = 2160
+	LogsPostLogsSourcesCreatedKeepHours4320 LogsPostLogsSourcesCreatedKeepHours = 4320
+)
+
+// AllValues returns all LogsPostLogsSourcesCreatedKeepHours values.
+func (LogsPostLogsSourcesCreatedKeepHours) AllValues() []LogsPostLogsSourcesCreatedKeepHours {
+	return []LogsPostLogsSourcesCreatedKeepHours{
+		LogsPostLogsSourcesCreatedKeepHours24,
+		LogsPostLogsSourcesCreatedKeepHours168,
+		LogsPostLogsSourcesCreatedKeepHours720,
+		LogsPostLogsSourcesCreatedKeepHours2160,
+		LogsPostLogsSourcesCreatedKeepHours4320,
 	}
 }
 
@@ -221443,53 +221850,6 @@ func (s *LogsPostLogsSourcesReqProto) UnmarshalText(data []byte) error {
 	}
 }
 
-type LogsPutLogsRetentionOK struct {
-	RetentionDays int `json:"retention_days"`
-}
-
-// GetRetentionDays returns the value of RetentionDays.
-func (s *LogsPutLogsRetentionOK) GetRetentionDays() int {
-	return s.RetentionDays
-}
-
-// SetRetentionDays sets the value of RetentionDays.
-func (s *LogsPutLogsRetentionOK) SetRetentionDays(val int) {
-	s.RetentionDays = val
-}
-
-type LogsPutLogsRetentionReq struct {
-	Days LogsPutLogsRetentionReqDays `json:"days"`
-}
-
-// GetDays returns the value of Days.
-func (s *LogsPutLogsRetentionReq) GetDays() LogsPutLogsRetentionReqDays {
-	return s.Days
-}
-
-// SetDays sets the value of Days.
-func (s *LogsPutLogsRetentionReq) SetDays(val LogsPutLogsRetentionReqDays) {
-	s.Days = val
-}
-
-type LogsPutLogsRetentionReqDays float64
-
-const (
-	LogsPutLogsRetentionReqDays7   LogsPutLogsRetentionReqDays = 7
-	LogsPutLogsRetentionReqDays30  LogsPutLogsRetentionReqDays = 30
-	LogsPutLogsRetentionReqDays90  LogsPutLogsRetentionReqDays = 90
-	LogsPutLogsRetentionReqDays180 LogsPutLogsRetentionReqDays = 180
-)
-
-// AllValues returns all LogsPutLogsRetentionReqDays values.
-func (LogsPutLogsRetentionReqDays) AllValues() []LogsPutLogsRetentionReqDays {
-	return []LogsPutLogsRetentionReqDays{
-		LogsPutLogsRetentionReqDays7,
-		LogsPutLogsRetentionReqDays30,
-		LogsPutLogsRetentionReqDays90,
-		LogsPutLogsRetentionReqDays180,
-	}
-}
-
 type LogsPutLogsSiemOK struct {
 	Enabled  bool                          `json:"enabled"`
 	Events   []LogsPutLogsSiemOKEventsItem `json:"events"`
@@ -222050,17 +222410,29 @@ type LogsPutLogsSourcesIDOK struct {
 	AssetVia NilLogsPutLogsSourcesIDOKAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString                   `json:"client_cert_sha256"`
-	CreatedAt        time.Time                   `json:"created_at"`
-	ID               string                      `json:"id"`
-	Kind             LogsPutLogsSourcesIDOKKind  `json:"kind"`
-	LastReceived     NilDateTime                 `json:"last_received"`
-	LinesPerHour     int                         `json:"lines_per_hour"`
-	Name             string                      `json:"name"`
-	Port             int                         `json:"port"`
-	Proto            LogsPutLogsSourcesIDOKProto `json:"proto"`
-	SenderIP         string                      `json:"sender_ip"`
-	State            LogsPutLogsSourcesIDOKState `json:"state"`
+	ClientCertSHA256 NilString `json:"client_cert_sha256"`
+	CreatedAt        time.Time `json:"created_at"`
+	ID               string    `json:"id"`
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsPutLogsSourcesIDOKKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source take now.
+	KeptBytes    int                        `json:"kept_bytes"`
+	Kind         LogsPutLogsSourcesIDOKKind `json:"kind"`
+	LastReceived NilDateTime                `json:"last_received"`
+	LinesPerHour int                        `json:"lines_per_hour"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	Name     string `json:"name"`
+	// Receive time of the oldest stored line of this source; null when none is stored.
+	OldestLineAt NilDateTime                 `json:"oldest_line_at"`
+	Port         int                         `json:"port"`
+	Proto        LogsPutLogsSourcesIDOKProto `json:"proto"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool                        `json:"save_lines"`
+	SenderIP  string                      `json:"sender_ip"`
+	State     LogsPutLogsSourcesIDOKState `json:"state"`
 }
 
 // GetAssetID returns the value of AssetID.
@@ -222098,6 +222470,16 @@ func (s *LogsPutLogsSourcesIDOK) GetID() string {
 	return s.ID
 }
 
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsPutLogsSourcesIDOK) GetKeepHours() LogsPutLogsSourcesIDOKKeepHours {
+	return s.KeepHours
+}
+
+// GetKeptBytes returns the value of KeptBytes.
+func (s *LogsPutLogsSourcesIDOK) GetKeptBytes() int {
+	return s.KeptBytes
+}
+
 // GetKind returns the value of Kind.
 func (s *LogsPutLogsSourcesIDOK) GetKind() LogsPutLogsSourcesIDOKKind {
 	return s.Kind
@@ -222113,9 +222495,19 @@ func (s *LogsPutLogsSourcesIDOK) GetLinesPerHour() int {
 	return s.LinesPerHour
 }
 
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDOK) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
 // GetName returns the value of Name.
 func (s *LogsPutLogsSourcesIDOK) GetName() string {
 	return s.Name
+}
+
+// GetOldestLineAt returns the value of OldestLineAt.
+func (s *LogsPutLogsSourcesIDOK) GetOldestLineAt() NilDateTime {
+	return s.OldestLineAt
 }
 
 // GetPort returns the value of Port.
@@ -222126,6 +222518,11 @@ func (s *LogsPutLogsSourcesIDOK) GetPort() int {
 // GetProto returns the value of Proto.
 func (s *LogsPutLogsSourcesIDOK) GetProto() LogsPutLogsSourcesIDOKProto {
 	return s.Proto
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsPutLogsSourcesIDOK) GetSaveLines() bool {
+	return s.SaveLines
 }
 
 // GetSenderIP returns the value of SenderIP.
@@ -222173,6 +222570,16 @@ func (s *LogsPutLogsSourcesIDOK) SetID(val string) {
 	s.ID = val
 }
 
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsPutLogsSourcesIDOK) SetKeepHours(val LogsPutLogsSourcesIDOKKeepHours) {
+	s.KeepHours = val
+}
+
+// SetKeptBytes sets the value of KeptBytes.
+func (s *LogsPutLogsSourcesIDOK) SetKeptBytes(val int) {
+	s.KeptBytes = val
+}
+
 // SetKind sets the value of Kind.
 func (s *LogsPutLogsSourcesIDOK) SetKind(val LogsPutLogsSourcesIDOKKind) {
 	s.Kind = val
@@ -222188,9 +222595,19 @@ func (s *LogsPutLogsSourcesIDOK) SetLinesPerHour(val int) {
 	s.LinesPerHour = val
 }
 
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDOK) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
 // SetName sets the value of Name.
 func (s *LogsPutLogsSourcesIDOK) SetName(val string) {
 	s.Name = val
+}
+
+// SetOldestLineAt sets the value of OldestLineAt.
+func (s *LogsPutLogsSourcesIDOK) SetOldestLineAt(val NilDateTime) {
+	s.OldestLineAt = val
 }
 
 // SetPort sets the value of Port.
@@ -222201,6 +222618,11 @@ func (s *LogsPutLogsSourcesIDOK) SetPort(val int) {
 // SetProto sets the value of Proto.
 func (s *LogsPutLogsSourcesIDOK) SetProto(val LogsPutLogsSourcesIDOKProto) {
 	s.Proto = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsPutLogsSourcesIDOK) SetSaveLines(val bool) {
+	s.SaveLines = val
 }
 
 // SetSenderIP sets the value of SenderIP.
@@ -222314,6 +222736,28 @@ func (s *LogsPutLogsSourcesIDOKAssetVia) UnmarshalText(data []byte) error {
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsPutLogsSourcesIDOKKeepHours float64
+
+const (
+	LogsPutLogsSourcesIDOKKeepHours24   LogsPutLogsSourcesIDOKKeepHours = 24
+	LogsPutLogsSourcesIDOKKeepHours168  LogsPutLogsSourcesIDOKKeepHours = 168
+	LogsPutLogsSourcesIDOKKeepHours720  LogsPutLogsSourcesIDOKKeepHours = 720
+	LogsPutLogsSourcesIDOKKeepHours2160 LogsPutLogsSourcesIDOKKeepHours = 2160
+	LogsPutLogsSourcesIDOKKeepHours4320 LogsPutLogsSourcesIDOKKeepHours = 4320
+)
+
+// AllValues returns all LogsPutLogsSourcesIDOKKeepHours values.
+func (LogsPutLogsSourcesIDOKKeepHours) AllValues() []LogsPutLogsSourcesIDOKKeepHours {
+	return []LogsPutLogsSourcesIDOKKeepHours{
+		LogsPutLogsSourcesIDOKKeepHours24,
+		LogsPutLogsSourcesIDOKKeepHours168,
+		LogsPutLogsSourcesIDOKKeepHours720,
+		LogsPutLogsSourcesIDOKKeepHours2160,
+		LogsPutLogsSourcesIDOKKeepHours4320,
 	}
 }
 
@@ -223257,8 +223701,134 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalText(data []byte) error {
 	}
 }
 
+type LogsPutLogsSourcesIDStorageOK struct {
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsPutLogsSourcesIDStorageOKKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool `json:"save_lines"`
+}
+
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsPutLogsSourcesIDStorageOK) GetKeepHours() LogsPutLogsSourcesIDStorageOKKeepHours {
+	return s.KeepHours
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDStorageOK) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsPutLogsSourcesIDStorageOK) GetSaveLines() bool {
+	return s.SaveLines
+}
+
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsPutLogsSourcesIDStorageOK) SetKeepHours(val LogsPutLogsSourcesIDStorageOKKeepHours) {
+	s.KeepHours = val
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDStorageOK) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsPutLogsSourcesIDStorageOK) SetSaveLines(val bool) {
+	s.SaveLines = val
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsPutLogsSourcesIDStorageOKKeepHours float64
+
+const (
+	LogsPutLogsSourcesIDStorageOKKeepHours24   LogsPutLogsSourcesIDStorageOKKeepHours = 24
+	LogsPutLogsSourcesIDStorageOKKeepHours168  LogsPutLogsSourcesIDStorageOKKeepHours = 168
+	LogsPutLogsSourcesIDStorageOKKeepHours720  LogsPutLogsSourcesIDStorageOKKeepHours = 720
+	LogsPutLogsSourcesIDStorageOKKeepHours2160 LogsPutLogsSourcesIDStorageOKKeepHours = 2160
+	LogsPutLogsSourcesIDStorageOKKeepHours4320 LogsPutLogsSourcesIDStorageOKKeepHours = 4320
+)
+
+// AllValues returns all LogsPutLogsSourcesIDStorageOKKeepHours values.
+func (LogsPutLogsSourcesIDStorageOKKeepHours) AllValues() []LogsPutLogsSourcesIDStorageOKKeepHours {
+	return []LogsPutLogsSourcesIDStorageOKKeepHours{
+		LogsPutLogsSourcesIDStorageOKKeepHours24,
+		LogsPutLogsSourcesIDStorageOKKeepHours168,
+		LogsPutLogsSourcesIDStorageOKKeepHours720,
+		LogsPutLogsSourcesIDStorageOKKeepHours2160,
+		LogsPutLogsSourcesIDStorageOKKeepHours4320,
+	}
+}
+
+type LogsPutLogsSourcesIDStorageReq struct {
+	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+	KeepHours LogsPutLogsSourcesIDStorageReqKeepHours `json:"keep_hours"`
+	// About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1
+	// GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are
+	// deleted, down to 90% of it. null = no limit of its own (the shared limit holds).
+	MaxBytes NilInt `json:"max_bytes"`
+	// False: the lines are read (matched against the feeds, counted, alerted on) and not stored.
+	SaveLines bool `json:"save_lines"`
+}
+
+// GetKeepHours returns the value of KeepHours.
+func (s *LogsPutLogsSourcesIDStorageReq) GetKeepHours() LogsPutLogsSourcesIDStorageReqKeepHours {
+	return s.KeepHours
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDStorageReq) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// GetSaveLines returns the value of SaveLines.
+func (s *LogsPutLogsSourcesIDStorageReq) GetSaveLines() bool {
+	return s.SaveLines
+}
+
+// SetKeepHours sets the value of KeepHours.
+func (s *LogsPutLogsSourcesIDStorageReq) SetKeepHours(val LogsPutLogsSourcesIDStorageReqKeepHours) {
+	s.KeepHours = val
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPutLogsSourcesIDStorageReq) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
+// SetSaveLines sets the value of SaveLines.
+func (s *LogsPutLogsSourcesIDStorageReq) SetSaveLines(val bool) {
+	s.SaveLines = val
+}
+
+// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
+type LogsPutLogsSourcesIDStorageReqKeepHours float64
+
+const (
+	LogsPutLogsSourcesIDStorageReqKeepHours24   LogsPutLogsSourcesIDStorageReqKeepHours = 24
+	LogsPutLogsSourcesIDStorageReqKeepHours168  LogsPutLogsSourcesIDStorageReqKeepHours = 168
+	LogsPutLogsSourcesIDStorageReqKeepHours720  LogsPutLogsSourcesIDStorageReqKeepHours = 720
+	LogsPutLogsSourcesIDStorageReqKeepHours2160 LogsPutLogsSourcesIDStorageReqKeepHours = 2160
+	LogsPutLogsSourcesIDStorageReqKeepHours4320 LogsPutLogsSourcesIDStorageReqKeepHours = 4320
+)
+
+// AllValues returns all LogsPutLogsSourcesIDStorageReqKeepHours values.
+func (LogsPutLogsSourcesIDStorageReqKeepHours) AllValues() []LogsPutLogsSourcesIDStorageReqKeepHours {
+	return []LogsPutLogsSourcesIDStorageReqKeepHours{
+		LogsPutLogsSourcesIDStorageReqKeepHours24,
+		LogsPutLogsSourcesIDStorageReqKeepHours168,
+		LogsPutLogsSourcesIDStorageReqKeepHours720,
+		LogsPutLogsSourcesIDStorageReqKeepHours2160,
+		LogsPutLogsSourcesIDStorageReqKeepHours4320,
+	}
+}
+
 type LogsPutLogsStorageLimitOK struct {
-	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for automatic; out of
 	// that range: 400 bad_storage_limit.
 	MaxBytes NilInt `json:"max_bytes"`
 }
@@ -223274,7 +223844,7 @@ func (s *LogsPutLogsStorageLimitOK) SetMaxBytes(val NilInt) {
 }
 
 type LogsPutLogsStorageLimitReq struct {
-	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for automatic; out of
 	// that range: 400 bad_storage_limit.
 	MaxBytes NilInt `json:"max_bytes"`
 }
@@ -253551,6 +254121,51 @@ func (o NilLogsGetLogsSiemOKLastTest) Get() (v LogsGetLogsSiemOKLastTest, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsGetLogsSiemOKLastTest) Or(d LogsGetLogsSiemOKLastTest) LogsGetLogsSiemOKLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesOKMirror returns new NilLogsGetLogsSourcesOKMirror with value set to v.
+func NewNilLogsGetLogsSourcesOKMirror(v LogsGetLogsSourcesOKMirror) NilLogsGetLogsSourcesOKMirror {
+	return NilLogsGetLogsSourcesOKMirror{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesOKMirror is nullable LogsGetLogsSourcesOKMirror.
+type NilLogsGetLogsSourcesOKMirror struct {
+	Value LogsGetLogsSourcesOKMirror
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesOKMirror) SetTo(v LogsGetLogsSourcesOKMirror) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesOKMirror) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesOKMirror) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesOKMirror
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesOKMirror) Get() (v LogsGetLogsSourcesOKMirror, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesOKMirror) Or(d LogsGetLogsSourcesOKMirror) LogsGetLogsSourcesOKMirror {
 	if v, ok := o.Get(); ok {
 		return v
 	}

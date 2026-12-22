@@ -183,7 +183,15 @@ const UnknownShown = 10
 // never from the text of a line. A sender that a source now takes over the protocol it used is left out, so adding the source clears
 // the hint at once. One item per address and protocol, so a sender that uses UDP and TCP is named with both. In memory only (the listener's 256-entry table, the 10 most recent returned; no line text is kept): empty while the listener is not running, and counted again from zero when it restarts.
 func (s *Service) UnknownSenders(ctx context.Context) (UnknownSendersView, error) {
-	out := UnknownSendersView{Items: []UnknownSender{}}
+	ignored, err := s.ignoredSenders(ctx)
+	if err != nil {
+		return UnknownSendersView{}, err
+	}
+	out := UnknownSendersView{Items: []UnknownSender{}, Ignored: ignored}
+	hidden := make(map[string]bool, len(ignored))
+	for _, i := range ignored {
+		hidden[i.IP] = true
+	}
 	srv := s.listening.Load()
 	if srv == nil {
 		return out, nil
@@ -194,6 +202,9 @@ func (s *Service) UnknownSenders(ctx context.Context) (UnknownSendersView, error
 	}
 	for _, u := range srv.Stats().UnknownSender {
 		if src, ok := declared[u.IP]; ok && listen.Accepts(src.Proto, u.Proto) {
+			continue
+		}
+		if hidden[u.IP.Unmap().String()] {
 			continue
 		}
 		out.Items = append(out.Items, UnknownSender{IP: u.IP.String(), Proto: u.Proto, Count: u.Count, LastSeen: u.Last})

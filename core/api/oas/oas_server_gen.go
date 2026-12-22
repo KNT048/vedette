@@ -2403,6 +2403,13 @@ type Handler interface {
 	//
 	// POST /logs/sources
 	LogsPostLogsSources(ctx context.Context, req *LogsPostLogsSourcesReq) (*LogsPostLogsSourcesCreated, error)
+	// LogsPostLogsUnknownSendersIgnore implements logs_post_logs_unknown_senders_ignore operation.
+	//
+	// Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are
+	// dropped either way.
+	//
+	// POST /logs/unknown-senders/ignore
+	LogsPostLogsUnknownSendersIgnore(ctx context.Context, req *LogsPostLogsUnknownSendersIgnoreReq) (*LogsPostLogsUnknownSendersIgnoreOK, error)
 	// LogsPutLogsSiem implements logs_put_logs_siem operation.
 	//
 	// Save SIEM forwarding configuration (syslog, CEF or JSON webhook).

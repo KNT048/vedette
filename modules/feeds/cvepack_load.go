@@ -112,6 +112,7 @@ type packGate struct {
 	hold    bool      // the pulls wait for the pack
 	since   time.Time // when the wait began
 	text    string    // what the job does now, for the feeds' notes
+	alive   time.Time // when NVD last gave the check a record (packNVDAlive)
 	failed  time.Time // when the older part last could not be read (packRetry)
 	waiting []olderAsk
 	running []olderAsk
@@ -334,6 +335,11 @@ func (s *Service) packRead(manifest, sig []byte, now time.Time) (PackManifest, e
 	m, err := ParsePackManifest(manifest)
 	if err != nil {
 		return PackManifest{}, err
+	}
+	for _, f := range m.Files {
+		if f.NVD < mirrorNeed { // a real part holds some 100,000: one too small to be compared with NVD is no pack
+			return PackManifest{}, packBad("the %s part holds too few of NVD's records to be checked", f.Part)
+		}
 	}
 	// the CVE Program's half is of a midnight hours before the pack is published: never ahead of a clock that is a little behind, and
 	// its records' read time is that midnight (forgetPack knows them by it)
@@ -773,7 +779,9 @@ type packStore struct {
 	// mineNVD and mine are the CVEs whose NVD record and CVE record this load wrote: the pack's two halves of a CVE are written as the
 	// two sources' are
 	mineNVD, mine map[string]bool
-	kevChanged    []string // exploited-list CVEs whose ranges the load changed
+	asked         map[string]bool // the CVEs a public list names: the ones NVD is asked for by ID while their record is not read
+	owed          []string        // of the lines being written, the ones NVD is still to be asked for (gaps)
+	kevChanged    []string        // exploited-list CVEs whose ranges the load changed
 	wrote         int
 }
 
@@ -792,6 +800,13 @@ func (s *Service) newPackStore(ctx context.Context, m PackManifest) (*packStore,
 	}
 	for _, cve := range pins {
 		w.pinned[cve] = true
+	}
+	win, err := s.st.Window(ctx, s.now())
+	if err != nil {
+		return nil, err
+	}
+	if w.asked, err = stringSet(ctx, s.DB.Reader(), win.publicListedSQL()); err != nil {
+		return nil, err
 	}
 	return w, nil
 }
@@ -867,9 +882,11 @@ WHERE cve IN (SELECT value FROM json_each(?))`, store.FormatTS(packUnread), ids)
 // gaps leaves of the lines held the ones that fill a gap. A pack never changes what the box read: a source's record it holds stays,
 // whatever the pack says of its own dates, and the changes since come from that source's own pulls. Where one source's record is held
 // and the other's is missing, the pack's line brings only what is the other's alone: the publication day, the description, the
-// weaknesses and the references, which both sources write, stay as the held record left them. A CVE a finding references takes nothing
+// weaknesses and the references, which both sources write, stay as the held record left them. NVD's own then are still missing, so a CVE a
+// public list names stays owed to NVD (owed): it is asked for by ID within the pulls' bounds, and its answer replaces the pack's half. A CVE a finding references takes nothing
 // from a pack once either record is held: its finding stands on what the sources said.
 func (w *packStore) gaps(held map[string]packHeldRow) (recs []NVDRecord, cves []CVERecord) {
+	w.owed = nil
 	fits := func(cve string) bool {
 		if _, ok := held[cve]; ok || w.kept == nil || w.kept[cve] {
 			return true
@@ -892,6 +909,9 @@ func (w *packStore) gaps(held map[string]packHeldRow) (recs []NVDRecord, cves []
 				r.Published = h.published
 			}
 			r.Description, r.CWE, r.Refs = h.description, nil, nil
+			if w.asked[r.CVE] {
+				w.owed = append(w.owed, r.CVE)
+			}
 		}
 		recs = append(recs, r)
 	}
@@ -942,6 +962,15 @@ func (w *packStore) flush(ctx context.Context, then func(tx *sql.Tx) error) erro
 				return err
 			}
 			changed = append(changed, got.KEVChanged...)
+			if len(w.owed) > 0 { // not read from NVD: missingRecords asks for it, and whatever NVD answers is newer
+				part, err := json.Marshal(w.owed)
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET nvd_at = NULL, modified = NULL WHERE cve IN (SELECT value FROM json_each(?))`, string(part)); err != nil {
+					return fmt.Errorf("feeds: CVE pack: %w", err)
+				}
+			}
 			if w.m.NVDReader != nvdReader { // another reader's rows: read again by the walk a box owes after an update (walkReaderOwed)
 				wrote := make([]string, len(recs))
 				for i, r := range recs {

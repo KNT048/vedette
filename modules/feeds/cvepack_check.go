@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -25,8 +26,10 @@ import (
 //     those with many: never from what the box stored for its devices, so a request says nothing about them.
 //   - The exploited lists' records nvd-kev's first pull brings are compared too, at no request.
 //   - NVD not answering leaves the check owed (tried again every packCheckAgain); the pack stays in use and nvd-recent's note says so.
-//   - Only a record NVD answered with is compared and counts. A refusal, an error, an answer without the record or one that does not
-//     read is a question not asked yet, never evidence against the pack.
+//   - Only NVD's own answers count: a record it gave, or its plain "0 results" for an ID while it answers for others (count, absent). A
+//     refusal, an error or an answer that does not read is a question not asked yet, never evidence against the pack.
+//   - It always ends (decide): at the second record that differs, once mirrorNeed were compared, after packCheckQuestions questions, or
+//     packCheckEnd after it began while NVD still does not answer. Nothing in a pack can put that off.
 //   - More than mirrorMismatchPercent of the records compared different: packReject. What the pack brought counts as not read, the feeds
 //     load from their sources again, and the version is never used again.
 //
@@ -37,9 +40,20 @@ const (
 	packCheckKey = "feeds.cve_pack_check"
 	// packCheckKeep is how many checks are remembered, the newest last.
 	packCheckKeep = 6
-	// packCheckAgain is how long after NVD did not answer the check goes on; packCheckAsk bounds one of its requests, retries included.
-	packCheckAgain = time.Hour
-	packCheckAsk   = 20 * time.Second
+	// packCheckAgain is how long after NVD did not answer the check goes on, packCheckLater after packCheckMisses questions in vain;
+	// packCheckAsk bounds one of its requests.
+	packCheckAgain  = time.Hour
+	packCheckLater  = 6 * time.Hour
+	packCheckMisses = 6
+	packCheckAsk    = 20 * time.Second
+	// packCheckQuestions is the most requests one check makes of NVD, the question about packKnownCVE and the ones in vain included.
+	packCheckQuestions = 60
+	// packCheckEnd is how long after its first try a check whose questions stay in vain is ended with what it has.
+	packCheckEnd = 7 * 24 * time.Hour
+	// packKnownCVE is asked about after a "0 results", unless NVD gave another record within packAlive: with its record NVD shows that it
+	// answers, and that it does not know the ID before. The same public ID on every box.
+	packKnownCVE = "CVE-2021-44228"
+	packAlive    = 10 * time.Minute
 	// packSizeSmall is the most affected entries of a record of the sample's first half.
 	packSizeSmall = 5
 	// selectorPackBad is the last pack version refused by its check: url "cve-pack/bad/<version>", from when, next_index the records that
@@ -61,7 +75,8 @@ const (
 	packTaken   = "refused" // differs, and what the pack brought was taken back (packReject)
 )
 
-// packUnclear is a check whose whole sample NVD answered and too little of it could be compared: NVD changed the records meanwhile.
+// packUnclear is a check that ended with nothing against the pack and too little compared: NVD changed the records meanwhile, or did not
+// answer this box. The pack stays.
 const packUnclear = "unclear"
 
 // packCheck is the check of one part of one pack version.
@@ -75,9 +90,13 @@ type packCheck struct {
 	Drawn   bool         `json:"drawn"` // the part was read to its end: the sample is whole
 	Seen    [2]int       `json:"seen"`
 	Samples []packSample `json:"samples"`
-	KEV     [2]int       `json:"kev"`   // the exploited lists' records: compared, different
-	Asked   [2]int       `json:"asked"` // the sample: compared, different
-	Tried   time.Time    `json:"tried"` // when NVD last did not answer
+	KEV     [2]int       `json:"kev"`    // the exploited lists' records: compared, different
+	Asked   [2]int       `json:"asked"`  // the sample: compared, different
+	Absent  int          `json:"absent"` // the records of the sample NVD does not know
+	Began   time.Time    `json:"began"`  // the first try
+	Tried   time.Time    `json:"tried"`  // when NVD last did not answer
+	Misses  int          `json:"misses"` // the tries in vain
+	Total   int          `json:"total"`  // the requests made
 	Verdict string       `json:"verdict"`
 }
 
@@ -149,20 +168,47 @@ func (c *packCheck) next() *packSample {
 // over says a share of the records compared differ that no honest copy has.
 func over(n [2]int) bool { return n[1]*100 > n[0]*mirrorMismatchPercent }
 
-// decide is the verdict once enough of the sample was compared, or NVD answered for all of it; "" before. Only records that were compared
-// and differ speak against a pack. The sample is judged alone too, so the
-// exploited lists' records, which a forger would leave as they are, cannot outweigh it.
-func (c *packCheck) decide() string {
-	all := [2]int{c.KEV[0] + c.Asked[0], c.KEV[1] + c.Asked[1]}
+// proof is the sample as evidence: the records compared, those NVD does not know with them, and the ones that differ. A pack holds only
+// IDs NVD gave, so one it does not know differs; one of them is left out, as NVD may have withdrawn it since.
+func (c *packCheck) proof() [2]int {
+	n := c.Asked
+	if c.Absent > 1 {
+		n[0] += c.Absent - 1
+		n[1] += c.Absent - 1
+	}
+	return n
+}
+
+// decide is the verdict once the evidence is in, or the check is over (over: no question may be asked any more); "" before.
+//   - Two records of the sample that differ prove more than an honest pack shows, however few were compared: no more is asked.
+//   - Else mirrorNeed records are compared, and more than mirrorMismatchPercent of them different refuse the pack. The sample is judged
+//     alone too, so the exploited lists' records, which a forger would leave as they are, cannot outweigh it.
+//   - A check that is over is decided by what it has: any share of differences past the bound refuses the pack; none, with too little
+//     compared, keeps it (packUnclear). A box NVD never answers, or refuses, has learnt nothing against the pack, and must not download
+//     both whole lists for that; it is no gain for a forger, whose records do not decide whether NVD answers.
+func (c *packCheck) decide(ended bool) string {
+	n := c.proof()
+	all := [2]int{c.KEV[0] + n[0], c.KEV[1] + n[1]}
 	switch {
-	case c.Asked[0] < mirrorNeed && c.next() != nil:
+	case n[1] >= 2:
+		return packDiffers
+	case !ended && n[0] < mirrorNeed && c.next() != nil:
 		return ""
-	case over(c.Asked) || over(all):
+	case over(n) || over(all):
 		return packDiffers
 	case all[0] < mirrorNeed:
 		return packUnclear
 	}
 	return packAgrees
+}
+
+// due says the check may go on at now.
+func (c *packCheck) due(now time.Time) bool {
+	wait := packCheckAgain
+	if c.Misses >= packCheckMisses {
+		wait = packCheckLater
+	}
+	return c.Drawn && c.Verdict == "" && (c.Tried.IsZero() || now.Before(c.Tried) || now.Sub(c.Tried) >= wait)
 }
 
 // packKey is affectedKey; loose leaves out what readers of different revisions keep differently (the "running on" conditions).
@@ -314,55 +360,121 @@ func (s *Service) packCheckStep(ctx context.Context) (more bool, err error) {
 		return false, err
 	}
 	now := s.now()
-	i := slices.IndexFunc(all, func(c packCheck) bool {
-		return c.Drawn && c.Verdict == "" && (c.Tried.IsZero() || now.Before(c.Tried) || now.Sub(c.Tried) >= packCheckAgain)
-	})
 	if j := slices.IndexFunc(all, func(c packCheck) bool { return c.Verdict == packDiffers }); j >= 0 {
 		return false, s.packReject(ctx, all[j]) // with a feed being pulled: at the next run
 	}
+	i := slices.IndexFunc(all, func(c packCheck) bool { return c.due(now) })
 	if i < 0 {
 		return false, nil
 	}
 	c := all[i]
-	if v := c.decide(); v != "" {
-		c.Verdict = v
-		if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, c, now) }); err != nil {
-			return false, err
+	save := func() error {
+		return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, c, now) })
+	}
+	settle := func(ended bool) (bool, error) {
+		if c.Verdict = c.decide(ended); c.Verdict == "" {
+			return false, nil
 		}
-		if v != packDiffers {
-			s.Log.InfoContext(ctx, "the CVE pack was compared with NVD", "verdict", v, "version", c.Version, "part", c.Part, "compared", c.KEV[0]+c.Asked[0], "differ", c.KEV[1]+c.Asked[1])
+		n := c.proof()
+		level := slog.LevelInfo
+		if c.Verdict == packUnclear {
+			level = slog.LevelWarn
 		}
-		return true, nil
+		s.Log.Log(ctx, level, "the check of the CVE pack against NVD ended", "verdict", c.Verdict, "version", c.Version, "part", c.Part,
+			"compared", c.KEV[0]+n[0], "differ", c.KEV[1]+n[1], "unknown_to_nvd", c.Absent, "questions", c.Total)
+		return true, save()
+	}
+	if done, err := settle(c.Total >= packCheckQuestions); done || err != nil {
+		return done, err
 	}
 	nvd, ok, err := s.packCheckTurn(ctx)
-	if err != nil || !ok {
-		return false, err
-	}
-	sm := c.next()
-	u, err := CVEIDURL(nvd.URL, sm.ID)
 	if err != nil {
 		return false, err
 	}
-	actx, cancel := context.WithTimeout(ctx, packCheckAsk) // no long retry: a device's load may be asked for meanwhile
-	_, d, err := s.nvdParsedPage(actx, &nvdRun{}, u, 0, MaxBodyBytes)
-	cancel()
+	if c.Began.IsZero() {
+		c.Began = now
+		if err := save(); err != nil {
+			return false, err
+		}
+	}
+	late := now.Sub(c.Began) >= packCheckEnd
+	if !ok {
+		if late && (nvd.LastSuccess == nil || now.Sub(*nvd.LastSuccess) >= packCheckEnd) { // no turn for so long: this box does not read NVD
+			return settle(true)
+		}
+		return false, nil
+	}
+	// a check that is late asks once more before it ends: the box may have been off meanwhile
+	sm := c.next()
+	c.Total++
+	rec, unknown, err := s.packAsk1(ctx, nvd.URL, sm.ID)
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	j := slices.IndexFunc(d.Records, func(r NVDRecord) bool { return r.CVE == sm.ID })
-	answered := err == nil && j >= 0
-	if answered {
-		sm.Asked = true
-		same, wrong := packTimes(sm.Mod, d.Records[j].LastModified, c.AsOf)
-		if same || wrong {
-			count2(&c.Asked, wrong || packKey(d.Records[j], c.Loose) != sm.Key)
+	if unknown && !s.packNVDAlive(now) && c.Total < packCheckQuestions {
+		c.Total++
+		_, _, kerr := s.packAsk1(ctx, nvd.URL, packKnownCVE) // sets packNVDAlive
+		if ctx.Err() != nil {
+			return false, ctx.Err()
 		}
-	} else { // refused, busy, unreadable or without the record: not asked yet, whatever the reason
+		err = errors.Join(err, kerr)
+	}
+	switch {
+	case rec != nil:
+		sm.Asked, c.Misses = true, 0
+		if same, wrong := packTimes(sm.Mod, rec.LastModified, c.AsOf); same || wrong {
+			count2(&c.Asked, wrong || packKey(*rec, c.Loose) != sm.Key)
+		}
+	case unknown && s.packNVDAlive(now):
+		sm.Asked, c.Misses = true, 0
+		c.Absent++
+	default: // refused, busy or unreadable: not asked yet, whatever the reason
 		sm.Tries++
+		c.Misses++
 		c.Tried = now
 		s.Log.InfoContext(ctx, "NVD did not answer a question of the CVE pack's check; it goes on later", "cve", sm.ID, "error", err)
+		if late {
+			return settle(true)
+		}
+		return false, save()
 	}
-	return answered, writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, c, now) })
+	return true, save()
+}
+
+// packAsk1 makes one request of NVD, never repeated, for the record of cve. rec: NVD gave it. unknown: NVD answered, in its own format,
+// that it has no result.
+func (s *Service) packAsk1(ctx context.Context, base, cve string) (rec *NVDRecord, unknown bool, err error) {
+	u, err := CVEIDURL(base, cve)
+	if err != nil {
+		return nil, false, err
+	}
+	actx, cancel := context.WithTimeout(ctx, packCheckAsk)
+	defer cancel()
+	if err := s.nvdSlot(actx); err != nil {
+		return nil, false, err
+	}
+	resp, err := s.Fetcher.Fetch(actx, Request{URL: u, MaxBytes: MaxBodyBytes})
+	if err != nil {
+		return nil, false, err
+	}
+	d, err := ParseNVD(resp.Body)
+	if err != nil {
+		return nil, false, err
+	}
+	if j := slices.IndexFunc(d.Records, func(r NVDRecord) bool { return r.CVE == cve }); j >= 0 {
+		s.pack.mu.Lock()
+		s.pack.alive = s.now()
+		s.pack.mu.Unlock()
+		return &d.Records[j], false, nil
+	}
+	return nil, d.Total == 0 && d.Returned == 0, nil
+}
+
+// packNVDAlive says NVD gave this process a record it was asked for by ID within packAlive.
+func (s *Service) packNVDAlive(now time.Time) bool {
+	s.pack.mu.Lock()
+	defer s.pack.mu.Unlock()
+	return !s.pack.alive.IsZero() && !now.Before(s.pack.alive) && now.Sub(s.pack.alive) < packAlive
 }
 
 // packCheckTurn says the check may ask NVD now: the devices' data is loaded and caught up, no feed is asking NVD or waiting for it, and no
@@ -415,7 +527,8 @@ func (s *Service) packReject(ctx context.Context, c packCheck) error {
 	if err := s.forgetPack(ctx, c.AsOf, c.Records); err != nil {
 		return err
 	}
-	compared, differ := c.KEV[0]+c.Asked[0], c.KEV[1]+c.Asked[1]
+	n := c.proof()
+	compared, differ := c.KEV[0]+n[0], c.KEV[1]+n[1]
 	drop := []string{selectorRecord, selectorPackNVD, selectorOldTier}
 	if imported {
 		drop = append(drop, selectorRecent, selectorMirror)

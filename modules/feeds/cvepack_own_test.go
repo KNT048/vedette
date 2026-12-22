@@ -219,8 +219,8 @@ func TestPackCheck_NoAnswerIsNoEvidence(t *testing.T) {
 			b := importedPackBox(t, nil)
 			b.lane(b.svc.RunPullHeavy)
 			b.onID = answer
-			for range mirrorSamplesMax + 5 { // more questions than the sample has records
-				b.setNow(b.clock().Add(packCheckAgain))
+			for range 15 {
+				b.setNow(b.clock().Add(packCheckLater))
 				if _, err := b.svc.packCheckStep(t.Context()); err != nil {
 					t.Fatal(err)
 				}
@@ -228,11 +228,11 @@ func TestPackCheck_NoAnswerIsNoEvidence(t *testing.T) {
 			if c := b.check(PackRecent); c.Verdict != "" || c.Asked != [2]int{} || b.step() != packDone || b.packRows() == 0 {
 				t.Fatalf("verdict %q, compared %v, step %q", c.Verdict, c.Asked, b.step())
 			}
-			if b.kinds("id") < mirrorSamplesMax {
-				t.Fatalf("%d questions", b.kinds("id"))
+			if n := b.kinds("id"); n < 15 || n != b.check(PackRecent).Total {
+				t.Fatalf("%d questions, %d counted", n, b.check(PackRecent).Total)
 			}
 			b.onID = nil
-			b.setNow(b.clock().Add(packCheckAgain))
+			b.setNow(b.clock().Add(packCheckLater))
 			b.job()
 			if c := b.check(PackRecent); c.Verdict != packAgrees {
 				t.Fatalf("after NVD answered: %q %v", c.Verdict, c.Asked)

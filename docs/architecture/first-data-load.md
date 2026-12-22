@@ -35,10 +35,13 @@ A pack only fills gaps. A record the box read from NVD or the CVE Program itself
 
 Once the devices have their data, the box checks the pack: it asks NVD, one request at a time, for records drawn at random from the
 file until 20 are compared (`modules/feeds/cvepack_check.go`). It waits behind every feed that asks NVD and behind any device's older
-CVEs. Only a record NVD answers with counts: while NVD refuses, fails or does not answer, the check stays owed and the pack in use. A pack that does not agree is dropped: its records count as
-not read, the feeds load them from their sources as if there had been no pack, what no source confirms is removed at the end, and the
-Feeds page says why. The `older` part gets a check of
-its own when it is first read.
+CVEs. A pack that does not agree is dropped: its records count as not read, the feeds load them from their sources as if there had been
+no pack, what no source confirms is removed at the end, and the Feeds page says why. The `older` part gets a check of its own when it is
+first read.
+
+Only NVD's own answers count: a record, or "no such ID" while NVD answers for others. While NVD refuses or fails, the pack stays in use.
+The check always ends: at the second record that differs, at 20 compared, after 60 requests, or after 7 days without an answer. A check
+that ends with nothing against the pack keeps it.
 
 ## When the data counts as loaded
 

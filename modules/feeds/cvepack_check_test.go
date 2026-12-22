@@ -255,11 +255,11 @@ func TestPackCheck_Decide(t *testing.T) {
 		"the lists' records differ": {[2]int{10, 3}, [2]int{20, 0}, packDiffers},
 		"nothing left to compare":   {[2]int{3, 0}, [2]int{5, 0}, packUnclear},
 	} {
-		if got := (&packCheck{KEV: c.kev, Asked: c.asked}).decide(); got != c.want {
+		if got := (&packCheck{KEV: c.kev, Asked: c.asked}).decide(false); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
-	if got := (&packCheck{Asked: [2]int{5, 0}, Samples: []packSample{{}}}).decide(); got != "" {
+	if got := (&packCheck{Asked: [2]int{5, 0}, Samples: []packSample{{}}}).decide(false); got != "" {
 		t.Errorf("decided early: %q", got)
 	}
 }

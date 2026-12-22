@@ -352,7 +352,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   **Never over a source** (`packStore.gaps`; a security boundary: whoever holds the feed key must not change what a box read itself). A
   pack only fills gaps: a CVE whose NVD record or CVE record the box holds keeps it whatever the pack says of its dates, and the changes
   since the pack's day come from the sources. Where one of the two is held and the other missing, the pack's line brings only the columns and
-  rows that are the other source's alone, never the publication day, description, weaknesses or references; a CVE a finding references
+  rows that are the other source's alone, never the publication day, description, weaknesses or references (a CVE a public list names stays owed to NVD, which is asked for it by
+  ID within `missingPerPull`); a CVE a finding references
   takes nothing once either is held. A record of a rejected CVE, or one dated after the pack, refuses the pack, and a load never fills
   the old tier past its ceiling. `TestPackOwn_*`. The pack's rows carry its times as `nvd_at` and `record_at` until a pull replaces them.
   **Check against NVD** (`cvepack_check.go`; bounds what a stolen feed key could make a box believe of the CVEs it holds nothing of). Each
@@ -360,11 +361,16 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   affected entries and half with many (never from what the box stored for its devices), is asked of NVD by ID until 20 are compared
   (`mirrorNeed`; more than 2% different refuses the pack, `mirrorMismatchPercent`); the exploited lists' records nvd-kev's first pull brings are
   compared too, at no request, and never outweigh the sample. A record whose times contradict NVD's (`packTimes`) counts as different.
-  **Only a record NVD answered with is evidence**: a refusal (403, 404, 429), an error, an unreadable answer or one without the record is a
-  question not asked yet, and a sample too much of which NVD changed since says nothing (`unclear`, the pack stays). The CVE Program's
+  **Only NVD's own answers are evidence**: a record it gave, or a plain "0 results" for an ID while it answers for others (shown by another
+  record within 10 minutes, else by asking for `packKnownCVE`), which counts as different but for one, as NVD withdraws a few. A refusal (403,
+  404, 429), an error or an unreadable answer is a question not asked yet. **The check always ends**, and nothing in a pack puts that
+  off: at the second difference, at 20 compared, after `packCheckQuestions` (60) requests to NVD in all, none repeated by itself, or 7 days after
+  it began (`packCheckEnd`) once a last question is in vain too. Over, it refuses the pack for any difference past the bound; with none
+  and too little compared it is `unclear` and the pack stays (logged at WARN): a box NVD never answers learnt nothing against the pack
+  and must not read 790 MB for that. A part with fewer than 20 of NVD's records is refused unread. The CVE Program's
   records are not compared; they go with a pack whose NVD records differ. No question goes out before the data is loaded and nvd-recent
-  caught up, while a feed asks NVD, or before a device's older CVEs that were asked for; unanswered, one is tried again each hour, and
-  nvd-recent says the check is owed. A pack that differs is taken back (`packReject`): the rows that carry its times count as not read, in
+  caught up, while a feed asks NVD, or before a device's older CVEs that were asked for; unanswered, one is tried again after an hour, after
+  six in vain every six hours, and nvd-recent says the check is owed. A pack that differs is taken back (`packReject`): the rows that carry its times count as not read, in
   both halves, the feeds read their sources again, the version is never used again and no older part for 24 hours, nvd-recent and cve-org
   say so and it is logged at WARN. The rows stay until the reload replaces them; after it, what no source gave again goes
   (`dropUnconfirmed`: ranges, scores, references, texts, dates, and the CVE itself unless a list, a signal or a finding names it).

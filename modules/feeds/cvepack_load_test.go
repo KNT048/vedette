@@ -142,7 +142,7 @@ func (b *packBox) publish(now time.Time, change func(m *PackManifest)) PackManif
 func newPackBox(t *testing.T) *packBox {
 	t.Helper()
 	e, o := pullEnv(t)
-	b := &packBox{env: e, o: o, srv: &packServer{files: map[string][]byte{}}, wakes: &wakes{}, nvd: map[string]string{}, held: map[string]string{}}
+	b := &packBox{env: e, o: o, srv: &packServer{files: map[string][]byte{}}, wakes: &wakes{}, nvd: map[string]string{}, held: map[string]string{packKnownCVE: mirrorRec(packKnownCVE, packLongAgo, packLongAgo, "2.15.0")}}
 	e.setNow(packNow)
 	e.only(kevFeedID, nvdFeedID, recentFeedID, cveOrgFeedID)
 	e.mirror(kevFeedID, o.url("/kev"))

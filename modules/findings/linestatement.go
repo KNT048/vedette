@@ -96,6 +96,19 @@ func (st LineStatement) identity() string {
 // the line's own rows alone is read once more (the old reading applies until then, P-3).
 func recordHash(stamp string) string { return hashHex("rec2\x1f" + stamp) }
 
+// heal gives a stored reading the answer the AI gave when only the words it put in the line made the box keep it as unsure (an earlier
+// version read the line from those words alone, onQuotedTrain): no AI call.
+func (st *LineStatement) heal() {
+	if st.Status != StatementUnsure || !st.QuoteFound || st.Research == nil || st.Research.Detail.Verdict != StatementAffected {
+		return
+	}
+	if t, ok := st.onQuotedTrain(CheckID{Product: st.Product, Line: st.Line, Version: st.Line}); ok {
+		_, why, _ := strings.Cut(st.Reason, "names a release of this line: ")
+		t.Status, t.Reason = StatementAffected, why
+		*st = t
+	}
+}
+
 // pageHash is the identity of a page's text as the box fetched it.
 func pageHash(text string) string { return hashHex("page1\x1f" + text) }
 
@@ -112,6 +125,7 @@ func scanStatement(sc scanner) (LineStatement, error) {
 		return LineStatement{}, err
 	}
 	st.Research = parseResearch(research)
+	st.heal()
 	var err error
 	if st.AskedAt, err = parseTS(asked); err != nil {
 		return LineStatement{}, err
@@ -243,7 +257,7 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 			continue
 		}
 		own := st.Line == id.Line
-		if !own && !st.coversLine(id) {
+		if !own && !st.coversLine(id) && !(st.Basis == BasisInferred && st.Status == StatementAffected && st.namedByRelease(id)) {
 			continue
 		}
 		if st.withdrawn() { // as if never stored: no opener, no proposal, the line due for research
@@ -665,6 +679,23 @@ func (st LineStatement) namedByRelease(id CheckID) bool {
 		n++
 	}
 	return n > 0
+}
+
+// onQuotedTrain is an inferred "affected" with its release line read from the quote itself, when the line the AI named does not place
+// id's version: the train of a "before X" of the quote that the version is on (onFixTrain, at least two numbers: "16.0.17932" of
+// "before 16.0.17932.21216"). Which words an AI puts in the line ("officeltsc2024", "16.0.0", the train) differs from answer to answer;
+// the sentence it quotes does not. ok only when the quote then names the version (namedByRelease: before every release of the train).
+func (st LineStatement) onQuotedTrain(id CheckID) (LineStatement, bool) {
+	if st.Basis != BasisInferred || st.Status == StatementNotAffected || st.coversLine(id) || st.namedByRelease(id) {
+		return st, false
+	}
+	x := st.quotedFix(id)
+	i := strings.LastIndexAny(x, ".-_")
+	if i <= 0 || !strings.Contains(x[:i], ".") {
+		return st, false
+	}
+	st.StatedLine = x[:i]
+	return st, st.namedByRelease(id)
 }
 
 // fix is the fix a finding the reading opened says for id: the stated fixed release, kept only when the quote names it; else the

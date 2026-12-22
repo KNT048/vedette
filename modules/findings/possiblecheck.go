@@ -1799,6 +1799,9 @@ func readingOfAnswer(cve string, id CheckID, v ProposeVerdict, pages []FetchedPa
 		st.Basis = BasisInferred
 		st.Introduced, st.FixedIn, st.Last = "", "", "" // the bounds of another product are none of this one's
 		st.Reason = oneLine("Inferred from "+from+": "+v.Reason, 600)
+		if t, ok := st.onQuotedTrain(id); ok && st.Status == StatementAffected {
+			st = t
+		}
 		switch {
 		case st.Status == StatementNotAffected: // a person decides it, like every "not affected" the AI reads (a proposal)
 		case st.Status != StatementAffected || !st.coversLine(id) && !st.namedByRelease(id):

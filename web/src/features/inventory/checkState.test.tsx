@@ -12,7 +12,7 @@ import { appliedStore, ensureBox, metaStore, snmpStore } from './mocks'
 import { checkPoll, snmpWaitPoll } from './api'
 import { isComputer, pageBadge, snmpWay, unmatchedLine, versionTarget, waysOf } from './CheckState'
 import { windowsProductName } from './osChoices'
-import { windowsVersion } from './validate'
+import { windowsBuildOnly, windowsVersion } from './validate'
 import { clearsOf } from '@/features/findings/rest'
 import type { StepRest } from '@/features/findings/types'
 import type { DeviceDetail, DeviceRow } from './types'
@@ -509,6 +509,37 @@ describe('a computer Vedette has read nothing installed on: its system name alon
     expect(within(dialog).getByTestId('os-needs-more')).toHaveTextContent('it also needs the full Windows build')
   })
 
+  it('a Mac known by its maker or model alone is offered no agent: there is none for macOS', async () => {
+    const MAC = dev({ id: 'a-chk-mac', ip: '192.0.2.22', mac: '70:4c:a5:00:10:22', hostname: 'mac-01', kind: 'laptop', vendor: obs('Apple, Inc.'), model: obs('Mac14,2') })
+    assetsStore.update((l) => [...l, MAC])
+    renderApp(`/devices/${MAC.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    // the Windows PC's card shows the agent in the same box, so the rows are read by the time the card settles
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Add its OS' })).toBeEnabled(), T)
+    await expect(within(card).findByRole('button', { name: 'Install osquery' }, { timeout: 1000 })).rejects.toThrow()
+  })
+
+  it('a Windows build read over the network waits for its monthly revision: Type the build opens that line, never a product', async () => {
+    const user = userEvent.setup()
+    const NET = dev({ id: 'a-chk-ntlm', ip: '192.0.2.23', mac: '70:4c:a5:00:10:23', hostname: 'pc-ntlm', kind: 'pc',
+      software: [{ ...line('s-chk-ntlm', 'Windows (build 26100)', '10.0.26100'), vendor: 'microsoft', product: 'Windows (build 26100)', source: 'nmap' }] })
+    assetsStore.update((l) => [...l, NET])
+    renderApp(`/devices/${NET.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('Known: Windows (build 26100). To check Windows, Vedette needs its full build')
+    expect(await within(card).findByRole('button', { name: 'Install osquery' }, T)).toBeEnabled()
+    expect(within(card).queryByRole('button', { name: /firmware|Pick its product|Check this device now/ })).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Type the build' }))
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    expect(dialog).toHaveTextContent('Run winver on the machine')
+    expect(within(dialog).getByRole('textbox', { name: /^Version/ })).toHaveValue('10.0.26100')
+  })
+
+  it('a computer whose software no data names keeps the name and version read in the product form', () => {
+    const server = { asset: { ...LINUX, vendor: obs('Intel Corporate'), software: [line('s-acme', 'Acme httpd', '3.2')] } } as unknown as DeviceDetail
+    expect(versionTarget(server)).toEqual({ kind: 'add', seed: 'Acme httpd', version: '3.2' })
+  })
+
   it('a product a person already picked is never asked to be picked again', async () => {
     const PAN = dev({ id: 'a-chk-picked', ip: '192.0.2.21', mac: '70:4c:a5:00:10:21', hostname: 'AP-PICKED', kind: 'ap',
       software: [{ ...line('s-chk-picked', 'Ubiquiti firmware', '6.7.57'), vendor: 'Ubiquiti', product: 'Ubiquiti firmware', source: 'manual' }] })
@@ -525,6 +556,11 @@ describe('a computer Vedette has read nothing installed on: its system name alon
     expect(isComputer(a({ kind: 'pc' }))).toBe(true)
     expect(isComputer(a({ kind: 'unknown', os: obs('Microsoft Windows 10') }))).toBe(true)
     expect(isComputer(a({ kind: 'unknown', os: obs('Linux (BusyBox)') }))).toBe(false)
+    expect(isComputer(a({ kind: 'unknown', os: obs('Linux 5.15') }))).toBe(false)
+    for (const os of ['Alpine Linux 3.22', 'Oracle Linux 9', 'Amazon Linux 2023', 'openSUSE Leap 16']) expect(isComputer(a({ kind: 'unknown', os: obs(os) })), os).toBe(true)
+    expect(windowsBuildOnly('Windows 11 23H2 / Server 2022', '10.0.22631')).toBe(true)
+    expect(windowsBuildOnly('Windows 11', '10.0.22631.4460')).toBe(false)
+    expect(windowsVersion('Windows (build 26100)', '26100.7092')).toBe('10.0.26100.7092')
     expect(isComputer(a({ kind: 'firewall', os: obs('FortiOS') }))).toBe(false)
     expect(isComputer(a({ kind: 'bmc' }))).toBe(false)
     expect(['Microsoft Windows 11', 'Microsoft Windows', 'Microsoft Windows Server 2022', 'Ubuntu 24.04'].map(windowsProductName)).toEqual(['Windows 11', 'Windows', 'Windows Server 2022', undefined])

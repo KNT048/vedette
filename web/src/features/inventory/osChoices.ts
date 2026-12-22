@@ -41,7 +41,8 @@ export const OS_FAMILIES: OsFamily[] = [
   { id: 'esxi', name: 'VMware ESXi', example: '8.0 U3', format: (r) => `VMware ESXi ${r}`, match: /\besxi\b/i },
 ]
 
-const COMPUTER_OS = /\b(windows|ubuntu|debian|raspbian|red ?hat|rhel|rocky|almalinux|suse|fedora|centos|mac ?os|os x|freebsd)\b/i
+// the systems findings' computerOS names (core/platformid): kept the same, or the page and the box disagree on what to ask
+const COMPUTER_OS = /\b(windows|linux|alpine|ubuntu|debian|raspbian|red ?hat|rhel|centos|rocky|almalinux|oracle linux|fedora|amazon linux|(open)?suse|sles|mac ?os|os x|freebsd|openbsd|netbsd)\b/i
 /** A computer's system (Windows, a Linux distribution, macOS, FreeBSD): its name alone gives Vedette nothing to compare, what is
  *  installed on the machine does (findings `computerOS`). */
 export const namesComputerOs = (os: string) => COMPUTER_OS.test(os)

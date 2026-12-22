@@ -29,6 +29,7 @@ import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
 import { namesComputerOs, windowsProductName } from './osChoices'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
+import { windowsBuildOnly } from './validate'
 import { useDeviceSnmp, useSourceRows } from './api'
 import type { AppliedValue, DeviceDetail, DeviceRisk, DeviceSourceRow, SoftwareLine } from './types'
 
@@ -86,7 +87,9 @@ export function isComputer(a: DeviceDetail['asset'], applied?: DeviceDetail['app
   const cat = categoryOf(kind)
   if (cat === 'computer') return true
   if (cat === 'server') return !APPLIANCE_SERVERS.includes(kind)
-  return cat !== 'mobile' && !GEAR.includes(cat) && namesComputerOs(systemOf(a, applied))
+  // a bare "Linux" is as often a camera or a television: a device of no known type needs a system that says more
+  const system = systemOf(a, applied).trim()
+  return cat !== 'mobile' && !GEAR.includes(cat) && namesComputerOs(system) && !/^linux\b/i.test(system)
 }
 /** The system the page shows for the device. */
 const systemOf = (a: DeviceDetail['asset'], applied?: DeviceDetail['applied']) => a.os?.value ?? applied?.os?.value ?? ''
@@ -107,8 +110,9 @@ export function versionTarget(d: DeviceDetail, waiting: readonly string[] = []):
   const computer = isComputer(a, d.applied)
   if (!a.os && computer) return { kind: 'os', empty: true }
   // a computer's maker is often its network card's ("Intel Corporate"), never the maker of the software to pick: nothing is searched
-  const seed = computer ? '' : [vendor, model].filter(Boolean).join(' ')
-  return { kind: 'add', seed, maker: !computer && vendor && vendor !== seed ? vendor : undefined, version: computer ? undefined : unmatchedLine(d)?.version }
+  const read = unmatchedLine(d)
+  const seed = computer ? read?.display ?? '' : [vendor, model].filter(Boolean).join(' ')
+  return { kind: 'add', seed, maker: !computer && vendor && vendor !== seed ? vendor : undefined, version: read?.version }
 }
 
 /** What the page shows of a version that no entry of the data names, for a device the box says is not_matched (findings
@@ -327,11 +331,16 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit, onAgent }: { d: Dev
   // a computer with no software read yet: its system's name alone checks nothing, so what it needs is said, never a product to pick
   const computer = isComputer(a, d.applied)
   const system = systemOf(a, d.applied)
-  const unread = computer && !a.software.some((s) => !s.not_installed)
-  const windows = unread && !!windowsProductName(system)
+  const lines = a.software.filter((s) => !s.not_installed)
+  const unread = computer && !lines.length
+  // a network read of Windows gives its build without the monthly revision, which decides no CVE: the full build is still to type
+  const buildOnly = computer ? lines.find((s) => windowsBuildOnly(s.display, s.version ?? '')) : undefined
+  const windows = !!buildOnly || (unread && !!windowsProductName(system))
   // the agent, offered only while the Sources card's row says no agent reports here (never on a machine that runs one; no macOS agent)
   const agentRow = sources.q.data?.rows.find((r) => r.source === 'agent')
-  const agent = computer && !/\bmac ?os\b|\bos x\b/i.test(system) && (agentRow?.action === 'create_token' || agentRow?.action === 'show_setup') ? agentRow.action : null
+  // no macOS agent: a Mac by its system's name, or, with no system read, by its maker or model
+  const mac = /\bmac ?os\b|\bos x\b/i.test(system) || (!system && (/^apple\b/i.test(d.applied?.vendor?.value ?? a.vendor?.value ?? '') || /^i?mac/i.test(d.applied?.model?.value ?? a.model?.value ?? '')))
+  const agent = computer && !mac && (agentRow?.action === 'create_token' || agentRow?.action === 'show_setup') ? agentRow.action : null
   // a person already picked a product (a line they entered, with its version) and still nothing names it: picking again cannot help
   const picked = notMatched ? a.software.find((s) => !s.not_installed && s.source === 'manual' && hasVersion(s.version ?? '')) : undefined
   const reading = !unread && target.kind === 'os' ? target.reading : undefined
@@ -348,19 +357,21 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit, onAgent }: { d: Dev
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
   // a reading of the version is shown under it (to confirm): the version is then not what is missing
   const body = picked ? t('check.pickedBody', { what: [picked.display, picked.version].filter(Boolean).join(' ') })
-    : unread && system ? t(windows ? 'check.windowsBody' : agent ? 'check.systemBody' : 'check.systemBodyNoAgent', { what: system })
+    : windows ? t('check.windowsBody', { what: buildOnly?.display ?? system })
+    : unread && system ? t(agent ? 'check.systemBody' : 'check.systemBodyNoAgent', { what: system })
     : notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
     : reading ? (known.what ? t('check.knownBody', { what }) : '')
     : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
     : t(`check.nothingBody.${agent ? 'agent' : bodyKey(kindOf(a, d.applied), hasIp(a))}`)
   const tried = ports && !notMatched && !reading && !windows ? t('check.tried', { count: ports }) : ''
   // what the version button does: for Windows with nothing read, the build typed (winver); else as the target says
-  const addNew = windows || (!picked && ((unread && !!system) || target.kind === 'add' || (target.kind === 'os' && !!target.empty)))
+  const addNew = (windows && !buildOnly) || (!picked && !buildOnly && ((unread && !!system) || target.kind === 'add' || (target.kind === 'os' && !!target.empty)))
   const label = picked ? t('check.editPick') : windows ? t('check.typeBuild') : unread && system ? t('check.addSoftware') : reading ? t('check.confirmVersion') : notMatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
     : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')
   const act = () => {
     if (picked) onEdit({ kind: 'line', sw: picked })
-    else if (windows) onAdd({ seed: windowsProductName(system), purpose: 'build' })
+    else if (buildOnly && buildOnly.can_correct !== false) onEdit({ kind: 'line', sw: buildOnly })
+    else if (windows) onAdd({ seed: windowsProductName(buildOnly?.display ?? system), purpose: 'build' })
     else if (unread && system) onAdd({ purpose: 'software' })
     else open()
   }

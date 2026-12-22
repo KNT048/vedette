@@ -44,5 +44,9 @@ export function rangeProblem(v: string, others: string[]): 'noPrefix' | 'format'
 /** At most 8 SNMP credentials (409 too_many on the server). */
 export const SNMP_MAX = 8
 
+// a Windows system's own line or product ("Windows 11", "Windows (build 26100)"), never a program named after it
+const WINDOWS_SYSTEM = /^(microsoft )?windows( server)?( \d| \(build |$)/i
 /** A Windows build as winver shows it ("26100.7092") in the form a match compares ("10.0.26100.7092"); any other version as typed. */
-export const windowsVersion = (product: string, version: string) => (/^(microsoft )?windows( server)?( \d|$)/i.test(product) && /^\d{5}\.\d{1,6}$/.test(version) ? `10.0.${version}` : version)
+export const windowsVersion = (product: string, version: string) => (WINDOWS_SYSTEM.test(product) && /^\d{5}\.\d{1,6}$/.test(version) ? `10.0.${version}` : version)
+/** A Windows line with its build and no update revision ("10.0.26100", a network read): it decides no CVE (findings winBuildOnly). */
+export const windowsBuildOnly = (product: string, version: string) => WINDOWS_SYSTEM.test(product) && /^10\.0\.\d{5}$/.test(version)

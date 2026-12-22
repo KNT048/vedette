@@ -164,9 +164,10 @@ func (b *packBuilder) build(ctx context.Context, work, dir string) (feeds.PackMa
 	return feeds.BuildPack(ctx, src, dir, b.version, b.version, now)
 }
 
-// exploited is the CVEs of CISA's list, from the first of its two addresses that gives a whole one.
+// exploited is the CVEs of CISA's list, from the first of its two addresses that gives a whole one: CISA's repository on GitHub, then
+// its site, which refuses many automated clients (403, tried again for three minutes).
 func (b *packBuilder) exploited(ctx context.Context) (map[string]bool, error) {
-	for _, u := range defaultIdentitySources().kevURLs {
+	for _, u := range slices.Backward(defaultIdentitySources().kevURLs) {
 		data, err := b.small(ctx, u, feeds.MaxBodyBytes, nil)
 		if err != nil {
 			continue

@@ -41,7 +41,7 @@ func TestAskAreasReadTheWiredServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, _, err := newNotify(s.d).OpenIncident(t.Context(), notify.IncidentInput{Kind: notify.IncidentLogAnomaly, Source: "sshd", Target: "auth 203.0.113.9", Title: "9 failed logins from 203.0.113.9 on sshd in 10 minutes", Severity: notify.Medium,
-		What: "9 failed login attempts from 203.0.113.9 within 10 minutes (the log of sshd). Accounts tried: Summer2026!, root. Example line: Failed password for bob", Action: "Block the address.", Link: "/logs"}); err != nil {
+		What: "9 failed login attempts from 203.0.113.9 within 10 minutes (the log of sshd). Accounts tried: Summer2026!, root. Example line: Failed password for bob_admin", Action: "Block the address.", Link: "/logs"}); err != nil {
 		t.Fatal(err)
 	}
 	d, on, err := read(t.Context(), ai.AreaIncidents)
@@ -55,7 +55,7 @@ func TestAskAreasReadTheWiredServices(t *testing.T) {
 	if !strings.Contains(all, "One connection.") || !strings.Contains(all, "9 failed logins from 203.0.113.9") {
 		t.Errorf("rows = %s", all)
 	}
-	if strings.Contains(all, "Summer2026") || strings.Contains(all, "bob") { // no line of a log and no account name tried: a password may be typed there
+	if strings.Contains(all, "Summer2026") || strings.Contains(all, "bob_admin") { // no line of a log and no account name tried: a password may be typed there; the name has a character no random incident id has
 		t.Errorf("an incident carries text of a log: %s", all)
 	}
 	for _, r := range d.Rows {

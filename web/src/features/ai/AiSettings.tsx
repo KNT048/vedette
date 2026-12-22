@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select } from '@/components/ui/input'
+import { Collapse } from '@/components/ui/collapse'
 import { Combobox } from '@/components/ui/combobox'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
@@ -647,14 +648,15 @@ function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSug
       actions={only ? undefined : <Button onClick={onSuggest} disabled={!admin || noProfiles || allLost} title={reason ?? (noProfiles || allLost ? t('assign.needProfile') : undefined)}>{t('assign.suggest')}</Button>}>
       <div className="grid gap-3">
         {allLost ? <p role="status" className="text-sm text-danger">{t('assign.allLost')}</p> : null}
+        <div>
         {only ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <p className="text-sm">{using === jobs.length ? t('assign.allUse', { name: only.name }) : t('assign.someUse', { name: only.name, n: using, total: jobs.length })}</p>
             <ExpandToggle open={routing} onToggle={() => setRouting((o) => !o)} controls="ai-routing-table">{t('assign.route')}</ExpandToggle>
           </div>
         ) : null}
-        {folded ? null : noProfiles ? <EmptyState title={t('assign.noProfiles')} info={t('assign.noProfilesInfo')} action={<Button variant="primary" onClick={() => setAdding(true)} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('assign.noProfilesBody')}</EmptyState> : (
-          <div id="ai-routing-table" className="rounded-lg border border-rule bg-surface">
+        {noProfiles ? <EmptyState title={t('assign.noProfiles')} info={t('assign.noProfilesInfo')} action={<Button variant="primary" onClick={() => setAdding(true)} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('assign.noProfilesBody')}</EmptyState> : (
+          <Collapse id="ai-routing-table" open={!folded} className={only ? 'pt-3' : undefined}><div className="rounded-lg border border-rule bg-surface">
             <table className="w-full border-collapse text-sm max-sm:block">
               <caption className="sr-only">{t('assign.caption')}</caption>
               <thead className="max-sm:hidden"><tr className="border-b border-rule bg-subtle text-left text-caption text-faint">
@@ -693,8 +695,9 @@ function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSug
                 })}
               </tbody>
             </table>
-          </div>
+          </div></Collapse>
         )}
+        </div>
         {note ? <p role="status" className="text-sm">{note}</p> : null}
         {adding ? <ProfileDialog profile={null} existing={profiles} onClose={() => setAdding(false)} /> : null}
       </div>

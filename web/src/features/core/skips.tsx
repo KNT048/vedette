@@ -17,7 +17,8 @@ export function useSkips(enabled = true) {
 
 export function useSkipped(key: string, enabled = true) {
   const { pending, has } = useSkips(enabled)
-  return { pending, skipped: has(key) }
+  // a query that is not enabled still returns the cached list (Home reads it too): a prompt that cannot be skipped now never is
+  return { pending, skipped: enabled && has(key) }
 }
 
 export function useSetSkip() {

@@ -99,8 +99,8 @@ func TestAskProgress(t *testing.T) {
 		if step++; step == 1 {
 			return provider.Response{ToolCalls: []provider.ToolCall{call("search_assets", `{"port":3389}`)}, Stop: provider.StopToolUse}, nil
 		}
-		during, seen, _ = a.do("GET", "/ai/ask/progress/page-0001", "operator", "")
-		other, _, _ = a.do("GET", "/ai/ask/progress/page-0001", "admin", "")
+		during, seen, _ = a.do("GET", "/ai/ask/progress/page-0001", "operator", "") //nolint:contextcheck // a test helper that reads with the test's own context
+		other, _, _ = a.do("GET", "/ai/ask/progress/page-0001", "admin", "") //nolint:contextcheck // a test helper that reads with the test's own context
 		return provider.Response{Text: "One."}, nil
 	}
 	a.fake.mu.Unlock()

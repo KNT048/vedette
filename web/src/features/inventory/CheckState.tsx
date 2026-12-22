@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellOff, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
+import { BellOff, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles, SquareTerminal } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { Slot } from '@/components/common/Slot'
@@ -23,8 +23,10 @@ import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { appliedSourceWords } from './AppliedLine'
 import { OsDialog } from './IdentityEdit'
 import { useIdentityOutcome } from './identityOutcome'
+import { AgentSetupDialog, InstallOnDeviceDialog } from './InstallAgent'
 import { shownKind } from './kinds'
 import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
+import { namesComputerOs, windowsProductName } from './osChoices'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
 import { useDeviceSnmp, useSourceRows } from './api'
@@ -50,7 +52,7 @@ export function pageBadge(summary: DeviceBadgeValue | undefined, risk: DeviceRis
  *  - its version typed: every device but a phone Vedette knows nothing of (a phone has none, only "Don't ask");
  *  - SNMP: network gear, printers, cameras, storage, phones on desks, building systems and server management cards, with an address;
  *  - a scan now: any device with an address.
- *  Never "install the agent": who can install it has, and the card would say it on a machine that already runs one. */
+ *  The agent is not one of these: the card offers it apart, for a computer, only while its Sources row says none reports. */
 export type Way = 'version' | 'snmp' | 'scan'
 const GEAR = ['network', 'security', 'wireless', 'printer', 'video', 'storage', 'telephony', 'ot']
 /** Server types that answer SNMP: an iLO or iDRAC card, an ESXi host. */
@@ -77,6 +79,18 @@ export function waysOf(a: DeviceDetail['asset'], reason: Check['reason'], applie
  *  model, then the maker alone when nothing has that name; filled in with the version Vedette read of a line it cannot match). */
 export type VersionTarget = { kind: 'line'; sw: SoftwareLine } | { kind: 'os'; reading?: AppliedValue; empty?: boolean } | { kind: 'add'; seed: string; maker?: string; version?: string }
 const hasVersion = (s: string) => /\d/.test(s)
+/** A computer (or a server that is not an appliance), or a device of no such type whose system is a computer's: an agent reads what
+ *  runs there, and its system's name alone ("Windows 11", "Ubuntu 24.04") names nothing to compare. */
+export function isComputer(a: DeviceDetail['asset'], applied?: DeviceDetail['applied']): boolean {
+  const kind = kindOf(a, applied)
+  const cat = categoryOf(kind)
+  if (cat === 'computer') return true
+  if (cat === 'server') return !APPLIANCE_SERVERS.includes(kind)
+  return cat !== 'mobile' && !GEAR.includes(cat) && namesComputerOs(systemOf(a, applied))
+}
+/** The system the page shows for the device. */
+const systemOf = (a: DeviceDetail['asset'], applied?: DeviceDetail['applied']) => a.os?.value ?? applied?.os?.value ?? ''
+
 export function versionTarget(d: DeviceDetail, waiting: readonly string[] = []): VersionTarget {
   const a = d.asset
   const open = (s: SoftwareLine) => !s.not_installed && !hasVersion(s.version ?? '') && s.can_correct !== false
@@ -90,11 +104,11 @@ export function versionTarget(d: DeviceDetail, waiting: readonly string[] = []):
   if (a.os && a.os.basis !== 'guess' && !hasVersion(a.os.value)) return { kind: 'os' }
   const vendor = d.applied?.vendor?.value ?? a.vendor?.value ?? ''
   const model = d.applied?.model?.value ?? a.model?.value ?? ''
-  const kind = kindOf(a, d.applied)
-  const cat = categoryOf(kind)
-  if (!a.os && (cat === 'computer' || (cat === 'server' && !APPLIANCE_SERVERS.includes(kind)))) return { kind: 'os', empty: true }
-  const seed = [vendor, model].filter(Boolean).join(' ')
-  return { kind: 'add', seed, maker: vendor && vendor !== seed ? vendor : undefined, version: unmatchedLine(d)?.version ?? undefined }
+  const computer = isComputer(a, d.applied)
+  if (!a.os && computer) return { kind: 'os', empty: true }
+  // a computer's maker is often its network card's ("Intel Corporate"), never the maker of the software to pick: nothing is searched
+  const seed = computer ? '' : [vendor, model].filter(Boolean).join(' ')
+  return { kind: 'add', seed, maker: !computer && vendor && vendor !== seed ? vendor : undefined, version: computer ? undefined : unmatchedLine(d)?.version }
 }
 
 /** What the page shows of a version that no entry of the data names, for a device the box says is not_matched (findings
@@ -225,7 +239,7 @@ export function FirstMatchNote({ device }: { device: string }) {
  */
 /** What the check card's add action opens the software form with: the search typed in, the maker searched when nothing has that
  *  name, the version filled in (one Vedette read and could not match: a person still checks it and presses Add), and the words. */
-export type AddWith = { seed?: string; maker?: string; version?: string; purpose: 'firmware' | 'software' | 'match' }
+export type AddWith = { seed?: string; maker?: string; version?: string; purpose: 'firmware' | 'software' | 'match' | 'build' }
 
 export function CheckCard({ d, name, waiting, onAdd }: { d: DeviceDetail; name: string; waiting?: readonly string[]; onAdd: (w: AddWith) => void }) {
   const { t } = useTranslation('inventory')
@@ -234,9 +248,10 @@ export function CheckCard({ d, name, waiting, onAdd }: { d: DeviceDetail; name: 
   const can = useCan('operator')
   const out = useIdentityOutcome({ id: a.id, name })
   const [editing, setEditing] = useState<VersionTarget | null>(null)
+  const [agent, setAgent] = useState<AgentStep | null>(null)
   return (
     <>
-      <CardBody d={d} waiting={waiting} onAdd={onAdd} onEdit={setEditing} />
+      <CardBody d={d} waiting={waiting} onAdd={onAdd} onEdit={setEditing} onAgent={setAgent} />
       {/* always there, so a screen reader hears where the check stands when it changes (the card and the progress come and go) */}
       <p role="status" className="sr-only" data-testid="check-status">
         {!c ? '' : c.state === 'checking' ? t(c.late ? 'check.lateMark' : 'check.runningTitle') : c.state === 'waiting_data' ? t('check.waitingTitle')
@@ -246,11 +261,17 @@ export function CheckCard({ d, name, waiting, onAdd }: { d: DeviceDetail; name: 
       {/* outside the card: a saved version makes the device checking, the card goes, and the dialog stays to say what came of it */}
       {editing?.kind === 'line' ? <VersionDialog sw={editing.sw} assetId={a.id} deviceName={name} onClose={() => setEditing(null)} /> : null}
       {can ? <OsDialog d={d} out={out} suggested={editing?.kind === 'os' ? editing.reading?.value : undefined} open={editing?.kind === 'os'} onOpenChange={(v) => { if (!v) setEditing(null) }} /> : null}
+      {/* kept here so a token shown once stays on screen while the card under it changes */}
+      {agent?.action === 'create_token' ? <InstallOnDeviceDialog d={d} onClose={() => setAgent(null)} /> : null}
+      {agent?.action === 'show_setup' ? <AgentSetupDialog d={d} token={agent.token} onClose={() => setAgent(null)} /> : null}
     </>
   )
 }
 
-function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail; waiting?: readonly string[]; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void }) {
+/** What the card's agent button opens: the Sources row's own action for the device's agent. */
+type AgentStep = { action: 'create_token' } | { action: 'show_setup'; token: NonNullable<DeviceSourceRow['token']> | null }
+
+function CardBody({ d, waiting: waitingLines, onAdd, onEdit, onAgent }: { d: DeviceDetail; waiting?: readonly string[]; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void; onAgent: (s: AgentStep) => void }) {
   const { t } = useTranslation('inventory')
   const check = d.check
   const a = d.asset
@@ -259,8 +280,9 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail
   const mute = useCheckMute(a.id)
   // the SNMP line reads what the Sources card shows (one reading): its SNMP row, and for an administrator the reason the box will not
   // read the device (the Sources card's blocked line); asked only where the card can offer SNMP
-  const snmpAsk = check?.state === 'cannot_check' && !check.muted && hasIp(a) && hasSourcesCard(a)
-  const sources = useSourceRows(a.id, snmpAsk)
+  const rowsAsk = check?.state === 'cannot_check' && !check.muted && hasSourcesCard(a)
+  const snmpAsk = rowsAsk && hasIp(a)
+  const sources = useSourceRows(a.id, rowsAsk)
   const snmpRow = sources.q.data?.rows.find((r) => r.source === 'snmp')
   // a printer: the box may ask it for its firmware version (its Sources card's ask row, one reading)
   const askRow = sources.q.data?.rows.find((r) => r.source === 'ask')
@@ -282,12 +304,14 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail
     },
     onError: (e) => toast.error(errorText(e)),
   })
+  // hidden by a person: one quiet line, so the tab never reads like a clean device's
   if (check.muted) {
     return (
-      <Notice tone="off" role="note" data-testid="check-card" title={t('check.mutedNotice')}
-        actions={<Button size="sm" variant="ghost" disabled={!can} title={needRole} busy={mute.isPending} busyLabel={t('common:busy.saving')} onClick={() => setMuted(false)}>{t('check.unmute')}</Button>}>
-        {t('check.mutedNoticeBody')}
-      </Notice>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted" data-testid="check-card" title={t('check.mutedNoticeBody')}>
+        <BellOff aria-hidden className="size-4 shrink-0 text-faint" />
+        <span>{t('check.mutedNotice')}</span>
+        <Button size="sm" variant="ghost" disabled={!can} title={needRole} busy={mute.isPending} busyLabel={t('common:busy.saving')} onClick={() => setMuted(false)}>{t('check.unmute')}</Button>
+      </p>
     )
   }
   // amber: something is known (a model, a product, or a version Vedette cannot match yet); grey: nothing says what runs there
@@ -300,7 +324,17 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail
   // the box already read the device's firmware from its own answer: SNMP only adds detail
   const askSaid = askRow?.state === 'working' && !!askRow.said
   const target = versionTarget(d, waitingLines)
-  const reading = target.kind === 'os' ? target.reading : undefined
+  // a computer with no software read yet: its system's name alone checks nothing, so what it needs is said, never a product to pick
+  const computer = isComputer(a, d.applied)
+  const system = systemOf(a, d.applied)
+  const unread = computer && !a.software.some((s) => !s.not_installed)
+  const windows = unread && !!windowsProductName(system)
+  // the agent, offered only while the Sources card's row says no agent reports here (never on a machine that runs one; no macOS agent)
+  const agentRow = sources.q.data?.rows.find((r) => r.source === 'agent')
+  const agent = computer && !/\bmac ?os\b|\bos x\b/i.test(system) && (agentRow?.action === 'create_token' || agentRow?.action === 'show_setup') ? agentRow.action : null
+  // a person already picked a product (a line they entered, with its version) and still nothing names it: picking again cannot help
+  const picked = notMatched ? a.software.find((s) => !s.not_installed && s.source === 'manual' && hasVersion(s.version ?? '')) : undefined
+  const reading = !unread && target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
   const open = () => {
     if (target.kind === 'add') onAdd({ seed: target.seed || undefined, maker: target.maker, version: unmatched ? target.version : undefined, purpose: notMatched ? 'match' : versionKnown ? 'firmware' : 'software' })
@@ -313,24 +347,40 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit }: { d: DeviceDetail
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
   // a reading of the version is shown under it (to confirm): the version is then not what is missing
-  const body = notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
+  const body = picked ? t('check.pickedBody', { what: [picked.display, picked.version].filter(Boolean).join(' ') })
+    : unread && system ? t(windows ? 'check.windowsBody' : agent ? 'check.systemBody' : 'check.systemBodyNoAgent', { what: system })
+    : notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
     : reading ? (known.what ? t('check.knownBody', { what }) : '')
     : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
-    : t(`check.nothingBody.${bodyKey(kindOf(a, d.applied), hasIp(a))}`)
-  const tried = ports && !notMatched && !reading ? t('check.tried', { count: ports }) : ''
-  const label = reading ? t('check.confirmVersion') : notMatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
+    : t(`check.nothingBody.${agent ? 'agent' : bodyKey(kindOf(a, d.applied), hasIp(a))}`)
+  const tried = ports && !notMatched && !reading && !windows ? t('check.tried', { count: ports }) : ''
+  // what the version button does: for Windows with nothing read, the build typed (winver); else as the target says
+  const addNew = windows || (!picked && ((unread && !!system) || target.kind === 'add' || (target.kind === 'os' && !!target.empty)))
+  const label = picked ? t('check.editPick') : windows ? t('check.typeBuild') : unread && system ? t('check.addSoftware') : reading ? t('check.confirmVersion') : notMatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
     : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')
+  const act = () => {
+    if (picked) onEdit({ kind: 'line', sw: picked })
+    else if (windows) onAdd({ seed: windowsProductName(system), purpose: 'build' })
+    else if (unread && system) onAdd({ purpose: 'software' })
+    else open()
+  }
   return (
     <Notice tone={versionKnown ? 'warn' : 'off'} role="note" data-testid="check-card"
       title={versionKnown ? t('check.versionTitle') : t('check.nothingTitle')} info={t('check.info')}
       actions={<>
+        {agent ? (
+          <Button size="sm" variant="primary" disabled={!admin} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })}
+            onClick={() => onAgent(agent === 'create_token' ? { action: agent } : { action: agent, token: agentRow?.token ?? null })}>
+            <SquareTerminal />{t(agent === 'create_token' ? 'check.installAgent' : 'check.agentSetup')}
+          </Button>
+        ) : null}
         {ways.includes('version') ? (
-          <Button size="sm" variant={versionKnown ? 'primary' : 'secondary'} disabled={!can} title={needRole} onClick={open}>
-            {target.kind === 'add' || (target.kind === 'os' && target.empty) ? <Plus /> : <Pencil />}
+          <Button size="sm" variant={versionKnown && !agent && !picked ? 'primary' : 'secondary'} disabled={!can} title={needRole} onClick={act}>
+            {addNew ? <Plus /> : <Pencil />}
             {label}
           </Button>
         ) : null}
-        {ways.includes('scan') ? <Slot name="device.checkNow" props={{ assetId: a.id, asset: a }} /> : null}
+        {ways.includes('scan') && !windows ? <Slot name="device.checkNow" props={{ assetId: a.id, asset: a }} /> : null}
         <Button size="sm" variant="ghost" disabled={!can} title={needRole ?? t('check.muteTitle')} busy={mute.isPending} busyLabel={t('common:busy.saving')} onClick={() => setMuted(true)}><BellOff />{t('check.mute')}</Button>
       </>}>
       {body || tried ? <p>{body}{tried ? ` ${tried}` : ''}</p> : null}

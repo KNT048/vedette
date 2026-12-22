@@ -5,6 +5,7 @@ import { collection } from '@/mocks/db'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { BOX_ID, metaStore } from '@/features/inventory/mocks'
 import { kevStatus } from '@/features/feeds/sourcesMock'
+import { namesComputerOs } from '@/features/inventory/osChoices'
 import type { Asset } from '@/lib/types'
 import type { DeviceCheck } from './types'
 
@@ -34,9 +35,10 @@ const seen = new Map<string, { print: string; at: number }>()
  *  version (not a scan's guess) can be compared; known when anything names what it runs or is (a maker alone is not). */
 function reading(a: Asset) {
   const lines = a.software.filter((s) => !s.not_installed)
-  const osVersion = !!a.os && /\d/.test(a.os.value) && !(a.os.source === 'nmap' && !a.os.value.includes('(build ')) && !UNNAMED.test(a.os.value)
+  const osVersion = !!a.os && /\d/.test(a.os.value) && !namesComputerOs(a.os.value) && a.os.source !== 'nmap' && !UNNAMED.test(a.os.value)
   // a version was read (every line has one, or with no line the OS a source states with one) but nothing reached the data: not_matched
-  const versioned = lines.length ? lines.every((s) => /\d/.test(s.version ?? '')) : !!a.os && /\d/.test(a.os.value) && a.os.source !== 'nmap'
+  // (a computer's system name is no version: "11" is part of "Windows 11")
+  const versioned = lines.length ? lines.every((s) => /\d/.test(s.version ?? '')) : !!a.os && /\d/.test(a.os.value) && !namesComputerOs(a.os.value) && a.os.source !== 'nmap'
   return { readable: lines.some((s) => /\d/.test(s.version ?? '') && !UNNAMED.test(s.display)) || osVersion, known: lines.length > 0 || !!a.os || !!a.model, versioned, lines: lines.length }
 }
 

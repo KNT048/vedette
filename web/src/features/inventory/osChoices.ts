@@ -41,6 +41,19 @@ export const OS_FAMILIES: OsFamily[] = [
   { id: 'esxi', name: 'VMware ESXi', example: '8.0 U3', format: (r) => `VMware ESXi ${r}`, match: /\besxi\b/i },
 ]
 
+const COMPUTER_OS = /\b(windows|ubuntu|debian|raspbian|red ?hat|rhel|rocky|almalinux|suse|fedora|centos|mac ?os|os x|freebsd)\b/i
+/** A computer's system (Windows, a Linux distribution, macOS, FreeBSD): its name alone gives Vedette nothing to compare, what is
+ *  installed on the machine does (findings `computerOS`). */
+export const namesComputerOs = (os: string) => COMPUTER_OS.test(os)
+
+/** The catalogue's product of a Windows system name ("Microsoft Windows 11" → "Windows 11", "Windows" without a release), undefined
+ *  for any other system. */
+export function windowsProductName(os: string): string | undefined {
+  const m = os.match(/\bwindows( server \d{4}( r2)?| \d+(\.\d)?)?/i)
+  if (!m) return undefined
+  return 'Windows' + (m[1] ?? '').replace(/ server/i, ' Server').replace(/ r2/i, ' R2')
+}
+
 /** A typed release: letters, digits and the marks vendors write in builds ("15.1R7.9", "15.2(7)E9", "8.0 U3"), at most 40. */
 export const RELEASE_RE = /^[A-Za-z0-9][A-Za-z0-9 ._()+/-]{0,39}$/
 

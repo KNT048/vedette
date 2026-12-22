@@ -43,3 +43,6 @@ export function rangeProblem(v: string, others: string[]): 'noPrefix' | 'format'
 
 /** At most 8 SNMP credentials (409 too_many on the server). */
 export const SNMP_MAX = 8
+
+/** A Windows build as winver shows it ("26100.7092") in the form a match compares ("10.0.26100.7092"); any other version as typed. */
+export const windowsVersion = (product: string, version: string) => (/^(microsoft )?windows( server)?( \d|$)/i.test(product) && /^\d{5}\.\d{1,6}$/.test(version) ? `10.0.${version}` : version)

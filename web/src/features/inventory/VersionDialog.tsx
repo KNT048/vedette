@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api'
 import { useDeviceAction } from './api'
 import type { SoftwareLine } from './types'
 import { errorText } from '@/lib/errorText'
+import { windowsVersion } from './validate'
 
 /** "Change the version" of software a person declared (edit version); empty removes it. One value is asked, by what the line is: a
  *  distribution package also takes its package release (as the package manager shows it), anything else the version as the vendor
@@ -31,7 +32,7 @@ export function VersionDialog({ sw, assetId, deviceName, onClose: leave }: { sw:
   const [conflict, setConflict] = useState<string | null>(null)
   if (!sw) return null
   const send = (confirm: boolean) => {
-    const version = value.trim()
+    const version = windowsVersion(sw.display, value.trim())
     const release = pkg.trim()
     const pkgChanged = withPkg && release !== (sw.pkg_version ?? '')
     const versionChanged = version !== (sw.version ?? '')

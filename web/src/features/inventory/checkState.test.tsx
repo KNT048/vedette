@@ -10,7 +10,9 @@ import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
 import { appliedStore, ensureBox, metaStore, snmpStore } from './mocks'
 import { checkPoll, snmpWaitPoll } from './api'
-import { pageBadge, snmpWay, unmatchedLine, versionTarget, waysOf } from './CheckState'
+import { isComputer, pageBadge, snmpWay, unmatchedLine, versionTarget, waysOf } from './CheckState'
+import { windowsProductName } from './osChoices'
+import { windowsVersion } from './validate'
 import { clearsOf } from '@/features/findings/rest'
 import type { StepRest } from '@/features/findings/types'
 import type { DeviceDetail, DeviceRow } from './types'
@@ -65,7 +67,7 @@ describe('the badge order of the device page (findings > checking > possible > c
 describe('what to do, by what the device is', () => {
   const a = (p: Partial<DeviceDetail['asset']>) => ({ ...CAM, origin: 'discovered', is_box: false, ignored_at: null, ...p }) as unknown as DeviceDetail['asset']
   // only actions that can work for the device: SNMP and a scan need an address (the dead end: "turn on SNMP" on a device with no
-  // IP); never "install the agent": who can install it has, and a machine that runs one would be told too
+  // IP). The agent is not a way of this list: the card offers it apart, only while the Sources row says no agent reports
   const guess = (kind: string) => ({ kind, confidence: 0.5, evidence: 'x', alternatives: [] })
   it.each([
     ['a phone Vedette knows nothing of: only Don\'t ask', { kind: 'smartphone' }, 'nothing_known', []],
@@ -411,7 +413,10 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     renderApp(`/devices/${BARE.id}`, { role: 'operator' })
     const card = await screen.findByTestId('check-card', undefined, T)
     await user.click(within(card).getByRole('button', { name: 'Don\'t ask' }))
-    await waitFor(() => expect(screen.getByTestId('check-card')).toHaveTextContent('Not checked: you chose not to be asked'), T)
+    await waitFor(() => expect(screen.getByTestId('check-card')).toHaveTextContent('Not checked'), T)
+    // one quiet line, not a card: no title, no explanation on screen
+    expect(screen.getByTestId('check-card').tagName).toBe('P')
+    expect(screen.getByTestId('check-card')).not.toHaveTextContent('Vedette')
     const row = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.id === BARE.id)!
     expect([row.risk, row.check?.state, row.check?.muted, row.ignored_at ?? null]).toEqual([null, 'cannot_check', true, null])
     await user.click(within(screen.getByTestId('check-card')).getByRole('button', { name: 'Show again' }))
@@ -433,6 +438,101 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     renderApp(`/devices/${CAM.id}`, { role: 'viewer' })
     const card = await screen.findByTestId('check-card', undefined, T)
     for (const name of ['Type the version', 'Don\'t ask']) expect(within(card).getByRole('button', { name })).toBeDisabled()
+  })
+})
+
+describe('a computer Vedette has read nothing installed on: its system name alone checks nothing', () => {
+  const PC = dev({ id: 'a-chk-win', ip: '192.0.2.18', mac: '70:4c:a5:00:10:18', hostname: 'DESKTOP-5PH', kind: 'pc', vendor: obs('Intel Corporate'), os: obs('Microsoft Windows 11', 'snmp') })
+  const LINUX = dev({ id: 'a-chk-ubu', ip: '192.0.2.19', mac: '70:4c:a5:00:10:19', hostname: 'srv-01', kind: 'server', os: obs('Ubuntu 24.04 LTS', 'snmp') })
+  // the sample box starts with the agent module off
+  beforeEach(() => {
+    assetsStore.update((l) => [...l, PC, LINUX])
+    modulesStore.update((l) => l.map((m) => (m.id === 'agent-intake' ? { ...m, enabled: true } : m)))
+  })
+
+  it('Windows: the agent first, else the build typed; no product to pick, no scan, nothing searched for the network card\'s maker', async () => {
+    const user = userEvent.setup()
+    renderApp(`/devices/${PC.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('Known: Microsoft Windows 11. To check Windows, Vedette needs its full build: the agent reads it, or winver shows it.')
+    expect(await within(card).findByRole('button', { name: 'Install osquery' }, T)).toBeEnabled()
+    expect(within(card).queryByRole('button', { name: /Pick its product|Check this device now/ })).toBeNull()
+    await expectNoA11yViolations()
+    await user.click(within(card).getByRole('button', { name: 'Type the build' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Type its Windows build' }, T)
+    await waitFor(() => expect(within(dialog).getByRole('combobox')).toHaveValue('Windows 11'), T)
+    expect(within(dialog).getByRole('textbox', { name: /^Version/ })).toHaveValue('')
+    expect(dialog).toHaveTextContent('Run winver on the machine')
+  })
+
+  it('the agent install opens for this device; a person who cannot make a token sees it off with why', async () => {
+    const user = userEvent.setup()
+    const admin = renderApp(`/devices/${PC.id}`, { role: 'admin' })
+    await user.click(await within(await screen.findByTestId('check-card', undefined, T)).findByRole('button', { name: 'Install osquery' }, T))
+    expect(await screen.findByRole('dialog', { name: /^Install osquery on/ }, T)).toBeInTheDocument()
+    admin.unmount()
+    renderApp(`/devices/${PC.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(await within(card).findByRole('button', { name: 'Install osquery' }, T)).toBeDisabled()
+  })
+
+  it('another system: its installed software, typed or read by the agent; a scan stays', async () => {
+    renderApp(`/devices/${LINUX.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(await within(card).findByRole('button', { name: 'Install osquery' }, T)).toBeEnabled()
+    expect(card).toHaveTextContent('Known: Ubuntu 24.04 LTS. To check it, Vedette needs the software installed on it: the agent reads that.')
+    expect(within(card).getByRole('button', { name: 'Add what runs on it' })).toBeEnabled()
+    expect(card).not.toHaveTextContent(/can't match that product/)
+  })
+
+  it('a machine whose agent already reports is never told to install one', async () => {
+    const real = await get<{ rows: { source: string }[] }>(`/inventory/devices/${PC.id}/sources`)
+    server.use(http.get(`${location.origin}/api/v1/inventory/devices/${PC.id}/sources`, () =>
+      HttpResponse.json({ ...real, rows: real.rows.map((r) => (r.source === 'agent' ? { ...r, agent: 'osquery', state: 'reporting', action: 'check' } : r)) })))
+    renderApp(`/devices/${PC.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Type the build' })).toBeEnabled(), T)
+    expect(within(card).queryByRole('button', { name: /osquery|agent setup/ })).toBeNull()
+  })
+
+  it('the OS dialog says before the save that the name alone will not let the device be checked', async () => {
+    const user = userEvent.setup()
+    const BLANK = dev({ id: 'a-chk-blank', ip: '192.0.2.20', mac: '70:4c:a5:00:10:20', hostname: 'pc-blank', kind: 'pc' })
+    assetsStore.update((l) => [...l, BLANK])
+    renderApp(`/devices/${BLANK.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await user.click(within(card).getByRole('button', { name: 'Add its OS' }))
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    await user.click(within(dialog).getByRole('radio', { name: /Choose from the list/ }))
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /System/ }), 'Windows')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /Release|Version/ }), '11')
+    expect(within(dialog).getByTestId('os-needs-more')).toHaveTextContent('it also needs the full Windows build')
+  })
+
+  it('a product a person already picked is never asked to be picked again', async () => {
+    const PAN = dev({ id: 'a-chk-picked', ip: '192.0.2.21', mac: '70:4c:a5:00:10:21', hostname: 'AP-PICKED', kind: 'ap',
+      software: [{ ...line('s-chk-picked', 'Ubiquiti firmware', '6.7.57'), vendor: 'Ubiquiti', product: 'Ubiquiti firmware', source: 'manual' }] })
+    assetsStore.update((l) => [...l, PAN])
+    renderApp(`/devices/${PAN.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('You picked Ubiquiti firmware 6.7.57.')
+    expect(within(card).getByRole('button', { name: 'Edit your pick' })).toBeEnabled()
+    expect(within(card).queryByRole('button', { name: 'Pick its product' })).toBeNull()
+  })
+
+  it('what a computer is, the Windows product searched, and the build as winver shows it', () => {
+    const a = (p: Record<string, unknown>) => ({ ...PC, vendor: null, os: null, ...p }) as unknown as DeviceDetail['asset']
+    expect(isComputer(a({ kind: 'pc' }))).toBe(true)
+    expect(isComputer(a({ kind: 'unknown', os: obs('Microsoft Windows 10') }))).toBe(true)
+    expect(isComputer(a({ kind: 'unknown', os: obs('Linux (BusyBox)') }))).toBe(false)
+    expect(isComputer(a({ kind: 'firewall', os: obs('FortiOS') }))).toBe(false)
+    expect(isComputer(a({ kind: 'bmc' }))).toBe(false)
+    expect(['Microsoft Windows 11', 'Microsoft Windows', 'Microsoft Windows Server 2022', 'Ubuntu 24.04'].map(windowsProductName)).toEqual(['Windows 11', 'Windows', 'Windows Server 2022', undefined])
+    expect(windowsVersion('Windows 11', '26100.7092')).toBe('10.0.26100.7092')
+    expect(windowsVersion('Windows Server 2022', '20348.3453')).toBe('10.0.20348.3453')
+    expect(windowsVersion('Windows 11', '23H2')).toBe('23H2')
+    expect(windowsVersion('Windows Admin Center', '26100.1')).toBe('26100.1')
+    expect(windowsVersion('nginx', '26100.7092')).toBe('26100.7092')
   })
 })
 

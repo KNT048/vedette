@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -119,6 +120,20 @@ func (st *LineStatement) heal() {
 	}
 }
 
+// dropLabels takes the box's own labels off the quotes of a reading an earlier version stored with them (pagetext.DropLabels), so it is
+// read as a new one is: no AI call. A reading of the shared feed keeps its quote as the feed wrote it.
+func (st *LineStatement) dropLabels() {
+	if st.IsCommunity() {
+		return
+	}
+	st.Quote = pagetext.DropLabels(st.Quote)
+	if st.Research != nil {
+		for i, c := range st.Research.Detail.Claims {
+			st.Research.Detail.Claims[i].Quote = pagetext.DropLabels(c.Quote)
+		}
+	}
+}
+
 // pageHash is the identity of a page's text as the box fetched it.
 func pageHash(text string) string { return hashHex("page1\x1f" + text) }
 
@@ -135,6 +150,7 @@ func scanStatement(sc scanner) (LineStatement, error) {
 		return LineStatement{}, err
 	}
 	st.Research = parseResearch(research)
+	st.dropLabels()
 	st.heal()
 	var err error
 	if st.AskedAt, err = parseTS(asked); err != nil {

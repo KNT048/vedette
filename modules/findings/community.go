@@ -1513,10 +1513,10 @@ type refusedFacts struct {
 func (r refusals) facts(cve string, rec CVERecordText) refusedFacts {
 	f := refusedFacts{keys: map[string]bool{}, says: map[string][]refusedSay{}}
 	for _, st := range r.byCVE[cve] {
-		if c, ok := shareClaim(st, rec); ok {
+		if c, ok := readingClaim(st, rec); ok {
 			f.keys[communityfeed.GroupKey(c.Fact)] = true
 		}
-		for _, c := range productClaims(st, rec) {
+		for _, c := range detailClaims(st, rec, false) {
 			f.keys[communityfeed.GroupKey(c.Fact)] = true
 		}
 	}
@@ -1635,15 +1635,22 @@ func wireBounds(product string) (scheme string, canon func(string) string) {
 // (wireBounds) and named by the quote (communityfeed.NamesBound), or nothing is shared. Only an affected or fixed reading with a stated
 // end, stated for this product, whose quote the box found.
 func shareClaim(st LineStatement, rec CVERecordText) (communityfeed.Claim, bool) {
+	c, ok := readingClaim(st, rec)
+	if !ok || !mayLeave(rec, c.URL, st.Quote) {
+		return communityfeed.Claim{}, false
+	}
+	return c, true
+}
+
+// readingClaim is shareClaim before the rule on what the feed takes (mayLeave): the fact a reading states, whatever it quotes. A
+// person's "no" covers that fact (refusals.facts), also when its quote is a row of the record.
+func readingClaim(st LineStatement, rec CVERecordText) (communityfeed.Claim, bool) {
 	if st.Research == nil || st.IsCommunity() || st.Status != StatementAffected && st.Status != StatementFixed || cmpNonEmpty(st.Basis, BasisStated) != BasisStated ||
 		!st.QuoteFound || !quoteChecked(st.Research.QuoteCheck) {
 		return communityfeed.Claim{}, false
 	}
 	if st.FixedIn == "" && st.Last == "" {
 		return communityfeed.Claim{}, false // no stated end: it speaks only for this box's own version or line
-	}
-	if recordRow(rec, st.Quote) {
-		return communityfeed.Claim{}, false // a row of the CVE record, which every box reads already
 	}
 	cpe := productCPE(st.Product, rec)
 	scheme, canon := wireBounds(st.Product)
@@ -1674,6 +1681,22 @@ func shareClaim(st LineStatement, rec CVERecordText) (communityfeed.Claim, bool)
 		return communityfeed.Claim{}, false
 	}
 	return c, true
+}
+
+// mayLeave says a claim that cites the page u with quote is one the feed takes: never a row of the CVE record, which every box reads
+// already; and a claim that cites the record itself quotes the record's own words (its description, solution or workaround), the check
+// the feed's aggregator does, so a line only this box writes (its digest's "Default status of ... rows") never takes a place in a
+// submission.
+func mayLeave(rec CVERecordText, u, quote string) bool {
+	if recordRow(rec, quote) {
+		return false
+	}
+	if !strings.HasPrefix(u, communityfeed.RecordURL("")) {
+		return true
+	}
+	return slices.ContainsFunc([]string{rec.Description, rec.Solution, rec.Workaround}, func(t string) bool {
+		return quoteFound(quote, t) || normQuoteIn(quote, t)
+	})
 }
 
 // recordRow says quote is from one of the CVE record's rows (a CNA's or NVD's, as the research's digest renders them).

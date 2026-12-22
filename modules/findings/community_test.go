@@ -455,7 +455,7 @@ func TestCommunity_BoundsAreWrittenInTheProductsSchemeOrNotAtAll(t *testing.T) {
 		t.Errorf("a bound with no canonical form was shared: %+v", c)
 	}
 	st.FixedIn, st.Quote = "7.2.1-69057-6", "Fixed in DSM 7.2.1-69057-6."
-	c, ok := shareClaim(st, CVERecordText{Modified: quillModified})
+	c, ok := shareClaim(st, CVERecordText{Modified: quillModified, Solution: st.Quote})
 	if !ok || c.Scheme != "synology-dsm/1" || c.Fixed != "7.2.1-69057-6" || c.Introduced != "0" || c.Validate() != nil {
 		t.Errorf("the DSM claim: %+v %v", c, ok)
 	}

@@ -226,7 +226,7 @@ export const reviewRows = (c: PossibleCounts) => {
   const inLines = c.distro_waiting.reduce((n, g) => n + g.rows, 0)
   const lines = c.distro_waiting.filter((g) => g.rows > 0).length
   // a line with no version is one item, whatever the CVEs its version would decide
-  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines + c.version_waiting.length
+  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines + c.version_waiting.filter((w) => !w.skipped).length
 }
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>
@@ -270,11 +270,15 @@ export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include
 /** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
 export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })
 
-/** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
- *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */
 /** GET /findings/devices/{id}/first-match: the AI check of each line of the device whose first match found no CVE (empty when none). */
 export const useFirstMatch = (device: string, enabled = true) =>
   useQuery({ queryKey: ['findings', 'first-match', device], enabled, queryFn: () => api.get<{ checks: FirstMatchCheck[] }>(`/findings/devices/${encodeURIComponent(device)}/first-match`) })
 
+/** Skip (true) or bring back the version prompt of one line (POST /findings/version-skip, operator); software '' is the firmware. */
+export const useSkipVersion = () =>
+  useModelWrite((v: { device: string; software: string; skip: boolean }) => api.post<{ skipped: boolean }>('/findings/version-skip', v))
+
+/** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
+ *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */
 export const useCheckMute = (device: string) =>
   useModelWrite((muted: boolean) => api.post<{ muted: boolean }>(`/findings/devices/${encodeURIComponent(device)}/check-mute`, { muted }))

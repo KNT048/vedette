@@ -15,6 +15,7 @@ import (
 var deviceColumnOwners = map[string]string{ //nolint:gosec // G101 false positive: table.column names and prose, one of the tables is intake_agent_tokens
 	"core_connection.asset_id":        "the connection stays and is unlinked by conn's DeviceDeleted hook (set to NULL)",
 	"fnd_device_check.device_id":      "findings' DeviceDeleted hook deletes the row with the device's findings and questions; a merge deletes the merged device's row",
+	"fnd_version_skip.device_id":      "findings' DeviceDeleted hook deletes the rows; a merge deletes the merged device's rows",
 	"feeds_weekly_answer.device_id":   "the answer stays and is unlinked by feeds' DeviceDeleted hook (set to NULL)",
 	"ids_alert.dst_asset_id":          "an alert is evidence of what crossed the network and is kept; the foreign key ON DELETE SET NULL unlinks it",
 	"ids_alert.src_asset_id":          "an alert is evidence of what crossed the network and is kept; the foreign key ON DELETE SET NULL unlinks it",

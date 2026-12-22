@@ -2418,6 +2418,18 @@ func (UnimplementedHandler) FindingsPostFindingsReviewConfirm(ctx context.Contex
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsPostFindingsVersionSkip implements findings_post_findings_version_skip operation.
+//
+// Skip (skip true) or bring back the version prompt of one software line of a device (software empty:
+// its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt
+// back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped /
+// findings.version_unskipped.
+//
+// POST /findings/version-skip
+func (UnimplementedHandler) FindingsPostFindingsVersionSkip(ctx context.Context, req *FindingsPostFindingsVersionSkipReq) (r *FindingsPostFindingsVersionSkipOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // HoneypotDeleteHoneypotTokensID implements honeypot_delete_honeypot_tokens_id operation.
 //
 // Delete a honey token; the planted copy stops alerting.

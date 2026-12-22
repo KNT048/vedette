@@ -1680,6 +1680,14 @@ CREATE TABLE fnd_verdict (
   PRIMARY KEY (asset_id, software_id, cve)
 ) WITHOUT ROWID;
 
+CREATE TABLE fnd_version_skip (
+  device_id   TEXT NOT NULL,
+  software_id TEXT NOT NULL,
+  exploited   TEXT NOT NULL,
+  skipped_at  TEXT NOT NULL,
+  PRIMARY KEY (device_id, software_id)
+);
+
 -- module mitigation
 
 CREATE TABLE mit_applied (

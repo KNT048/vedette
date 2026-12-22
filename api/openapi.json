@@ -69331,6 +69331,10 @@
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
                                 "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it only on request. false again once an exploited CVE reaches the line that was not there at the skip"
                               }
                             },
                             "required": [
@@ -69341,7 +69345,8 @@
                               "releases",
                               "count",
                               "exploited",
-                              "every_version"
+                              "every_version",
+                              "skipped"
                             ],
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
@@ -72445,6 +72450,10 @@
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
                                 "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it only on request. false again once an exploited CVE reaches the line that was not there at the skip"
                               }
                             },
                             "required": [
@@ -72455,7 +72464,8 @@
                               "releases",
                               "count",
                               "exploited",
-                              "every_version"
+                              "every_version",
+                              "skipped"
                             ],
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
@@ -75726,6 +75736,80 @@
                   },
                   "required": [
                     "confirmed",
+                    "skipped"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/version-skip": {
+      "post": {
+        "operationId": "findings_post_findings_version_skip",
+        "summary": "Skip (skip true) or bring back the version prompt of one software line of a device (software empty: its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped / findings.version_unskipped",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "software": {
+                    "type": "string",
+                    "maxLength": 96
+                  },
+                  "skip": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "device",
+                  "software",
+                  "skip"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "skipped": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
                     "skipped"
                   ],
                   "additionalProperties": false

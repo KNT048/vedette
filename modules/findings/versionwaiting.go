@@ -58,6 +58,8 @@ type VersionWaitingJS struct {
 	// EveryVersion are the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck
 	// KEV's, each by id. For windows_revision every exploited CVE of Count: the update revision decides each of them.
 	EveryVersion []string `json:"every_version"`
+	// Skipped: a person skipped the prompt (skippedLines); counted nowhere, listed apart so it can be brought back
+	Skipped bool `json:"skipped"`
 }
 
 // versionWaiting groups the items waiting for their line's version by device and line, the most exploited first.
@@ -118,9 +120,13 @@ func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]V
 			vulnCheck[cve] = k.Source == SourceVulnCheck
 		}
 	}
+	skipped, err := s.skippedLines(ctx, items)
+	if err != nil {
+		return nil, err
+	}
 	for _, l := range order {
 		w := VersionWaitingJS{Device: deviceRef(ref.device(l.asset)), Reason: WaitingVersion, Releases: []string{}, Count: len(l.cves),
-			Exploited: len(l.exploited), EveryVersion: l.every}
+			Exploited: len(l.exploited), EveryVersion: l.every, Skipped: skipped[versionLine{l.asset, l.sw}]}
 		if l.windows != nil {
 			w.Reason, w.Build = WaitingWindowsRevision, l.windows.Build
 			w.Releases = append(w.Releases, l.windows.Releases...)

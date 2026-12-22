@@ -60,7 +60,7 @@ export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary
     olderBuild,
     distroPending: counts.data?.distro_pending ?? 0,
     distroWaitingOn: (counts.data?.distro_waiting ?? []).map((g) => ({ distribution: g.distribution, release: g.release })),
-    versionWaiting: counts.data?.version_waiting.length ?? 0,
+    versionWaiting: counts.data?.version_waiting.filter((w) => !w.skipped).length ?? 0,
   }
 }
 

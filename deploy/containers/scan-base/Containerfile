@@ -95,6 +95,10 @@ COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh
 COPY deploy/containers/security-debs.lock /target/security-debs.lock
 RUN --mount=type=bind,from=base,target=/target/base sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/base /overlay
 
+# The base with those updates and nothing else: what `make vuln-preflight` scans before the long build. No image is built from it.
+FROM base AS updated-base
+COPY --from=security /overlay/ /
+
 FROM base
 ARG VERSION
 LABEL org.opencontainers.image.authors="The Vedette authors" org.opencontainers.image.vendor="The Vedette authors" org.opencontainers.image.title="vedette-scan-base" org.opencontainers.image.version="${VERSION}" org.opencontainers.image.source="https://github.com/KNT048/vedette" org.opencontainers.image.licenses="Apache-2.0 AND MIT"

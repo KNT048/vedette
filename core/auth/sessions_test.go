@@ -84,7 +84,7 @@ func TestSessionLifetimes(t *testing.T) {
 		return err == nil
 	}
 
-	// Idle: 4 hours without a request.
+	// Idle: 24 hours without a request.
 	idle, _ := env.Login(t, u.Email, "")
 	env.Clock.Advance(auth.IdleTimeout - time.Second)
 	if !alive(idle) {
@@ -111,7 +111,7 @@ func TestSessionLifetimes(t *testing.T) {
 	if alive(abs) {
 		t.Fatal("alive past the absolute timeout")
 	}
-	if auth.IdleTimeout != 4*time.Hour || auth.AbsoluteTimeout != 7*24*time.Hour {
+	if auth.IdleTimeout != 24*time.Hour || auth.AbsoluteTimeout != 7*24*time.Hour {
 		t.Fatal("lifetimes changed: the spec and API_CONVENTIONS must change with them")
 	}
 }

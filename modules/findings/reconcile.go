@@ -745,6 +745,7 @@ type ReconcileResult struct {
 	Orphans   int  // devices whose findings were removed because the device no longer exists
 	Expired   int  // accepted risks whose last day passed
 	Reviews   int  // mitigations whose review day came (reminded once; they stay mitigated)
+	Waiting   int  // new devices left out: they wait for the older CVEs of their software (olderwait.go)
 	Held      bool // the first data load had not ended: no device was matched (datawait.go)
 }
 
@@ -822,6 +823,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: %w", err))...)
 	}
+	// Asked before the catalogue is read: a device the pass matches is matched with a catalogue that has its older CVEs.
+	loading := s.dataWaits(ctx)
+	var older map[string]bool // the new devices that wait for the older CVEs of their software (olderwait.go)
+	if !loading {
+		older = s.holdOlderInPass(ctx, assets)
+	}
 	scope := NewMatchScope(assets, pinned)
 	win, err := s.matchSet(ctx, scope, "")
 	if err != nil {
@@ -830,7 +837,11 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	vulns := win.vulns
 	// The first data load has not ended: no device is matched (datawait.go), but feeds learns what the devices run, every one read, so
 	// the load keeps their older CVEs as it stores them.
-	if len(vulns) > 0 && s.holdForData(ctx) {
+	if held := len(vulns) > 0 && s.holdForData(ctx); held || loading && len(vulns) > 0 {
+		if !held { // the load ended while this pass read the catalogue: the next pass, right after this one, reads all of it
+			s.heldLoad.Store(true)
+			s.NoteNews()
+		}
 		if len(failedIDs) == 0 {
 			s.reached(scope, vulns)
 		}
@@ -856,6 +867,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			return countNone, err
 		}
 		defer s.matches.release(a.ID)
+		defer s.olderWait.done(a.ID)
 		s.stamps.drop(a.ID) // kept again only once both its writes are done
 		up, how, err := s.upsertSplit(ctx, a, in, read)
 		if err != nil {
@@ -877,11 +889,16 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		if older[a.ID] { // not counted either: the coverage stands until a pass counts every device
+			res.Waiting++
+			continue
+		}
 		matched[a.ID] = true
 		if s.unchanged(ctx, a, in) { // nothing it reads moved since its last full match: matching it again would write nothing
 			res.Devices++
 			res.Unchanged++
 			unchangedIDs = append(unchangedIDs, a.ID)
+			s.olderWait.done(a.ID)
 			continue
 		}
 		how, err := writeDevice(a, rereadRetry)
@@ -929,7 +946,9 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			s.cfg.Log.WarnContext(ctx, "findings: the pair states of devices the pass no longer covers were not removed", "error", err)
 		}
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
-		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
+		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 && len(missing) == res.Waiting {
+			s.cfg.Log.InfoContext(ctx, "findings: new devices wait for the older CVEs of their software; the last complete coverage stands", "devices", res.Waiting)
+		} else if len(missing) > 0 {
 			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
 		} else {
 			s.reached(scope, vulns)                      // every device counted: feeds may keep the older CVEs these devices' software names
@@ -976,7 +995,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		failed = append(failed, fmt.Errorf("findings: reconcile: rating urgency: %w", err))
 	}
 	// One line per run, so a box's log shows the pass ran and what it changed (the job's own line is debug).
-	s.cfg.Log.InfoContext(ctx, "findings: reconcile pass done", "devices", res.Devices, "unchanged", res.Unchanged, "created", res.Created, "handled_by_vedette", res.Closed,
+	s.cfg.Log.InfoContext(ctx, "findings: reconcile pass done", "devices", res.Devices, "unchanged", res.Unchanged, "waiting", res.Waiting, "created", res.Created, "handled_by_vedette", res.Closed,
 		"reopened", res.Reopened, "devices_removed", res.Orphans, "risk_acceptances_expired", res.Expired, "mitigation_reviews_due", res.Reviews)
 	return res, errors.Join(failed...)
 }

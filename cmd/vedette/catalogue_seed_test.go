@@ -12,7 +12,8 @@ import (
 // The feeds catalogue as the pulls store it, for the wiring tests that need a known exploited list and NVD answer.
 
 // seedKEVRow writes a CISA-list entry: the catalogue row, the list entry, its exploited signal, and nuclei's public-exploit signal
-// when template.
+// when template. An entry with a template has a CVE record (its publication day, the day the list added it), without which its product's
+// name alone makes no finding.
 func seedKEVRow(ctx context.Context, tx *sql.Tx, cve, vendor, product, name string, added time.Time, ransomware, template bool) error {
 	const list, source = "cisa", "cisa-kev"
 	now := store.FormatTS(time.Now().UTC())
@@ -30,6 +31,9 @@ func seedKEVRow(ctx context.Context, tx *sql.Tx, cve, vendor, product, name stri
 	}
 	if !template {
 		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET published = ? WHERE cve = ? AND published IS NULL`, first, cve); err != nil {
+		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies) VALUES (?, 'public_exploit', 'nuclei-templates', ?, ?, ?, 1)`,
 		cve, now, now, now)

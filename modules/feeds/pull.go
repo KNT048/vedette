@@ -38,11 +38,12 @@ const (
 // ErrFeedDisabled is returned by Fetch for a feed that is turned off (INV-8, FORBID-3).
 var ErrFeedDisabled = errors.New("feeds: the feed is turned off")
 
-// Jobs returns the two pull jobs of the module (lanes.go) for the scheduler. The scheduler runs them only while the module is on.
+// Jobs returns the module's jobs for the scheduler: the two pull jobs (lanes.go) and the CVE pack's (cvepack_load.go). The scheduler runs them only while the module is on.
 func (s *Service) Jobs() []jobs.Job {
 	return []jobs.Job{
 		{Module: "feeds", Name: JobPull, Every: PullEvery, Run: s.RunPull},
 		{Module: "feeds", Name: JobPullHeavy, Every: PullEvery, Run: s.RunPullHeavy},
+		{Module: "feeds", Name: JobPack, Every: PullEvery, Run: s.RunPack},
 	}
 }
 
@@ -528,6 +529,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if !src.Enabled {
 		return sourceRow{}, 0, nil, ErrFeedDisabled
 	}
+	if s.packHeld(ctx, id) { // a new box's CVE pack is loading: the feed goes on from its data once it is in (RunPack wakes the lanes)
+		return src, 0, nil, nil
+	}
 	if at, floor := src.fetchFloor(); floor && s.now().Before(at) {
 		return src, 0, nil, &TooSoonError{Name: src.Name, Hours: builtinMinHours(src.ID), At: at, Zone: orgtime.At(ctx, s.Zone)}
 	}
@@ -572,6 +576,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if err != nil {
 		return sourceRow{}, 0, nil, err
 	}
+	afterPack := s.firstAfterPack(ctx, src)
 	// the outcome row and the audit entry, in the pull's last transaction; the note is the pull's own (what the feed holds is
 	// counted when the row is read: heldNow)
 	finish := func(tx *sql.Tx, out outcome) error {
@@ -641,10 +646,15 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if err != nil {
 					return err
 				}
-				rangesFirst = before == 0
+				rangesFirst = before == 0 || afterPack
 				ret, err := retentionOf(ctx, tx, p.out.Finished, pinned)
 				if err != nil {
 					return err
+				}
+				if afterPack { // the pack's records of the same CVEs, before these replace them
+					if err := packCompareKEV(ctx, tx, p.nvd, p.out.Finished); err != nil {
+						return err
+					}
 				}
 				w, err := writeNVDRecords(ctx, tx, p.nvd, ret, p.out.Finished)
 				if err != nil {

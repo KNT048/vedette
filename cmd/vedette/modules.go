@@ -200,8 +200,9 @@ func wiredModules() []moduleWiring {
 
 // moduleDataFiles are the data files modules keep in core_data besides vedette.db: plain names, which POST /core/data/purge removes
 // with their -wal, -shm and -journal files. Add a name here when a module opens a file of its own; the logs module's
-// logs.db is listed before it exists so that no purge can leave log lines behind once it does.
-var moduleDataFiles = []string{"logs.db"}
+// logs.db is listed before it exists so that no purge can leave log lines behind once it does. feeds-cve-pack is the feeds module's folder
+// of the downloaded CVE pack: which part it holds says what the box loaded.
+var moduleDataFiles = []string{"logs.db", "feeds-cve-pack"}
 
 // schemaSets is the migrations of the wired modules in order, for the purge's picture of a fresh install.
 func schemaSets(wired []moduleWiring) []core.SchemaSet {

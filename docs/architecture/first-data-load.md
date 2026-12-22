@@ -6,6 +6,43 @@ does not close an exploited finding on data weaker than a statement. So **no dev
 ends**. This page explains the flow. The rules are in feeds [`CONTRACT.md`](../../modules/feeds/CONTRACT.md) (older tier, INV-34)
 and findings [`CONTRACT.md`](../../modules/findings/CONTRACT.md) (INV-64).
 
+## The CVE pack: how a new box starts
+
+The slow part of a first load is NVD's records. The project therefore reads NVD's copy and the CVE Program's whole list once a day,
+with the box's own readers, and publishes the result signed in the feed repository's release: `cve-pack.json` (the manifest) and two
+xz files. `recent` (about 50 MB) holds every record of the last 12 months and of every CVE on CISA's list; `older` (about 63 MB) the rest of
+the last ten years. No other source is in it: the small feeds take seconds and each box pulls them itself. The rules are feeds
+INV-69.
+
+The job `cve-pack` starts with the box, beside the pull lanes. On a box that never loaded any data it:
+
+1. fetches the manifest, checks its signature, then its age (at most 14 days, never from the future, never older than the build accepts);
+2. downloads `recent` (it goes on after a broken connection) and checks its sha256;
+3. stores the records in small transactions through the writers every pull uses (about two minutes on two CPUs). A restart goes on
+   from the line reached;
+4. sets the feeds' cursors to the pack's times and wakes the lanes, then downloads `older` ahead of the first device.
+
+Meanwhile the heavy lane and the distribution feeds wait, and the CISA list and the light feeds load. The wait has limits: 90 seconds
+for a manifest that cannot be reached, 15 minutes for the download, 25 minutes in all. Without a usable pack everything below runs as if
+there were none.
+
+The import is not the end of the first load. The feeds' own pulls run next, and ask only for what changed since the pack: a few
+requests. `DataLoadState` waits for them, so the devices are matched with today's data. A source that has not caught up 3 minutes after the
+import stops holding the devices and is named as missing. When the pack is more than 3 days old, the CVE Program's daily files no
+longer reach back to it, and its whole list is read in the background after NVD's update.
+
+A pack only fills gaps. A record the box read from NVD or the CVE Program itself is never replaced by the pack's, whatever its dates.
+
+Once the devices have their data, the box checks the pack: it asks NVD, one request at a time, for records drawn at random from the
+file until 20 are compared (`modules/feeds/cvepack_check.go`). It waits behind every feed that asks NVD and behind any device's older
+CVEs. A pack that does not agree is dropped: its records count as not read, the feeds load them from their sources as if there had been
+no pack, what no source confirms is removed at the end, and the Feeds page says why. The `older` part gets a check of its own when it is
+first read.
+
+Only NVD's own answers count: a record, or "no such ID" while NVD answers for others. While NVD refuses or fails, the pack stays in use.
+The check always ends: at the second record that differs, at 20 compared, after 60 requests, or after 7 days without an answer. A check
+that ends with nothing against the pack keeps it.
+
 ## When the data counts as loaded
 
 `feeds.Store.DataLoadState` (`modules/feeds/store_kev.go`) decides it. The data is loaded when both of these hold:
@@ -48,7 +85,7 @@ source the box gave up on, or one turned on after the first load, is listed unde
 
 ## Where NVD's records come from
 
-`nvd-recent` holds most of the records the first load waits for (NVD's CVEs of the last 12 months). A new box reads them from the
+`nvd-recent` holds most of the records the first load waits for (NVD's CVEs of the last 12 months). A new box that has no CVE pack reads them from the
 copy of NVD's data that fkie-cad/nvd-json-data-feeds publishes on GitHub (`modules/feeds/nvd_mirror.go`): one 120 MB download
 (`CVE-all.json.xz`, about 450,000 records) instead of about 330 requests of NVD's API. On the test installs the copy was loaded
 about 13 minutes after the start of a fresh box; the catch-up with NVD's API after it took about 5 more minutes.
@@ -97,6 +134,7 @@ sequenceDiagram
     participant F as feeds
     participant D as findings (datawait)
     participant N as notify
+    Note over F: the CVE pack is stored, while the CISA list loads
     Note over F: first pulls run (exploited lists, NVD, CVE records by ID)
     D->>F: DataLoadState? (each match path, then every 30 s)
     F-->>D: waiting [nvd-kev, ...]
@@ -106,14 +144,24 @@ sequenceDiagram
     D->>N: findings.finding.created (baseline)
     N-->>N: one first-run summary
     D->>F: Reached, passed on as ReachMoved (products the devices run)
-    F->>F: older-CVE fill, if owed (CVE Program list, then NVD's copy)
+    F->>F: older CVEs still missing: the CVE pack's older part (else the whole lists)
+    F->>D: OlderLoaded: match every device again
 ```
 
 ## The older-CVE fill
 
 The reporting window drops a CVE published more than 12 months ago unless an exploited list, a signal or a recent public exploit
-keeps it. The older tier (`modules/feeds/oldtier.go`) keeps those older CVEs, but only for the products the devices run. The fill
-reads the CVE Program's whole list and NVD's copy once for those products, and keeps a record only when one of its rows names one
+keeps it. The older tier (`modules/feeds/oldtier.go`) keeps those older CVEs, but only for the products the devices run. They come from the
+CVE pack's `older` part, or, when it cannot be read, from a fill of the whole lists.
+
+**From the pack** (`modules/feeds/cvepack_older.go`), on any box, new or old. `Service.OlderFor` says whether the older CVEs of a device's
+products are in the catalogue, and starts their load when they are not; `ReachMoved` does the same for every device after a pass. The load
+reads the file on the disk while its data is at most 3 days old, else the newest pack (half a minute), keeps the records that name one of
+the products and are missing, and asks NVD for what it changed since the pack's day: the daily update passed those changes by while the box did not
+hold the CVEs. Then `Deps.OlderLoaded` runs a match pass. The CVE Program's changes since that day follow with cve-org's next pull. Older
+CVEs that Exploit-DB, a vendor or a signed advisory names and that have no NVD record come from the same file.
+
+**From the whole lists.** The fill reads the CVE Program's whole list and NVD's copy once for those products, and keeps a record only when one of its rows names one
 of them.
 
 After each match pass that counted every device, findings reports what the devices run (`Reached`), and the binary tells feeds

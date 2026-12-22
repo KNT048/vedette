@@ -3,7 +3,7 @@ package main
 // review: the step between the aggregator and the signature in the feed repository's daily workflow. It decides what of the day's run
 // is released, with no person in the loop:
 //
-//	vedette-feed review --base DIR --run DIR --out DIR --state DIR --summary FILE [--identity-maintainer DIR] [--cap-usd X]
+//	vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--identity-maintainer DIR] [--cap-usd X]
 //
 // --base holds the files of the latest release, verified (vedette-feed verify), with their signatures; --run what the aggregator
 // wrote this run from them (research.json, report.json, and identity.json, bulletins.json, advisories.json when those steps ran).
@@ -22,6 +22,10 @@ package main
 // It writes to --out the files of the release (each changed file unsigned, each carried one with its signature), plan.json (whether
 // there is a release, its version and its files) and the run's Markdown summary to --summary (counts, cost, quarantined items).
 // Nothing changed: plan.json says no release and the workflow ends.
+//
+// --pack is a new CVE pack (pack-build, cvepack.go): it makes a release even when no feed file changed, and gets the release's version.
+// A pack that does not check out never stops the release: the base release's manifest is carried with its signature. --carry stands for
+// --run when no aggregator ran (nothing it reads changed): every feed file is carried, and only a new pack makes a release.
 
 import (
 	"bytes"
@@ -46,6 +50,7 @@ import (
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/core/openjdkfacts"
+	"github.com/knt048/vedette/modules/feeds"
 )
 
 // reviewState is reviewed.json: what was decided about an item, by its key (evidenceKeyOf, identityKeyOf), and how many times the
@@ -77,6 +82,7 @@ type reviewPlan struct {
 	Version string   `json:"version,omitempty"`
 	Files   []string `json:"files"`
 	Signed  []string `json:"carried"` // the files carried with the signature they were published with
+	Parts   []string `json:"parts"`   // the parts of a new CVE pack: assets of the release only, too large for a commit
 }
 
 // maxAttempts is how many runs the model may fail to answer about an item before it is quarantined.
@@ -114,9 +120,11 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	out := fs.String("out", "", "where to write the release's files and plan.json")
 	stateDir := fs.String("state", "", "the state kept between runs (reviewed.json, quarantine.json, budget.json)")
 	summary := fs.String("summary", "", "where to write the run's Markdown summary")
+	packDir := fs.String("pack", "", "a new CVE pack to release (pack-build's --dir)")
+	carry := fs.Bool("carry", false, "no aggregator ran: carry every feed file")
 	idMaint := fs.String("identity-maintainer", "", "the maintainer's identity withdrawals the aggregator was given")
 	capUSD := fs.Float64("cap-usd", trMaxCapUSD, "the most the model review may spend in a day (UTC), in US dollars (at most 2)")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *base == "" || *runDir == "" || *out == "" || *stateDir == "" || *summary == "" {
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *base == "" || (*runDir == "") != *carry || *out == "" || *stateDir == "" || *summary == "" {
 		return errUsage
 	}
 	if math.IsNaN(*capUSD) || *capUSD < 0 || *capUSD > trMaxCapUSD {
@@ -136,7 +144,7 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	if r.ai != nil {
 		r.ai.persist = func() error { return r.save(*stateDir, budgetPath, budget) }
 	}
-	plan, err := r.review(ctx, *base, *runDir, *out, *idMaint)
+	plan, err := r.review(ctx, *base, *runDir, *out, *idMaint, *packDir)
 	// the reviews made are kept whatever happens next: they were paid for
 	if serr := r.save(*stateDir, budgetPath, budget); serr != nil {
 		err = errors.Join(err, serr)
@@ -275,8 +283,9 @@ type claimItem struct {
 	record     string
 }
 
-func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint string) (reviewPlan, error) {
-	plan := reviewPlan{Files: []string{}, Signed: []string{}}
+// review decides the release of one run; runDir is "" when no aggregator ran.
+func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint, packDir string) (reviewPlan, error) {
+	plan := reviewPlan{Files: []string{}, Signed: []string{}, Parts: []string{}}
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return plan, err
 	}
@@ -286,6 +295,10 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	}
 	if base.Version == "" {
 		return plan, errors.New("review: the base release has no research feed")
+	}
+	rel := runRelease{feed: base}
+	if runDir == "" {
+		return r.release(plan, base, rel, baseDir, outDir, packDir)
 	}
 	var rep reportFile
 	if err := readJSONFile(filepath.Join(runDir, "report.json"), &rep); err != nil {
@@ -419,20 +432,41 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 		facts[f.name] = nb
 	}
 
-	if !researchChanged && !idChanged && len(facts) == 0 {
+	rel = runRelease{feed: run, researchChanged: researchChanged, newVersion: rep.NewVersion, facts: facts}
+	rel.feed.Claims = finalClaims
+	if idChanged {
+		rel.identity = idBytes
+	}
+	return r.release(plan, base, rel, baseDir, outDir, packDir)
+}
+
+// runRelease is what a run changed and may release.
+type runRelease struct {
+	feed            communityfeed.Feed // the claims to release
+	researchChanged bool
+	newVersion      string            // the version the aggregator gave the feed
+	identity        []byte            // nil: carried
+	facts           map[string][]byte // the changed facts files by name
+}
+
+// release writes the release's files to outDir: what the run changed, the new CVE pack, and every other file of the base release with
+// its signature. Nothing changed: the plan says no release.
+func (r *reviewRun) release(plan reviewPlan, base communityfeed.Feed, rel runRelease, baseDir, outDir, packDir string) (reviewPlan, error) {
+	changed := rel.researchChanged || rel.identity != nil || len(rel.facts) > 0
+	pack := r.checkNewPack(packDir)
+	if !changed && pack == nil {
 		return plan, nil
 	}
 	// the release: its version is the research feed's (a new one with the same claims when only another file changed)
-	feed := run
-	feed.Claims = finalClaims
-	if !researchChanged || rep.NewVersion == "" || rep.NewVersion == base.Version {
+	feed := rel.feed
+	if !rel.researchChanged || rel.newVersion == "" || rel.newVersion == base.Version {
 		v, err := nextVersion(base.Version, r.now)
 		if err != nil {
 			return plan, err
 		}
 		feed.Version = v
 	} else {
-		feed.Version = rep.NewVersion
+		feed.Version = rel.newVersion
 	}
 	feed.Published = r.now.Format(time.RFC3339)
 	data, err := encodeFeed(feed)
@@ -442,6 +476,15 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	if !communityfeed.NewerVersion(feed.Version, base.Version) {
 		return plan, fmt.Errorf("review: the new version %s is not newer than %s", feed.Version, base.Version)
 	}
+	if pack != nil {
+		if plan.Parts, err = releasePack(*pack, packDir, outDir, feed.Version); err != nil {
+			r.notes = append(r.notes, fmt.Sprintf("CVE pack: the new one could not be taken (%s); the one before is carried.", oneLine(err.Error(), 200)))
+			plan.Parts, pack = []string{}, nil
+			if !changed {
+				return plan, nil
+			}
+		}
+	}
 	plan.Release, plan.Version = true, feed.Version
 	write := func(name string, b []byte) error {
 		plan.Files = append(plan.Files, name)
@@ -450,13 +493,13 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	if err := write(communityfeed.FeedFile, data); err != nil {
 		return plan, err
 	}
-	if idChanged {
-		if err := write(communityfeed.IdentityFeedFile, idBytes); err != nil {
+	if rel.identity != nil {
+		if err := write(communityfeed.IdentityFeedFile, rel.identity); err != nil {
 			return plan, err
 		}
 	}
 	for _, name := range []string{bulletinfacts.File, advisoryfacts.File} {
-		if b, ok := facts[name]; ok {
+		if b, ok := rel.facts[name]; ok {
 			if err := write(name, b); err != nil {
 				return plan, err
 			}
@@ -485,6 +528,19 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 			return plan, err
 		}
 		plan.Signed = append(plan.Signed, name)
+	}
+	if pack != nil {
+		plan.Files = append(plan.Files, feeds.PackManifestFile)
+		return plan, nil
+	}
+	carried, err := r.carryPack(baseDir, outDir)
+	if err != nil { // boxes read the other files from this release: a pack that does not read is left out, never in their way
+		r.notes = append(r.notes, fmt.Sprintf("CVE pack: the one before could not be carried (%s); this release has none.", oneLine(err.Error(), 200)))
+		return plan, nil
+	}
+	if carried {
+		plan.Files = append(plan.Files, feeds.PackManifestFile)
+		plan.Signed = append(plan.Signed, feeds.PackManifestFile)
 	}
 	return plan, nil
 }

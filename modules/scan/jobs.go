@@ -24,7 +24,8 @@ const (
 	JobTick = time.Minute
 	// rescanSettle lets the inventory and findings match a new KEV entry first (the same event makes the findings).
 	rescanSettle = time.Minute
-	// pendingFor is how long a KEV event waits for its template to reach the installed pack before it is dropped.
+	// pendingFor is how long a KEV event waits for its template to reach the installed pack, or for the CVE's record to say which devices
+	// it is about, before it is dropped.
 	pendingFor = 7 * 24 * time.Hour
 	// rescanPage is how many waiting events one pass of the rescan job looks at, oldest first; the rest wait for the
 	// next minute (#164 review L1).
@@ -327,12 +328,23 @@ func (s *Service) rescan(ctx context.Context, ev pendingEvent, room int) (*ready
 	if n > room { // this pass's run is full: the event waits for the next, before anything is read
 		return nil, nil
 	}
+	// A new entry with no CVE record yet is a question, not a finding: its devices are known once the record is in. Asked before the
+	// findings are read, so a finding that opens in between is seen.
+	waits := false
+	if s.cfg.Findings != nil && !expired {
+		if waits, err = s.cfg.Findings.AwaitsMatch(ctx, ev.cve); err != nil {
+			return nil, fmt.Errorf("scan: reading whether a finding may still open: %w", err)
+		}
+	}
 	ids, names, pickOnly, first, err := s.affected(ctx, st, ev.cve)
 	if err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 && len(pickOnly) > 0 { // matching devices, all of them a hand pick only
 		return nil, s.closeEvent(ctx, ev.id, "pick_only", pickOnly)
+	}
+	if len(ids) == 0 && waits {
+		return nil, nil // looked at again at the next tick
 	}
 	if len(ids) == 0 {
 		return nil, s.closeEvent(ctx, ev.id, "no_match", nil)

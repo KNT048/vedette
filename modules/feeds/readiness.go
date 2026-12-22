@@ -45,7 +45,7 @@ func (s *Service) feedState(ctx context.Context, r sourceRow, now time.Time, sch
 	switch {
 	case t.wait == waitOff:
 		return StateOff, nil
-	case t.wait == waitBusy:
+	case t.wait == waitBusy, t.wait == waitPack: // the pack is the feed's first load
 		return StatePulling, nil
 	case deviceFeeds[r.ID] && s.distroNote(r.ID) != "":
 		return StateNotNeeded, nil

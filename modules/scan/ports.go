@@ -87,6 +87,8 @@ type Findings interface {
 	List(ctx context.Context, assetID string) ([]FindingRef, error)
 	// OpenFindingsOfCVE returns the open (suspected or confirmed) findings of one CVE on every device, newest first.
 	OpenFindingsOfCVE(ctx context.Context, cve string) ([]FindingRef, error)
+	// AwaitsMatch says a finding of the CVE may still open by itself: a device waits for the CVE's record, or for its first match.
+	AwaitsMatch(ctx context.Context, cve string) (bool, error)
 	// FindingIDsOfCVE returns the ids of the findings of one CVE in every state.
 	FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error)
 	// CheckCounts returns the number of open findings per device and one row per (device, CVE) among the findings that are open

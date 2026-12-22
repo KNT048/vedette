@@ -106,6 +106,8 @@ func (*s5Findings) OpenFindingsOfCVE(_ context.Context, cve string) ([]scan.Find
 	return []scan.FindingRef{{ID: "f-1", AssetID: s5Device.ID, CVE: cve, Status: "suspected"}}, nil
 }
 
+func (*s5Findings) AwaitsMatch(context.Context, string) (bool, error) { return false, nil }
+
 func (*s5Findings) FindingIDsOfCVE(_ context.Context, cve string) ([]string, error) {
 	if cve != "CVE-2024-0001" {
 		return nil, nil

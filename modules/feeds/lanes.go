@@ -21,10 +21,11 @@ import (
 // next even while a lane is busy, and each pull reads the feed's row and the clock when its turn comes, never what they were when the
 // lane started.
 
-// The two pull jobs (Jobs).
+// The jobs of the module (Jobs): the two pull lanes, and the CVE pack's (RunPack).
 const (
 	JobPull      = "pull"
 	JobPullHeavy = "pull-heavy"
+	JobPack      = "cve-pack"
 )
 
 // heavyRank is the place of feed id in the heavy lane, ok false for a feed of the light lane. cve-org asked for its new entries'
@@ -141,6 +142,7 @@ func (s *Service) waitPull(ctx context.Context, id string) error {
 const (
 	waitOff      = "off"      // turned off
 	waitBusy     = "busy"     // a pull of it is running
+	waitPack     = "pack"     // a new box is loading the CVE pack: the feed goes on from its data (cvepack_load.go)
 	waitSetup    = "setup"    // Spamhaus DROP before first-run setup is complete
 	waitFloor    = "floor"    // the source allows fewer downloads (Source.MinHours)
 	waitNVD      = "nvd"      // NVD asked to wait; the paused pull goes on at turn.at
@@ -162,6 +164,9 @@ type turn struct {
 func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched *coreschedule.Entry, behind map[string]bool) turn {
 	if !r.Enabled {
 		return turn{wait: waitOff}
+	}
+	if s.packHeld(ctx, r.ID) {
+		return turn{wait: waitPack}
 	}
 	if s.busy(r.ID) { // a "Fetch now" or the other lane is pulling it: never a second pull
 		return turn{wait: waitBusy}

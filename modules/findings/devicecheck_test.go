@@ -693,3 +693,21 @@ func TestDeviceCheck_PairsAreTheStoredPairStates(t *testing.T) {
 		t.Errorf("the list read the pairs: %+v (%v)", all["a-1"], err)
 	}
 }
+
+// Every system a person can pick for a computer: its name alone, with no software line, is a version still missing, never a product
+// the data does not name. A network or appliance system with its release stays not_matched.
+func TestDeviceCheck_AComputersSystemNameIsNoVersion(t *testing.T) {
+	for _, os := range []string{"Microsoft Windows", "Microsoft Windows 11", "Microsoft Windows 10", "Microsoft Windows Server 2022", "Ubuntu 24.04 LTS",
+		"Debian GNU/Linux 13 (trixie)", "Alpine Linux 3.22", "Red Hat Enterprise Linux 9", "SUSE Linux Enterprise Server 15 SP7", "macOS 26 Tahoe", "FreeBSD 14.3"} {
+		for _, a := range []Asset{{ID: "d", ManualOS: os}, {ID: "d", SNMPOS: os}, {ID: "d", StatedOS: []Announcement{{OS: os}}}} {
+			if _, known := checkReading(a, MatchResult{}); known != knownSome {
+				t.Errorf("%q: known %d, want knownSome", os, known)
+			}
+		}
+	}
+	for _, os := range []string{"FortiOS 7.4.8", "PAN-OS 11.1.6", "Synology DSM 7.2.2", "VMware ESXi 8.0 U3", "Ubiquiti UniFi AP firmware 6.7.57.15670"} {
+		if _, known := checkReading(Asset{ID: "d", ManualOS: os}, MatchResult{}); known != knownVersioned {
+			t.Errorf("%q: known %d, want knownVersioned", os, known)
+		}
+	}
+}

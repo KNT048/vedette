@@ -1567,7 +1567,14 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 			only[id] = true
 		}
 	}
+	skipped, err := s.skippedLines(ctx, items)
+	if err != nil {
+		return nil, err
+	}
 	main, older, waiting := possibleByDevice(items)
+	for k := range skipped {
+		waiting[k.device]--
+	}
 	for id, n := range waiting {
 		if only == nil || only[id] {
 			get(id).VersionWaiting += n

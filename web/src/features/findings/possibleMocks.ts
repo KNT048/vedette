@@ -56,6 +56,9 @@ const checkable = (it: Item) => !!it.key && !it.check
  *  never a possible CVE of its own. */
 const waitingOf = (it: Item) => !it.q.software?.version && (it.q.kind === 'version_needed' || undecidedOf(it.q).reason === 'every_version')
 
+/** The version prompts skipped ("device|software"). */
+export const versionSkips = collection<string[]>('fnd_version_skip', () => [], () => [])
+
 /** The lines with no version (of one device when set), one entry each, the most exploited first (the server's versionWaiting). */
 export function versionWaiting(device?: string): PossibleCounts['version_waiting'] {
   const lines = new Map<string, { q: QuestionRecord; cves: Set<string>; every: string[] }>()
@@ -71,6 +74,7 @@ export function versionWaiting(device?: string): PossibleCounts['version_waiting
     device: deviceRef(assetOf(l.q.asset_id)!), software: l.q.software ? { id: l.q.software.id, name: l.q.software.name, version: null } : null,
     reason: 'version' as const, build: '', releases: [],
     count: l.cves.size, exploited: [...l.cves].filter((c) => POSSIBLE_EXPLOITED.has(c)).length, every_version: l.every.sort(),
+    skipped: versionSkips.get().includes(`${l.q.asset_id}|${l.q.software?.id ?? ''}`),
   })).sort((a, b) => b.exploited - a.exploited || b.count - a.count || a.device.name.localeCompare(b.device.name))
 }
 

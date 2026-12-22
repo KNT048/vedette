@@ -285,6 +285,7 @@
   "POST /findings/questions/{id}/unanswer": "findings",
   "POST /findings/rematch": "findings",
   "POST /findings/review/confirm": "findings",
+  "POST /findings/version-skip": "findings",
   "POST /findings/{id}/ai": "mitigation",
   "POST /findings/{id}/applied": "mitigation",
   "POST /findings/{id}/identity/confirm": "findings",

@@ -537,6 +537,8 @@
       "feeds.weekly_device": "Weekly device check",
       "findings.created": "Finding created",
       "findings.check_muted": "Hid a device's can't-check marker",
+      "findings.version_skipped": "Skipped a version prompt",
+      "findings.version_unskipped": "Brought back a skipped version prompt",
       "findings.check_unmuted": "Showed a device's can't-check marker again",
       "findings.status": "Change finding status",
       "findings.confirm": "Confirmed a finding",

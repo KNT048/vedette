@@ -14,5 +14,6 @@ The same recipes are in the Vedette interface under **Help** in the menu, and ea
 | [Set a trap for intruders](06-honeypot-decoys.md) | catch someone moving around your network |
 | [Send a weekly security report](07-periodic-report.md) | email a summary every week or month |
 | [Keep Vedette up to date, back it up, restore it](08-updates-backup-restore.md) | update, roll back, back up and restore the box, and keep its disk from filling |
+| [Get a free VulnCheck key](09-vulncheck-key.md) | be warned of more exploited vulnerabilities, often before CISA lists them |
 
 The screenshots come from the sample data (setup wizard → **Use sample data**), never from a real network. To regenerate them after a change to the interface, run `make cookbook-shots` (or `make cookbook-shots ONLY=03` for one recipe).

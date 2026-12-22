@@ -625,6 +625,20 @@ export const SHOTS = [
       await shoot({ area: d, fixed: true })
     },
   },
+  // 09 VulnCheck key
+  {
+    name: '09-vulncheck-form', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/settings/feeds')
+      await page.getByRole('button', { name: 'Open VulnCheck KEV' }).click()
+      await page.getByRole('dialog', { name: 'VulnCheck KEV' }).getByRole('button', { name: 'Settings', exact: true }).click()
+      const d = page.getByRole('dialog', { name: 'VulnCheck KEV settings' })
+      await mark(d.getByLabel('VulnCheck API key', { exact: true }), 1)
+      await mark(d.getByRole('link', { name: 'How to get a free key' }), 2, { tight: true })
+      await mark(d.getByRole('button', { name: 'Save', exact: true }), 3)
+      await shoot({ area: d, fixed: true })
+    },
+  },
 ]
 
 /** The README's pictures (docs/images/): the Home page of the sample box, light and dark. */

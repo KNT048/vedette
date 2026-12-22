@@ -70,6 +70,8 @@ export function BuiltinDialog({ feed, onClose }: { feed: Feed; onClose: () => vo
           {byok ? (
             <Field label={t('dialog.vulncheckKey')} htmlFor="bf-key" error={keyErr ?? (serverField(patch.error) === 'auth' ? (patch.error as Error).message : undefined)} hint={last4 ? t('dialog.vulncheckKeySaved', { last4 }) : t('dialog.vulncheckKeyHint')} info={t('dialog.vulncheckKeyInfo')}>
               <Input id="bf-key" type="password" value={key} onChange={(e) => { setKey(e.target.value); setKeyErr(undefined) }} autoComplete="off" placeholder={last4 ? `••••${last4}` : ''} aria-invalid={keyErr ? true : undefined} />
+              {/* a new tab: the form stays open for the key */}
+              <a className="w-fit text-meta text-accent underline underline-offset-4" href="/help/09-vulncheck-key" target="_blank" rel="noopener noreferrer">{t('dialog.vulncheckKeyGuide')}</a>
               {last4 && !confirmRemove ? <Button type="button" size="sm" onClick={() => setConfirmRemove(true)}>{t('dialog.vulncheckKeyRemove')}</Button> : null}
               {last4 && confirmRemove ? (
                 <div role="alert" className="grid gap-2 rounded-md border border-warn/50 bg-warn-soft p-3 text-sm">

@@ -362,6 +362,7 @@
     "secretSaved": "A secret ending in {{last4}} is saved. Leave empty to keep it.",
     "vulncheckKey": "VulnCheck API key",
     "vulncheckKeyHint": "Your free VulnCheck Community key. Saving it turns the feed on.",
+    "vulncheckKeyGuide": "How to get a free key",
     "vulncheckKeyInfo": "Needs your own free VulnCheck Community account. Saving the key turns the feed on. Stored encrypted; only the last 4 characters are shown afterwards. The list stays on this box. Removing the key turns the feed off and deletes what it loaded.",
     "vulncheckKeySaved": "A key ending in {{last4}} is saved. Leave empty to keep it.",
     "vulncheckKeyRemove": "Remove key",

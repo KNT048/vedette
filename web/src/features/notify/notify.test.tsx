@@ -15,6 +15,7 @@ import ChannelsSettings from './ChannelsSettings'
 import { ZALO_BOX_UID, zaloMessagesForTest } from './mocks'
 import { forbiddenHost, ownHost } from './types'
 import { EMAIL_PROVIDERS } from './emailProviders'
+import { recipeBySlug } from '../help/cookbook'
 
 // Channel approvals belong to AI response, hidden in the v1 GUI (POST_V1_IN_UI false); the screens are kept, so this file
 // runs them as offered. features/core/v1Scope.test.tsx runs the v1 view.
@@ -1460,6 +1461,13 @@ describe('notify: email providers (S-NOT-1)', () => {
     }
     await pick('gmail')
     expect(within(dlg).getByRole('link', { name: "Read Gmail (personal account)'s instructions" })).toHaveAttribute('href', 'https://support.google.com/accounts/answer/185833')
+    // The Microsoft presets link Vedette's own steps, and each link names a section the Help page has
+    for (const id of ['microsoft-graph', 'microsoft365-user'] as const) {
+      await pick(id)
+      const [slug, anchor] = EMAIL_PROVIDERS.find((p) => p.id === id)!.guide!.replace('/help/', '').split('#')
+      expect(within(dlg).getByRole('link', { name: /instructions$/ })).toHaveAttribute('href', `/help/${slug}#${anchor}`)
+      expect(recipeBySlug(slug)?.anchors.map((a) => a.id)).toContain(anchor)
+    }
     // SendGrid's fixed username comes and goes with the preset
     await pick('sendgrid')
     expect(within(dlg).getByLabelText('Username')).toHaveValue('apikey')

@@ -182,7 +182,7 @@ export function TokenSearch({ value, onChange, keys, chips, label, placeholder, 
           </button>
         ) : null}
         <ul id={listId} role="listbox" aria-label={t('tokenSearch.suggestions')} hidden={!shown}
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-rule bg-surface py-1 shadow-md">
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-rule bg-surface py-1 shadow-md animate-pop">
           {options.map((o, i) => (
             <li key={o.id} id={`${id}-o-${i}`} role="option" aria-selected={i === activeIdx}
               // mousedown, not click: the input would blur (and close the list) before a click lands.

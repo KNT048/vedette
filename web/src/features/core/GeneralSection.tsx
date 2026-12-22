@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Collapse } from '@/components/ui/collapse'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
@@ -81,14 +82,16 @@ function Terms({ s }: { s: TermsState }) {
   return (
     <SettingsGroups className="mt-6">
       <SettingsGroup id="terms" title={t('general.terms.title')} description={t('general.terms.desc')} info={a ? undefined : t('general.terms.noneInfo')}>
-        <div className="grid gap-2">
+        <div>
+          <div className="grid gap-2">
           <p className="text-sm">{a
             ? t(a.by === null ? 'general.terms.at' : a.via === 'restore' ? 'general.terms.byRestore' : 'general.terms.by', { by: a.by, when: fmtDateTime(a.at), version: a.version })
             : t('general.terms.none')}</p>
           {a && a.version !== s.version ? <FieldHint>{t('general.terms.changed', { version: s.version })}</FieldHint> : null}
           <div><Button size="sm" aria-expanded={open} aria-controls="terms-text" onClick={() => setOpen((x) => !x)}>{t(open ? 'general.terms.hide' : 'general.terms.read')}</Button></div>
+          </div>
+          <Collapse id="terms-text" open={open} className="pt-4"><TermsText /></Collapse>
         </div>
-        {open ? <TermsText id="terms-text" /> : null}
       </SettingsGroup>
     </SettingsGroups>
   )

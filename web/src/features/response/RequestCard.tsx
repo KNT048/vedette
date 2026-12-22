@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Collapse } from '@/components/ui/collapse'
 import { AiBlock } from '@/components/common/AiBlock'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, KeyValue } from '@/components/common/PageHeader'
@@ -159,6 +160,7 @@ export function RequestCard({ a }: { a: ActionRequest }) {
         </p>
       ) : null}
 
+      <div>
       <div className="grid gap-1.5">
         <p className="text-meta font-medium text-muted">{t('request.proposed', { count: a.items.length })}</p>
         <ul className="grid divide-y divide-rule rounded-md bg-subtle px-3 py-2">
@@ -167,29 +169,28 @@ export function RequestCard({ a }: { a: ActionRequest }) {
         </ul>
       </div>
 
-      {open ? (
-        <div id={detailsId} className="grid gap-3 border-t border-rule pt-3">
-          <KeyValue items={[
-            ...(a.rule_name ? [{ label: t('action.rule'), value: a.rule_name }] : []),
-            ...(a.trigger_summary && a.source !== 'ai' ? [{ label: t('request.because'), value: a.trigger_summary }] : []),
-            { label: t('action.requested'), value: fmtDateTime(a.requested_at) },
-            ...(pending ? [{ label: t('action.expires'), value: fmtDateTime(a.expires_at) }] : []),
-            { label: t('action.sentTo'), value: a.sent_to.length ? a.sent_to.join(', ') : t('action.appOnly') },
-            { label: t('request.approvals'), value: a.approvals.length ? a.approvals.map((p) => t('action.approverVia', { name: p.name, where: t(`via.${p.via}`), time: fmtDateTime(p.at) })).join('; ') + (pending && a.requires_approvals > 1 ? ` (${a.approvals.length}/${a.requires_approvals})` : '') : a.status === 'pending' ? t('action.noApprover') : t('request.none') },
-            ...(a.two_because ? [{ label: t('request.whyTwo'), value: a.two_because }] : []),
-            ...(a.note ? [{ label: t('action.note'), value: a.note }] : []),
-          ]} />
-          {a.email_links.length ? (
-            <div className="grid gap-1 rounded-md border border-dashed border-rule bg-sunken p-3 text-meta">
-              <div className="flex items-center gap-1"><p className="font-medium">{t('action.links')}</p><InfoTip topic={t('action.links')}>{t('action.linksHintInfo')}</InfoTip></div>
-              <p className="text-muted">{t('action.linksHint')}</p>
-              <ul className="grid gap-1">{a.email_links.map((l) => (
-                <li key={l.url}>{l.approver} ({l.address}), {l.used ? t('action.linkUsed') : t('action.linkUntil', { time: fmtDateTime(l.expires_at) })}: <a className="break-all text-accent underline underline-offset-4" href={new URL(l.url).pathname}>{l.url}</a></li>
-              ))}</ul>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <Collapse id={detailsId} open={open} className="pt-3"><div className="grid gap-3 border-t border-rule pt-3">
+        <KeyValue items={[
+          ...(a.rule_name ? [{ label: t('action.rule'), value: a.rule_name }] : []),
+          ...(a.trigger_summary && a.source !== 'ai' ? [{ label: t('request.because'), value: a.trigger_summary }] : []),
+          { label: t('action.requested'), value: fmtDateTime(a.requested_at) },
+          ...(pending ? [{ label: t('action.expires'), value: fmtDateTime(a.expires_at) }] : []),
+          { label: t('action.sentTo'), value: a.sent_to.length ? a.sent_to.join(', ') : t('action.appOnly') },
+          { label: t('request.approvals'), value: a.approvals.length ? a.approvals.map((p) => t('action.approverVia', { name: p.name, where: t(`via.${p.via}`), time: fmtDateTime(p.at) })).join('; ') + (pending && a.requires_approvals > 1 ? ` (${a.approvals.length}/${a.requires_approvals})` : '') : a.status === 'pending' ? t('action.noApprover') : t('request.none') },
+          ...(a.two_because ? [{ label: t('request.whyTwo'), value: a.two_because }] : []),
+          ...(a.note ? [{ label: t('action.note'), value: a.note }] : []),
+        ]} />
+        {a.email_links.length ? (
+          <div className="grid gap-1 rounded-md border border-dashed border-rule bg-sunken p-3 text-meta">
+            <div className="flex items-center gap-1"><p className="font-medium">{t('action.links')}</p><InfoTip topic={t('action.links')}>{t('action.linksHintInfo')}</InfoTip></div>
+            <p className="text-muted">{t('action.linksHint')}</p>
+            <ul className="grid gap-1">{a.email_links.map((l) => (
+              <li key={l.url}>{l.approver} ({l.address}), {l.used ? t('action.linkUsed') : t('action.linkUntil', { time: fmtDateTime(l.expires_at) })}: <a className="break-all text-accent underline underline-offset-4" href={new URL(l.url).pathname}>{l.url}</a></li>
+            ))}</ul>
+          </div>
+        ) : null}
+      </div></Collapse>
+      </div>
 
       {pending ? (
         <div className="grid gap-3">

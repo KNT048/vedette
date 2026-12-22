@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input, Label } from '@/components/ui/input'
@@ -229,39 +230,37 @@ export function ScanSetup({ form, mode, readOnly, node, idPrefix, ack }: {
           ) : null}
         </section>
       ) : null}
-      <section className="grid gap-3" aria-label={t('setup.more')}>
+      <section aria-label={t('setup.more')}>
         <div className="flex flex-wrap items-center gap-x-2">
           <ExpandToggle open={form.more} onToggle={() => form.setMore(!form.more)} controls={moreId}>{t('setup.more')}</ExpandToggle>
           {!form.more ? <span className="text-meta text-muted">{targetSummary(t, v)}</span> : null}
         </div>
-        {form.more ? (
-          <div id={moreId} className="grid gap-5 border-l-2 border-rule pl-4">
-            <span className="flex items-center gap-1 text-meta text-muted"><span>{t('setup.moreNote')}</span><InfoTip topic={t('setup.more')}>{t('setup.moreNoteInfo')}</InfoTip></span>
-            <div className="grid gap-1.5">
-              <span className="text-sm font-medium">{t('setup.speed.label')}</span>
-              <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-                <Segmented<DeepSettings['speed']> label={t('setup.speed.label')} value={v.speed} onChange={(s) => form.set('speed', s)}
-                  options={[{ value: 'normal', label: t('setup.speed.normal') }, { value: 'gentle', label: t('setup.speed.gentle') }]} />
-              </fieldset>
-              <p className="text-meta text-muted">{t(`setup.speed.help.${v.speed}`)}</p>
-            </div>
-            <ChipField id={`${id}-ports`} label={t('setup.ports.label')} help={t('setup.ports.help', { max: MAX_SKIP_PORTS })} info={t('setup.ports.info')} placeholder={t('setup.ports.placeholder')}
-              items={v.skip_ports.map(String)} draft={form.portDraft} onDraft={(d) => { form.setPortDraft(d); form.setErrors((e) => ({ ...e, ports: null })) }} error={form.errors.ports}
-              onAdd={() => { const f = form.commitPorts(v); if (f) form.setValue(f) }} onRemove={(x) => form.set('skip_ports', v.skip_ports.filter((p) => String(p) !== x))} readOnly={readOnly} />
-            <ChipField id={`${id}-paths`} label={t('setup.paths.label')} help={t('setup.paths.help', { max: MAX_SKIP_PATHS })} info={t('setup.paths.info')} placeholder={t('setup.paths.placeholder')}
-              items={v.skip_paths} draft={form.pathDraft} onDraft={(d) => { form.setPathDraft(d); form.setErrors((e) => ({ ...e, paths: null })) }} error={form.errors.paths}
-              onAdd={() => { const f = form.commitPaths(v); if (f) form.setValue(f) }} onRemove={(x) => form.set('skip_paths', v.skip_paths.filter((p) => p !== x))} readOnly={readOnly} />
-            <div className="grid gap-1">
-              <div className="flex items-center gap-3">
-                <Switch id={`${id}-report`} checked={v.report_email} disabled={readOnly || (!emailReady && !v.report_email)} onCheckedChange={(r) => form.set('report_email', r)} aria-describedby={`${id}-report-help`} />
-                <Label htmlFor={`${id}-report`}>{t('setup.report.label')}</Label>
-              </div>
-              <p id={`${id}-report-help`} className="text-meta text-muted">{t('setup.report.help')}</p>
-              {channels.data && !emailReady ? <p className="text-meta text-warn">{t('setup.report.noEmail')} <Link to="/settings/channels" className={link}>{t('setup.report.setUp')}</Link></p> : null}
-            </div>
-            <p className="text-meta text-muted">{t('setup.when')}</p>
+        <Collapse id={moreId} open={form.more} className="pt-3"><div className="grid gap-5 border-l-2 border-rule pl-4">
+          <span className="flex items-center gap-1 text-meta text-muted"><span>{t('setup.moreNote')}</span><InfoTip topic={t('setup.more')}>{t('setup.moreNoteInfo')}</InfoTip></span>
+          <div className="grid gap-1.5">
+            <span className="text-sm font-medium">{t('setup.speed.label')}</span>
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+              <Segmented<DeepSettings['speed']> label={t('setup.speed.label')} value={v.speed} onChange={(s) => form.set('speed', s)}
+                options={[{ value: 'normal', label: t('setup.speed.normal') }, { value: 'gentle', label: t('setup.speed.gentle') }]} />
+            </fieldset>
+            <p className="text-meta text-muted">{t(`setup.speed.help.${v.speed}`)}</p>
           </div>
-        ) : null}
+          <ChipField id={`${id}-ports`} label={t('setup.ports.label')} help={t('setup.ports.help', { max: MAX_SKIP_PORTS })} info={t('setup.ports.info')} placeholder={t('setup.ports.placeholder')}
+            items={v.skip_ports.map(String)} draft={form.portDraft} onDraft={(d) => { form.setPortDraft(d); form.setErrors((e) => ({ ...e, ports: null })) }} error={form.errors.ports}
+            onAdd={() => { const f = form.commitPorts(v); if (f) form.setValue(f) }} onRemove={(x) => form.set('skip_ports', v.skip_ports.filter((p) => String(p) !== x))} readOnly={readOnly} />
+          <ChipField id={`${id}-paths`} label={t('setup.paths.label')} help={t('setup.paths.help', { max: MAX_SKIP_PATHS })} info={t('setup.paths.info')} placeholder={t('setup.paths.placeholder')}
+            items={v.skip_paths} draft={form.pathDraft} onDraft={(d) => { form.setPathDraft(d); form.setErrors((e) => ({ ...e, paths: null })) }} error={form.errors.paths}
+            onAdd={() => { const f = form.commitPaths(v); if (f) form.setValue(f) }} onRemove={(x) => form.set('skip_paths', v.skip_paths.filter((p) => p !== x))} readOnly={readOnly} />
+          <div className="grid gap-1">
+            <div className="flex items-center gap-3">
+              <Switch id={`${id}-report`} checked={v.report_email} disabled={readOnly || (!emailReady && !v.report_email)} onCheckedChange={(r) => form.set('report_email', r)} aria-describedby={`${id}-report-help`} />
+              <Label htmlFor={`${id}-report`}>{t('setup.report.label')}</Label>
+            </div>
+            <p id={`${id}-report-help`} className="text-meta text-muted">{t('setup.report.help')}</p>
+            {channels.data && !emailReady ? <p className="text-meta text-warn">{t('setup.report.noEmail')} <Link to="/settings/channels" className={link}>{t('setup.report.setUp')}</Link></p> : null}
+          </div>
+          <p className="text-meta text-muted">{t('setup.when')}</p>
+        </div></Collapse>
       </section>
     </div>
   )

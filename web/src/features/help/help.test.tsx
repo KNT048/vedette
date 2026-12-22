@@ -31,9 +31,9 @@ function walk(blocks: Block[]): { texts: string[]; images: string[]; links: stri
 }
 
 describe('the cookbook files', () => {
-  it('has the eight recipes and the index, each recipe with a title and a goal', () => {
+  it('has the nine recipes and the index, each recipe with a title and a goal', () => {
     expect(PAGES.map((p) => p.file)).toContain('README.md')
-    expect(RECIPES).toHaveLength(8)
+    expect(RECIPES).toHaveLength(9)
     for (const r of RECIPES) {
       expect(r.slug).toMatch(/^0\d-[a-z-]+$/)
       expect(r.title.length, r.slug).toBeGreaterThan(5)

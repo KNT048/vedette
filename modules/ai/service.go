@@ -197,6 +197,9 @@ type Config struct {
 	// destinations, never a line): the events_around tool of log investigation. The bool is false while the logs module is off.
 	// nil = the tool is not offered.
 	LogAround func(ctx context.Context, ip netip.Addr, from, to time.Time) (LogAroundData, bool, error)
+	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
+	// nil = the tool is not offered. The adapter is in cmd/vedette.
+	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
 	// Alert raises an incident notice (notify: every enabled channel whose minimum severity it meets). The daily verify of the
 	// activity log calls it when the chain is broken (S-AI-8), the budget watch at 80 % and 100 % of a monthly budget; high
 	// = severity high, otherwise medium. nil = neither job is offered. The adapter is in cmd/vedette.
@@ -289,6 +292,8 @@ type Service struct {
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
+	suggested    suggestionBook
+	asking       progressBook             // the running questions, for the page
 	drafts       map[string]draftTest     // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
 	alerted      atomic.Pointer[string]   // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
 	news         *newsFetcher             // the box's own fetcher of public pages for CVE news (S-AI-3)

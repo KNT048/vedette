@@ -52,6 +52,7 @@ import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@
 import { useFixTitle } from '@/features/findings/parts'
 import { clearsOf, useStepWords } from '@/features/findings/rest'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import { AskAboutLink } from '@/features/ai/AskAboutLink'
 import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
 import { DeleteDialog, seenAtOf } from './DeleteDialog'
 import { VersionDialog } from './VersionDialog'
@@ -789,6 +790,7 @@ function Body() {
         actions={<>
           {/* the device's CVEs a check can still read (maybe affected or older-build only): one AI check of them all; the button
               hides itself when there are none */}
+          <AskAboutLink kind="device" id={a.id} />
           {findingsOn ? <CheckWithAiButton device={a.id} /> : null}
           {first ? <Button variant="primary" onClick={() => openFinding(first.finding)}><Wrench />{t('detail.openFix')}</Button> : null}
           {menu}

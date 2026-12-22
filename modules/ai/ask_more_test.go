@@ -35,6 +35,9 @@ func TestAskReadBox(t *testing.T) {
 	if !strings.Contains(r[0].Content, "Port scan from NAS") || strings.Contains(r[0].Content, "New device") || !strings.Contains(r[0].Content, `"total":1`) {
 		t.Errorf("incidents = %s", r[0].Content)
 	}
+	if !strings.Contains(r[0].Content, `"id":"i-1"`) { // what "Action: resolve_incident <id>" needs
+		t.Errorf("no id: %s", r[0].Content)
+	}
 	if i, j := strings.Index(r[1].Content, "CVE-2022-27593"), strings.Index(r[1].Content, "CVE-2099-0001"); i < 0 || j < i || !strings.Contains(r[1].Content, "1 of all 2 match a device here") {
 		t.Errorf("exploited = %s", r[1].Content)
 	}

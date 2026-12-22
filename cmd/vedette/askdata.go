@@ -79,12 +79,14 @@ func askIncidents(ctx context.Context, d *deps) (ai.AreaData, error) {
 		return 1
 	})
 	for _, i := range list {
+		// the logs module ends What with a sample of the line: the assistant gets the kind of line and never the line (PRIVACY flow 3)
+		what, _, _ := strings.Cut(i.What, "Example line:")
 		var devs []string
 		for _, v := range i.Devices {
 			devs = append(devs, aiVal(v.Name, 64))
 		}
 		out.Rows = append(out.Rows, ai.AskRow{Href: "/incidents/" + i.ID, Cells: []string{aiVal(i.Title, 200), string(i.Severity), string(i.Status), strings.Join(devs, ", "), i.LastSeen,
-			strconv.Itoa(i.Count), aiVal(i.What, 240), aiVal(i.Action, 240)}})
+			strconv.Itoa(i.Count), aiVal(what, 240), aiVal(i.Action, 240)}})
 	}
 	return out, nil
 }

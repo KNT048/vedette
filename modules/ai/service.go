@@ -292,6 +292,7 @@ type Service struct {
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
+	suggested    suggestionBook
 	asking       progressBook             // the running questions, for the page
 	drafts       map[string]draftTest     // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
 	alerted      atomic.Pointer[string]   // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart

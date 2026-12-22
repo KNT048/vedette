@@ -471,7 +471,7 @@ func checkHostCommand(f []string, low string, n int, add func(int, string)) {
 		return ""
 	}
 	switch {
-	case cmd == "useradd" || cmd == "adduser" || cmd == "passwd" || cmd == "chpasswd" || cmd == "htpasswd" || cmd == "new-localuser" ||
+	case cmd == "useradd" || cmd == "adduser" || cmd == "passwd" && arg(1) != "-l" && arg(1) != "-s" && arg(1) != "--lock" && arg(1) != "--status" || cmd == "chpasswd" || cmd == "htpasswd" || cmd == "new-localuser" ||
 		cmd == "net" && arg(1) == "user" && slices.Contains(f, "/add") || cmd == "usermod" && (slices.Contains(f, "-ag") || slices.Contains(f, "-g")) ||
 		cmd == "net" && arg(1) == "localgroup" && slices.Contains(f, "/add"):
 		add(n, RiskCredential)

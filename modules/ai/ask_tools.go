@@ -264,9 +264,9 @@ func productTool(name, desc, schema string, spec map[string]argSpec, required []
 
 // productTools are the tools of the box. A tool whose data door is missing is not offered: the model is never told of a tool that
 // would only fail.
-func (s *Service) productTools() []toolImpl {
+func (s *Service) productTools(data Data) []toolImpl {
 	var out []toolImpl
-	if d := s.cfg.Data; d != nil {
+	if d := data; d != nil {
 		out = append(out,
 			productTool("search_assets", searchAssetsDesc, searchAssetsSchema, searchAssetsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolSearchAssets(ctx, d, a) }, JobLogInvestigate),
 			productTool("list_findings", listFindingsDesc, listFindingsSchema, listFindingsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolListFindings(ctx, d, a) }),
@@ -274,7 +274,7 @@ func (s *Service) productTools() []toolImpl {
 			productTool("lookup_ioc", lookupIOCDesc, lookupIOCSchema, map[string]argSpec{"kind": {kind: "string", enum: []string{"ip", "domain"}}, "value": {kind: "string", max: 253}}, []string{"kind", "value"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupIOC(ctx, d, a) }, JobLogInvestigate),
 		)
 	}
-	if d, up := s.cfg.Data, s.cfg.Updates; d != nil && up != nil {
+	if d, up := data, s.cfg.Updates; d != nil && up != nil {
 		out = append(out, productTool("device_updates", deviceUpdatesDesc, deviceUpdatesSchema, deviceUpdatesArgs, []string{"device"}, func(ctx context.Context, a map[string]any) (toolOut, error) {
 			return s.toolDeviceUpdates(ctx, d, up, a)
 		}))
@@ -288,7 +288,7 @@ func (s *Service) productTools() []toolImpl {
 		out = append(out, t)
 	}
 	if s.cfg.AskArea != nil {
-		out = append(out, s.readBoxTool())
+		out = append(out, s.readBoxTool(data))
 	}
 	return out
 }

@@ -49,12 +49,12 @@ func takeActions(text string) (string, []AskAction) {
 }
 
 // possibleActions keeps the actions that can be done now, with the box's own name for each thing. A read that fails suggests nothing.
-func (s *Service) possibleActions(ctx context.Context, want []AskAction) []AskAction {
+func (s *Service) possibleActions(ctx context.Context, data Data, want []AskAction) []AskAction {
 	out := []AskAction{}
-	if len(want) == 0 || s.cfg.Data == nil {
+	if len(want) == 0 || data == nil {
 		return out
 	}
-	devices, err := s.cfg.Data.Assets(ctx)
+	devices, err := data.Assets(ctx)
 	if err != nil {
 		return out
 	}
@@ -71,7 +71,7 @@ func (s *Service) possibleActions(ctx context.Context, want []AskAction) []AskAc
 			}
 			a.Name, a.Href, ok = clip(devices[i].Name, 80), "/devices/"+a.ID, true
 		case actHandleFinding:
-			f, found, err := s.cfg.Data.Finding(ctx, a.ID)
+			f, found, err := data.Finding(ctx, a.ID)
 			if err != nil || !found || f.Status != "confirmed" && f.Status != "suspected" {
 				continue
 			}

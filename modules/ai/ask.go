@@ -367,11 +367,11 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		data = append(data, block)
 		knowledge = last + "\n" + sent // a follow-up ("and the NAS?") finds its documents with the question it follows
 	}
-	if block, ok := s.boxSummary(ctx); ok {
+	if block, ok := boxSummary(ctx, ts.data); ok {
 		data = append(data, block)
 	}
 	if opt.About != nil {
-		block, err := s.aboutBlock(ctx, hooks, *opt.About)
+		block, err := s.aboutBlock(ctx, ts.data, hooks, *opt.About)
 		if err != nil {
 			return AskResult{}, err
 		}
@@ -393,7 +393,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 			if suggest && remember == nil { // the memory line may stand above the action lines
 				text, remember = takeRemember(text)
 			}
-			actions = s.possibleActions(sctx, wanted)
+			actions = s.possibleActions(sctx, ts.data, wanted)
 			answer, perr = parseAsk(text)
 			return perr
 		},

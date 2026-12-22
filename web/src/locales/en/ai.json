@@ -18,8 +18,6 @@
     "unassignedInfo": "A model exists, but this task has none assigned, or the privacy rule excludes it. Assign one in the job routing table."
   },
   "page": {
-    "info": "Ask about your own devices and findings in plain words. The AI reads data through read-only tools, changes nothing, and every token it uses counts against the monthly budget.",
-    "titleOff": "AI is off. Existing data is kept.",
     "title": "{{used}} of {{cap}} tokens used this month. The AI only reads data and changes nothing.",
     "meta": "{{tier}} level. Every answer needs a person to confirm before acting on it.",
     "tabs": "AI sections",
@@ -28,8 +26,8 @@
     "kpiLabel": "AI usage at a glance",
     "kpiTokens": "tokens used this month",
     "titleUnlimited": "{{used}} tokens used this month, no monthly budget. The AI only reads data and changes nothing.",
-    "summary": "Your AI looks things up with read-only tools and changes nothing.",
-    "usage": "Usage"
+    "usage": "Usage",
+    "titleOff": "AI is off. Existing data is kept."
   },
   "skill": {
     "ask-my-data": "Ask your data",
@@ -50,19 +48,9 @@
     "description": "Ask in plain words; the AI only looks things up.",
     "descriptionInfo": "Ask in plain words. The AI uses read-only tools to look up devices and findings on this box; no tool writes or changes anything.",
     "label": "Question",
-    "hint": "Enter to ask, Shift+Enter for a new line.",
-    "hintInfo": "Examples: which machines still expose RDP, which NAS has findings, which devices are new. Your AI looks things up with read-only tools: nothing is changed.",
-    "placeholder": "Ask about your devices, software or findings",
+    "placeholder": "Ask a question, or for the commands to secure a device",
     "submit": "Ask",
     "suggested": "Suggested questions",
-    "q": {
-      "rdp": "Which machines still expose RDP?",
-      "unapproved": "Which devices are not added yet?",
-      "confirmed": "Which findings are confirmed?",
-      "nas": "Which NAS has findings?",
-      "camera": "Which cameras are Hikvision?",
-      "oldOs": "Which machines run an operating system near end of support?"
-    },
     "working": "Looking up your data and asking your AI… this can take up to two minutes.",
     "empty": "No questions yet. Pick a suggested question or type your own.",
     "failed": "No answer: the question did not get through.",
@@ -88,7 +76,8 @@
     "hooksHint": "Rephrase the question to need other data. An admin can adjust the hooks in Settings, AI, Advanced.",
     "hooksLink": "Open the hooks",
     "limitStopped": "The AI did not finish: a safety limit stopped it",
-    "how": "How this was answered"
+    "how": "How this was answered",
+    "stop": "Stop"
   },
   "meter": {
     "title": "Token meter",
@@ -959,15 +948,14 @@
     "removed": "Conversation removed",
     "threadLabel": "Conversation: {{title}}",
     "followLabel": "Follow-up question",
-    "followHint": "For example: which of those are not added?",
-    "followInfo": "The earlier questions and answers of this conversation go with your question, so you can refer to them. The AI still reads the data again with its tools. Each follow-up costs a little more: the earlier turns count as input tokens (up to about 3,000).",
     "followPlaceholder": "Ask a follow-up question",
     "full": "This conversation has {{n}} questions, the most one can hold",
     "fullBody": "Start a new conversation to ask more; this one stays in the list.",
     "gone": "This conversation is not here",
     "goneBody": "It was removed, or it belongs to another person. Start a new conversation.",
-    "recent": "Recent",
-    "hello": "What do you want to know?"
+    "hello": "What do you want to know?",
+    "history": "History",
+    "newShort": "New"
   },
   "usage": {
     "title": "AI usage"
@@ -1000,5 +988,87 @@
     "unsaved": "Unsaved changes",
     "discard": "Discard",
     "save": "Save changes"
+  },
+  "about": {
+    "device": "About this device",
+    "finding": "About this finding",
+    "incident": "About this incident",
+    "remove": "Remove what the question is about"
+  },
+  "suggest": {
+    "fix_first": "What should I fix first?",
+    "limit_rdp": "How do I limit RDP on {{device}} to my admin network?",
+    "close_telnet": "How do I close Telnet on {{device}}?",
+    "limit_smb": "How do I limit file sharing (SMB) on {{device}}?",
+    "review_devices": "Which new devices should I review?",
+    "incidents": "Which incidents need my attention?",
+    "harden_windows": "How do I harden {{device}}, a Windows machine?",
+    "harden_linux": "How do I harden {{device}}, a Linux machine?",
+    "fix_device": "How do I fix the findings on {{device}}?"
+  },
+  "progress": {
+    "label": "Steps so far",
+    "writing": "Writing the answer…",
+    "other": "Looking something up",
+    "read_box": "Reading data of this box",
+    "tool": {
+      "search_assets": "Searching devices",
+      "list_findings": "Reading findings",
+      "get_finding": "Reading one finding",
+      "lookup_cve": "Looking up a CVE",
+      "lookup_ioc": "Checking the threat lists",
+      "device_updates": "Reading a device's updates",
+      "events_around": "Reading events around that time",
+      "answer_with_commands": "Writing the commands"
+    },
+    "area": {
+      "incidents": "Reading incidents",
+      "scans": "Reading scan results",
+      "exposure": "Reading what is reachable from the Internet",
+      "honeypot": "Reading honeypot hits",
+      "logs": "Reading the log summary",
+      "exploited": "Reading newly exploited vulnerabilities"
+    }
+  },
+  "cmd": {
+    "sideEffect": "Side effect:",
+    "check": "Check these addresses and sites before running:",
+    "risk": "Risky: {{text}}",
+    "badValue": "Use only letters, digits, spaces and . : / _ - ,",
+    "unfilled": "Copied with placeholders still to replace: {{names}}",
+    "undo": "Undo",
+    "undoName": "Undo {{title}}",
+    "verify": "How to check",
+    "basis": {
+      "box": "From this box's data",
+      "general": "General knowledge: check it against the vendor's documentation"
+    },
+    "undoRisky": "has risky lines"
+  },
+  "act": {
+    "applied": "Applied it on {{device}}?",
+    "checking": "The check is running.",
+    "openDevice": "Open the device",
+    "check_device": {
+      "what": "Scan the ports and services now:",
+      "button": "Check now"
+    },
+    "approve_device": {
+      "what": "Add this new device to your inventory:",
+      "button": "Add device",
+      "done": "The device is added."
+    },
+    "handle_finding": {
+      "what": "Mark this finding as handled:",
+      "button": "Close…",
+      "done": "This finding is handled."
+    },
+    "resolve_incident": {
+      "what": "Close this incident:",
+      "button": "Resolve",
+      "title": "Resolve this incident?",
+      "note": "Note (optional)",
+      "done": "The incident is resolved."
+    }
   }
 }

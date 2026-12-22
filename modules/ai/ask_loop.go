@@ -52,7 +52,9 @@ type toolSession struct {
 	n         int // calls so far, refused ones too
 	bytesSent int
 	spent     bool // the input budget of the question allows no further tool turn (askInputBudget)
+	data      Data // the devices and findings as this question sees them (askSnapshot); nil = the box has none
 	hooks     *HookRunner
+	last      bool         // the last model turn: commands are taken as they are, there is no turn to send them back in
 	run       *askRun      // what the page shows while the question runs; nil = nobody asked for it
 	typed     string       // what the person typed in this conversation: its addresses need no check note
 	tries     int          // calls of answer_with_commands so far
@@ -64,8 +66,11 @@ type toolSession struct {
 
 func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
 	ts := &toolSession{svc: s, job: job, impl: map[string]toolImpl{}}
+	if s.cfg.Data != nil {
+		ts.data = &askSnapshot{Data: s.cfg.Data}
+	}
 	pw := jobPowers[job]
-	tools := append(s.productTools(), ts.commandsImpl())
+	tools := append(s.productTools(ts.data), ts.commandsImpl())
 	if slices.Contains(pw.classes, toolConnLAN) || slices.Contains(pw.classes, toolConnOut) { // only a job whose row names connections asks them
 		tools = append(tools, s.connectionTools(ctx)...)
 	}
@@ -426,10 +431,15 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		if res.Response.Stop == provider.StopMaxTokens { // cut at the output limit even after the router's retry: the calls in it may be
 			return merged(), nil // half written, so none runs; RunJob names the cut answer
 		}
-		if len(calls) == 0 || (turn >= askMaxTurns-1 && strings.TrimSpace(res.Response.Text) != "") {
+		ts.last = turn == askMaxTurns-1
+		if len(calls) == 0 {
 			return merged(), nil
 		}
-		if turn == askMaxTurns-1 && !slices.ContainsFunc(calls, func(c provider.ToolCall) bool { return c.Name == commandsTool }) {
+		ends := slices.ContainsFunc(calls, func(c provider.ToolCall) bool { return c.Name == commandsTool })
+		if ts.last && !ends && strings.TrimSpace(res.Response.Text) != "" {
+			return merged(), nil
+		}
+		if ts.last && !ends {
 			return merged(), ErrBadOutput // the last turn still asks for tools and says nothing
 		}
 		ts.spent = turn > 0 && usage.InputTokens+2*res.Response.Usage.InputTokens > askInputBudget
@@ -441,6 +451,12 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		if ts.commands != nil { // accepted: its answer is the answer, no turn more
 			last.Response.Text, last.Response.Stop = ts.answer, provider.StopEnd
 			return merged(), nil
+		}
+		if ts.last { // the commands were refused and no turn is left: the words that came with them, if any
+			if strings.TrimSpace(res.Response.Text) != "" {
+				return merged(), nil
+			}
+			return merged(), ErrBadOutput
 		}
 		msgs = append(msgs, provider.Message{Role: provider.RoleTool, ToolResults: results})
 	}

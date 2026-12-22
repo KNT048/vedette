@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/knt048/vedette/core/apierr"
 )
@@ -45,12 +47,12 @@ const (
 	readBoxSchema = `{"type":"object","properties":{"area":{"type":"string","enum":["incidents","scans","exposure","honeypot","logs","exploited"]},"text":{"type":"string","maxLength":80},"limit":{"type":"integer","minimum":1,"maximum":50}},"required":["area"],"additionalProperties":false}`
 )
 
-func (s *Service) readBoxTool() toolImpl {
+func (s *Service) readBoxTool(data Data) toolImpl {
 	spec := map[string]argSpec{"area": {kind: "string", enum: AskAreas()}, "text": {kind: "string", max: 80}, "limit": {kind: "int", min: 1, max: askRowsMax}}
-	return productTool(readBoxTool, readBoxDesc, readBoxSchema, spec, []string{"area"}, s.toolReadBox)
+	return productTool(readBoxTool, readBoxDesc, readBoxSchema, spec, []string{"area"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return s.toolReadBox(ctx, data, a) })
 }
 
-func (s *Service) toolReadBox(ctx context.Context, raw map[string]any) (toolOut, error) {
+func (s *Service) toolReadBox(ctx context.Context, data Data, raw map[string]any) (toolOut, error) {
 	area := str(raw, "area")
 	d, on, err := s.cfg.AskArea(ctx, area)
 	if err != nil {
@@ -60,7 +62,7 @@ func (s *Service) toolReadBox(ctx context.Context, raw map[string]any) (toolOut,
 		return toolOut{}, errToolFailed{"that part of Vedette is turned off, so the box holds nothing about it"}
 	}
 	if area == AreaExploited {
-		if err := s.countHere(ctx, &d); err != nil {
+		if err := countHere(ctx, data, &d); err != nil {
 			return toolOut{}, readFailed(err)
 		}
 	}
@@ -76,6 +78,9 @@ func (s *Service) toolReadBox(ctx context.Context, raw map[string]any) (toolOut,
 	rows := make([]map[string]any, len(list))
 	for i, r := range list {
 		m := map[string]any{}
+		if area == AreaIncidents { // what a suggested action names
+			put(m, "id", clip(r.Href[strings.LastIndex(r.Href, "/")+1:], 96))
+		}
 		for j, c := range r.Cells {
 			if j < len(d.Columns) {
 				put(m, d.Columns[j], clip(c, 240))
@@ -108,11 +113,11 @@ func (s *Service) toolReadBox(ctx context.Context, raw map[string]any) (toolOut,
 
 // countHere adds to each exploited vulnerability how many devices of the box have an open finding of it, and puts those first: the question is nearly
 // always "does this concern us", and asking list_findings for each CVE would take a call a row.
-func (s *Service) countHere(ctx context.Context, d *AreaData) error {
-	if s.cfg.Data == nil {
+func countHere(ctx context.Context, data Data, d *AreaData) error {
+	if data == nil {
 		return nil
 	}
-	found, err := s.cfg.Data.Findings(ctx)
+	found, err := data.Findings(ctx)
 	if err != nil {
 		return err
 	}
@@ -139,13 +144,51 @@ func (s *Service) countHere(ctx context.Context, d *AreaData) error {
 	return nil
 }
 
+// ---- the devices and findings of one question
+
+// askSnapshot reads the devices and the findings once for a question: its counts, its lookups, its commands and its actions all look at the same rows, and a
+// box with many findings is not read again at each step.
+type askSnapshot struct {
+	Data
+	mu       sync.Mutex
+	assets   []AssetRow
+	findings []FindingRow
+	hasA     bool
+	hasF     bool
+}
+
+func (d *askSnapshot) Assets(ctx context.Context) ([]AssetRow, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.hasA {
+		rows, err := d.Data.Assets(ctx)
+		if err != nil {
+			return nil, err
+		}
+		d.assets, d.hasA = rows, true
+	}
+	return d.assets, nil
+}
+
+func (d *askSnapshot) Findings(ctx context.Context) ([]FindingRow, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.hasF {
+		rows, err := d.Data.Findings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		d.findings, d.hasF = rows, true
+	}
+	return d.findings, nil
+}
+
 // ---- what every question carries
 
 // boxSummary is a few counts of the box, so the model knows its size and shape without a call. Counts and the box's own words only: a device's name
 // could hold what a hook stops, and that would stop the question.
-func (s *Service) boxSummary(ctx context.Context) (DataBlock, bool) {
+func boxSummary(ctx context.Context, d Data) (DataBlock, bool) {
 	var none DataBlock
-	d := s.cfg.Data
 	if d == nil {
 		return none, false
 	}
@@ -213,7 +256,7 @@ type AskAbout struct {
 
 // aboutBlock is the thing the question is about. Its facts go only when the before-AI hooks pass them as they are; else its id alone, which the model
 // can read with its tools.
-func (s *Service) aboutBlock(ctx context.Context, hooks *HookRunner, a AskAbout) (DataBlock, error) {
+func (s *Service) aboutBlock(ctx context.Context, data Data, hooks *HookRunner, a AskAbout) (DataBlock, error) {
 	var none DataBlock
 	gone := apierr.New(http.StatusNotFound, "not_found", "What the question is about is no longer on the box.")
 	if !idArgRE.MatchString(a.ID) {
@@ -222,10 +265,10 @@ func (s *Service) aboutBlock(ctx context.Context, hooks *HookRunner, a AskAbout)
 	var facts any
 	switch a.Kind {
 	case "device":
-		if s.cfg.Data == nil {
+		if data == nil {
 			return none, gone
 		}
-		rows, err := s.cfg.Data.Assets(ctx)
+		rows, err := data.Assets(ctx)
 		if err != nil {
 			return none, fmt.Errorf("ai: ask about a device: %w", err)
 		}
@@ -237,10 +280,10 @@ func (s *Service) aboutBlock(ctx context.Context, hooks *HookRunner, a AskAbout)
 		facts = map[string]any{"name": clip(r.Name, 80), "ip": clip(r.IP, 45), "kind": clip(r.Kind, 32), "vendor": clip(r.Vendor, 60), "model": clip(r.Model, 60), "os": clip(r.OS, 80),
 			"ports": cleanAll(r.Ports[:min(len(r.Ports), 20)], 40), "software": cleanAll(r.Software[:min(len(r.Software), 12)], 80)}
 	case "finding":
-		if s.cfg.Data == nil {
+		if data == nil {
 			return none, gone
 		}
-		f, ok, err := s.cfg.Data.Finding(ctx, a.ID)
+		f, ok, err := data.Finding(ctx, a.ID)
 		if err != nil {
 			return none, fmt.Errorf("ai: ask about a finding: %w", err)
 		}
@@ -295,6 +338,26 @@ const askSuggestions = 3
 
 // AskSuggestions picks up to three questions from the state of the box, the most useful first. It calls no AI.
 func (s *Service) AskSuggestions(ctx context.Context) ([]AskSuggestion, error) {
+	s.suggested.mu.Lock() // one read at a time, kept a minute: every opening of the page asks
+	defer s.suggested.mu.Unlock()
+	if now := s.cfg.Clock(); s.suggested.items == nil || now.Sub(s.suggested.at) >= time.Minute || now.Before(s.suggested.at) {
+		items, err := s.askSuggestions(ctx)
+		if err != nil {
+			return nil, err
+		}
+		s.suggested.items, s.suggested.at = items, now
+	}
+	return slices.Clone(s.suggested.items), nil
+}
+
+// suggestionBook keeps the last suggestions.
+type suggestionBook struct {
+	mu    sync.Mutex
+	at    time.Time
+	items []AskSuggestion
+}
+
+func (s *Service) askSuggestions(ctx context.Context) ([]AskSuggestion, error) {
 	out := []AskSuggestion{}
 	if s.cfg.Data == nil {
 		return out, nil

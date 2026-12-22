@@ -107,12 +107,48 @@ export const AskHookHit = HookHit.extend({
   step: z.enum(['question', 'tool_call', 'tool_result', 'answer']).describe('Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI made, a tool result before it went to the AI, or the answer'),
   tool: z.string().optional().describe('The tool of a tool_call or tool_result step'),
 })
+/** A block of commands or configuration the person runs by hand (S-AI-5): Vedette never runs it. */
+export const AskCommand = z.object({
+  title: z.string().max(200).describe('What the block does, on which device'),
+  where: z.string().max(200).describe('Where to run it: "PowerShell as administrator", "FortiGate CLI"'),
+  code: z.string().describe('The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>'),
+  placeholders: z.array(z.object({ name: z.string().describe('As written in the code, with its brackets'), label: z.string(), example: z.string() })).describe('The placeholders of code, undo and verify the person fills in on the page; what they type stays in the browser'),
+  side_effect: z.string().describe('What stops working or changes, said before the person copies the block'),
+  undo: z.string().describe('The lines that put it back'),
+  undo_warnings: z.array(z.object({ line: z.number().int().min(1), kind: z.string(), text: z.string() })).describe('Lines of undo that fetch and run a program or destroy data'),
+  verify: z.string().describe('How to check that it works, in a sentence or two'),
+  basis: z.enum(['box', 'general']).describe('box = follows data of this box (a finding\'s fix, a confirmed recommendation); general = general knowledge of the AI, to check against the vendor\'s documentation'),
+  based_on: z.string().describe('The source in words'),
+  check: z.array(z.string()).describe('IP addresses in the code or the undo that neither the person nor the inventory named, and the hosts of its web addresses: the person checks them first'),
+  warnings: z.array(z.object({ line: z.number().int().min(1), kind: z.string(), text: z.string() })).describe('Risky lines as the box read them, marked on their line'),
+  device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The device of the inventory the block is for, so the page can offer to check it after the person applied it; null when it is for none or several'),
+})
+/** Something Vedette can do about the answer, suggested by the AI and named by the box. The AI does nothing: the page shows a card, and the person's own click
+ *  calls the same endpoint as the page of that thing, with that person's role and audit row. */
+export const AskAction = z.object({
+  kind: z.enum(['check_device', 'approve_device', 'handle_finding', 'resolve_incident']).describe('check_device = scan its ports and services now; approve_device = add a new device; handle_finding = open the dialog that marks a finding handled; resolve_incident = close an incident'),
+  id: z.string().describe('The device, finding or incident'),
+  name: z.string().describe('Its name on the box, never the AI\'s words'),
+  href: z.string().describe('Its page'),
+})
 export const AskResult = z.object({
   id: z.string(), conversation_id: z.string().describe('The conversation this question belongs to; a question asked before conversations is one of its own'),
-  question: z.string(), asked_at: iso, answer: z.array(z.string()), table: AskTable.nullable(),
+  question: z.string(), asked_at: iso, answer: z.array(z.string()).describe('The first paragraph is the conclusion'), table: AskTable.nullable(),
+  commands: z.array(AskCommand).describe('Commands to run by hand, in order; empty when the question asked for none'),
+  actions: z.array(AskAction).max(3).describe('Things the person may do next with one click; each was possible when the question was answered'),
   tool_calls: z.array(ToolCall), citations: z.array(Citation), model: z.string(), profile: z.string(), tokens: Tokens,
   hooks: z.array(AskHookHit).describe('Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did'),
   memories_suggested: z.number().int().min(0).describe('memories the AI suggested with this answer (0 when read back); they wait for an administrator (S-AI-7)'),
+})
+/** How far a running question is: what the page shows while the person waits. No data, only the box's own words for each step. */
+export const AskProgress = z.object({
+  steps: z.array(z.object({ tool: z.string().describe('The tool of the step'), area: z.string().describe('read_box only: the area read; empty otherwise'), result: z.string().describe('The box\'s line on how it went ("13 devices"); empty while it runs') })).describe('Oldest first'),
+  writing: z.boolean().describe('The AI is thinking or writing: no lookup runs now'),
+})
+/** A question worth asking now, from the state of the box; the page has the words, so no AI is called for it. */
+export const AskSuggestion = z.object({
+  key: z.enum(['fix_first', 'limit_rdp', 'close_telnet', 'limit_smb', 'review_devices', 'incidents', 'harden_windows', 'harden_linux', 'fix_device']),
+  device: z.string().describe('The device the question names; empty when it names none'),
 })
 export const Conversation = z.object({
   id: z.string(), title: z.string().describe('The first question as stored (hidden or masked by the hooks), cut to 80 characters'),
@@ -203,7 +239,11 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/conversations', summary: 'The signed-in person\'s own "Ask your data" conversations, the most recently used first (the box keeps the last 50 of each person)', stories: ['S-AI-5'], role: 'viewer', response: z.object({ items: z.array(Conversation) }) },
   { method: 'get', path: '/ai/conversations/{id}', summary: 'One of the signed-in person\'s conversations with its questions and answers; another person\'s answers 404 conversation_not_found', stories: ['S-AI-5'], role: 'viewer', params: z.object({ id: z.string() }), response: ConversationDetail },
   { method: 'delete', path: '/ai/conversations/{id}', summary: 'Remove one of the signed-in person\'s conversations and its answers (the activity log keeps its rows)', stories: ['S-AI-5'], role: 'operator', params: z.object({ id: z.string() }), response: z.object({ deleted: z.number().int() }) },
-  { method: 'post', path: '/ai/ask', summary: 'Ask about my data; the AI uses read-only tools. With conversation_id the question follows that conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000 tokens) go with it as data. 409 conversation_full past 30 questions', stories: ['S-AI-5', 'S-AI-6'], role: 'operator', body: z.object({ question: z.string().min(3).max(500), conversation_id: z.string().min(1).max(96).optional() }), response: AskResult },
+  { method: 'post', path: '/ai/ask', summary: 'Ask about my data; the AI uses read-only tools. With conversation_id the question follows that conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000 tokens) go with it as data. 409 conversation_full past 30 questions', stories: ['S-AI-5', 'S-AI-6'], role: 'operator', body: z.object({ question: z.string().min(3).max(2000), conversation_id: z.string().min(1).max(96).optional(),
+      progress_id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional().describe('Made up by the page, to read the progress of this question while it runs'),
+      about: z.object({ kind: z.enum(['device', 'finding', 'incident']), id: z.string().min(1).max(96) }).optional().describe('What the question is about, when asked from its page: the box adds its facts as data') }), response: AskResult },
+  { method: 'get', path: '/ai/ask/progress/{id}', summary: 'How far a running question of the signed-in person is; 404 when none runs under this id', stories: ['S-AI-5'], role: 'operator', params: z.object({ id: z.string() }), response: AskProgress },
+  { method: 'get', path: '/ai/ask/suggestions', summary: 'Up to three questions worth asking now, from the state of the box (no AI call)', stories: ['S-AI-5'], role: 'operator', response: z.object({ items: z.array(AskSuggestion) }) },
   { method: 'get', path: '/ai/activity', summary: 'AI activity log: every AI call with hooks, tools, hashes and result; filter by job, result and date. Entries cannot be edited or deleted', stories: ['S-AI-8'], role: 'operator', query: z.object({ job: z.string().optional(), result: ActivityResult.optional(), from: iso.optional(), to: iso.optional() }), response: ActivityList },
   { method: 'get', path: '/ai/activity/verify', summary: 'Check the hash chain of the activity log: intact, or the first broken entry', stories: ['S-AI-8'], role: 'operator', response: ActivityVerify },
   { method: 'get', path: '/ai/activity/settings', summary: 'Activity log retention (days)', stories: ['S-AI-8'], role: 'admin', response: ActivitySettings },

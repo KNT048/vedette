@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
+import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
 
 /** enabled false: not asked (the AI module is off, so /ai/config is 404). */
 export const useAiConfig = (enabled = true) => useQuery({ queryKey: ['ai', 'config'], queryFn: () => api.get<AiConfigView>('/ai/config'), enabled })
@@ -52,11 +52,28 @@ export const useConversations = (enabled = true) => useQuery({ queryKey: ['ai', 
 export const useConversation = (id: string | null) =>
   useQuery({ queryKey: ['ai', 'conversations', id], queryFn: () => api.get<ConversationDetail>(`/ai/conversations/${encodeURIComponent(id!)}`), enabled: !!id })
 
+export interface AskInput {
+  question: string; conversation_id?: string; progress_id?: string; about?: { kind: 'device' | 'finding' | 'incident'; id: string }
+  /** Aborted by Stop. Not part of the request body. */
+  signal?: AbortSignal
+}
+
 /** A question, as a new conversation or the next turn of one (conversation_id). */
 export function useAsk() {
   const done = useInvalidateAi()
-  return useMutation({ mutationFn: (b: { question: string; conversation_id?: string }) => api.post<AskResult>('/ai/ask', b), onSettled: done })
+  return useMutation({
+    mutationFn: ({ signal, ...b }: AskInput) => api.post<AskResult>('/ai/ask', b, { signal }),
+    onSettled: done,
+  })
 }
+
+/** The steps of a running question, read every 700 ms while this is mounted. 404 (not started yet, or over) is silent. */
+export const useProgress = (id: string) =>
+  useQuery({ queryKey: ['ai', 'progress', id], queryFn: () => api.get<AskProgress>(`/ai/ask/progress/${encodeURIComponent(id)}`), refetchInterval: 700, retry: false, gcTime: 0 })
+
+/** Up to three questions worth asking now, from the state of the box (no AI call). A failure shows none. */
+export const useSuggestions = (enabled: boolean) =>
+  useQuery({ queryKey: ['ai', 'suggestions'], queryFn: () => api.get<{ items: AskSuggestion[] }>('/ai/ask/suggestions'), enabled, retry: false })
 
 export function useDeleteConversation() {
   const done = useInvalidateAi()

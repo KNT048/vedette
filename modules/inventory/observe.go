@@ -1144,9 +1144,12 @@ func setAgentIP(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr) error
 
 // bindAgent binds an agent to the device its report reached by address, so its later reports find the device when the address
 // changes. Only a device that has no agent bound (a binding is never overwritten: a reused DHCP lease must not steal another node's
-// device, #831; agent-intake releases the key of a node it deletes, ReleaseAgents) and that is this machine's: every MAC any
-// source saw on it is one this agent reports in this batch (an address DHCP gave to a new machine still resolves to the old machine's
-// row until a sensor sees the move). Nothing when the agent is bound to another device.
+// device, #831; agent-intake releases the key of a node it deletes, ReleaseAgents) and that is this machine's: the agent reports in
+// this batch one of the device's cards: the main MAC or one of its other addresses', and one that something other than an agent
+// saw on it (an agent reports only the cards that are up, and a MAC once seen on the row is not a card of it). An address DHCP gave
+// to a new machine still resolves to the old machine's row until a sensor sees the move, and the new machine's own claim then
+// becomes the row's main MAC: an agent's word alone makes no card. A device with no such card is this machine's only when every
+// MAC any source saw on it is one the agent reports. Nothing when the agent is bound to another device.
 func bindAgent(ctx context.Context, tx *sql.Tx, id, agent string, macs []string) error {
 	var held int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM inv_asset WHERE agent_key = ? OR (id = ? AND agent_key IS NOT NULL)`, agent, id).Scan(&held); err != nil {
@@ -1155,9 +1158,20 @@ func bindAgent(ctx context.Context, tx *sql.Tx, id, agent string, macs []string)
 	if held > 0 {
 		return nil
 	}
-	seen, err := candidates(ctx, tx, `SELECT DISTINCT value FROM inv_observation WHERE asset_id = ? AND field = 'mac' AND evidence IS NOT ?`, id, chassisEvidence)
+	reported := func(m string) bool { return slices.Contains(macs, m) }
+	cards, err := candidates(ctx, tx, `SELECT mac FROM (SELECT mac FROM inv_asset WHERE id = ?1 UNION SELECT mac FROM inv_asset_address WHERE asset_id = ?1)
+		WHERE mac IN (SELECT value FROM inv_observation WHERE asset_id = ?1 AND field = 'mac' AND source <> 'agent' AND evidence IS NOT ?2)`, id, chassisEvidence)
 	if err != nil {
 		return err
+	}
+	var seen []string // judged only while the device has no card of its own
+	switch {
+	case len(cards) == 0:
+		if seen, err = candidates(ctx, tx, `SELECT DISTINCT value FROM inv_observation WHERE asset_id = ? AND field = 'mac' AND evidence IS NOT ?`, id, chassisEvidence); err != nil {
+			return err
+		}
+	case !slices.ContainsFunc(cards, reported):
+		return nil
 	}
 	// a hand-added device known by its address only takes no agent whose cards are not every MAC seen at its address (#829)
 	atAddr, err := candidates(ctx, tx, `SELECT s.mac FROM inv_hand_seen s JOIN inv_asset a ON a.id = s.asset_id WHERE s.asset_id = ? AND a.mac IS NULL`, id)
@@ -1165,7 +1179,7 @@ func bindAgent(ctx context.Context, tx *sql.Tx, id, agent string, macs []string)
 		return err
 	}
 	for _, m := range slices.Concat(seen, atAddr) {
-		if !slices.Contains(macs, m) {
+		if !reported(m) {
 			return nil
 		}
 	}

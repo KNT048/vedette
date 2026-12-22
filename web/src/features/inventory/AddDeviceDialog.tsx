@@ -11,7 +11,7 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDeviceAction, useDevices, useIgnoredDevices } from './api'
 import { nameOf } from './nameOf'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
-import { IPV4_RE_UI } from './validate'
+import { IPV4_RE_UI, windowsVersion } from './validate'
 import type { AddWith } from './CheckState'
 import { errorText } from '@/lib/errorText'
 import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/features/scanning/ScanOnAdd'
@@ -22,7 +22,7 @@ export type AddMode = 'device' | 'software' | 'declared'
 
 /** `seed`: the product search typed in when it opens; `maker` searched instead when nothing has the seed's name; `version` filled in
  *  (a version Vedette read and could not match: the person checks it and presses Add, never saved without them). */
-export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, version: readVersion }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string; maker?: string; version?: string }) {
+export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, version: readVersion, build }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string; maker?: string; version?: string; build?: boolean }) {
   const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const [product, setProduct] = useState<ChosenProduct | null>(null)
@@ -54,7 +54,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
     // left empty (the person does not know it): added all the same, and the outcome says what that means, as the device then shows
     const noVersion = version.trim() ? '' : ` ${t('add.noVersionNote')}`
     if (mode === 'software' && deviceId) {
-      addSoftware.mutate({ ...productFields(product), version: version.trim() || undefined }, {
+      addSoftware.mutate({ ...productFields(product), version: windowsVersion(product.display, version.trim()) || undefined }, {
         onSuccess: (r) => {
           say.toast(r.outcome, { said: (r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display })) + noVersion, device: { id: deviceId, name: product.display }, here: true })
           onDone()
@@ -65,7 +65,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
     }
     const where = mode === 'device' ? { name: name.trim() || undefined, ip: ip.trim() || undefined } : {}
     setDup(null)
-    addDevice.mutate({ ...productFields(product), version: (!product.makerOnly && version.trim()) || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
+    addDevice.mutate({ ...productFields(product), version: (!product.makerOnly && windowsVersion(product.display, version.trim())) || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
       onSuccess: async (r) => {
         // a device is named as the list names it (the name typed, else its address), with the product it runs
         const device = name.trim() || ip.trim()
@@ -112,8 +112,8 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
       <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} fallback={maker} makerOnly={mode === 'device'} />
       {/* a maker alone has no version: a version needs the product it is of */}
       {product?.makerOnly ? null : (
-        <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
-          <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
+        <Field label={t('add.version')} htmlFor="add-version" hint={build ? t('add.buildHint') : product?.version_hint || t('add.versionHint')}>
+          <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={build ? '26100.7092' : t('add.versionPlaceholder')} maxLength={40} />
         </Field>
       )}
       {mode === 'device' ? <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={ip} /> : null}
@@ -138,12 +138,13 @@ export function AddDeviceDialog({ open, onOpenChange, deviceId, declared, with: 
   const words = declared ? { title: t('declaredPage.addTitle'), body: t('declaredPage.addBody') }
     : w?.purpose === 'match' ? { title: t('add.matchTitle'), body: t('add.matchBody') }
     : w?.purpose === 'firmware' ? { title: t('add.firmwareTitle'), body: t('add.firmwareBody') }
+    : w?.purpose === 'build' ? { title: t('add.buildTitle'), body: t('add.buildBody') }
     : { title: t('add.softwareTitle'), body: t('add.softwareBody') }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={words.title} description={words.body} info={declared ? t('declaredPage.addInfo') : undefined}
         onEscapeKeyDown={(e) => { if (listOpenRef.current) e.preventDefault() }}>
-        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={w?.seed} maker={w?.maker} version={w?.version} />
+        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={w?.seed} maker={w?.maker} version={w?.version} build={w?.purpose === 'build'} />
       </DialogContent>
     </Dialog>
   )

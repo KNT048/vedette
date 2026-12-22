@@ -83,7 +83,7 @@ function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesRespons
               {declared
                 ? <Button size="sm" disabled={!isAdmin} title={need} onClick={() => onEdit(declared)}>{t('unknown.edit', { name: declared.name })}</Button>
                 : <Button size="sm" disabled={!isAdmin} title={need} onClick={() => onAdd({ ip: u.ip, proto: u.protos.includes('udp') ? 'udp' : u.protos[0]! })} aria-label={t('unknown.addFor', { ip: u.ip })}>{t('unknown.add')}</Button>}
-              <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} title={need ?? t('unknown.ignoreHint')} aria-label={t('unknown.ignoreOf', { ip: u.ip })} onClick={() => change(u.ip, true)}>{t('unknown.ignore')}</Button>
+              <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} busy={ignore.isPending && ignore.variables?.ip === u.ip} busyLabel={t('common:busy.saving')} title={need ?? t('unknown.ignoreHint')} aria-label={t('unknown.ignoreOf', { ip: u.ip })} onClick={() => change(u.ip, true)}>{t('unknown.ignore')}</Button>
               </span>
             </li>
           )
@@ -100,7 +100,7 @@ function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesRespons
         {showIgnored ? <ul className="grid gap-1">{ignored.map((i) => (
           <li key={i.ip} className="flex flex-wrap items-center gap-2">
             <span>{i.ip}</span>
-            <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} title={need} aria-label={t('unknown.unignoreOf', { ip: i.ip })} onClick={() => change(i.ip, false)}>{t('unknown.unignore')}</Button>
+            <Button size="sm" variant="ghost" disabled={!isAdmin || ignore.isPending} busy={ignore.isPending && ignore.variables?.ip === i.ip} busyLabel={t('common:busy.saving')} title={need} aria-label={t('unknown.unignoreOf', { ip: i.ip })} onClick={() => change(i.ip, false)}>{t('unknown.unignore')}</Button>
           </li>
         ))}</ul> : null}
       </div>

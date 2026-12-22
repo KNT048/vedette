@@ -34,6 +34,11 @@ func importedPackBox(t *testing.T, forge func(string) string) *packBox {
 	return b
 }
 
+// packRows is how many rows still count as read at the pack's time.
+func (b *packBox) packRows() int {
+	return count(b.t, b.db, `SELECT count(*) FROM feeds_cve WHERE nvd_at = '2026-12-22T03:00:00.000Z' OR record_at = '2026-12-22T00:00:00.000Z'`)
+}
+
 func forgeEnds(item string) string {
 	return strings.Replace(item, `"versionEndExcluding":"`, `"versionEndExcluding":"0.0.`, 1)
 }
@@ -129,11 +134,11 @@ func TestPackCheck_AForgedPackIsTakenBack(t *testing.T) {
 		t.Fatal("setup: the older CVE was not copied")
 	}
 	write(t, b.db, func(tx *sql.Tx) error { // a CVE no source knows
-		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{oldRecord("CVE-2026-0999", packNow.AddDate(0, 0, -9), "acme", "box")}, retention{all: true}, packNow)
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{oldRecord("CVE-2026-0999", packNow.AddDate(0, 0, -9), "acme", "box")}, retention{all: true, readAt: b.cursor(selectorPack).Until}, packNow)
 		return err
 	})
 	b.job()
-	if b.check(PackRecent).Verdict != packTaken || b.check(PackOlder).Verdict != packTaken || b.step() != packRefused || b.nvdRows() != 0 {
+	if b.check(PackRecent).Verdict != packTaken || b.check(PackOlder).Verdict != packTaken || b.step() != packRefused || b.packRows() != 0 {
 		t.Fatalf("recent %+v, step %q, %d NVD records", b.check(PackRecent), b.step(), b.nvdRows())
 	}
 	for _, sel := range []string{selectorRecent, selectorRecord, selectorMirror, selectorOldTier, selectorPackNVD} {
@@ -248,7 +253,7 @@ func TestPackCheck_Decide(t *testing.T) {
 		"agrees":                    {[2]int{0, 0}, [2]int{20, 0}, packAgrees},
 		"hidden behind the lists":   {[2]int{1000, 0}, [2]int{20, 1}, packDiffers},
 		"the lists' records differ": {[2]int{10, 3}, [2]int{20, 0}, packDiffers},
-		"nothing left to compare":   {[2]int{3, 0}, [2]int{5, 0}, packDiffers},
+		"nothing left to compare":   {[2]int{3, 0}, [2]int{5, 0}, packUnclear},
 	} {
 		if got := (&packCheck{KEV: c.kev, Asked: c.asked}).decide(); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

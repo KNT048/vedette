@@ -337,33 +337,41 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   **Trust.** The manifest is parsed only after its signature holds (`Deps.VerifyRelease` over `PackStatement`), a file only after its size
   and sha256 are the manifest's. A pack dated more than an hour ahead, older than 14 days (`packMaxAge`), than `packFloor` or than the
   one used last is refused. Only a box with the built-in addresses of nvd-recent, nvd-kev and cve-org, and with nvd-recent and cve-org on,
-  asks for it. **Any refusal leaves the load without a pack exactly as it is**; what a given-up import had stored is read from NVD again
-  (`packAbandon`). `TestPack_RefusedLeavesTheLoadAsItWas`.
+  asks for it. **Any refusal leaves the load without a pack exactly as it is**; what a given-up import had stored is taken back before the pulls start, also one
+  that stopped half way and cannot go on, and a stop in the middle of that goes on with it (`packAbandon`). `TestPack_RefusedLeavesTheLoadAsItWas`.
   **First load.** Only while the data never loaded and no pull of those feeds has begun (`packWanted`). The heavy lane and the distribution
   feeds wait for the outcome (`packHeld`, a person's Fetch now too), at most `packHoldMax` (25 minutes; 90 seconds when the manifest
   cannot be reached); the CISA list and the light feeds do not. The recent part goes through `writeNVDRecords` and `writeRecords`,
   `packBatch` records a transaction with the line reached; a restart goes on there, and an import begun `packTries` times is given up. A newer
-  record stays. Then the cursors of nvd-recent, NVD's copy and cve-org are done up to the pack's times (cve-org's with the pack's reader:
-  another one starts INV-68's re-read), nvd-kev asks from the pack's day on, and cve-org looks at every change since it (`cve_pack_records`).
+  or held record stays. Then the cursors of nvd-recent, NVD's copy and cve-org are done up to the pack's times (cve-org's with the pack's reader:
+  another one starts INV-68's re-read; an older part of another reader is not read at all, `packReadersMatch`), nvd-kev asks from the pack's day on, and cve-org looks at every change since it (`cve_pack_records`).
   The data is **not** loaded yet: `DataLoadState` waits for the feeds' own pulls, a vulnerability source at most `packCatchUp` (3 minutes)
   after the import, then named as missing. Their events are the first load's, never news. The prune waits for the CISA list, which keeps the older
   records the pack brought for it, at most 7 days. `TestPack_NewBoxLoadsItAndCatchesUp`, `TestPack_StopInTheMiddleOfTheImport`,
   `TestPack_PruneWaitsForTheCISAList`, `TestPack_TheWaitForTheCatchUpIsBounded`, `TestPack_AWeekOldReadsTheWholeListAfterNVD`. Its cost is measured by `TestPerfPack` (build tag `perf`).
-  **Check against NVD** (`cvepack_check.go`; bounds what a stolen feed key could make a box believe). Each part of each version is checked
-  once, after it is in use: a random sample drawn from every NVD line of the file, half of records with few affected entries and half with
-  many (never from what the box stored for its devices), is asked of NVD by ID, with the bounds of NVD's copy (`mirrorNeed`,
-  `mirrorSamplesMax`, `mirrorMismatchPercent`); the exploited lists' records nvd-kev's first pull brings are compared too, at no request,
-  and never outweigh the sample. A record whose times contradict NVD's (`packTimes`) or that NVD does not know counts as different; one
-  dated after the pack's own time refuses the pack. No question goes out before the data is loaded and nvd-recent caught up, while a feed
-  asks NVD, or before a device's older CVEs that were asked for. NVD silent: owed, tried again each hour, said on nvd-recent. A pack that
-  differs, or cannot be compared, is taken back (`packReject`): everything it could have brought counts as not read (an import: every
-  record; the older part alone: those published before the window), the feeds read their sources again, the version is never used again and
-  no older part for 24 hours, nvd-recent and cve-org say so and it is logged at WARN. The ranges stay until the reload replaces them; what no
-  source stated goes at its end (`packCleanUp`). A sample does not find a few changed records, nor a CVE the pack leaves out.
-  `TestPackCheck_*`, `TestPackTimes`.
+  **Never over a source** (`packStore.gaps`; a security boundary: whoever holds the feed key must not change what a box read itself). A
+  pack only fills gaps: a CVE whose NVD record or CVE record the box holds keeps it whatever the pack says of its dates, and the changes
+  since the pack's day come from the sources. Where one of the two is held and the other missing, the pack's line brings only the columns and
+  rows that are the other source's alone, never the publication day, description, weaknesses or references; a CVE a finding references
+  takes nothing once either is held. A record of a rejected CVE, or one dated after the pack, refuses the pack, and a load never fills
+  the old tier past its ceiling. `TestPackOwn_*`. The pack's rows carry its times as `nvd_at` and `record_at` until a pull replaces them.
+  **Check against NVD** (`cvepack_check.go`; bounds what a stolen feed key could make a box believe of the CVEs it holds nothing of). Each
+  part of each version is checked once, after it is in use: a random sample drawn from every NVD line of the file, half of records with few
+  affected entries and half with many (never from what the box stored for its devices), is asked of NVD by ID until 20 are compared
+  (`mirrorNeed`; more than 2% different refuses the pack, `mirrorMismatchPercent`); the exploited lists' records nvd-kev's first pull brings are
+  compared too, at no request, and never outweigh the sample. A record whose times contradict NVD's (`packTimes`) counts as different.
+  **Only a record NVD answered with is evidence**: a refusal (403, 404, 429), an error, an unreadable answer or one without the record is a
+  question not asked yet, and a sample too much of which NVD changed since says nothing (`unclear`, the pack stays). The CVE Program's
+  records are not compared; they go with a pack whose NVD records differ. No question goes out before the data is loaded and nvd-recent
+  caught up, while a feed asks NVD, or before a device's older CVEs that were asked for; unanswered, one is tried again each hour, and
+  nvd-recent says the check is owed. A pack that differs is taken back (`packReject`): the rows that carry its times count as not read, in
+  both halves, the feeds read their sources again, the version is never used again and no older part for 24 hours, nvd-recent and cve-org
+  say so and it is logged at WARN. The rows stay until the reload replaces them; after it, what no source gave again goes
+  (`dropUnconfirmed`: ranges, scores, references, texts, dates, and the CVE itself unless a list, a signal or a finding names it).
+  A sample does not find a few changed records, nor a CVE the pack leaves out. `TestPackCheck_*`, `TestPackTimes`.
   **Older CVEs, on any box** (`OlderFor`, `ReachMoved`). A product missing from `feeds_old_scope` is read from the older part: one load at a
   time, asks joined, the file on the disk while its data is at most 3 days old, else the newest. It admits what the old tier admits
-  (`oldAdmit`), stores both sources' records of each CVE, notes them in `feeds_cve_old`, asks NVD for every change since the pack's day and
+  (`oldAdmit`), stores both sources' records of each CVE, notes them in `feeds_cve_old`, asks NVD for every change since a day before the pack's time and
   applies those of the CVEs held (`cve_pack_nvd`, owed until read), then marks the products and calls `Deps.OlderLoaded`. A reading that
   names no product starts, ends and marks nothing. When the part cannot be read, `OlderFor` answers `unavailable` for an hour and the
   whole-list fill (INV-34) takes over; an ask is `loading` for at most 5 minutes. The kept CVEs a public list, signal or advisory names

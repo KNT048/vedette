@@ -31,10 +31,13 @@ requests. `DataLoadState` waits for them, so the devices are matched with today'
 import stops holding the devices and is named as missing. When the pack is more than 3 days old, the CVE Program's daily files no
 longer reach back to it, and its whole list is read in the background after NVD's update.
 
-Once the devices have their data, the box checks the pack: it asks NVD, one request at a time, for 20 to 30 records drawn at random from
-the file and compares them (`modules/feeds/cvepack_check.go`). It waits behind every feed that asks NVD and behind any device's older
-CVEs. While NVD does not answer, the check stays owed and the pack in use. A pack that does not agree is dropped: its records count as
-not read, the feeds load them from their sources as if there had been no pack, and the Feeds page says why. The `older` part gets a check of
+A pack only fills gaps. A record the box read from NVD or the CVE Program itself is never replaced by the pack's, whatever its dates.
+
+Once the devices have their data, the box checks the pack: it asks NVD, one request at a time, for records drawn at random from the
+file until 20 are compared (`modules/feeds/cvepack_check.go`). It waits behind every feed that asks NVD and behind any device's older
+CVEs. Only a record NVD answers with counts: while NVD refuses, fails or does not answer, the check stays owed and the pack in use. A pack that does not agree is dropped: its records count as
+not read, the feeds load them from their sources as if there had been no pack, what no source confirms is removed at the end, and the
+Feeds page says why. The `older` part gets a check of
 its own when it is first read.
 
 ## When the data counts as loaded
@@ -151,7 +154,7 @@ CVE pack's `older` part, or, when it cannot be read, from a fill of the whole li
 **From the pack** (`modules/feeds/cvepack_older.go`), on any box, new or old. `Service.OlderFor` says whether the older CVEs of a device's
 products are in the catalogue, and starts their load when they are not; `ReachMoved` does the same for every device after a pass. The load
 reads the file on the disk while its data is at most 3 days old, else the newest pack (half a minute), keeps the records that name one of
-the products, and asks NVD for what it changed since the pack's day: the daily update passed those changes by while the box did not
+the products and are missing, and asks NVD for what it changed since the pack's day: the daily update passed those changes by while the box did not
 hold the CVEs. Then `Deps.OlderLoaded` runs a match pass. The CVE Program's changes since that day follow with cve-org's next pull. Older
 CVEs that Exploit-DB, a vendor or a signed advisory names and that have no NVD record come from the same file.
 

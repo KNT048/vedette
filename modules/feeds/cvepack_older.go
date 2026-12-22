@@ -19,8 +19,8 @@ import (
 // asked for meanwhile joins the next one, which follows at once. A load:
 //   - reads the part kept on the disk while its data is at most packKeep old, else the newest one, so new products cost at most one
 //     download of each day's pack however many there are;
-//   - stores what the old tier admits (oldAdmit: a row names a product asked for), both sources' records of each CVE, and with them the
-//     kept CVEs a list, a signal or an advisory names that lack a record (packNamed);
+//   - stores what the old tier admits (oldAdmit: a row names a product asked for) and the box does not hold (packStore.gaps: never over a
+//     record it read from a source), both sources' records of each CVE, and with them the kept CVEs a list, a signal or an advisory names that lack a record (packNamed);
 //   - asks NVD for what it changed since the pack's day and stores the changes of the CVEs held: the daily update passed those by while
 //     the box did not hold them. cve-org's next pull does the same from the CVE Program's change log (selectorPackRecords). No request
 //     names a CVE or a product;
@@ -359,9 +359,11 @@ func (s *Service) packNamed(ctx context.Context) (bool, error) {
 
 // packOlderFile is the older part to read now: the one on the disk while its data is at most packKeep old, else the newest pack's; one the
 // box holds serves until packMaxAge when the source cannot be reached.
+// A pack of another reader is not read (packReadersMatch).
 func (s *Service) packOlderFile(ctx context.Context) (PackManifest, string, error) {
 	now := s.now()
 	have, ok := s.packOnDisk(now)
+	ok = ok && packReadersMatch(have)
 	if ok && now.Sub(have.AsOf()) <= packKeep {
 		path, err := s.packFile(ctx, have, PackOlder)
 		if err == nil || ctx.Err() != nil {
@@ -377,8 +379,21 @@ func (s *Service) packOlderFile(ctx context.Context) (PackManifest, string, erro
 		}
 		return m, "", err
 	}
+	if !packReadersMatch(m) {
+		return m, "", errPackReader
+	}
 	path, err := s.packFile(ctx, m, PackOlder)
 	return m, path, err
+}
+
+// errPackReader is an older part read by other revisions of the readers than the box's.
+var errPackReader = errors.New("feeds: the CVE pack's older part was read by another version of Vedette's readers")
+
+// packReadersMatch says the pack's records were read by this build's readers. The older part of another pack is left alone and the whole
+// lists are read instead: a box that has read every record with its own readers would never read the pack's again (INV-68). The import
+// needs no such rule: it leaves the pack's reader on the cursor, and the re-read is owed by that.
+func packReadersMatch(m PackManifest) bool {
+	return m.Reader == recordReader && m.NVDReader == nvdReader
 }
 
 // errPackEnough ends the second read of the older part after its last line of NVD's.
@@ -399,6 +414,11 @@ func (s *Service) loadOlder(ctx context.Context, asks []olderAsk) error {
 	if err != nil {
 		return err
 	}
+	n, err := s.st.OldTierCount(ctx)
+	if err != nil {
+		return err
+	}
+	ps.room = oldTierMaxCVEs - n
 	if ps.kept, err = stringSet(ctx, s.DB.Reader(), w.keptSQL()); err != nil {
 		return err
 	}
@@ -431,49 +451,53 @@ func (s *Service) loadOlder(ctx context.Context, asks []olderAsk) error {
 		return err
 	}
 	f, late := m.Files[1], map[string]bool{}
-	if err := readPackFile(ctx, path, f, 0, nil, func(l packLine, _ int) error {
-		if err := packLineBad(m, l); err != nil {
+	read := func() error {
+		if err := readPackFile(ctx, path, f, 0, nil, func(l packLine, _ int) error {
+			if err := packLineBad(m, l); err != nil {
+				return err
+			}
+			if l.NVD != nil {
+				if check != nil {
+					check.draw(*l.NVD)
+				}
+				if !wanted[l.NVD.CVE] && !admit.nvd(*l.NVD) {
+					return nil
+				}
+				wanted[l.NVD.CVE] = true
+				return add(l)
+			}
+			if !wanted[l.Record.CVE] {
+				if !admit.record(*l.Record) {
+					return nil
+				}
+				wanted[l.Record.CVE], late[l.Record.CVE] = true, true
+			}
+			return add(l)
+		}); err != nil {
 			return err
 		}
-		if l.NVD != nil {
-			if check != nil {
-				check.draw(*l.NVD)
+		if len(late) > 0 {
+			err := readPackFile(ctx, path, f, 0, func(cve string) bool { return late[cve] }, func(l packLine, _ int) error {
+				if l.Record != nil {
+					return errPackEnough
+				}
+				return add(l)
+			})
+			if err != nil && !errors.Is(err, errPackEnough) {
+				return err
 			}
-			if !wanted[l.NVD.CVE] && !admit.nvd(*l.NVD) {
-				return nil
-			}
-			wanted[l.NVD.CVE] = true
-			return add(l)
 		}
-		if !wanted[l.Record.CVE] {
-			if !admit.record(*l.Record) {
-				return nil
-			}
-			wanted[l.Record.CVE], late[l.Record.CVE] = true, true
-		}
-		return add(l)
-	}); err != nil {
-		if errors.Is(err, ErrPack) { // signed, and not what it says: what was stored of it is taken back (packCheckStep)
+		return ps.flush(ctx, nil)
+	}
+	if err := read(); err != nil {
+		// signed, and not what it says, or not what the catalogue takes: what was stored of it is taken back (packCheckStep)
+		if errors.Is(err, ErrPack) || strings.Contains(err.Error(), "constraint failed") {
 			c := newPackCheck(m, PackOlder)
 			c.Drawn, c.Verdict = true, packDiffers
 			if serr := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, *c, now) }); serr != nil {
 				err = errors.Join(err, serr)
 			}
 		}
-		return err
-	}
-	if len(late) > 0 {
-		err := readPackFile(ctx, path, f, 0, func(cve string) bool { return late[cve] }, func(l packLine, _ int) error {
-			if l.Record != nil {
-				return errPackEnough
-			}
-			return add(l)
-		})
-		if err != nil && !errors.Is(err, errPackEnough) {
-			return err
-		}
-	}
-	if err := ps.flush(ctx, nil); err != nil {
 		return err
 	}
 	left, err := s.st.missingCount(ctx, w)
@@ -525,7 +549,7 @@ func oweChanges(ctx context.Context, tx *sql.Tx, m PackManifest, now time.Time, 
 		}
 		return minTime(t, was.From), nil
 	}
-	nvd, err := since(selectorPackNVD, m.NVDAsOf)
+	nvd, err := since(selectorPackNVD, m.NVDAsOf.Add(-24*time.Hour)) // a day back, as every update from NVD's copy: it may lack its last changes
 	if err != nil {
 		return err
 	}
@@ -667,7 +691,7 @@ func (s *Service) packPrefetch(ctx context.Context) {
 		return
 	}
 	m, ok := s.packOnDisk(s.now())
-	if !ok {
+	if !ok || !packReadersMatch(m) {
 		return
 	}
 	if _, err := s.packFile(ctx, m, PackOlder); err != nil && ctx.Err() == nil {

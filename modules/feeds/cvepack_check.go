@@ -25,7 +25,9 @@ import (
 //     those with many: never from what the box stored for its devices, so a request says nothing about them.
 //   - The exploited lists' records nvd-kev's first pull brings are compared too, at no request.
 //   - NVD not answering leaves the check owed (tried again every packCheckAgain); the pack stays in use and nvd-recent's note says so.
-//   - More than mirrorMismatchPercent different, or too few comparable: packReject. What the pack brought counts as not read, the feeds
+//   - Only a record NVD answered with is compared and counts. A refusal, an error, an answer without the record or one that does not
+//     read is a question not asked yet, never evidence against the pack.
+//   - More than mirrorMismatchPercent of the records compared different: packReject. What the pack brought counts as not read, the feeds
 //     load from their sources again, and the version is never used again.
 //
 // A sample finds a pack that is wrong in many places. It cannot find a few changed records, or a CVE the pack leaves out.
@@ -59,11 +61,15 @@ const (
 	packTaken   = "refused" // differs, and what the pack brought was taken back (packReject)
 )
 
+// packUnclear is a check whose whole sample NVD answered and too little of it could be compared: NVD changed the records meanwhile.
+const packUnclear = "unclear"
+
 // packCheck is the check of one part of one pack version.
 type packCheck struct {
 	Version string    `json:"version"`
 	Part    string    `json:"part"`
-	AsOf    time.Time `json:"as_of"` // the pack's NVDAsOf
+	AsOf    time.Time `json:"as_of"`   // the pack's NVDAsOf
+	Records time.Time `json:"records"` // the pack's RecordsAsOf
 	// Loose: another reader read the pack's records, so only what every reader keeps alike is compared (packKey).
 	Loose   bool         `json:"loose,omitempty"`
 	Drawn   bool         `json:"drawn"` // the part was read to its end: the sample is whole
@@ -79,12 +85,13 @@ type packCheck struct {
 type packSample struct {
 	mirrorSample
 	Large bool `json:"large"`
+	Tries int  `json:"tries,omitempty"` // the questions about it that brought no record
 }
 
 func (c *packCheck) is(version, part string) bool { return c.Version == version && c.Part == part }
 
 func newPackCheck(m PackManifest, part string) *packCheck {
-	return &packCheck{Version: m.Version, Part: part, AsOf: m.NVDAsOf, Loose: m.NVDReader != nvdReader}
+	return &packCheck{Version: m.Version, Part: part, AsOf: m.NVDAsOf, Records: m.RecordsAsOf, Loose: m.NVDReader != nvdReader}
 }
 
 // draw offers a record of the file to the sample (a reservoir per half).
@@ -116,8 +123,8 @@ func (c *packCheck) draw(r NVDRecord) {
 	}
 }
 
-// next is the sample to ask about: the halves in turn, so one with too few records leaves its turns to the other; nil when none is left or
-// mirrorSamplesMax were asked.
+// next is the sample to ask about: the halves in turn, so one with too few records leaves its turns to the other, and within a half the one
+// asked in vain least often; nil when NVD answered for every one.
 func (c *packCheck) next() *packSample {
 	var asked [2]int
 	var open [2]*packSample
@@ -129,12 +136,9 @@ func (c *packCheck) next() *packSample {
 		}
 		if s.Asked {
 			asked[half]++
-		} else if open[half] == nil {
+		} else if open[half] == nil || s.Tries < open[half].Tries {
 			open[half] = s
 		}
-	}
-	if asked[0]+asked[1] >= mirrorSamplesMax {
-		return nil
 	}
 	if open[0] == nil || open[1] != nil && asked[1] < asked[0] {
 		return open[1]
@@ -145,15 +149,18 @@ func (c *packCheck) next() *packSample {
 // over says a share of the records compared differ that no honest copy has.
 func over(n [2]int) bool { return n[1]*100 > n[0]*mirrorMismatchPercent }
 
-// decide is the verdict once enough of the sample was compared, or none is left; "" before. The sample is judged alone too, so the
+// decide is the verdict once enough of the sample was compared, or NVD answered for all of it; "" before. Only records that were compared
+// and differ speak against a pack. The sample is judged alone too, so the
 // exploited lists' records, which a forger would leave as they are, cannot outweigh it.
 func (c *packCheck) decide() string {
 	all := [2]int{c.KEV[0] + c.Asked[0], c.KEV[1] + c.Asked[1]}
 	switch {
 	case c.Asked[0] < mirrorNeed && c.next() != nil:
 		return ""
-	case all[0] < mirrorNeed || over(c.Asked) || over(all):
+	case over(c.Asked) || over(all):
 		return packDiffers
+	case all[0] < mirrorNeed:
+		return packUnclear
 	}
 	return packAgrees
 }
@@ -259,7 +266,7 @@ func packCompareKEV(ctx context.Context, tx *sql.Tx, recs []NVDRecord, now time.
 	c := all[i]
 	for _, r := range recs {
 		var mod string
-		err := tx.QueryRowContext(ctx, `SELECT modified FROM feeds_cve WHERE cve = ? AND nvd_at IS NOT NULL AND modified IS NOT NULL`, r.CVE).Scan(&mod)
+		err := tx.QueryRowContext(ctx, `SELECT modified FROM feeds_cve WHERE cve = ? AND nvd_at = ? AND modified IS NOT NULL`, r.CVE, store.FormatTS(c.AsOf)).Scan(&mod)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -286,10 +293,13 @@ func packCompareKEV(ctx context.Context, tx *sql.Tx, recs []NVDRecord, now time.
 }
 
 // packLineBad refuses a pack that holds a record changed after the time the pack is complete up to: such a date would keep NVD's real
-// record out (writeNVDRecords keeps the newer one).
+// record out (writeNVDRecords keeps the newer one). So does one with a record no builder writes: a rejected CVE leaves the catalogue.
 func packLineBad(m PackManifest, l packLine) error {
-	if l.NVD != nil && l.NVD.LastModified.After(m.NVDAsOf.Add(mirrorNewestSlack)) {
+	switch {
+	case l.NVD != nil && l.NVD.LastModified.After(m.NVDAsOf.Add(mirrorNewestSlack)):
 		return packBad("%s changed after the pack's own time", l.NVD.CVE)
+	case l.NVD != nil && strings.EqualFold(l.NVD.Status, "Rejected"), l.Record != nil && l.Record.State != RecordPublished:
+		return packBad("it holds a record that is not published")
 	}
 	return nil
 }
@@ -319,8 +329,8 @@ func (s *Service) packCheckStep(ctx context.Context) (more bool, err error) {
 		if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, c, now) }); err != nil {
 			return false, err
 		}
-		if v == packAgrees {
-			s.Log.InfoContext(ctx, "the CVE pack agrees with NVD", "version", c.Version, "part", c.Part, "compared", c.KEV[0]+c.Asked[0], "differ", c.KEV[1]+c.Asked[1])
+		if v != packDiffers {
+			s.Log.InfoContext(ctx, "the CVE pack was compared with NVD", "verdict", v, "version", c.Version, "part", c.Part, "compared", c.KEV[0]+c.Asked[0], "differ", c.KEV[1]+c.Asked[1])
 		}
 		return true, nil
 	}
@@ -339,23 +349,18 @@ func (s *Service) packCheckStep(ctx context.Context) (more bool, err error) {
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	answered := err == nil || !nvdRetryable(err)
+	j := slices.IndexFunc(d.Records, func(r NVDRecord) bool { return r.CVE == sm.ID })
+	answered := err == nil && j >= 0
 	if answered {
 		sm.Asked = true
-	} else {
-		c.Tried = now
-	}
-	if err == nil {
-		j := slices.IndexFunc(d.Records, func(r NVDRecord) bool { return r.CVE == sm.ID })
-		switch {
-		case j < 0 && d.Total == 0: // NVD has no such record
-			count2(&c.Asked, true)
-		case j >= 0:
-			same, wrong := packTimes(sm.Mod, d.Records[j].LastModified, c.AsOf)
-			if same || wrong {
-				count2(&c.Asked, wrong || packKey(d.Records[j], c.Loose) != sm.Key)
-			}
+		same, wrong := packTimes(sm.Mod, d.Records[j].LastModified, c.AsOf)
+		if same || wrong {
+			count2(&c.Asked, wrong || packKey(d.Records[j], c.Loose) != sm.Key)
 		}
+	} else { // refused, busy, unreadable or without the record: not asked yet, whatever the reason
+		sm.Tries++
+		c.Tried = now
+		s.Log.InfoContext(ctx, "NVD did not answer a question of the CVE pack's check; it goes on later", "cve", sm.ID, "error", err)
 	}
 	return answered, writeDB(ctx, s.DB, func(tx *sql.Tx) error { return savePackCheck(ctx, tx, c, now) })
 }
@@ -407,11 +412,11 @@ func (s *Service) packReject(ctx context.Context, c packCheck) error {
 		return err
 	}
 	imported := version == c.Version
-	if err := s.forgetPack(ctx, imported, now); err != nil {
+	if err := s.forgetPack(ctx, c.AsOf, c.Records); err != nil {
 		return err
 	}
 	compared, differ := c.KEV[0]+c.Asked[0], c.KEV[1]+c.Asked[1]
-	drop := []string{selectorRecord, selectorPackNVD, selectorPackRecords, selectorOldTier}
+	drop := []string{selectorRecord, selectorPackNVD, selectorOldTier}
 	if imported {
 		drop = append(drop, selectorRecent, selectorMirror)
 	}
@@ -441,6 +446,10 @@ func (s *Service) packReject(ctx context.Context, c packCheck) error {
 				return err
 			}
 		}
+		// after the whole list, the changes since its day: a CVE published today is in no list yet
+		if err := saveNVDCursor(ctx, tx, selectorPackRecords, recentCursor{URL: packURL("records", c.Version), Mode: modeUpdate, From: now, To: now, Until: now}); err != nil {
+			return err
+		}
 		return saveNVDCursor(ctx, tx, selectorPackBad, recentCursor{URL: packURL("bad", c.Version), Mode: modeUpdate, From: now, To: now, Until: now, NextIndex: differ, Total: compared})
 	}); err != nil {
 		return err
@@ -457,24 +466,22 @@ func (s *Service) packReject(ctx context.Context, c packCheck) error {
 	return nil
 }
 
-// forgetPack makes what a pack brought count as not read, a batch a transaction: NVD's records lose the times a load from NVD's copy or
-// API would leave them alone for, and the CVE records read without a copy of their bytes (a pack brings none) get a read time before
-// every archive. The ranges stay until the loads replace them, so no finding closes meanwhile. all: every record; else those published
-// before the window, the only ones the older part holds.
-func (s *Service) forgetPack(ctx context.Context, all bool, now time.Time) error {
-	before := "9999"
-	if !all {
-		before = store.FormatTS(now.AddDate(0, 0, -windowDays))
-	}
+// forgetPack makes what the pack of these times brought count as not read, a batch a transaction, and nothing else: its rows are the ones
+// that carry its times as their read times. NVD's lose the times a load from NVD's copy or API would leave them alone for; the CVE
+// records get a read time before every archive (packUnread). A record read from the whole list of the same midnight carries that time
+// too, with the copy of its bytes the box keeps of every record it reads; a pack brings none. The ranges stay until the loads replace them, so
+// no finding closes meanwhile; what no source confirms goes in packCleanUp.
+func (s *Service) forgetPack(ctx context.Context, nvdAsOf, recordsAsOf time.Time) error {
+	at := store.FormatTS(recordsAsOf)
 	for _, q := range []struct {
 		sql  string
 		args []any
 	}{
-		{`UPDATE feeds_cve SET nvd_at = NULL, modified = NULL WHERE cve IN (SELECT cve FROM feeds_cve WHERE nvd_at IS NOT NULL AND (published IS NULL OR published < ?) LIMIT ?)`,
-			[]any{before, packForgetBatch}},
-		{`UPDATE feeds_cve SET record_at = ? WHERE cve IN (SELECT c.cve FROM feeds_cve c WHERE c.record_at > ? AND (c.published IS NULL OR c.published < ?)
-AND NOT EXISTS (SELECT 1 FROM feeds_cve_copy p WHERE p.cve = c.cve) LIMIT ?)`,
-			[]any{store.FormatTS(packUnread), store.FormatTS(packUnread), before, packForgetBatch}},
+		{`UPDATE feeds_cve SET nvd_at = NULL, modified = NULL WHERE cve IN (SELECT cve FROM feeds_cve WHERE nvd_at = ? LIMIT ?)`,
+			[]any{store.FormatTS(nvdAsOf), packForgetBatch}},
+		{`UPDATE feeds_cve SET record_at = ? WHERE cve IN (SELECT c.cve FROM feeds_cve c WHERE c.record_at = ?
+AND NOT EXISTS (SELECT 1 FROM feeds_cve_copy p WHERE p.cve = c.cve AND p.body IS NOT NULL AND p.read_at = c.record_at) LIMIT ?)`,
+			[]any{store.FormatTS(packUnread), at, packForgetBatch}},
 	} {
 		for {
 			var n int64
@@ -500,8 +507,8 @@ AND NOT EXISTS (SELECT 1 FROM feeds_cve_copy p WHERE p.cve = c.cve) LIMIT ?)`,
 
 const packForgetBatch = 5000
 
-// packCleanUp ends a refusal: once the feeds have read their sources again, the ranges only the refused pack stated (a CVE neither
-// source knows, or not so) go, and findings matches again.
+// packCleanUp ends a refusal: once the feeds have read their sources again, whatever only the refused pack stated goes (dropUnconfirmed),
+// and findings matches again.
 func (s *Service) packCleanUp(ctx context.Context) error {
 	bad, err := s.st.nvdCursor(ctx, selectorPackBad)
 	if err != nil || bad == nil || bad.Mode == modeDone {
@@ -526,21 +533,65 @@ func (s *Service) packCleanUp(ctx context.Context) error {
 			return err
 		}
 	}
+	now := s.now()
+	w, err := s.st.Window(ctx, now)
+	if err != nil {
+		return err
+	}
+	if n, err := s.st.missingCount(ctx, w); err != nil || n > 0 && now.Sub(bad.From) < packBadWait {
+		return err // NVD is asked for the records of the CVEs the lists name: a day for it, as NVD has none of some
+	}
+	pinned, err := s.pinned(ctx)
+	if err != nil {
+		return err
+	}
 	if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_range WHERE origin = 'nvd' AND cve IN (SELECT cve FROM feeds_cve WHERE nvd_at IS NULL)`); err != nil {
-			return fmt.Errorf("feeds: CVE pack: %w", err)
+		if err := dropUnconfirmed(ctx, tx, w, pinned, now); err != nil {
+			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_range WHERE origin IN ('cna', 'adp') AND cve IN (SELECT cve FROM feeds_cve WHERE record_at = ?)`,
-			store.FormatTS(packUnread)); err != nil {
-			return fmt.Errorf("feeds: CVE pack: %w", err)
-		}
-		bad.Mode, bad.To = modeDone, s.now()
+		bad.Mode, bad.To = modeDone, now
 		return saveNVDCursor(ctx, tx, selectorPackBad, *bad)
 	}); err != nil {
 		return err
 	}
 	s.olderTell(ctx, nil)
 	return nil
+}
+
+// dropUnconfirmed removes what a refused pack brought and no source gave again: of each source's half that is still not read, every row and
+// column that source alone writes; of a CVE neither source knows, the CVE itself, unless a list, a signal or a finding names it: that
+// one stays, empty.
+func dropUnconfirmed(ctx context.Context, tx *sql.Tx, w Window, pinned []string, now time.Time) error {
+	unread := store.FormatTS(packUnread)
+	pins, err := json.Marshal(append([]string{}, pinned...))
+	if err != nil {
+		return err
+	}
+	const (
+		noNVD    = `SELECT cve FROM feeds_cve WHERE nvd_at IS NULL AND nvd_status IS NOT NULL`
+		noRecord = `SELECT cve FROM feeds_cve WHERE record_at = ?1`
+	)
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE feeds_cve SET published = NULL, description = '', cwe = '[]' WHERE nvd_at IS NULL AND (record_at = ?1 OR record_at IS NULL AND nvd_status IS NOT NULL)`, []any{unread}},
+		{`DELETE FROM feeds_cve_range WHERE origin = 'nvd' AND cve IN (` + noNVD + `)`, nil},
+		{`DELETE FROM feeds_cve_metric WHERE cve IN (` + noNVD + `)`, nil},
+		{`DELETE FROM feeds_cve_ref WHERE source = 'nvd' AND cve IN (` + noNVD + `)`, nil},
+		{`DELETE FROM feeds_cve_range WHERE origin IN ('cna', 'adp') AND cve IN (` + noRecord + `)`, []any{unread}},
+		{`DELETE FROM feeds_cve_ref WHERE source IN ('cna', 'adp') AND cve IN (` + noRecord + `)`, []any{unread}},
+		{`DELETE FROM feeds_cve WHERE nvd_at IS NULL AND (record_at = ?1 OR record_at IS NULL AND nvd_status IS NOT NULL)
+AND cve NOT IN (` + w.keptSQL() + `) AND cve NOT IN (SELECT value FROM json_each(?2))`, []any{unread, string(pins)}},
+		{`UPDATE feeds_cve SET nvd_status = NULL WHERE nvd_at IS NULL AND nvd_status IS NOT NULL`, nil},
+		{`UPDATE feeds_cve SET record_at = NULL, record_updated = NULL, title = '', solution = '', workaround = '', assigner = '', cna_fix_ref = 0,
+ssvc_exploitation = NULL, ssvc_automatable = NULL, ssvc_impact = NULL WHERE record_at = ?1`, []any{unread}},
+	} {
+		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
+			return fmt.Errorf("feeds: CVE pack: %w", err)
+		}
+	}
+	return applyAppleClaims(ctx, tx, now, map[string]bool{}, nil) // a claim read from a description that is gone
 }
 
 // packReloads says feed src still has to read everything again after a refused pack: its last good pull is from before the refusal.
@@ -556,7 +607,7 @@ func (s *Service) packCheckNote(ctx context.Context, id string) string {
 		version := bad.URL[strings.LastIndex(bad.URL, "/")+1:]
 		why := fmt.Sprintf("%s of the %s records compared differ", grouped(bad.NextIndex), grouped(bad.Total))
 		if bad.NextIndex == 0 {
-			why = "its records could not be confirmed"
+			why = "it holds records that do not read"
 		}
 		t := fmt.Sprintf("The project's CVE pack %s does not agree with NVD (%s), so Vedette stopped using it", version, why)
 		if bad.Mode != modeDone {

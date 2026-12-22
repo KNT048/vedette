@@ -48,6 +48,9 @@ type retention struct {
 	// gapsOnly: only a CVE that has no NVD record yet, is on no exploited list and is not rejected is written (the load from NVD's copy
 	// on GitHub never replaces a record the box asked NVD's API for).
 	gapsOnly bool
+	// readAt, when set, is stored as the time NVD's records were read (nvd_at) instead of now: a load of the CVE pack stamps the pack's
+	// time, which says of a row that it is the pack's until a pull of the box's own replaces it (packStore, forgetPack).
+	readAt time.Time
 	// old admits the older records of the devices' software (the old tier, oldtier.go); set by the pull from Deps.Reach, zero admits none.
 	old oldAdmit
 }
@@ -89,6 +92,10 @@ type nvdWrite struct {
 func writeNVDRecords(ctx context.Context, tx *sql.Tx, recs []NVDRecord, ret retention, now time.Time) (nvdWrite, error) {
 	var out nvdWrite
 	stamp := store.FormatTS(now)
+	readAt := stamp
+	if !ret.readAt.IsZero() {
+		readAt = store.FormatTS(ret.readAt)
+	}
 	kev, err := stringSet(ctx, tx, `SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev')`)
 	if err != nil {
 		return out, err
@@ -207,7 +214,7 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 		if err := appleNoteAdded(ctx, tx, r.CVE, r.Description, added); err != nil {
 			return out, err
 		}
-		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, stamp, r.Description, string(cwe), stamp); err != nil {
+		if _, err := upCVE.ExecContext(ctx, r.CVE, tsOrNull(r.Published), tsOrNull(r.LastModified), r.Status, readAt, r.Description, string(cwe), stamp); err != nil {
 			return out, fmt.Errorf("feeds: catalogue %s: %w", r.CVE, err)
 		}
 		if !rejected && !ret.keep[r.CVE] && ret.old.outside(r.Published) && ret.old.nvd(r) { // kept only for the devices' software

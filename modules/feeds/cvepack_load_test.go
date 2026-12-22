@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -54,6 +55,9 @@ type packBox struct {
 	mu         sync.Mutex
 	held       map[string]string        // the records of the packs, as NVD answers for their ID
 	nvd        map[string]string        // the CVEs NVD's API holds, as its cve objects; those changed inside a window asked for are its answer
+	more       []string                 // NVD records only the published pack holds
+	recs       map[string][]byte        // CVE records it holds besides, by their path in the archive
+	onID       http.HandlerFunc         // answers the questions by CVE ID instead of the held records
 	forge      func(item string) string // changes the records a published pack holds
 	everything bool                     // the fills and walks are answered from held too
 	down       bool                     // NVD does not answer
@@ -94,14 +98,17 @@ func (b *packBox) publish(now time.Time, change func(m *PackManifest)) PackManif
 			fix.items[i] = b.forge(fix.items[i])
 		}
 	}
+	fix.items = append(fix.items, b.more...)
 	fix.build()
-	zip := dailyArchive(b.t, map[string][]byte{
+	archive := map[string][]byte{
 		"cves/2026/1xxx/CVE-2026-1003.json": packRecordOf("CVE-2026-1003", now.AddDate(0, 0, -30).Format(time.DateOnly), "box"),
 		"cves/2022/5xxx/CVE-2022-5001.json": packRecordOf("CVE-2022-5001", "2022-03-01", "boxname"), // the record names the product otherwise
 		"cves/2022/5xxx/CVE-2022-5002.json": packRecordOf("CVE-2022-5002", "2022-03-01", "gadget"),
 		"cves/2022/5xxx/CVE-2022-5003.json": packRecordOf("CVE-2022-5003", "2022-03-01", "box"), // only the record names the box
 		"cves/2015/0xxx/CVE-2015-0001.json": packRecordOf("CVE-2015-0001", "2015-03-01", "listed"),
-	})
+	}
+	maps.Copy(archive, b.recs)
+	zip := dailyArchive(b.t, archive)
 	dir := b.t.TempDir()
 	for name, body := range map[string][]byte{"n.xz": fix.xzBody, "n.meta": []byte(fix.meta), "r.zip": zip} {
 		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
@@ -212,6 +219,10 @@ func (b *packBox) serveNVD(w http.ResponseWriter, r *http.Request) {
 		kind = "mod"
 	}
 	b.asked = append(b.asked, kind+" "+q.Get("lastModStartDate")+q.Get("cveId"))
+	if kind == "id" && b.onID != nil {
+		b.onID(w, r)
+		return
+	}
 	if b.down {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return

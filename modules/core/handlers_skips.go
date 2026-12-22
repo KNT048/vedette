@@ -8,6 +8,8 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
@@ -22,7 +24,7 @@ const (
 	maxSkippedNotices = 200
 )
 
-var skipKeyRe = regexp.MustCompile(`^(alert_channel|os_upgrade:[A-Za-z0-9 ().,_-]{1,80})$`)
+var skipKeyRe = regexp.MustCompile(`^(alert_channel|os_upgrade:[A-Za-z0-9 ().,_-]{1,80}|ai_budget:[A-Za-z0-9_-]{1,64}:\d{4}-\d{2}-\d{2})$`)
 
 func skippedNotices(ctx context.Context, q *coredb.Queries) (map[string]string, error) {
 	out := map[string]string{}
@@ -67,6 +69,11 @@ func (h *APIHandlers) CorePostCoreSkips(ctx context.Context, req *oas.CorePostCo
 		if m, err = skippedNotices(ctx, coredb.New(tx)); err != nil {
 			return err
 		}
+		// a skipped budget warning ends with its month: drop the ones whose renewal day has passed
+		today := h.now().UTC().Format(time.DateOnly)
+		maps.DeleteFunc(m, func(k, _ string) bool {
+			return strings.HasPrefix(k, "ai_budget:") && k[len(k)-len(time.DateOnly):] < today
+		})
 		if _, was := m[req.Key]; was == req.Skip { // already so: no write, no audit row
 			return nil
 		}
@@ -76,7 +83,7 @@ func (h *APIHandlers) CorePostCoreSkips(ctx context.Context, req *oas.CorePostCo
 			if len(m) >= maxSkippedNotices {
 				return apierr.New(409, "too_many", "Too many prompts are skipped.")
 			}
-			m[req.Key] = h.now().UTC().Format("2006-01-02T15:04:05Z")
+			m[req.Key] = h.now().UTC().Format(time.RFC3339)
 		} else {
 			delete(m, req.Key)
 		}

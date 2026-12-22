@@ -4,7 +4,7 @@ import { API, audit, body, fail, guard } from '@/mocks/http'
 import { collection } from '@/mocks/db'
 
 const store = collection<string[]>('core_skips', () => [], () => [])
-const KEY = /^(alert_channel|os_upgrade:[A-Za-z0-9 ().,_-]{1,80})$/
+const KEY = /^(alert_channel|os_upgrade:[A-Za-z0-9 ().,_-]{1,80}|ai_budget:[A-Za-z0-9_-]{1,64}:\d{4}-\d{2}-\d{2})$/
 
 export const skipHandlers = [
   http.get(`${API}/core/skips`, () => guard('viewer') ?? HttpResponse.json({ keys: store.get() })),

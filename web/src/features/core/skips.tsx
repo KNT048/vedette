@@ -8,11 +8,16 @@ import { errorText } from '@/lib/errorText'
 type Skips = { keys: string[] }
 const KEY = ['core', 'skips']
 
-/** The optional prompts an administrator skipped (kept on the box). Until the list is read, `isPending` keeps a prompt from
+/** The optional prompts an administrator skipped (kept on the box). Until the list is read, `pending` keeps a prompt from
  *  flashing; a failed read shows the prompt. */
-export function useSkipped(key: string, enabled = true) {
+export function useSkips(enabled = true) {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Skips>('/core/skips'), retry: false, enabled })
-  return { pending: enabled && q.isPending, skipped: q.data?.keys.includes(key) ?? false }
+  return { pending: enabled && q.isPending, has: (key: string) => q.data?.keys.includes(key) ?? false }
+}
+
+export function useSkipped(key: string, enabled = true) {
+  const { pending, has } = useSkips(enabled)
+  return { pending, skipped: has(key) }
 }
 
 export function useSetSkip() {

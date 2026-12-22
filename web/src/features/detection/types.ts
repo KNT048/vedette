@@ -18,7 +18,6 @@ export type WatcherAction = z.infer<typeof C.WatcherAction>
 export type Watcher = z.infer<typeof C.Watcher>
 export type DetectionKind = z.infer<typeof C.DetectionKind>
 export type KindCount = z.infer<typeof C.KindCount>
-export type MirrorHit = z.infer<typeof C.MirrorHit>
 export type Overview = z.infer<typeof C.Overview>
 
 export const WATCHER_IDS: WatcherId[] = ['traps', 'logs', 'mirror_port', 'ips_events']

@@ -74,10 +74,30 @@ func writeCount(db *store.DB) *atomic.Uint64 {
 	return c.(*atomic.Uint64)
 }
 
-// writeDB is db.Write for every write of this package (TestFeedsWritesGoThroughWriteDB): a committed write moves db's count.
+// writeDB is db.Write for every write of this package (TestFeedsWritesGoThroughWriteDB): a committed write moves db's count. One
+// that changed no row does not: the upkeep after every check for due pulls runs every few minutes and mostly finds nothing to do.
 func writeDB(ctx context.Context, db *store.DB, fn func(tx *sql.Tx) error) error {
+	changed, write := false, fn
+	fn = func(tx *sql.Tx) error {
+		rows := func() (n int64, err error) {
+			if err = tx.QueryRowContext(ctx, `SELECT total_changes()`).Scan(&n); err != nil {
+				err = fmt.Errorf("feeds: count the changed rows: %w", err)
+			}
+			return n, err
+		}
+		before, err := rows()
+		if err != nil {
+			return err
+		}
+		if err := write(tx); err != nil {
+			return err
+		}
+		after, err := rows()
+		changed = after != before
+		return err
+	}
 	err := db.Write(ctx, fn)
-	if err == nil {
+	if err == nil && changed {
 		writeCount(db).Add(1)
 	}
 	return err

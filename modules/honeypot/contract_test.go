@@ -11,10 +11,12 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/core"
 	"github.com/knt048/vedette/modules/honeypot"
@@ -1014,5 +1016,31 @@ func TestOverviewFields(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(e.dir, "config", honeypot.TokensFile)); !strings.Contains(string(b), `"netbios_name": "FILESRV-OLD"`) {
 		t.Fatalf("honeytokens.json: %s", b)
+	}
+}
+
+// The trap hits by day are the hits Trap.Hits7d counts (no test, no token), each on its own day.
+func TestHitDaysCountsTheTrapHitsOfEachDay(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	for i, h := range []struct {
+		ago  time.Duration
+		kind string
+		test int
+	}{{time.Hour, "service", 0}, {time.Hour, "service", 1}, {time.Hour, "token", 0}, {49 * time.Hour, "service", 0}, {167 * time.Hour, "service", 0}, {169 * time.Hour, "service", 0}} {
+		var svc any = "smb"
+		if h.kind != "service" {
+			svc = nil
+		}
+		e.exec(`INSERT INTO hp_hits (id, ts, kind, service, label, src_ip, is_test, excerpt, trap_ip, trap_hostname) VALUES (?, ?, ?, ?, '', '192.168.10.50', ?, '', '', '')`,
+			"d"+strconv.Itoa(i), store.FormatTS(now.Add(-h.ago)), h.kind, svc, h.test)
+	}
+	days, err := e.svc.HitDays(e.ctx(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if days != [7]int{1, 0, 0, 0, 1, 0, 1} {
+		t.Fatalf("days %v", days)
 	}
 }

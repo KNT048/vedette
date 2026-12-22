@@ -249,18 +249,25 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 			return nil, err
 		}
 	}
-	j, err := s.releaseJudge(ctx, out, rows, args)
+	steps, err := s.displaySteps(ctx, out, f) // a read that only shows them (displaykept.go)
 	if err != nil {
 		return nil, err
 	}
-	combine(out, j)
+	if !steps {
+		j, err := s.releaseJudge(ctx, out, rows, args)
+		if err != nil {
+			return nil, err
+		}
+		combine(out, j)
+		assignSteps(out)
+	}
 	ps, err := s.public(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, ps.lineGroups(f)...) // the public targets' groups, combined apart (each is its own device)
-	assignSteps(out)
-	return out, nil
+	pub := ps.lineGroups(f) // the public targets' groups, combined apart (each is its own device)
+	assignSteps(pub)
+	return append(out, pub...), nil
 }
 
 // fixFamily is what a fix kind installs: a package release of the distribution (package), a release of the product itself (release),
@@ -883,7 +890,7 @@ func reachable(asset string) bool { return isPublic(asset) }
 // findings, then the name; inside, one block per fix.
 func (s *Service) ByDevice(ctx context.Context, f ListFilter, p Page) (DeviceCards, error) {
 	var out DeviceCards
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = s.byDevice(ctx, f, p)
 		return err
@@ -1145,7 +1152,7 @@ type FixCards struct {
 // ByFix is the By fix list: one card per combined fix across devices, the most urgent first, then the most findings, then the key.
 func (s *Service) ByFix(ctx context.Context, f ListFilter, p Page) (FixCards, error) {
 	var out FixCards
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = s.byFix(ctx, f, p)
 		return err
@@ -1621,7 +1628,12 @@ func (s *Service) deviceBadges(ctx context.Context, only []string) (map[string]*
 // DeviceBadges is the badge and the check state of the devices in only (every device when nil) from one read of them: the Devices
 // list asks for all, the device page for its own device. A device with no badge, or no check state, is absent.
 func (s *Service) DeviceBadges(ctx context.Context, only []string) (map[string]DeviceStatus, map[string]DeviceCheck, error) {
-	m, checks, err := s.deviceBadges(ctx, only)
+	var m map[string]*DeviceStatus
+	var checks map[string]DeviceCheck
+	err := s.displayTx(ctx, func(ctx context.Context) (err error) {
+		m, checks, err = s.deviceBadges(ctx, only)
+		return err
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1635,7 +1647,11 @@ func (s *Service) DeviceBadges(ctx context.Context, only []string) (map[string]D
 // DeviceStatuses is the badge of every device that has one (open findings, or questions waiting for a person): what the Devices list,
 // the device page and Home show. A device absent from the map has none.
 func (s *Service) DeviceStatuses(ctx context.Context) (map[string]DeviceStatus, error) {
-	m, _, err := s.deviceBadges(ctx, nil)
+	var m map[string]*DeviceStatus
+	err := s.displayTx(ctx, func(ctx context.Context) (err error) {
+		m, _, err = s.deviceBadges(ctx, nil)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1684,7 +1700,7 @@ func (m blockOf) listedOf(f Finding) ListedFix {
 // open findings too with a read of the public issues in ctx (WithPublic).
 func (s *Service) ListedFixes(ctx context.Context) (map[string]ListedFix, error) {
 	out := map[string]ListedFix{}
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		gs, err := s.lineGroups(ctx, ListFilter{})
 		if err != nil {
 			return err
@@ -1717,7 +1733,7 @@ func (s *Service) ListedFixes(ctx context.Context) (map[string]ListedFix, error)
 // groups only, so the finding's own page can name the release the lists name; ok is false for a finding that is not open or is on a
 // device a person ignored.
 func (s *Service) ListedFix(ctx context.Context, id string) (lf ListedFix, ok bool, err error) {
-	err = s.readTx(ctx, func(ctx context.Context) error {
+	err = s.displayTx(ctx, func(ctx context.Context) error {
 		fs, err := selectFindings(ctx, s.rd(ctx), `id = ? AND state = 'open'`, id)
 		if err != nil || len(fs) == 0 {
 			return err

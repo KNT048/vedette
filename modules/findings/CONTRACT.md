@@ -2328,6 +2328,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
   ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure
   to report (`TestKeptLists_TheServiceStoppingEndsTheBackground`, `TestOverview_TheServiceStoppingEndsTheBackground`).
+- **INV-74** Every read that shows findings shares two derivations of the whole box while nothing changed: the possible CVEs and the step of
+  each fix block (displaykept.go, `displayTx`). A kept value belongs to one state: the findings' writes, the devices' changes, the
+  feeds' stamp, the learned Windows releases and the ignored devices; any of them moving retires it, and a person's saved change moves
+  the state before its answer goes out. It is computed from a read that saw that state, kept only when nothing was left out
+  (`TestDisplayKept_AnIncompleteAnswerIsNotKept`), and never older than 10 minutes. What depends on the clock or on this process's
+  memory (due, held, unread) is set on every read. A read that decides what is written (`FixFindings`, `ConfirmReview`, a check's or
+  the research worker's choice) always computes (`TestDisplayKept_DecidingReadsCompute`).
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

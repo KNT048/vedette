@@ -46,8 +46,8 @@ type power struct {
 var jobPowers = map[Job]power{
 	JobAskMyData: {
 		classes:  []toolClass{toolBox, toolConnLAN, toolConnOut},
-		boxTools: []string{"device_updates", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", "search_assets"},
-		writes:   "its own answer; memory suggestions, which an administrator accepts or not",
+		boxTools: []string{commandsTool, "device_updates", "events_around", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", readBoxTool, "search_assets"},
+		writes:   "its own answer, with commands as text a person copies and runs, never run by the box; memory suggestions, which an administrator accepts or not",
 		egress:   "the read tools of connections: inside the network, or outside it only for a connection an administrator allowed for Ask",
 	},
 	JobLogInvestigate: {

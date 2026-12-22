@@ -44,7 +44,7 @@ offered. Customers cannot add skills in v1. The `skills/` folder of the reposito
 | `cve-news` | Summarises the advisories, public exploit code and blog posts the box fetched for a CVE | text the box fetched (NVD, one vendor advisory, a GitHub search, six security blogs), cleaned and capped; the provider never browses the web |
 | `log-digest` | Turns grouped log events into a short list of what to look at | kinds of log line with counts, spikes and connections to listed bad addresses; never a log line |
 | `log-investigate` | Checks points of the digest with read-only tools (maximum level only) | as above, plus read-only lookups |
-| `ask-my-data` | Answers questions about devices and findings, as conversations: a follow-up can refer to earlier answers | the question (for a follow-up, the earlier questions and answers of the conversation as fenced data), then the results of read-only tools the model asks for |
+| `ask-my-data` | Answers questions about devices, findings, incidents, scans, External exposure, the honeypot and the logs, and gives commands to run by hand, as conversations: a follow-up can refer to earlier answers | the question and a few counts of the box (for a follow-up, the earlier questions, answers and commands of the conversation as fenced data), then the results of read-only tools the model asks for |
 | `weekly-report` | Writes the one-page weekly summary | the week's figures |
 | `pdpl-assessment` | Fills the data protection self-assessment | inventory and scan figures |
 | `translate-advisory` | Translates a vendor advisory, keeping numbers and versions exact | the advisory text |
@@ -125,6 +125,10 @@ is always shown as confirmed; an AI answer never is.
 - **Risky configuration lines are marked.** A configuration the AI drafts is read by the device's syntax, and a line that allows any
   to any, adds a user or credential, turns logging, sign-in checks or a protection off, or opens management to the internet side is
   marked on that line. Nothing is applied by the box.
+- **Commands in Ask AI are text a person runs.** The AI hands them over through a tool that changes nothing: the box refuses a block
+  without an undo or a check, and one a company rule stops; it sends lines it finds risky back to the AI once, among them a script that
+  is downloaded and run at once and commands that destroy data, and marks what is left. How to configure a product is the AI's general
+  knowledge and is labelled so; an IP address that neither the question nor the inventory names is listed to check first.
 - **Hooks** run before the call, after the answer and before a tool call, and can block, mask or ask for approval. The built-in
   personal-data hook masks email addresses, phone numbers and device secrets (passwords, hashes, SNMP communities, keys) and stops a
   call whose text holds an ID number, unless an administrator turns it off.

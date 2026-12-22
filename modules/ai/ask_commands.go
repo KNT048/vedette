@@ -37,6 +37,13 @@ type AskCommand struct {
 	BasedOn      string           `json:"based_on"`
 	Check        []string         `json:"check"`
 	Warnings     []ConfigWarning  `json:"warnings"`
+	Device       *AskDevice       `json:"device"`
+}
+
+// AskDevice names a device of the inventory.
+type AskDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // AskPlaceholder is a value the box does not know, which the person fills in on the page.
@@ -58,8 +65,8 @@ const commandsSchema = `{"type":"object","properties":{"answer":{"type":"string"
 	`"lines":{"type":"array","items":{"type":"string"}},"side_effect":{"type":"string","description":"what stops working, how not to lock yourself out"},` +
 	`"undo":{"type":"array","items":{"type":"string"},"description":"reverses every change of lines"},"verify":{"type":"string","description":"how to check it works, from where"},` +
 	`"basis":{"type":"string","enum":["box","general"],"description":"box only when a tool result itself gives the change, else general"},"based_on":{"type":"string"},` +
-	`"placeholders":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"label":{"type":"string"},"example":{"type":"string"}},"required":["name","label","example"],"additionalProperties":false}}},` +
-	`"required":["title","where","lines","side_effect","undo","verify","basis","based_on","placeholders"],"additionalProperties":false}}},"required":["answer","blocks"],"additionalProperties":false}`
+	`"device_id":{"type":"string","description":"the id of the one device it is for, as a tool gave it, else empty"},"placeholders":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"label":{"type":"string"},"example":{"type":"string"}},"required":["name","label","example"],"additionalProperties":false}}},` +
+	`"required":["title","where","lines","side_effect","undo","verify","basis","based_on","device_id","placeholders"],"additionalProperties":false}}},"required":["answer","blocks"],"additionalProperties":false}`
 
 type commandsIn struct {
 	Answer string      `json:"answer"`
@@ -75,6 +82,7 @@ type commandIn struct {
 	Verify       string           `json:"verify"`
 	Basis        string           `json:"basis"`
 	BasedOn      string           `json:"based_on"`
+	DeviceID     string           `json:"device_id"`
 	Placeholders []AskPlaceholder `json:"placeholders"`
 }
 
@@ -130,7 +138,7 @@ func commandText(s string, n int) string {
 }
 
 // readCommands checks the blocks of one call. The error says what to correct, for the model.
-func readCommands(raw string, trusted []netip.Addr) (string, []AskCommand, error) {
+func readCommands(raw string, trusted []netip.Addr, devices []AssetRow) (string, []AskCommand, error) {
 	var in commandsIn
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -174,6 +182,9 @@ func readCommands(raw string, trusted []netip.Addr) (string, []AskCommand, error
 		if c.Warnings = checkCommands(c.Code); c.Warnings == nil {
 			c.Warnings = []ConfigWarning{}
 		}
+		if k := slices.IndexFunc(devices, func(r AssetRow) bool { return r.ID == b.DeviceID && !r.IsBox }); k >= 0 {
+			c.Device = &AskDevice{ID: devices[k].ID, Name: clip(devices[k].Name, 80)}
+		}
 		out = append(out, c)
 	}
 	return in.Answer, out, nil
@@ -213,7 +224,14 @@ func (ts *toolSession) commandsImpl() toolImpl {
 
 // takeCommands checks one call and, when it holds up, keeps its blocks and ends the question with its answer.
 func (ts *toolSession) takeCommands(ctx context.Context, raw string) (toolOut, error) {
-	answer, blocks, err := readCommands(raw, ts.trustedAddrs(ctx))
+	var devices []AssetRow
+	if d := ts.svc.cfg.Data; d != nil {
+		var err error
+		if devices, err = d.Assets(ctx); err != nil {
+			return toolOut{}, readFailed(err)
+		}
+	}
+	answer, blocks, err := readCommands(raw, trustedAddrs(ts.typed, devices), devices)
 	if err != nil {
 		return toolOut{}, err
 	}
@@ -258,23 +276,17 @@ func riskyLines(blocks []AskCommand) string {
 
 // trustedAddrs are the addresses a block may name without a "check this address" note: the ones the person typed in this conversation and those of
 // the inventory. A tool result is not one: a device or a log line writes part of it.
-func (ts *toolSession) trustedAddrs(ctx context.Context) []netip.Addr {
+func trustedAddrs(typed string, devices []AssetRow) []netip.Addr {
 	var out []netip.Addr
-	for _, m := range ipv4Like.FindAllString(ts.typed, -1) {
+	for _, m := range ipv4Like.FindAllString(typed, -1) {
 		host, _, _ := strings.Cut(m, "/")
 		if a, err := netip.ParseAddr(host); err == nil {
 			out = append(out, a)
 		}
 	}
-	if d := ts.svc.cfg.Data; d != nil {
-		rows, err := d.Assets(ctx)
-		if err != nil { // then more addresses are named for checking, none fewer
-			return out
-		}
-		for _, r := range rows {
-			if a, err := netip.ParseAddr(r.IP); err == nil && a.Zone() == "" {
-				out = append(out, a.Unmap())
-			}
+	for _, r := range devices {
+		if a, err := netip.ParseAddr(r.IP); err == nil && a.Zone() == "" {
+			out = append(out, a.Unmap())
 		}
 	}
 	return out

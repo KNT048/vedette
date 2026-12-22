@@ -77,7 +77,7 @@ func inputTokens(reqs []provider.Request) (perTurn []int, total int) {
 
 // One question on the beta box sent 25,579 input tokens and used up the day's cap. Measured here with the same data: a
 // typical question (the findings and the devices, one finding in detail, the answer) was about 10,400 and a model that asks for 50
-// rows twice about 28,300; now they are under 12,500 and 42,000 (most of it read from the provider's cache), and the counts say 126 and 88, not the length of a page.
+// rows twice about 28,300; now they are under 13,500 and 42,000 (most of it read from the provider's cache), and the counts say 126 and 88, not the length of a page.
 func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 	const q = "Which of my devices is most at risk right now, and what should I do first?"
 	a := newAskAPI(t)
@@ -90,8 +90,8 @@ func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 	a.ask(q, 200, "")
 	reqs := a.fake.askRequests()
 	per, total := inputTokens(reqs)
-	if total > 12500 { // 8,200 before the command blocks and read_box; what every turn repeats is read from the provider's cache
-		t.Errorf("a typical question sends about %d input tokens (per turn %v), want at most 12,500", total, per)
+	if total > 13500 { // 8,200 before the command blocks and read_box; what every turn repeats is read from the provider's cache
+		t.Errorf("a typical question sends about %d input tokens (per turn %v), want at most 13,500", total, per)
 	}
 	res := toolResults(reqs[1])
 	if len(res) != 2 {

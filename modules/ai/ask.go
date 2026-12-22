@@ -117,6 +117,7 @@ type AskResult struct {
 	Answer         []string      `json:"answer"`
 	Table          *AskTable     `json:"table"`
 	Commands       []AskCommand  `json:"commands"`
+	Actions        []AskAction   `json:"actions"`
 	ToolCalls      []AskToolCall `json:"tool_calls"`
 	Citations      []Citation    `json:"citations"`
 	Model          string        `json:"model"`
@@ -138,6 +139,7 @@ type askBody struct {
 	Answer    []string      `json:"answer"`
 	Table     *AskTable     `json:"table"`
 	Commands  []AskCommand  `json:"commands,omitempty"`
+	Actions   []AskAction   `json:"actions,omitempty"`
 	ToolCalls []AskToolCall `json:"tool_calls"`
 	Citations []Citation    `json:"citations"`
 	Hooks     []AskHook     `json:"hooks"`
@@ -335,7 +337,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 				msg = "The text is too long to check against the hooks, so it was not sent."
 			}
 		}
-		res := AskResult{ID: id, ConversationID: conversation, Question: QuestionForStorage(q, pre), AskedAt: FormatTS(now), Answer: []string{msg}, Commands: []AskCommand{}, ToolCalls: []AskToolCall{}, Citations: []Citation{}, Hooks: askHooks(stepHooks(StepQuestion, "", pre.Hits))}
+		res := AskResult{ID: id, ConversationID: conversation, Question: QuestionForStorage(q, pre), AskedAt: FormatTS(now), Answer: []string{msg}, Commands: []AskCommand{}, Actions: []AskAction{}, ToolCalls: []AskToolCall{}, Citations: []Citation{}, Hooks: askHooks(stepHooks(StepQuestion, "", pre.Hits))}
 		entry := ActivityEntry{Job: string(JobAskMyData), Trigger: "user:" + actor, Hooks: pre.Names(), InputHash: HashContent(msg), OutputHash: HashContent(""), Summary: "Question not sent: " + msg, Result: ResultBlockedByHook}
 		if err := s.storeAsk(ctx, entry, res, actor); err != nil {
 			return AskResult{}, err
@@ -348,7 +350,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		s.cfg.Log.WarnContext(ctx, "ai: could not read whether memory suggestions are on", "error", err)
 		suggest = false
 	}
-	var task Instruction = askTask
+	var task Instruction = askTask + askActionTask
 	if suggest {
 		task += askRememberTask
 	}
@@ -377,6 +379,8 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	}
 	var answer, remember, docs []string
 	var out AskResult
+	actions := []AskAction{}
+	sctx := store.Detach(ctx) // the check of the answer runs after the tokens are spent, also when the person has gone
 	_, err = s.RunJob(ctx, JobSpec{
 		Job: JobAskMyData, Actor: actor, Task: task, Question: personQuestion(sent), tools: ts, Data: data, KnowledgeQuery: knowledge, AnswerWhenBlocked: true, MaxTokens: askMaxTokens,
 		Summary: "Answered a question",
@@ -385,18 +389,23 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 			if suggest {
 				text, remember = takeRemember(text)
 			}
+			text, wanted := takeActions(text)
+			if suggest && remember == nil { // the memory line may stand above the action lines
+				text, remember = takeRemember(text)
+			}
+			actions = s.possibleActions(sctx, wanted)
 			answer, perr = parseAsk(text)
 			return perr
 		},
 		Store: func(ctx context.Context, tx *sql.Tx, r JobResult) error {
 			docs = r.Documents // the documents that went with the question are named first among the sources
-			out = AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), Answer: answer, Table: ts.table, Commands: nonNilCommands(ts.commands), ToolCalls: nonNilCalls(ts.calls), Citations: nonNilCites(append(documentsCite(docs), ts.cites...)),
+			out = AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), Answer: answer, Table: ts.table, Commands: nonNilCommands(ts.commands), Actions: actions, ToolCalls: nonNilCalls(ts.calls), Citations: nonNilCites(append(documentsCite(docs), ts.cites...)),
 				Model: r.Model, Profile: r.Profile, Tokens: askTokens{r.TokensIn, r.TokensOut}, Hooks: askHooks(stepHooks(StepQuestion, "", pre.Hits), ts.hits, stepHooks(StepAnswer, "", r.Hits))}
 			if ts.leftOut { // the box says so, not the model: an answer from part of the data must not read as complete
 				out.Answer = append(out.Answer, askLeftOut)
 			}
 			if r.Blocked { // an after_ai hook stopped the answer: the hook's message stands in for it, and no table or source is shown
-				out.Answer, out.Table, out.Commands, out.Citations, remember = []string{r.Text}, nil, []AskCommand{}, []Citation{}, nil
+				out.Answer, out.Table, out.Commands, out.Actions, out.Citations, remember = []string{r.Text}, nil, []AskCommand{}, []AskAction{}, []Citation{}, nil
 			}
 			return insertAsk(ctx, tx, out, actor, r.ActivityID)
 		},
@@ -407,13 +416,13 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		}
 	}
 	if err != nil {
-		s.keepStoppedTurn(ctx, err, AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), Commands: []AskCommand{}, ToolCalls: nonNilCalls(ts.calls), Citations: []Citation{}, Hooks: []AskHook{}}, actor)
+		s.keepStoppedTurn(ctx, err, AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), Commands: []AskCommand{}, Actions: []AskAction{}, ToolCalls: nonNilCalls(ts.calls), Citations: []Citation{}, Hooks: []AskHook{}}, actor)
 		return AskResult{}, err
 	}
-	sctx, cancel := detached(ctx) // the tokens are spent: the suggestion is kept even if the person has gone
+	kctx, cancel := detached(ctx) // the tokens are spent: the suggestion is kept even if the person has gone
 	defer cancel()
 	if ts.n > 0 { // the fact must come from what the tools returned, not from the question alone
-		out.MemoriesSuggested = s.suggestFrom(sctx, remember, askEvidence(sent, ts.calls, docs), "a question")
+		out.MemoriesSuggested = s.suggestFrom(kctx, remember, askEvidence(sent, ts.calls, docs), "a question")
 	}
 	return out, nil
 }
@@ -458,7 +467,7 @@ func (s *Service) storeAsk(ctx context.Context, entry ActivityEntry, res AskResu
 // insertAsk stores one turn under its conversation (ai_result.key) and removes the asker's conversations beyond AskConversations, the
 // least recently used first, in the caller's transaction.
 func insertAsk(ctx context.Context, tx *sql.Tx, r AskResult, actor, activityID string) error {
-	payload, err := json.Marshal(askBody{Question: r.Question, Answer: r.Answer, Table: r.Table, Commands: r.Commands, ToolCalls: r.ToolCalls, Citations: r.Citations, Hooks: r.Hooks})
+	payload, err := json.Marshal(askBody{Question: r.Question, Answer: r.Answer, Table: r.Table, Commands: r.Commands, Actions: r.Actions, ToolCalls: r.ToolCalls, Citations: r.Citations, Hooks: r.Hooks})
 	if err != nil {
 		return fmt.Errorf("ai: encode answer: %w", err)
 	}
@@ -583,6 +592,9 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 			return nil, fmt.Errorf("ai: stored question time: %w", err)
 		}
 		r.AskedAt, r.Question, r.Answer, r.Table, r.Commands = created, b.Question, b.Answer, b.Table, nonNilCommands(b.Commands)
+		if r.Actions = b.Actions; r.Actions == nil {
+			r.Actions = []AskAction{}
+		}
 		r.ToolCalls, r.Citations, r.Hooks = nonNilCalls(b.ToolCalls), nonNilCites(b.Citations), b.Hooks
 		for i, h := range r.Hooks { // an answer stored before the step was recorded: the step its moment and the answer allow
 			if h.Step == "" {

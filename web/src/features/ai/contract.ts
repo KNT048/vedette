@@ -110,7 +110,7 @@ export const AskHookHit = HookHit.extend({
 /** A block of commands or configuration the person runs by hand (S-AI-5): Vedette never runs it. */
 export const AskCommand = z.object({
   title: z.string().max(200).describe('What the block does, on which device'),
-  where: z.string().max(200).describe('Where to run it: "PowerShell as administrator", "FortiGate CLI"'),
+  where: z.string().max(200).describe('Where to run it: "PowerShell as administrator", "the firewall\'s CLI"'),
   code: z.string().describe('The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>'),
   placeholders: z.array(z.object({ name: z.string().describe('As written in the code, with its brackets'), label: z.string(), example: z.string() })).describe('The placeholders of code, undo and verify the person fills in on the page; what they type stays in the browser'),
   side_effect: z.string().describe('What stops working or changes, said before the person copies the block'),

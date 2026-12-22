@@ -2018,7 +2018,7 @@ type AiGetAiConversationsIDOKTurnsItemCommandsItem struct {
 	Verify string `json:"verify"`
 	// Risky lines as the box read them, marked on their line.
 	Warnings []AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem `json:"warnings"`
-	// Where to run it: "PowerShell as administrator", "FortiGate CLI".
+	// Where to run it: "PowerShell as administrator", "the firewall's CLI".
 	Where string `json:"where"`
 }
 
@@ -6339,7 +6339,7 @@ type AiPostAiAskOKCommandsItem struct {
 	Verify string `json:"verify"`
 	// Risky lines as the box read them, marked on their line.
 	Warnings []AiPostAiAskOKCommandsItemWarningsItem `json:"warnings"`
-	// Where to run it: "PowerShell as administrator", "FortiGate CLI".
+	// Where to run it: "PowerShell as administrator", "the firewall's CLI".
 	Where string `json:"where"`
 }
 

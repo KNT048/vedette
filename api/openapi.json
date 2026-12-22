@@ -1077,7 +1077,7 @@
                           "where": {
                             "type": "string",
                             "maxLength": 200,
-                            "description": "Where to run it: \"PowerShell as administrator\", \"FortiGate CLI\""
+                            "description": "Where to run it: \"PowerShell as administrator\", \"the firewall's CLI\""
                           },
                           "code": {
                             "type": "string",
@@ -3202,7 +3202,7 @@
                                 "where": {
                                   "type": "string",
                                   "maxLength": 200,
-                                  "description": "Where to run it: \"PowerShell as administrator\", \"FortiGate CLI\""
+                                  "description": "Where to run it: \"PowerShell as administrator\", \"the firewall's CLI\""
                                 },
                                 "code": {
                                   "type": "string",

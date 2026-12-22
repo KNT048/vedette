@@ -387,33 +387,19 @@ var (
 	rn323AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-	rn414AllowedHeaders = map[string]string{
-		"PUT": "Content-Type",
-	}
-<<<<<<< HEAD
 	rn410AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
 	rn411AllowedHeaders = map[string]string{
-=======
-	rn406AllowedHeaders = map[string]string{
-		"PUT": "Content-Type",
-	}
-	rn407AllowedHeaders = map[string]string{
->>>>>>> origin/main
 		"POST": "Content-Type",
 	}
 	rn404AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-<<<<<<< HEAD
-	rn415AllowedHeaders = map[string]string{
-=======
-	rn410AllowedHeaders = map[string]string{
+	rn414AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-	rn411AllowedHeaders = map[string]string{
->>>>>>> origin/main
+	rn415AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
 	rn121AllowedHeaders = map[string]string{
@@ -9110,34 +9096,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 
-<<<<<<< HEAD
-				case 'r': // Prefix: "retention"
-
-					if l := len("retention"); len(elem) >= l && elem[0:l] == "retention" {
-						elem = elem[l:]
-					} else {
-						break
-					}
-
-					if len(elem) == 0 {
-						// Leaf node.
-						switch r.Method {
-						case "PUT":
-							s.handleLogsPutLogsRetentionRequest([0]string{}, elemIsEscaped, w, r)
-						default:
-							s.notAllowed(w, r, notAllowedParams{
-								allowedMethods: "PUT",
-								allowedHeaders: rn414AllowedHeaders,
-								acceptPost:     "",
-								acceptPatch:    "",
-							})
-						}
-
-						return
-					}
-
-=======
->>>>>>> origin/main
 				case 's': // Prefix: "s"
 
 					if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
@@ -9286,7 +9244,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									default:
 										s.notAllowed(w, r, notAllowedParams{
 											allowedMethods: "PUT",
-											allowedHeaders: rn410AllowedHeaders,
+											allowedHeaders: rn414AllowedHeaders,
 											acceptPost:     "",
 											acceptPatch:    "",
 										})

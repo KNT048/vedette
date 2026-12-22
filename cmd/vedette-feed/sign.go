@@ -12,7 +12,8 @@ package main
 // every signature in DIR with --pubkey. The secret key is the text of an unencrypted minisign secret key file (minisign -G -W), read
 // from VEDETTE_FEED_SIGNING_KEY only, never written to disk, printed or logged; its public half must be --pubkey, so a wrong secret
 // never publishes. verify checks every feed file in DIR against the keys given (a release's keys and the feed key: what a box
-// trusts) and prints each file's version and SHA-256.
+// trusts) and prints each file's version and SHA-256. The CVE pack's manifest (cvepack.go) is signed and checked the same way over its
+// own statement, with the hashes of its two parts: sign wants both beside a new manifest, verify checks them when they are there.
 
 import (
 	"bytes"
@@ -183,6 +184,11 @@ func runSign(args []string, stdout, stderr io.Writer, getenv func(string) string
 		}
 		signed++
 	}
+	n, err := signPack(*dir, key, trust)
+	if err != nil {
+		return fmt.Errorf("sign: the CVE pack: %w", err)
+	}
+	signed += n
 	_, _ = fmt.Fprintf(stdout, "vedette-feed: sign: %d files signed\n", signed)
 	return nil
 }
@@ -225,7 +231,11 @@ func runVerify(args []string, stdout, stderr io.Writer) error {
 		_, _ = fmt.Fprintf(stdout, "%s %s %s\n", f.name, headVersion(data), hex.EncodeToString(sum[:]))
 		n++
 	}
-	if n == 0 {
+	packs, err := verifyPack(*dir, trust, stdout)
+	if err != nil {
+		return fmt.Errorf("verify: the CVE pack: %w", err)
+	}
+	if n+packs == 0 {
 		return fmt.Errorf("verify: no feed file in %s", *dir)
 	}
 	return nil

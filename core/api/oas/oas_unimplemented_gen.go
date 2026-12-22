@@ -1525,8 +1525,8 @@ func (UnimplementedHandler) DetectionGetDetectionAlertsID(ctx context.Context, p
 //
 // Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in
 // firewall logs), each with its true state and one action; the incidents of the last 7 days by kind;
-// bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any
-// detection module is off.
+// connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while
+// any detection module is off.
 //
 // GET /detection/overview
 func (UnimplementedHandler) DetectionGetDetectionOverview(ctx context.Context) (r *DetectionGetDetectionOverviewOK, _ error) {

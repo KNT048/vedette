@@ -269,3 +269,22 @@ func TestWarmReads_FreshBoxBeforeAnyPullIsNotAnError(t *testing.T) {
 		t.Fatalf("fresh box, no feed pulled: %v", err)
 	}
 }
+
+// A person who reads only kept answers still counts as looking: every such read asks for the feeds' stamp.
+func TestWarmReads_AKeptAnswerCountsAsSomeoneLooking(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	feed := s.d.FindingsFeeds
+	asked := func() bool {
+		feed.cache.mu.Lock()
+		defer feed.cache.mu.Unlock()
+		return !feed.cache.askedAt.IsZero()
+	}
+	if stamp, err := feed.Stamp(t.Context()); err != nil || stamp == "" || asked() {
+		t.Fatalf("a job's read: %v, counted as a person %v", err, asked())
+	}
+	person := server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Viewer})
+	if _, err := feed.Stamp(person); err != nil || !asked() {
+		t.Fatalf("a person's read: %v, counted %v", err, asked())
+	}
+}

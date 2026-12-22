@@ -233,8 +233,16 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 		h.mu.Unlock()
 		return c, nil
 	}
-	o, err := h.computeOverview(ctx, src, notifyOn, now)
+	pctx, partial := notePartial(ctx)
+	o, err := h.computeOverview(pctx, src, notifyOn, now)
 	h.mu.Lock()
+	if err == nil && partial.Load() && h.failures < partialTries {
+		if c.val == nil { // nothing kept before: this request's answer, kept for nobody
+			h.mu.Unlock()
+			return overviewCache{val: o, gen: gen, notifyOn: notifyOn, at: now}, nil
+		}
+		err = errPartial
+	}
 	if err != nil {
 		h.failures++
 		h.lastErr = err
@@ -413,7 +421,7 @@ func (h *FindingHandlers) saveKept(ctx context.Context, c overviewCache) {
 func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
 	ctx = withPublic(ctx, h.kept.publicSource()) // one read of the public issues for the whole answer
 	var out *Overview
-	err := h.svc.readTx(ctx, func(ctx context.Context) error {
+	err := h.svc.displayTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = h.overviewIn(ctx, src, notifyOn, now)
 		return err
@@ -795,7 +803,7 @@ func (s *Service) heldCounts(ctx context.Context) ([]HeldCount, error) {
 // public targets' steps are in with a read of the public issues in ctx (WithPublic), as Home counts them.
 func (s *Service) FirstSteps(ctx context.Context, n int, keep, open func(id string) bool) ([]FirstItem, error) {
 	var out []FirstItem
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		gs, err := s.lineGroups(ctx, ListFilter{})
 		if err != nil {
 			return err

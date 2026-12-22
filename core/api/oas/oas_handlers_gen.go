@@ -20404,8 +20404,8 @@ func (s *Server) handleDetectionGetDetectionAlertsIDRequest(args [1]string, args
 //
 // Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in
 // firewall logs), each with its true state and one action; the incidents of the last 7 days by kind;
-// bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any
-// detection module is off.
+// connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while
+// any detection module is off.
 //
 // GET /detection/overview
 func (s *Server) handleDetectionGetDetectionOverviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20474,7 +20474,7 @@ func (s *Server) handleDetectionGetDetectionOverviewRequest(args [0]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DetectionGetDetectionOverviewOperation,
-			OperationSummary: "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; bad-address hits seen through the mirror port; the count of intrusion alerts. Answers while any detection module is off",
+			OperationSummary: "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
 			OperationID:      "detection_get_detection_overview",
 			Body:             nil,
 			RawBody:          rawBody,

@@ -235,7 +235,11 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	if err != nil {
 		return Readiness{}, err
 	}
-	needs := s.distroNeedSet(ctx)
+	at, err := s.firstLoadAt(ctx)
+	if err != nil {
+		return Readiness{}, err
+	}
+	needs := s.distroNeedSet(ctx, at == nil) // the mark below is for good: decided from the devices as they are now
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
 		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) || deviceLineFeeds[r.ID] && s.distroNote(r.ID) != "" {
@@ -273,10 +277,6 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 			out.Background = append(out.Background, item())
 		}
 	}
-	at, err := s.firstLoadAt(ctx)
-	if err != nil {
-		return Readiness{}, err
-	}
 	if at == nil && (len(out.Waiting) == 0 || s.loadedBefore(rows, now)) {
 		if at, err = s.markFirstLoad(ctx, now); err != nil {
 			return Readiness{}, err
@@ -308,19 +308,33 @@ func (s *Service) loadedBefore(rows []sourceRow, now time.Time) bool {
 	return held == 2
 }
 
+// distroNeedKeep is how long the readiness answer keeps which distributions the devices run: every page asks for it, and telling them
+// reads every device. What a pull downloads is decided from a fresh read (distroNeeds).
+const distroNeedKeep = time.Minute
+
 // distroNeedSet says, for a distribution feed, whether some device runs its distribution; the inventory is asked once. An inventory
 // that cannot say counts every distribution as needed but those of the statedOnly feeds (Alpine, RHEL), as distroNeeds does.
-func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
+// fresh: asked now, whatever is kept.
+func (s *Service) distroNeedSet(ctx context.Context, fresh bool) func(id string) bool {
 	unknown := func(id string) bool { return !statedOnly[id] }
 	l, ok := s.Inventory.(DistroLister)
 	if !ok || !s.inventoryOn() {
 		return unknown
 	}
-	got, err := l.Distros(ctx)
-	if err != nil {
-		return unknown
+	s.needMu.Lock()
+	defer s.needMu.Unlock()
+	if at := s.now(); fresh || s.needSeen == nil || at.Sub(s.needAt) >= distroNeedKeep || at.Before(s.needAt) {
+		got, err := l.Distros(ctx)
+		if err != nil {
+			return unknown
+		}
+		s.needSeen, s.needAt = make(map[string]bool, len(got)), at
+		for d := range got {
+			s.needSeen[d] = true
+		}
 	}
-	return func(id string) bool { _, need := got[distroOfFeed[id]]; return need }
+	got := s.needSeen // replaced whole, never changed
+	return func(id string) bool { return got[distroOfFeed[id]] }
 }
 
 // loading says whether a background load of r is unfinished: nvd-recent's fill or walk, or the CVE Program's whole list.

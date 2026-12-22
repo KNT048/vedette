@@ -296,6 +296,7 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 	if err != nil {
 		return oc.Outcome{}, err
 	}
+	s.changed(ctx) // the change is saved: a read from now on shows it, though the bus has not told of it yet
 	out, err := s.afterWrite(ctx, devices, actor, since, before, matched, notes)
 	if err != nil { // the write is saved: say so, and that its result could not be read
 		s.cfg.Log.WarnContext(ctx, "findings: reading the outcome of a person's change failed", "error", err)

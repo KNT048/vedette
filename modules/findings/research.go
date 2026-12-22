@@ -937,7 +937,7 @@ func aiConfidence(c *Check) string {
 // evidence class, a search), exploited CVEs first.
 func (s *Service) Review(ctx context.Context, f ReviewFilter, p Page) (ReviewList, error) {
 	out := ReviewList{Items: []PossibleRowJS{}}
-	err := s.readTx(ctx, func(ctx context.Context) error {
+	err := s.displayTx(ctx, func(ctx context.Context) error {
 		items, err := s.possibleItemsOf(ctx, f.Device, true)
 		if err != nil {
 			return err

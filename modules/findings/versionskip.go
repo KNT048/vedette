@@ -13,7 +13,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// ErrNoVersionPrompt: the line does not wait for its version, so there is no prompt to skip.
+// ErrNoVersionPrompt answers skipping the version prompt of a line that does not wait for its version.
 var ErrNoVersionPrompt = &APIError{"not_applicable", 409, "This line does not wait for a version."}
 
 // versionLine is one waiting line: the device and its software line ("" is the device's firmware).

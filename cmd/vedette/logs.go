@@ -14,6 +14,7 @@ import (
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/inventory"
 	"github.com/knt048/vedette/modules/logs"
+	sensorpassive "github.com/knt048/vedette/modules/sensor-passive"
 )
 
 var (
@@ -63,6 +64,7 @@ func logsService(d deps) *logs.Service {
 	cfg.Received = idsReceived(d)             // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
 	cfg.Incidents = incidentResolvedSince(&d) // a repeat inside a dedupe time after its incident was resolved is a new one
 	cfg.Alert = systemNotice(d)               // one notice when the disk floor, not the storage limit, deleted logs, and one when storing pauses
+	cfg.Mirror = logsMirrorPort(&d)           // the mirror port shown as a log source
 	if d.Reg != nil {
 		cfg.ModuleOn = func() bool { return d.Reg.Enabled(logs.ModuleID) } // a SIEM event at start waits for the forwarder job while the module is on
 	}
@@ -75,6 +77,25 @@ func logsService(d deps) *logs.Service {
 	}
 	logsServices[d.DB] = svc
 	return svc
+}
+
+// logsMirrorPort is logs' Config.Mirror: the card set as the mirror port and what the sensor last measured on it; nil while the passive
+// sensor's module is off or no card is set. The service is looked up on each call: it may be built after this one.
+func logsMirrorPort(d *deps) func(context.Context) (*logs.MirrorPort, error) {
+	return func(ctx context.Context) (*logs.MirrorPort, error) {
+		if d.SensorPassive == nil || (d.Reg != nil && !d.Reg.Enabled("sensor-passive")) {
+			return nil, nil
+		}
+		iface, span, err := d.SensorPassive.SpanPort(ctx)
+		if err != nil || !span {
+			return nil, err
+		}
+		st, err := d.SensorPassive.SpanStats(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &logs.MirrorPort{Iface: iface, Receiving: st.Verdict == sensorpassive.VerdictOK, PacketsPS: st.PPS, LastPacket: st.LastPacket}, nil
+	}
 }
 
 // logsNeverCount is logs' Config.NeverCount: the addresses that the per-address counters never count, from the sources the box already has

@@ -3234,7 +3234,7 @@ func (UnimplementedHandler) InventoryPutInventorySnmpDevicesID(ctx context.Conte
 
 // LogsDeleteLogsSourcesID implements logs_delete_logs_sources_id operation.
 //
-// Delete a log source; already received logs are kept until retention expires.
+// Delete a log source; already received logs are kept as long as the source kept them.
 //
 // DELETE /logs/sources/{id}
 func (UnimplementedHandler) LogsDeleteLogsSourcesID(ctx context.Context, params LogsDeleteLogsSourcesIDParams) error {
@@ -3283,7 +3283,8 @@ func (UnimplementedHandler) LogsGetLogsSiem(ctx context.Context) (r *LogsGetLogs
 
 // LogsGetLogsSources implements logs_get_logs_sources operation.
 //
-// Declared log sources, where the box listens, retention period.
+// Declared log sources, the mirror port as a source, what each keeps, where the box listens, the
+// shared storage limit.
 //
 // GET /logs/sources
 func (UnimplementedHandler) LogsGetLogsSources(ctx context.Context) (r *LogsGetLogsSourcesOK, _ error) {
@@ -3318,15 +3319,6 @@ func (UnimplementedHandler) LogsPostLogsSources(ctx context.Context, req *LogsPo
 	return r, ht.ErrNotImplemented
 }
 
-// LogsPutLogsRetention implements logs_put_logs_retention operation.
-//
-// Change log retention (7, 30, 90 or 180 days).
-//
-// PUT /logs/retention
-func (UnimplementedHandler) LogsPutLogsRetention(ctx context.Context, req *LogsPutLogsRetentionReq) (r *LogsPutLogsRetentionOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // LogsPutLogsSiem implements logs_put_logs_siem operation.
 //
 // Save SIEM forwarding configuration (syslog, CEF or JSON webhook).
@@ -3345,11 +3337,23 @@ func (UnimplementedHandler) LogsPutLogsSourcesID(ctx context.Context, req *LogsP
 	return r, ht.ErrNotImplemented
 }
 
+// LogsPutLogsSourcesIDStorage implements logs_put_logs_sources_id_storage operation.
+//
+// Change how a source keeps its lines (id "span" is the mirror port): saved or only read, for how
+// long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning
+// saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found.
+//
+// PUT /logs/sources/{id}/storage
+func (UnimplementedHandler) LogsPutLogsSourcesIDStorage(ctx context.Context, req *LogsPutLogsSourcesIDStorageReq, params LogsPutLogsSourcesIDStorageParams) (r *LogsPutLogsSourcesIDStorageOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LogsPutLogsStorageLimit implements logs_put_logs_storage_limit operation.
 //
-// Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or
-// null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest
-// lines down to 90% of it. 400 bad_storage_limit.
+// Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or
+// null for automatic (70% of the space there is for logs). It lowers the automatic limit and never
+// raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the
+// most, down to 90% of it. 400 bad_storage_limit.
 //
 // PUT /logs/storage-limit
 func (UnimplementedHandler) LogsPutLogsStorageLimit(ctx context.Context, req *LogsPutLogsStorageLimitReq) (r *LogsPutLogsStorageLimitOK, _ error) {

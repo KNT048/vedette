@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { Plus, RefreshCw } from 'lucide-react'
-import { Card } from '@/components/common/Card'
+import { Plus, RefreshCw, Settings2 } from 'lucide-react'
+import { Counter } from '@/components/common/Counter'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
@@ -16,22 +15,20 @@ import { StateDot } from '@/components/common/StateDot'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { Field, Select } from '@/components/ui/input'
+import { Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtAgo, fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
-import { useModuleEnabled } from '@/lib/modules'
+import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
 import { useCan } from '@/lib/session'
-import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useSetRetention, useSources, useUnknownSenders } from './api'
+import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useSources, useUnknownSenders } from './api'
 import { CATALOG } from './catalog'
 import { LAN_RANGE } from './places'
+import { actionTarget } from '@/features/detection/places'
 import { BoxCertificate, ConfigDialog, DeleteDialog, SourceFormDialog } from './SourceDialogs'
-import { KeptLine, PausedNotice, StorageLimitRow } from './StorageLimit'
-import { ratePerDay } from './storage'
-import type { IocPair, EventsResponse, EventWindow, LogEvent, LogSource, NewItem, Proto, SourcesResponse, SpikeItem } from './types'
+import { KeptCell, PausedNotice, SharedLimit, SourceStorageDialog } from './SourceStorage'
+import type { IocPair, EventsResponse, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SourcesResponse, SpikeItem } from './types'
 import { ListToolbar, RowTitle } from '@/components/common/ListParts'
-import { errorText } from '@/lib/errorText'
 
 const STATE_TONE = { receiving: 'ok', silent: 'warn', never: 'off' } as const
 
@@ -40,6 +37,9 @@ const STATE_TONE = { receiving: 'ok', silent: 'warn', never: 'off' } as const
 // containers arrives from the container network's gateway, not from the address the source was declared with.
 // What the box keeps from a source (the form's hint): a UDP source's TCP lines too, a TCP or TLS source only its own (UDP is easy to forge).
 const protoLabel = (s: { proto: Proto }) => (s.proto === 'udp' ? 'UDP and TCP' : s.proto.toUpperCase())
+/** A row of the sources table: a device that sends syslog, or the mirror port. */
+type SourceRow = LogSource | LogMirror
+const isMirror = (r: SourceRow): r is LogMirror => r.id === 'span'
 const PROTOS = new Intl.ListFormat('en', { type: 'conjunction' })
 
 function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesResponse; isAdmin: boolean; onAdd: (u: { ip: string; proto: Proto }) => void; onEdit: (s: LogSource) => void }) {
@@ -103,6 +103,8 @@ function SourcesSection() {
   const [editing, setEditing] = useState<LogSource | null>(null)
   const [deleting, setDeleting] = useState<LogSource | null>(null)
   const [guide, setGuide] = useState<LogSource | null>(null)
+  const [storing, setStoring] = useState<SourceRow | null>(null)
+  const mirrorPlace = actionTarget({ id: 'mirror_port', action: 'fix' }, useInstallKind() === 'container')!
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const addButton = <Button variant="primary" disabled={!isAdmin} title={need} onClick={() => setAdding(true)}><Plus />{t('sources.add')}</Button>
   const qc = useQueryClient()
@@ -122,8 +124,25 @@ function SourcesSection() {
     <Section id="sources" label={t('sources.title')} description={description} info={descriptionInfo} stories={['S-LOG-1']} actions={<>{refresh}{addButton}</>}>
       <QueryState query={q}>
         {(d) => {
-          const columns: ColumnDef<LogSource>[] = [
-            { id: 'device', header: t('sources.col.device'), accessorFn: (r) => r.name, cell: ({ row: { original: r } }) => (
+          const rows: SourceRow[] = d.mirror ? [d.mirror, ...d.sources] : d.sources
+          const actions = (r: SourceRow) => (
+            <div className="flex gap-1">
+              {isMirror(r) ? <Button asChild size="sm"><Link to={mirrorPlace}>{t('sources.guide')}<span className="sr-only"> ({r.name})</span></Link></Button>
+                : <Button size="sm" onClick={() => setGuide(r)} aria-label={t('sources.guideFor', { name: r.name })}>{t('sources.guide')}</Button>}
+              {isMirror(r) ? null : <>
+                <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setEditing(r)} aria-label={t('sources.editFor', { name: r.name })}>{t('sources.edit')}</Button>
+                <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setDeleting(r)} aria-label={t('sources.deleteFor', { name: r.name })}>{t('sources.delete')}</Button>
+              </>}
+            </div>
+          )
+          const keptCell = (r: SourceRow) => (
+            <KeptCell r={r}><Button size="sm" variant="link" disabled={!isAdmin} title={need} onClick={() => setStoring(r)} aria-label={t('storage.changeFor', { name: r.name })}>{t('storage.change')}</Button></KeptCell>
+          )
+          const lastOf = (r: SourceRow) => (isMirror(r) ? r.last_packet_at : r.last_received)
+          const columns: ColumnDef<SourceRow>[] = [
+            { id: 'device', header: t('sources.col.device'), accessorFn: (r) => r.name, cell: ({ row: { original: r } }) => (isMirror(r) ? (
+              <div className="grid"><RowTitle>{r.name}</RowTitle><span className="text-caption text-muted">{t('sources.mirrorReads')}</span></div>
+            ) : (
               <div className="grid">
                 <RowTitle to={r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.name}</RowTitle>
                 <span className="text-caption text-muted">{CATALOG[r.kind].name}{r.asset_id || r.asset_matches.length ? '' : `, ${t('sources.notInInventory')}`}{r.asset_via === 'snmp_read' ? `, ${t('sources.viaSnmp')}` : ''}</span>
@@ -136,19 +155,17 @@ function SourcesSection() {
                   </span>
                 )}
               </div>
+            )) },
+            { id: 'from', header: t('sources.col.from'), accessorFn: (r) => (isMirror(r) ? r.iface : r.sender_ip), cell: ({ row: { original: r } }) => (
+              <span className="grid whitespace-nowrap">{isMirror(r) ? r.iface : r.sender_ip}<span className="text-caption text-muted">{isMirror(r) ? t('sources.packets', { count: r.packets_per_s, n: fmtNumber(r.packets_per_s) }) : `${protoLabel(r)} ${r.port}`}</span></span>
             ) },
-            { id: 'ip', header: t('sources.col.ip'), accessorFn: (r) => r.sender_ip, cell: ({ row }) => <span className="whitespace-nowrap">{row.original.sender_ip}</span> },
-            { id: 'proto', header: t('sources.col.proto'), accessorFn: (r) => r.proto, cell: ({ row }) => <span className="whitespace-nowrap">{protoLabel(row.original)} {row.original.port}</span> },
-            { id: 'state', header: t('sources.col.state'), accessorFn: (r) => r.state, cell: ({ row }) => <StateDot tone={STATE_TONE[row.original.state]}>{t(`sources.state.${row.original.state}`)}</StateDot> },
-            { id: 'last', header: t('sources.col.last'), accessorFn: (r) => r.last_received ?? '', cell: ({ row }) => (row.original.last_received ? <span title={fmtDateTime(row.original.last_received)}>{fmtAgo(row.original.last_received)}</span> : <span className="text-muted">{t('sources.never')}</span>) },
-            { id: 'rate', header: () => <span className="block text-right">{t('sources.col.rate')}</span>, accessorFn: (r) => r.lines_per_hour, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.lines_per_hour)}</span> },
-            { id: 'actions', header: t('sources.col.actions'), enableSorting: false, cell: ({ row: { original: r } }) => (
-              <div className="flex gap-1">
-                <Button size="sm" onClick={() => setGuide(r)} aria-label={t('sources.guideFor', { name: r.name })}>{t('sources.guide')}</Button>
-                <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setEditing(r)} aria-label={t('sources.editFor', { name: r.name })}>{t('sources.edit')}</Button>
-                <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setDeleting(r)} aria-label={t('sources.deleteFor', { name: r.name })}>{t('sources.delete')}</Button>
-              </div>
-            ) },
+            { id: 'state', header: t('sources.col.state'), accessorFn: (r) => r.state, cell: ({ row: { original: r } }) => {
+              const last = lastOf(r)
+              return <span className="grid whitespace-nowrap"><StateDot tone={STATE_TONE[r.state]}>{t(`sources.state.${r.state}`)}</StateDot>{last ? <span className="text-caption text-muted" title={fmtDateTime(last)}>{fmtAgo(last)}</span> : null}</span>
+            } },
+            { id: 'rate', header: () => <span className="block text-right">{t('sources.col.rate')}</span>, accessorFn: (r) => r.lines_per_hour, cell: ({ row: { original: r } }) => <span className="block text-right tabular-nums">{isMirror(r) && !r.save_lines ? '–' : fmtNumber(r.lines_per_hour)}</span> },
+            { id: 'kept', header: t('sources.col.kept'), accessorFn: (r) => (r.save_lines ? r.keep_hours : 0), cell: ({ row: { original: r } }) => keptCell(r) },
+            { id: 'actions', header: t('sources.col.actions'), enableSorting: false, cell: ({ row: { original: r } }) => actions(r) },
           ]
           const hints = d.sources.filter((s) => s.state !== 'receiving')
           return (
@@ -157,24 +174,22 @@ function SourcesSection() {
               {/* /devices/setup is the admin's: anyone else is told who can add it, not sent to a forbidden page (#875 r1) */}
               {!d.box.ip && !d.box.lan ? (isAdmin ? <DependencyLink className="mb-3" reason={t('sources.noIpReason')} to={LAN_RANGE} label={t('sources.noIpLink')} />
                 : <p className="mb-3 text-meta text-muted">{t('sources.noIpReason')} {t('sources.noIpAskAdmin')}</p>) : null}
+              <PausedNotice s={d} />
               <UnknownSenders data={d} isAdmin={isAdmin} onAdd={(u) => { setAddFrom(u); setAdding(true) }} onEdit={setEditing} />
-                <DataTable urlKey="log-sources" caption={t('sources.caption')} data={d.sources} columns={columns} rowTone={(r) => (r.state === 'silent' ? 'warn' : undefined)}
+                <DataTable urlKey="log-sources" caption={t('sources.caption')} data={rows} columns={columns} rowTone={(r) => (r.state === 'silent' ? 'warn' : undefined)}
                   empty={<EmptyState title={t('sources.emptyTitle')} info={t('sources.emptyBodyInfo')}>{t('sources.emptyBody')}</EmptyState>}
                   mobileRow={(r) => (
                     <div className="grid gap-1.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="grid">
-                          <RowTitle to={r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.name}</RowTitle>
-                          <span className="text-caption text-muted">{CATALOG[r.kind].name}</span>
+                          <RowTitle to={!isMirror(r) && r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.name}</RowTitle>
+                          <span className="text-caption text-muted">{isMirror(r) ? t('sources.mirrorReads') : CATALOG[r.kind].name}</span>
                         </div>
                         <StateDot tone={STATE_TONE[r.state]}>{t(`sources.state.${r.state}`)}</StateDot>
                       </div>
-                      <p className="text-meta text-muted">{r.sender_ip}, {protoLabel(r)} {r.port}, {r.last_received ? fmtRelative(r.last_received) : t('sources.never')}</p>
-                      <div className="flex flex-wrap gap-1">
-                        <Button size="sm" onClick={() => setGuide(r)} aria-label={t('sources.guideFor', { name: r.name })}>{t('sources.guide')}</Button>
-                        <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setEditing(r)} aria-label={t('sources.editFor', { name: r.name })}>{t('sources.edit')}</Button>
-                        <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setDeleting(r)} aria-label={t('sources.deleteFor', { name: r.name })}>{t('sources.delete')}</Button>
-                      </div>
+                      <p className="text-meta text-muted">{isMirror(r) ? r.iface : `${r.sender_ip}, ${protoLabel(r)} ${r.port}`}, {lastOf(r) ? fmtRelative(lastOf(r)!) : t('sources.never')}</p>
+                      {keptCell(r)}
+                      {actions(r)}
                     </div>
                   )} />
               {hints.length ? (
@@ -182,9 +197,11 @@ function SourcesSection() {
                   {hints.map((s) => <li key={s.id}><span className="font-medium text-ink">{s.name}:</span> {s.state === 'silent' ? t('sources.silentHint', { port: s.port }) : t('sources.neverHint')}</li>)}
                 </ul>
               ) : null}
+              <SharedLimit s={d} />
               {d.box.tls ? <BoxCertificate tls={d.box.tls} /> : null}
               {adding ? <SourceFormDialog open sender={addFrom ?? undefined} onOpenChange={(o) => { if (!o) { setAdding(false); setAddFrom(null) } }} onAdded={setGuide} /> : null}
               {editing ? <SourceFormDialog key={editing.id} open source={editing} onOpenChange={(o) => { if (!o) setEditing(null) }} /> : null}
+              <SourceStorageDialog source={storing} onClose={() => setStoring(null)} />
               <DeleteDialog source={deleting} onClose={() => setDeleting(null)} />
               <ConfigDialog source={guide} boxIp={d.box.ip} lan={d.box.lan} onClose={() => setGuide(null)} />
             </>
@@ -213,6 +230,13 @@ export const eventsLinkFor = (r: Pick<IocPair, 'dest' | 'first_seen'>) => `?${ne
  */
 function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
   const { t } = useTranslation('logs')
+  // No source saves its lines (a mirror port alone, saving off): no link to a search that is always empty.
+  const kept = useSources().data
+  const hasLines = !kept || !!kept.mirror?.save_lines || kept.sources.some((s) => s.save_lines || s.oldest_line_at)
+  const dest = (r: IocPair) => {
+    const cls = r.dest_kind === 'ip' ? 'whitespace-nowrap tabular-nums' : '[overflow-wrap:anywhere]'
+    return hasLines ? <Link to={eventsLinkFor(r)} className={`link ${cls}`} aria-label={t('digest.bad.showLogs', { dst: r.dest })} title={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link> : <span className={cls} title={t('digest.bad.noLines')}>{r.dest}</span>
+  }
   const list = useListParams('bad')
   const [params, setParams] = useSearchParams()
   const win = params.get('bad.window') === '24h' ? '24h' : '7d'
@@ -237,7 +261,7 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
     ) },
     { id: 'dst', header: t('digest.bad.col.dst'), cell: ({ row: { original: r } }) => (
       <div className="grid gap-0.5">
-        <Link to={eventsLinkFor(r)} className={r.dest_kind === 'ip' ? 'link whitespace-nowrap tabular-nums' : 'link [overflow-wrap:anywhere]'} aria-label={t('digest.bad.showLogs', { dst: r.dest })} title={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
+        {dest(r)}
         {r.listed_as ? <span className="flex items-center gap-1 text-caption text-muted">{t('digest.bad.listedAs', { name: r.listed_as })}<InfoTip topic={t('digest.bad.listedAs', { name: r.listed_as })}>{t('digest.bad.listedAsHint')}</InfoTip></span> : null}
         {r.other_devices > 0 ? <span className="text-caption text-muted">{t('digest.bad.otherDevices', { count: r.other_devices })}</span> : null}
         {r.blocked > 0 ? <span className="flex items-center gap-1"><Tag tone="warn">{r.blocked === r.hits ? t('digest.bad.blocked') : t('digest.bad.blockedSome', { count: r.blocked, hits: r.hits })}</Tag><InfoTip topic={t('digest.bad.blocked')}>{t('digest.bad.blockedHint')}</InfoTip></span> : null}
@@ -270,7 +294,7 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
             server={{ total: d.total, list }} filtered={!!list.q} onClearFilters={clear}
             mobileRow={(r) => (
               <div className="grid gap-1">
-                <Link to={eventsLinkFor(r)} className={r.dest_kind === 'ip' ? 'link whitespace-nowrap tabular-nums' : 'link [overflow-wrap:anywhere]'} aria-label={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
+                {dest(r)}
                 <span className="text-meta">{r.asset_name ?? r.src_ip}{r.asset_name ? ` (${r.src_ip})` : ''}</span>
                 <span className="text-caption text-muted">{t('digest.bad.mobileLine', { count: r.hits, time: fmtAgo(r.last_seen), confidence: Math.round(r.confidence * 100) })}</span>
                 {r.other_devices > 0 ? <span className="text-caption text-muted">{t('digest.bad.otherDevices', { count: r.other_devices })}</span> : null}
@@ -341,7 +365,7 @@ function DigestView({ view }: { view: Exclude<LogView, 'events'> }) {
   )
 }
 
-function EventsSection({ sources }: { sources: LogSource[] }) {
+function EventsSection({ sources }: { sources: SourceRow[] }) {
   const { t } = useTranslation('logs')
   // Range, source and keyword are in the URL (events.window, events.source, events.q): a link from a bad connection opens the lines
   // of its destination, and reload or back keeps them
@@ -420,67 +444,13 @@ function Message({ e }: { e: LogEvent }) {
   return <span className="font-mono text-caption [overflow-wrap:anywhere]" title={e.line}>{e.app ? <span className="text-muted">{e.app}: </span> : null}{e.message}</span>
 }
 
-/** Bytes as the page says them: decimal units, one decimal from MB up. */
-function sizeText(n: number) {
-  if (n >= 1e12) return `${(n / 1e12).toFixed(1)} TB`
-  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`
-  if (n >= 1e3) return `${Math.round(n / 1e3)} kB`
-  return `${n} B`
-}
-
-function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHour: number }) {
-  const { t } = useTranslation('logs')
-  const set = useSetRetention()
-  const isAdmin = useCan('admin')
-  const days = s.retention_days
-  // The size of the retention at the rate measured from what is kept; before an hour of logs, a guess from the lines per hour.
-  const rate = ratePerDay(s)
-  const size = sizeText(Math.max(1e6, Math.round(rate !== null ? rate * days : linesPerHour * 24 * days * 220)))
-  const [pending, setPending] = useState<number | null>(null)
-  // A longer time is saved from the list at once (a refusal toasts); a shorter one is confirmed in a dialog, which shows a refusal and stays open.
-  const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(errorText(er)) })
-  const shorten = (n: number) => set.mutate(n, { onSuccess: () => { toast.success(t('retention.saved')); setPending(null) } })
-  const logsBytes = s.logs_used_bytes ?? s.logs_bytes ?? null // what the storage limit counts (pages in use); the file size when it cannot be read
-  const freeBytes = s.disk_free_bytes ?? null
-  return (
-    <Section id="retention" label={t('retention.title')} description={rate !== null || linesPerHour > 0 ? t('retention.description', { days, size }) : t('retention.descriptionNone')}>
-      <PausedNotice s={s} />
-      <Card className="max-w-xl">
-      <Field label={t('retention.label')} htmlFor="ret-days" className="max-w-xs">
-        <Select id="ret-days" value={days} disabled={!isAdmin || set.isPending} title={isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })}
-          onChange={(e) => { const n = Number(e.target.value); if (n < days) setPending(n); else lengthen(n) }}>
-          {[7, 30, 90, 180].map((n) => <option key={n} value={n}>{t('retention.option', { n })}</option>)}
-        </Select>
-      </Field>
-      <KeptLine s={s} />
-      <dl className="mt-4 grid max-w-xs grid-cols-[auto_1fr] items-center gap-x-6 gap-y-1 text-sm">
-        <StorageLimitRow s={s} />
-        <dt className="text-muted">{t('retention.usedLabel')}</dt><dd className="text-right">{logsBytes === null ? t('retention.unknown') : sizeText(logsBytes)}</dd>
-        <dt className="text-muted">{t('retention.freeLabel')}</dt><dd className="text-right">{freeBytes === null ? t('retention.unknown') : sizeText(freeBytes)}</dd>
-      </dl>
-      </Card>
-      <Dialog open={pending !== null} onOpenChange={(o) => { if (!o && !set.isPending) setPending(null) }}>
-        {pending !== null ? (
-          <DialogContent title={t('retention.shortenTitle', { n: pending })} description={t('retention.shortenBody', { n: pending })}>
-            <DialogFooter error={set}>
-              <Button disabled={set.isPending} onClick={() => setPending(null)}>{t('common:cancel')}</Button>
-              <Button variant="danger" busy={set.isPending} busyLabel={t('common:busy.saving')} onClick={() => shorten(pending)}>{t('retention.shortenConfirm')}</Button>
-            </DialogFooter>
-          </DialogContent>
-        ) : null}
-      </Dialog>
-    </Section>
-  )
-}
-
 // Old links: #anchors of the one-page layout, and the tabs of the layout before this one (?tab=digest|events), land on their view.
 const ANCHOR: Record<string, { tab?: string; view?: LogView }> = { sources: { tab: 'sources' }, retention: { tab: 'retention' }, bad: { view: 'bad' }, new: { view: 'new' }, spikes: { view: 'spikes' }, events: { view: 'events' } }
 
 /**
  * Logs is one explorer: the headline (what today's logs say), the saved filters with their counts (bad destinations, new log types,
- * spikes, all lines), the one list they choose, then the AI digest. Log sources and storage are one level down (`?tab=sources`,
- * `?tab=retention`), each a page of its own with the way back.
+ * spikes, all lines), the one list they choose, then the AI digest. Settings, one level down (`?tab=sources`; `?tab=retention` of older
+ * links is the same page), has every source with what it keeps, the mirror port among them, and the limit they share.
  */
 function Content() {
   const { t } = useTranslation('logs')
@@ -494,8 +464,11 @@ function Content() {
   const badWin = params.get('bad.window') === '24h' ? '24h' : '7d'
   const badList = useBadConnections({ window: badWin, q: '', sort: params.get('bad.sort') === 'hits' ? 'hits' : 'last', offset: 0, limit: 25 })
   let status: string | null = null
-  const noSources = sources.data?.sources.length === 0
-  const noLogs = !noSources && digest.data !== undefined && digest.data.lines_24h === 0
+  const mirror = sources.data?.mirror ?? null
+  const noSources = sources.data?.sources.length === 0 && !mirror
+  const mirrorOnly = sources.data?.sources.length === 0 && !!mirror
+  // what the mirror port saw is worth reading while no source sends a line
+  const noLogs = !noSources && !mirrorOnly && !badList.data?.total && digest.data !== undefined && digest.data.lines_24h === 0
   const learning = digest.data !== undefined && digest.data.history_days < digest.data.baseline_days
   if (noSources) status = t('titleNoSources')
   else if (noLogs) status = t('titleNoLogs')
@@ -507,7 +480,7 @@ function Content() {
     const total = listed?.total ?? 0
     // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
     const unmatched = total === 0 && b.length === 0 && (feedsOn === false || !digest.data.ioc_matching)
-    if (total + n.length + s.length === 0) status = learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
+    if (total + n.length + s.length === 0) status = mirrorOnly ? t('titleMirrorOnly') : learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
     else {
       const all = !!listed && listed.items.length >= total
       const attempts = all ? listed.items.filter((r) => r.blocked > 0 && r.blocked === r.hits).length : 0
@@ -531,23 +504,19 @@ function Content() {
     return <Navigate replace to={{ search: `?${p}`, hash: '' }} />
   }
   const tab = params.get('tab')
-  const linesPerHour = sourceList.reduce((n, x) => n + x.lines_per_hour, 0)
-  const crumbs = [{ label: t('common:shell.logs'), to: '/logs' }]
-  if (tab === 'sources') return (
+  const linesPerHour = [...sourceList, ...(mirror ? [mirror] : [])].reduce((n, x) => n + x.lines_per_hour, 0)
+  const all: SourceRow[] = mirror ? [mirror, ...sourceList] : sourceList
+  const receiving = all.filter((x) => x.state === 'receiving').length
+  if (tab === 'sources' || tab === 'retention') return (
     <>
-      <PageHeader breadcrumbs={crumbs} title={t('sources.title')} stories={['S-LOG-1']} summary={sources.data ? t('sources.summary', { count: sourceList.filter((x) => x.state === 'receiving').length, total: sourceList.length, lines: fmtNumber(linesPerHour) }) : null} />
+      <PageHeader breadcrumbs={[{ label: t('common:shell.logs'), to: '/logs' }]} title={t('settings.title')} stories={['S-LOG-1']}
+        summary={sources.data ? t('sources.summary', { count: receiving, total: all.length, lines: fmtNumber(linesPerHour) }) : null} />
       <SourcesSection />
     </>
   )
-  if (tab === 'retention' && !sources.data) return <><PageHeader breadcrumbs={crumbs} title={t('retention.title')} /><QueryState query={sources}>{() => null}</QueryState></>
-  if (tab === 'retention' && sources.data) return (
-    <>
-      <PageHeader breadcrumbs={crumbs} title={t('retention.title')} />
-      <RetentionSection s={sources.data} linesPerHour={linesPerHour} />
-    </>
-  )
   const d = digest.data
-  const receiving = sourceList.filter((x) => x.state === 'receiving').length
+  const notSending = all.length - receiving
+  const buttonTitle = notSending > 0 ? t('settings.notSendingTitle', { count: notSending }) : undefined
   const bad = d?.bad_connections ?? []
   // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
   const matchable = bad.length > 0 || (feedsOn !== false && !!d?.ioc_matching)
@@ -558,10 +527,7 @@ function Content() {
       <PageHeader title={t('common:shell.logs')} stories={['S-LOG-1', 'S-LOG-2', 'S-LOG-4']}
         info={<><p>{t('pageInfo')}</p>{d && !noSources && !noLogs ? <p>{t(learning ? 'metaLearning' : 'meta', { lines: fmtNumber(d.lines_24h), days: d.baseline_days })} {t('updated', { time: fmtDateTime(d.generated_at) })}</p> : null}</>}
         summary={status}
-        actions={sources.data ? <>
-          {noSources ? null : <Button asChild><Link to={keep('?tab=sources')}>{t('sources.button', { sending: receiving, total: sourceList.length })}</Link></Button>}
-          <Button asChild variant="ghost"><Link to={keep('?tab=retention')}>{t('retention.button', { count: sources.data.retention_days })}</Link></Button>
-        </> : null} />
+        actions={<Button asChild><Link to={keep('?tab=sources')} title={buttonTitle}><Settings2 />{t('settings.button')} <Counter count={notSending} label={t('settings.notSending')} /></Link></Button>} />
       {sources.data && !noSources ? <PausedNotice s={sources.data} /> : null}
       {noSources ? (
         // the first step is right here: the sources list with its Add, and any sender the box already drops
@@ -576,7 +542,7 @@ function Content() {
             { value: 'spikes', label: t('views.spikes'), count: d?.spikes.length, title: t('views.spikesTitle') },
             { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
           ]} />
-          {view === 'events' ? <EventsSection sources={sourceList} /> : <DigestView view={view} />}
+          {view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
           <Slot name="logs.panels" props={{}} />
         </>
       )}

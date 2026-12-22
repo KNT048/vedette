@@ -387,9 +387,6 @@ var (
 	rn319AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-	rn410AllowedHeaders = map[string]string{
-		"PUT": "Content-Type",
-	}
 	rn406AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
@@ -397,6 +394,9 @@ var (
 		"POST": "Content-Type",
 	}
 	rn400AllowedHeaders = map[string]string{
+		"PUT": "Content-Type",
+	}
+	rn410AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
 	rn411AllowedHeaders = map[string]string{
@@ -9021,31 +9021,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 
-				case 'r': // Prefix: "retention"
-
-					if l := len("retention"); len(elem) >= l && elem[0:l] == "retention" {
-						elem = elem[l:]
-					} else {
-						break
-					}
-
-					if len(elem) == 0 {
-						// Leaf node.
-						switch r.Method {
-						case "PUT":
-							s.handleLogsPutLogsRetentionRequest([0]string{}, elemIsEscaped, w, r)
-						default:
-							s.notAllowed(w, r, notAllowedParams{
-								allowedMethods: "PUT",
-								allowedHeaders: rn410AllowedHeaders,
-								acceptPost:     "",
-								acceptPatch:    "",
-							})
-						}
-
-						return
-					}
-
 				case 's': // Prefix: "s"
 
 					if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
@@ -9146,16 +9121,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 
 							// Param: "id"
-							// Leaf parameter, slashes are prohibited
+							// Match until "/"
 							idx := strings.IndexByte(elem, '/')
-							if idx >= 0 {
-								break
+							if idx < 0 {
+								idx = len(elem)
 							}
-							args[0] = elem
-							elem = ""
+							args[0] = elem[:idx]
+							elem = elem[idx:]
 
 							if len(elem) == 0 {
-								// Leaf node.
 								switch r.Method {
 								case "DELETE":
 									s.handleLogsDeleteLogsSourcesIDRequest([1]string{
@@ -9175,6 +9149,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 
 								return
+							}
+							switch elem[0] {
+							case '/': // Prefix: "/storage"
+
+								if l := len("/storage"); len(elem) >= l && elem[0:l] == "/storage" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch r.Method {
+									case "PUT":
+										s.handleLogsPutLogsSourcesIDStorageRequest([1]string{
+											args[0],
+										}, elemIsEscaped, w, r)
+									default:
+										s.notAllowed(w, r, notAllowedParams{
+											allowedMethods: "PUT",
+											allowedHeaders: rn410AllowedHeaders,
+											acceptPost:     "",
+											acceptPatch:    "",
+										})
+									}
+
+									return
+								}
+
 							}
 
 						}
@@ -21420,31 +21423,6 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 
-				case 'r': // Prefix: "retention"
-
-					if l := len("retention"); len(elem) >= l && elem[0:l] == "retention" {
-						elem = elem[l:]
-					} else {
-						break
-					}
-
-					if len(elem) == 0 {
-						// Leaf node.
-						switch method {
-						case "PUT":
-							r.name = LogsPutLogsRetentionOperation
-							r.summary = "Change log retention (7, 30, 90 or 180 days)"
-							r.operationID = "logs_put_logs_retention"
-							r.operationGroup = ""
-							r.pathPattern = "/logs/retention"
-							r.args = args
-							r.count = 0
-							return r, true
-						default:
-							return
-						}
-					}
-
 				case 's': // Prefix: "s"
 
 					if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
@@ -21529,7 +21507,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "GET":
 								r.name = LogsGetLogsSourcesOperation
-								r.summary = "Declared log sources, where the box listens, retention period"
+								r.summary = "Declared log sources, the mirror port as a source, what each keeps, where the box listens, the shared storage limit"
 								r.operationID = "logs_get_logs_sources"
 								r.operationGroup = ""
 								r.pathPattern = "/logs/sources"
@@ -21559,20 +21537,19 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 
 							// Param: "id"
-							// Leaf parameter, slashes are prohibited
+							// Match until "/"
 							idx := strings.IndexByte(elem, '/')
-							if idx >= 0 {
-								break
+							if idx < 0 {
+								idx = len(elem)
 							}
-							args[0] = elem
-							elem = ""
+							args[0] = elem[:idx]
+							elem = elem[idx:]
 
 							if len(elem) == 0 {
-								// Leaf node.
 								switch method {
 								case "DELETE":
 									r.name = LogsDeleteLogsSourcesIDOperation
-									r.summary = "Delete a log source; already received logs are kept until retention expires"
+									r.summary = "Delete a log source; already received logs are kept as long as the source kept them"
 									r.operationID = "logs_delete_logs_sources_id"
 									r.operationGroup = ""
 									r.pathPattern = "/logs/sources/{id}"
@@ -21592,6 +21569,33 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return
 								}
 							}
+							switch elem[0] {
+							case '/': // Prefix: "/storage"
+
+								if l := len("/storage"); len(elem) >= l && elem[0:l] == "/storage" {
+									elem = elem[l:]
+								} else {
+									break
+								}
+
+								if len(elem) == 0 {
+									// Leaf node.
+									switch method {
+									case "PUT":
+										r.name = LogsPutLogsSourcesIDStorageOperation
+										r.summary = "Change how a source keeps its lines (id \"span\" is the mirror port): saved or only read, for how long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found"
+										r.operationID = "logs_put_logs_sources_id_storage"
+										r.operationGroup = ""
+										r.pathPattern = "/logs/sources/{id}/storage"
+										r.args = args
+										r.count = 1
+										return r, true
+									default:
+										return
+									}
+								}
+
+							}
 
 						}
 
@@ -21608,7 +21612,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "PUT":
 								r.name = LogsPutLogsStorageLimitOperation
-								r.summary = "Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit"
+								r.summary = "Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or null for automatic (70% of the space there is for logs). It lowers the automatic limit and never raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the most, down to 90% of it. 400 bad_storage_limit"
 								r.operationID = "logs_put_logs_storage_limit"
 								r.operationGroup = ""
 								r.pathPattern = "/logs/storage-limit"

@@ -165,6 +165,8 @@ func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 		return readable, knownNothing
 	}
 	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }
+	// with no software line, the name of a computer's system is no version of anything the match compares
+	osVersioned := func(v string) bool { return versioned(v) && !computerOS(v) }
 	if len(a.Software) > 0 {
 		// a Windows build without its update revision is a version still missing (winBuildOnly)
 		if !slices.ContainsFunc(a.Software, func(s Software) bool { return !versioned(s.Version) || winBuildOnlyRow(s) }) {
@@ -172,11 +174,22 @@ func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 		}
 		return readable, knownSome
 	}
-	if versioned(a.AgentOS) || versioned(a.SNMPOS) || versioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return versioned(x.OS) }) ||
-		slices.ContainsFunc(a.AskedOS, func(x Announcement) bool { return versioned(x.OS) }) {
+	if osVersioned(a.AgentOS) || osVersioned(a.SNMPOS) || osVersioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return osVersioned(x.OS) }) ||
+		slices.ContainsFunc(a.AskedOS, func(x Announcement) bool { return osVersioned(x.OS) }) {
 		return readable, knownVersioned
 	}
 	return readable, knownSome
+}
+
+// computerOS says text names a general-purpose computer system (Windows, a Linux distribution or kernel, macOS, BSD). Its name alone
+// gives the match nothing to compare: the "11" of "Windows 11" is the product, and a system's release says nothing of the software
+// installed on it, so such a device still waits for a version.
+func computerOS(text string) bool {
+	switch familyOf(text) {
+	case "windows", "linux", "macos":
+		return true
+	}
+	return slices.Contains(platformsIn(text), "bsd")
 }
 
 func b2i(b bool) int {

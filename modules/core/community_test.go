@@ -261,6 +261,33 @@ func TestCommunity_TheRelayIsTheAdministratorsElseTheBuiltInOne(t *testing.T) {
 	}
 }
 
+// A build made from source never sends to the relay built into the release, not even on a copy of a box's database with sharing on;
+// an address an administrator set still works. A release and a test-channel build send.
+func TestCommunity_AnUnreleasedBuildNeverSendsToTheBuiltInRelay(t *testing.T) {
+	t.Parallel()
+	builtIn := strings.TrimPrefix(core.DefaultRelayURL, "https://")
+	for _, c := range []struct{ version, privacy, want string }{ // want: the Host sent to, "" nothing sent
+		{"0.0.0-dev", "", ""},
+		{"0.0.0-dev", `{"community_share":true}`, ""},
+		{"0.0.0-dev", relayOn, "example.com"},
+		{"1.2.4", "", builtIn},
+		{"0.0.1-test.n1", "", builtIn},
+	} {
+		e := newCommunityEnv(t, c.privacy)
+		m, err := core.NewCommunity(core.CommunityConfig{DB: e.db, Audit: audit.New(nil), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return e.now },
+			Version: c.version, Source: e.src, RelayClient: e.relay.client(), FeedClient: e.feed.Client(), FeedBase: e.feed.URL, Trust: e.feed.rel.Keys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Share(t.Context()); err != nil {
+			t.Fatalf("%s %s: %v", c.version, c.privacy, err)
+		}
+		if got := strings.Join(e.relay.hosts, " "); got != c.want {
+			t.Errorf("%s %s: sent to %q, want %q", c.version, c.privacy, got, c.want)
+		}
+	}
+}
+
 // The built-in address is in RelayURL's canonical form, as the share run and the Privacy page read it.
 func TestCommunity_TheBuiltInRelayIsCanonical(t *testing.T) {
 	t.Parallel()

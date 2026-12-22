@@ -195,9 +195,9 @@ func (s *Service) appendActivity(ctx context.Context, tx *sql.Tx, e ActivityEntr
 		b, _ := json.Marshal(sealed.Links)
 		links = string(b)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO ai_activity (id, ts, job, profile, profile_id, outcome, stop, retried, model, trigger, hooks, tools, input_hash, output_hash, summary, tokens_in, tokens_out, result, links, prev_hash, hash)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		sealed.ID, sealed.TS, sealed.Job, sealed.Profile, nullable(e.ProfileID), nullable(e.Outcome), nullable(e.Stop), e.Retried, sealed.Model, sealed.Trigger, string(hooks), string(tools), sealed.InputHash, sealed.OutputHash, sealed.Summary,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO ai_activity (id, ts, job, profile, profile_id, outcome, stop, retried, tokens_cached, model, trigger, hooks, tools, input_hash, output_hash, summary, tokens_in, tokens_out, result, links, prev_hash, hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sealed.ID, sealed.TS, sealed.Job, sealed.Profile, nullable(e.ProfileID), nullable(e.Outcome), nullable(e.Stop), e.Retried, e.TokensCached, sealed.Model, sealed.Trigger, string(hooks), string(tools), sealed.InputHash, sealed.OutputHash, sealed.Summary,
 		sealed.TokensIn, sealed.TokensOut, string(sealed.Result), links, sealed.PrevHash, sealed.Hash); err != nil {
 		return ActivityEntry{}, fmt.Errorf("ai: write activity: %w", err)
 	}
@@ -412,6 +412,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	}
 	entry.InputHash = HashContent(prompt.System + "\n" + prompt.User)
 	req := provider.Request{System: prompt.System, Messages: []provider.Message{{Role: provider.RoleUser, Text: prompt.User}}, Schema: spec.Schema, MaxTokens: spec.MaxTokens}
+	if spec.Actor == "system" || spec.tools != nil || spec.call != nil {
+		req.CachePrefix = prompt.Stable // the same instructions go again within minutes: the next call of the job, or the next turn of this one
+	}
 
 	if spec.call != nil {
 		res, err = spec.call(ctx, hooks, prompt, req)
@@ -420,7 +423,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 		if err != nil && res.Profile != "" { // a turn answered before the failure: its tokens are spent and its profile is known
 			entry.Profile, entry.ProfileID, entry.Model = res.Profile, res.ProfileID, res.Model
-			entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+			entry.use(res.Response.Usage)
 		}
 	} else if spec.tools != nil {
 		res, err = s.converse(ctx, spec, hooks, prompt, req)
@@ -428,7 +431,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		entry.Hooks = dedupe(append(entry.Hooks, spec.tools.names...))
 		if err != nil && res.Profile != "" { // a turn answered before the failure: its tokens are spent and its profile is known
 			entry.Profile, entry.ProfileID, entry.Model = res.Profile, res.ProfileID, res.Model
-			entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+			entry.use(res.Response.Usage)
 		}
 	} else {
 		res, err = s.router.Call(ctx, spec.Job, req)
@@ -448,7 +451,8 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		// \u escape cannot hide a word from an after_ai pattern
 		res.Response.Text = unfence(res.Response.Text)
 	}
-	entry.Profile, entry.ProfileID, entry.Model, entry.TokensIn, entry.TokensOut = res.Profile, res.ProfileID, res.Model, res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+	entry.Profile, entry.ProfileID, entry.Model = res.Profile, res.ProfileID, res.Model
+	entry.use(res.Response.Usage)
 	entry.Stop, entry.Retried = string(res.Response.Stop), retrySent(res)
 	entry.OutputHash = HashContent(res.Response.Text)
 	entry.Result = ResultOK
@@ -689,7 +693,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		m := runMeterOf(ctx)
 		s.nameLastProfile(&entry, res)
 		if entry.TokensIn+entry.TokensOut == 0 { // one request at a time through the router: its usage, the cut answer's retry included
-			entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+			entry.use(res.Response.Usage)
 		}
 		entry.Summary, entry.Outcome = fmt.Sprintf("Stopped: this run used %s tokens, the most one run may use.", number(m.spent)), OutcomeCapped
 		if rerr := s.record(ctx, entry); rerr != nil {
@@ -851,7 +855,7 @@ func failedRetry(res CallResult) (Attempt, bool) {
 // made (a cap) or failed (the provider), and says that, with the cap's or the provider's own code rather than "cut off".
 func (s *Service) retryFailed(ctx context.Context, spec JobSpec, entry ActivityEntry, res CallResult, a Attempt) error {
 	entry.Profile, entry.ProfileID, entry.Model = a.Profile, a.ProfileID, a.Model
-	entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+	entry.use(res.Response.Usage)
 	entry.Stop, entry.Retried = string(provider.StopMaxTokens), !a.Skipped
 	cut := fmt.Sprintf("The AI's answer was cut off at the output limit (%s tokens)", number(spec.MaxTokens))
 	var out error

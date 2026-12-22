@@ -31,7 +31,8 @@ var suggestOnly = map[string]gate{"vendor": gateSuggest, "model": gateSuggest, "
 //     maker its enterprise number names. A text heard on the network applies only with its maker, which the card check reads.
 //   - cdp, upnpdesc, webua and the banners: suggestions (no real device, or a wrong value on one).
 //
-// The AI layer: maker and model from what it read, an OS only when the text it read is an SNMP description, never a type.
+// The AI layer: maker and model from what it read, an OS only when the text it read is an SNMP description, a type
+// only from the profile of a device whose type is unknown, and only one that stands next to what else the device may be (profile.go).
 var appliedGates = gateTable{
 	SourceRecog: {
 		"sysdescr":   {"vendor": gateApply, "model": gateApply, "os": gateSuggest, "kind": gateSuggest},
@@ -50,10 +51,12 @@ var appliedGates = gateTable{
 	},
 	// The AI layer passed its bar for maker and model (a labelled corpus of 38 device texts and the real devices of a test network: no
 	// wrong maker or model after the box's checks); they apply as values Vedette has not confirmed, demoted by people's "Not this". Its
-	// OS stays a suggestion until the catalogue-line path takes it.
+	// OS stays a suggestion until the catalogue-line path takes it. The type passed its own bar on profiles: of 38 fragile, industrial and
+	// medical devices none was read as a type that is safe to scan, and no real device of two test networks was.
 	SourceAI: {
-		"sysdescr": {"vendor": gateApply, "model": gateApply, "os": gateSuggest, "kind": gateNever},
-		"*":        {"vendor": gateApply, "model": gateApply, "os": gateNever, "kind": gateNever},
+		"sysdescr":  {"vendor": gateApply, "model": gateApply, "os": gateSuggest, "kind": gateNever},
+		saysProfile: {"vendor": gateNever, "model": gateNever, "os": gateNever, "kind": gateApply},
+		"*":         {"vendor": gateApply, "model": gateApply, "os": gateNever, "kind": gateNever},
 	},
 }
 

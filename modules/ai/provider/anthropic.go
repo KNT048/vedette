@@ -19,6 +19,10 @@ func (a *anthropic) Complete(ctx context.Context, r Request) (Response, error) {
 	if err := checkRequest(r); err != nil {
 		return Response{}, err
 	}
+	return withOptional(a.h.base.String()+"\x00"+a.model, r, func(r Request) (Response, error) { return a.send(ctx, r) })
+}
+
+func (a *anthropic) send(ctx context.Context, r Request) (Response, error) {
 	body, err := a.encode(r)
 	if err != nil {
 		return Response{}, err
@@ -41,6 +45,7 @@ type anBlock struct {
 	ToolUseID string          `json:"tool_use_id,omitempty"`
 	Content   string          `json:"content,omitempty"`
 	IsError   bool            `json:"is_error,omitempty"`
+	Cache     map[string]any  `json:"cache_control,omitempty"`
 }
 
 // The versions of Anthropic's server tools for web search and page fetch.
@@ -106,8 +111,18 @@ func (a *anthropic) encode(r Request) (map[string]any, error) {
 			return nil, badResponse("unknown message role")
 		}
 	}
+	if r.CacheTurns && len(msgs) > 0 { // the next request of the conversation starts with all of this one
+		switch m := &msgs[len(msgs)-1]; c := m.Content.(type) {
+		case string:
+			m.Content = []anBlock{{Type: "text", Text: c, Cache: ephemeral()}}
+		case []anBlock:
+			c[len(c)-1].Cache = ephemeral()
+		}
+	}
 	body := map[string]any{"model": a.model, "max_tokens": r.MaxTokens, "messages": msgs}
-	if r.System != "" {
+	if stable, rest, ok := r.split(); ok {
+		body["system"] = textBlocks(stable, rest)
+	} else if r.System != "" {
 		body["system"] = r.System
 	}
 	if len(r.Tools) > 0 || r.Web != nil {
@@ -154,8 +169,10 @@ func decodeAnthropic(data []byte) (Response, error) {
 		} `json:"stop_details"`
 		Model string `json:"model"`
 		Usage struct {
-			In     *int `json:"input_tokens"`
+			In     *int `json:"input_tokens"` // the prompt less what the cache read and stored
 			Out    *int `json:"output_tokens"`
+			Read   int  `json:"cache_read_input_tokens"`
+			Write  int  `json:"cache_creation_input_tokens"`
 			Server *struct {
 				Searches int `json:"web_search_requests"`
 			} `json:"server_tool_use"`
@@ -177,6 +194,15 @@ func decodeAnthropic(data []byte) (Response, error) {
 	u, ok := usage(w.Usage.In, w.Usage.Out)
 	if !ok {
 		return Response{}, badResponse("missing or out-of-range token usage")
+	}
+	if r, wr := w.Usage.Read, w.Usage.Write; r > 0 && r <= MaxUsageTokens || wr > 0 && wr <= MaxUsageTokens {
+		r, wr = min(max(r, 0), MaxUsageTokens), min(max(wr, 0), MaxUsageTokens)
+		u.InputTokens = min(u.InputTokens+r+wr, MaxUsageTokens)
+		u = u.cached(r, wr)
+	}
+	if w.Stop == "schema_enforcement_failed" { // the answer did not match the schema and the provider says so: asked again later, not the question's fault
+		err := &Error{Kind: ErrBadResponse, Message: "the answer did not match the schema", Usage: u, Started: true}
+		return Response{}, err
 	}
 	if w.Stop == "refusal" {
 		cat := ""

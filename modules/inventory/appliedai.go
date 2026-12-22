@@ -88,6 +88,8 @@ type TextReading struct {
 	Index                                      int
 	CannotTell                                 bool
 	Maker, Model, Version, Product, Confidence string
+	Type                                       string   // of a profile only: the device type
+	CouldBe                                    []string // of a profile only: the other types it may be
 }
 
 // KeptReading is the reading kept of a text: Set names the candidates it was read with, Product is the chosen candidate's
@@ -97,6 +99,8 @@ type KeptReading struct {
 	At                                         time.Time
 	CannotTell                                 bool
 	Maker, Model, Version, Product, Confidence string
+	Type                                       string
+	CouldBe                                    []string
 }
 
 // SetDeviceReader sets the door the AI's reading goes through (the binary sets it once while wiring, before the jobs start).
@@ -124,7 +128,11 @@ type readDevice struct {
 }
 
 // saysText is one text a device keeps: its kind, hash, text and when the device last said it.
-type saysText struct{ kind, hash, text, heard string }
+type saysText struct {
+	kind, hash, text, heard string
+	// careful is, for a profile, whether a type read from it stands next to the other types it may be (carefulTypes); nil otherwise
+	careful func(typ string, others []string) bool
+}
 
 // readText is one distinct text a pass may ask about, with the devices that keep it.
 type readText struct {
@@ -166,6 +174,9 @@ func (s *Service) AIIdentityPass(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if devs, err = s.addProfiles(ctx, devs); err != nil {
+		return err
+	}
 	ids := make([]string, len(devs))
 	for i, d := range devs {
 		ids[i] = d.id
@@ -202,6 +213,11 @@ func (s *Service) AIIdentityPass(ctx context.Context) error {
 	all, err := s.saysHashes(ctx)
 	if err != nil {
 		return err
+	}
+	for _, t := range texts {
+		if t.kind == saysProfile { // no device keeps a profile in the store: it is what the box holds now
+			all = append(all, t.hash)
+		}
 	}
 	return s.reader.Forget(ctx, all)
 }
@@ -371,7 +387,7 @@ func (s *Service) dueTexts(ctx context.Context, texts []*readText, kept map[stri
 	}
 	var due []*readText
 	for i, t := range may {
-		if i < len(cands) {
+		if i < len(cands) && t.kind != saysProfile { // a profile is read for the type only
 			t.cands = withoutRejectedLines(cands[i], t.holders, rejected)
 		}
 		if !s.sendable(ctx, t) {
@@ -564,7 +580,7 @@ func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptRe
 	for j, t := range batch {
 		k := KeptReading{Hash: t.hash, Set: textTag(t.q.Print), At: now, CannotTell: true, Confidence: "low"}
 		if r, ok := by[j+1]; ok {
-			k = KeptReading{Hash: t.hash, Set: textTag(t.q.Print), At: now, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Confidence: r.Confidence}
+			k = KeptReading{Hash: t.hash, Set: textTag(t.q.Print), At: now, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Type: r.Type, CouldBe: r.CouldBe, Confidence: r.Confidence}
 			if i := slices.IndexFunc(t.cands, func(c TextCandidate) bool { return c.ID == r.Product }); r.Product != "" && i >= 0 {
 				k.Product = t.cands[i].Product
 			}
@@ -574,9 +590,9 @@ func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptRe
 	return out
 }
 
-// readUsable says a kept reading gives a value: it tells, it is sure enough (high or medium) and it holds a maker, a model or a product.
+// readUsable says a kept reading gives a value: it tells, it is sure enough (high or medium) and it holds a maker, a model, a product or a type.
 func readUsable(k KeptReading) bool {
-	return !k.CannotTell && (k.Confidence == "high" || k.Confidence == "medium") && (k.Maker != "" || k.Model != "" || k.Product != "")
+	return !k.CannotTell && (k.Confidence == "high" || k.Confidence == "medium") && (k.Maker != "" || k.Model != "" || k.Product != "" || k.Type != "")
 }
 
 // withoutRejectedLines leaves out the candidates every device that keeps the text rejected as its system, so the AI is never asked
@@ -599,6 +615,9 @@ func withoutRejectedLines(cs []TextCandidate, holders []string, rejected map[str
 func everyValueRejected(k KeptReading, t *readText, rejected map[string]map[[2]string]bool) bool {
 	if !readUsable(k) {
 		return false
+	}
+	if t.kind == saysProfile {
+		return !slices.ContainsFunc(t.holders, func(h string) bool { return !rejected[h][[2]string{"kind", ValueKey("kind", k.Type)}] })
 	}
 	for _, h := range t.holders {
 		if len(textValues(k, saysText{kind: t.kind, hash: t.hash, text: t.text}, rejected[h])) > 0 {
@@ -678,6 +697,13 @@ func readCertainty(confidence string) float64 {
 // checks it too): the model as one or more whole runs of the text's letters and digits side by side, the version as a whole word, the
 // maker as whole runs of the text or the vendor of the chosen product.
 func textValues(k KeptReading, t saysText, rej map[[2]string]bool) []AppliedValue {
+	if t.kind == saysProfile {
+		v, ok := profileValue(k, t)
+		if !ok || rej[[2]string{"kind", ValueKey("kind", v.Value)}] {
+			return nil
+		}
+		return []AppliedValue{v}
+	}
 	cert := readCertainty(k.Confidence)
 	if k.CannotTell || cert == 0 {
 		return nil

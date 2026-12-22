@@ -39,7 +39,13 @@ type Decision struct {
 	IP          netip.Addr
 	Scope       string
 	Consentable bool
+	// VersionsOnly: the policy refuses the device (its type is unknown, its gentle scan is done), but what it most likely is may be scanned:
+	// the versions scan (-sV, no -O) at Rate may read its services, and nothing else (owed.go).
+	VersionsOnly bool
 }
+
+// checkable says the window may check the device: the policy allows it, or its versions may be read.
+func (d Decision) checkable() bool { return (d.Allowed || d.VersionsOnly) && !d.Never }
 
 // Asset is a device as the scanner needs it.
 type Asset struct {

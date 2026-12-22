@@ -377,20 +377,18 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		return out
 	}
 	for turn := range askMaxTurns {
-		req.Messages = msgs
+		req.Messages, req.CacheTurns = msgs, turn < askMaxTurns-1
 		res, err := s.router.Call(lctx, spec.Job, req)
 		attempts = append(attempts, res.Attempts...)
 		if err != nil {
 			// a turn cut at the limit whose retry could not be made still spent its tokens
-			usage.InputTokens += res.Response.Usage.InputTokens
-			usage.OutputTokens += res.Response.Usage.OutputTokens
+			usage = usage.Plus(res.Response.Usage)
 			if lctx.Err() != nil && ctx.Err() == nil {
 				err = errAskDeadline
 			}
 			return merged(), err
 		}
-		usage.InputTokens += res.Response.Usage.InputTokens
-		usage.OutputTokens += res.Response.Usage.OutputTokens
+		usage = usage.Plus(res.Response.Usage)
 		last = res
 		calls := res.Response.ToolCalls
 		if res.Response.Stop == provider.StopMaxTokens { // cut at the output limit even after the router's retry: the calls in it may be

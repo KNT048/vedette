@@ -5,9 +5,9 @@ import { assetsStore, findingsStore } from '@/mocks/stores'
 import { BOX_ID } from '@/features/inventory/mocks'
 import type { Asset } from '@/lib/types'
 import { fmtDate } from '@/lib/format'
-import type { AskTable, ToolCall } from './types'
+import type { AskAction, AskCommand, AskTable, ToolCall } from './types'
 
-export interface Answer { answer: string[]; table: AskTable | null; tool_calls: ToolCall[]; citations: { title: string }[] }
+export interface Answer { answer: string[]; table: AskTable | null; tool_calls: ToolCall[]; citations: { title: string }[]; commands?: AskCommand[]; actions?: AskAction[] }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')
 const name = (a: Asset) => a.name ?? a.hostname ?? a.model?.value ?? a.ip
@@ -33,6 +33,23 @@ export function answerQuestion(question: string): Answer {
   const inv = { title: `Inventory: ${boxApart(assets)} searched` } // the box itself is named apart (inventoryCite)
   const tc = (tool: string, args: string, rows: Asset[]): ToolCall => ({ tool, args, result: boxApart(rows) })
 
+  function limitRdp(a: Asset): Answer {
+    const code = "Get-NetFirewallRule -DisplayGroup 'Remote Desktop'\nSet-NetFirewallRule -DisplayGroup 'Remote Desktop' -RemoteAddress <ADMIN_NETWORK>"
+    return {
+      answer: [`Allow Remote Desktop on ${name(a)} from your admin network only.`, 'Run these lines on the device itself. Vedette runs nothing: check them, then paste them.'],
+      table: null, citations: [inv], tool_calls: [tc('search_assets', JSON.stringify({ text: name(a) }), [a]), { tool: 'answer_with_commands', args: '{}', result: '1 block' }],
+      commands: [{
+        title: `Limit RDP on ${name(a)} to the admin network`, where: 'PowerShell as administrator', code,
+        placeholders: [{ name: '<ADMIN_NETWORK>', label: 'Admin network', example: '192.168.1.0/24' }],
+        side_effect: 'Remote Desktop from any other address stops working, including your own session if you connect from outside that network.',
+        undo: "Set-NetFirewallRule -DisplayGroup 'Remote Desktop' -RemoteAddress Any",
+        verify: `From a computer outside <ADMIN_NETWORK>, Test-NetConnection ${a.ip} -Port 3389 fails; from inside it succeeds.`,
+        basis: 'general', based_on: 'Windows Defender Firewall rules', check: [], undo_warnings: [], device: { id: a.id, name: name(a) },
+        warnings: [{ line: 2, kind: 'lockout', text: 'can cut off your own remote session' }],
+      }],
+    }
+  }
+
   function assetTable(rows: Asset[], extra?: { col: string; of: (a: Asset) => string }): AskTable {
     return {
       columns: ['Device', 'IP', 'Type', extra?.col ?? 'Operating system'],
@@ -46,6 +63,8 @@ export function answerQuestion(question: string): Answer {
   }
 
   if (has(q, ['rdp', '3389', 'remote desktop'])) {
+    const target = assets.find((a) => q.includes(norm(name(a))))
+    if (target && has(q, ['limit', 'restrict', 'block', 'how do i', 'command'])) return limitRdp(target)
     const rows = assets.filter((a) => a.services.some((s) => s.port === 3389))
     const answer = rows.length
       ? [`${plural(rows.length, 'device')} ${rows.length === 1 ? 'has' : 'have'} RDP (port 3389) open on the internal network: ${list(rows.map(name))}.`, 'This port is open on the internal network; nothing shows it is exposed to the Internet. The External exposure page shows which ports are really visible from outside.']
@@ -59,6 +78,7 @@ export function answerQuestion(question: string): Answer {
     return {
       answer: rows.length ? [`${plural(rows.length, 'device')} ${rows.length === 1 ? 'is' : 'are'} not added yet: ${list(rows.map(name))}.`, 'Open Devices to add, mark as unknown or delete. A device using a random MAC address is often a phone; still ask its owner.'] : ['No device is waiting to be added.'],
       table: rows.length ? assetTable(rows, { col: 'First seen', of: (a) => fmtDate(a.first_seen) }) : null,
+      actions: rows.slice(0, 1).map((a) => ({ kind: 'approve_device' as const, id: a.id, name: name(a), href: `/devices/${a.id}` })),
       tool_calls: [tc('search_assets', '{"approved": false}', rows)], citations: [inv],
     }
   }
@@ -70,6 +90,7 @@ export function answerQuestion(question: string): Answer {
     const conf = rows.filter((f) => f.status === 'confirmed')
     const lst = list(rows.map((f) => `${f.cve} on ${nameOf(f.asset_id)}`))
     return {
+      actions: rows.slice(0, 1).map((f) => ({ kind: 'handle_finding' as const, id: f.id, name: `${f.cve} on ${nameOf(f.asset_id)}`, href: `/findings/${f.id}` })),
       answer: rows.length ? [onlyConfirmed ? `${plural(rows.length, 'finding')} ${rows.length === 1 ? 'is' : 'are'} confirmed: ${lst}.` : `${plural(rows.length, 'finding')} ${rows.length === 1 ? 'is' : 'are'} unresolved, ${conf.length} of them confirmed: ${lst}.`, conf.length ? 'A confirmed finding means a safe scan sample saw signs of the vulnerability, the device itself reports an affected version, or a person checked it; handle these first, then the suspected ones.' : 'All findings are suspected from the version or product; none is confirmed yet.'] : ['There are no unresolved findings.'],
       table: rows.length ? { columns: ['Device', 'CVE', 'Status', 'Severity'], rows: rows.map((f) => ({ href: `/findings/${f.id}`, cells: [nameOf(f.asset_id), f.cve, f.status === 'confirmed' ? 'Confirmed' : 'Suspected', SEV[f.severity] ?? f.severity] })) } : null,
       tool_calls: [{ tool: 'list_findings', args: onlyConfirmed ? '{"status": "confirmed"}' : '{"status": ["confirmed", "suspected"]}', result: plural(rows.length, 'finding') }], citations: [{ title: `Findings: ${plural(findings.length, 'record')} searched` }],
@@ -83,6 +104,7 @@ export function answerQuestion(question: string): Answer {
     return {
       answer: [`There ${rows.length === 1 ? 'is' : 'are'} ${rows.length} NAS: ${list(rows.map((a) => `${name(a)} (${a.os?.value ?? 'version unknown'})`))}.`, ...rows.filter((a) => withF(a) > 0).map((a) => `${name(a)} has ${plural(withF(a), 'unresolved finding')}.`)],
       table: assetTable(rows, { col: 'Unresolved findings', of: (a) => String(withF(a)) }),
+      actions: rows.slice(0, 1).map((a) => ({ kind: 'check_device' as const, id: a.id, name: name(a), href: `/devices/${a.id}` })),
       tool_calls: [tc('search_assets', '{"kind": "nas"}', rows), { tool: 'list_findings', args: `{"asset_id": [${rows.map((a) => `"${a.id}"`).join(', ')}]}`, result: plural(rows.reduce((n, a) => n + withF(a), 0), 'finding') }], citations: [inv, { title: 'Findings per device' }],
     }
   }

@@ -1,12 +1,13 @@
 // A person's write whose result was still coming when the box answered (`outcome.state` pending: the device's match went on past the
 // request's wait; or failed while another device still matched): the device page reads it later (GET /findings/outcome, with the
-// write's `since`, `follow.after` and `follow.other_changes`) and says "Your last change (09:21): …" until it settled. Every write that
+// write's `since`, `follow.after` and `follow.other_changes`) and says "Your last change (09:21): …" until it settled; on any other page
+// the shell reads it (components/common/OutcomeFollower), refreshes the lists and says it once. Every write that
 // answers `outcome` passes its answer through `follow` (web/src/test/outcomeGuard.test.ts holds it), so no page has to remember to.
 // Kept for the browser tab (sessionStorage), so a reload of the device page still says what came of the change. The later read is one
 // query per (device, write) (useLaterOutcome): every line that says the result of that write reads the same answer.
 import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api } from './api'
+import { api, ApiError } from './api'
 import type { Outcome } from './outcome'
 
 /** The answer of a write that says what came of it (`outcome`, absent from an older box). */
@@ -16,10 +17,12 @@ export type WithOutcome<T = object> = T & { outcome?: Outcome }
  *  page got the answer (`at`: the reads are quick at first, then slower). */
 export type Later = { since: string; after: number; others: boolean; at: number }
 
-/** One device a write's result is read for later. */
-export type Followed = Later & { device: string }
+/** One device a write's result is read for later. `ended`: it is not read any more (the result is in, or the box refused to say);
+ *  `result`: what came of it. */
+export type Followed = Later & { device: string; ended?: boolean; result?: Outcome }
 
 const KEY = 'vedette.outcome.follow'
+const OWNER = 'vedette.outcome.owner'
 /** A change older than this is no longer "your last change". */
 export const FOLLOW_MS = 60 * 60_000
 
@@ -71,6 +74,28 @@ export function forget(device: string) {
   if (all().some((f) => f.device === device)) save(all().filter((f) => f.device !== device))
 }
 
+/** The result of a change is in (or, without one, the box refused to say): it is not read again, and its device's page still says it. */
+export function endFollow(f: Followed, result?: Outcome) {
+  save(all().map((x) => (x.device === f.device && x.since === f.since && x.after === f.after ? { ...x, ended: true, ...(result ? { result } : {}) } : x)))
+}
+
+let owner: string | null = null
+const ownerOf = () => {
+  try { return owner ??= sessionStorage.getItem(OWNER) } catch { return owner }
+}
+
+/** The changes noted in this tab are the signed-in person's: another person signing in starts with none. */
+export function followFor(user: string) {
+  const was = ownerOf()
+  if (was === user) return
+  owner = user
+  try { sessionStorage.setItem(OWNER, user) } catch { /* kept for this page only */ }
+  save(was === null ? all() : [])
+}
+
+/** The box's last word: the device is gone, or this person may not read it. Any other failure (no network, a restart) is read past. */
+export const isFinalError = (e: unknown) => e instanceof ApiError && [400, 403, 404].includes(e.status)
+
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 
 /** The change of a device whose result the page reads later, if any. */
@@ -78,7 +103,15 @@ export function useFollowed(device: string): Followed | undefined {
   return useSyncExternalStore(subscribe, all, all).find((x) => x.device === device)
 }
 
-/** How often the device page reads a pending result: every 2 s for the first minute, then every 10 s (a match of a large device
+const NONE: Followed[] = []
+
+/** Every change of the person noted in this tab (OutcomeFollower); none until followFor said they are theirs. */
+export function useAllFollowed(user: string): Followed[] {
+  const read = () => (ownerOf() === user ? all() : NONE)
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** How often the shell reads a pending result: every 2 s for the first minute, then every 10 s (a match of a large device
  *  takes minutes). A test shortens it. */
 export const FOLLOW_POLL = { fast: 2_000, slow: 10_000, fastFor: 60_000 }
 
@@ -94,7 +127,7 @@ export function useLaterOutcome(device: string, later: Later | undefined, poll =
     enabled: !!later, retry: false,
     // a result that settled stays as it was read (a later read would count what changed after it too)
     staleTime: Infinity,
-    refetchInterval: (x) => (!poll || !later || x.state.status === 'error' || (x.state.data && x.state.data.state !== 'pending') ? false
+    refetchInterval: (x) => (!poll || !later || Date.now() - later.at > FOLLOW_MS || isFinalError(x.state.error) || (x.state.data && x.state.data.state !== 'pending') ? false
       : Date.now() - later.at < FOLLOW_POLL.fastFor ? FOLLOW_POLL.fast : FOLLOW_POLL.slow),
   })
 }
@@ -102,6 +135,7 @@ export function useLaterOutcome(device: string, later: Later | undefined, poll =
 /** Tests start from nothing noted. */
 export function resetFollowed() {
   items = []
-  try { sessionStorage.removeItem(KEY) } catch { /* nothing kept */ }
+  owner = null
+  try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(OWNER) } catch { /* nothing kept */ }
   for (const l of listeners) l()
 }

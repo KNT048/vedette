@@ -3985,8 +3985,8 @@ func orList(names []string) string {
 type speakIndex struct {
 	byKey map[string][]int // normalised vendor and product of a row's CPE and of each of its exact names (identity, AI's included)
 	byPkg map[string][]int // distribution|source package of a row its distribution's data can judge (swInfo.pkgDistro)
-	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern, an AI product read by its own
-	// names); win: the Windows release rows (an entry naming Windows or a component its monthly update services reaches them)
+	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern); win: the Windows release
+	// rows (an entry naming Windows or a component its monthly update services reaches them)
 	always, win []int
 }
 
@@ -4001,7 +4001,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 		}
 	}
 	for i, in := range d.infos {
-		always := d.own != nil && d.own[i] != nil
+		always := false
 		if in.hasCPE {
 			if v, p, ok := in.cpe.normNames(); ok {
 				add(v+"\x00"+p, i)
@@ -4009,7 +4009,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 				always = true
 			}
 		}
-		for _, id := range in.ids {
+		for _, id := range in.ids { // of a row with an AI product, its own names among them (ownRow reads the row by those alone)
 			if id.prefix || id.fw != nil { // a device's own firmware is named by its model's grammar, not by one key
 				always = true
 				continue
@@ -4042,7 +4042,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 // unaffected names (Vuln.StatedUnaffected), a Windows release row when an entry
 // row names Windows or a component its update services (winNamesWindows), a row whose distribution and source package v's
 // distribution data names in any release (distroVerdict also reads other releases: distroReleasedAfterFix), and every row with a
-// prefix name, a pattern CPE or an AI product. It answers true, every row, when v carries what reaches a row by other names: a
+// prefix name or a pattern CPE. It answers true, every row, when v carries what reaches a row by other names: a
 // vendor's own rows (schemeNames), release-line data (lineJudge), description statements (describedJudge), Oracle's Java SE
 // (vendorRowsOf reads its trains for every Java row), or an entry CPE whose vendor or product is not a literal. Every other row can
 // produce nothing: matchOne, uncheckedRow, askRow and the distribution's "no fix yet" all need one of these (the package's tests read

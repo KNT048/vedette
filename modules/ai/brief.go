@@ -332,7 +332,11 @@ func untrustedAddrs(code string, trusted []netip.Addr) []string {
 			add(t)
 		}
 	}
-	for _, t := range ipv6Like.FindAllString(code, -1) {
+	for _, m := range ipv6Like.FindAllStringIndex(code, -1) {
+		if m[0] > 0 && isWordByte(code[m[0]-1]) {
+			continue // the end of a longer word: APT::Periodic::Update holds "c::", which is no address
+		}
+		t := code[m[0]:m[1]]
 		raw := strings.Trim(t, "[]")
 		host, _, hasBits := strings.Cut(raw, "/")
 		if strings.Count(host, ":") < 2 {

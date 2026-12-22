@@ -113,6 +113,32 @@ func encodeAiGetAiAskConnectionsResponse(response *AiGetAiAskConnectionsOK, w ht
 	return nil
 }
 
+func encodeAiGetAiAskProgressIDResponse(response *AiGetAiAskProgressIDOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeAiGetAiAskSuggestionsResponse(response *AiGetAiAskSuggestionsOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeAiGetAiAssignmentsResponse(response *AiGetAiAssignmentsOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)

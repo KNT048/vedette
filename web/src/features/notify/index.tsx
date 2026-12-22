@@ -1,15 +1,13 @@
-import { lazy, Suspense, type ComponentType } from 'react'
+import type { ComponentType } from 'react'
 import { Bell } from 'lucide-react'
 import type { Feature } from '@/app/feature'
-import { Loading } from '@/components/common/States'
+import { loadedPart } from '@/components/common/loadedPart'
 import ChannelsSettings from './ChannelsSettings'
 
 // Module notify (S-ALERT-1, S-ALERT-3, S-NOT-1). incidents at /incidents (trap, bad address, log anomaly, unknown device); old /alerts redirects.
 // Vulnerability notices show on the finding (slot finding.panels). Channels, quiet hours and the daily summary live in Settings, section `channels`
 // (tabs Channels and Settings); the sent-message history is its page /settings/channels/history.
-const FindingNotices = lazy(() => import('./FindingNotices'))
-const wrap = (C: ComponentType<Record<string, unknown>>): ComponentType<Record<string, unknown>> =>
-  function Wrapped(props) { return <Suspense fallback={<Loading />}><C {...props} /></Suspense> }
+const FindingNotices = loadedPart(() => import('./FindingNotices'))
 const legacy = () => import('./LegacyRedirect').then((m) => ({ Component: m.default }))
 
 export const feature: Feature = {
@@ -24,5 +22,5 @@ export const feature: Feature = {
   ],
   nav: [{ to: '/incidents', label: 'common:shell.incidents', icon: Bell, module: 'notify', group: 'pinned', order: 30 }],
   settings: [{ id: 'channels', label: 'common:shell.channels', group: 'alerts', module: 'notify', minRole: 'admin', order: 10, element: <ChannelsSettings /> }],
-  slots: { 'finding.panels': wrap(FindingNotices) },
+  slots: { 'finding.panels': FindingNotices as ComponentType<Record<string, unknown>> },
 }

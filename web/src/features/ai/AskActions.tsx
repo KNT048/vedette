@@ -1,4 +1,5 @@
-import { lazy, Suspense, useId, useState } from 'react'
+import { useId, useState } from 'react'
+import { loadedPart } from '@/components/common/loadedPart'
 import { Link } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +19,7 @@ import { ActionError } from './parts'
 import type { AskAction } from './types'
 
 // The findings dialog is loaded only when a person opens it from a card.
-const HandleDialog = lazy(() => import('@/features/findings/HandleDialog').then((m) => ({ default: m.HandleDialog })))
+const HandleDialog = loadedPart(async () => ({ default: (await import('@/features/findings/HandleDialog')).HandleDialog }), null)
 
 /** A box path only: the link of a card never leaves the box. */
 const local = (href: string) => (/^\/(?!\/)/.test(href) ? href : '/')
@@ -73,10 +74,8 @@ function Handle({ action }: { action: AskAction }) {
       <Button size="sm" busy={open && finding.isFetching && !f} busyLabel={t('common:busy.working')} onClick={() => { setAsked(true); setOpen(true); if (finding.isError) void finding.refetch() }}>{t('act.handle_finding.button')}</Button>
       <ActionError error={finding.error} />
       {open && f ? (
-        <Suspense fallback={null}>
-          <HandleDialog decide title={t('findings:decide.title', { cve: f.cve })} rows={[{ id: f.id, cve: f.cve }]} onClose={() => setOpen(false)}
-            device={{ id: f.asset?.id ?? f.asset_id, name: deviceName(f.asset, t('findings:removedDevice')), ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false, public: null }} />
-        </Suspense>
+        <HandleDialog decide title={t('findings:decide.title', { cve: f.cve })} rows={[{ id: f.id, cve: f.cve }]} onClose={() => setOpen(false)}
+          device={{ id: f.asset?.id ?? f.asset_id, name: deviceName(f.asset, t('findings:removedDevice')), ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false, public: null }} />
       ) : null}
     </div>
   )

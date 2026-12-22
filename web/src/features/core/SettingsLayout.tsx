@@ -1,5 +1,5 @@
-import { useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { useMemo, useState, useSyncExternalStore, type ComponentType, type KeyboardEvent } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLoaderData, useLocation, useNavigate, useParams, type LoaderFunctionArgs, type ShouldRevalidateFunctionArgs } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { SETTINGS_GROUPS, settingsSections, type SettingsGroupId, type SettingsSection } from '@/app/feature'
@@ -211,9 +211,17 @@ function SettingsNotFound() {
   )
 }
 
+/** The loader of /settings/:section: the section's file is here before the section opens, so the page never shows a skeleton for it. */
+export async function loadSection({ params }: LoaderFunctionArgs): Promise<ComponentType | null> {
+  return (await settingsSections.find((s) => s.id === params.section)?.load?.())?.default ?? null
+}
+/** A tab or a filter of the section (?tab=) changes nothing the loader reads. */
+export const sameSection = ({ currentParams, nextParams }: ShouldRevalidateFunctionArgs) => currentParams.section !== nextParams.section
+
 export function SettingsRoute() {
   const { t } = useTranslation('core')
   const { section } = useParams()
+  const Page = useLoaderData<typeof loadSection>()
   const a = useAllowed()
   if (!a.ready) return <Loading />
   const s = settingsSections.find((x) => x.id === section)
@@ -224,7 +232,7 @@ export function SettingsRoute() {
   }
   if (!a.on.has(s.module)) return <ModuleOff module={s.module} page />
   if (a.hidden(s)) return <ModuleOff module={ownerOf(s)} page />
-  return <PageModule.Provider value={ownerOf(s)}>{s.element}</PageModule.Provider>
+  return <PageModule.Provider value={ownerOf(s)}>{Page ? <Page /> : s.element}</PageModule.Provider>
 }
 
 /** My account is the user menu's page now; the old /settings/account (links, bookmarks, SSO `next`) lands there with its ?query and #anchor. */

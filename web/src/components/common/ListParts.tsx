@@ -2,6 +2,7 @@ import { Children, isValidElement, type MouseEvent, type ReactNode } from 'react
 import { Link } from 'react-router'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapse } from '@/components/ui/collapse'
 import { cn } from '@/lib/utils'
 import { ListSearch } from './Pager'
 
@@ -90,12 +91,14 @@ export type RowToggle = { open: boolean; onToggle: () => void; label: string; co
  *            version) and `badges` on the same line
  *   meta     at most two short muted lines under it
  *   actions  the row's buttons, on the right, vertically centred on the title block
- *   children the opened part (or a row's details that are always shown), under the title block, indented to it
+ *   panel    the part `toggle` opens, under the title block, indented to it: pulled open and folded back (Collapse, which takes the
+ *            toggle's `controls` as its id)
+ *   children a row's details that are always shown, in the same place
  *   off      a row that is turned off (a disabled connection): dimmed
  */
-export function ListRow({ rank, toggle, title, to, href, sub, badges, meta, actions, children, label, testId, off = false }: {
+export function ListRow({ rank, toggle, title, to, href, sub, badges, meta, actions, panel, children, label, testId, off = false }: {
   rank?: number; toggle?: RowToggle | null; title: ReactNode; to?: string; href?: string; sub?: ReactNode; badges?: ReactNode
-  meta?: readonly [ReactNode?, ReactNode?]; actions?: ReactNode; children?: ReactNode; label?: string; testId?: string; off?: boolean
+  meta?: readonly [ReactNode?, ReactNode?]; actions?: ReactNode; panel?: ReactNode; children?: ReactNode; label?: string; testId?: string; off?: boolean
 }) {
   const lines = (meta ?? []).filter((m) => m !== null && m !== undefined && m !== false && m !== '')
   const lead = rank !== undefined || toggle !== undefined
@@ -103,7 +106,7 @@ export function ListRow({ rank, toggle, title, to, href, sub, badges, meta, acti
   const indent = rank !== undefined ? (toggle !== undefined ? 'sm:pl-15' : 'sm:pl-6') : toggle !== undefined ? 'sm:pl-9' : undefined
   // an off row dims its name only: a faded row would take its small text below the contrast minimum
   return (
-    <article aria-label={label} data-testid={testId} className="grid gap-2">
+    <article aria-label={label} data-testid={testId} className="grid grid-cols-[minmax(0,1fr)]">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {/* basis-64: on a narrow row the actions wrap under the title block instead of squeezing it */}
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-1">
@@ -126,7 +129,8 @@ export function ListRow({ rank, toggle, title, to, href, sub, badges, meta, acti
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {Children.toArray(children).length ? <div className={cn('min-w-0', indent)}>{children}</div> : null}
+      {Children.toArray(children).length ? <div className={cn('min-w-0 pt-2', indent)}>{children}</div> : null}
+      {toggle && panel ? <Collapse id={toggle.controls} open={toggle.open} className={cn('pt-2', indent)}>{panel}</Collapse> : null}
     </article>
   )
 }

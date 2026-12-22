@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { Bot, ChevronDown, ExternalLink, MoreHorizontal, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { Collapse } from '@/components/ui/collapse'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
 import { TextLink } from '@/components/common/TextLink'
@@ -533,9 +534,8 @@ export function PossibleCveRow({ r, settled = false }: { r: PossibleRow; settled
               {heldLine(t, r.held)}</span> : cause(r)}
           </span><Tried r={r} /></Fragment> : null,
       ]}
-      actions={r.state === 'proposal' && r.check ? <ProposalActions r={r} /> : settled ? <AnswerMenu r={r} only="affected" /> : perCve ? <AnswerMenu r={r} /> : null}>
-      {open && r.check ? <div id={panel}><CheckDetails check={r.check} /></div> : null}
-    </ListRow>
+      actions={r.state === 'proposal' && r.check ? <ProposalActions r={r} /> : settled ? <AnswerMenu r={r} only="affected" /> : perCve ? <AnswerMenu r={r} /> : null}
+      panel={r.check ? <CheckDetails check={r.check} /> : null} />
   )
 }
 
@@ -930,9 +930,8 @@ function CoveredLine({ l, text, withDevice }: { l: PossibleLine; text: string; w
   return (
     <ListRow testId="covered-line" label={withDevice ? `${l.device.name}: ${name}` : name} title={name} sub={withDevice ? l.device.name : undefined}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('possible.covered.toggleOf', { software: name, device: l.device.name }) }}
-      meta={[text]}>
-      {open ? <div id={panel}><Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} /></div> : null}
-    </ListRow>
+      meta={[text]}
+      panel={<Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />} />
   )
 }
 
@@ -946,16 +945,14 @@ export function Settled({ device }: { device: string }) {
   if (!rows.length) return null
   const exploited = exploitedOf(rows)
   return (
-    <div className="grid gap-2" data-testid="settled">
+    <div data-testid="settled">
       <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls="possible-settled">
         {exploited ? t('possible.settled.toggleExploited', { count: rows.length, exploited }) : t('possible.settled.toggle', { count: rows.length })}
       </ExpandToggle>
-      {open ? (
-        <div id="possible-settled" className="grid gap-1 sm:pl-6">
-          <p className="text-meta text-muted">{t('possible.settled.body')}</p>
-          <Rows rows={rows} settled label={t('possible.settled.caption')} />
-        </div>
-      ) : null}
+      <Collapse id="possible-settled" open={open} className="grid gap-1 pt-2 sm:pl-6">
+        <p className="text-meta text-muted">{t('possible.settled.body')}</p>
+        <Rows rows={rows} settled label={t('possible.settled.caption')} />
+      </Collapse>
     </div>
   )
 }
@@ -995,16 +992,14 @@ export function Answered({ device }: { device: string }) {
   const total = q.data?.total ?? 0
   if (!total) return null
   return (
-    <div className="grid gap-2" data-testid="answered">
+    <div data-testid="answered">
       <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls="possible-answered">{t('possible.answered.toggle', { count: total })}</ExpandToggle>
-      {open ? (
-        <div id="possible-answered" className="grid gap-1 sm:pl-6">
-          <RowList label={t('possible.answered.caption')}>
-            {q.data!.items.map((x) => <AnsweredRow key={x.id} x={x} />)}
-          </RowList>
-          {total > q.data!.items.length ? <p className="text-meta text-muted">{t('possible.answered.more', { count: total - q.data!.items.length })}</p> : null}
-        </div>
-      ) : null}
+      <Collapse id="possible-answered" open={open} className="grid gap-1 pt-2 sm:pl-6">
+        <RowList label={t('possible.answered.caption')}>
+          {q.data!.items.map((x) => <AnsweredRow key={x.id} x={x} />)}
+        </RowList>
+        {total > q.data!.items.length ? <p className="text-meta text-muted">{t('possible.answered.more', { count: total - q.data!.items.length })}</p> : null}
+      </Collapse>
     </div>
   )
 }

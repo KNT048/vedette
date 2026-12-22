@@ -848,7 +848,8 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	}
 	matched := make(map[string]bool, len(assets))
 	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
-	writeDevice := func(a Asset) (passCount, error) {
+	// read: what a device that changed since the pass read it does (rereadMode).
+	writeDevice := func(a Asset, read rereadMode) (passCount, error) {
 		// under the device's lock, as every match of it (outcome.go): the pass waits for a person's match of it or the reader's. It
 		// records no mark: its device and catalogue were read before the lock, so it never makes another match needless.
 		if err := s.matches.acquire(ctx, a.ID); err != nil {
@@ -856,7 +857,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 		defer s.matches.release(a.ID)
 		s.stamps.drop(a.ID) // kept again only once both its writes are done
-		up, how, err := s.upsertSplit(ctx, a, in)
+		up, how, err := s.upsertSplit(ctx, a, in, read)
 		if err != nil {
 			return how, err
 		}
@@ -883,7 +884,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			unchangedIDs = append(unchangedIDs, a.ID)
 			continue
 		}
-		how, err := writeDevice(a)
+		how, err := writeDevice(a, rereadRetry)
 		if err != nil {
 			if err := skip(a.ID, err); err != nil {
 				return res, err
@@ -896,8 +897,8 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 	}
 	// A device whose reading moved while the pass ran (the first pass after a start matches every device in full, while the box reads
-	// its own packages, agents report back and an update identifies the lines again) was written from the newer reading, but its
-	// counts were of the older one and are not kept. It is read and matched once more, so the pass counts the whole inventory.
+	// its own packages, agents report back and an update identifies the lines again) was not written from the older reading (errDeviceMoved).
+	// It is read and matched once more, so the pass writes and counts the whole inventory.
 	for _, id := range recount {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -910,7 +911,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			delete(covered, id)
 			continue
 		default:
-			_, err = writeDevice(a)
+			_, err = writeDevice(a, rereadInWrite)
 		}
 		if err != nil {
 			if err := skip(id, err); err != nil {
@@ -1126,7 +1127,7 @@ func cveSet(vulns []Vuln) map[string]bool {
 // Once both writes ran on the device as it was read and its decision coverage is counted, the device's match stamp is kept
 // (matchstamp.go): a device the next pass finds unchanged always has the counts of its last full match. how says what the match left
 // for the coverage.
-func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum UpsertResult, how passCount, err error) {
+func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput, read rereadMode) (sum UpsertResult, how passCount, err error) {
 	how = countNone
 	set := in.set
 	idx := set.devIdx(a)
@@ -1156,7 +1157,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		wctx, cancel := context.WithTimeout(wctx, eventWriteTimeout)
 		defer cancel()
 		pre := &partMatch{dm: dm, idx: part}
-		r, err := s.upsertPart(wctx, a, pick(dev, part), judged, &whole, true, pre)
+		r, err := s.upsertPart(wctx, a, pick(dev, part), judged, &whole, read, pre)
 		last, stampable = pre, stampable && pre.wrote && !pre.changed
 		sum.Created = append(sum.Created, r.Created...)
 		sum.Touched += r.Touched
@@ -1166,11 +1167,15 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		return err
 	}
 	if len(allBacklog) > 0 {
-		if err := add(s.cfg.Backlog(ctx), backlog, allBacklog); err != nil {
-			return sum, how, err
-		}
+		err = add(s.cfg.Backlog(ctx), backlog, allBacklog)
 	}
-	if err := add(ctx, recent, allRecent); err != nil {
+	if err == nil {
+		err = add(ctx, recent, allRecent)
+	}
+	if errors.Is(err, errDeviceMoved) { // that write wrote nothing: the caller reads the device and matches it again
+		return sum, countMoved, nil
+	}
+	if err != nil {
 		return sum, how, err
 	}
 	switch {
@@ -1214,7 +1219,7 @@ type passCount uint8
 const (
 	countNone  passCount = iota // written, but its counts could not be taken: it keeps its last ones, if any
 	countDone                   // counted from the readings of this match
-	countMoved                  // written from a newer reading than the one its match was computed for: not counted
+	countMoved                  // it changed since its match was computed: not written, or written from the newer reading; not counted
 	countLeft                   // ignored or deleted before its write: no longer part of the inventory the pass covers
 )
 

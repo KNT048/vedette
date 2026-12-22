@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
+import { Collapse } from '@/components/ui/collapse'
 import { Card } from '@/components/common/Card'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { Notice, Section } from '@/components/common/PageHeader'
@@ -237,9 +238,9 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
       {/* "Scan the LAN now" is the page's own action, in its header, on every tab */}
       {e.id === 'nuclei' && e.enabled ? <VulnChecksButton targets="lan" showProgress={false} /> : null}
       {own ? (
-        <div className="grid gap-3">
+        <div>
           <ExpandToggle open={open} onToggle={() => onOpen(!open)} controls={panelId} label={t('settingsOf', { name: name(e.id) })}>{t('settings')}</ExpandToggle>
-          {open ? <div id={panelId} className="min-w-0 border-l-2 border-rule pl-4">{own}</div> : null}
+          <Collapse id={panelId} open={open} className="pt-3"><div className="border-l-2 border-rule pl-4">{own}</div></Collapse>
         </div>
       ) : null}
       {place ? <Link to={place} className="w-fit text-meta link">{t(`engines.${e.id}.where`)}</Link> : null}

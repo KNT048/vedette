@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
+import { loadedPart } from '@/components/common/loadedPart'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -11,7 +12,7 @@ import { ResourceList, ResourceRow, RowMenu } from '@/components/common/Resource
 import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { StateDot } from '@/components/common/StateDot'
 import { Tag } from '@/components/common/Tag'
-import { EmptyState, Loading, QueryState } from '@/components/common/States'
+import { EmptyState, QueryState } from '@/components/common/States'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Chip } from '@/components/common/StatusChip'
 import { BusyNote } from '@/components/common/BusyNote'
@@ -35,8 +36,8 @@ import { BudgetsAndLimits, fmtTokens } from './SafetyLimits'
 import type { AiConfigView, AiJob, AiProfile, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 import { errorText } from '@/lib/errorText'
 
-const AdvancedTab = lazy(() => import('./harness/AdvancedTab'))
-const ConnectionsMoved = lazy(() => import('./harness/ConnectionsMoved'))
+const AdvancedTab = loadedPart(() => import('./harness/AdvancedTab'))
+const ConnectionsMoved = loadedPart(() => import('./harness/ConnectionsMoved'), null)
 // Four tabs: the AIs and where data goes, what they may spend, the CVE research, and the steering (rules, memory, skills, knowledge,
 // hooks, the log's retention). The ids of the old tabs still open the right place (OldLinks).
 const TABS = ['profiles', 'budgets', 'research', 'advanced'] as const
@@ -118,13 +119,12 @@ export default function AiSettings() {
         {(c) => (
           <>
             <PageHeader title={t('common:shell.aiSettings')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? undefined : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} stories={['S-AI-1', 'S-AI-4', 'S-AI-7']} />
-            {moved ? <div className="mb-4"><Suspense fallback={null}><ConnectionsMoved /></Suspense></div> : null}
+            {moved ? <div className="mb-4"><ConnectionsMoved /></div> : null}
             <PageTabs label={t('tabs.label')} tabs={[
               { id: 'profiles', label: t('tabs.profiles'), panel: <div className="pt-5"><ProfilesTab cfg={c} /></div> },
               { id: 'budgets', label: t('tabs.budgets'), panel: <div className="pt-5"><BudgetsAndLimits key={JSON.stringify([c.tier, c.monthly_budget, c.run_limit, c.conversation_limit, c.repeat_limit, c.hourly_limit])} cfg={c} /></div> },
               { id: 'research', label: t('tabs.research'), panel: <div className="pt-5"><ResearchForm key={JSON.stringify([c.auto_read, c.daily_reads, c.research_mode, c.research_share, c.research_old_box_only])} cfg={c} /></div> },
-              // each lazy panel has its own Suspense (FRONTEND §3)
-              { id: 'advanced', label: t('tabs.advanced'), panel: <div className="pt-5"><Suspense fallback={<Loading />}><AdvancedTab /></Suspense></div> },
+              { id: 'advanced', label: t('tabs.advanced'), panel: <div className="pt-5"><AdvancedTab /></div> },
             ]} />
           </>
         )}

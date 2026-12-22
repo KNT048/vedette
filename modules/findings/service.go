@@ -581,11 +581,12 @@ func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertRes
 }
 
 // matchDevice is one match of a device (OnMatchChanged), its caller holding the device's lock and ctx cut loose (eventContext).
-func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertResult, err error) {
+// read says what the write does when the device reads differently inside it (rereadMode).
+func (s *Service) matchDevice(ctx context.Context, assetID string, read rereadMode) (res UpsertResult, err error) {
 	defer s.wakeResearch() // a new possible CVE, or a changed record, is researched now
 	ctx, ph := withPhases(ctx)
 	defer func() {
-		if t := ph.total(); t >= slowMatch || err != nil && !errors.Is(err, ErrUnknownAsset) {
+		if t := ph.total(); t >= slowMatch || err != nil && !errors.Is(err, ErrUnknownAsset) && !errors.Is(err, errDeviceMoved) {
 			s.cfg.Log.WarnContext(ctx, "findings: a device's match was slow or failed", "device", assetID, "ms", t.Milliseconds(), "steps", ph.String(),
 				"error", fmt.Sprint(err))
 		}
@@ -615,7 +616,7 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 	dev := win.set().forDevice(a)
 	a.winList, a.windowLines = dev, win.hold.linesOf(a.ID)
 	ph.mark("entries")
-	res, err = s.upsert(ctx, a, dev, cveSet(win.vulns), nil, true)
+	res, err = s.upsert(ctx, a, dev, cveSet(win.vulns), nil, read)
 	if err != nil {
 		return res, err
 	}
@@ -631,20 +632,34 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 // (CVE, software line) is created or detected again, a finding of a CVE of vulns that is no longer detected goes away the way the
 // data says (patched with credit, or corrected), and the device's questions are rewritten.
 func (s *Service) UpsertFromMatch(ctx context.Context, a Asset, vulns []Vuln) (UpsertResult, error) {
-	return s.upsert(ctx, a, vulns, cveSet(vulns), nil, false)
+	return s.upsert(ctx, a, vulns, cveSet(vulns), nil, readOnce)
 }
 
 // upsert is UpsertFromMatch. whole, when not nil, is the match of the whole exploited list, whose questions the device's become
 // instead of the ones this vulns list gives: Reconcile writes the backlog and the recent entries in two writes, each of which
 // replaces them.
-func (s *Service) upsert(ctx context.Context, a Asset, vulns []Vuln, judged map[string]bool, whole *MatchResult, reread bool) (UpsertResult, error) {
+func (s *Service) upsert(ctx context.Context, a Asset, vulns []Vuln, judged map[string]bool, whole *MatchResult, reread rereadMode) (UpsertResult, error) {
 	return s.upsertPart(ctx, a, vulns, judged, whole, reread, nil)
 }
 
+// rereadMode says whether a write reads the device again inside itself, and what it does when the device changed since its match was
+// computed (a report or a person's edit arrived meanwhile).
+type rereadMode uint8
+
+const (
+	readOnce      rereadMode = iota // the device given is matched as it is
+	rereadRetry                     // changed: nothing is written, errDeviceMoved; the caller reads the device and matches it again, the writer free meanwhile
+	rereadInWrite                   // changed: matched again inside the write, which holds the box's one writer that long (the last resort: it always ends)
+)
+
+// errDeviceMoved: the device changed while its match was computed, so nothing was written (rereadRetry).
+var errDeviceMoved = errors.New("the device changed while it was matched")
+
 // partMatch is the device's readings of the whole list (devMatch) and the entries of it a write compares (vulns of upsertPart).
 type partMatch struct {
-	dm  *devMatch
-	idx []int
+	dm    *devMatch
+	idx   []int
+	whole bool // vulns are all of dm's entries (idx is not set)
 	// Set by the write: wrote (it ran: the device was neither ignored nor gone), changed (the device read differently inside it, so
 	// its match was computed again for the newer reading) and rows (the device's findings and questions as the write left them).
 	wrote, changed bool
@@ -655,16 +670,16 @@ type partMatch struct {
 // the device is dm's).
 func (p *partMatch) match(have map[string]bool) MatchResult {
 	idx := p.idx
-	if idx == nil {
+	if idx == nil && !p.whole {
 		idx = []int{} // an empty part matches nothing (result reads nil as the whole list)
 	}
 	return p.dm.result(idx, have)
 }
 
 // upsertPart is upsert; pre, when not nil, holds the readings the device's match of vulns is assembled from instead of matching again
-// (the match pass reads every entry once for its two writes and its questions). The device read again inside the write (reread) is
-// matched afresh when it changed.
-func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged map[string]bool, whole *MatchResult, reread bool, pre *partMatch) (UpsertResult, error) {
+// (the match pass reads every entry once for its two writes and its questions). reread says what becomes of a device that changed
+// since it was matched.
+func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged map[string]bool, whole *MatchResult, reread rereadMode, pre *partMatch) (UpsertResult, error) {
 	var since map[string]Have
 	if s.cfg.HaveSince != nil {
 		var err error
@@ -680,19 +695,18 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		return out
 	}
 	// The match is computed before the write, against the findings the device has now, so the writer is held only for the writing;
-	// a finding created meanwhile (a safe check) makes the write compute it again.
+	// a finding created meanwhile (a safe check) or moved to another line makes the write assemble it again from the same readings.
 	ph := phasesOf(ctx)
 	before, err := findingsOf(ctx, s.cfg.DB.Reader(), a.ID)
 	if err != nil {
 		return UpsertResult{}, err
 	}
 	haveBefore := haveOf(before)
-	var matched MatchResult
-	if pre != nil {
-		matched = pre.match(haveBefore)
-	} else {
-		matched = MatchAsset(a, vulns, haveBefore, s.now())
+	readings := pre
+	if readings == nil {
+		readings = &partMatch{dm: newDevMatch(a, vulns, s.now()), whole: true}
 	}
+	matched := readings.match(haveBefore)
 	ph.mark("match")
 	var res UpsertResult
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
@@ -708,7 +722,7 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		// The device as the inventory holds it now: no inventory write can commit while this write runs, so a reading that arrived
 		// after the match was computed (a device that reported its update meanwhile) is matched here, never overwritten by an older one.
 		changed := false
-		if reread {
+		if reread != readOnce {
 			fresh, ok, err := s.cfg.Inventory.MatchInput(ctx, a.ID)
 			if err != nil {
 				return fmt.Errorf("findings: reading the device: %w", err)
@@ -717,7 +731,10 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 				return nil // deleted (or ignored) since the match was computed
 			}
 			fresh.winList, fresh.windowLines = a.winList, a.windowLines
-			if changed = !reflect.DeepEqual(fresh, a); changed {
+			if changed = !reflect.DeepEqual(fresh, a); changed && reread == rereadRetry {
+				return errDeviceMoved // before anything is written
+			}
+			if changed {
 				a = fresh // its entries stay the ones read for the older reading: a product it did not run waits for the next pass
 			}
 		}
@@ -736,13 +753,14 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		}
 		have := haveOf(existing)
 		switch {
-		case !changed && !maps.Equal(have, haveBefore) && pre != nil:
-			matched = pre.match(have)
-		case changed || !maps.Equal(have, haveBefore):
+		case changed:
 			matched = MatchAsset(a, vulns, have, now)
+		case !maps.Equal(have, haveBefore):
+			matched = readings.match(have)
 		}
 		if changed {
 			s.rematched.Add(1)
+			s.cfg.Log.InfoContext(ctx, "findings: a device kept changing while it was matched; it was matched inside the write", "device", a.ID)
 			// the entries were chosen for the older reading: only the CVEs this write compares are judged (a CVE another device
 			// brought into the set never closes a finding this reading may make), and the questions are those of the whole match
 			mine := cveSet(vulns)

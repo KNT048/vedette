@@ -472,6 +472,27 @@ func TestAIIdentity_NoAIIsCountedNone(t *testing.T) {
 	}
 }
 
+// A line with a product the AI chose is compared only with the entries that name it, by the chosen product or by its own names: not with
+// every entry of the catalogue.
+func TestAIIdentity_AnUnrelatedEntryDoesNotReadTheLine(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "pc-01", Name: "pc-01", OS: "Microsoft Windows 11 Pro", Software: []Software{{ID: "s-1", Display: "Widget Studio Suite", Vendor: "Acme", Product: "Widget Studio Suite",
+		Version: "3.2.1", Source: "agent", CPE: "cpe:2.3:a:acme:suite:3.2.1:*:*:*:*:*:*:*",
+		AIProduct: &AIProduct{Vendor: "acme", Product: "widget_studio", Title: "Acme Widget Studio", Publisher: "acme", Name: "widget studio"}}}}
+	entry := func(cve, product string) Vuln {
+		return Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Published: t0, Affected: []Affected{uncAff("cpe:2.3:a:"+product+":*:*:*:*:*:*:*:*", "3.3.0")}}
+	}
+	vulns := []Vuln{entry(cveWidgetIn, "acme:widget_studio"), entry(cveWidgetOut, "acme:suite"), entry("CVE-2026-90003", "other:thing")}
+	d := newDevMatch(a, vulns, t0)
+	row := slices.IndexFunc(d.sws, func(s Software) bool { return s.ID == "s-1" })
+	for i, want := range []bool{true, true, false} {
+		all := d.speakRows(vulns[i])
+		if got := all || d.speakAt[row] == d.speakGen; got != want {
+			t.Errorf("%s reads the line: %v, want %v", vulns[i].CVE, got, want)
+		}
+	}
+}
+
 // The AI's identity only opens (the matcher's guard): a version outside the chosen product's ranges proves nothing, so an existing
 // finding of that CVE on the line is not closed by a proof from it, and no question comes of it.
 func TestAIIdentity_ANoOnTheAIsIdentityProvesNothing(t *testing.T) {

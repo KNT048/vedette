@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Collapse } from '@/components/ui/collapse'
 import { PageHeader } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, QueryState } from '@/components/common/States'
@@ -96,13 +97,13 @@ function CoverageBody({ c }: { c: Coverage }) {
 function Fold({ id, title, note, info, children }: { id: string; title: string; note?: ReactNode; info?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <section id={id} aria-label={title} className="grid gap-3 py-3">
+    <section id={id} aria-label={title} className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls={`${id}-body`}>{title}</ExpandToggle>
         {info ? <InfoTip topic={title}>{info}</InfoTip> : null}
         {note ? <span className="text-meta text-faint">{note}</span> : null}
       </div>
-      {open ? <div id={`${id}-body`} className="min-w-0 pb-2">{children}</div> : null}
+      <Collapse id={`${id}-body`} open={open} className="pt-3 pb-2">{children}</Collapse>
     </section>
   )
 }

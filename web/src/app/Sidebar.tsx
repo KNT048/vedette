@@ -19,6 +19,7 @@ import { useMe } from '@/lib/session'
 import { api } from '@/lib/api'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
 import { Logo } from '@/components/brand/Logo'
+import { Collapse } from '@/components/ui/collapse'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
@@ -88,12 +89,15 @@ function EntryLink({ e, rail, drawer, onNavigate, here = false }: { e: Entry; ra
 function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: ShellGroup; entries: Entry[]; nav: NavState; current: boolean; drawer: boolean; onNavigate?: () => void; here?: string }) {
   const { t } = useTranslation()
   const name = t(`layout.group.${id}`)
-  const open = current || nav.isOpen(id)
+  // A group that opened for the page it holds stays open when the person moves on, until they close it: folding it by itself would
+  // slide the entries below away from the pointer that has just pressed one. Not saved: the next visit starts from the person's own choice.
+  const [held, setHeld] = useState(current)
+  if (current && !held) setHeld(true)
+  const open = held || nav.isOpen(id)
   const urgent = entries.filter((e) => e.badge?.urgent)
   const total = urgent.reduce((n, e) => n + e.badge!.count, 0)
   const parts = urgent.map((e) => `${t(e.item.label)} ${e.badge!.count} ${t(e.badge!.key)}`).join(', ')
   const region = `nav-group-${id}${drawer ? '-drawer' : ''}`
-  const [moved, setMoved] = useState(false)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)]">
       <button
@@ -102,7 +106,7 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
         aria-controls={region}
         // The group holding the current page stays open (closing it would hide where you are), so its header says so and does nothing.
         aria-disabled={current || undefined}
-        onClick={() => { if (!current) { setMoved(true); nav.toggle(id, !open) } }}
+        onClick={() => { if (!current) { setHeld(false); nav.toggle(id, !open) } }}
         className={cn('group/g flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-caption font-medium text-faint transition-colors duration-100 hover:text-ink', current && 'cursor-default hover:text-faint')}
       >
         <span className="min-w-0 flex-1 truncate">{name}{current ? <span className="sr-only">, {t('layout.groupHere')}</span> : null}</span>
@@ -110,21 +114,14 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
         {!open && total ? <><i aria-hidden className={cn('size-1.75 rounded-full', urgent.some((e) => e.badge!.hot) ? 'bg-exploited' : 'bg-muted')} />{' '}<span className="sr-only">{total} {t('layout.groupWaiting', { parts })}</span></> : null}
         <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 transition-[transform,opacity] duration-(--motion-base)', open ? 'rotate-90 opacity-0 group-hover/g:opacity-100 group-focus-visible/g:opacity-100' : 'rotate-0', current && 'invisible')} />
       </button>
-      {/* Closed: `hidden` (display none), so its links leave the tab order, the accessibility tree and every role query; inert alone
-          left them listed as present but unclickable. Height eases over 150 ms both ways once the header was pressed: `starting:` gives
-          the opening its 0fr start, `transition-discrete` keeps display on until the closing ends. Before a press nothing animates,
-          so a group open on load or in a freshly opened drawer is simply there. */}
-      <div
-        id={region}
-        data-collapse=""
-        hidden={!open}
-        className={cn('grid ease-out', moved && 'transition-[grid-template-rows,display] transition-discrete duration-(--motion-base)', open ? cn('grid-rows-[1fr]', moved && 'starting:grid-rows-[0fr]') : 'grid-rows-[0fr]')}
-      >
+      {/* `keep`: the closed links stay in the page but `hidden`, so they leave the tab order, the accessibility tree and every role query
+          while the header still controls something. A group open on load or in a freshly opened drawer is simply there. */}
+      <Collapse id={region} open={open} keep>
         {/* div, not ul: many page tests query the one list or listitem of their page (getByRole('list')). */}
-        <div role="group" aria-label={name} className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-px overflow-hidden">
+        <div role="group" aria-label={name} className="grid grid-cols-[minmax(0,1fr)] gap-px">
           {entries.map((e) => <EntryLink key={e.item.to} e={e} rail={false} drawer={drawer} onNavigate={onNavigate} here={here === e.item.to} />)}
         </div>
-      </div>
+      </Collapse>
     </div>
   )
 }

@@ -23,9 +23,8 @@ function PlanRow({ plan }: { plan: Plan }) {
   return (
     <ListRow toggle={{ open, onToggle: () => setOpen((v) => !v), label: t('plans.openOne', { cve: plan.cve, device: plan.asset_name }), controls: id }}
       title={plan.cve} to={`/findings/${plan.finding_id}`} sub={<Link className="link" to={`/devices/${plan.asset_id}`}>{plan.asset_name}</Link>}
-      meta={[[t('plans.steps', { count: plan.steps.length }), asks ? t('plans.asks', { count: asks }) : null].filter(Boolean).join(' · ')]}>
-      {open ? <div id={id}><PlanView plan={plan} /></div> : null}
-    </ListRow>
+      meta={[[t('plans.steps', { count: plan.steps.length }), asks ? t('plans.asks', { count: asks }) : null].filter(Boolean).join(' · ')]}
+      panel={<PlanView plan={plan} />} />
   )
 }
 

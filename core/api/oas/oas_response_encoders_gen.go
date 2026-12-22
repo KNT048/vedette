@@ -964,6 +964,19 @@ func encodeCoreGetCoreSetupRestoreResponse(response NilCoreGetCoreSetupRestoreOK
 	return nil
 }
 
+func encodeCoreGetCoreSkipsResponse(response *CoreGetCoreSkipsOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeCoreGetCoreStatusResponse(response *CoreGetCoreStatusOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -1614,6 +1627,19 @@ func encodeCorePostCoreSetupRestoreResponse(response *CorePostCoreSetupRestoreAc
 }
 
 func encodeCorePostCoreSetupRestoreUploadResponse(response *CorePostCoreSetupRestoreUploadOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeCorePostCoreSkipsResponse(response *CorePostCoreSkipsOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -2919,6 +2945,19 @@ func encodeFindingsPostFindingsRematchResponse(response *FindingsPostFindingsRem
 }
 
 func encodeFindingsPostFindingsReviewConfirmResponse(response *FindingsPostFindingsReviewConfirmOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeFindingsPostFindingsVersionSkipResponse(response *FindingsPostFindingsVersionSkipOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

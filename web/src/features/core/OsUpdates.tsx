@@ -22,6 +22,7 @@ import { WindowFields } from '@/components/schedule/WindowFields'
 import { fmtDateTime, fmtMonthYear, fmtRelative, isNever } from '@/lib/format'
 import { useOsMutations, useOsRun, useOsState } from './api'
 import { Band, useGate } from './parts'
+import { SkipButton, useSetSkip, useSkipped } from './skips'
 import type { MaintenanceWindow, OsPackage, OsRun, OsState } from './types'
 import { errorText } from '@/lib/errorText'
 
@@ -235,14 +236,7 @@ function Body({ s }: { s: CheckedOs }) {
 
           {run ? <RunPanel run={run} /> : null}
 
-          {s.release_upgrade ? (
-            <Notice tone="warn" className="mb-0" title={t('updates.os.upgrade.title', { to: s.release_upgrade.to })} info={t('updates.os.upgrade.warnInfo')}>
-              <p>{t('updates.os.upgrade.warn')}</p>
-              <ol className="mt-2 grid list-decimal gap-1 pl-5 text-ink">{s.release_upgrade.steps.map((st) => <li key={st} className="[overflow-wrap:anywhere]">{st}</li>)}</ol>
-              {/* §0: the backup the first step asks for is one click away */}
-              <Link to="/settings/data#backup-download" className="mt-2 inline-block font-medium text-accent underline underline-offset-4">{t('updates.os.upgrade.backupLink')}</Link>
-            </Notice>
-          ) : null}
+          {s.release_upgrade ? <ReleaseUpgradeNotice u={s.release_upgrade} skippable={sup !== 'ended'} /> : null}
         </div>
       </section>
 
@@ -265,6 +259,32 @@ function Body({ s }: { s: CheckedOs }) {
       </Dialog>
       {scheduling ? <RebootDialog s={s} open onClose={() => setScheduling(false)} /> : null}
     </>
+  )
+}
+
+/** The next release of the operating system. An administrator can skip it for this target, and bring it back here; never once
+ *  support for the running release has ended, when the upgrade is the fix. */
+function ReleaseUpgradeNotice({ u, skippable }: { u: NonNullable<OsState['release_upgrade']>; skippable: boolean }) {
+  const { t } = useTranslation('core')
+  const admin = useGate('admin')
+  const key = `os_upgrade:${u.to}`
+  const { pending, skipped } = useSkipped(key, skippable)
+  const set = useSetSkip()
+  if (pending) return null
+  if (skipped) return (
+    <p className="flex flex-wrap items-center gap-2 text-meta text-muted">
+      {t('updates.os.upgrade.skipped', { to: u.to })}
+      <Button size="sm" variant="ghost" disabled={admin.disabled} title={admin.title} busy={set.isPending} busyLabel={t('common:busy.saving')} onClick={() => set.mutate({ key, skip: false })}>{t('skip.undo')}</Button>
+    </p>
+  )
+  return (
+    <Notice tone="warn" className="mb-0" title={t('updates.os.upgrade.title', { to: u.to })} info={t('updates.os.upgrade.warnInfo')}
+      actions={skippable && !admin.disabled ? <SkipButton noticeKey={key} /> : undefined}>
+      <p>{t('updates.os.upgrade.warn')}</p>
+      <ol className="mt-2 grid list-decimal gap-1 pl-5 text-ink">{u.steps.map((st) => <li key={st} className="[overflow-wrap:anywhere]">{st}</li>)}</ol>
+      {/* §0: the backup the first step asks for is one click away */}
+      <Link to="/settings/data#backup-download" className="mt-2 inline-block font-medium text-accent underline underline-offset-4">{t('updates.os.upgrade.backupLink')}</Link>
+    </Notice>
   )
 }
 

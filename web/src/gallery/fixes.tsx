@@ -18,8 +18,8 @@ import { GSection, Labeled, Row, Specimen } from './specimens'
 
 const DURATIONS = [
   ['--motion-fast', '120 ms', 'Hover, a switch thumb, exits, a fade under reduced motion'],
-  ['--motion-base', '180 ms', 'Menus and popovers, fades, a group opening on its height'],
-  ['--motion-slow', '240 ms', 'Dialogs and the drawer, the larger moves'],
+  ['--motion-base', '180 ms', 'Menus and popovers, fades, a part folding back, the mark of a tab or segment'],
+  ['--motion-slow', '240 ms', 'Dialogs and the drawer, a part opening on its height'],
 ] as const
 
 export function Motion() {

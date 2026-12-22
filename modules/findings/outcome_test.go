@@ -410,7 +410,7 @@ func TestSettle_AMatchInFlightIsAnotherChange(t *testing.T) {
 	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	e.svc.matchWait = 0 // the default wait: this match settles
+	e.svc.matchWait = time.Minute // this match settles
 	e.svc.cfg.PendingFor = func(_ context.Context, devices []string) (bool, error) {
 		return len(devices) == 1 && devices[0] == "a-1", nil
 	}
@@ -839,5 +839,72 @@ func TestQuestionWaits_ReadsAWaitingLineAsTheItemListDoes(t *testing.T) {
 		if got := questionWaits(c.kind, c.version, c.reason); got != c.want {
 			t.Errorf("%+v: %v", c, got)
 		}
+	}
+}
+
+// A device that changes while it is matched (a report arrives) is read and matched again before anything is written, the writer free
+// meanwhile: the newer reading is what counts, and the match inside the write is not needed.
+func TestMatch_ADeviceThatChangesIsMatchedAgainOutsideTheWrite(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	sets := 0
+	e.feeds.onMatchSet = func() { // the device was read; its update arrives while the catalogue is
+		if sets++; sets == 1 {
+			e.scanDevice("6.2.0", "agent")
+		}
+	}
+	res, err := e.svc.OnMatchChanged(t.Context(), "a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sets != 2 || e.svc.rematched.Load() != 0 {
+		t.Errorf("the catalogue was read %d times, %d matches inside the write; want the whole match again and none inside", sets, e.svc.rematched.Load())
+	}
+	if res.Closed != 1 {
+		t.Errorf("%+v: want the finding closed by the newer reading", res)
+	}
+}
+
+// A device that changes on every try is matched inside the write at the last one: the match always ends, on the newest reading.
+func TestMatch_ADeviceThatKeepsChangingIsMatchedInsideTheWriteAtLast(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	sets := 0
+	e.feeds.onMatchSet = func() {
+		sets++
+		e.scanDevice([]string{"6.1.2", "6.1.3", "6.2.0", "9.9.9"}[min(sets, 4)-1], "agent")
+	}
+	res, err := e.svc.OnMatchChanged(t.Context(), "a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sets != matchTries || e.svc.rematched.Load() != 1 || res.Closed != 1 {
+		t.Errorf("%d tries, %d matches inside the write, %+v; want %d, 1 and the finding closed", sets, e.svc.rematched.Load(), res, matchTries)
+	}
+}
+
+// Saves on one device that is being matched wait for it without a slot: another device's save is matched at once.
+func TestSettle_SavesWaitingForOneDeviceLeaveTheSlotsToOthers(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	if err := e.svc.matches.acquire(t.Context(), "a-1"); err != nil { // a long match of a-1 runs
+		t.Fatal(err)
+	}
+	ended := make(chan time.Time)
+	close(ended)
+	e.svc.waitDone = func() <-chan time.Time { return ended }
+	for range PersonMatchSlots {
+		if o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0")); err != nil || o.State != oc.Pending {
+			t.Fatalf("a save on the device being matched: %+v %v", o, err)
+		}
+	}
+	e.svc.waitDone = func() <-chan time.Time { return nil } // no clock: Settle returns only when the match does
+	o, err := e.svc.Settle(t.Context(), []string{"a-2"}, outcomeUser, func(context.Context) ([]string, error) { return []string{"a-2"}, nil })
+	if err != nil || o.State != oc.Settled {
+		t.Fatalf("another device's save: %+v %v", o, err)
+	}
+	e.svc.matches.release("a-1")
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

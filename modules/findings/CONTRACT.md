@@ -52,8 +52,12 @@ A person's write that changes what the match reads of a device answers what came
 still coming and where, never a fixed "saved, checks again". `Settle(ctx, devices, actor, write)` (`outcome.go`) takes the devices'
 findings and questions (`snapshot`), runs the write, matches in the request the devices the write named (inventory's events, through
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
-goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
-(10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
+goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box (a match takes the device's
+lock first, then a slot, so saves queued on one device never hold up another device's), waits at most `MatchWait` (1.5 s), and
+answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
+lists and says it. No match runs inside the write: a device that changed while it was matched (read again inside the write, before
+anything is written) is read and matched again outside it, three tries in all (two in the hourly pass), and only the last one matches inside the write
+(`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
 saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
 ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
 running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
@@ -812,6 +816,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes). A Windows line with its
   build and no update revision waits the same way for the revision (INV-15w): its entry has reason `windows_revision`, the build and
   the release(s), and names every exploited CVE of its count (`every_version`); a line with no version has reason `version`.
+  **A person may skip a waiting line** (`POST /findings/version-skip`, operator, audited; table `fnd_version_skip`): the entry
+  stays in `counts.version_waiting` with `skipped: true` and counts nowhere else (chips, device badge, Home) until an exploited
+  CVE that was not on the line at the skip reaches it (`TestSkipVersion`). Matching is untouched. Home also asks nothing about a
+  device whose "can't check" marker is hidden (`TestMutedDeviceAsksNothingOnHome`).
 - **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
   read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
   `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.

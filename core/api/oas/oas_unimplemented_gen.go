@@ -729,6 +729,15 @@ func (UnimplementedHandler) CoreGetCoreSetupRestore(ctx context.Context) (r NilC
 	return r, ht.ErrNotImplemented
 }
 
+// CoreGetCoreSkips implements core_get_core_skips operation.
+//
+// The optional prompts an administrator skipped.
+//
+// GET /core/skips
+func (UnimplementedHandler) CoreGetCoreSkips(ctx context.Context) (r *CoreGetCoreSkipsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CoreGetCoreStatus implements core_get_core_status operation.
 //
 // Health basics of the box for every role: free and total disk space of the data directory, how the
@@ -1284,6 +1293,16 @@ func (UnimplementedHandler) CorePostCoreSetupRestore(ctx context.Context, req *C
 //
 // POST /core/setup/restore/upload
 func (UnimplementedHandler) CorePostCoreSetupRestoreUpload(ctx context.Context, req CorePostCoreSetupRestoreUploadReq, params CorePostCoreSetupRestoreUploadParams) (r *CorePostCoreSetupRestoreUploadOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CorePostCoreSkips implements core_post_core_skips operation.
+//
+// Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:,
+// ai_budget::; any other is 400 invalid_key.
+//
+// POST /core/skips
+func (UnimplementedHandler) CorePostCoreSkips(ctx context.Context, req *CorePostCoreSkipsReq) (r *CorePostCoreSkipsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2396,6 +2415,18 @@ func (UnimplementedHandler) FindingsPostFindingsRematch(ctx context.Context) (r 
 //
 // POST /findings/review/confirm
 func (UnimplementedHandler) FindingsPostFindingsReviewConfirm(ctx context.Context, req *FindingsPostFindingsReviewConfirmReq) (r *FindingsPostFindingsReviewConfirmOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// FindingsPostFindingsVersionSkip implements findings_post_findings_version_skip operation.
+//
+// Skip (skip true) or bring back the version prompt of one software line of a device (software empty:
+// its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt
+// back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped /
+// findings.version_unskipped.
+//
+// POST /findings/version-skip
+func (UnimplementedHandler) FindingsPostFindingsVersionSkip(ctx context.Context, req *FindingsPostFindingsVersionSkipReq) (r *FindingsPostFindingsVersionSkipOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

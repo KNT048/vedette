@@ -241,7 +241,7 @@
               "findings_off",
               "unknown"
             ],
-            "description": "settled: every device was matched again; the counts are the result. pending: a match still ran when the request's wait (10 s) ended; it goes on, and GET /findings/outcome with since and follow.after reads the result (the counts are what changed so far). failed: a match failed (failed_why); the write is saved and the hourly match pass matches the device. findings_off: the findings module is off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the device was matched since the write (the box restarted while it was matched); the hourly match pass matches it. failed with follow: one device failed while another still matches"
+            "description": "settled: every device was matched again; the counts are the result. pending: a match still ran when the request's wait (1.5 s) ended; it goes on, and GET /findings/outcome with since and follow.after reads the result (the counts are what changed so far). failed: a match failed (failed_why); the write is saved and the hourly match pass matches the device. findings_off: the findings module is off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the device was matched since the write (the box restarted while it was matched); the hourly match pass matches it. failed with follow: one device failed while another still matches"
           },
           "since": {
             "type": "string",
@@ -25911,6 +25911,126 @@
                     "admins_without_key",
                     "secrets",
                     "key_included"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/skips": {
+      "get": {
+        "operationId": "core_get_core_skips",
+        "summary": "The optional prompts an administrator skipped",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-NOT-1",
+          "S-CORE-7"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The keys of the skipped prompts"
+                    }
+                  },
+                  "required": [
+                    "keys"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "core_post_core_skips",
+        "summary": "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>, ai_budget:<box or profile id>:<renewal day>; any other is 400 invalid_key",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-NOT-1",
+          "S-CORE-7"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "skip": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "skip"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The keys of the skipped prompts"
+                    }
+                  },
+                  "required": [
+                    "keys"
                   ],
                   "additionalProperties": false
                 }
@@ -69211,6 +69331,10 @@
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
                                 "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it only on request. false again once an exploited CVE reaches the line that was not there at the skip"
                               }
                             },
                             "required": [
@@ -69221,7 +69345,8 @@
                               "releases",
                               "count",
                               "exploited",
-                              "every_version"
+                              "every_version",
+                              "skipped"
                             ],
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
@@ -72325,6 +72450,10 @@
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
                                 "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it only on request. false again once an exploited CVE reaches the line that was not there at the skip"
                               }
                             },
                             "required": [
@@ -72335,7 +72464,8 @@
                               "releases",
                               "count",
                               "exploited",
-                              "every_version"
+                              "every_version",
+                              "skipped"
                             ],
                             "additionalProperties": false,
                             "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
@@ -75606,6 +75736,80 @@
                   },
                   "required": [
                     "confirmed",
+                    "skipped"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/version-skip": {
+      "post": {
+        "operationId": "findings_post_findings_version_skip",
+        "summary": "Skip (skip true) or bring back the version prompt of one software line of a device (software empty: its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped / findings.version_unskipped",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "software": {
+                    "type": "string",
+                    "maxLength": 96
+                  },
+                  "skip": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "device",
+                  "software",
+                  "skip"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "skipped": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
                     "skipped"
                   ],
                   "additionalProperties": false

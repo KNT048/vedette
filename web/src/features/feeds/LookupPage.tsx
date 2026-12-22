@@ -15,10 +15,11 @@ import { CveRow, ListFoot, ListHead, ListTable } from '@/components/common/ListT
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useDeviceCards } from '@/features/findings/api'
-import type { CveRow as CveRowT } from '@/features/findings/types'
+import type { CveRow as CveRowT, DeviceCards } from '@/features/findings/types'
 import { fmtDate, fmtNumber, fmtPercent } from '@/lib/format'
 import { DEVICE_TYPES, kindLabel } from '@/lib/deviceTypes'
 import { useDevicesWhere, useSoftwareMatches } from '@/features/inventory/api'
+import { useAtMost } from '@/lib/useAtMost'
 import { kindIcon } from '@/features/inventory/kinds'
 import { observedName } from '@/features/inventory/nameOf'
 import { RiskMarker } from '@/features/inventory/RiskMarker'
@@ -59,7 +60,7 @@ export default function LookupPage() {
       </form>
       {/* what was typed can be 200 characters without a space: break it, never widen the page */}
       <div className="grid max-w-5xl [overflow-wrap:anywhere]">
-        {!q ? <EmptyState icon={Search} title={t('lookup.emptyTitle')}>{t('lookup.emptyBody')}</EmptyState> : <Results q={q} />}
+        {!q ? <EmptyState icon={Search} title={t('lookup.emptyTitle')}>{t('lookup.emptyBody')}</EmptyState> : <Results key={q} q={q} />}
       </div>
     </>
   )
@@ -70,15 +71,26 @@ function Results({ q }: { q: string }) {
   const res = useSearch(q)
   const devices = useDeviceMatches(q)
   const r = res.data
+  const vulns = r?.kind === 'text' ? r.vulns : []
+  // the open findings that hold these words: which of the listed CVEs are on which of your devices (one request, the first page)
+  const findingsOn = useModuleEnabled('findings') === true
+  const cards = useDeviceCards({ q }, { offset: 0, limit: 100 }, findingsOn && vulns.length > 0)
+  const placing = useAtMost(cards.isLoading)
+  // The devices come first on the page, so what the lists answer waits a moment for them: drawn before, it would be pushed down by
+  // every device found. Devices later than that go under the lists' answer, which then stays where it is.
+  const early = devices.pending && !res.isPending
+  const holding = useAtMost(early)
+  const [late, setLate] = useState(false)
+  if (early && !holding && !late) setLate(true)
   if (r?.kind === 'cve') return <Navigate replace to={`/cve/${r.cve}`} />
-  // Each part shows as soon as its data is here: the devices from the list the app already holds, the lists' answer when it comes.
-  const settled = !res.isPending && !devices.pending
-  const nothing = settled && !res.error && r?.kind === 'text' && !r.vulns.length && !devices.rows.length
+  if (devices.pending && !late) return <Loading key="all" label={t('lookup.searching')} rows={3} />
+  const nothing = !devices.pending && !res.isPending && !res.error && r?.kind === 'text' && !r.vulns.length && !devices.rows.length
   if (nothing) return <EmptyState icon={SearchX} title={t('lookup.nothing', { q })}>{t('lookup.nothingBody')}</EmptyState>
+  const found = devices.pending ? <Loading key="devices" rows={3} /> : devices.rows.length ? <Devices rows={devices.rows} q={q} /> : null
   return (
     <>
-      {devices.rows.length ? <Devices rows={devices.rows} q={q} /> : null}
-      {res.isPending ? <Loading label={t('lookup.searching')} rows={3} />
+      {late ? null : found}
+      {res.isPending || placing ? <Loading label={t('lookup.searching')} rows={3} />
         : res.error ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
         : r?.kind === 'ioc' ? (
           <Section title={t('lookup.threatLists')} id="lookup-ioc">
@@ -99,30 +111,31 @@ function Results({ q }: { q: string }) {
               </Card>
             ) : <EmptyState icon={ShieldCheck} title={t('lookup.iocClean', { value: r.value })}>{t('lookup.iocCleanBody')}</EmptyState>}
           </Section>
-        ) : r?.kind === 'text' ? <Vulns q={q} vulns={r.vulns} /> : null}
+        ) : r?.kind === 'text' ? <Vulns q={q} vulns={vulns} cards={cards.data?.items} /> : null}
+      {late ? found : null}
     </>
   )
 }
 
 type Vuln = Extract<NonNullable<ReturnType<typeof useSearch>['data']>, { kind: 'text' }>['vulns'][number]
 
-/** The exploited CVEs of that name, as Findings draws a CVE: the shared row, the ones on your devices first and saying where. */
-function Vulns({ q, vulns: all }: { q: string; vulns: Vuln[] }) {
+/** The exploited CVEs of that name, as Findings draws a CVE: the shared row, the ones on your devices first and saying where. The order
+ *  is settled when the list is first drawn: when the word on your devices comes later than that, it is written on the rows where they
+ *  are, and one of yours beyond the rows shown is added under them, so no row moves. */
+function Vulns({ q, vulns: all, cards }: { q: string; vulns: Vuln[]; cards: DeviceCards['items'] | undefined }) {
   const { t } = useTranslation('feeds')
   const navigate = useNavigate()
-  const findingsOn = useModuleEnabled('findings') === true
-  // the open findings that hold these words: which of the listed CVEs are on which of your devices (one request, the first page)
-  const cards = useDeviceCards({ q }, { offset: 0, limit: 100 }, findingsOn && all.length > 0)
+  const [yoursFirst] = useState(cards !== undefined)
   const on = useMemo(() => {
     const m = new Map<string, { devices: string[]; severity: CveRowT['severity']; status: CveRowT['status'] }>()
-    for (const c of cards.data?.items ?? []) for (const b of c.blocks) for (const f of b.findings) {
+    for (const c of cards ?? []) for (const b of c.blocks) for (const f of b.findings) {
       const had = m.get(f.cve)
       if (had) { if (!had.devices.includes(c.device.name)) had.devices.push(c.device.name) } else m.set(f.cve, { devices: [c.device.name], severity: f.severity, status: f.status })
     }
     return m
-  }, [cards.data])
-  const sorted = [...all].sort((a, b) => Number(on.has(b.cve)) - Number(on.has(a.cve)))
-  const vulns = sorted.slice(0, SHOWN)
+  }, [cards])
+  const sorted = yoursFirst ? [...all].sort((a, b) => Number(on.has(b.cve)) - Number(on.has(a.cve))) : all
+  const vulns = sorted.filter((v, i) => i < SHOWN || (!yoursFirst && on.has(v.cve)))
   const total = all.length
   const yours = all.filter((v) => on.has(v.cve)).length
   return (
@@ -142,7 +155,7 @@ function Vulns({ q, vulns: all }: { q: string; vulns: Vuln[] }) {
               </CveRow>
             )
           })}
-          {total > SHOWN ? <ListFoot>{t('lookup.moreVulns', { count: total - SHOWN })}</ListFoot> : null}
+          {total > vulns.length ? <ListFoot>{t('lookup.moreVulns', { count: total - vulns.length })}</ListFoot> : null}
         </ListTable>
       ) : <p className="text-sm text-muted">{t('lookup.textNone', { q })} {t('lookup.textNoneBody')}</p>}
     </Section>

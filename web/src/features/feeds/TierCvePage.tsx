@@ -5,7 +5,7 @@ import { Monitor } from 'lucide-react'
 import { KeyValue, PageHeader, Section } from '@/components/common/PageHeader'
 import { Card } from '@/components/common/Card'
 import { ActionItem, ActionList } from '@/components/common/ActionList'
-import { ModuleOff, QueryState } from '@/components/common/States'
+import { Loading, ModuleOff, QueryState } from '@/components/common/States'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
 import { SeverityChip, UrgencyMarker, VerificationLine } from '@/components/common/status'
@@ -64,6 +64,8 @@ export function TierDevices({ cve }: { cve: string }) {
   const { query, hits } = useCveFindings(cve, on === true)
   const title = useFixTitle()
   if (on === false) return <ModuleOff module="findings" />
+  // the answer is most often one line or one device: a short skeleton, so what follows hardly moves
+  if (query.isPending) return <Loading rows={1} />
   return (
     <QueryState query={query}>
       {() => hits.length === 0 ? <p className="text-sm text-muted">{t('tierCve.noDevice')}</p> : (

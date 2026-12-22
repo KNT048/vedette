@@ -50,6 +50,8 @@ const (
 	packCheckQuestions = 60
 	// packCheckEnd is how long after its first try a check whose questions stay in vain is ended with what it has.
 	packCheckEnd = 7 * 24 * time.Hour
+	// packCheckUp is how long the box must have run before a check that never got a turn ends for the want of one.
+	packCheckUp = 24 * time.Hour
 	// packKnownCVE is asked about after a "0 results", unless NVD gave another record within packAlive: with its record NVD shows that it
 	// answers, and that it does not know the ID before. The same public ID on every box.
 	packKnownCVE = "CVE-2021-44228"
@@ -399,7 +401,9 @@ func (s *Service) packCheckStep(ctx context.Context) (more bool, err error) {
 	}
 	late := now.Sub(c.Began) >= packCheckEnd
 	if !ok {
-		if late && (nvd.LastSuccess == nil || now.Sub(*nvd.LastSuccess) >= packCheckEnd) { // no turn for so long: this box does not read NVD
+		// no turn for so long, a day of it since the start: this box does not read NVD. A box that was off that long gets its turn first,
+		// once the pulls of its start are over.
+		if late && now.Sub(s.started) >= packCheckUp && (nvd.LastSuccess == nil || now.Sub(*nvd.LastSuccess) >= packCheckEnd) {
 			return settle(true)
 		}
 		return false, nil

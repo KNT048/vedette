@@ -200,3 +200,39 @@ func TestPackCheck_TheLimitStopsAnUnfinishedSample(t *testing.T) {
 		t.Fatalf("%d more questions, %d in all, verdict %q", b.kinds("id"), got.Total, got.Verdict)
 	}
 }
+
+// A box that was off past the check's end pulls its feeds first at the start: that is no reason to end the check without a question.
+func TestPackCheck_ABoxThatWasOffAsksBeforeItEnds(t *testing.T) {
+	t.Parallel()
+	b := importedPackBox(t, forgeEnds)
+	b.lane(b.svc.RunPullHeavy)
+	b.onID = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
+	step := func() {
+		t.Helper()
+		if _, err := b.svc.packCheckStep(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step() // begun, unanswered
+	b.onID = nil
+	b.setNow(b.clock().AddDate(0, 0, 10))
+	b.svc.started = b.clock() // the box starts again
+	release, _, err := b.svc.lockFeed(t.Context(), recentFeedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step()
+	if c := b.check(PackRecent); c.Verdict != "" {
+		t.Fatalf("ended %q while a feed of the start is being pulled", c.Verdict)
+	}
+	release()
+	for range packCheckQuestions {
+		if b.check(PackRecent).Verdict != "" {
+			break
+		}
+		step()
+	}
+	if c := b.check(PackRecent); c.Verdict != packDiffers {
+		t.Fatalf("verdict %q after NVD answers again", c.Verdict)
+	}
+}

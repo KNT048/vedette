@@ -267,7 +267,8 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 			continue
 		}
 		own := st.Line == id.Line
-		if !own && !st.coversLine(id) && !(st.Basis == BasisInferred && st.Status == StatementAffected && st.boundsOnly() && st.namedByRelease(id)) {
+		onTrain := st.Basis == BasisInferred && st.Status == StatementAffected && st.boundsOnly() && st.namedByRelease(id)
+		if !own && !onTrain && !st.coversLine(id) {
 			continue
 		}
 		if st.withdrawn() { // as if never stored: no opener, no proposal, the line due for research

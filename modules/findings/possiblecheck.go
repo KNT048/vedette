@@ -1134,7 +1134,7 @@ type rehash struct {
 
 // laterMatch gathers the devices a check run has news for, so they are matched for several CVEs at once: a match reads a device whole
 // whatever changed (10 seconds and more for a computer with hundreds of programs), and a run checks hundreds of CVEs of one device. The
-// next match waits matchRestTimes the time the last one took, at least matchRestMin and at most matchRestMax; the first one of a run,
+// next match waits matchRestTimes the time the last one took, at least matchRestLeast and at most matchRestMost; the first one of a run,
 // an exploited CVE called affected and a check a person asked for do not wait.
 type laterMatch struct {
 	devices map[string]bool
@@ -1143,8 +1143,8 @@ type laterMatch struct {
 
 const (
 	matchRestTimes = 4
-	matchRestMin   = 15 * time.Second
-	matchRestMax   = 5 * time.Minute
+	matchRestLeast = 15 * time.Second
+	matchRestMost  = 5 * time.Minute
 )
 
 // add takes the devices of one checked CVE and returns those to match now (none: they wait).
@@ -1160,7 +1160,7 @@ func (l *laterMatch) add(devices map[string]bool, urgent bool, now time.Time) []
 
 // ran sets when the next match may run, after one from start to end.
 func (l *laterMatch) ran(start, end time.Time) {
-	l.next = end.Add(min(max(matchRestTimes*end.Sub(start), matchRestMin), matchRestMax))
+	l.next = end.Add(min(max(matchRestTimes*end.Sub(start), matchRestLeast), matchRestMost))
 }
 
 // opensExploited says one of the readings or of the checks (an advisory the box read itself) calls a version affected by a CVE that is exploited (or a list that cannot be read may name).

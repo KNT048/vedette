@@ -3,6 +3,7 @@ package findings
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,9 +59,21 @@ func TestMatch_AFurtherStemOfTheLineOpensTheFinding(t *testing.T) {
 		{"an edition after the name", sharePointLine("Subscription Edition", "16.0.18526.20424"), sharePointVuln()},
 		{"a last word the lists write", zimbraLine("10.0.8"), zimbraVuln()},
 	} {
-		if got := newCVEs(MatchAsset(formsAsset(c.s), []Vuln{c.v}, nil, formsNow)); !slices.Equal(got, []string{c.v.CVE}) {
+		res := MatchAsset(formsAsset(c.s), []Vuln{c.v}, nil, formsNow)
+		if got := newCVEs(res); !slices.Equal(got, []string{c.v.CVE}) {
 			t.Errorf("%s: findings %v, want %s", c.name, got, c.v.CVE)
 		}
+	}
+	// a finding whose version was compared under the longer name says how the names differ
+	res := MatchAsset(formsAsset(zimbraLine("10.0.8")), []Vuln{zimbraVuln()}, nil, formsNow)
+	if len(res.New) != 1 || !strings.Contains(res.New[0].Evidence.Summary, "synacor:zimbra_collaboration_suite: the same name apart from") {
+		t.Errorf("the evidence does not say how NVD writes the product: %+v", res.New)
+	}
+	// and one a spelling alone reaches keeps the sentence for a spelling
+	s := formsLine("agent", "Acme, Inc.", "Acme Widget Suite 12.1.3", "12.1.3")
+	v := formsVuln("CVE-2024-0002", "", "", Affected{CPE: "cpe:2.3:a:acme:widget_suite:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "13.0"}})
+	if n := foldNote(rowInfo(s, formsAsset(s)), v); !strings.Contains(n, "legal-form words") || strings.Contains(n, "suite\" ") {
+		t.Errorf("a line its spelling reaches says %q", n)
 	}
 }
 

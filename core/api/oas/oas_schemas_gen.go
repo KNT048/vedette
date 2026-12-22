@@ -280299,7 +280299,7 @@ type Outcome struct {
 	// the changes of the devices' findings and questions from then on.
 	Since string `json:"since"`
 	// Settled: every device was matched again; the counts are the result. pending: a match still ran when
-	// the request's wait (10 s) ended; it goes on, and GET /findings/outcome with since and follow.after
+	// the request's wait (1.5 s) ended; it goes on, and GET /findings/outcome with since and follow.after
 	// reads the result (the counts are what changed so far). failed: a match failed (failed_why); the
 	// write is saved and the hourly match pass matches the device. findings_off: the findings module is
 	// off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the
@@ -280649,7 +280649,7 @@ func (s *OutcomeReopened) SetCves(val []string) {
 }
 
 // Settled: every device was matched again; the counts are the result. pending: a match still ran when
-// the request's wait (10 s) ended; it goes on, and GET /findings/outcome with since and follow.after
+// the request's wait (1.5 s) ended; it goes on, and GET /findings/outcome with since and follow.after
 // reads the result (the counts are what changed so far). failed: a match failed (failed_why); the
 // write is saved and the hourly match pass matches the device. findings_off: the findings module is
 // off; the write is saved and nothing was matched. unknown: read later, nothing shows whether the

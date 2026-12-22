@@ -233,7 +233,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
                       ))}
                     </Select>
                   </Field>
-                  {prov.doc ? (
+                  {prov.doc || prov.guide ? (
                     <div role="note" aria-label={t(`channels.f.email.provider.name.${prov.id}`)}>
                       <Notice tone="accent" title={t(`channels.f.email.provider.help.${prov.id}`)} className="mb-0" info={(
                         <>
@@ -242,7 +242,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
                         </>
                       )}>
                         <div className="grid gap-1.5">
-                          <a className="w-fit text-accent underline underline-offset-4" href={prov.doc} target="_blank" rel="noopener noreferrer">{t('channels.f.email.provider.doc', { name: t(`channels.f.email.provider.name.${prov.id}`) })}</a>
+                          <a className="w-fit text-accent underline underline-offset-4" href={prov.guide ?? prov.doc} target="_blank" rel="noopener noreferrer">{t('channels.f.email.provider.doc', { name: t(`channels.f.email.provider.name.${prov.id}`) })}</a>
                         </div>
                       </Notice>
                     </div>

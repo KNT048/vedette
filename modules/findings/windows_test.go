@@ -427,6 +427,7 @@ func TestMatchAsset_OlderEntriesDoNotChangeAnInWindowWindowsVerdict(t *testing.T
 	if !ok {
 		t.Fatal("the device is no Windows release row")
 	}
+	winrel.LearnUpdates(nil) // the month from the list, as where Microsoft's release information names no update of the build (winUpdateMonth)
 	withOld := winBuildMonth([]Vuln{older}, d)
 	if withOld != (winBuild{}) {
 		t.Errorf("an older entry gives the build the month %+v", withOld)

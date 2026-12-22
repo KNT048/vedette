@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // winlab01 is a test box's Windows Server 2025 VM: its osquery agent reports build 26100.1742 (the GA media, carrying
@@ -311,5 +313,107 @@ func TestReconcile_BuildMonthFromTheWholeList(t *testing.T) {
 	qs, err := e.svc.Questions(t.Context(), dev.ID)
 	if err != nil || !slices.ContainsFunc(qs, func(q Question) bool { return q.CVE == "CVE-2024-90023" }) {
 		t.Fatalf("October 2024 entry not a question: %+v %v", qs, err)
+	}
+}
+
+// updates24H2 is Microsoft's release information as the box keeps it, cut to what the tests below read: the monthly updates of Windows 11
+// 24H2, Windows Server 2025 (the same build, numbered apart since January 2026) and Windows 10 22H2.
+func updates24H2(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() { winrel.LearnUpdates(nil) })
+	n := winrel.LearnUpdates([]winrel.Update{
+		{Build: 26100, Rev: 2033, KB: "KB5044284", Day: winDay("2024-10-08")}, {Build: 26100, Rev: 6584, KB: "KB5065426", Day: winDay("2025-09-09")},
+		{Build: 26100, Rev: 6899, KB: "KB5066835", Day: winDay("2025-10-14")}, {Build: 26100, Rev: 8655, KB: "KB5094126", Day: winDay("2026-06-09")},
+		{Build: 26100, Rev: 9711, KB: "KB5127648", Day: winDay("2026-10-13")},
+		{Build: 26100, Server: true, Rev: 6899, KB: "KB5066835", Day: winDay("2025-10-14")},
+		{Build: 26100, Server: true, Rev: 32995, KB: "KB5094125", Day: winDay("2026-06-09")},
+		{Build: 19045, Rev: 6456, KB: "KB5066791", Day: winDay("2025-10-14")},
+	})
+	if n != 8 {
+		t.Fatalf("%d updates learned, want 8", n)
+	}
+}
+
+// oldKernel is an exploited flaw of 2021 whose list names no release after Windows 10 (CVE-2021-1732): only the month of the build says
+// that a supported Windows 11 24H2 carries the fix.
+func oldKernel() Vuln {
+	v := nvdWindows("CVE-2021-1732", "2021-11-03", nvdRow{"windows_10_1909", "*", "*", "10.0.18363.1377"}, nvdRow{"windows_server_2019", "*", "*", "10.0.17763.1757"})
+	v.Published = winDay("2021-02-25")
+	return v
+}
+
+// refixed is CVE-2020-17103 as its record stands since June 2026: published in December 2020, fixed again five years later, with Server
+// 2025's own revision on the build Windows 11 24H2 shares.
+func refixed() Vuln {
+	v := nvdWindows("CVE-2020-17103", "2026-06-10", nvdRow{"windows_11_24h2", "*", "*", "10.0.26100.8655"}, nvdRow{"windows_server_2025", "*", "*", "10.0.26100.32995"})
+	v.Published = winDay("2020-12-10")
+	return v
+}
+
+// The month a build carries comes from Microsoft's release information, so no entry of the list can take it away. Read from the list alone,
+// one record published long before its last fix stops the walk at its first month and every old exploited flaw stays undecided on a
+// patched PC.
+func TestWindowsMonth_NoEntryTakesItAway(t *testing.T) {
+	pc := winPC(26100, false, "9711", "x64")
+	octo := nvdWindows("CVE-2024-43572", "2024-10-08", nvdRow{"windows_11_24h2", "*", "*", "10.0.26100.2033"})
+	octo.Published = winDay("2024-10-08")
+
+	w, m := oneMatch(t, pc, oldKernel(), true, octo)
+	wantMatch(t, "read from the list", w, m, "notaffected", "", "", "carries Microsoft's monthly update of October 2024 (the newest month whose fixes NVD lists at or below this build)")
+	if w, m = oneMatch(t, pc, oldKernel(), true, octo, refixed()); w == "notaffected" {
+		t.Fatalf("the list alone still gives the month beside the later fix (%q): this test no longer shows why the release information is read", m.Evidence.Summary)
+	}
+
+	updates24H2(t)
+	w, m = oneMatch(t, pc, oldKernel(), true, octo, refixed())
+	wantMatch(t, "read from the release information", w, m, "notaffected", "", "", "carries Microsoft's monthly update of October 2026 (by Microsoft's release information)", "published CVE-2021-1732 on 25 Feb 2021")
+}
+
+// The month a CVE was published says when it was fixed only for most: CVE-2025-47827 came out in June 2025 and was fixed in October. A fix of
+// another release that Microsoft released after the build's month keeps the entry open; the build of the fix's month carries it.
+func TestWindowsMonth_AFixReleasedAfterTheBuildKeepsTheEntryOpen(t *testing.T) {
+	updates24H2(t)
+	v := nvdWindows("CVE-2025-47827", "2025-07-01", nvdRow{"windows_10_22h2", "*", "*", "10.0.19045.6456"})
+	v.Published = winDay("2025-06-05")
+	named := nvdWindows("CVE-2024-43572", "2024-10-08", nvdRow{"windows_11_24h2", "*", "*", "10.0.26100.2033"})
+	if w, m := oneMatch(t, winPC(26100, false, "6584", "x64"), v, true, named); w == "notaffected" {
+		t.Errorf("a build of September 2025 is ruled out of a flaw fixed in October: %q", m.Evidence.Summary)
+	}
+	w, m := oneMatch(t, winPC(26100, false, "6899", "x64"), v, true, named)
+	wantMatch(t, "the build of the fix's month", w, m, "notaffected", "", "", "monthly update of October 2025 (by Microsoft's release information)")
+
+	// the other kind on the same build (Server 2025) is dated the same way
+	s := nvdWindows("CVE-2025-47828", "2025-07-01", nvdRow{"windows_server_2025", "*", "*", "10.0.26100.32995"})
+	s.Published = winDay("2025-06-05")
+	if w, m := oneMatch(t, winPC(26100, false, "6899", "x64"), s, true, named); w == "notaffected" {
+		t.Errorf("a build of October 2025 is ruled out of a flaw Server 2025 got fixed in June 2026: %q", m.Evidence.Summary)
+	}
+}
+
+// winUpdateMonth is a lower bound: the newest update listed at or below the build. A build newer than the box's release information carries
+// at least the last one listed; one older than the first, or a release with no update listed, has no month from it.
+func TestWindowsMonth_ReleaseInformationIsALowerBound(t *testing.T) {
+	updates24H2(t)
+	for _, c := range []struct {
+		build  int
+		server bool
+		ubr    string
+		want   string
+	}{
+		{26100, false, "9711", "October 2026"}, {26100, false, "9999", "October 2026"}, {26100, false, "9000", "June 2026"},
+		{26100, true, "9711", "October 2025"}, {26100, false, "1742", ""}, {22631, false, "4460", ""},
+	} {
+		in := swInfoOn(winPC(c.build, c.server, c.ubr, "x64").Software[0], Asset{})
+		d, ok := winDevice(in)
+		if !ok {
+			t.Fatalf("%d.%s is no Windows release row", c.build, c.ubr)
+		}
+		got := ""
+		if m, ok := winUpdateMonth(d); ok {
+			got = m.String()
+		}
+		if got != c.want {
+			t.Errorf("%d.%s (server %v): %q, want %q", c.build, c.ubr, c.server, got, c.want)
+		}
 	}
 }

@@ -73,6 +73,17 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) advance(d time.Duration) { *e.clock = e.clock.Add(d) }
 
+// keepDays makes every declared source keep its lines for days (no validation, no audit row).
+func (e *env) keepDays(days int) {
+	e.t.Helper()
+	if err := e.cfg.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_sources SET keep_hours = ?`, 24*days)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) add(name, ip string) Source {
 	e.t.Helper()
 	s, err := e.svc.AddSource(e.t.Context(), "admin@acme.example", Input{Kind: "fortigate", Name: name, SenderIP: ip, Proto: "udp", Port: 514})
@@ -148,8 +159,8 @@ func TestContract_INV3_SourceStateAndDeviceName(t *testing.T) {
 	if v.Sources[0].State != "silent" || v.Sources[0].LinesPerHour != 0 {
 		t.Fatalf("after an hour: %+v", v.Sources[0])
 	}
-	if v.RetentionDays != 30 {
-		t.Fatalf("default retention = %d", v.RetentionDays)
+	if v.Sources[0].KeepHours != 720 || !v.Sources[0].SaveLines {
+		t.Fatalf("default retention = %d", v.Sources[0].KeepHours)
 	}
 }
 
@@ -236,9 +247,9 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	for _, d := range []int{0, 1, 14, 365} {
-		if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", d); code(err) != "bad_days" {
-			t.Fatalf("%d days: %v", d, err)
+	for _, h := range []int{0, 1, 14 * 24, 365 * 24} {
+		if _, err := e.svc.SetPolicy(t.Context(), "admin@acme.example", s.ID, Policy{SaveLines: true, KeepHours: h}); code(err) != "bad_keep" {
+			t.Fatalf("%d hours: %v", h, err)
 		}
 	}
 	old, recent := e.clock.Add(-10*24*time.Hour), e.clock.Add(-time.Hour)
@@ -249,8 +260,8 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	if err != nil || res.Expired != 0 {
 		t.Fatalf("30 days keeps 10-day-old lines: %+v %v", res, err)
 	}
-	if d, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil || d != 7 {
-		t.Fatal(d, err)
+	if p, err := e.svc.SetPolicy(t.Context(), "admin@acme.example", s.ID, Policy{SaveLines: true, KeepHours: 7 * 24}); err != nil || p.KeepHours != 7*24 {
+		t.Fatal(p, err)
 	}
 	res, err = e.svc.Purge(t.Context())
 	if err != nil || res.Expired != 3 {
@@ -259,7 +270,7 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 1 {
 		t.Fatal("wrong lines purged")
 	}
-	if count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.retention'`) != 1 {
+	if count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.source_storage'`) != 1 {
 		t.Fatal("retention change and purge must each leave an audit row")
 	}
 	if res, _ = e.svc.Purge(t.Context()); res.Expired != 0 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action LIKE 'logs.purge%'`) != 2 {
@@ -267,7 +278,7 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	}
 }
 
-// Deleting a source keeps what it sent until retention expires (INV-4); the lines are then named by the id.
+// Deleting a source keeps what it sent until retention expires (INV-4); the lines are then named as the deleted source.
 func TestContract_INV4_DeletingASourceKeepsItsLines(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -279,7 +290,7 @@ func TestContract_INV4_DeletingASourceKeepsItsLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := e.svc.Events(t.Context(), EventQuery{Window: "24h"})
-	if err != nil || len(v.Events) != 1 || v.Events[0].Line != "kept" || v.Events[0].SourceName != s.ID {
+	if err != nil || len(v.Events) != 1 || v.Events[0].Line != "kept" || v.Events[0].SourceName != "FW-HQ (deleted)" {
 		t.Fatalf("%+v %v", v, err)
 	}
 	if _, err := e.svc.Purge(t.Context()); err != nil {
@@ -344,9 +355,7 @@ func TestContract_INV5_EventsWindowKeywordSourceAndPage(t *testing.T) {
 	if _, err := e.svc.Events(t.Context(), EventQuery{Window: "30d"}); code(err) != "bad_window" {
 		t.Fatalf("bad window: %v", err)
 	}
-	if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil {
-		t.Fatal(err)
-	}
+	e.keepDays(7)
 	if v := ev(EventQuery{Window: "7d"}); v.Total != 252 {
 		t.Fatalf("a window within the retention is unchanged: %d", v.Total)
 	}
@@ -602,9 +611,7 @@ func TestContract_INV4_PurgeBoundaryIsStrict(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil {
-		t.Fatal(err)
-	}
+	e.keepDays(7)
 	edge := *e.clock
 	if _, err := e.svc.Ingest(t.Context(), append(lines(s.ID, edge, "exactly at the boundary"), lines(s.ID, edge.Add(-time.Millisecond), "one millisecond too old")...)); err != nil {
 		t.Fatal(err)

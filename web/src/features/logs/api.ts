@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Digest, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourcesResponse, UnknownSendersResponse } from './types'
+import type { Digest, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourceStorage, SourcesResponse, UnknownSendersResponse } from './types'
 
 export const useSources = () => useQuery({ queryKey: ['logs', 'sources'], queryFn: () => api.get<SourcesResponse>('/logs/sources') })
 // Operator and up (the addresses of dropped senders); refreshed with the rest of the page (query key under 'logs').
@@ -33,8 +33,9 @@ function useInvalidating<V, R>(fn: (v: V) => Promise<R>) {
 export const useAddSource = () => useInvalidating((v: SourceInput) => api.post<LogSource>('/logs/sources', v))
 export const useEditSource = () => useInvalidating(({ id, ...v }: SourceInput & { id: string }) => api.put<LogSource>(`/logs/sources/${id}`, v))
 export const useDeleteSource = () => useInvalidating((id: string) => api.del<void>(`/logs/sources/${id}`))
-export const useSetRetention = () => useInvalidating((days: number) => api.put<{ retention_days: number }>('/logs/retention', { days }))
-// The storage limit of the kept logs in bytes; null = no limit (the disk floor still applies).
+// How one source keeps its lines; id 'span' is the mirror port.
+export const useSetSourceStorage = () => useInvalidating(({ id, ...v }: SourceStorage & { id: string }) => api.put<SourceStorage>(`/logs/sources/${id}/storage`, v))
+// The shared limit of the kept logs of every source, in bytes; null = automatic.
 export const useSetStorageLimit = () => useInvalidating((max_bytes: number | null) => api.put<{ max_bytes: number | null }>('/logs/storage-limit', { max_bytes }))
 
 export const useSiem = () => useQuery({ queryKey: ['logs', 'siem'], queryFn: () => api.get<SiemConfig>('/logs/siem') })

@@ -119,8 +119,9 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `bad_cursor` | 400 | That search position is not valid. Search again from the start. | `GET /logs/events` (module logs): `cursor` not in the form of a `next_cursor`, or sent without `q`; GUI searches again from the start |
 | `bad_address` | 400 | Give one IPv4 address or MAC address of this device. | `POST /inventory/devices/{id}/split` |
 | `bad_choice` | 400 | Pick the name of one of the devices being merged. (the field's words: name, type, operating system) | `POST /inventory/devices/{id}/merge` (`fields`) |
-| `bad_days` | 400 | Scan days must be Monday to Sunday. | `PUT /inventory/settings`; `PUT /logs/retention` |
-| `bad_storage_limit` | 400 | The storage limit must be from 1 GB to 100,000 GB, or no limit. | `PUT /logs/storage-limit` |
+| `bad_days` | 400 | Scan days must be Monday to Sunday. | `PUT /inventory/settings` |
+| `bad_keep` | 400 | Lines can be kept for 24 hours, or 7, 30, 90 or 180 days. | `PUT /logs/sources/{id}/storage` |
+| `bad_storage_limit` | 400 | The shared limit must be from 1 GB to 100,000 GB, or automatic. | `PUT /logs/storage-limit`; `PUT /logs/sources/{id}/storage` (from 0.1 GB) |
 | `bad_events` | 400 | Choose at least one event type to forward. | module logs (shared validator) |
 | `bad_exclusion` | 400 | Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28). | `PUT /inventory/settings` |
 | `bad_expiry` | 400 | Choose how long the token works: 1 to 365 days, or 0 for no expiry. | `POST /inventory/agents/tokens` |

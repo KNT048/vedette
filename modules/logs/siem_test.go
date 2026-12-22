@@ -879,7 +879,7 @@ func TestSiemSendingDoesNotHoldTheWriter(t *testing.T) {
 	<-inSend
 	wctx, wcancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer wcancel()
-	if _, err := e.svc.SetRetention(wctx, "a@x", 90); err != nil {
+	if _, err := e.svc.SetStorageLimit(wctx, "a@x", nil); err != nil {
 		t.Fatalf("the writer was held while a send was blocked: %v", err)
 	}
 }

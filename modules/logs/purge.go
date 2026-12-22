@@ -19,33 +19,60 @@ const PurgeEvery = time.Hour
 
 // PurgeResult says what a purge removed.
 type PurgeResult struct {
-	Expired int // lines older than the retention
-	Over    int // oldest lines removed because logs.db took more than the storage limit or the disk room
+	Expired int // lines older than their source keeps them
+	Full    int // oldest lines of a source over its own limit
+	Over    int // oldest lines removed because logs.db took more than the shared limit or the disk room
 }
 
-// Purge deletes the lines older than the retention (INV-4) and, whatever the retention, the oldest ones while the pages logs.db uses
-// are over the bound (the storage limit, or the disk room that leaves the disk floor free, whichever is lower: limits), down to 90% of
-// it and never under the newest keepMin bytes when the disk is the bound (limits.cutTo). It deletes in chunks of s.chunk rows, one transaction each, so the writer of logs.db is free between two chunks and ctx is
-// honoured between them; after deleting, it hands the free pages back to the filesystem (shrink). It also drops counters older than two
-// days and the "last received" of sources that no longer exist. With nothing expired and nothing over, it runs no delete of lines and
-// writes no audit row. A cut for space is recorded in logs_volume (the page says what limits the days kept), and a cut by the disk
-// floor tells the administrators once (tellDisk); a pause of storing that started or ended is recorded and told once (tellPause), and
-// a pass that starts a pause sends only the pause's notice.
+// Purge deletes the lines older than their source keeps them, then the oldest lines of each source that is over its own limit, down to
+// 90% of it (INV-4). After that, while the pages logs.db uses are over the shared bound (the shared limit, or the disk room that leaves
+// the disk floor free, whichever is lower: limits), it deletes the oldest lines of whichever source keeps the most, down to 90% of the
+// bound and never under the newest keepMin bytes when the disk is the bound (limits.cutTo): a source that floods pays for its flood, not
+// the quiet ones. It deletes in chunks of s.chunk rows, one transaction each, so the writer of logs.db is free between two chunks and
+// ctx is honoured between them; after deleting, it hands the free pages back to the filesystem (shrink). It also drops counters older
+// than two days and the marks of sources that no longer exist. With nothing to delete it runs no delete of lines and writes no audit
+// row. A cut for the shared bound is recorded in logs_volume, and a cut by the disk floor tells the administrators once (tellDisk); a
+// pause of storing that started or ended is recorded and told once (tellPause), and a pass that starts a pause sends only the pause's
+// notice.
 //
 // Audit (SYS-3): the two databases cannot share a transaction, so a purge that has something to delete first writes
-// "logs.purge_started" (cutoff and bound) to the main database, and nothing is deleted if that fails; whatever the purge
-// then does, on every way out (done, an error, a cancelled context, even before the first chunk), it writes "logs.purge"
+// "logs.purge_started" (what is past its time or over its limit) to the main database, and nothing is deleted if that fails; whatever
+// the purge then does, on every way out (done, an error, a cancelled context, even before the first chunk), it writes "logs.purge"
 // with the counts (possibly 0), under a context that outlives the cancellation. A crash between the two leaves the
 // started row and no end row, which says a purge was under way.
 func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
-	days, err := s.Retention(ctx)
+	if err := s.settleSizes(ctx); err != nil {
+		return res, err
+	}
+	pol, err := s.policies(ctx)
 	if err != nil {
 		return res, err
 	}
-	cutoff := store.FormatTS(s.now().Add(-time.Duration(days) * 24 * time.Hour))
-	var expired int
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT count(*) FROM (SELECT 1 FROM logs_events WHERE ts < ? LIMIT 1)`, cutoff).Scan(&expired); err != nil {
-		return res, fmt.Errorf("logs: looking for expired lines: %w", err)
+	sizes, err := sourceSizes(ctx, s.cfg.Volume.Reader())
+	if err != nil {
+		return res, err
+	}
+	type job struct {
+		id, cutoff string
+		limit      int64
+	}
+	var expired, full []job
+	for _, z := range sizes {
+		p, ok := pol[z.id]
+		if !ok { // deleted before the box kept the rules of deleted sources
+			p.KeepHours = 30 * 24
+		}
+		cutoff := store.FormatTS(s.now().Add(-p.keep()))
+		var some bool
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_events WHERE source_id = ? AND ts < ?)`, z.id, cutoff).Scan(&some); err != nil {
+			return res, fmt.Errorf("logs: looking for expired lines: %w", err)
+		}
+		if some {
+			expired = append(expired, job{id: z.id, cutoff: cutoff})
+		}
+		if p.MaxBytes != nil && z.disk() > *p.MaxBytes {
+			full = append(full, job{id: z.id, limit: *p.MaxBytes})
+		}
 	}
 	p, err := measure(ctx, s.cfg.Volume.Reader())
 	if err != nil {
@@ -57,11 +84,11 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	}
 	bound, byDisk := lim.effective(), lim.byDisk()
 	over := p.used > bound
-	if expired > 0 || over {
+	if len(expired) > 0 || len(full) > 0 || over {
 		why := boundText(lim)
 		err = s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
 			return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: "system", Action: "logs.purge_started", Target: "logs",
-				Detail: fmt.Sprintf("lines older than %s (%d days); %s", cutoff, days, why)})
+				Detail: fmt.Sprintf("%d sources with lines past their time, %d over their own limit; %s", len(expired), len(full), why)})
 		})
 		if err != nil {
 			return res, err // nothing is deleted without a trace
@@ -74,19 +101,29 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 			defer cancel()
 			aerr := s.cfg.Config.Write(actx, func(tx *sql.Tx) error {
 				return s.cfg.Audit.Append(actx, tx, audit.Entry{User: "system", Action: "logs.purge", Target: "logs",
-					Detail: fmt.Sprintf("%d lines older than %d days, %d over the bound; %s", res.Expired, days, res.Over, why)})
+					Detail: fmt.Sprintf("%d lines past their time, %d over the limit of their source, %d over the shared bound; %s", res.Expired, res.Full, res.Over, why)})
 			})
 			if aerr != nil {
 				err = errors.Join(err, aerr)
 			}
 		}()
-		if expired > 0 {
-			if res.Expired, err = s.deleteChunks(ctx, `DELETE FROM logs_events WHERE id IN (SELECT id FROM logs_events WHERE ts < ? ORDER BY ts, id LIMIT ?) RETURNING length(CAST(line AS BLOB))`, cutoff, 0); err != nil {
+		for _, j := range expired {
+			n, err := s.deleteChunks(ctx, func(context.Context, *sql.Tx) (cut, error) {
+				return cut{source: j.id, before: j.cutoff, rows: s.chunk}, nil
+			})
+			if res.Expired += n; err != nil {
+				return res, err
+			}
+		}
+		for _, j := range full {
+			n, err := s.deleteChunks(ctx, s.underOwnLimit(j.id, j.limit-j.limit/10))
+			if res.Full += n; err != nil {
 				return res, err
 			}
 		}
 		if over {
-			if res.Over, err = s.deleteChunks(ctx, `DELETE FROM logs_events WHERE id IN (SELECT id FROM logs_events ORDER BY id LIMIT ?) RETURNING length(CAST(line AS BLOB))`, nil, lim.cutTo()); err != nil {
+			n, err := s.deleteChunks(ctx, s.underBound(lim.cutTo()))
+			if res.Over += n; err != nil {
 				return res, err
 			}
 			if res.Over > 0 {
@@ -96,7 +133,7 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 			}
 		}
 	}
-	if err := s.dropStale(ctx); err != nil {
+	if err := s.dropStale(ctx, pol); err != nil {
 		return res, err
 	}
 	if err := s.shrink(ctx); err != nil {
@@ -116,11 +153,11 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 func boundText(l limits) string {
 	switch b := l.effective(); {
 	case !l.disk && l.max == 0:
-		return fmt.Sprintf("logs kept under %d bytes on disk by the default limit (no storage limit, the free disk space not known)", b)
+		return fmt.Sprintf("logs kept under %d bytes on disk by the default limit (no shared limit chosen, the free disk space not known)", b)
 	case l.byDisk():
 		return fmt.Sprintf("logs kept under %d bytes on disk by the disk floor (%d bytes left free)", b, l.floor)
 	default:
-		return fmt.Sprintf("logs kept under %d bytes on disk by the storage limit", b)
+		return fmt.Sprintf("logs kept under %d bytes on disk by the shared limit", b)
 	}
 }
 
@@ -128,41 +165,70 @@ func boundText(l limits) string {
 // (bytes over the target / rowBytesMax) rows frees no more than those bytes.
 const rowBytesMax = 2 * MaxLineBytes
 
-// deleteChunks runs a "delete up to N rows, returning the bytes of each" statement until it deletes fewer rows than asked, or, when
-// keep > 0, until the pages logs.db uses are at most keep (measured inside each chunk's transaction, before and after it deletes; the
-// statement then takes only the chunk size). N is s.chunk, and when keep > 0 no more than the rows that the bytes over keep could hold
-// (rowBytesMax each), so that the last chunks do not cut far under keep. arg is the statement's first argument when it is not nil; the
-// chunk size is the last. It subtracts the deleted line bytes from logs_volume.line_bytes in the same transaction (an older binary reads
-// that counter) and returns the rows deleted.
-func (s *Service) deleteChunks(ctx context.Context, stmt string, arg any, keep int64) (total int, err error) {
+// cut is what one purge transaction deletes: the oldest rows of a source, those before a time only when before is set. rows 0: nothing
+// is left to delete.
+type cut struct {
+	source, before string
+	rows           int
+}
+
+// underOwnLimit cuts the oldest lines of a source until they take at most keep bytes (sourceSize.disk).
+func (s *Service) underOwnLimit(id string, keep int64) func(context.Context, *sql.Tx) (cut, error) {
+	return func(ctx context.Context, tx *sql.Tx) (cut, error) {
+		z := sourceSize{id: id}
+		err := tx.QueryRowContext(ctx, `SELECT bytes, lines FROM logs_source_size WHERE source_id = ?`, id).Scan(&z.bytes, &z.lines)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return cut{}, fmt.Errorf("logs: reading the size of a source: %w", err)
+		}
+		over := z.disk() - keep
+		if over <= 0 || z.lines == 0 {
+			return cut{}, nil
+		}
+		return cut{source: id, rows: int(min(int64(s.chunk), max(1, over/(z.disk()/z.lines))))}, nil
+	}
+}
+
+// underBound cuts the oldest lines of the source that keeps the most, chosen again for every chunk, until the pages logs.db uses are at
+// most keep; no more rows than the bytes over keep could hold (rowBytesMax each), so that the last chunks do not cut far under it.
+func (s *Service) underBound(keep int64) func(context.Context, *sql.Tx) (cut, error) {
+	return func(ctx context.Context, tx *sql.Tx) (cut, error) {
+		p, err := measure(ctx, tx)
+		if err != nil || p.used <= keep {
+			return cut{}, err
+		}
+		sizes, err := sourceSizes(ctx, tx)
+		if err != nil || len(sizes) == 0 {
+			return cut{}, err
+		}
+		return cut{source: sizes[0].id, rows: int(min(int64(s.chunk), max(1, (p.used-keep+rowBytesMax-1)/rowBytesMax)))}, nil
+	}
+}
+
+// deleteChunks deletes what next says, one transaction a chunk, until next says nothing is left or a chunk with a time bound finds fewer
+// rows than asked. The size of the source and logs_volume.line_bytes (an older binary reads that counter) go down in the same
+// transaction; a source with no row left counts as empty, whatever its counter said. It returns the rows deleted.
+func (s *Service) deleteChunks(ctx context.Context, next func(context.Context, *sql.Tx) (cut, error)) (total int, err error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
-		n, want := 0, s.chunk
-		var left pages
-		skip := false
+		n := 0
+		var c cut
 		err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-			if keep > 0 { // under the target already (another purge, or the expired lines just deleted): delete nothing more
-				p, err := measure(ctx, tx)
-				if err != nil {
-					return err
-				}
-				if skip = p.used <= keep; skip {
-					return nil
-				}
-				want = int(min(int64(s.chunk), max(1, (p.used-keep+rowBytesMax-1)/rowBytesMax)))
+			n = 0
+			var err error
+			if c, err = next(ctx, tx); err != nil || c.rows == 0 {
+				return err
 			}
-			args := []any{want}
-			if arg != nil {
-				args = []any{arg, want}
+			where, args := `source_id = ?`, []any{c.source}
+			if c.before != "" {
+				where, args = where+` AND ts < ?`, append(args, c.before)
 			}
-			rows, err := tx.QueryContext(ctx, stmt, args...)
+			rows, err := tx.QueryContext(ctx, `DELETE FROM logs_events WHERE id IN (SELECT id FROM logs_events WHERE `+where+` ORDER BY ts, id LIMIT ?) RETURNING octet_length(line)`, append(args, c.rows)...) //nolint:gosec // where is one of two constants; every value is bound
 			if err != nil {
 				return fmt.Errorf("logs: purging lines: %w", err)
 			}
 			var freed int64
-			n = 0
 			for rows.Next() {
 				var b int64
 				if err := rows.Scan(&b); err != nil {
@@ -175,51 +241,50 @@ func (s *Service) deleteChunks(ctx context.Context, stmt string, arg any, keep i
 			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 				return fmt.Errorf("logs: purging lines: %w", err)
 			}
+			empty := c.before == "" && n < c.rows
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_source_size SET bytes = iif(?1, 0, max(0, bytes - ?2)), lines = iif(?1, 0, max(0, lines - ?3)) WHERE source_id = ?4`, empty, freed, n, c.source); err != nil {
+				return fmt.Errorf("logs: counting bytes: %w", err)
+			}
 			if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = max(0, line_bytes - ?) WHERE id = 1`, freed); err != nil {
 				return fmt.Errorf("logs: counting bytes: %w", err)
 			}
-			if keep > 0 {
-				left, err = measure(ctx, tx)
-			}
-			return err
+			return nil
 		})
 		if err != nil {
 			return total, err
 		}
-		if skip {
+		if c.rows == 0 {
 			return total, nil
 		}
 		total += n
 		if s.afterChunk != nil {
 			s.afterChunk()
 		}
-		if n < want || (keep > 0 && left.used <= keep) {
+		if c.before != "" && n < c.rows {
 			return total, nil
 		}
 	}
 }
 
-func (s *Service) dropStale(ctx context.Context) error {
+func (s *Service) dropStale(ctx context.Context, pol map[string]namedPolicy) error {
 	ids, err := s.sourceIDs(ctx)
 	if err != nil {
 		return err
 	}
-	days, err := s.Retention(ctx)
-	if err != nil {
-		return err
-	}
-	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-		// The signature counters are kept for exactly BaselineDays+2 days whatever the retention (the baseline reads them and nothing
-		// else does, and a longer retention must not grow them: with the caps they are bounded, see MaxMinedPerDay). The sample is a
-		// copy of a line, so it goes when the line would: a sample whose row is older than the retention is blanked (only with a
-		// retention of 7 days, the one shorter than the days kept), by a range of the key and not by a scan.
+	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		// The signature counters are kept for exactly BaselineDays+2 days whatever the sources keep (the baseline reads them and
+		// nothing else does; with the caps they are bounded, see MaxMinedPerDay). The sample is a copy of a line, so it goes when the
+		// line would: the sample of a row older than its source keeps its lines is blanked, by a range of the key and not by a scan.
 		now := s.now().UTC()
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_signature_daily WHERE day < ?`, now.Add(-(BaselineDays+2)*24*time.Hour).Format("2006-01-02")); err != nil {
 			return fmt.Errorf("logs: dropping old signature counters: %w", err)
 		}
-		if days < BaselineDays+2 {
-			cut := now.Add(-time.Duration(days) * 24 * time.Hour)
-			if _, err := tx.ExecContext(ctx, blankSamplesSQL, cut.Format("2006-01-02"), store.FormatTS(cut)); err != nil {
+		for id, p := range pol {
+			if p.KeepHours >= (BaselineDays+2)*24 {
+				continue
+			}
+			cut := now.Add(-p.keep())
+			if _, err := tx.ExecContext(ctx, blankSamplesSQL, cut.Format("2006-01-02"), store.FormatTS(cut), id); err != nil {
 				return fmt.Errorf("logs: dropping old samples: %w", err)
 			}
 		}
@@ -230,7 +295,7 @@ func (s *Service) dropStale(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_signature_addrs WHERE bucket < ?`, now.Add(-CountsMaxWindow).Unix()/bucketSeconds); err != nil {
 			return fmt.Errorf("logs: dropping old address counters: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_ioc_hits WHERE ts < ?`, store.FormatTS(now.Add(-time.Duration(days)*24*time.Hour))); err != nil { // kept as long as the lines (INV-4)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_ioc_hits WHERE ts < ?`, store.FormatTS(now.Add(-IocKeep))); err != nil {
 			return fmt.Errorf("logs: dropping old bad connections: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_anomaly_sent WHERE sent_at < ?`, store.FormatTS(now.Add(-72*time.Hour))); err != nil {
@@ -249,8 +314,38 @@ func (s *Service) dropStale(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 			return fmt.Errorf("logs: dropping old source marks: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_source_size WHERE lines = 0`); err != nil {
+			return fmt.Errorf("logs: dropping empty sizes: %w", err)
+		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return s.forgetDeleted(ctx, pol)
+}
+
+// forgetDeleted drops the rules of the deleted sources that have no line left.
+func (s *Service) forgetDeleted(ctx context.Context, pol map[string]namedPolicy) error {
+	for id, p := range pol {
+		if !p.other || id == MirrorSourceID {
+			continue
+		}
+		var some bool
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_events WHERE source_id = ?)`, id).Scan(&some); err != nil {
+			return fmt.Errorf("logs: looking for the lines of a deleted source: %w", err)
+		}
+		if some {
+			continue
+		}
+		if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `DELETE FROM logs_other_sources WHERE id = ?`, id)
+			return err
+		}); err != nil {
+			return fmt.Errorf("logs: dropping the rules of a deleted source: %w", err)
+		}
+	}
+	return nil
 }
 
 // Jobs returns the jobs of the module (a Housekeeping job: core runs it whether the module is on or off). The purge job's Run is long-lived: it

@@ -119,7 +119,7 @@ func logsIocEvidence(svc *logs.Service, on func() bool) func(ctx context.Context
 }
 
 // logsMirror is sensor-passive's MirrorMatcher: the metadata a sensor read on a mirror port goes to the logs module's bad-address
-// matching (logs.MatchMirror), which stores only the matches. With the logs module off nothing is matched and nothing is stored
+// matching (logs.MatchMirror), which stores the matches, and the metadata itself only when an administrator turned that on. With the logs module off nothing is matched and nothing is stored
 // (SYS-5); with the feeds module off logs makes no lookup (PRE-3). The logs service is looked up on each call: it is built
 // once per database, and the sensor link only opens after every service exists.
 func logsMirror(d deps) sensorpassive.MirrorMatcher {

@@ -13,6 +13,18 @@ export const SourceState = z.enum(['receiving', 'silent', 'never'])
 export const AssetVia = z.enum(['snmp_read'])
 export const AssetMatch = z.object({ id: z.string(), name: z.string(), via: AssetVia.nullable() })
 
+// How a source keeps its lines (INV-4). The mirror port has the same settings as a device that sends syslog.
+export const KEEP_HOURS = [24, 168, 720, 2160, 4320] as const
+export const SourceStorage = z.object({
+  save_lines: z.boolean().describe('false: the lines are read (matched against the feeds, counted, alerted on) and not stored'),
+  keep_hours: z.union([z.literal(24), z.literal(168), z.literal(720), z.literal(2160), z.literal(4320)]).describe('How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days'),
+  max_bytes: z.number().int().nullable().describe('About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)'),
+})
+const kept = {
+  kept_bytes: z.number().int().min(0).describe('About how much disk space the stored lines of this source take now'),
+  oldest_line_at: iso.nullable().describe('Receive time of the oldest stored line of this source; null when none is stored'),
+}
+
 export const LogSource = z.object({
   id: z.string(),
   kind: SourceKind,
@@ -29,6 +41,19 @@ export const LogSource = z.object({
   state: SourceState,
   created_at: iso,
   client_cert_sha256: z.string().nullable().describe('TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex characters); null = the sender is known by its IP address alone'),
+  ...SourceStorage.shape,
+  ...kept,
+})
+export const LogMirror = z.object({
+  id: z.literal('span').describe('The id its lines carry (source_id of GET /logs/events) and that PUT /logs/sources/{id}/storage takes'),
+  name: z.string(),
+  iface: z.string().describe('The network card set as the mirror (SPAN) port'),
+  state: z.enum(['receiving', 'silent']).describe('receiving = traffic of other devices arrives on the card; silent = no cable link, no traffic, or only the box\'s own'),
+  packets_per_s: z.number().int().min(0),
+  last_packet_at: iso.nullable(),
+  lines_per_hour: z.number().int().min(0).describe('Lines stored in the last hour; 0 while they are not saved'),
+  ...SourceStorage.shape,
+  ...kept,
 })
 export const SourceInput = z.object({
   kind: SourceKind,
@@ -50,24 +75,26 @@ export const BoxTls = z.object({
 export const SourcesResponse = z.object({
   box: z.object({ ip: z.string().nullable().describe('Box address on the LAN; null when no LAN range is declared, or when the box has no address in it (a container cannot see the host\'s LAN address)'), hostname: z.string(), lan: z.string().nullable(), iface: z.string(), tls: BoxTls.nullable().optional().describe('The certificate of the syslog TLS port; null or absent when this box serves no TLS (plain HTTP)') }),
   sources: z.array(LogSource),
-  retention_days: z.number().int(),
+  mirror: LogMirror.nullable().describe('The mirror (SPAN) port as a log source; null when no network card is set as one'),
   logs_bytes: z.number().int().nullable().describe('Disk space the kept logs take, in bytes (the log database and its write-ahead log); null when it cannot be read'),
   disk_free_bytes: z.number().int().nullable().describe('Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read'),
-  max_bytes: z.number().int().nullable().describe('The storage limit: the disk space the kept logs of every sender together may take, in bytes; null = no limit (the disk floor still applies)'),
-  logs_used_bytes: z.number().int().nullable().describe('Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit counts; null when it cannot be read'),
+  shared_bytes: z.number().int().nullable().describe('The disk space the kept logs of every source together may take now, in bytes: the lowest of max_bytes, auto_bytes and what leaves the disk floor free. Past it the oldest lines of the source that keeps the most are deleted'),
+  auto_bytes: z.number().int().nullable().describe('What shared_bytes is with no limit chosen: 70% of the space there is for logs (what they use plus what is free), less when the disk floor allows less; null when the disk cannot be read'),
+  max_bytes: z.number().int().nullable().describe('The lower shared limit an administrator chose, in bytes; null = automatic'),
+  logs_used_bytes: z.number().int().nullable().describe('Disk space the kept logs use, in bytes: the pages of the log database in use, what the shared limit counts; null when it cannot be read'),
   disk_total_bytes: z.number().int().nullable().describe('Size of the filesystem of the box data directory, in bytes; null when it cannot be read'),
-  disk_floor_bytes: z.number().int().nullable().describe('Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be read'),
+  disk_floor_bytes: z.number().int().nullable().describe('Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the limits; null when the filesystem cannot be read'),
   oldest_line_at: iso.nullable().describe('Receive time of the oldest line kept; null when none is kept'),
-  space_cut: z.object({ by: z.enum(['limit', 'disk']).describe('limit = the storage limit; disk = the disk floor'), at: iso }).nullable().describe('The last time the oldest lines were deleted for space rather than age; null when never'),
+  space_cut: z.object({ by: z.enum(['limit', 'disk']).describe('limit = the shared limit; disk = the disk floor'), at: iso }).nullable().describe('The last time the oldest lines were deleted for space rather than age; null when never'),
   paused: z.object({
     since: iso.describe('When storing paused'),
     lines_dropped: z.number().int().describe('Lines of declared sources not stored since then (counted in memory: from 0 after a restart)'),
   }).nullable().describe('Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored'),
 })
 
-/** Storage limit in bytes: 1 GB to 100,000 GB (decimal), or null for no limit. The range is checked by the module, not by the schema, so a
+/** Shared limit in bytes: 1 GB to 100,000 GB (decimal), or null for automatic. It lowers the automatic limit and never raises it. The range is checked by the module, not by the schema, so a
  *  size out of it gets 400 bad_storage_limit and a sentence that says the range (a value that is not a whole number gets 400 invalid). */
-export const StorageLimit = z.object({ max_bytes: z.number().int().nullable().describe('Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit') })
+export const StorageLimit = z.object({ max_bytes: z.number().int().nullable().describe('Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for automatic; out of that range: 400 bad_storage_limit') })
 
 // A sender whose syslog the box dropped because no source declares it, or declares it with another protocol (FORBID-5). The address comes
 // from the socket, never from the line text; the box keeps 256 such senders in memory, counted since the syslog listener last started,
@@ -164,10 +191,10 @@ export const SiemTestResult = z.object({ ok: z.boolean(), at: iso, detail: z.str
 const id = z.object({ id: z.string() })
 
 export const endpoints = defineEndpoints([
-  { method: 'get', path: '/logs/sources', summary: 'Declared log sources, where the box listens, retention period', stories: ['S-LOG-1'], role: 'viewer', response: SourcesResponse },
+  { method: 'get', path: '/logs/sources', summary: 'Declared log sources, the mirror port as a source, what each keeps, where the box listens, the shared storage limit', stories: ['S-LOG-1'], role: 'viewer', response: SourcesResponse },
   { method: 'post', path: '/logs/sources', status: 201, summary: 'Create a log source (device type, sender IP, protocol, port)', stories: ['S-LOG-1'], role: 'admin', body: SourceInput, response: LogSource },
   { method: 'put', path: '/logs/sources/{id}', summary: 'Update a log source', stories: ['S-LOG-1'], role: 'admin', params: id, body: SourceInput, response: LogSource },
-  { method: 'delete', path: '/logs/sources/{id}', summary: 'Delete a log source; already received logs are kept until retention expires', stories: ['S-LOG-1'], role: 'admin', params: id, response: null },
+  { method: 'delete', path: '/logs/sources/{id}', summary: 'Delete a log source; already received logs are kept as long as the source kept them', stories: ['S-LOG-1'], role: 'admin', params: id, response: null },
   { method: 'get', path: '/logs/unknown-senders', summary: 'Senders whose syslog was dropped because no source declares them (the 10 seen most recently since the listener started)', stories: ['S-LOG-1'], role: 'operator', response: UnknownSendersResponse },
   { method: 'get', path: '/logs/digest', summary: 'Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes', stories: ['S-LOG-1', 'S-LOG-2', 'S-LOG-4'], role: 'viewer', response: Digest },
   { method: 'get', path: '/logs/bad-connections', summary: 'Connections to known-bad addresses, one row per source address and destination over the range (grouped by the box): hits, first and last seen, feeds, highest confidence. Searched by the box over the device address and name, the destination, the listed name and the feed names; ordered by the newest last hit (sort=last) or the most hits (sort=hits); paged by offset and limit (at most 200). Empty while the Feeds module is off (PRE-3). 400 bad_window', stories: ['S-LOG-2', 'S-LOG-4'], role: 'viewer',
@@ -176,8 +203,8 @@ export const endpoints = defineEndpoints([
     response: IocPairs, example: { query: { window: '7d', q: '', sort: 'last', offset: '0', limit: '25' } } },
   { method: 'get', path: '/logs/events', summary: 'Search stored log events by time range, source and keyword', stories: ['S-LOG-1'], role: 'viewer',
     query: z.object({ window: EventWindow, source: z.string().optional(), q: z.string().max(200).optional(), cursor: z.string().max(64).optional().describe('The next_cursor of a previous answer: search the lines older than it. Only with q (else 400 bad_cursor)') }), response: EventsResponse, example: { query: { window: '24h', source: '', q: '' } } },
-  { method: 'put', path: '/logs/retention', summary: 'Change log retention (7, 30, 90 or 180 days)', stories: ['S-LOG-1'], role: 'admin', body: z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(180)]) }), response: z.object({ retention_days: z.number().int() }) },
-  { method: 'put', path: '/logs/storage-limit', summary: 'Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit', stories: ['S-LOG-1'], role: 'admin', body: StorageLimit, response: StorageLimit },
+  { method: 'put', path: '/logs/sources/{id}/storage', summary: 'Change how a source keeps its lines (id "span" is the mirror port): saved or only read, for how long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found', stories: ['S-LOG-1', 'S-LOG-4'], role: 'admin', params: id, body: SourceStorage, response: SourceStorage },
+  { method: 'put', path: '/logs/storage-limit', summary: 'Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or null for automatic (70% of the space there is for logs). It lowers the automatic limit and never raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the most, down to 90% of it. 400 bad_storage_limit', stories: ['S-LOG-1'], role: 'admin', body: StorageLimit, response: StorageLimit },
   { method: 'get', path: '/logs/siem', summary: 'SIEM forwarding configuration (without the signing key)', stories: ['S-LOG-3'], role: 'admin', response: SiemConfig },
   { method: 'put', path: '/logs/siem', summary: 'Save SIEM forwarding configuration (syslog, CEF or JSON webhook)', stories: ['S-LOG-3'], role: 'admin', body: SiemInput, response: SiemConfig },
   { method: 'post', path: '/logs/siem/test', summary: 'Send a test record to the saved SIEM', stories: ['S-LOG-3'], role: 'admin', response: SiemTestResult },

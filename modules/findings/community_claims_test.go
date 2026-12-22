@@ -122,6 +122,8 @@ func TestProductClaims_SharedWithTheReadingsOwnRange(t *testing.T) {
 			page(answerClaim(communityfeed.StatusAffected, "128.4", "", quillTrainsQuote)),
 			page(answerClaim(communityfeed.StatusAffected, "140.17", "", quillTrainsQuote)),
 			{Status: communityfeed.StatusAffected, Introduced: "0", Fixed: "157.0", Quote: "quillfeather mail: affected before 157.0", QuoteCheck: QuoteDigest},
+			// the same row as an earlier version stored it, with the label of the box's digest
+			{Status: communityfeed.StatusAffected, Introduced: "0", Fixed: "157.0", Quote: "Row: quillfeather mail: affected before 157.0", QuoteCheck: QuoteDigest},
 		}
 		ans.Default = AnswerClaim{Status: communityfeed.StatusUnaffected, URL: quillSA, Quote: quillOthersQuote, QuoteCheck: QuoteTool}
 		fc.answers = map[string]ResearchAnswer{cveQuill + "|" + version: ans}

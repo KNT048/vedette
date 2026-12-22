@@ -405,16 +405,16 @@ func researchDigest(cve string, rec CVERecordText, rows []string) string {
 	// each on one line: a quote is checked inside one line of the digest (it never joins two)
 	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	if d := flat(rec.Description); d != "" {
-		b.WriteString("Description: " + clipBytes(d, 1500) + "\n")
+		b.WriteString(pagetext.LabelDescription + clipBytes(d, 1500) + "\n")
 	}
 	if s := flat(rec.Solution); s != "" {
-		b.WriteString("Vendor's solution: " + clipBytes(s, 600) + "\n")
+		b.WriteString(pagetext.LabelSolution + clipBytes(s, 600) + "\n")
 	}
 	if w := flat(rec.Workaround); w != "" {
-		b.WriteString("Workaround: " + clipBytes(w, 400) + "\n")
+		b.WriteString(pagetext.LabelWorkaround + clipBytes(w, 400) + "\n")
 	}
 	for _, r := range rows {
-		b.WriteString("Row: " + clipBytes(r, 300) + "\n")
+		b.WriteString(pagetext.LabelRecordRow + clipBytes(r, 300) + "\n")
 	}
 	for _, r := range rec.Rows {
 		if r.DefaultStatus != "" && r.DefaultStatus != "unknown" {
@@ -425,7 +425,7 @@ func researchDigest(cve string, rec CVERecordText, rows []string) string {
 		if i == 25 {
 			break
 		}
-		b.WriteString("Reference: " + clipBytes(r.URL, 300))
+		b.WriteString(pagetext.LabelReference + clipBytes(r.URL, 300))
 		if len(r.Tags) > 0 {
 			b.WriteString(" [" + strings.Join(r.Tags, ", ") + "]")
 		}

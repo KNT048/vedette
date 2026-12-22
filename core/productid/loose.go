@@ -194,15 +194,7 @@ func ProductStem(product, vendor string) string {
 // spelling that starts it ("hpeoneview" of hpe is "oneview"). The rest must still be a name: three characters or more and not only
 // digits ("pcre2" of PCRE stays "pcre2", another product than PCRE).
 func withoutMaker(p string, ws []string, vendor string) string {
-	mk := MakerKey(vendor)
-	var class []string
-	if i := classOf(mk); i >= 0 {
-		class = makerClasses[i]
-	}
-	nv, n := vendor, vendor
-	if !normalised(vendor) { // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
-		nv, n = NormVendor(vendor), Norm(vendor)
-	}
+	mk, class, nv, n := makerSpellingsOf(vendor)
 	spells := func(s string) bool { return s != "" && (s == mk || s == nv || s == n || slices.Contains(class, s)) }
 	keep := func(rest string) bool { return len(rest) >= 3 && !allDigits(rest) }
 	if len(ws) > 1 {
@@ -230,6 +222,19 @@ func withoutMaker(p string, ws []string, vendor string) string {
 		try(s)
 	}
 	return p[len(best):]
+}
+
+// makerSpellingsOf are the ways a product name may write vendor in front of itself (withoutMaker, makerTail).
+func makerSpellingsOf(vendor string) (mk string, class []string, nv, n string) {
+	mk = MakerKey(vendor)
+	if i := classOf(mk); i >= 0 {
+		class = makerClasses[i]
+	}
+	nv, n = vendor, vendor
+	if !normalised(vendor) { // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
+		nv, n = NormVendor(vendor), Norm(vendor)
+	}
+	return mk, class, nv, n
 }
 
 // LooseKey is the comparison key of a vendor and product: MakerKey + "|" + ProductStem. Two names with one LooseKey are one product of

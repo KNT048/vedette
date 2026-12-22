@@ -1,14 +1,16 @@
 // Package cpenames says whether NVD's CPE dictionary has a product name (vendor:product). The list is every product name of the
 // dictionary, any part, deprecated names left out: built by `make model-aliases` (scripts/modelaliases) from the dictionary's bulk file
-// (NVD data, public domain), committed as products.tsv.gz and embedded: the product never downloads it. The list is read only when a
-// name is looked up, one pass over it per lookup, and nothing of it is kept in memory.
+// (NVD data, public domain), committed as products.tsv.gz and embedded: the product never downloads it. The list is read one pass at a
+// time (Lookup, Len, Each) and this package keeps nothing of it in memory; a caller of Each may keep what it derives.
 package cpenames
 
 import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	_ "embed" // products.tsv.gz
+	"encoding/hex"
 	"strings"
 	"unicode"
 )
@@ -67,6 +69,26 @@ func Lookup(names []Name) map[Name]Name {
 		}
 	}
 	return out
+}
+
+// Each calls f for every product name of the list, in one pass over it.
+func Each(f func(vendor, product string)) {
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return
+	}
+	sc := bufio.NewScanner(zr)
+	for sc.Scan() {
+		if v, p, ok := strings.Cut(sc.Text(), ":"); ok && v != "" && p != "" {
+			f(v, p)
+		}
+	}
+}
+
+// Stamp tells one build of the embedded list from another: whatever was decided with the list is decided again when it changes.
+func Stamp() string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:6])
 }
 
 // Len is how many product names the list has (a check of the embedded file).

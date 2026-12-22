@@ -733,6 +733,12 @@ detail is in its doc comment.
   `TestMigrationRemovalDropKeepsTheStoredDevices`). `TestContract_INV59_AnAgentOfAModuleThatIsOffIsNoChoice`, agent-intake
   `TestContract_RemovingADeviceWithAnAgent`.
 - **INV-25** An osquery machine's first report approves the device it enrolled for (`ApproveEnrolled`, called by agent-intake).
+- **INV-74** An agent is bound to the device its report reached by address when it reports one of the device's cards (the main
+  MAC or one of its other addresses', seen on the device by something other than an agent), so a card that is down, or a MAC once
+  seen on the row, never leaves the agent unbound (`TestContract_AnAgentIsBoundToADeviceWithAnotherCard`). A device with no such
+  card takes only an agent that reports every MAC seen on it. Another machine's row is never taken, whatever that machine's agent
+  claims and however often it reports (`TestContract_AnAgentsOwnClaimNeverBindsItToAnotherMachinesRow`), and a binding is never
+  overwritten.
 - **INV-26** `approved_at` is set by a person's approval or an agent's first report. One naming rule gives every device its shown
   name (`DisplayName`, web `displayName` the same; both run the cases of `testdata/naming.json`): a person's name; the host name
   unless it is a factory name that holds the device's own MAC (all 12 hex digits or the last 6, `FactoryName`); a hand-added device's

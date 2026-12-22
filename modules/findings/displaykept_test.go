@@ -71,6 +71,33 @@ func TestDisplayKept_TheNextReadSharesTheComputation(t *testing.T) {
 	}
 }
 
+// A page of one device does not wait for the whole box when nothing is kept yet: it reads its device alone, and leaves nothing kept.
+func TestDisplayKept_OneDeviceNeverComputesTheWholeBox(t *testing.T) {
+	t.Parallel()
+	e, _ := keptWorld(t, []string{"pc-01", "pc-02"}, cveAnchor, cveCovered)
+	if err := e.svc.displayTx(t.Context(), func(ctx context.Context) error {
+		if gs, err := e.svc.lineGroups(ctx, ListFilter{Device: "pc-01"}); err != nil || len(gs) != 1 {
+			t.Errorf("one device's blocks: %+v %v", gs, err)
+		}
+		items, err := e.svc.possibleItemsOf(ctx, "pc-01", false)
+		if len(items) != 1 {
+			t.Errorf("one device's possible CVEs: %+v", items)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if e.svc.display.items[0].cur != nil || e.svc.display.steps[0].cur != nil {
+		t.Error("a read of one device computed every device's")
+	}
+	if err := e.svc.KeepDisplay(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if e.svc.display.items[0].cur == nil || e.svc.display.items[1].cur == nil || e.svc.display.steps[0].cur == nil {
+		t.Error("KeepDisplay left something to compute")
+	}
+}
+
 // Everything a kept value rests on retires it: the next read computes.
 func TestDisplayKept_EveryInputRetiresIt(t *testing.T) {
 	t.Parallel()

@@ -249,7 +249,7 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 			return nil, err
 		}
 	}
-	steps, err := s.displaySteps(ctx, out, f.Ignored) // a read that only shows them (displaykept.go)
+	steps, err := s.displaySteps(ctx, out, f) // a read that only shows them (displaykept.go)
 	if err != nil {
 		return nil, err
 	}

@@ -992,8 +992,14 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	return ms + "\x00" + ps, nil
 }
 
-// Stamp implements findings.StampedFeeds.
-func (a findingsFeeds) Stamp(ctx context.Context) (string, error) { return feedsStamps(ctx, a.st) }
+// Stamp implements findings.StampedFeeds: PullStamp alone, which every write of the feeds' data moves (MatchStamp counts the exploited
+// list's catalogue rows, too much for every page).
+func (a findingsFeeds) Stamp(ctx context.Context) (string, error) {
+	if a.on != nil && !a.on() { // the module is off: it answers nothing, whatever its data
+		return "off", nil
+	}
+	return a.st.PullStamp(ctx)
+}
 
 // matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries): from the kept entries with a
 // cache (keptMatchSet), else all read for this call.

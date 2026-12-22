@@ -141,6 +141,22 @@ func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, re
 	return v, err
 }
 
+// ready says a value of key is there, computed.
+func (c *keptSlot[T]) ready(key displayKey, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e := c.cur
+	if e == nil || e.key != key || now.Sub(e.at) >= displayMax || now.Before(e.at) {
+		return false
+	}
+	select {
+	case <-e.done:
+		return e.ok
+	default:
+		return false
+	}
+}
+
 // displayKept is the Service's kept derivations.
 type displayKept struct {
 	items [2]keptSlot[keptItems] // possibleItemsOf of every device; [1] with the questions beside an older AI reading (review)
@@ -176,8 +192,8 @@ func renewing(ctx context.Context) bool { return ctx.Value(renewCtx{}) != nil }
 // displayItems is possibleItemsOf from the kept list; ok is false outside a displayTx whose state is known.
 func (s *Service) displayItems(ctx context.Context, device string, review bool) (out []PossibleItem, ok bool, err error) {
 	key, ok := ctx.Value(displayKeyCtx{}).(displayKey)
-	if !ok {
-		return nil, false, nil
+	if !ok || device != "" && !s.display.items[slotOf(review)].ready(key, s.now()) {
+		return nil, false, nil // a read of one device does not wait for every other device's
 	}
 	kept, err := s.display.items[slotOf(review)].get(ctx, key, s.now(), renewing(ctx), func() (keptItems, error) {
 		items, readings, err := s.computeItems(ctx, "", review)
@@ -227,9 +243,11 @@ func (s *Service) freshen(ctx context.Context, items []PossibleItem, readings ma
 
 // displaySteps sets the block and step of each group from the kept ones; false when it cannot: outside a displayTx whose state is known,
 // or when a group is not among them.
-func (s *Service) displaySteps(ctx context.Context, gs []lineGroup, ignored bool) (bool, error) {
+func (s *Service) displaySteps(ctx context.Context, gs []lineGroup, f ListFilter) (bool, error) {
+	ignored := f.Ignored
 	key, ok := ctx.Value(displayKeyCtx{}).(displayKey)
-	if !ok {
+	some := f.Device != "" || f.Devices != nil // a read of some devices does not wait for every other device's
+	if !ok || some && !s.display.steps[slotOf(ignored)].ready(key, s.now()) {
 		return false, nil
 	}
 	kept, err := s.display.steps[slotOf(ignored)].get(ctx, key, s.now(), renewing(ctx), func() (keptSteps, error) {

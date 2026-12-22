@@ -62,7 +62,7 @@ const commandsDesc = "Finish the answer with commands or configuration the perso
 
 const commandsSchema = `{"type":"object","properties":{"answer":{"type":"string"},"blocks":{"type":"array","items":{"type":"object","properties":{` +
 	`"title":{"type":"string","description":"what it does, on which device"},"where":{"type":"string","description":"where to run it, e.g. PowerShell as administrator"},` +
-	`"lines":{"type":"array","items":{"type":"string"}},"side_effect":{"type":"string","description":"what stops working, how not to lock yourself out"},` +
+	`"lines":{"type":"array","items":{"type":"string"},"description":"no interactive editor: write a file with tee or the like, change a line with sed after a backup; Windows policy registry values with reg add, never New-Item -Force"},"side_effect":{"type":"string","description":"what stops working, how not to lock yourself out"},` +
 	`"undo":{"type":"array","items":{"type":"string"},"description":"reverses every change of lines"},"verify":{"type":"string","description":"how to check it works, from where"},` +
 	`"basis":{"type":"string","enum":["box","general"],"description":"box only when a tool result itself gives the change, else general"},"based_on":{"type":"string"},` +
 	`"device_id":{"type":"string","description":"the id of the one device it is for, as a tool gave it, else empty"},"placeholders":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"label":{"type":"string"},"example":{"type":"string"}},"required":["name","label","example"],"additionalProperties":false}}},` +

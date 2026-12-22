@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -29,12 +30,21 @@ func (f *stampedFeeds) Stamp(context.Context) (string, error) {
 }
 
 func (f *stampedFeeds) Exploited(ctx context.Context, cves []string) (map[string]bool, error) {
-	if f.exploited != nil {
-		if err := f.exploited(ctx); err != nil {
+	f.mu.Lock()
+	ask := f.exploited
+	f.mu.Unlock()
+	if ask != nil {
+		if err := ask(ctx); err != nil {
 			return nil, err
 		}
 	}
 	return f.fakeFeeds.Exploited(ctx, cves)
+}
+
+func (f *stampedFeeds) askFirst(fn func(ctx context.Context) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.exploited = fn
 }
 
 func (f *stampedFeeds) MatchSet(ctx context.Context, scope MatchScope) ([]Vuln, error) {
@@ -130,9 +140,9 @@ func TestDisplayKept_AnIncompleteAnswerIsNotKept(t *testing.T) {
 			e, f := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			f.exploited = func(context.Context) error { return fail(cancel) }
+			f.askFirst(func(context.Context) error { return fail(cancel) })
 			_, _ = e.svc.Possible(ctx, PossibleFilter{}, Page{Limit: PageMax})
-			f.exploited = nil
+			f.askFirst(nil)
 			if rows, counts := possibleRows(t, e); rows["pc-01|"+cveCovered].Deferred == nil || counts.Deferred != 1 {
 				t.Errorf("the next reader: counts %+v, want the CVE under the finding's update", counts)
 			}
@@ -405,15 +415,15 @@ func TestDisplayKept_TheKeptListsRefuseAnIncompleteAnswer(t *testing.T) {
 		if n := deferred(); n != 1 {
 			t.Fatalf("%d deferred, want 1", n)
 		}
-		fails := 0
-		f.exploited = func(context.Context) error { fails++; return errors.New("disk I/O error") }
+		var fails atomic.Int32
+		f.askFirst(func(context.Context) error { fails.Add(1); return errors.New("disk I/O error") })
 		e.svc.changed(t.Context())
 		time.Sleep(overviewQuiet)
 		synctest.Wait()
-		if n := deferred(); n != 1 || fails == 0 {
-			t.Fatalf("%d deferred after %d failed reads, want the answer kept before", n, fails)
+		if n := deferred(); n != 1 || fails.Load() == 0 {
+			t.Fatalf("%d deferred after %d failed reads, want the answer kept before", n, fails.Load())
 		}
-		f.exploited = nil
+		f.askFirst(nil)
 		time.Sleep(keptBackoffMax)
 		synctest.Wait()
 		if n := deferred(); n != 1 {

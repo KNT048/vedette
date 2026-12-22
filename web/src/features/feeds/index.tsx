@@ -1,9 +1,5 @@
-import { Suspense, lazy } from 'react'
 import { House, Search } from 'lucide-react'
 import type { Feature } from '@/app/feature'
-import { Loading } from '@/components/common/States'
-
-const FeedsSettings = lazy(() => import('./FeedsSettings'))
 
 // The feeds module (S-FEED-1/2/3, S-FEED-4/5). The reference pattern for every FE module: index.tsx · mocks.ts · api.ts · types.ts · *Page.tsx · *.test.tsx · locales/<lng>/feeds.json.
 export const feature: Feature = {
@@ -18,5 +14,5 @@ export const feature: Feature = {
     // Search is the top bar's search (⌘K) on every page, so the sidebar does not repeat it; the page keeps its title and module.
     { to: '/lookup', label: 'common:shell.lookup', icon: Search, module: 'feeds', group: 'assist', order: 40, hidden: true },
   ],
-  settings: [{ id: 'feeds', label: 'common:shell.feedsSettings', group: 'detection', module: 'feeds', minRole: 'viewer', order: 20, element: <Suspense fallback={<Loading />}><FeedsSettings /></Suspense> }],
+  settings: [{ id: 'feeds', label: 'common:shell.feedsSettings', group: 'detection', module: 'feeds', minRole: 'viewer', order: 20, load: () => import('./FeedsSettings') }],
 }

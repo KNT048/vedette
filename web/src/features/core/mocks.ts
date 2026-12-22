@@ -13,6 +13,7 @@ import { BUNDLES } from './bundles'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 import { cidrRange, overlapping } from '@/features/inventory/validate'
 import { osHandlers } from './osMock'
+import { skipHandlers } from './skipsMock'
 import { networkHandlers } from './networkMock'
 import { schedulesHandlers } from './schedulesMock'
 import { canonicalZone } from '@/lib/zoneNames'
@@ -869,7 +870,7 @@ export function mockSign(text: string): string {
 }
 
 const updatesHandlers = [
-  ...osHandlers({
+  ...skipHandlers, ...osHandlers({
     updateCheckOn: () => privacyStore.get().update_check,
     addHistory: (e) => updStore.update((s) => ({ ...s, history: [e, ...s.history].slice(0, 100) })),
   }),

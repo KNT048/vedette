@@ -25930,6 +25930,126 @@
         }
       }
     },
+    "/core/skips": {
+      "get": {
+        "operationId": "core_get_core_skips",
+        "summary": "The optional prompts an administrator skipped",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-NOT-1",
+          "S-CORE-7"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The keys of the skipped prompts"
+                    }
+                  },
+                  "required": [
+                    "keys"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "core_post_core_skips",
+        "summary": "Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>, ai_budget:<box or profile id>:<renewal day>; any other is 400 invalid_key",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-NOT-1",
+          "S-CORE-7"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "skip": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "skip"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The keys of the skipped prompts"
+                    }
+                  },
+                  "required": [
+                    "keys"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/core/status": {
       "get": {
         "operationId": "core_get_core_status",

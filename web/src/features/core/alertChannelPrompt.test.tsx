@@ -1,6 +1,7 @@
 // S-NOT-1: the alert channel is optional in setup (its last step can be skipped), so Home reminds an administrator until a channel is on.
 import { describe, expect, it } from 'vitest'
 import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderApp } from '@/test/render'
 import { modulesStore, sessionStore } from '@/mocks/stores'
@@ -84,4 +85,23 @@ describe('alert channel reminder on Home', () => {
       expect(screen.getByRole('heading', { name: /^Today/, level: 1 })).toBeInTheDocument() // the rest of Home rendered
     })
   }
+
+  it('skip: it stays away for everyone, and the toast brings it back', async () => {
+    await removeAll()
+    renderApp('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(prompt()).toBeNull())
+    cleanup()
+    await renderHome(['/me', '/modules', '/core/skips'])
+    expect(prompt()).toBeNull()
+    expect((await call('/core/skips', 'POST', { key: 'alert_channel', skip: false })).status).toBe(200)
+    cleanup()
+    renderApp('/')
+    expect(await screen.findByText(TITLE)).toBeInTheDocument()
+  })
+
+  it('only known optional prompts can be skipped', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    expect((await call('/core/skips', 'POST', { key: 'audit_chain_broken', skip: true })).status).toBe(400)
+  })
 })

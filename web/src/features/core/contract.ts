@@ -281,6 +281,7 @@ export const CommunityState = z.object({
   example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has, one item (no data of this box)'),
   example_identity: z.record(z.string(), z.unknown()).describe('An example submission of software identifications with every field a real one has, one item (no data of this box)'),
 })
+export const Skips = z.object({ keys: z.array(z.string()).describe('The keys of the skipped prompts') })
 export const PrivacyState = z.object({
   flows: z.array(PrivacyFlow).describe('Exactly the flows listed in PRIVACY.md'),
   telemetry: z.object({ enabled: z.boolean(), last_sent: ts.nullable(), payload: z.record(z.string(), z.unknown()).describe('Anonymous-signal payload verbatim, exactly what will be sent next hour') }),
@@ -538,6 +539,9 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/core/updates/bundle', summary: 'Export a signed offline bundle for an air-gapped box', stories: ['S-CORE-2'], role: 'operator', response: 'file' },
   { method: 'post', path: '/core/updates/bundle', summary: 'Import an offline bundle; a bad signature is rejected', stories: ['S-CORE-2'], role: 'admin', body: BundleUpload, response: z.object({ applied: z.number(), state: UpdatesState }) },
   // privacy
+  // optional prompts an administrator skipped
+  { method: 'get', path: '/core/skips', summary: 'The optional prompts an administrator skipped', stories: ['S-NOT-1', 'S-CORE-7'], role: 'viewer', response: Skips },
+  { method: 'post', path: '/core/skips', summary: 'Skip an optional prompt (skip: true) or bring it back. Keys: alert_channel, os_upgrade:<release>, ai_budget:<box or profile id>:<renewal day>; any other is 400 invalid_key', stories: ['S-NOT-1', 'S-CORE-7'], role: 'admin', body: z.object({ key: z.string().max(100), skip: z.boolean() }), response: Skips },
   { method: 'get', path: '/core/privacy', summary: 'The data flows leaving the box and the verbatim anonymous-signal payload', stories: ['S-CORE-4'], role: 'viewer', response: PrivacyState },
   { method: 'patch', path: '/core/privacy', summary: 'Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off', stories: ['S-CORE-4'], role: 'admin', body: z.object({ telemetry: z.boolean().optional(), update_check: z.boolean().optional(), community_share: z.boolean().optional(), community_feed: z.boolean().optional(), community_relay_url: z.string().optional().describe('https on a public name, port 443; empty clears it, so the built-in address (relay_builtin) is used again. Anything else: 400 invalid_relay_url') }), response: PrivacyState },
   // MCP

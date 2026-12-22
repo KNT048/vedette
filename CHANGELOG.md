@@ -4,8 +4,19 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Upgrade notes
+- Each log source keeps its own logs now. The retention you had chosen is given to every source you have, and the 4 GB storage limit every box got by default is replaced by an automatic one: all sources together take at most 70% of the space there is for logs, and always leave 10% of the disk free (5 to 20 GB). So a busy firewall may now use much more than 4 GB, up to its days. To keep a smaller size, set a storage limit for the source, or a lower shared limit, under Logs → Settings. A limit you had chosen yourself stays as the shared limit.
+
 ### Added
 - An administrator can skip the "No alert channel yet" reminder on Home and the release upgrade notice under Settings → Updates, and bring them back. The upgrade notice cannot be skipped once support for the running release has ended.
+- Logs → Settings: every log source has its own storage. Turn saving off and the box still reads the lines for bad destinations, new log types and alerts, and keeps none, not even an example of a new log type (for logs you already store elsewhere). Turn it on and choose how long lines are kept (24 hours, or 7, 30, 90 or 180 days) and, if you want, how much space they may take; whichever comes first deletes the oldest lines of that source only. When all sources together pass the shared limit, the source that keeps the most loses its oldest lines first, so one noisy device no longer pushes out the logs of the others.
+- The mirror (SPAN) port is listed as a log source, with its state. Saving its logs is off by default: turned on, the box keeps which device looked up or connected to what, never the content of the traffic, and you can search it under All lines. `PRIVACY.md` and Settings → Privacy describe it.
+
+### Changed
+- Logs has one Settings button; it replaces the Sources and Kept buttons, and the sources and their storage are on one page. The button shows how many sources are not sending.
+- The logs of a deleted source keep its name, and stay as long as the source kept them.
+- Connections to bad destinations are kept for 180 days, whatever the log sources keep.
+- API: `PUT /logs/retention` is replaced by `PUT /logs/sources/{id}/storage`, and `GET /logs/sources` no longer has `retention_days`; each source carries its own.
 
 ## [1.2.4] - 2026-12-22
 

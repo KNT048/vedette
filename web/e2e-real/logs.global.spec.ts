@@ -1,5 +1,5 @@
 // The logs module on the real backend (S-LOG-1, logs INV-1, INV-3, INV-4, INV-5, INV-12, POST-1, FORBID-5, SYS-5). Global project: the syslog listener,
-// the list of sources (one source per sender IP, and the only IP a spec can send from is 127.0.0.1) and the retention are box-wide, so this runs alone and
+// the list of sources (one source per sender IP, and the only IP a spec can send from is 127.0.0.1) and the shared limit are box-wide, so this runs alone and
 // every test puts them back. The lines come over the real listener: the box declares a source with sender 127.0.0.1 and the spec sends UDP and TCP to the
 // port in ready.json (`syslog_port`, a free port of the run, not 514). SIEM forwarding (L5) is its own test.
 // What is not built is test.fixme with the real flow in its body: the digest's new log types and spikes (a 24 h warm-up a box cannot skip).
@@ -23,7 +23,8 @@ test.use({ storageState: authFile('admin'), actionTimeout: 10_000 })
 test.describe.configure({ mode: 'serial' })
 
 interface Source { id: string; kind: string; name: string; sender_ip: string; proto: string; port: number; state: string; last_received: string | null; lines_per_hour: number }
-interface Sources { box: { ip: string | null; lan: string | null }; sources: Source[]; retention_days: number }
+interface Storage { save_lines: boolean; keep_hours: number; max_bytes: number | null; kept_bytes: number }
+interface Sources { box: { ip: string | null; lan: string | null }; sources: Source[]; mirror: Storage | null; max_bytes: number | null; shared_bytes: number | null }
 interface Ev { id: string; ts: string; source_id: string; source_name: string; line: string }
 interface Err { error: { code: string; message: string } }
 const SRC = { kind: 'syslog-generic', sender_ip: '127.0.0.1', proto: 'udp', port: 514 }
@@ -99,7 +100,7 @@ function watch5xx(page: Page): string[] {
 }
 const no5xx = (seen: string[]) => expect(seen, 'no 5xx').toEqual([])
 
-let original = 30
+let original: number | null = null
 /** Every source of this file goes, and the listener with it. */
 async function clean(c: APIRequestContext) {
   for (const s of (await sources(c)).sources) expect((await api(c, 'DELETE', `/logs/sources/${s.id}`)).status, `delete ${s.name}`).toBe(204)
@@ -110,7 +111,7 @@ test.beforeAll(async () => {
   try {
     const s = await sources(c)
     expect(s.sources, 'no other spec leaves a log source on the box').toEqual([])
-    original = s.retention_days
+    original = s.max_bytes
   } finally { await c.dispose() }
 })
 test.afterEach(async () => {
@@ -120,9 +121,9 @@ test.afterEach(async () => {
 test.afterAll(async () => {
   const c = await as('admin')
   try {
-    const put = await api(c, 'PUT', '/logs/retention', { days: original })
-    expect(put.status, 'retention put back').toBe(200)
-    expect((await sources(c)).retention_days).toBe(original)
+    const put = await api(c, 'PUT', '/logs/storage-limit', { max_bytes: original })
+    expect(put.status, 'shared limit put back').toBe(200)
+    expect((await sources(c)).max_bytes).toBe(original)
     const mods = await api<{ modules: { id: string; enabled: boolean }[] }>(c, 'GET', '/modules')
     expect(mods.body.modules.find((m) => m.id === 'logs')?.enabled, 'the logs module is on again').toBe(true)
   } finally { await c.dispose() }
@@ -148,13 +149,12 @@ test('an empty box says what to do first; the page and the API agree; no script 
   try {
     const s = await sources(c)
     expect(s.sources).toEqual([])
-    expect(s.retention_days).toBe(original)
+    expect(s.max_bytes).toBe(original)
     await page.goto('/logs')
     await expect(h1(page)).toHaveText('No device is sending logs to the box yet.')
     await expect(page.getByText('No log sources yet')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add log source' }).first()).toBeEnabled()
     await expect(page.getByRole('table', { name: 'New log types' })).toHaveCount(0)
-    await expect(page.getByLabel('Keep logs for', { exact: true })).toHaveValue(String(original))
     await expectAccessible(page, 'logs, empty')
     await noVietnamese(page, 'logs, empty')
     expect(server).toEqual([])
@@ -402,29 +402,32 @@ test('edit and delete a source in the page: Escape deletes nothing, the lines al
   } finally { await c.dispose() }
 })
 
-test('retention: the page changes it, the API refuses anything but 7, 30, 90, 180, and it is in the audit (INV-4, POST-3)', async ({ page }) => {
+test('storage: the page changes what a source keeps, the API refuses what is not a choice, a source that does not save is still counted (INV-4)', async ({ page }) => {
   const errors = collectErrors(page)
   const five = watch5xx(page)
   const c = await as('admin')
   try {
-    await add(c)
-    await page.goto('/logs')
-    const target = original === 90 ? '180' : '90'
-    await page.getByLabel('Keep logs for', { exact: true }).selectOption(target)
-    await expect(page.getByText('Log retention saved.').first()).toBeVisible()
-    expect((await sources(c)).retention_days).toBe(Number(target))
-    await page.reload()
-    await expect(page.getByLabel('Keep logs for', { exact: true })).toHaveValue(target)
-    expect((await audit(c, 'logs.retention'))[0]).toMatchObject({ action: 'logs.retention', detail: `${target} days` })
-    const auditRet = await auditTotal(c, 'logs.')
-    for (const days of [0, 45, 365, -1, '30']) {
-      const r = await api<Err>(c, 'PUT', '/logs/retention', { days })
-      expect([r.status, r.body.error.code], `days=${JSON.stringify(days)}`).toEqual([400, 'invalid'])
+    const src = await add(c)
+    const mine = async () => (await sources(c)).sources.find((s) => s.id === src.id) as Source & Storage
+    expect(await mine()).toMatchObject({ save_lines: true, keep_hours: 720, max_bytes: null })
+    await page.goto('/logs?tab=sources')
+    await page.getByRole('button', { name: `Storage for ${src.name}` }).click()
+    const dlg = page.getByRole('dialog', { name: `Saved logs: ${src.name}` })
+    await dlg.getByLabel('Keep for').selectOption('168')
+    await dlg.getByRole('textbox', { name: 'Storage limit' }).fill('0.5')
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dlg).toBeHidden()
+    expect(await mine()).toMatchObject({ save_lines: true, keep_hours: 168, max_bytes: 5e8 })
+    await expect(page.getByText('7 days, up to 0.5 GB').first()).toBeVisible()
+    expect((await audit(c, 'logs.source_storage'))[0]).toMatchObject({ action: 'logs.source_storage', detail: 'lines saved for 7 days, at most 0.5 GB' })
+    const before = await auditTotal(c, 'logs.')
+    const path = `/logs/sources/${src.id}/storage`
+    for (const [body, code] of [[{ save_lines: true, keep_hours: 336, max_bytes: null }, 'invalid'], [{ save_lines: true, keep_hours: 24 }, 'invalid'], [{ save_lines: true, keep_hours: 24, max_bytes: 5 }, 'bad_storage_limit']] as const) {
+      const r = await api<Err>(c, 'PUT', path, body)
+      expect([r.status, r.body.error.code], JSON.stringify(body)).toEqual([400, code])
     }
-    expect((await sources(c)).retention_days, 'the refusals changed nothing').toBe(Number(target))
-    expect(await auditTotal(c, 'logs.'), 'the refusals left no audit row').toBe(auditRet)
-    const back = await api(c, 'PUT', '/logs/retention', { days: original })
-    expect(back.status).toBe(200)
+    expect(await mine(), 'the refusals changed nothing').toMatchObject({ keep_hours: 168, max_bytes: 5e8 })
+    expect(await auditTotal(c, 'logs.'), 'the refusals left no audit row').toBe(before)
     no5xx(five)
     noErrors(errors, /status of 400/)
   } finally { await c.dispose() }
@@ -445,7 +448,7 @@ test('roles: a viewer and an operator read, and every change answers 403 forbidd
         expect((await api(c, 'GET', '/logs/events?window=1h')).status).toBe(200)
         for (const [method, path, body] of [
           ['POST', '/logs/sources', { ...SRC, name: uniq('lg'), sender_ip: '127.0.0.9' }], ['PUT', `/logs/sources/${src.id}`, { ...SRC, name: uniq('lg') }],
-          ['DELETE', `/logs/sources/${src.id}`, undefined], ['PUT', '/logs/retention', { days: 7 }], ['GET', '/logs/siem', undefined],
+          ['DELETE', `/logs/sources/${src.id}`, undefined], ['PUT', `/logs/sources/${src.id}/storage`, { save_lines: false, keep_hours: 24, max_bytes: null }], ['PUT', '/logs/storage-limit', { max_bytes: null }], ['GET', '/logs/siem', undefined],
           ['PUT', '/logs/siem', siemBody({ events: ['findings'] })], ['POST', '/logs/siem/test', undefined],
         ] as const) {
           const r = await api<Err>(c, method, path, body)
@@ -462,7 +465,7 @@ test('roles: a viewer and an operator read, and every change answers 403 forbidd
         const addBtn = page.getByRole('button', { name: 'Add log source' }).first()
         await expect(addBtn).toBeDisabled()
         await expect(addBtn).toHaveAttribute('title', 'Requires Admin role')
-        await expect(page.getByLabel('Keep logs for', { exact: true })).toBeDisabled()
+        await expect(page.getByRole('button', { name: 'Change the shared limit' })).toBeDisabled()
         await expect(page.getByRole('button', { name: `Delete ${src.name}` })).toBeDisabled()
       } finally { await ctx.close() }
     }

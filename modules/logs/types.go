@@ -46,9 +46,6 @@ const (
 	bucketSeconds = 300
 )
 
-// RetentionChoices are the allowed retention periods in days (INV-4); the default is 30.
-var RetentionChoices = []int{7, 30, 90, 180}
-
 // Input is what a source is created or edited with (SourceInput of contract.ts).
 type Input struct {
 	Kind     string
@@ -80,6 +77,29 @@ type Source struct {
 	State        string       `json:"state"` // receiving | silent | never
 	CreatedAt    time.Time    `json:"created_at"`
 	ClientCert   *string      `json:"client_cert_sha256"` // nil: no pin
+	Policy
+	Kept
+}
+
+// MirrorPort is the mirror (SPAN) port as the passive sensor last measured it (Config.Mirror).
+type MirrorPort struct {
+	Iface      string
+	Receiving  bool // traffic of other devices arrives
+	PacketsPS  int
+	LastPacket time.Time // zero: none
+}
+
+// MirrorView is the mirror port as a log source (LogMirror of contract.ts).
+type MirrorView struct {
+	ID           string     `json:"id"`
+	Name         string     `json:"name"`
+	Iface        string     `json:"iface"`
+	State        string     `json:"state"` // receiving | silent
+	PacketsPerS  int        `json:"packets_per_s"`
+	LastPacketAt *time.Time `json:"last_packet_at"`
+	LinesPerHour int        `json:"lines_per_hour"` // lines stored: 0 while they are not saved
+	Policy
+	Kept
 }
 
 // BoxInfo says where the box listens (SourcesResponse.box).
@@ -106,16 +126,20 @@ type BoxTLS struct {
 
 // SourcesView is the answer of GET /logs/sources.
 type SourcesView struct {
-	Box           BoxInfo  `json:"box"`
-	Sources       []Source `json:"sources"`
-	RetentionDays int      `json:"retention_days"`
+	Box     BoxInfo  `json:"box"`
+	Sources []Source `json:"sources"`
+	// Mirror is the mirror port; null when no card is set as one.
+	Mirror *MirrorView `json:"mirror"`
 	// LogsBytes is the disk space the kept logs take (logs.db and its write-ahead log); DiskFreeBytes is the space left on the filesystem of the
 	// box data directory. Each is null when it cannot be read.
 	LogsBytes     *int64 `json:"logs_bytes"`
 	DiskFreeBytes *int64 `json:"disk_free_bytes"`
-	// MaxBytes is the storage limit (null: no limit). LogsUsedBytes is the pages logs.db uses, what the limit counts. DiskTotalBytes is the
-	// size of the data directory's filesystem and DiskFloorBytes what the logs always leave free on it. OldestLineAt is the oldest line kept
+	// SharedBytes is what the kept logs of every source together may take now, and AutoBytes what that is with no limit chosen (null: the
+	// disk was not read yet). MaxBytes is the lower shared limit an administrator chose (null: automatic). LogsUsedBytes is what the
+	// sources keep by their own sizes, what the limit counts. DiskTotalBytes is the size of the data directory's filesystem and DiskFloorBytes what the logs always leave free on it. OldestLineAt is the oldest line kept
 	// (null: none), SpaceCut the last time lines were deleted for space (null: never). Each is null when it cannot be read.
+	SharedBytes    *int64     `json:"shared_bytes"`
+	AutoBytes      *int64     `json:"auto_bytes"`
 	MaxBytes       *int64     `json:"max_bytes"`
 	LogsUsedBytes  *int64     `json:"logs_used_bytes"`
 	DiskTotalBytes *int64     `json:"disk_total_bytes"`
@@ -266,6 +290,7 @@ type StoredLine struct {
 type IngestResult struct {
 	Stored  int // lines stored
 	Unknown int // lines of a source that is not declared (dropped)
+	Unsaved int // lines of a source that does not save its lines: read, not stored
 	Dropped int // lines of a declared source not stored: storing is paused, the disk is nearly full (Paused)
 }
 

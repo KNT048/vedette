@@ -73,6 +73,17 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) advance(d time.Duration) { *e.clock = e.clock.Add(d) }
 
+// keepDays makes every declared source keep its lines for days (no validation, no audit row).
+func (e *env) keepDays(days int) {
+	e.t.Helper()
+	if err := e.cfg.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_sources SET keep_hours = ?`, 24*days)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) add(name, ip string) Source {
 	e.t.Helper()
 	s, err := e.svc.AddSource(e.t.Context(), "admin@acme.example", Input{Kind: "fortigate", Name: name, SenderIP: ip, Proto: "udp", Port: 514})
@@ -148,8 +159,8 @@ func TestContract_INV3_SourceStateAndDeviceName(t *testing.T) {
 	if v.Sources[0].State != "silent" || v.Sources[0].LinesPerHour != 0 {
 		t.Fatalf("after an hour: %+v", v.Sources[0])
 	}
-	if v.RetentionDays != 30 {
-		t.Fatalf("default retention = %d", v.RetentionDays)
+	if v.Sources[0].KeepHours != 720 || !v.Sources[0].SaveLines {
+		t.Fatalf("default retention = %d", v.Sources[0].KeepHours)
 	}
 }
 
@@ -236,9 +247,9 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	for _, d := range []int{0, 1, 14, 365} {
-		if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", d); code(err) != "bad_days" {
-			t.Fatalf("%d days: %v", d, err)
+	for _, h := range []int{0, 1, 14 * 24, 365 * 24} {
+		if _, err := e.svc.SetPolicy(t.Context(), "admin@acme.example", s.ID, Policy{SaveLines: true, KeepHours: h}); code(err) != "bad_keep" {
+			t.Fatalf("%d hours: %v", h, err)
 		}
 	}
 	old, recent := e.clock.Add(-10*24*time.Hour), e.clock.Add(-time.Hour)
@@ -249,8 +260,8 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	if err != nil || res.Expired != 0 {
 		t.Fatalf("30 days keeps 10-day-old lines: %+v %v", res, err)
 	}
-	if d, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil || d != 7 {
-		t.Fatal(d, err)
+	if p, err := e.svc.SetPolicy(t.Context(), "admin@acme.example", s.ID, Policy{SaveLines: true, KeepHours: 7 * 24}); err != nil || p.KeepHours != 7*24 {
+		t.Fatal(p, err)
 	}
 	res, err = e.svc.Purge(t.Context())
 	if err != nil || res.Expired != 3 {
@@ -259,7 +270,7 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 1 {
 		t.Fatal("wrong lines purged")
 	}
-	if count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.retention'`) != 1 {
+	if count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge'`) != 1 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.source_storage'`) != 1 {
 		t.Fatal("retention change and purge must each leave an audit row")
 	}
 	if res, _ = e.svc.Purge(t.Context()); res.Expired != 0 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action LIKE 'logs.purge%'`) != 2 {
@@ -267,7 +278,7 @@ func TestContract_INV4_RetentionChoicesAndPurge(t *testing.T) {
 	}
 }
 
-// Deleting a source keeps what it sent until retention expires (INV-4); the lines are then named by the id.
+// Deleting a source keeps what it sent until retention expires (INV-4); the lines are then named as the deleted source.
 func TestContract_INV4_DeletingASourceKeepsItsLines(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -279,7 +290,7 @@ func TestContract_INV4_DeletingASourceKeepsItsLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := e.svc.Events(t.Context(), EventQuery{Window: "24h"})
-	if err != nil || len(v.Events) != 1 || v.Events[0].Line != "kept" || v.Events[0].SourceName != s.ID {
+	if err != nil || len(v.Events) != 1 || v.Events[0].Line != "kept" || v.Events[0].SourceName != "FW-HQ (deleted)" {
 		t.Fatalf("%+v %v", v, err)
 	}
 	if _, err := e.svc.Purge(t.Context()); err != nil {
@@ -344,9 +355,7 @@ func TestContract_INV5_EventsWindowKeywordSourceAndPage(t *testing.T) {
 	if _, err := e.svc.Events(t.Context(), EventQuery{Window: "30d"}); code(err) != "bad_window" {
 		t.Fatalf("bad window: %v", err)
 	}
-	if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil {
-		t.Fatal(err)
-	}
+	e.keepDays(7)
 	if v := ev(EventQuery{Window: "7d"}); v.Total != 252 {
 		t.Fatalf("a window within the retention is unchanged: %d", v.Total)
 	}
@@ -444,14 +453,14 @@ func TestPurgeChunksCapAndContext(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, slices.Repeat([]string{strings.Repeat("0123456789", 100)}, 500)...)); err != nil { // 500 KB
 		t.Fatal(err)
 	}
-	limit := e.used() * 6 / 10
+	limit := e.kept() * 6 / 10
 	e.limit(limit)
 	e.svc.chunk = 20
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Over == 0 || res.Over >= 500 || res.Expired != 0 {
 		t.Fatalf("over the bound: %+v %v", res, err)
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the limit)", used, limit-limit/10)
 	}
 	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 500-res.Over || count(t, e.vol, `SELECT min(id) FROM logs_events`) != res.Over+1 {
@@ -602,9 +611,7 @@ func TestContract_INV4_PurgeBoundaryIsStrict(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil {
-		t.Fatal(err)
-	}
+	e.keepDays(7)
 	edge := *e.clock
 	if _, err := e.svc.Ingest(t.Context(), append(lines(s.ID, edge, "exactly at the boundary"), lines(s.ID, edge.Add(-time.Millisecond), "one millisecond too old")...)); err != nil {
 		t.Fatal(err)
@@ -628,6 +635,9 @@ func (e *env) bulkSized(sourceID string, n, size int, ts time.Time) {
 		if _, err := tx.ExecContext(e.t.Context(), `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?) INSERT INTO logs_events (ts, source_id, line) SELECT ?, ?, substr('l' || hex(zeroblob(?)), 1, ?) FROM c`, n, store.FormatTS(ts), sourceID, size, size); err != nil {
 			return err
 		}
+		if err := addSize(e.t.Context(), tx, sourceID, int64(n*size), int64(n)); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_volume SET line_bytes = line_bytes + ?`, n*size)
 		return err
 	})
@@ -636,7 +646,7 @@ func (e *env) bulkSized(sourceID string, n, size int, ts time.Time) {
 	}
 }
 
-// used is what the storage limit counts: the pages logs.db uses, in bytes.
+// used is what the disk room counts: the pages logs.db uses, in bytes (kept is what the shared limit counts).
 func (e *env) used() int64 {
 	e.t.Helper()
 	p, err := measure(e.t.Context(), e.vol.Reader())
@@ -826,7 +836,7 @@ func TestPurgeKeepsLiveMarksAndAuditsTheCapAlone(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil {
 		t.Fatal(err)
 	}
-	e.limit(e.used() - 20_000)
+	e.limit(e.kept() - 20_000)
 	e.svc.chunk = 1 // one line per chunk
 	chunks := 0
 	e.svc.afterChunk = func() { chunks++ }
@@ -931,7 +941,7 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	limit := e.used() + 60_000
+	limit := e.kept() + 60_000
 	e.limit(limit)
 	stop, passes := e.runJob()
 	if e.pass(passes) != true {
@@ -958,7 +968,7 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	if !e.pass(passes) {
 		t.Fatal("the kick did not run a purge")
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the bound)", used, limit-limit/10)
 	}
 	if err := stop(); !errors.Is(err, context.Canceled) {
@@ -1117,7 +1127,7 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil { // 100 KB fresh
 		t.Fatal(err)
 	}
-	e.limit(e.used() * 8 / 10) // over; the expired half alone leaves about 55% of it, under 72%
+	e.limit(e.kept() * 8 / 10) // over; the expired half alone leaves about 55% of it, under 72%
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Expired != 100 || res.Over != 0 {
 		t.Fatalf("%+v %v, want 100 expired and nothing over", res, err)
@@ -1127,8 +1137,8 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	}
 }
 
-// The line counter of logs_volume is kept for an older binary only: a counter that is far too high deletes nothing, the bound is the
-// pages logs.db uses.
+// The line counter of logs_volume is kept for an older binary only: a counter that is far too high deletes nothing: the sizes
+// taken from it are never more than the pages logs.db uses.
 func TestPurgeIgnoresTheLineCounter(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -1164,7 +1174,7 @@ func TestKickedPurgesStartAMinuteApart(t *testing.T) {
 		e := newEnv(t)
 		e.svc.now = time.Now // the bubble's clock: the timers and the gap agree
 		s := e.add("FW", "192.168.10.1")
-		e.limit(e.used() + 50_000)
+		e.limit(e.kept() + 50_000)
 		big := func() []Line { return kb(s.ID, time.Now(), 150) } // 150 KB: over on its own
 		started := func() int {
 			return count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`)
@@ -1298,7 +1308,7 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
 	e.bulkSized(s.ID, 1500, 1000, *e.clock) // 1,500 lines of 1,000 bytes
-	limit := e.used() / 2
+	limit := e.kept() / 2
 	e.limit(limit)
 	sched := jobs.New(slog.New(slog.DiscardHandler), offGate{}, func() time.Time { return *e.clock })
 	for _, j := range Jobs(e.svc) {
@@ -1315,7 +1325,7 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used, want at most %d", used, limit-limit/10)
 	}
 }

@@ -169,8 +169,8 @@ const (
 	rowsBucket = `SELECT count(*) FROM (SELECT 1 FROM logs_signature_buckets WHERE bucket = ?1 AND source_id = ?2 AND mined = ?3 AND sig_hash <> ?4 LIMIT ?5)`
 	// countsSQL is what Counts runs: one source, one signature (by hash), the buckets of the window: the index logs_signature_buckets_source.
 	countsSQL = `SELECT sum(count) FROM logs_signature_buckets WHERE source_id = ?1 AND sig_hash = ?2 AND bucket >= ?3`
-	// blankSamplesSQL blanks the sample of a row whose first line is older than the retention; the day bounds it to a range of the key.
-	blankSamplesSQL = `UPDATE logs_signature_daily SET sample = '' WHERE day <= ?1 AND first_seen < ?2 AND sample <> ''`
+	// blankSamplesSQL blanks the sample of a row of a source whose first line is older than the source keeps its lines; the day bounds it to a range of the key.
+	blankSamplesSQL = `UPDATE logs_signature_daily SET sample = '' WHERE day <= ?1 AND first_seen < ?2 AND source_id = ?3 AND sample <> ''`
 )
 
 // sigHash is the first 64 bits of the SHA-256 of a signature: what the 5-minute counters store instead of its text.

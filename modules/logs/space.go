@@ -16,7 +16,7 @@ import (
 // The space the kept logs may take (INV-4b, the Cleanup of CONTRACT): what counts is the disk space of logs.db, the pages in use
 // (page_count - freelist_count, times page_size: two PRAGMAs, no scan), for every sender together.
 const (
-	// DefaultMaxBytes is the storage limit of a box that never chose one: 4 GB, decimal like the sizes the page prints.
+	// DefaultMaxBytes bounds the logs while the disk cannot be read and no shared limit is chosen: 4 GB, decimal like the sizes the page prints.
 	DefaultMaxBytes = 4_000_000_000
 	// MinMaxBytes and MaxMaxBytes bound the storage limit an administrator chooses (1 GB to 100,000 GB); NULL is no limit.
 	MinMaxBytes = 1_000_000_000
@@ -26,6 +26,10 @@ const (
 	floorShare = 10
 	floorMin   = 5_000_000_000
 	floorMax   = 20_000_000_000
+	// freeShare is the automatic shared limit: the logs of every source together take at most this percentage of the space there is for
+	// them (what they use plus what is free), so the rest stays for updates, backups and the vulnerability data. It is taken of the sum
+	// and not of the free space alone, which shrinks as the logs grow.
+	freeShare = 70
 	// diskReadEvery is how often Ingest reads the filesystem (statfs) for its check; a purge pass and a change of the limit read it at once.
 	diskReadEvery = 30 * time.Second
 	// vacuumPages is how many free pages one incremental_vacuum transaction hands back: the writer is free between two steps.
@@ -40,7 +44,7 @@ const (
 	shrinkShare = 10
 )
 
-// RetentionLink is where the alerts about the space of the logs send the administrators: the Retention tab of the Logs page.
+// RetentionLink is where the alerts about the space of the logs send the administrators: the shared limit on the Log settings page.
 const RetentionLink = "/logs?tab=retention"
 
 // diskFloor is how much of a filesystem of total bytes the logs always leave free.
@@ -61,7 +65,8 @@ func measure(ctx context.Context, q rowQuerier) (pages, error) {
 	return pages{used: (count - free) * size, file: count * size}, nil
 }
 
-// limits is what bounds the logs at one moment. max is the storage limit (0: none). disk is true when the filesystem was read in this
+// limits is what bounds the logs at one moment, every source together. max is the shared limit an administrator chose (0: automatic) and
+// share the automatic one (freeShare, known once the disk was read). disk is true when the filesystem was read in this
 // process, this time or before (a reading that fails keeps the last good one): room is what logs.db may take before the disk has only
 // floor bytes left, its own file counted as room (deleting lines frees pages of the file, not of the filesystem, so leaving them out
 // would make every purge delete more). keepMin is the newest logs kept whatever the room (diskKeepMin); paused is the pause of storing
@@ -69,6 +74,7 @@ func measure(ctx context.Context, q rowQuerier) (pages, error) {
 type limits struct {
 	max     int64
 	disk    bool
+	share   int64
 	room    int64
 	floor   int64
 	total   int64
@@ -76,33 +82,46 @@ type limits struct {
 	paused  bool
 }
 
-// effective is the bound the purge holds the pages in use under: the storage limit or the disk room, whichever is lower, the disk room
-// never under keepMin (a disk short for reasons other than the logs pauses storing instead of deleting every line). With no limit and no
-// disk reading yet in this process (statfs failing since the start), the default limit bounds the logs: never no bound at all.
-func (l limits) effective() int64 {
-	e := int64(math.MaxInt64)
-	if l.max > 0 {
-		e = l.max
-	}
+// cap is the shared limit: the chosen one or the automatic one, whichever is lower. With none chosen and no disk reading yet in this
+// process (statfs failing since the start) it is the default limit: never no bound at all. It holds what the sources keep by their own
+// counters (sourceSize.disk): the pages of logs.db do not say it, because a page holds lines of several sources and is freed only once
+// all of them are gone.
+func (l limits) cap() int64 {
 	switch {
-	case l.disk:
-		e = min(e, max(l.room, l.keepMin))
-	case l.max == 0:
-		e = DefaultMaxBytes
+	case !l.disk && l.max > 0:
+		return l.max
+	case !l.disk:
+		return DefaultMaxBytes
+	case l.max > 0:
+		return min(l.max, max(l.share, l.keepMin))
 	}
-	return e
+	return max(l.share, l.keepMin)
 }
 
-// byDisk says the disk, not the storage limit, is the bound: the disk floor, or the default limit that stands in for an unreadable disk.
-func (l limits) byDisk() bool { return l.max == 0 || (l.disk && max(l.room, l.keepMin) < l.max) }
+// diskRoom is what the pages in use may take before the disk floor, never under keepMin (a disk short for reasons other than the logs
+// pauses storing instead of deleting every line).
+func (l limits) diskRoom() int64 {
+	if !l.disk {
+		return math.MaxInt64
+	}
+	return max(l.room, l.keepMin)
+}
 
-// cutTo is what a purge over the bound deletes down to: 90% of the bound, so that not every batch wakes it, but never under keepMin
-// when the disk is the bound.
-func (l limits) cutTo() int64 {
-	b := l.effective()
-	t := b - b/10
-	if l.byDisk() {
-		t = max(t, min(b, l.keepMin))
+// effective is what the logs may take now: the shared limit or the disk room, whichever is lower.
+func (l limits) effective() int64 { return min(l.cap(), l.diskRoom()) }
+
+// byDisk says the disk floor, not the shared limit, is the lower bound.
+func (l limits) byDisk() bool { return l.diskRoom() < l.cap() }
+
+// over says that what the sources keep is over the shared limit, or the pages in use over the disk room.
+func (l limits) over(kept, used int64) bool { return kept > l.cap() || used > l.diskRoom() }
+
+// cutTo is what a purge over a bound deletes down to: 90% of it, so that not every batch wakes it, but never under keepMin when the
+// bound comes from the disk and not from a choice.
+func (l limits) cutTo(bound int64) int64 {
+	t := bound - bound/10
+	if bound != l.max {
+		t = max(t, min(bound, l.keepMin))
 	}
 	return t
 }
@@ -117,6 +136,7 @@ type spaceCache struct {
 	max      int64
 	diskAt   time.Time
 	disk     bool
+	share    int64
 	room     int64
 	floor    int64
 	total    int64
@@ -194,6 +214,7 @@ func (s *Service) limitsFor(ctx context.Context, file func() (int64, error), fre
 			c.disk, c.diskFailing = true, false
 			c.floor = diskFloor(total)
 			c.room, c.total = size+free-c.floor, total
+			c.share = (size + free) / 100 * freeShare
 		case !c.diskFailing:
 			c.diskFailing = true
 			if diskErr == nil {
@@ -207,7 +228,7 @@ func (s *Service) limitsFor(ctx context.Context, file func() (int64, error), fre
 		}
 	}
 	changed = c.settlePause(s.keepMin, now)
-	return limits{max: c.max, disk: c.disk, room: c.room, floor: c.floor, total: c.total, keepMin: s.keepMin, paused: c.paused}, changed, nil
+	return limits{max: c.max, disk: c.disk, share: c.share, room: c.room, floor: c.floor, total: c.total, keepMin: s.keepMin, paused: c.paused}, changed, nil
 }
 
 // spaceNow is the bounds as Ingest and the sources page see them: from the cache, the size of logs.db read (two PRAGMAs on a reader)
@@ -230,7 +251,7 @@ func (s *Service) drop(n int) {
 	s.spaceMu.Unlock()
 }
 
-// StorageLimit is the storage limit in bytes; nil is no limit.
+// StorageLimit is the shared limit an administrator chose, in bytes; nil is automatic.
 func (s *Service) StorageLimit(ctx context.Context) (*int64, error) {
 	m, err := s.readMax(ctx)
 	if err != nil || m == 0 {
@@ -239,13 +260,14 @@ func (s *Service) StorageLimit(ctx context.Context) (*int64, error) {
 	return &m, nil
 }
 
-// SetStorageLimit changes the storage limit (PUT /logs/storage-limit): nil is no limit, otherwise MinMaxBytes to MaxMaxBytes. It is
+// SetStorageLimit changes the shared limit (PUT /logs/storage-limit): nil is automatic (freeShare), otherwise MinMaxBytes to MaxMaxBytes,
+// which lowers the automatic one and never raises it. It is
 // audited in the same transaction, and the purge job is woken, so a lower limit deletes the oldest lines without waiting an hour.
 func (s *Service) SetStorageLimit(ctx context.Context, user string, maxBytes *int64) (*int64, error) {
 	if maxBytes != nil && (*maxBytes < MinMaxBytes || *maxBytes > MaxMaxBytes) {
-		return nil, apierr.New(400, "bad_storage_limit", "The storage limit must be from 1 GB to 100,000 GB, or no limit.")
+		return nil, apierr.New(400, "bad_storage_limit", "The shared limit must be from 1 GB to 100,000 GB, or automatic.")
 	}
-	detail := "no limit"
+	detail := "automatic"
 	var v any
 	if maxBytes != nil {
 		detail, v = exactGB(*maxBytes), *maxBytes
@@ -300,8 +322,18 @@ func (s *Service) storageView(ctx context.Context, out *SourcesView) error {
 	if m > 0 {
 		out.MaxBytes = &m
 	}
-	if p, err := measure(ctx, s.cfg.Volume.Reader()); err == nil {
-		out.LogsUsedBytes = &p.used
+	if l, err := s.spaceNow(ctx); err == nil {
+		b := l.effective()
+		out.SharedBytes = &b
+		if l.disk {
+			auto := l
+			auto.max = 0
+			a := auto.effective()
+			out.AutoBytes = &a
+		}
+	}
+	if n, err := keptBytes(ctx, s.cfg.Volume.Reader()); err == nil {
+		out.LogsUsedBytes = &n
 	}
 	if free, total, err := s.disk(s.cfg.DataDir); err == nil && total > 0 {
 		floor := diskFloor(total)
@@ -349,8 +381,8 @@ func (s *Service) noteSpaceCut(ctx context.Context, byDisk bool) error {
 
 // tellDisk keeps the one alert of a disk shortage. A pass that deleted lines because of the disk floor tells the administrators, unless
 // they were told already (the mark is in logs.db, so a restart does not tell them again). A pass that finds the disk floor no longer
-// holding the logs down (the storage limit is under the disk room, or the pages in use are at most 80% of it: below where a cut
-// leaves them, 90%) clears the mark, so the next shortage is told again. The mark is set before the alert is sent: at most one.
+// holding the logs down (the pages in use are at most 80% of the disk room: below where a cut leaves them, 90%; a shared limit
+// under the room does not say so, because it counts lines and not pages) clears the mark, so the next shortage is told again. The mark is set before the alert is sent: at most one.
 func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk, quiet bool) error {
 	if !l.disk {
 		return nil
@@ -372,11 +404,11 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk,
 			return nil
 		}
 		text := "The disk of the box was nearly full, so Vedette deleted the oldest logs to keep " + roundGB(l.floor) + " free. " +
-			"Free some disk space, or set a lower storage limit for logs (Logs, Retention)."
+			"Free some disk space, or keep less from a log source (Logs, Settings)."
 		if err := s.cfg.Alert(store.Detach(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: the alert about the full disk was not sent", "error", err)
 		}
-	case marked && !cutByDisk && ((l.max > 0 && l.max <= l.room) || used <= l.room/10*8):
+	case marked && !cutByDisk && used <= l.room/10*8:
 		if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_alerted_at = NULL WHERE id = 1`)
 			return err

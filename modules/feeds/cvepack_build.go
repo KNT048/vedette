@@ -30,7 +30,7 @@ func BuildPack(ctx context.Context, src PackSources, dir, version, tag string, n
 	if err != nil {
 		return none, err
 	}
-	m := PackManifest{Schema: PackSchema, Version: version, Tag: tag, Reader: recordReader, NVDReader: nvdReader, NVDAsOf: meta.Modified.UTC(), RecordsAsOf: src.RecordsAsOf.UTC()}
+	m := PackManifest{Schema: PackSchema, Version: version, Tag: tag, Reader: recordReader, NVDReader: nvdReader, Notice: PackNotice, NVDAsOf: meta.Modified.UTC(), RecordsAsOf: src.RecordsAsOf.UTC()}
 	if !packVersionRE.MatchString(version) {
 		return none, packBad("the version does not read")
 	}

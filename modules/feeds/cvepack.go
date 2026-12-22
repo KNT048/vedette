@@ -62,7 +62,18 @@ type PackManifest struct {
 	NVDAsOf     time.Time  `json:"nvd_as_of"`
 	RecordsAsOf time.Time  `json:"records_as_of"`
 	Files       []PackFile `json:"files"` // recent, then older
+	// Notice is PackNotice: the terms of the data ask that every copy carries them.
+	Notice string `json:"notice"`
 }
+
+// PackNotice is the attribution every pack carries (THIRD_PARTY_NOTICES.md): NVD's data is in the public domain, and the CVE Program's
+// terms allow a copy that reproduces MITRE's copyright designation and licence.
+const PackNotice = "NVD data: public domain, U.S. National Vulnerability Database. This product uses the NVD API but is not endorsed or certified by the NVD. " +
+	"CVE records © The MITRE Corporation; CVE® is a registered trademark of The MITRE Corporation; CVE Program Terms of Use (https://www.cve.org/Legal/TermsOfUse). " +
+	"CVE Usage: MITRE hereby grants you a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, " +
+	"publicly display, publicly perform, sublicense, and distribute Common Vulnerabilities and Exposures (CVE®). Any copy you make for such purposes is authorized provided that " +
+	"you reproduce MITRE's copyright designation and this license in any such copy. ALL DOCUMENTS AND THE INFORMATION CONTAINED THEREIN PROVIDED BY MITRE ARE PROVIDED ON AN " +
+	"\"AS IS\" BASIS. The records are changed: read into Vedette's own form, with only the parts Vedette uses."
 
 // PackFile is one part of the pack.
 type PackFile struct {

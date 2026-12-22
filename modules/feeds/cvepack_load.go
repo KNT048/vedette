@@ -51,6 +51,7 @@ const (
 	// own addresses or its network may come up just after it.
 	packAskTries = 9
 	packAskAgain = 10 * time.Second
+	packAskMax   = 90 * time.Second
 	// packDownloadMax bounds the download of a part. The recent part is less than half of what the box downloads without it (50 MB
 	// against 120), so waiting for one that moves is never the slower way; packStall bounds one request of it, and two in a row that bring nothing end it.
 	packDownloadMax = 15 * time.Minute
@@ -415,13 +416,15 @@ func packFetchError(err error) error {
 // packAsk is packFetch, tried again tries times, packAskAgain apart, while the source cannot be reached. A release without a pack is an
 // answer, not tried again.
 func (s *Service) packAsk(ctx context.Context, tries int) (PackManifest, error) {
+	actx, cancel := context.WithTimeout(ctx, packAskMax) // a network that swallows requests costs no more than one that refuses them
+	defer cancel()
 	for try := 1; ; try++ {
-		m, err := s.packFetch(ctx, s.now())
+		m, err := s.packFetch(actx, s.now())
 		var se *StatusError
-		if err == nil || ctx.Err() != nil || try >= tries || !errors.Is(err, errPackLater) || errors.As(err, &se) && !nvdRetryable(err) {
+		if err == nil || actx.Err() != nil || try >= tries || !errors.Is(err, errPackLater) || errors.As(err, &se) && !nvdRetryable(err) {
 			return m, err
 		}
-		if err := s.sleep(ctx, packAskAgain); err != nil {
+		if serr := s.sleep(actx, packAskAgain); serr != nil {
 			return PackManifest{}, err
 		}
 	}

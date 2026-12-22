@@ -172,9 +172,11 @@ No library of the backend is embedded beyond the Go modules listed above. The Re
 
 httpx, naabu, subfinder and dnsx (MIT) are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
 
-## Feed data each box pulls from its source (built-in feeds; not redistributed by the project)
+## Feed data each box pulls from its source (built-in feeds; redistributed by the project only where this says so)
 
-The project runs no feed builder: each box fetches these from the publisher itself (`docs/DATA_PIPELINE.md`, PRIVACY.md flow 1). Data the release itself carries is listed in the sections that say so (embedded, in an image, or in a test fixture).
+Each box fetches these from the publisher itself (`docs/DATA_PIPELINE.md`, PRIVACY.md flow 1). The project redistributes the records of exactly two of these sources, NVD and the CVE Program, in the CVE pack (next paragraph), and the data of no other one. Data the release itself carries is listed in the sections that say so (embedded, in an image, or in a test fixture).
+
+**The CVE pack** (`cve-pack.json`, its signature and the files `cve-pack-recent-*.jsonl.xz` and `cve-pack-older-*.jsonl.xz`, in the GitHub releases of `KNT048/vedette-feed`). Once a day the project reads NVD's records (from the copy of fkie-cad/nvd-json-data-feeds, row below) and the CVE Program's records (from `CVEProject/cvelistV5`, row below) of the last ten years with Vedette's own readers and publishes what they keep of each record, signed; a new box stores the recent part instead of reading both lists itself, and any box reads from the older part the CVEs of the products its devices run (modules/feeds `cvepack*.go`). NVD data is in the public domain ("This product uses the NVD API but is not endorsed or certified by the NVD."). CVE records © The MITRE Corporation; CVE® is a registered trademark of The MITRE Corporation; redistributed under the CVE Program Terms of Use (https://www.cve.org/Legal/TermsOfUse), whose licence and disclaimer are quoted in the CVE.org row below. The manifest of every pack carries this notice (`PackNotice`). The records are changed: only the parts Vedette uses, in Vedette's form.
 
 | Source | License | Attribution |
 |---|---|---|

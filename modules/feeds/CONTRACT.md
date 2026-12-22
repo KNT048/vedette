@@ -23,8 +23,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 **Outbound traffic**
 - **INV-1** The box pulls only declared sources that are on: the built-in list (`sources.go`) and custom feeds. A pull is a GET to
   exactly the feed's URL and sends no customer data (a built-in feed of documents asks, on the same host, for the documents its list or
-  its own rule names: the CVE records, Red Hat's VEX documents beside `changes.csv`, INV-22c). Feed data never comes through the project's own repository or a central
-  server. `TestContract_INV1_OnlyDeclaredSources`.
+  its own rule names: the CVE records, Red Hat's VEX documents beside `changes.csv`, INV-22c). Feed data comes from its publisher, never through a central server, except the project's own signed files in the
+  releases of its feed repository: the facts files (INV-64) and the CVE pack (INV-69). `TestContract_INV1_OnlyDeclaredSources`.
 - **INV-2** A feed URL is `https`; `http` only to an internal host. Limits of a pull: 5,000,000 bytes, 50,000 rows (a built-in
   source may set its own byte and row caps, counted after the transport's decoding: Oracle's CSAF documents 16 MB each, read as a stream),
   60 seconds; redirects only to the same host, at most 5.
@@ -331,6 +331,31 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and the answer stays ready after it. A source `DataLoadState` gave up on, or one turned on after the first load, is listed as a
   background load until it ends a pull; nvd-fix-history, cve-org's whole list and nvd-recent's later passes are background loads:
   listed while they load, never waited for. `TestReadiness_FirstLoad`, `TestReadiness_FollowsTheDevicesDataWait`.
+- **INV-69** The CVE pack (`cvepack.go`, `cvepack_load.go`, `cvepack_older.go`): NVD's and the CVE Program's records, read once a day by
+  the project with this module's readers and published in the feed repository's release as a signed manifest (`cve-pack.json`) and two
+  files. No other source is in it. The job `cve-pack` (`RunPack`) uses it; no request to its address names anything of the box.
+  **Trust.** The manifest is parsed only after its signature holds (`Deps.VerifyRelease` over `PackStatement`), a file only after its size
+  and sha256 are the manifest's. A pack dated more than an hour ahead, older than 14 days (`packMaxAge`), than `packFloor` or than the
+  one used last is refused. Only a box with the built-in addresses of nvd-recent, nvd-kev and cve-org, and with nvd-recent and cve-org on,
+  asks for it. **Any refusal leaves the load without a pack exactly as it is**; what a given-up import had stored is read from NVD again
+  (`packAbandon`). `TestPack_RefusedLeavesTheLoadAsItWas`.
+  **First load.** Only while the data never loaded and no pull of those feeds has begun (`packWanted`). The heavy lane and the distribution
+  feeds wait for the outcome (`packHeld`, a person's Fetch now too), at most `packHoldMax` (25 minutes; 90 seconds when the manifest
+  cannot be reached); the CISA list and the light feeds do not. The recent part goes through `writeNVDRecords` and `writeRecords`,
+  `packBatch` records a transaction with the line reached; a restart goes on there, and an import begun `packTries` times is given up. A newer
+  record stays. Then the cursors of nvd-recent, NVD's copy and cve-org are done up to the pack's times (cve-org's with the pack's reader:
+  another one starts INV-68's re-read), nvd-kev asks from the pack's day on, and cve-org looks at every change since it (`cve_pack_records`).
+  The data is **not** loaded yet: `DataLoadState` waits for the feeds' own pulls, a vulnerability source at most `packCatchUp` (3 minutes)
+  after the import, then named as missing. Their events are the first load's, never news. The prune waits for the CISA list, which keeps the older
+  records the pack brought for it, at most 7 days. `TestPack_NewBoxLoadsItAndCatchesUp`, `TestPack_StopInTheMiddleOfTheImport`,
+  `TestPack_PruneWaitsForTheCISAList`, `TestPack_TheWaitForTheCatchUpIsBounded`, `TestPack_AWeekOldReadsTheWholeListAfterNVD`.
+  **Older CVEs, on any box** (`OlderFor`, `ReachMoved`). A product missing from `feeds_old_scope` is read from the older part: one load at a
+  time, asks joined, the file on the disk while its data is at most 3 days old, else the newest. It admits what the old tier admits
+  (`oldAdmit`), stores both sources' records of each CVE, notes them in `feeds_cve_old`, asks NVD for every change since the pack's day and
+  applies those of the CVEs held (`cve_pack_nvd`, owed until read), then marks the products and calls `Deps.OlderLoaded`. A reading that
+  names no product starts, ends and marks nothing. When the part cannot be read, `OlderFor` answers `unavailable` for an hour and the
+  whole-list fill (INV-34) takes over; an ask is `loading` for at most 5 minutes. The kept CVEs a public list, signal or advisory names
+  that lack a record come from the same part (`packNamed`), instead of a pass over NVD's whole set. `TestPackOlder_*`.
 - **INV-15** The CISA list is asked at cisa.gov and at CISA's GitHub copy on every check; the newer plausible catalogue wins and
   `answered_by` names the copy. One failing copy is a note on a good pull.
 - **INV-29** When both CISA copies fail at two consecutive checks, one critical alert goes out through notify, and one "up to date
@@ -383,7 +408,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   nothing outside the window. **Fill.** `oldTierOwed` (selector `old_tier` of `feeds_nvd_cursor`: fill, walk, done): owed once a pass has
   counted every device and the tier was never filled, or `Reach.Products` names a product `feeds_old_scope` lacks (never a package),
   or the tier is empty though the last fill kept some (an older release's prune emptied it through the foreign key); never within 24 hours
-  of the last fill's start. A fill owed does not wait for the CVE Program's next due pull: after each match pass that handed `Deps.Reach`, the binary tells `ReachMoved`, which asks for that pull as "Fetch now" does (its schedule and back-off do not hold it, the source's floor and NVD's wait do; at most once per `oldTierAskAgain`, 6 hours), so a box updated from a release without the tier starts its fill at the heavy lane's next run (`TestOldTier_AnUpdatedBoxStartsTheFillAfterTheFirstPass`). It reads the CVE Program's whole list (`recordsOldTier`), then NVD's copy (gaps only; its API's whole set when
+  of the last fill's start, never for a pass that names no product, and never while the CVE pack's older part can bring them (INV-69).
+  A product no device has run for 7 days leaves `feeds_old_scope` with its CVEs (`pruneOldScope`, `TestOldScope_FollowsTheDevices`). A fill owed does not wait for the CVE Program's next due pull: after each match pass that handed `Deps.Reach`, the binary tells `ReachMoved`, which, when the pack cannot serve them, asks for that pull as "Fetch now" does (its schedule and back-off do not hold it, the source's floor and NVD's wait do; at most once per `oldTierAskAgain`, 6 hours), so a box updated from a release without the tier starts its fill at the heavy lane's next run (`TestOldTier_AnUpdatedBoxStartsTheFillAfterTheFirstPass`). It reads the CVE Program's whole list (`recordsOldTier`), then NVD's copy (gaps only; its API's whole set when
   the copy is unusable), and admits a record only when one of its rows names a product `Reach.Keep` holds (`oldAdmit`; Windows rows only for
   the devices' own releases), published within ten years. **Daily.** NVD's update and the CVE Program's whole list admit a changed record
   of such a product the day it changes; the CVE Program's change log never fetches an older CVE by its ID. **Gap.** NVD's data older than

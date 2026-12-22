@@ -50,6 +50,11 @@ const DefaultFeedBase = "https://github.com/KNT048/vedette-feed/releases/latest/
 // administrator has set another address. "" ships none, and then nothing is sent. It must be RelayURL's canonical form (a test checks).
 const DefaultRelayURL = "https://vedette-feed-relay.vedette-feed.workers.dev"
 
+// unreleasedVersion is the version of a build made from source without one (cmd/vedette's default). Such a build never sends to
+// DefaultRelayURL: it often runs on a copy of a real box's database, contributor id and switch included, and would send that box's
+// research again, or under an id the box no longer uses, as a second box. It still sends to an address an administrator set.
+const unreleasedVersion = "0.0.0-dev"
+
 // keyCommunity is the core_setting key of the feed's state: the contributor id, what was sent, the last submission and the last feed.
 const keyCommunity = "core_community"
 
@@ -160,7 +165,7 @@ type CommunityConfig struct {
 // Community runs the two halves.
 type Community struct {
 	c          CommunityConfig
-	builtIn    string     // DefaultRelayURL; tests set another
+	builtIn    string     // DefaultRelayURL, "" in an unreleased build; tests set another
 	mu         sync.Mutex // one run at a time touches keyCommunity
 	idRestored bool       // the applied identity feed was handed to findings since the start (restoreIdentity)
 }
@@ -188,7 +193,11 @@ func NewCommunity(c CommunityConfig) (*Community, error) {
 	if c.Rand == nil {
 		c.Rand = rand.Reader
 	}
-	return &Community{c: c, builtIn: DefaultRelayURL}, nil
+	m := &Community{c: c, builtIn: DefaultRelayURL}
+	if c.Version == unreleasedVersion {
+		m.builtIn = ""
+	}
+	return m, nil
 }
 
 // errRelayAddress: the relay's name resolved to an address that is not public, or a port other than 443.

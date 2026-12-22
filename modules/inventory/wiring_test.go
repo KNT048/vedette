@@ -774,18 +774,31 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 	}
 }
 
-// "Do you have it?" agrees with the findings: a picked line whose list name is one word longer runs the listed product.
+// "Do you have it?" agrees with the findings: a picked line whose list name is one word longer, and a program an agent reports with a
+// release year after its name, run the listed product.
 func TestDevicesRunning_AFurtherStemOfTheLine(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{}}))
-	line := e.addDevice(inventory.AddInput{Vendor: "Synacor", Product: "Zimbra Collaboration", IP: "192.168.30.9"})
-	q := inventory.ProductQuery{Vendor: "Synacor", Product: "Zimbra Collaboration Suite (ZCS)"}
-	got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{q})
-	if err != nil {
+	picked := e.addDevice(inventory.AddInput{Vendor: "Synacor", Product: "Zimbra Collaboration", IP: "192.168.30.9"})
+	reported := e.addDevice(inventory.AddInput{Vendor: "Microsoft", Product: "Windows Server", IP: "192.168.30.10"})
+	if err := e.svc.ReplaceSoftware(e.ctx(), observe.AssetHint{IP: netip.MustParseAddr("192.168.30.10"), Agent: "osquery:n1"}, observe.Osquery, nil, []observe.Software{{Display: "Microsoft SharePoint Server 2019",
+		Vendor: "Microsoft Corporation", Product: "Microsoft SharePoint Server 2019", Version: "16.0.10417.20027", Confidence: 0.95}}); err != nil {
 		t.Fatal(err)
 	}
-	if m := got[q.Key()]; len(m) != 1 || m[0].ID != line || !m[0].Exact {
-		t.Errorf("%+v, want the picked line, exact", m)
+	for _, c := range []struct {
+		q    inventory.ProductQuery
+		want string
+	}{
+		{inventory.ProductQuery{Vendor: "Synacor", Product: "Zimbra Collaboration Suite (ZCS)"}, picked},
+		{inventory.ProductQuery{Vendor: "Microsoft", Product: "SharePoint"}, reported},
+	} {
+		got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{c.q})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := got[c.q.Key()]; len(m) != 1 || m[0].ID != c.want || !m[0].Exact {
+			t.Errorf("%s: %+v, want the one device, exact", c.q.Product, m)
+		}
 	}
 }
 

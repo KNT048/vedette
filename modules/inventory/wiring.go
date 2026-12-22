@@ -845,7 +845,7 @@ type keyedLine struct {
 // lineForms are the further stems of a line, as findings reads them (its lineForms): only a program the agent read or a line a person
 // gave, never a distribution's package, firmware, an operating system or hardware.
 func lineForms(vendor, product, source, cpe string, packaged bool) []string {
-	if source != "manual" && (source != "agent" || packaged) || strings.HasPrefix(cpe, "cpe:2.3:o:") || strings.HasPrefix(cpe, "cpe:2.3:h:") ||
+	if source != "manual" && (!agentSource(source) || packaged) || strings.HasPrefix(cpe, "cpe:2.3:o:") || strings.HasPrefix(cpe, "cpe:2.3:h:") ||
 		strings.HasSuffix(productid.Norm(product), "firmware") {
 		return nil
 	}

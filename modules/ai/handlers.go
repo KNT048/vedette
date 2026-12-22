@@ -486,11 +486,39 @@ func (h *AIHandlers) AiPostAiAsk(ctx context.Context, req *oas.AiPostAiAskReq) (
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.svc.Ask(ctx, who, req.Question, req.ConversationID.Or(""))
+	opt := AskOptions{Conversation: req.ConversationID.Or(""), ProgressID: req.ProgressID.Or("")}
+	if a, ok := req.About.Get(); ok {
+		opt.About = &AskAbout{Kind: string(a.Kind), ID: a.ID}
+	}
+	v, err := h.svc.AskWith(ctx, who, req.Question, opt)
 	if err != nil {
 		return nil, err
 	}
 	return convert[oas.AiPostAiAskOK](v)
+}
+
+// AiGetAiAskProgressID implements GET /ai/ask/progress/{id} (operator): how far a running question of the person is.
+func (h *AIHandlers) AiGetAiAskProgressID(ctx context.Context, params oas.AiGetAiAskProgressIDParams) (*oas.AiGetAiAskProgressIDOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.AskProgressOf(who, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiAskProgressIDOK](v)
+}
+
+// AiGetAiAskSuggestions implements GET /ai/ask/suggestions (operator): questions worth asking now, with no AI call.
+func (h *AIHandlers) AiGetAiAskSuggestions(ctx context.Context) (*oas.AiGetAiAskSuggestionsOK, error) {
+	items, err := h.svc.AskSuggestions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiAskSuggestionsOK](struct {
+		Items []AskSuggestion `json:"items"`
+	}{items})
 }
 
 // AiGetAiConversations implements GET /ai/conversations (viewer): the person's own conversations, the most recently used first.

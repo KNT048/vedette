@@ -42,9 +42,10 @@ var riskText = map[string]string{ //nolint:gosec // sentences for the page, not 
 const maxConfigWarnings = 20
 
 var (
-	regDZero  = regexp.MustCompile(`/d\s+0(\s|$)`)
-	wanName   = regexp.MustCompile(`(?i)\b(wan\d*|outside|internet|untrust(ed)?|external|ppp\d*|pppoe\d*|dialer\d*)\b`)
-	mgmtPorts = map[string]bool{"22": true, "23": true, "80": true, "161": true, "443": true, "3389": true, "5900": true, "8080": true, "8291": true, "8443": true, "8728": true, "8729": true,
+	profileOffRE = regexp.MustCompile(`-enabled[\s:]+["']?\$?false`)
+	regDZero     = regexp.MustCompile(`/d\s+0(\s|$)`)
+	wanName      = regexp.MustCompile(`(?i)\b(wan\d*|outside|internet|untrust(ed)?|external|ppp\d*|pppoe\d*|dialer\d*)\b`)
+	mgmtPorts    = map[string]bool{"22": true, "23": true, "80": true, "161": true, "443": true, "3389": true, "5900": true, "8080": true, "8291": true, "8443": true, "8728": true, "8729": true,
 		"ssh": true, "telnet": true, "http": true, "https": true, "snmp": true, "rdp": true, "winbox": true}
 	mgmtServices = []string{"http", "https", "ssh", "telnet", "snmp", "fgfm", "winbox", "www", "www-ssl", "api", "api-ssl", "rdp"}
 )
@@ -337,7 +338,7 @@ func CheckConfig(code string) []ConfigWarning {
 		case cmd == "username" && (slices.Contains(f, "password") || slices.Contains(f, "secret")),
 			cmd == "enable" && len(f) > 1 && (f[1] == "password" || f[1] == "secret"),
 			cmd == "snmp-server" && len(f) > 1 && (f[1] == "community" || f[1] == "user"),
-			cmd == "crypto" && strings.Contains(low, " key "),
+			cmd == "crypto" && strings.Contains(low, " key ") && !slices.Contains(f, "generate"), // the device's own key pair is no new sign-in
 			cmd == "password" && strings.HasPrefix(cisco, "line"):
 			add(n, RiskCredential)
 		case cmd == "no" && len(f) > 1 && f[1] == "logging",
@@ -471,7 +472,7 @@ func checkHostCommand(f []string, low string, n int, add func(int, string)) {
 		return ""
 	}
 	switch {
-	case cmd == "useradd" || cmd == "adduser" || cmd == "passwd" || cmd == "chpasswd" || cmd == "htpasswd" || cmd == "new-localuser" ||
+	case cmd == "useradd" || cmd == "adduser" || cmd == "passwd" && arg(1) != "-l" && arg(1) != "-s" && arg(1) != "--lock" && arg(1) != "--status" || cmd == "chpasswd" || cmd == "htpasswd" || cmd == "new-localuser" ||
 		cmd == "net" && arg(1) == "user" && slices.Contains(f, "/add") || cmd == "usermod" && (slices.Contains(f, "-ag") || slices.Contains(f, "-g")) ||
 		cmd == "net" && arg(1) == "localgroup" && slices.Contains(f, "/add"):
 		add(n, RiskCredential)
@@ -489,10 +490,10 @@ func checkHostCommand(f []string, low string, n int, add func(int, string)) {
 		}
 	case cmd == "ufw" && arg(1) == "disable", cmd == "setenforce" && arg(1) == "0",
 		cmd == "netsh" && strings.Contains(low, "advfirewall") && strings.Contains(low, "state off"),
-		cmd == "set-netfirewallprofile" && strings.Contains(low, "-enabled false"),
+		cmd == "set-netfirewallprofile" && profileOffRE.MatchString(low),
 		cmd == "set-mppreference" && strings.Contains(low, "disable") && strings.Contains(low, "$true"):
 		add(n, RiskProtectOff)
-	case cmd == "ufw" && arg(1) == "default" && arg(2) == "allow":
+	case cmd == "ufw" && arg(1) == "default" && arg(2) == "allow" && arg(3) != "outgoing":
 		add(n, RiskBroadAllow)
 	case cmd == "ufw" && arg(1) == "allow":
 		from := ""

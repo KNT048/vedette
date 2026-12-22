@@ -203,8 +203,9 @@ What changed between scans is read from `first_seen`, `last_seen` and `state`, n
 
 ### 4.8 `logs` (`logs_`)
 
-In `vedette.db`: `logs_sources`, `logs_retention`, `logs_siem` (forwarding; the signing key is a `core_secret`). In `logs.db`:
-`logs_events` (received lines, kept as long as `logs_retention` says), the per-source and per-signature counters
+In `vedette.db`: `logs_sources` (each with what it keeps), `logs_other_sources` (the same rules for the mirror port and for deleted
+sources that still have lines), `logs_retention` (the shared limit), `logs_siem` (forwarding; the signing key is a `core_secret`). In `logs.db`:
+`logs_events` (received lines, kept as long as their source says), `logs_source_size` (what each source holds), the per-source and per-signature counters
 (`logs_source_buckets`, `logs_source_seen`, `logs_signature_daily`, `logs_signature_buckets`, `logs_signature_addrs`),
 `logs_volume` (bytes held, for the size bound), `logs_anomaly_sent` and `logs_ioc_hits`.
 

@@ -4,20 +4,23 @@ import { http, HttpResponse } from 'msw'
 import { API, audit, body, fail, guard, IPV4_RE, NAME_RE } from '@/mocks/http'
 import { assetsStore, boxInfo, modulesStore } from '@/mocks/stores'
 import { collection, daysAgo, dataMode, newId, nowIso } from '@/mocks/db'
+import { networkStore, spanStatusOf } from '@/mocks/network'
 import { iocListed } from '@/features/feeds/sourcesMock'
 import { CATALOG } from './catalog'
+import { KEEP_HOURS } from './contract'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
 import { SIEM_EVENTS } from './types'
-import type { Digest, IocHit, EventWindow, LogEvent, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SpikeItem, UnknownSender } from './types'
+import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SourceStorage, SpikeItem, UnknownSender } from './types'
 
-type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state'>
+type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'kept_bytes' | 'oldest_line_at'>
 
+const KEEP: SourceStorage = { save_lines: true, keep_hours: 720, max_bytes: null }
 const sources = collection<Stored[]>('logs_sources', () => [
-  { id: 'ls-1', kind: 'fortigate', name: 'FW-HQ', sender_ip: '192.168.10.1', proto: 'udp', port: 514, last_received: new Date(Date.now() - 20e3).toISOString(), lines_per_hour: 1840, created_at: daysAgo(30), client_cert_sha256: null },
-  { id: 'ls-2', kind: 'mikrotik', name: 'RT-BACKUP', sender_ip: '192.168.10.2', proto: 'udp', port: 514, last_received: new Date(Date.now() - 120e3).toISOString(), lines_per_hour: 310, created_at: daysAgo(30), client_cert_sha256: null },
-  { id: 'ls-3', kind: 'windows', name: 'SRV-AD', sender_ip: '192.168.10.10', proto: 'udp', port: 514, last_received: new Date(Date.now() - 240e3).toISOString(), lines_per_hour: 95, created_at: daysAgo(20), client_cert_sha256: null },
-  { id: 'ls-4', kind: 'windows', name: 'SRV-FILE', sender_ip: '192.168.10.11', proto: 'udp', port: 514, last_received: daysAgo(3), lines_per_hour: 0, created_at: daysAgo(20), client_cert_sha256: null },
+  { id: 'ls-1', kind: 'fortigate', name: 'FW-HQ', sender_ip: '192.168.10.1', proto: 'udp', port: 514, last_received: new Date(Date.now() - 20e3).toISOString(), lines_per_hour: 1840, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
+  { id: 'ls-2', kind: 'mikrotik', name: 'RT-BACKUP', sender_ip: '192.168.10.2', proto: 'udp', port: 514, last_received: new Date(Date.now() - 120e3).toISOString(), lines_per_hour: 310, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
+  { id: 'ls-3', kind: 'windows', name: 'SRV-AD', sender_ip: '192.168.10.10', proto: 'udp', port: 514, last_received: new Date(Date.now() - 240e3).toISOString(), lines_per_hour: 95, created_at: daysAgo(20), client_cert_sha256: null, ...KEEP },
+  { id: 'ls-4', kind: 'windows', name: 'SRV-FILE', sender_ip: '192.168.10.11', proto: 'udp', port: 514, last_received: daysAgo(3), lines_per_hour: 0, created_at: daysAgo(20), client_cert_sha256: null, ...KEEP },
 ], () => [])
 // IOC detections (S-LOG-2, S-LOG-4): metadata from a SPAN port (DNS query, TLS SNI, HTTP host, flow) or syslog matched against the feeds.
 // Stored shape is read by the response module with peek('logs_ioc_hits'); like the box (INV-7) it does not hold the device: asset_id and
@@ -90,24 +93,40 @@ export function badConnections(p: URLSearchParams) {
 const unknownSenders = collection<UnknownSender[]>('logs_unknown_senders', () => [
   { ip: '192.168.10.3', proto: 'udp', count: 418, last_seen: new Date(Date.now() - 45e3).toISOString() },
 ], () => [])
-const retention = collection<{ days: number }>('logs_retention', () => ({ days: 30 }))
-// The storage limit (bytes, null = no limit). What is kept follows from it: a FortiGate that writes about 290 MB a day fills 4 GB in
-// about 13 days of the 30 kept, so the page shows the limit as the reason (the case of a real box, #1553).
-const storage = collection<{ max_bytes: number | null }>('logs_storage', () => ({ max_bytes: 4e9 }))
+// The mirror port as a source: the card the network mock has as its SPAN port, with its own rules; saving is off until someone turns it on.
+const mirrorKeep = collection<SourceStorage>('logs_mirror', () => ({ save_lines: false, keep_hours: 168, max_bytes: null }))
+// The shared limit someone chose (bytes, null = automatic).
+const storage = collection<{ max_bytes: number | null }>('logs_storage', () => ({ max_bytes: null }))
 // A pause of storing (the disk nearly full for reasons other than the logs); null = lines are stored. A test sets it.
 export const logsPausedStore = collection<{ since: string; lines_dropped: number } | null>('logs_paused', () => null)
 const DISK = { total: 500e9, free: 212e9, floor: 20e9 }
-const RATE_PER_DAY = 290e6
+// About what a line takes on disk.
+const LINE_BYTES = 1100
+/** What a source keeps: its rate since it was added, cut by its time and its limit. */
+function keptOf(k: SourceStorage, linesPerHour: number, since: string | null) {
+  const hours = since ? Math.min(k.keep_hours, (Date.now() - new Date(since).getTime()) / 3600e3) : 0
+  const natural = linesPerHour * LINE_BYTES * hours
+  const bytes = k.max_bytes === null ? natural : Math.min(natural, k.max_bytes)
+  return { kept_bytes: Math.round(bytes), oldest_line_at: natural > 0 ? new Date(Date.now() - hours * (bytes / natural) * 3600e3).toISOString() : null }
+}
+function mirror(): LogMirror | null {
+  const st = spanStatusOf()
+  const card = networkStore.get().ifaces.find((i) => i.role === 'span')
+  if (!card || modulesStore.get().find((m) => m.id === 'sensor-passive')?.enabled === false) return null
+  const k = mirrorKeep.get()
+  const lines = k.save_lines ? 900 : 0
+  return { id: 'span', name: 'Mirror port (SPAN)', iface: card.name, state: st.verdict === 'ok' ? 'receiving' : 'silent', packets_per_s: st.packets_per_s, last_packet_at: st.last_packet_at, lines_per_hour: lines, ...k, ...keptOf(k, lines, daysAgo(0, 2)) }
+}
 function kept() {
   const { max_bytes } = storage.get()
-  const natural = RATE_PER_DAY * retention.get().days
-  const room = natural + DISK.free - DISK.floor
-  const cap = max_bytes === null ? room : Math.min(max_bytes, room)
-  const used = natural > cap ? cap * 0.9 : natural
-  const cut = natural > cap ? { by: max_bytes === null || room < max_bytes ? 'disk' as const : 'limit' as const, at: new Date(Date.now() - 40 * 60e3).toISOString() } : null
+  const all = sources.get().map(toSource)
+  const m = mirror()
+  const used = Math.round([...all, ...(m ? [m] : [])].reduce((n, s) => n + s.kept_bytes, 0) * 1.02)
+  const auto = Math.min((used + DISK.free) * 0.7, used + DISK.free - DISK.floor)
   return {
-    max_bytes, logs_used_bytes: Math.round(used), logs_bytes: Math.round(used * 1.02), disk_free_bytes: DISK.free, disk_total_bytes: DISK.total, disk_floor_bytes: DISK.floor,
-    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut, paused: logsPausedStore.get(),
+    sources: all, mirror: m, max_bytes, auto_bytes: Math.round(auto), shared_bytes: Math.round(max_bytes === null ? auto : Math.min(max_bytes, auto)),
+    logs_used_bytes: used, logs_bytes: Math.round(used * 1.02), disk_free_bytes: DISK.free, disk_total_bytes: DISK.total, disk_floor_bytes: DISK.floor,
+    oldest_line_at: all.map((s) => s.oldest_line_at).filter((x): x is string => !!x).sort()[0] ?? null, space_cut: null, paused: logsPausedStore.get(),
   }
 }
 const siem = collection<Omit<SiemConfig, 'secret_last4' | 'secret_lost'> & { secret: string }>('logs_siem', () => ({
@@ -125,7 +144,7 @@ const BOX_TLS = {
 const toSource = (s: Stored): LogSource => {
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
-  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
+  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
 }
 const nameOf = (id: string) => sources.get().find((s) => s.id === id)?.name ?? id
 
@@ -267,14 +286,14 @@ const publicSiem = (c: ReturnType<typeof siem.get>): SiemConfig => { const { sec
 export const handlers = [
   http.get(`${API}/logs/sources`, () => {
     const denied = guard('viewer'); if (denied) return denied
-    return HttpResponse.json({ box: { ...boxInfo(), tls: BOX_TLS }, sources: sources.get().map(toSource), retention_days: retention.get().days, ...kept() })
+    return HttpResponse.json({ box: { ...boxInfo(), tls: BOX_TLS }, ...kept() })
   }),
 
   http.post(`${API}/logs/sources`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<SourceInput>(request)
     const bad = validateSource(b); if (bad) return bad
-    const s: Stored = { id: newId('ls'), kind: b.kind!, name: b.name!.trim(), sender_ip: b.sender_ip!, proto: b.proto!, port: b.port!, last_received: null, lines_per_hour: 0, created_at: nowIso(), client_cert_sha256: b.client_cert_sha256 || null }
+    const s: Stored = { id: newId('ls'), kind: b.kind!, name: b.name!.trim(), sender_ip: b.sender_ip!, proto: b.proto!, port: b.port!, last_received: null, lines_per_hour: 0, created_at: nowIso(), client_cert_sha256: b.client_cert_sha256 || null, ...KEEP }
     sources.update((l) => [...l, s])
     audit('logs.source_add', s.name, `${s.kind} ${s.sender_ip} ${s.proto}/${s.port}`)
     return HttpResponse.json(toSource(s), { status: 201 })
@@ -297,7 +316,7 @@ export const handlers = [
     const s = sources.get().find((x) => x.id === params.id)
     if (!s) return fail(404, 'not_found', 'No such log source.')
     sources.update((l) => l.filter((x) => x.id !== s.id))
-    audit('logs.source_delete', s.name, 'logs already received are kept for the retention period')
+    audit('logs.source_delete', s.name, 'logs already received are kept as long as the source kept them')
     return new HttpResponse(null, { status: 204 })
   }),
 
@@ -327,7 +346,7 @@ export const handlers = [
     if (!(w in WINDOW_MS)) return fail(400, 'bad_window', 'The time range must be 1h, 24h or 7d.')
     const src = p.get('source') ?? ''
     const q = (p.get('q') ?? '').trim().slice(0, 200).toLowerCase()
-    const since = Date.now() - Math.min(WINDOW_MS[w], retention.get().days * 86400e3)
+    const since = Date.now() - WINDOW_MS[w]
     const all = events.get().filter((e) => new Date(e.ts).getTime() >= since && (!src || e.source_id === src) && (!q || e.line.toLowerCase().includes(q) || e.source_name.toLowerCase().includes(q)))
     // A keyword search answers 200 matches at most and, when older lines may remain, `next_cursor` (the id of the last line shown) that
     // `cursor` continues from; the real box also stops at a time budget, which a mock has no reason to imitate.
@@ -343,22 +362,29 @@ export const handlers = [
     return HttpResponse.json({ events: shown(all.slice(0, 200)), total: all.length, next_cursor: null })
   }),
 
-  http.put(`${API}/logs/retention`, async ({ request }) => {
+  http.put(`${API}/logs/sources/:id/storage`, async ({ params, request }) => {
     const denied = guard('admin'); if (denied) return denied
-    const b = await body<{ days: number }>(request)
-    if (![7, 30, 90, 180].includes(Number(b.days))) return fail(400, 'bad_days', 'Retention must be 7, 30, 90 or 180 days.')
-    retention.set({ days: Number(b.days) })
-    audit('logs.retention', `${b.days} days`)
-    return HttpResponse.json({ retention_days: Number(b.days) })
+    const id = String(params.id)
+    const b = await body<SourceStorage>(request)
+    if (!KEEP_HOURS.includes(b.keep_hours as SourceStorage['keep_hours'])) return fail(400, 'bad_keep', 'Lines can be kept for 24 hours, or 7, 30, 90 or 180 days.')
+    const v = b.max_bytes ?? null
+    if (v !== null && (!Number.isInteger(v) || v < 1e8 || v > 1e14)) return fail(400, 'bad_storage_limit', 'The storage limit of a source must be from 0.1 GB to 100,000 GB, or no limit.')
+    const next: SourceStorage = { save_lines: b.save_lines === true, keep_hours: b.keep_hours!, max_bytes: v }
+    const src = sources.get().find((s) => s.id === id)
+    if (id === 'span') mirrorKeep.set(next)
+    else if (!src) return fail(404, 'not_found', 'No such log source.')
+    else sources.update((l) => l.map((s) => (s.id === id ? { ...s, ...next } : s)))
+    audit('logs.source_storage', src?.name ?? 'Mirror port (SPAN)', next.save_lines ? `lines saved for ${next.keep_hours === 24 ? '24 hours' : `${next.keep_hours / 24} days`}, ${v === null ? 'no limit of its own' : `at most ${v / 1e9} GB`}` : 'lines not saved')
+    return HttpResponse.json(next)
   }),
 
   http.put(`${API}/logs/storage-limit`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<{ max_bytes?: unknown }>(request)
     const v = b.max_bytes
-    if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1e9 || v > 1e14)) return fail(400, 'bad_storage_limit', 'The storage limit must be from 1 GB to 100,000 GB, or no limit.')
+    if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1e9 || v > 1e14)) return fail(400, 'bad_storage_limit', 'The shared limit must be from 1 GB to 100,000 GB, or automatic.')
     storage.set({ max_bytes: v })
-    audit('logs.storage_limit', 'retention', v === null ? 'no limit' : `${v / 1e9} GB`)
+    audit('logs.storage_limit', 'retention', v === null ? 'automatic' : `${v / 1e9} GB`)
     return HttpResponse.json({ max_bytes: v })
   }),
 

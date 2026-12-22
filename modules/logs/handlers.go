@@ -115,19 +115,22 @@ func (h *LogsHandlers) LogsGetLogsBadConnections(ctx context.Context, params oas
 	return into[oas.LogsGetLogsBadConnectionsOK](v)
 }
 
-// LogsPutLogsRetention implements logs_put_logs_retention (admin).
-func (h *LogsHandlers) LogsPutLogsRetention(ctx context.Context, req *oas.LogsPutLogsRetentionReq) (*oas.LogsPutLogsRetentionOK, error) {
+// LogsPutLogsSourcesIDStorage implements logs_put_logs_sources_id_storage (admin).
+func (h *LogsHandlers) LogsPutLogsSourcesIDStorage(ctx context.Context, req *oas.LogsPutLogsSourcesIDStorageReq, params oas.LogsPutLogsSourcesIDStorageParams) (*oas.LogsPutLogsSourcesIDStorageOK, error) {
 	user, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	days, err := h.svc.SetRetention(ctx, user, int(req.Days))
+	in := Policy{SaveLines: req.SaveLines, KeepHours: int(req.KeepHours)}
+	if v, ok := req.MaxBytes.Get(); ok {
+		n := int64(v)
+		in.MaxBytes = &n
+	}
+	got, err := h.svc.SetPolicy(ctx, user, params.ID, in)
 	if err != nil {
 		return nil, err
 	}
-	return into[oas.LogsPutLogsRetentionOK](struct {
-		RetentionDays int `json:"retention_days"`
-	}{days})
+	return into[oas.LogsPutLogsSourcesIDStorageOK](got)
 }
 
 // LogsPutLogsStorageLimit implements logs_put_logs_storage_limit (admin).

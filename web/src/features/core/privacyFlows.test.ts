@@ -110,7 +110,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toBe(plain(md!))
     expect(note.bodyInfo).toContain('It never reads or keeps pages, files, cookies, web addresses, accounts or messages.')
     expect(note.bodyInfo).toContain('from devices on your own network only')
-    expect(note.bodyInfo).toContain('keeps only the matches')
+    expect(note.bodyInfo).toContain('everything that matches nothing is dropped at once, unless an administrator turns on Save logs for the mirror port (Logs, Settings; off by default)')
   })
   it('the package-origin paragraph is word for word on the page', () => {
     const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**Who built each package stays on the box.**'))

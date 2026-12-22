@@ -91,7 +91,7 @@ func TestContract_PRE1_RolesAndTheModuleGate(t *testing.T) {
 		{"GET", "/logs/unknown-senders", "operator", "", 200},
 		{"POST", "/logs/sources", "viewer", goodSource, 403},
 		{"POST", "/logs/sources", "operator", goodSource, 403},
-		{"PUT", "/logs/retention", "operator", `{"days":7}`, 403},
+		{"PUT", "/logs/sources/span/storage", "operator", `{"save_lines":true,"keep_hours":168,"max_bytes":null}`, 403},
 		{"DELETE", "/logs/sources/ls-1", "operator", "", 403},
 		{"POST", "/logs/sources", "admin", goodSource, 201},
 	} {
@@ -178,7 +178,7 @@ func TestSourcesOverHTTPCarryTheMocksShapeAndCodes(t *testing.T) {
 	}
 	code, b = e.call("GET", "/logs/sources", "viewer", "")
 	box, _ := b["box"].(map[string]any)
-	if code != 200 || b["retention_days"] != float64(30) || box["hostname"] == nil || len(b["sources"].([]any)) != 1 {
+	if code != 200 || b["mirror"] != nil || b["max_bytes"] != nil || box["hostname"] == nil || len(b["sources"].([]any)) != 1 {
 		t.Fatalf("list: %d %v", code, b)
 	}
 	if code, _ := e.call("DELETE", "/logs/sources/"+id, "admin", ""); code != 204 {
@@ -208,11 +208,18 @@ func TestEventsRetentionAndDigestOverHTTP(t *testing.T) {
 	if code, b := e.call("GET", "/logs/events?window=24h&q="+strings.Repeat("a", 201), "viewer", ""); code != 400 || errCode(b) != "invalid" {
 		t.Fatalf("q of 201 characters: %d %v", code, b)
 	}
-	if code, b := e.call("PUT", "/logs/retention", "admin", `{"days":90}`); code != 200 || b["retention_days"] != float64(90) {
-		t.Fatalf("retention: %d %v", code, b)
+	storage := "/logs/sources/" + s.ID + "/storage"
+	if code, b := e.call("PUT", storage, "admin", `{"save_lines":true,"keep_hours":2160,"max_bytes":500000000}`); code != 200 || b["keep_hours"] != float64(2160) || b["max_bytes"] != float64(5e8) {
+		t.Fatalf("storage: %d %v", code, b)
 	}
-	if code, b := e.call("PUT", "/logs/retention", "admin", `{"days":14}`); code != 400 || errCode(b) != "invalid" {
-		t.Fatalf("retention enum: %d %v", code, b)
+	if code, b := e.call("PUT", storage, "admin", `{"save_lines":true,"keep_hours":5,"max_bytes":null}`); code != 400 || errCode(b) != "invalid" {
+		t.Fatalf("keep_hours enum: %d %v", code, b)
+	}
+	if code, b := e.call("PUT", storage, "admin", `{"save_lines":true,"keep_hours":24,"max_bytes":1000}`); code != 400 || errCode(b) != "bad_storage_limit" {
+		t.Fatalf("a limit under 0.1 GB: %d %v", code, b)
+	}
+	if code, b := e.call("PUT", "/logs/sources/ls-nope/storage", "admin", `{"save_lines":true,"keep_hours":24,"max_bytes":null}`); code != 404 || errCode(b) != "not_found" {
+		t.Fatalf("no such source: %d %v", code, b)
 	}
 	code, b = e.call("GET", "/logs/digest", "viewer", "")
 	if code != 200 || b["lines_24h"] != float64(1) || b["baseline_days"] != float64(7) || len(b["new"].([]any)) != 0 {

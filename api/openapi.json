@@ -92028,88 +92028,6 @@
         }
       }
     },
-    "/logs/retention": {
-      "put": {
-        "operationId": "logs_put_logs_retention",
-        "summary": "Change log retention (7, 30, 90 or 180 days)",
-        "tags": [
-          "logs"
-        ],
-        "x-stories": [
-          "S-LOG-1"
-        ],
-        "x-min-role": "admin",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "days": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "const": 7
-                      },
-                      {
-                        "type": "number",
-                        "const": 30
-                      },
-                      {
-                        "type": "number",
-                        "const": 90
-                      },
-                      {
-                        "type": "number",
-                        "const": 180
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "days"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "retention_days": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "retention_days"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/logs/siem": {
       "get": {
         "operationId": "logs_get_logs_siem",
@@ -92499,7 +92417,7 @@
     "/logs/sources": {
       "get": {
         "operationId": "logs_get_logs_sources",
-        "summary": "Declared log sources, where the box listens, retention period",
+        "summary": "Declared log sources, the mirror port as a source, what each keeps, where the box listens, the shared storage limit",
         "tags": [
           "logs"
         ],
@@ -92784,6 +92702,67 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "save_lines": {
+                            "type": "boolean",
+                            "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                          },
+                          "keep_hours": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 24
+                              },
+                              {
+                                "type": "number",
+                                "const": 168
+                              },
+                              {
+                                "type": "number",
+                                "const": 720
+                              },
+                              {
+                                "type": "number",
+                                "const": 2160
+                              },
+                              {
+                                "type": "number",
+                                "const": 4320
+                              }
+                            ],
+                            "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                          },
+                          "max_bytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                          },
+                          "kept_bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "About how much disk space the stored lines of this source take now"
+                          },
+                          "oldest_line_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Receive time of the oldest stored line of this source; null when none is stored"
                           }
                         },
                         "required": [
@@ -92801,15 +92780,147 @@
                           "lines_per_hour",
                           "state",
                           "created_at",
-                          "client_cert_sha256"
+                          "client_cert_sha256",
+                          "save_lines",
+                          "keep_hours",
+                          "max_bytes",
+                          "kept_bytes",
+                          "oldest_line_at"
                         ],
                         "additionalProperties": false
                       }
                     },
-                    "retention_days": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                    "mirror": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "const": "span",
+                              "description": "The id its lines carry (source_id of GET /logs/events) and that PUT /logs/sources/{id}/storage takes"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "iface": {
+                              "type": "string",
+                              "description": "The network card set as the mirror (SPAN) port"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "receiving",
+                                "silent"
+                              ],
+                              "description": "receiving = traffic of other devices arrives on the card; silent = no cable link, no traffic, or only the box's own"
+                            },
+                            "packets_per_s": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "last_packet_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "lines_per_hour": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Lines stored in the last hour; 0 while they are not saved"
+                            },
+                            "save_lines": {
+                              "type": "boolean",
+                              "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                            },
+                            "keep_hours": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 24
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 168
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 720
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 2160
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 4320
+                                }
+                              ],
+                              "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                            },
+                            "max_bytes": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                            },
+                            "kept_bytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "About how much disk space the stored lines of this source take now"
+                            },
+                            "oldest_line_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Receive time of the oldest stored line of this source; null when none is stored"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "iface",
+                            "state",
+                            "packets_per_s",
+                            "last_packet_at",
+                            "lines_per_hour",
+                            "save_lines",
+                            "keep_hours",
+                            "max_bytes",
+                            "kept_bytes",
+                            "oldest_line_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The mirror (SPAN) port as a log source; null when no network card is set as one"
                     },
                     "logs_bytes": {
                       "anyOf": [
@@ -92837,6 +92948,32 @@
                       ],
                       "description": "Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read"
                     },
+                    "shared_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The disk space the kept logs of every source together may take now, in bytes: the lowest of max_bytes, auto_bytes and what leaves the disk floor free. Past it the oldest lines of the source that keeps the most are deleted"
+                    },
+                    "auto_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What shared_bytes is with no limit chosen: 70% of the space there is for logs (what they use plus what is free), less when the disk floor allows less; null when the disk cannot be read"
+                    },
                     "max_bytes": {
                       "anyOf": [
                         {
@@ -92848,7 +92985,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The storage limit: the disk space the kept logs of every sender together may take, in bytes; null = no limit (the disk floor still applies)"
+                      "description": "The lower shared limit an administrator chose, in bytes; null = automatic"
                     },
                     "logs_used_bytes": {
                       "anyOf": [
@@ -92861,7 +92998,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit counts; null when it cannot be read"
+                      "description": "About how much disk space the kept logs of every source use, in bytes: the sum of their kept_bytes, what the shared limit counts. The log database itself (logs_bytes) can be larger, about half as much again after limits have cut some sources for a while; null when it cannot be read"
                     },
                     "disk_total_bytes": {
                       "anyOf": [
@@ -92887,7 +93024,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be read"
+                      "description": "Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the limits; null when the filesystem cannot be read"
                     },
                     "oldest_line_at": {
                       "anyOf": [
@@ -92913,7 +93050,7 @@
                                 "limit",
                                 "disk"
                               ],
-                              "description": "limit = the storage limit; disk = the disk floor"
+                              "description": "limit = the shared limit; disk = the disk floor"
                             },
                             "at": {
                               "type": "string",
@@ -92967,9 +93104,11 @@
                   "required": [
                     "box",
                     "sources",
-                    "retention_days",
+                    "mirror",
                     "logs_bytes",
                     "disk_free_bytes",
+                    "shared_bytes",
+                    "auto_bytes",
                     "max_bytes",
                     "logs_used_bytes",
                     "disk_total_bytes",
@@ -93292,6 +93431,67 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "save_lines": {
+                      "type": "boolean",
+                      "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                    },
+                    "keep_hours": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 24
+                        },
+                        {
+                          "type": "number",
+                          "const": 168
+                        },
+                        {
+                          "type": "number",
+                          "const": 720
+                        },
+                        {
+                          "type": "number",
+                          "const": 2160
+                        },
+                        {
+                          "type": "number",
+                          "const": 4320
+                        }
+                      ],
+                      "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                    },
+                    "max_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                    },
+                    "kept_bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "About how much disk space the stored lines of this source take now"
+                    },
+                    "oldest_line_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Receive time of the oldest stored line of this source; null when none is stored"
                     }
                   },
                   "required": [
@@ -93309,7 +93509,12 @@
                     "lines_per_hour",
                     "state",
                     "created_at",
-                    "client_cert_sha256"
+                    "client_cert_sha256",
+                    "save_lines",
+                    "keep_hours",
+                    "max_bytes",
+                    "kept_bytes",
+                    "oldest_line_at"
                   ],
                   "additionalProperties": false
                 }
@@ -93332,7 +93537,7 @@
     "/logs/sources/{id}": {
       "delete": {
         "operationId": "logs_delete_logs_sources_id",
-        "summary": "Delete a log source; already received logs are kept until retention expires",
+        "summary": "Delete a log source; already received logs are kept as long as the source kept them",
         "tags": [
           "logs"
         ],
@@ -93673,6 +93878,67 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "save_lines": {
+                      "type": "boolean",
+                      "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                    },
+                    "keep_hours": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 24
+                        },
+                        {
+                          "type": "number",
+                          "const": 168
+                        },
+                        {
+                          "type": "number",
+                          "const": 720
+                        },
+                        {
+                          "type": "number",
+                          "const": 2160
+                        },
+                        {
+                          "type": "number",
+                          "const": 4320
+                        }
+                      ],
+                      "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                    },
+                    "max_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                    },
+                    "kept_bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "About how much disk space the stored lines of this source take now"
+                    },
+                    "oldest_line_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Receive time of the oldest stored line of this source; null when none is stored"
                     }
                   },
                   "required": [
@@ -93690,7 +93956,168 @@
                     "lines_per_hour",
                     "state",
                     "created_at",
-                    "client_cert_sha256"
+                    "client_cert_sha256",
+                    "save_lines",
+                    "keep_hours",
+                    "max_bytes",
+                    "kept_bytes",
+                    "oldest_line_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/sources/{id}/storage": {
+      "put": {
+        "operationId": "logs_put_logs_sources_id_storage",
+        "summary": "Change how a source keeps its lines (id \"span\" is the mirror port): saved or only read, for how long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1",
+          "S-LOG-4"
+        ],
+        "x-min-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "save_lines": {
+                    "type": "boolean",
+                    "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                  },
+                  "keep_hours": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 24
+                      },
+                      {
+                        "type": "number",
+                        "const": 168
+                      },
+                      {
+                        "type": "number",
+                        "const": 720
+                      },
+                      {
+                        "type": "number",
+                        "const": 2160
+                      },
+                      {
+                        "type": "number",
+                        "const": 4320
+                      }
+                    ],
+                    "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                  },
+                  "max_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                  }
+                },
+                "required": [
+                  "save_lines",
+                  "keep_hours",
+                  "max_bytes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "save_lines": {
+                      "type": "boolean",
+                      "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
+                    },
+                    "keep_hours": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 24
+                        },
+                        {
+                          "type": "number",
+                          "const": 168
+                        },
+                        {
+                          "type": "number",
+                          "const": 720
+                        },
+                        {
+                          "type": "number",
+                          "const": 2160
+                        },
+                        {
+                          "type": "number",
+                          "const": 4320
+                        }
+                      ],
+                      "description": "How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days"
+                    },
+                    "max_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "About how much disk space the stored lines of this source may take, in bytes, from 100,000,000 (0.1 GB) to 100,000,000,000,000; out of that range: 400 bad_storage_limit. Past it the oldest are deleted, down to 90% of it. null = no limit of its own (the shared limit holds)"
+                    }
+                  },
+                  "required": [
+                    "save_lines",
+                    "keep_hours",
+                    "max_bytes"
                   ],
                   "additionalProperties": false
                 }
@@ -93713,7 +94140,7 @@
     "/logs/storage-limit": {
       "put": {
         "operationId": "logs_put_logs_storage_limit",
-        "summary": "Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit",
+        "summary": "Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or null for automatic (70% of the space there is for logs). It lowers the automatic limit and never raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the most, down to 90% of it. 400 bad_storage_limit",
         "tags": [
           "logs"
         ],
@@ -93739,7 +94166,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
+                    "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for automatic; out of that range: 400 bad_storage_limit"
                   }
                 },
                 "required": [
@@ -93769,7 +94196,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
+                      "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for automatic; out of that range: 400 bad_storage_limit"
                     }
                   },
                   "required": [

@@ -795,19 +795,16 @@ func TestIOCReadPortsAgreeWithTheDigest(t *testing.T) {
 	}
 }
 
-// INV-4 and SYS-5: the purge drops hits older than the retention and announces nothing; no new job was added and only the purge is housekeeping.
+// INV-4 and SYS-5: the purge drops hits older than IocKeep, whatever the sources keep of their lines, and announces nothing; no new job was added and only the purge is housekeeping.
 func TestIOCPurgeFollowsTheRetentionAndIsSilent(t *testing.T) {
 	t.Parallel()
 	e, src, _, p := iocEnv(t)
-	if _, err := e.svc.SetRetention(t.Context(), "admin@acme.example", 7); err != nil {
-		t.Fatal(err)
-	}
 	e.feedAll(src, []string{traffic(lanDevice, badIP)})
-	e.advance(6 * 24 * time.Hour)
+	e.advance(IocKeep - 24*time.Hour)
 	e.feedAll(src, []string{traffic("192.168.10.5", badIP)})
 	h0, b0 := p.counts()
-	e.advance(2 * 24 * time.Hour) // the first hit is 8 days old, the second 2
-	if err := e.svc.dropStale(t.Context()); err != nil {
+	e.advance(2 * 24 * time.Hour) // the first hit is IocKeep and a day old, the second 2 days
+	if err := e.svc.dropStale(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := hitCount(t, e); n != 1 {

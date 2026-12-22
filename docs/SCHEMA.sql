@@ -2454,6 +2454,12 @@ CREATE TABLE logs_other_sources (
     max_bytes  INTEGER CHECK (max_bytes IS NULL OR max_bytes > 0)
 ) WITHOUT ROWID;
 
+CREATE TABLE logs_ignored_senders (
+  ip         TEXT PRIMARY KEY,
+  ignored_at TEXT NOT NULL,
+  ignored_by TEXT NOT NULL
+);
+
 -- module ids
 
 CREATE TABLE ids_alert (

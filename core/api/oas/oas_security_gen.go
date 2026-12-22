@@ -334,6 +334,7 @@ var operationRolesSession = map[string][]string{
 	LogsGetLogsUnknownSendersOperation:                               []string{},
 	LogsPostLogsSiemTestOperation:                                    []string{},
 	LogsPostLogsSourcesOperation:                                     []string{},
+	LogsPostLogsUnknownSendersIgnoreOperation:                        []string{},
 	LogsPutLogsSiemOperation:                                         []string{},
 	LogsPutLogsSourcesIDOperation:                                    []string{},
 	LogsPutLogsSourcesIDStorageOperation:                             []string{},

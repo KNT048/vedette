@@ -204,6 +204,7 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_retention":         {export: "id days max_bytes"},
 	"logs_siem":              {export: "id enabled format host port proto secret_last4", json: "events last_test", url: "url", skip: "secret_id"},
 	"logs_sources":           {export: "id kind name sender_ip proto port created_at signatures_since client_cert_sha256 save_lines keep_hours max_bytes"},
+	"logs_ignored_senders":   {export: "ip ignored_at ignored_by"},
 	"logs_other_sources":     {export: "id name save_lines keep_hours max_bytes"},
 	"rep_definition":         {export: "id name kind updated_at updated_by send_due_at send_by", json: "options recipients"},
 	"rep_history":            {export: "id definition_id ts title period_from period_to trigger status error sent_by", json: "recipients document"},

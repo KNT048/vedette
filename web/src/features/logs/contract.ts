@@ -105,7 +105,8 @@ export const UnknownSender = z.object({
   count: z.number().int().min(1).describe('Datagrams and connections dropped since the syslog listener last started'),
   last_seen: iso,
 })
-export const UnknownSendersResponse = z.object({ items: z.array(UnknownSender).max(10) })
+export const IgnoredSender = z.object({ ip: z.string().max(45), ignored_at: iso })
+export const UnknownSendersResponse = z.object({ items: z.array(UnknownSender).max(10).describe('Ignored addresses are left out'), ignored: z.array(IgnoredSender).max(200).describe('The addresses an administrator ignored, the latest first') })
 
 export const NewItem = z.object({ id: z.string(), signature: z.string(), source_id: z.string(), source_name: z.string(), count: z.number().int(), first_seen: iso, sample: z.string() })
 export const SpikeItem = z.object({ id: z.string(), signature: z.string(), source_id: z.string(), source_name: z.string(), count: z.number().int(), baseline_per_day: z.number(), sample: z.string() })
@@ -196,6 +197,7 @@ export const endpoints = defineEndpoints([
   { method: 'put', path: '/logs/sources/{id}', summary: 'Update a log source', stories: ['S-LOG-1'], role: 'admin', params: id, body: SourceInput, response: LogSource },
   { method: 'delete', path: '/logs/sources/{id}', summary: 'Delete a log source; already received logs are kept as long as the source kept them', stories: ['S-LOG-1'], role: 'admin', params: id, response: null },
   { method: 'get', path: '/logs/unknown-senders', summary: 'Senders whose syslog was dropped because no source declares them (the 10 seen most recently since the listener started)', stories: ['S-LOG-1'], role: 'operator', response: UnknownSendersResponse },
+  { method: 'post', path: '/logs/unknown-senders/ignore', summary: 'Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are dropped either way', stories: ['S-LOG-1'], role: 'admin', body: z.object({ ip: z.string().max(45), ignore: z.boolean() }), response: UnknownSendersResponse },
   { method: 'get', path: '/logs/digest', summary: 'Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes', stories: ['S-LOG-1', 'S-LOG-2', 'S-LOG-4'], role: 'viewer', response: Digest },
   { method: 'get', path: '/logs/bad-connections', summary: 'Connections to known-bad addresses, one row per source address and destination over the range (grouped by the box): hits, first and last seen, feeds, highest confidence. Searched by the box over the device address and name, the destination, the listed name and the feed names; ordered by the newest last hit (sort=last) or the most hits (sort=hits); paged by offset and limit (at most 200). Empty while the Feeds module is off (PRE-3). 400 bad_window', stories: ['S-LOG-2', 'S-LOG-4'], role: 'viewer',
     query: z.object({ window: z.enum(['24h', '7d']), q: z.string().max(200).optional(), sort: z.enum(['last', 'hits']).optional().describe('Default last'),

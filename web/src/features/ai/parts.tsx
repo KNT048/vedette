@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
+import { loadedPart } from '@/components/common/loadedPart'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Notice } from '@/components/common/PageHeader'
@@ -10,7 +11,7 @@ import type { AiJob } from './types'
 import { errorText } from '@/lib/errorText'
 
 // The profile dialog lives with Settings, AI; loaded only when a page opens it to add the first profile.
-const ProfileDialog = lazy(() => import('./AiSettings').then((m) => ({ default: m.ProfileDialog })))
+const ProfileDialog = loadedPart(async () => ({ default: (await import('./AiSettings')).ProfileDialog }), null)
 
 /** The error of an action (not a page-load error): say what is wrong, with the fix from the server. */
 export function ActionError({ error }: { error: unknown }) {
@@ -57,7 +58,7 @@ export function ToSettings({ className, state, job, to }: { className?: string; 
       <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button variant="primary" size="sm" onClick={() => setAdding(true)}>{t('profiles.add')}</Button>
         <Link to="/settings/ai#ai-profiles" className={link}>{t('gate.toSettings')}</Link>
-        {adding && !profiles.isPending ? <Suspense fallback={null}><ProfileDialog profile={null} existing={profiles.data?.items ?? []} onClose={() => setAdding(false)} /></Suspense> : null}
+        {adding && !profiles.isPending ? <ProfileDialog profile={null} existing={profiles.data?.items ?? []} onClose={() => setAdding(false)} /> : null}
       </span>
     )
   }

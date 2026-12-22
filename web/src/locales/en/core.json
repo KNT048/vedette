@@ -536,6 +536,8 @@
       "feeds.weekly_answer": "Answer weekly device check",
       "feeds.weekly_device": "Weekly device check",
       "findings.created": "Finding created",
+      "core.notice_skipped": "Skipped an optional prompt",
+      "core.notice_unskipped": "Brought back a skipped prompt",
       "findings.check_muted": "Hid a device's can't-check marker",
       "findings.version_skipped": "Skipped a version prompt",
       "findings.version_unskipped": "Brought back a skipped version prompt",
@@ -1215,7 +1217,8 @@
         "title": "Release upgrade to {{to}} is available",
         "warn": "Vedette does not do this for you: upgrade by hand, with a backup.",
         "warnInfo": "A release upgrade changes the whole system and can fail halfway. Do it by hand, in a console, at a quiet time, with a snapshot or backup.",
-        "backupLink": "Download a backup in Settings, Data and backups"
+        "backupLink": "Download a backup in Settings, Data and backups",
+        "skipped": "You skipped the upgrade to {{to}}."
       },
       "checkNow": "Check for OS updates",
       "checkWaiting": "Checking for operating system updates… this can take a few minutes."
@@ -1934,6 +1937,12 @@
     "go": "Turn on two-step sign-in",
     "later_one": "Remind me in {{count}} day",
     "later_other": "Remind me in {{count}} days"
+  },
+  "skip": {
+    "button": "Skip",
+    "hint": "Hide this for everyone on the box.",
+    "done": "Skipped",
+    "undo": "Undo skip"
   },
   "alertChannelPrompt": {
     "title": "No alert channel yet",

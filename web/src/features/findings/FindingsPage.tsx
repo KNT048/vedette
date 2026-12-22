@@ -115,7 +115,8 @@ function Screen() {
     <>
       <PageHeader
         title={t('common:shell.findings')}
-        summary={summary}
+        // its line is there from the start (two on a phone, where the sentence wraps): the list under it never moves when the counts arrive
+        summary={summary === null && counted.isError ? null : <span className="block min-h-10 sm:min-h-5">{summary}</span>}
         stories={['S-MIT-1', 'S-TIER-1']}
         info={<><p>{t('page.info')}</p><p>{t('page.infoStatus')}</p></>}
         actions={tab === 'open' ? (

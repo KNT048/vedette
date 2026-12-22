@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useMe } from '@/lib/session'
+import { SkipButton, useSkips } from '@/features/core/skips'
 import { useAiConfig, useProfiles } from './api'
 import { PausedNotice } from './SafetyLimits'
 
@@ -54,13 +55,17 @@ function useBudgetLines(on: boolean, only?: 'profiles'): Line[] | null {
  * S-AI-4: says when a monthly AI budget is at 80 % or used up, before AI jobs stop and when they have stopped, with the renewal day.
  * Each line names its budget (the box's shared one, or a profile's own limit) and, for an administrator, links to the control that
  * lifts that budget, so raising it lets the AI run again. Home shows every line; `only="profiles"` shows the profiles' own limits only,
- * for pages that already show the box's budget (Settings, the Assistant's usage). Shown while the AI module is on.
+ * for pages that already show the box's budget (Settings, the Assistant's usage). Shown while the AI module is on. An administrator
+ * can skip a warning until the budget renews; the "used up" line always shows.
  */
 export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'; className?: string }) {
   const on = useModuleEnabled('ai') === true
-  const lines = useBudgetLines(on, only)
+  const all = useBudgetLines(on, only)
   const cfg = useAiConfig(on)
   const { data: me } = useMe()
+  const skips = useSkips(on)
+  const skipKey = (l: Line) => `ai_budget:${l.key}:${cfg.data?.renews_on}`
+  const lines = all?.filter((l) => l.stop || (!skips.pending && !skips.has(skipKey(l))))
   // Background jobs paused by the hourly safety limit: said on Home, with the button that resumes them (Settings says it in its section)
   const paused = !only && cfg.data?.paused ? <PausedNotice cfg={cfg.data} className={lines?.length ? 'mb-2' : className} /> : null
   if (!lines || lines.length === 0) return paused
@@ -71,7 +76,7 @@ export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'
     <div role={lines.some((l) => l.stop) ? 'alert' : 'status'} className={`grid gap-2 ${className}`}>
       {lines.map((l) => (
         <Notice key={l.key} tone={l.stop ? 'danger' : 'warn'} className="mb-0" title={l.title} info={l.info}
-          actions={admin ? <Button asChild size="sm" variant="primary"><Link to={l.to}>{l.action}</Link></Button> : <p className="text-meta text-muted">{l.ask}</p>}>
+          actions={admin ? <><Button asChild size="sm" variant="primary"><Link to={l.to}>{l.action}</Link></Button>{l.stop ? null : <SkipButton noticeKey={skipKey(l)} />}</> : <p className="text-meta text-muted">{l.ask}</p>}>
           {l.body}
         </Notice>
       ))}

@@ -2516,6 +2516,17 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     await expectNoA11yViolations()
   })
 
+  it('the release upgrade notice can be skipped for that release and brought back', async () => {
+    const u = user()
+    renderApp('/settings/updates?tab=os')
+    const title = 'Release upgrade to Ubuntu 26.04 LTS is available'
+    expect(await screen.findByText(title, undefined, T)).toBeInTheDocument()
+    await u.click(osSection().getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(screen.queryByText(title)).toBeNull())
+    await u.click(await osSection().findByRole('button', { name: 'Undo skip' }))
+    expect(await screen.findByText(title)).toBeInTheDocument()
+  })
+
   it('Debian 12: standard support has ended, LTS runs to June 2028', async () => {
     const debian = { os: { distro: 'debian', name: 'Debian GNU/Linux 12 (bookworm)', release: '12', kernel: '6.1.0-37-amd64', support_end: '2026-06-10', extended_end: '2028-06-30', booted_at: new Date().toISOString(), last_check: new Date().toISOString(), mirrors: ['deb.debian.org', 'security.debian.org'] }, pending: [], reboot_required: false, reboot_reasons: [], reboot_scheduled_at: null, auto_security: false, window: { mode: 'always', days: [7], from: '02:00', to: '05:00' }, release_upgrade: { to: 'Debian 13 (trixie)', steps: ['Take a snapshot.'] }, busy: false }
     server.use(http.get('*/api/v1/core/updates/os', () => HttpResponse.json(debian)))
@@ -2524,12 +2535,20 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     expect(await screen.findByText('Debian GNU/Linux 12 (bookworm): no security updates waiting', undefined, T)).toBeInTheDocument()
     expect(os().getByText('Standard support ended')).toBeInTheDocument()
     expect(os().getByText('Extended (LTS) support until June 2028')).toBeInTheDocument()
-    expect(os().getByText('Release upgrade to Debian 13 (trixie) is available')).toBeInTheDocument()
+    expect(await os().findByText('Release upgrade to Debian 13 (trixie) is available')).toBeInTheDocument()
     expect(os().getByRole('switch', { name: 'Automatic security updates' })).not.toBeChecked()
     expect(os().getByText('Nothing waiting. The operating system is up to date.')).toBeInTheDocument()
     // Nothing to install, so no install button
     expect(os().queryByRole('button', { name: /^Install security updates/ })).toBeNull()
     expect(os().queryByRole('button', { name: 'Install all updates' })).toBeNull()
+  })
+
+  it('support ended: the release upgrade notice shows even when it was skipped, and offers no skip', async () => {
+    const ended = { os: { distro: 'debian', name: 'Debian GNU/Linux 12 (bookworm)', release: '12', kernel: '6.1.0-37-amd64', support_end: '2024-06-10', extended_end: '2025-06-30', booted_at: new Date().toISOString(), last_check: new Date().toISOString(), mirrors: ['deb.debian.org'] }, pending: [], reboot_required: false, reboot_reasons: [], reboot_scheduled_at: null, auto_security: false, window: { mode: 'always', days: [7], from: '02:00', to: '05:00' }, release_upgrade: { to: 'Debian 13 (trixie)', steps: ['Take a snapshot.'] }, busy: false }
+    server.use(http.get('*/api/v1/core/updates/os', () => HttpResponse.json(ended)), http.get('*/api/v1/core/skips', () => HttpResponse.json({ keys: ['os_upgrade:Debian 13 (trixie)'] })))
+    renderApp('/settings/updates?tab=os')
+    expect(await screen.findByText('Release upgrade to Debian 13 (trixie) is available', undefined, T)).toBeInTheDocument()
+    expect(osSection().queryByRole('button', { name: 'Skip' })).toBeNull()
   })
 
   it('install security updates: live log, backup, health check, reboot required, then the security rows are gone; a second run is refused meanwhile', async () => {

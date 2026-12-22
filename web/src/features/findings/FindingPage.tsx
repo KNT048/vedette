@@ -7,7 +7,7 @@ import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
 import { PageTabs, type PageTab } from '@/components/common/PageFrame'
 import { DrawerFacts } from '@/components/common/Drawer'
-import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
+import { EmptyState, Loading, QueryState, RequireModule } from '@/components/common/States'
 import { SourceBadge, type SourceId } from '@/components/common/SourceBadge'
 import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
@@ -16,6 +16,8 @@ import { Tag } from '@/components/common/Tag'
 import { MitigationLine, ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker, VerificationLine } from '@/components/common/status'
 import { fmtDate, fmtDateTime, fmtPercent } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
+import { useAtMost } from '@/lib/useAtMost'
+import { cn } from '@/lib/utils'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useCve } from '@/features/feeds/api'
 import { briefSentence } from '@/features/feeds/brief'
@@ -28,6 +30,7 @@ import { AskMyAi } from './AskMyAi'
 import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
 import { canConfirm, canUndo, ConfirmWays } from './Confirm'
 import { AiDecision, DecideAction, UndoConfirm } from './Decide'
+import { useDeviceSoftware } from './rematch'
 import { useWalls } from './firewall'
 import { PackView } from './Recommendation'
 import { FixGuide, FixLineOf } from './WhatToDo'
@@ -204,13 +207,12 @@ const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUS
  *  it yourself, the CVE record's details), Compromise (Have I been hit?), Ask AI, and History (what happened to the finding and who was
  *  told). Beside the tabs: the device and the references. The header holds the status, the severity and the two actions: "I updated it"
  *  (the one way to say "check again", chosen by how Vedette reads the software) and Decide (Reopen once closed). */
-function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: string }[] }) {
+function Detail({ f, view: v, crumbs }: { f: FindingDetail; view: View | undefined; crumbs: { label: string; to: string }[] }) {
   const { t } = useTranslation('findings')
-  const view = useView(f.id)
-  const v = view.data
   const walls = useWalls(f)
   const feedsOn = useModuleEnabled('feeds') !== false
-  const brief = useCve(feedsOn ? f.cve : '').data
+  const cve = useCve(feedsOn ? f.cve : '')
+  const brief = cve.data
   const name = deviceName(f.asset, t('removedDevice'))
   // the agent's build is a detection; once no agent reports the device it is the last list one sent
   const agentHeadline = (f.status === 'suspected' || f.status === 'confirmed') && f.basis === 'version' && !!f.evidence?.agent
@@ -220,7 +222,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
   const todo = f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} walls={walls} />
   const known = f.known_version?.software || v?.software?.name || v?.fix.product || null
   const tabs: PageTab[] = [
-    { id: 'summary', label: t('detail.summary'), panel: <Summary f={f} view={v} brief={brief} known={known} open={open} /> },
+    { id: 'summary', label: t('detail.summary'), panel: <Summary f={f} view={v} brief={brief} briefing={cve.isLoading} known={known} open={open} /> },
     { id: 'fix', label: t('detail.fix'), panel: <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> },
     { id: 'evidence', label: t('detail.evidence'), panel: (
       <div className="grid gap-8">
@@ -260,10 +262,10 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
             </>
           }
           title={<span className="[overflow-wrap:anywhere]">{t(`headline.${agentHeadline ? (agentGone ? 'agentLast' : 'agent') : f.status === 'confirmed' ? `confirmed_${f.urgency}` : f.status === 'suspected' && f.urgency === 1 ? 'suspected_1' : f.status === 'suspected' && !canConfirm(f) ? 'suspected_update' : f.status}`, { device: name, cve: f.cve, date: fmtDate(f.accepted_until) })}</span>}
-          summary={v?.reopened || update.note ? (
+          summary={v?.reopened || update.note || update.line ? (
             <div className="grid max-w-3xl gap-1">
               {v?.reopened ? <ReopenedLine reopened={v.reopened} version={v.software?.version} proOnly={v.fix.channel === 'ubuntu_pro'} /> : null}
-              {update.note ? <div data-testid="update-note" className="grid gap-1 text-meta">{update.note}</div> : null}
+              {update.note ? <div data-testid="update-note" className={cn('grid gap-1 text-meta', update.line && 'min-h-5')}>{update.note}</div> : update.line ? <div aria-hidden className="min-h-5" /> : null}
             </div>
           ) : null}
           stories={['S-MIT-1', 'S-MIT-3', 'S-SCAN-3', 'S-AI-2']}
@@ -304,7 +306,7 @@ function SummaryRow({ title, more, children }: { title: string; more?: { tab: st
 /** The first tab: only what a person needs to act. What to do (the one fix line and the deadline), why it matters (the CVE in one
  *  sentence, the signals and how it is reached), whether the device is affected (how sure Vedette is and what it saw). The full steps,
  *  the evidence and the CVE record are a click away, in their tabs. */
-function Summary({ f, view, brief, known, open }: { f: FindingDetail; view: View | undefined; brief: CveBrief | undefined; known: string | null; open: boolean }) {
+function Summary({ f, view, brief, briefing, known, open }: { f: FindingDetail; view: View | undefined; brief: CveBrief | undefined; briefing: boolean; known: string | null; open: boolean }) {
   const { t } = useTranslation('findings')
   const { t: tf } = useTranslation('feeds')
   const due = f.kev?.due_date
@@ -317,7 +319,8 @@ function Summary({ f, view, brief, known, open }: { f: FindingDetail; view: View
         </SummaryRow>
       ) : null}
       <SummaryRow title={t('detail.why')}>
-        {brief ? <p className="max-w-[72ch] text-sm leading-relaxed" data-testid="brief-sentence">{briefSentence(tf, brief, known)}</p> : null}
+        {brief ? <p className="max-w-[72ch] text-sm leading-relaxed" data-testid="brief-sentence">{briefSentence(tf, brief, known)}</p>
+          : briefing ? <div aria-hidden className="grid h-11 max-w-[72ch] content-center gap-2.5"><span className="skeleton h-2.5 rounded-xs" /><span className="skeleton h-2.5 w-3/5 rounded-xs" /></div> : null}
         {view ? <ReasonsTimeline urgency={view.urgency} /> : null}
         <WhyFacts view={view} detail={f} epss={brief?.epss?.score} />
       </SummaryRow>
@@ -333,14 +336,23 @@ export default function FindingPage() {
   const { t } = useTranslation('findings')
   const { id = '' } = useParams()
   const q = useFinding(id)
+  // Its view (the urgency, the severity, what holds it open) is read at the same time, and the page waits a moment for it: it fills
+  // lines all over the page, so drawn after the finding it would move everything. A late view, or none, does not hold the page.
+  const view = useView(id, !isPublicFinding(id))
+  // answered once, with the view or with an error (isFetched): a later read never takes the page away
+  const viewed = !useAtMost(!!q.data && !view.isFetched)
+  // what the page draws next is asked for as soon as the finding names it, not after that moment
+  const feedsOn = useModuleEnabled('feeds') !== false
+  useCve(q.data && feedsOn ? q.data.cve : '')
+  useDeviceSoftware(q.data?.asset?.id)
   // a public target's finding has no page of its own (External exposure keeps it): the Findings drawer shows all of it
   if (isPublicFinding(id)) return <Navigate replace to={`/findings?finding=${encodeURIComponent(id)}`} />
   // docs/UI.md §3: the parent above the title, also while the finding loads or is missing, so the way back is always there.
   const crumbs = [{ label: t('common:shell.findings'), to: '/findings' }]
   return (
     <RequireModule module="findings" page>
-      {q.data ? null : <Breadcrumbs items={crumbs} />}
-      <QueryState query={q}>{(f) => <Detail f={f} crumbs={crumbs} />}</QueryState>
+      {q.data && viewed ? null : <Breadcrumbs items={crumbs} />}
+      <QueryState query={q}>{(f) => (viewed ? <Detail f={f} view={view.data} crumbs={crumbs} /> : <Loading />)}</QueryState>
     </RequireModule>
   )
 }

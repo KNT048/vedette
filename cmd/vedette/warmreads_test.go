@@ -280,7 +280,7 @@ func TestWarmReads_AKeptAnswerCountsAsSomeoneLooking(t *testing.T) {
 		defer feed.cache.mu.Unlock()
 		return !feed.cache.askedAt.IsZero()
 	}
-	if _, err := feed.Stamp(t.Context()); err != nil || asked() {
+	if stamp, err := feed.Stamp(t.Context()); err != nil || stamp == "" || asked() {
 		t.Fatalf("a job's read: %v, counted as a person %v", err, asked())
 	}
 	person := server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Viewer})

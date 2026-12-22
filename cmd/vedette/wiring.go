@@ -992,6 +992,8 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	return ms + "\x00" + ps, nil
 }
 
+var _ findings.StampedFeeds = findingsFeeds{}
+
 // Stamp implements findings.StampedFeeds: PullStamp alone, which every write of the feeds' data moves (MatchStamp counts the exploited
 // list's catalogue rows, too much for every page).
 func (a findingsFeeds) Stamp(ctx context.Context) (string, error) {

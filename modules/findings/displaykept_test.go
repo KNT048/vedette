@@ -260,11 +260,15 @@ func TestDisplayKept_AnOlderTransactionKeepsNothing(t *testing.T) {
 	t.Parallel()
 	e, _ := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
 	id := anchorID(t, e, "pc-01")
+	accept := func() error { // a person's write beside the read
+		_, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "The vendor fix waits for the next window.", dayOf(t0).AddDate(0, 1, 0), "ana@example.com")
+		return err
+	}
 	err := e.svc.displayTx(t.Context(), func(ctx context.Context) error {
 		if _, err := e.svc.listRows(ctx, ListFilter{}, []string{"pc-01"}); err != nil { // the transaction's snapshot is taken
 			return err
 		}
-		if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "The vendor fix waits for the next window.", dayOf(t0).AddDate(0, 1, 0), "ana@example.com"); err != nil {
+		if err := accept(); err != nil {
 			return err
 		}
 		items, err := e.svc.possibleItemsOf(ctx, "", false)
@@ -418,13 +422,13 @@ func TestDisplayKept_TheKeptListsRefuseAnIncompleteAnswer(t *testing.T) {
 		var fails atomic.Int32
 		f.askFirst(func(context.Context) error { fails.Add(1); return errors.New("disk I/O error") })
 		e.svc.changed(t.Context())
-		time.Sleep(overviewQuiet)
+		<-time.After(overviewQuiet)
 		synctest.Wait()
 		if n := deferred(); n != 1 || fails.Load() == 0 {
 			t.Fatalf("%d deferred after %d failed reads, want the answer kept before", n, fails.Load())
 		}
 		f.askFirst(nil)
-		time.Sleep(keptBackoffMax)
+		<-time.After(keptBackoffMax)
 		synctest.Wait()
 		if n := deferred(); n != 1 {
 			t.Fatalf("%d deferred once the read works again, want 1", n)

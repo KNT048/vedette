@@ -105,13 +105,8 @@ type keptValue[T any] struct {
 // partialCtx carries the mark a computation sets when it left something out.
 type partialCtx struct{}
 
-// warnPartial logs that a derivation goes on without something it could not read, and marks the kept value being computed in ctx, if
-// any, as incomplete: its own reader still gets the answer, no other one does.
-func (s *Service) warnPartial(ctx context.Context, msg string, args ...any) {
-	markPartial(ctx)
-	s.cfg.Log.WarnContext(ctx, msg, args...)
-}
-
+// markPartial says a derivation goes on without something it could not read (its caller logs what): the kept value being computed in
+// ctx, if any, is incomplete, so its own reader still gets the answer and no other one does.
 func markPartial(ctx context.Context) {
 	if p, ok := ctx.Value(partialCtx{}).(*atomic.Bool); ok {
 		p.Store(true)
@@ -132,7 +127,7 @@ var errPartial = errors.New("findings: a part of the data could not be read")
 const partialTries = 2
 
 // get is the kept value of key, or compute's, kept for the next reader when it is complete: not when it failed, left out something it
-// could not read (warnPartial) or its reader went away meanwhile. A reader that finds the value being computed waits for it, and
+// could not read (markPartial) or its reader went away meanwhile. A reader that finds the value being computed waits for it, and
 // computes its own when it was not kept. renew: a value older than displayRenew is computed again, the readers served the old one
 // until the new one is there.
 func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, renew bool, compute func(ctx context.Context) (T, error)) (T, error) {

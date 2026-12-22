@@ -774,6 +774,21 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 	}
 }
 
+// "Do you have it?" agrees with the findings: a picked line whose list name is one word longer runs the listed product.
+func TestDevicesRunning_AFurtherStemOfTheLine(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{}}))
+	line := e.addDevice(inventory.AddInput{Vendor: "Synacor", Product: "Zimbra Collaboration", IP: "192.168.30.9"})
+	q := inventory.ProductQuery{Vendor: "Synacor", Product: "Zimbra Collaboration Suite (ZCS)"}
+	got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{q})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := got[q.Key()]; len(m) != 1 || m[0].ID != line || !m[0].Exact {
+		t.Errorf("%+v, want the picked line, exact", m)
+	}
+}
+
 // A device's maker is spelled by its card ("Fortinet, Inc."), a program's publisher ("Fortinet Technologies Inc") and CISA's list
 // ("Fortinet"): the CVE page's "Do you have it?" and the firewall vendor check read every spelling as the one maker.
 func TestDevicesRunning_AMakersLegalNameIsTheListsMaker(t *testing.T) {

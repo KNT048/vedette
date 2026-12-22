@@ -1,0 +1,151 @@
+package findings
+
+import (
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+)
+
+var formsNow = time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+
+func formsVuln(cve, vendor, product string, rows ...Affected) Vuln {
+	vs := []Vuln{{CVE: cve, Vendor: vendor, Product: product, Published: formsNow.AddDate(0, -1, 0), DateAdded: formsNow.AddDate(0, -1, 0), Affected: rows,
+		HasTemplate: true}} // as CVEs with a scan check: a finding on the product stays without a comparable version
+	ParseCPEs(vs)
+	return vs[0]
+}
+
+// sharePointVuln is an exploited CVE listed under a shorter name than the program calls itself, with NVD's rows under the longer one.
+func sharePointVuln() Vuln {
+	return formsVuln("CVE-2025-53770", "Microsoft", "SharePoint",
+		Affected{CPE: "cpe:2.3:a:microsoft:sharepoint_server:2019:*:*:*:*:*:*:*"},
+		Affected{CPE: "cpe:2.3:a:microsoft:sharepoint_server:*:*:*:*:subscription:*:*:*", Range: VersionRange{EndExcl: "16.0.18526.20508"}})
+}
+
+// zimbraVuln is an exploited CVE whose lists write one more word than the program does.
+func zimbraVuln() Vuln {
+	return formsVuln("CVE-2024-45519", "Synacor", "Zimbra Collaboration Suite (ZCS)",
+		Affected{CPE: "cpe:2.3:a:synacor:zimbra_collaboration_suite:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "10.0.0", EndExcl: "10.0.9"}})
+}
+
+func formsLine(source, vendor, product, version string) Software {
+	return Software{ID: "s-1", Display: product, Vendor: vendor, Product: product, Version: version, Source: source,
+		KevKeys: []string{productid.Key(vendor, product)}}
+}
+
+func formsAsset(s Software) Asset { return Asset{ID: "a-1", Name: "box", Software: []Software{s}} }
+
+func sharePointLine(release, version string) Software {
+	return formsLine("agent", "Microsoft Corporation", "Microsoft SharePoint Server "+release, version)
+}
+
+func zimbraLine(version string) Software {
+	return formsLine("manual", "Synacor", "Zimbra Collaboration", version)
+}
+
+// A program or picked line whose name differs from the list's by a release or a last word opens the finding.
+func TestMatch_AFurtherStemOfTheLineOpensTheFinding(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		s    Software
+		v    Vuln
+	}{
+		{"a release year after the name", sharePointLine("2019", "16.0.10417.20027"), sharePointVuln()},
+		{"an edition after the name", sharePointLine("Subscription Edition", "16.0.18526.20424"), sharePointVuln()},
+		{"a last word the lists write", zimbraLine("10.0.8"), zimbraVuln()},
+	} {
+		if got := newCVEs(MatchAsset(formsAsset(c.s), []Vuln{c.v}, nil, formsNow)); !slices.Equal(got, []string{c.v.CVE}) {
+			t.Errorf("%s: findings %v, want %s", c.name, got, c.v.CVE)
+		}
+	}
+}
+
+// A further stem never says a version is outside: after an update there is no "not affected", no proof and no close from it, and an
+// open finding is held by the closing gate.
+func TestMatch_AFurtherStemProvesNothingAfterAnUpdate(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		before, after Software
+		v             Vuln
+	}{
+		{"an edition after the name", sharePointLine("Subscription Edition", "16.0.18526.20424"),
+			sharePointLine("Subscription Edition", "16.0.18526.20508"), sharePointVuln()},
+		{"a last word the lists write", zimbraLine("10.0.8"), zimbraLine("10.0.9"), zimbraVuln()},
+	} {
+		open := MatchAsset(formsAsset(c.before), []Vuln{c.v}, nil, formsNow)
+		if len(open.New) != 1 {
+			t.Fatalf("%s: findings %+v, want one", c.name, open.New)
+		}
+		a := formsAsset(c.after)
+		res := MatchAsset(a, []Vuln{c.v}, map[string]bool{c.v.CVE: true}, formsNow)
+		if len(res.New) != 0 || len(res.Existing) != 0 || len(res.NotAffected) != 0 {
+			t.Errorf("%s: new %v, existing %v, not affected %v after the update, want none", c.name, res.New, res.Existing, res.NotAffected)
+		}
+		s := c.after
+		if would, _, _ := gateWould(a, s, rowInfo(s, a), c.v, gateStepsOf(a, c.v, nil, storedLine(s.ID), formsNow)); would == gateWouldNotAffected || would == gateWouldExit {
+			t.Errorf("%s: the gate would close the finding (%s)", c.name, would)
+		}
+	}
+}
+
+// Where the line's own names say anything, the further stems change nothing: the answer is the one read without them.
+func TestMatch_AnExactNamesAnswerIsNeverChanged(t *testing.T) {
+	t.Parallel()
+	exact := func(end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:synacor:zimbra_collaboration:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: end}}
+	}
+	longer := func(end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:synacor:zimbra_collaboration_suite:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: end}}
+	}
+	for _, c := range []struct {
+		name string
+		rows []Affected
+		want outcome
+	}{
+		{"affected by its own name", []Affected{exact("10.1.0"), longer("10.0.1")}, outMatch},
+		{"not affected by its own name", []Affected{exact("10.0.1"), longer("10.1.0")}, outNotAffected},
+	} {
+		v := formsVuln("CVE-2024-45519", "Synacor", "Zimbra Collaboration", c.rows...)
+		s := zimbraLine("10.0.8")
+		a := formsAsset(s)
+		in, keys := rowInfo(s, a), rowKeys(s)
+		if !in.hasShort() {
+			t.Fatal("the line has no further stem: the test compares nothing")
+		}
+		named := nvdCandidates([]Software{s}, []Vuln{v})[0][0]
+		m, out, _, _ := readNames(a, s, in, v, keys, keyOf(v), nil, named, formsNow)
+		m0, out0 := matchOne(a, s, in.exact(), v, keyedBy(ownKeys(keys), keyOf(v)), keyIDs(v), named, formsNow)
+		if out != c.want || out != out0 || !reflect.DeepEqual(m, m0) {
+			t.Errorf("%s: outcome %v and %+v, want outcome %v as without the further stems (%v, %+v)", c.name, out, m, c.want, out0, m0)
+		}
+	}
+}
+
+// Only a program the agent read or a line a person gave has further stems: a distribution's package, a device's firmware, an operating
+// system, hardware and a guess have none, neither as names nor as keys.
+func TestLineForms_OnlyProgramsAndPickedLines(t *testing.T) {
+	t.Parallel()
+	base := sharePointLine("2019", "16.0.10417.20027")
+	if len(shortKeys(base)) == 0 || !newSWInfo(base, "").hasShort() {
+		t.Fatal("an installed program has no further stem: the test tells nothing apart")
+	}
+	for name, change := range map[string]func(*Software){
+		"a package":           func(s *Software) { s.Packaged = true },
+		"a firmware line":     func(s *Software) { s.Product += " firmware" },
+		"an operating system": func(s *Software) { s.CPE = "cpe:2.3:o:microsoft:sharepoint_server_2019:-:*:*:*:*:*:*:*" },
+		"hardware":            func(s *Software) { s.CPE = "cpe:2.3:h:microsoft:sharepoint_server_2019:-:*:*:*:*:*:*:*" },
+		"a guess":             func(s *Software) { s.Guess = true },
+		"a scan's line":       func(s *Software) { s.Source = "nmap" },
+	} {
+		s := base
+		change(&s)
+		if keys := shortKeys(s); len(keys) != 0 || newSWInfo(s, "").hasShort() {
+			t.Errorf("%s has further stems: keys %v", name, keys)
+		}
+	}
+}

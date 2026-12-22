@@ -1568,7 +1568,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
   (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under any spelling (`MatchScope.keep`), the pass's
   index and the candidate index reach a maker's rows under every spelling (`matchSet.byMaker`, `nvdCandidatesOf`, `rowVendors`), and
-  `Products` names the rule (`scopeRule`, `rule:names-3-<stamp>`: the loose name and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  `Products` names the rule (`scopeRule`, `rule:names-4-<stamps>`: the loose name and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
   change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
   `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
   a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads
@@ -1583,6 +1583,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
   `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,
   `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
+  A program's or picked line (the agent's program row or a person's line: never a package, firmware, an operating system, hardware
+  or a guess) is also known by a few further stems of its name (`productid.LineForms`, `nameforms.go`: without a release year, edition
+  or language written after it, without the maker's company word in front, without a last word "server" or "suite" where NVD's
+  dictionary has no product under the shorter name, and with one where it has none under the line's and a list has the longer). No
+  list's name, stored key or product name is changed, and no product or maker is named in the rule. A further stem only opens: where
+  the line's own names say anything about a CVE, that answer stands unchanged; else it may open a finding or a question, never a "not
+  affected", a ruled-out reading, a proof or a close, so an open finding is held after an update until a person confirms (`readNames`,
+  `rangeProofs`; "Do you have it?" reads the same stems, inventory INV-15). `scopeRule` is `rule:names-4-<stamps>`.
+  `TestMatch_AFurtherStemOfTheLineOpensTheFinding`, `TestMatch_AFurtherStemProvesNothingAfterAnUpdate`,
+  `TestMatch_AnExactNamesAnswerIsNeverChanged`, `TestLineForms_OnlyProgramsAndPickedLines`, `TestLineForms_EveryExploitedName`
+  (core/productid).
 - **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
   row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
   1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"; the model letter of Brother's CVE

@@ -616,6 +616,7 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // agent reports, the record names the flaw on those systems alone: a ProofOtherPlatform of the CVE record's format, under the same
 // rules as NVD's and refused for an exploited CVE as well.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
+	in = in.exact() // a further stem of the line's names proves nothing
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
 	if v.RangesFrom != "" {

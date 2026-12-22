@@ -672,7 +672,9 @@ detail is in its doc comment.
 - **INV-15** `DevicesRunning` answers "yes" for an exact product key and "maybe" for a vendor-only match of a "multiple products"
   entry. Both read one maker and one product however each list spells them (`productid.LooseKey`, `productid.MakerKey`,
   `productid.SameMaker` for the device's own maker: "Fortinet, Inc." of its card is CISA's "Fortinet"); `HasDevice` reads the maker
-  the same way. `TestDevicesRunning_AMakersLegalNameIsTheListsMaker`.
+  the same way. `TestDevicesRunning_AMakersLegalNameIsTheListsMaker`. A program's or picked line also answers under its further
+  stems (`productid.LineForms`: without a release after the name, with or without a last word "server" or "suite"), as findings
+  opens on them (findings INV-4l). `TestDevicesRunning_AFurtherStemOfTheLine`.
 - **INV-30** `MatchInput` also gives the newest agent-reported and SNMP-reported OS, even when a person's value wins the field. Each
   software row names the person who entered its version (`MatchSoftware.SetBy`, "" for a source's reading). It gives the newest model
   the device stated to Vedette's own SNMP read (`SNMPModel`, with `SNMPModelAt`: source `snmp`, never a passive LLDP, mDNS or SSDP

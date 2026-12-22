@@ -164,5 +164,6 @@ func foldNote(in swInfo, v Vuln) string {
 		return ""
 	}
 	return fmt.Sprintf("NVD writes this product as %s; Vedette reads one maker's product as one however each list spells it: "+
-		"the maker's legal-form words, a version or note after the name, and a trailing \"firmware\", \"hardware\" or \"software\" aside.", clean(named))
+		"the maker's legal-form words, a version or note after the name, a trailing \"firmware\", \"hardware\" or \"software\" and, for a program, "+
+		"a release year or edition after the name, and a last word \"server\" or \"suite\" where NVD's dictionary has no product under the other name, aside.", clean(named))
 }

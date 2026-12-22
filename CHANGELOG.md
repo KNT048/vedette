@@ -4,9 +4,6 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Fixed
-- A program whose name carries a release year, an edition or a language after the product's name ("Microsoft SharePoint Server 2019"), or one word more or less than the exploited list writes ("Zimbra Collaboration" for "Zimbra Collaboration Suite"), is now matched with the list's product. Before, such a program showed nothing for its exploited CVEs. A finding found this way stays open after an update until you mark it handled.
-
 ## [1.2.4] - 2026-12-22
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.
@@ -112,6 +109,7 @@ Published on the stable channel. Devices are found and named from what they say 
 - API: `GET /detection/overview` no longer has `mirror_port_hits`; each sensor has `daily_7d`, and `bad_addresses` is new. (#1994)
 
 ### Fixed
+- A program whose name carries a release year, an edition or a language after the product's name ("Microsoft SharePoint Server 2019"), or one word more or less than the exploited list writes ("Zimbra Collaboration" for "Zimbra Collaboration Suite"), is now matched with the list's product. Before, such a program showed nothing for its exploited CVEs. A finding found this way stays open after an update until you mark it handled.
 - When the CVE Program published no release for the last hour of a day (20 December 2026), a box that was to read that day's whole list asked for the missing file again and again for up to 3 days; a new box without the CVE pack matched no device meanwhile. The same list is now taken from the day's first release.
 - Every Windows 11 24H2 computer was asked about flaws Microsoft had fixed years before, because one vulnerability entry could hide which monthly update its build carries. The month now comes from Microsoft's own release information. On a test box's data 127 such questions went away and one finding that applies only to Windows Server closed. (#2006)
 - An entry just added to an exploited list no longer opens a finding on the product's name before any record of the CVE exists. It is a question until then.

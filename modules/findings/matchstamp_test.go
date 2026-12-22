@@ -35,7 +35,9 @@ func newTwin(t *testing.T) *twin {
 		inv.match[a.ID] = a
 		inv.assets[a.ID] = AssetView{ID: a.ID, IP: "192.0.2.1", Kind: "server", Display: a.Name}
 	}
-	feeds := &fakeFeeds{vulns: equivPassVulns(t, assets)}
+	vulns := equivPassVulns(t, assets)
+	ParseCPEs(vulns) // as the binary's catalogue reader does; unparsed, every pass parses every CPE again for every line
+	feeds := &fakeFeeds{vulns: vulns}
 	w := &twin{t: t, inv: inv, feeds: feeds, skip: newEnv(t), full: newEnv(t)}
 	for _, e := range []*env{w.skip, w.full} {
 		e.inv, e.feeds = inv, feeds

@@ -16,15 +16,20 @@ ARG GOLANG_IMAGE
 # Multi-arch: every stage that has a RUN (build, nuclei, pack) runs on the BUILD machine ($BUILDPLATFORM) and produces files for
 # $TARGETARCH; the final stage, the only one of the target architecture, has COPY and metadata only, so no CPU emulation is needed.
 FROM --platform=$BUILDPLATFORM ${GOLANG_IMAGE} AS build
+# before the ARGs, so every image and platform shares this one copied layer
+WORKDIR /src
+COPY . .
 ARG VERSION
 ARG TARGETOS
 ARG TARGETARCH
-WORKDIR /src
-COPY . .
-RUN set -eu; \
+# The compiler's cache and the downloaded modules stay on the build machine between builds and are shared by the Go steps of all images
+# (the same packages were compiled from nothing up to four times per release). Neither reaches the image; `go mod verify` checks the
+# kept modules against go.sum on every build.
+RUN --mount=type=cache,id=vedette-go-build,target=/root/.cache/go-build --mount=type=cache,id=vedette-go-mod,target=/go/pkg/mod set -eu; \
     printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "VERSION must be SemVer without v, got '${VERSION}'" >&2; exit 1; }; \
     GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/vedette-sensor ./cmd/vedette-sensor; \
+    GOTOOLCHAIN=local GOFLAGS=-mod=readonly go mod verify; \
     CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly go run ./scripts/hostlicenses -goos "${TARGETOS}" -goarch "${TARGETARCH}" -pkg ./cmd/vedette-sensor -name vedette-sensor -out /out/licenses/third-party-licenses; \
     CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly go build -trimpath -o /tools/hostlicenses ./scripts/hostlicenses; \
     test -s /etc/ssl/certs/ca-certificates.crt && test -s /usr/share/doc/ca-certificates/copyright || { echo "the Go image has no ca-certificates" >&2; exit 1; }
@@ -40,7 +45,7 @@ COPY deploy/containers/scan-base/nuclei/go.mod deploy/containers/scan-base/nucle
 # The licence-file generator of the other images (scripts/hostlicenses, built for this machine in the build stage), run here over
 # ./cmd/nuclei: the licence of every module linked into nuclei, offline (GOPROXY=off) from the modules the build has just fetched.
 COPY --from=build /tools/hostlicenses /usr/local/bin/hostlicenses
-RUN set -eu; \
+RUN --mount=type=cache,id=vedette-go-build,target=/root/.cache/go-build --mount=type=cache,id=vedette-go-mod,target=/go/pkg/mod set -eu; \
     [ -n "${NUCLEI_VERSION}" ] || exit 1; \
     [ -n "${NUCLEI_SRC_SHA256}" ] || exit 1; \
     curl -fsSL --max-time 300 -o /tmp/nuclei.tar.gz "https://github.com/projectdiscovery/nuclei/archive/refs/tags/v${NUCLEI_VERSION}.tar.gz"; \
@@ -51,6 +56,7 @@ RUN set -eu; \
     cd /nuclei/src; \
     GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly \
     go build -trimpath -ldflags "-s -w" -o /out/nuclei ./cmd/nuclei; \
+    GOTOOLCHAIN=local GOFLAGS=-mod=readonly go mod verify; \
     cp LICENSE.md /out/LICENSE.md; \
     CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly GOPROXY=off \
     hostlicenses -goos "${TARGETOS}" -goarch "${TARGETARCH}" -pkg ./cmd/nuclei -name nuclei -out /out/third-party-licenses; \

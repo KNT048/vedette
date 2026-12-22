@@ -451,7 +451,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 		var pe *provider.Error
 		if errors.As(err, &pe) {
 			hold.Settle(pe.Usage.InputTokens, pe.Usage.OutputTokens)
-			res.Response.Usage = provider.Usage{InputTokens: first.InputTokens + pe.Usage.InputTokens, OutputTokens: first.OutputTokens + pe.Usage.OutputTokens}
+			res.Response.Usage = first.Plus(pe.Usage)
 		} else {
 			hold.Cancel()
 		}
@@ -460,7 +460,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 		return err
 	}
 	hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
-	resp.Usage = provider.Usage{InputTokens: first.InputTokens + resp.Usage.InputTokens, OutputTokens: first.OutputTokens + resp.Usage.OutputTokens}
+	resp.Usage = first.Plus(resp.Usage)
 	res.Response, res.Retried, res.Limit = resp, true, more.MaxTokens
 	res.Attempts = append(res.Attempts, attempt)
 	return nil

@@ -547,9 +547,10 @@ func TestResearchWorker_ALookThatChangesNothingMatchesNoDevice(t *testing.T) {
 			}
 		}
 
-		// the first look: every line gets its first reading, and each one is a change the device's match applies
-		if matched, asked := pass(); asked != n || matched != n {
-			t.Fatalf("first look: %d lines asked, device matched %d times; want %d and %d", asked, matched, n, n)
+		// the first look: every line gets its first reading; the device is matched for the first one at once, and for all the others
+		// together before the run ends (laterMatch)
+		if matched, asked := pass(); asked != n || matched != 2 {
+			t.Fatalf("first look: %d lines asked, device matched %d times; want %d and 2", asked, matched, n)
 		}
 		if got := e.count(`SELECT count(*) FROM fnd_line_statement WHERE quote_found = 1`); got != n {
 			t.Fatalf("%d readings with their quote, want %d", got, n)

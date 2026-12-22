@@ -873,6 +873,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		streak  atomic.Int64 // AI calls in a row that failed with no answer between (aiFailStreak)
 		stopped string
 		matchMu sync.Mutex
+		later   = laterMatch{devices: map[string]bool{}}
 		taken   = make([]bool, len(groups))
 		seen    = map[string]bool{} // the keys this run took: a key pushed and due alike is checked once
 	)
@@ -998,7 +999,12 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 			}
 		}
 		s.check.mu.Unlock()
-		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer
+		// what an advisory or the AI decided is applied by the match, the one detection writer: for several CVEs at once (laterMatch)
+		if due := later.add(devices, s.opensExploited(ctx, readings), s.now()); len(due) > 0 {
+			t0 := s.now()
+			s.rematch(ctx, due, "a check")
+			later.ran(t0, s.now())
+		}
 		matchMu.Unlock()
 		s.check.mu.Lock()
 		defer s.check.mu.Unlock()
@@ -1054,6 +1060,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		}
 	}
 	drain(take, check)
+	s.rematch(ctx, slices.Sorted(mapsKeys(later.devices)), "a check") // what still waits, before the run says it is done
 	if stopped == "" && ctx.Err() != nil {
 		stopped = "The box is stopping; the lines left are read when it runs again."
 	}
@@ -1123,6 +1130,52 @@ type cveCheck struct {
 type rehash struct {
 	key, record string
 	ids         []CheckID
+}
+
+// laterMatch gathers the devices a check run has news for, so they are matched for several CVEs at once: a match reads a device whole
+// whatever changed (10 seconds and more for a computer with hundreds of programs), and a run checks hundreds of CVEs of one device. The
+// next match waits matchRestTimes the time the last one took, at least matchRestMin and at most matchRestMax; the first one of a run and
+// an exploited CVE called affected do not wait.
+type laterMatch struct {
+	devices map[string]bool
+	next    time.Time
+}
+
+const (
+	matchRestTimes = 4
+	matchRestMin   = 15 * time.Second
+	matchRestMax   = 5 * time.Minute
+)
+
+// add takes the devices of one checked CVE and returns those to match now (none: they wait).
+func (l *laterMatch) add(devices map[string]bool, urgent bool, now time.Time) []string {
+	maps.Copy(l.devices, devices)
+	if len(l.devices) == 0 || !urgent && now.Before(l.next) {
+		return nil
+	}
+	out := slices.Sorted(mapsKeys(l.devices))
+	clear(l.devices)
+	return out
+}
+
+// ran sets when the next match may run, after one from start to end.
+func (l *laterMatch) ran(start, end time.Time) {
+	l.next = end.Add(min(max(matchRestTimes*end.Sub(start), matchRestMin), matchRestMax))
+}
+
+// opensExploited says one of the readings calls a version affected by a CVE that is exploited (or a list that cannot be read may name).
+func (s *Service) opensExploited(ctx context.Context, readings []LineStatement) bool {
+	var cves []string
+	for _, st := range readings {
+		if st.Status == StatementAffected || st.Status == StatementFixed {
+			cves = append(cves, st.CVE)
+		}
+	}
+	if len(cves) == 0 {
+		return false
+	}
+	ex, err := s.cfg.Feeds.Exploited(ctx, cves)
+	return err != nil || slices.ContainsFunc(cves, func(c string) bool { return ex[c] })
 }
 
 // unitIDs is the check identities of units.

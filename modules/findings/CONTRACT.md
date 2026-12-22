@@ -925,7 +925,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   to another line of the product when the quote names a line containing the version (`readingFor`, `coversLine`), by the product's
   scheme or the generic order (`verdictFor`). An inferred reading is decided from its basis, not its quote: it never gives a fix, and when its quote names its stated line only through releases of it ("115.42" for line 115) it speaks for a
   version on that line before every such release, a release that starts a range ("from 115.1.0", "after 115.1.0") being a lower bound
-  the version is at or past (`namedByRelease`), with evidence that says the AI inferred it
+  the version is at or past (`namedByRelease`), with evidence that says the AI inferred it. When the
+  line the AI wrote does not place the version (it named the product or the start of the range), the line is the train of the quote's own
+  "before X" that the version is on (`onQuotedTrain`, at least two numbers), so the same quote gives the same answer whatever words the AI
+  put in the line; it also speaks for the other releases of that train before X, with no new research. A reading stored as unsure for that
+  reason alone is read this way too (`heal`), with no AI call (`TestInferredReading_TheTrainComesFromTheQuote`)
   (`TestLineReading_AnInferenceFromAnotherProductsLineOnlyOpens`, `TestLineStatement_AnInferredReadingIsNeverAFix`,
   `TestLineReading_AnInferenceFromARangeOfTheOtherProductsLine`).
   Asymmetry: inside the stated affected releases is a finding by itself (range origin
@@ -1251,7 +1255,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
   lines in turn, a CVE an exploited list added in the last 7 days first, the newest addition first, one day's additions by CVE id (`freshFirst`, `TestResearch_AFreshlyExploitedCVEGoesFirst`: the ai module releases the research's reads in four parts of the day, ai INV-6e), then the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
-  and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
+  and its devices matched again when it stored a check or a reading, for several CVEs at once (`laterMatch`: the first CVE of a run and an
+  exploited one called affected at once, the others at most once per four times the last match's length, 15 seconds to 5 minutes, and
+  before the run ends): a look that found every reading still standing (the same page,
   or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
   with no match, and one whose pages could not be read waits a day like a possible CVE's (`TestResearchWorker_AnUnreadDueLineWaitsADay`; `TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,

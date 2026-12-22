@@ -878,8 +878,7 @@ func (r *researchRun) converse(parent context.Context, hooks *HookRunner, prompt
 			err = errAskDeadline // the layer's own time ran out, not the caller's: the call failed in time, the run goes on
 		}
 		attempts = append(attempts, res.Attempts...)
-		r.usage.InputTokens += res.Response.Usage.InputTokens
-		r.usage.OutputTokens += res.Response.Usage.OutputTokens
+		r.usage = r.usage.Plus(res.Response.Usage)
 		if res.Profile != "" {
 			r.model, r.profile = res.Model, res.Profile
 			last = res
@@ -889,6 +888,9 @@ func (r *researchRun) converse(parent context.Context, hooks *HookRunner, prompt
 	msgs := append([]provider.Message(nil), req.Messages...)
 	req.Effort = "high" // research freely: the model may search and read as far as the caps allow
 	if !r.useTools {    // the digest and the excerpts: one call, the answer by schema
+		// medium gives the verdicts of high on what the box already read (52 real questions), a fifth cheaper and a third faster; low
+		// leaves the quote out of some answers
+		req.Effort = "medium"
 		req.Messages = msgs
 		res, err := send(req)
 		if err != nil {
@@ -934,7 +936,7 @@ func (r *researchRun) converse(parent context.Context, hooks *HookRunner, prompt
 	req.Tools, req.Schema = []provider.ToolDef{fetchPageTool}, nil
 	fetched := 0
 	for turn := range r.caps.fetches + 2 {
-		req.Messages = msgs
+		req.Messages, req.CacheTurns = msgs, turn <= r.caps.fetches
 		res, err := send(req)
 		if err != nil {
 			return merged(), err

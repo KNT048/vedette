@@ -4,6 +4,18 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- AI calls use the provider's prompt cache: the instructions every call of a job shares come first, so OpenAI, Gemini, DeepSeek and local servers reuse them by themselves, and Claude (also through OpenRouter) is asked to. On a CVE research with Claude Sonnet 5.5, 3,780 of about 7,200 input tokens are read from the cache.
+
+### Changed
+- CVE research of what the box already read asks for medium effort instead of high: the same verdicts on 50 of 52 real questions, about a fifth cheaper and a third faster.
+- During a CVE research run a device is matched again for several CVEs at once instead of after each one, so a long run no longer waits for the matching of a large computer. An exploited CVE found to affect a device is still matched at once.
+
+### Fixed
+- CVEs your AI found to affect a device, with the vendor's own sentence, stayed "Can't match yet" when the AI wrote the product instead of the version in one field. The box now reads the release line from the sentence itself, and the answers it already holds count, with no new AI call: a test box with Office LTSC 2024 opened 543 findings, one of them on CISA's exploited list.
+- CVE research works with Claude models that take no effort setting, such as Claude Haiku 4.5: the provider refused every request.
+- An answer the provider reports as not matching the required format is asked again later instead of counting as the question's failure.
+
 ## [1.2.4] - 2026-12-22
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.

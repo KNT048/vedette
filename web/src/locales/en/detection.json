@@ -2,11 +2,10 @@
   "meta": "What watches your network for attackers, and whether each part works. What they raise is handled in Incidents.",
   "watching": {
     "title": "What is watching",
-    "last": "Last input {{when}}",
-    "never": "Nothing received yet",
-    "raised_one": "{{count}} detection in 7 days",
-    "raised_other": "{{count}} detections in 7 days",
-    "description": "Each part's state, when it last saw something and what it raised in 7 days."
+    "last": "Last input {{when}}.",
+    "never": "Nothing received yet.",
+    "raised_one": "detection in 7 days",
+    "raised_other": "detections in 7 days"
   },
   "watcher": {
     "traps": "Traps",
@@ -62,18 +61,6 @@
       "mirror_port": "Turn on the network sensor",
       "ips_events": "Turn on IPS events"
     }
-  },
-  "mirror": {
-    "title_one": "Bad address seen on the mirror port: {{count}}",
-    "title_other": "Bad addresses seen on the mirror port: {{count}}",
-    "all": "All bad connections",
-    "description": "The newest five; every one is in Logs."
-  },
-  "via": {
-    "span_dns": "DNS name",
-    "span_sni": "TLS name",
-    "span_http": "HTTP host",
-    "span_flow": "Connection"
   },
   "alerts": {
     "title": "Intrusion alerts",
@@ -157,11 +144,19 @@
     "new_one": "{{count}} new incident",
     "new_other": "{{count}} new incidents",
     "all_one": "{{count}} incident in 7 days",
-    "all_other": "{{count}} incidents in 7 days"
+    "all_other": "{{count}} incidents in 7 days",
+    "none": "No incidents in 7 days"
   },
   "incidentState": {
     "new": "New",
     "acknowledged": "Acknowledged",
     "resolved": "Resolved"
+  },
+  "bars": {
+    "label": "{{name}} by day: {{days}}",
+    "day": "{{when}}: {{count}}",
+    "today": "Last 24 hours",
+    "ago_one": "{{count}} day ago",
+    "ago_other": "{{count}} days ago"
   }
 }

@@ -154,6 +154,27 @@ func TestReadiness_SkipsADistributionNoDeviceNeeds(t *testing.T) {
 	}
 }
 
+// The mark that ends the first load is for good, so it is decided from the devices as they are now, never from the distributions kept
+// for a minute: a device added since is waited for.
+func TestReadiness_TheFirstLoadMarkSeesADeviceAddedJustNow(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(kevFeedID, ubuntuOSVFeedID)
+	e.svc.Inventory = &distroInv{}
+	if _, err := e.svc.Readiness(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Inventory = &distroInv{got: map[string]map[string]bool{DistroUbuntu: {"sudo": true}}}
+	sqlDo(t, e.db, `UPDATE feeds_source SET last_fetch = ?1, last_success = ?1 WHERE id = 'cisa-kev'`, store.FormatTS(e.clock()))
+	r, err := e.svc.Readiness(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Ready || len(r.Waiting) != 1 || r.Waiting[0].ID != ubuntuOSVFeedID {
+		t.Fatalf("ready %v, waiting %+v: want the added device's distribution waited for", r.Ready, r.Waiting)
+	}
+}
+
 // The readiness answer and the devices' check state read one truth (DataLoadState): on a new box whose NVD catalogue of the last 12
 // months is still loading, the devices wait, so readiness is not ready and names it; once the box gives up on it, both move on and the
 // source loads in the background; a ready mark an earlier release stored while the devices still waited does not make it ready.

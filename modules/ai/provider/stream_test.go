@@ -63,7 +63,7 @@ func TestOpenAIStreamFoldsIntoTheSameAnswer(t *testing.T) {
 	if !streamed.Load() {
 		t.Fatal("the request must ask for a stream with usage")
 	}
-	if resp.Text != "Hello" || resp.Stop != StopEnd || resp.Usage != (Usage{12, 3}) || resp.Model != "m-1" {
+	if resp.Text != "Hello" || resp.Stop != StopEnd || resp.Usage != (Usage{InputTokens: 12, OutputTokens: 3}) || resp.Model != "m-1" {
 		t.Fatalf("%+v", resp)
 	}
 }
@@ -211,7 +211,7 @@ func TestOpenAIStreamWithoutUsageIsAskedPlainAndRemembered(t *testing.T) {
 	if err != nil || first.Usage.InputTokens <= 3 || first.Usage.OutputTokens <= 1 { // the plain answer's tokens plus the streamed one's, estimated
 		t.Fatalf("%+v %v", first, err)
 	}
-	if again, err := p.Complete(context.Background(), simpleReq); err != nil || again.Usage != (Usage{3, 1}) {
+	if again, err := p.Complete(context.Background(), simpleReq); err != nil || again.Usage != (Usage{InputTokens: 3, OutputTokens: 1}) {
 		t.Fatalf("%+v %v", again, err)
 	}
 	if streamedCalls.Load() != 1 || plainCalls.Load() != 2 {

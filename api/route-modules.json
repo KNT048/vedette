@@ -32,6 +32,8 @@
   "GET /ai/activity/settings": "ai",
   "GET /ai/activity/verify": "ai",
   "GET /ai/ask/connections": "ai",
+  "GET /ai/ask/progress/{id}": "ai",
+  "GET /ai/ask/suggestions": "ai",
   "GET /ai/assignments": "ai",
   "GET /ai/assignments/suggestion": "ai",
   "GET /ai/config": "ai",

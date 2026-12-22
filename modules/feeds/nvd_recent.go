@@ -215,7 +215,7 @@ func (s *Service) recentIdleText(ctx context.Context, url string, next bool) str
 		return ""
 	}
 	now := s.now()
-	have, _, err := s.st.recentCount(ctx, now)
+	have, err := s.st.recentStored(ctx, now)
 	if err != nil {
 		return ""
 	}
@@ -351,6 +351,16 @@ func (s *Service) recentResumeAt() time.Time {
 	return s.recentAt
 }
 
+// recentStored is recentCount's first number alone: counting which of them have ranges looks every one of them up.
+func (s *Store) recentStored(ctx context.Context, now time.Time) (n int, err error) {
+	err = s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_cve c WHERE c.published >= ? AND c.nvd_status <> 'Rejected'`,
+		store.FormatTS(now.AddDate(0, 0, -recentDays))).Scan(&n)
+	if err != nil {
+		err = fmt.Errorf("feeds: count recent CVEs: %w", err)
+	}
+	return n, err
+}
+
 // recentCount is how many catalogue CVEs were published inside the window (NVD did not reject them), and how many of those have NVD
 // ranges.
 func (s *Store) recentCount(ctx context.Context, now time.Time) (all, ranged int, err error) {
@@ -429,7 +439,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	if err != nil {
 		return p, err
 	}
-	have, _, err := s.st.recentCount(ctx, now)
+	have, err := s.st.recentStored(ctx, now)
 	if err != nil {
 		return p, err
 	}
@@ -497,7 +507,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 				if saved, err = s.st.recentCursor(ctx); err != nil {
 					return p, err
 				}
-				if have, _, err = s.st.recentCount(ctx, now); err != nil {
+				if have, err = s.st.recentStored(ctx, now); err != nil {
 					return p, err
 				}
 				stored = have
@@ -563,7 +573,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 			}
 			rp.add(d, body)
 			cur = next
-			if stored, _, err = s.st.recentCount(ctx, now); err != nil {
+			if stored, err = s.st.recentStored(ctx, now); err != nil {
 				return p, err
 			}
 		}

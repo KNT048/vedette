@@ -9,6 +9,7 @@ import { SeverityChip } from '@/components/common/status'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { notOffered } from '@/lib/v1'
+import { AskAboutLink } from '@/features/ai/AskAboutLink'
 import { useIncident } from './api'
 import { Facts, HandleActions, IncidentSections, handledText, useKindLabel } from './incidentParts'
 import { IncidentStatusChip } from './shared'
@@ -37,7 +38,7 @@ function Content() {
             <>
               <PageHeader breadcrumbs={crumbs} title={a.title} stories={['S-ALERT-3']}
                 lead={<><SeverityChip severity={a.severity} /><IncidentStatusChip status={a.status} /><span>{kind(a)}</span></>}
-                actions={<HandleActions a={a} respond={respond} />} />
+                actions={<><AskAboutLink kind="incident" id={a.id} /><HandleActions a={a} respond={respond} /></>} />
               <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="min-w-0"><IncidentSections d={d} admin={admin} facts={false} onSetupChannel={newChannel.button(t('incidents.setupChannels'))} Part={Part} /></div>
                 <aside className="min-w-0 lg:order-none order-first">

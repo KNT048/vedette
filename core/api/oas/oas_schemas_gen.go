@@ -799,6 +799,202 @@ func (s *AiGetAiAskConnectionsOKItemsItem) SetName(val string) {
 	s.Name = val
 }
 
+type AiGetAiAskProgressIDOK struct {
+	// Oldest first.
+	Steps []AiGetAiAskProgressIDOKStepsItem `json:"steps"`
+	// The AI is thinking or writing: no lookup runs now.
+	Writing bool `json:"writing"`
+}
+
+// GetSteps returns the value of Steps.
+func (s *AiGetAiAskProgressIDOK) GetSteps() []AiGetAiAskProgressIDOKStepsItem {
+	return s.Steps
+}
+
+// GetWriting returns the value of Writing.
+func (s *AiGetAiAskProgressIDOK) GetWriting() bool {
+	return s.Writing
+}
+
+// SetSteps sets the value of Steps.
+func (s *AiGetAiAskProgressIDOK) SetSteps(val []AiGetAiAskProgressIDOKStepsItem) {
+	s.Steps = val
+}
+
+// SetWriting sets the value of Writing.
+func (s *AiGetAiAskProgressIDOK) SetWriting(val bool) {
+	s.Writing = val
+}
+
+type AiGetAiAskProgressIDOKStepsItem struct {
+	// Read_box only: the area read; empty otherwise.
+	Area string `json:"area"`
+	// The box's line on how it went ("13 devices"); empty while it runs.
+	Result string `json:"result"`
+	// The tool of the step.
+	Tool string `json:"tool"`
+}
+
+// GetArea returns the value of Area.
+func (s *AiGetAiAskProgressIDOKStepsItem) GetArea() string {
+	return s.Area
+}
+
+// GetResult returns the value of Result.
+func (s *AiGetAiAskProgressIDOKStepsItem) GetResult() string {
+	return s.Result
+}
+
+// GetTool returns the value of Tool.
+func (s *AiGetAiAskProgressIDOKStepsItem) GetTool() string {
+	return s.Tool
+}
+
+// SetArea sets the value of Area.
+func (s *AiGetAiAskProgressIDOKStepsItem) SetArea(val string) {
+	s.Area = val
+}
+
+// SetResult sets the value of Result.
+func (s *AiGetAiAskProgressIDOKStepsItem) SetResult(val string) {
+	s.Result = val
+}
+
+// SetTool sets the value of Tool.
+func (s *AiGetAiAskProgressIDOKStepsItem) SetTool(val string) {
+	s.Tool = val
+}
+
+type AiGetAiAskSuggestionsOK struct {
+	Items []AiGetAiAskSuggestionsOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *AiGetAiAskSuggestionsOK) GetItems() []AiGetAiAskSuggestionsOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *AiGetAiAskSuggestionsOK) SetItems(val []AiGetAiAskSuggestionsOKItemsItem) {
+	s.Items = val
+}
+
+type AiGetAiAskSuggestionsOKItemsItem struct {
+	// The device the question names; empty when it names none.
+	Device string                              `json:"device"`
+	Key    AiGetAiAskSuggestionsOKItemsItemKey `json:"key"`
+}
+
+// GetDevice returns the value of Device.
+func (s *AiGetAiAskSuggestionsOKItemsItem) GetDevice() string {
+	return s.Device
+}
+
+// GetKey returns the value of Key.
+func (s *AiGetAiAskSuggestionsOKItemsItem) GetKey() AiGetAiAskSuggestionsOKItemsItemKey {
+	return s.Key
+}
+
+// SetDevice sets the value of Device.
+func (s *AiGetAiAskSuggestionsOKItemsItem) SetDevice(val string) {
+	s.Device = val
+}
+
+// SetKey sets the value of Key.
+func (s *AiGetAiAskSuggestionsOKItemsItem) SetKey(val AiGetAiAskSuggestionsOKItemsItemKey) {
+	s.Key = val
+}
+
+type AiGetAiAskSuggestionsOKItemsItemKey string
+
+const (
+	AiGetAiAskSuggestionsOKItemsItemKeyFixFirst      AiGetAiAskSuggestionsOKItemsItemKey = "fix_first"
+	AiGetAiAskSuggestionsOKItemsItemKeyLimitRdp      AiGetAiAskSuggestionsOKItemsItemKey = "limit_rdp"
+	AiGetAiAskSuggestionsOKItemsItemKeyCloseTelnet   AiGetAiAskSuggestionsOKItemsItemKey = "close_telnet"
+	AiGetAiAskSuggestionsOKItemsItemKeyLimitSmb      AiGetAiAskSuggestionsOKItemsItemKey = "limit_smb"
+	AiGetAiAskSuggestionsOKItemsItemKeyReviewDevices AiGetAiAskSuggestionsOKItemsItemKey = "review_devices"
+	AiGetAiAskSuggestionsOKItemsItemKeyIncidents     AiGetAiAskSuggestionsOKItemsItemKey = "incidents"
+	AiGetAiAskSuggestionsOKItemsItemKeyHardenWindows AiGetAiAskSuggestionsOKItemsItemKey = "harden_windows"
+	AiGetAiAskSuggestionsOKItemsItemKeyHardenLinux   AiGetAiAskSuggestionsOKItemsItemKey = "harden_linux"
+	AiGetAiAskSuggestionsOKItemsItemKeyFixDevice     AiGetAiAskSuggestionsOKItemsItemKey = "fix_device"
+)
+
+// AllValues returns all AiGetAiAskSuggestionsOKItemsItemKey values.
+func (AiGetAiAskSuggestionsOKItemsItemKey) AllValues() []AiGetAiAskSuggestionsOKItemsItemKey {
+	return []AiGetAiAskSuggestionsOKItemsItemKey{
+		AiGetAiAskSuggestionsOKItemsItemKeyFixFirst,
+		AiGetAiAskSuggestionsOKItemsItemKeyLimitRdp,
+		AiGetAiAskSuggestionsOKItemsItemKeyCloseTelnet,
+		AiGetAiAskSuggestionsOKItemsItemKeyLimitSmb,
+		AiGetAiAskSuggestionsOKItemsItemKeyReviewDevices,
+		AiGetAiAskSuggestionsOKItemsItemKeyIncidents,
+		AiGetAiAskSuggestionsOKItemsItemKeyHardenWindows,
+		AiGetAiAskSuggestionsOKItemsItemKeyHardenLinux,
+		AiGetAiAskSuggestionsOKItemsItemKeyFixDevice,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiAskSuggestionsOKItemsItemKey) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiAskSuggestionsOKItemsItemKeyFixFirst:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyLimitRdp:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyCloseTelnet:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyLimitSmb:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyReviewDevices:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyIncidents:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyHardenWindows:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyHardenLinux:
+		return []byte(s), nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyFixDevice:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiAskSuggestionsOKItemsItemKey) UnmarshalText(data []byte) error {
+	switch AiGetAiAskSuggestionsOKItemsItemKey(data) {
+	case AiGetAiAskSuggestionsOKItemsItemKeyFixFirst:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyFixFirst
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyLimitRdp:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyLimitRdp
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyCloseTelnet:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyCloseTelnet
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyLimitSmb:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyLimitSmb
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyReviewDevices:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyReviewDevices
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyIncidents:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyIncidents
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyHardenWindows:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyHardenWindows
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyHardenLinux:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyHardenLinux
+		return nil
+	case AiGetAiAskSuggestionsOKItemsItemKeyFixDevice:
+		*s = AiGetAiAskSuggestionsOKItemsItemKeyFixDevice
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type AiGetAiAssignmentsOK struct {
 	// On: jobs that send logs/device data may only be assigned internal profiles.
 	InternalOnly bool                     `json:"internal_only"`
@@ -1485,9 +1681,14 @@ func (s *AiGetAiConversationsIDOK) SetTurns(val []AiGetAiConversationsIDOKTurnsI
 }
 
 type AiGetAiConversationsIDOKTurnsItem struct {
+	// Things the person may do next with one click; each was possible when the question was answered.
+	Actions []AiGetAiConversationsIDOKTurnsItemActionsItem `json:"actions"`
+	// The first paragraph is the conclusion.
 	Answer    []string                                         `json:"answer"`
 	AskedAt   time.Time                                        `json:"asked_at"`
 	Citations []AiGetAiConversationsIDOKTurnsItemCitationsItem `json:"citations"`
+	// Commands to run by hand, in order; empty when the question asked for none.
+	Commands []AiGetAiConversationsIDOKTurnsItemCommandsItem `json:"commands"`
 	// The conversation this question belongs to; a question asked before conversations is one of its own.
 	ConversationID string `json:"conversation_id"`
 	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
@@ -1504,6 +1705,11 @@ type AiGetAiConversationsIDOKTurnsItem struct {
 	ToolCalls         []AiGetAiConversationsIDOKTurnsItemToolCallsItem `json:"tool_calls"`
 }
 
+// GetActions returns the value of Actions.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetActions() []AiGetAiConversationsIDOKTurnsItemActionsItem {
+	return s.Actions
+}
+
 // GetAnswer returns the value of Answer.
 func (s *AiGetAiConversationsIDOKTurnsItem) GetAnswer() []string {
 	return s.Answer
@@ -1517,6 +1723,11 @@ func (s *AiGetAiConversationsIDOKTurnsItem) GetAskedAt() time.Time {
 // GetCitations returns the value of Citations.
 func (s *AiGetAiConversationsIDOKTurnsItem) GetCitations() []AiGetAiConversationsIDOKTurnsItemCitationsItem {
 	return s.Citations
+}
+
+// GetCommands returns the value of Commands.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetCommands() []AiGetAiConversationsIDOKTurnsItemCommandsItem {
+	return s.Commands
 }
 
 // GetConversationID returns the value of ConversationID.
@@ -1569,6 +1780,11 @@ func (s *AiGetAiConversationsIDOKTurnsItem) GetToolCalls() []AiGetAiConversation
 	return s.ToolCalls
 }
 
+// SetActions sets the value of Actions.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetActions(val []AiGetAiConversationsIDOKTurnsItemActionsItem) {
+	s.Actions = val
+}
+
 // SetAnswer sets the value of Answer.
 func (s *AiGetAiConversationsIDOKTurnsItem) SetAnswer(val []string) {
 	s.Answer = val
@@ -1582,6 +1798,11 @@ func (s *AiGetAiConversationsIDOKTurnsItem) SetAskedAt(val time.Time) {
 // SetCitations sets the value of Citations.
 func (s *AiGetAiConversationsIDOKTurnsItem) SetCitations(val []AiGetAiConversationsIDOKTurnsItemCitationsItem) {
 	s.Citations = val
+}
+
+// SetCommands sets the value of Commands.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetCommands(val []AiGetAiConversationsIDOKTurnsItemCommandsItem) {
+	s.Commands = val
 }
 
 // SetConversationID sets the value of ConversationID.
@@ -1634,6 +1855,115 @@ func (s *AiGetAiConversationsIDOKTurnsItem) SetToolCalls(val []AiGetAiConversati
 	s.ToolCalls = val
 }
 
+type AiGetAiConversationsIDOKTurnsItemActionsItem struct {
+	// Its page.
+	Href string `json:"href"`
+	// The device, finding or incident.
+	ID string `json:"id"`
+	// Check_device = scan its ports and services now; approve_device = add a new device; handle_finding =
+	// open the dialog that marks a finding handled; resolve_incident = close an incident.
+	Kind AiGetAiConversationsIDOKTurnsItemActionsItemKind `json:"kind"`
+	// Its name on the box, never the AI's words.
+	Name string `json:"name"`
+}
+
+// GetHref returns the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) GetHref() string {
+	return s.Href
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) GetKind() AiGetAiConversationsIDOKTurnsItemActionsItemKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) GetName() string {
+	return s.Name
+}
+
+// SetHref sets the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) SetHref(val string) {
+	s.Href = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) SetKind(val AiGetAiConversationsIDOKTurnsItemActionsItemKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItem) SetName(val string) {
+	s.Name = val
+}
+
+// Check_device = scan its ports and services now; approve_device = add a new device; handle_finding =
+// open the dialog that marks a finding handled; resolve_incident = close an incident.
+type AiGetAiConversationsIDOKTurnsItemActionsItemKind string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemActionsItemKindCheckDevice     AiGetAiConversationsIDOKTurnsItemActionsItemKind = "check_device"
+	AiGetAiConversationsIDOKTurnsItemActionsItemKindApproveDevice   AiGetAiConversationsIDOKTurnsItemActionsItemKind = "approve_device"
+	AiGetAiConversationsIDOKTurnsItemActionsItemKindHandleFinding   AiGetAiConversationsIDOKTurnsItemActionsItemKind = "handle_finding"
+	AiGetAiConversationsIDOKTurnsItemActionsItemKindResolveIncident AiGetAiConversationsIDOKTurnsItemActionsItemKind = "resolve_incident"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemActionsItemKind values.
+func (AiGetAiConversationsIDOKTurnsItemActionsItemKind) AllValues() []AiGetAiConversationsIDOKTurnsItemActionsItemKind {
+	return []AiGetAiConversationsIDOKTurnsItemActionsItemKind{
+		AiGetAiConversationsIDOKTurnsItemActionsItemKindCheckDevice,
+		AiGetAiConversationsIDOKTurnsItemActionsItemKindApproveDevice,
+		AiGetAiConversationsIDOKTurnsItemActionsItemKindHandleFinding,
+		AiGetAiConversationsIDOKTurnsItemActionsItemKindResolveIncident,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemActionsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindCheckDevice:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindApproveDevice:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindHandleFinding:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindResolveIncident:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemActionsItemKind) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemActionsItemKind(data) {
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindCheckDevice:
+		*s = AiGetAiConversationsIDOKTurnsItemActionsItemKindCheckDevice
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindApproveDevice:
+		*s = AiGetAiConversationsIDOKTurnsItemActionsItemKindApproveDevice
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindHandleFinding:
+		*s = AiGetAiConversationsIDOKTurnsItemActionsItemKindHandleFinding
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemActionsItemKindResolveIncident:
+		*s = AiGetAiConversationsIDOKTurnsItemActionsItemKindResolveIncident
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type AiGetAiConversationsIDOKTurnsItemCitationsItem struct {
 	Title string    `json:"title"`
 	URL   OptString `json:"url"`
@@ -1657,6 +1987,346 @@ func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetTitle(val string) {
 // SetURL sets the value of URL.
 func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetURL(val OptString) {
 	s.URL = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItem struct {
+	// The source in words.
+	BasedOn string `json:"based_on"`
+	// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
+	// knowledge of the AI, to check against the vendor's documentation.
+	Basis AiGetAiConversationsIDOKTurnsItemCommandsItemBasis `json:"basis"`
+	// IP addresses in the code or the undo that neither the person nor the inventory named, and the hosts
+	// of its web addresses: the person checks them first.
+	Check []string `json:"check"`
+	// The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>.
+	Code string `json:"code"`
+	// The device of the inventory the block is for, so the page can offer to check it after the person
+	// applied it; null when it is for none or several.
+	Device NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice `json:"device"`
+	// The placeholders of code, undo and verify the person fills in on the page; what they type stays in
+	// the browser.
+	Placeholders []AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem `json:"placeholders"`
+	// What stops working or changes, said before the person copies the block.
+	SideEffect string `json:"side_effect"`
+	// What the block does, on which device.
+	Title string `json:"title"`
+	// The lines that put it back.
+	Undo string `json:"undo"`
+	// Lines of undo that fetch and run a program or destroy data.
+	UndoWarnings []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem `json:"undo_warnings"`
+	// How to check that it works, in a sentence or two.
+	Verify string `json:"verify"`
+	// Risky lines as the box read them, marked on their line.
+	Warnings []AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem `json:"warnings"`
+	// Where to run it: "PowerShell as administrator", "the firewall's CLI".
+	Where string `json:"where"`
+}
+
+// GetBasedOn returns the value of BasedOn.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetBasedOn() string {
+	return s.BasedOn
+}
+
+// GetBasis returns the value of Basis.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetBasis() AiGetAiConversationsIDOKTurnsItemCommandsItemBasis {
+	return s.Basis
+}
+
+// GetCheck returns the value of Check.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetCheck() []string {
+	return s.Check
+}
+
+// GetCode returns the value of Code.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetCode() string {
+	return s.Code
+}
+
+// GetDevice returns the value of Device.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetDevice() NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice {
+	return s.Device
+}
+
+// GetPlaceholders returns the value of Placeholders.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetPlaceholders() []AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem {
+	return s.Placeholders
+}
+
+// GetSideEffect returns the value of SideEffect.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetSideEffect() string {
+	return s.SideEffect
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetUndo returns the value of Undo.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetUndo() string {
+	return s.Undo
+}
+
+// GetUndoWarnings returns the value of UndoWarnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetUndoWarnings() []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem {
+	return s.UndoWarnings
+}
+
+// GetVerify returns the value of Verify.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetVerify() string {
+	return s.Verify
+}
+
+// GetWarnings returns the value of Warnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetWarnings() []AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem {
+	return s.Warnings
+}
+
+// GetWhere returns the value of Where.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) GetWhere() string {
+	return s.Where
+}
+
+// SetBasedOn sets the value of BasedOn.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetBasedOn(val string) {
+	s.BasedOn = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetBasis(val AiGetAiConversationsIDOKTurnsItemCommandsItemBasis) {
+	s.Basis = val
+}
+
+// SetCheck sets the value of Check.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetCheck(val []string) {
+	s.Check = val
+}
+
+// SetCode sets the value of Code.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetCode(val string) {
+	s.Code = val
+}
+
+// SetDevice sets the value of Device.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetDevice(val NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) {
+	s.Device = val
+}
+
+// SetPlaceholders sets the value of Placeholders.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetPlaceholders(val []AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) {
+	s.Placeholders = val
+}
+
+// SetSideEffect sets the value of SideEffect.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetSideEffect(val string) {
+	s.SideEffect = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetUndo sets the value of Undo.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetUndo(val string) {
+	s.Undo = val
+}
+
+// SetUndoWarnings sets the value of UndoWarnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetUndoWarnings(val []AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) {
+	s.UndoWarnings = val
+}
+
+// SetVerify sets the value of Verify.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetVerify(val string) {
+	s.Verify = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetWarnings(val []AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) {
+	s.Warnings = val
+}
+
+// SetWhere sets the value of Where.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItem) SetWhere(val string) {
+	s.Where = val
+}
+
+// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
+// knowledge of the AI, to check against the vendor's documentation.
+type AiGetAiConversationsIDOKTurnsItemCommandsItemBasis string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemCommandsItemBasisBox     AiGetAiConversationsIDOKTurnsItemCommandsItemBasis = "box"
+	AiGetAiConversationsIDOKTurnsItemCommandsItemBasisGeneral AiGetAiConversationsIDOKTurnsItemCommandsItemBasis = "general"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemCommandsItemBasis values.
+func (AiGetAiConversationsIDOKTurnsItemCommandsItemBasis) AllValues() []AiGetAiConversationsIDOKTurnsItemCommandsItemBasis {
+	return []AiGetAiConversationsIDOKTurnsItemCommandsItemBasis{
+		AiGetAiConversationsIDOKTurnsItemCommandsItemBasisBox,
+		AiGetAiConversationsIDOKTurnsItemCommandsItemBasisGeneral,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemCommandsItemBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemCommandsItemBasisBox:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemCommandsItemBasisGeneral:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemBasis) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemCommandsItemBasis(data) {
+	case AiGetAiConversationsIDOKTurnsItemCommandsItemBasisBox:
+		*s = AiGetAiConversationsIDOKTurnsItemCommandsItemBasisBox
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemCommandsItemBasisGeneral:
+		*s = AiGetAiConversationsIDOKTurnsItemCommandsItemBasisGeneral
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItemDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem struct {
+	Example string `json:"example"`
+	Label   string `json:"label"`
+	// As written in the code, with its brackets.
+	Name string `json:"name"`
+}
+
+// GetExample returns the value of Example.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) GetExample() string {
+	return s.Example
+}
+
+// GetLabel returns the value of Label.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) GetLabel() string {
+	return s.Label
+}
+
+// GetName returns the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) GetName() string {
+	return s.Name
+}
+
+// SetExample sets the value of Example.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) SetExample(val string) {
+	s.Example = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetName sets the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemPlaceholdersItem) SetName(val string) {
+	s.Name = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemUndoWarningsItem) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiConversationsIDOKTurnsItemCommandsItemWarningsItem) SetText(val string) {
+	s.Text = val
 }
 
 type AiGetAiConversationsIDOKTurnsItemHooksItem struct {
@@ -5332,9 +6002,14 @@ func (s *AiGetAiUsageOKToday) SetTotal(val float64) {
 }
 
 type AiPostAiAskOK struct {
+	// Things the person may do next with one click; each was possible when the question was answered.
+	Actions []AiPostAiAskOKActionsItem `json:"actions"`
+	// The first paragraph is the conclusion.
 	Answer    []string                     `json:"answer"`
 	AskedAt   time.Time                    `json:"asked_at"`
 	Citations []AiPostAiAskOKCitationsItem `json:"citations"`
+	// Commands to run by hand, in order; empty when the question asked for none.
+	Commands []AiPostAiAskOKCommandsItem `json:"commands"`
 	// The conversation this question belongs to; a question asked before conversations is one of its own.
 	ConversationID string `json:"conversation_id"`
 	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
@@ -5351,6 +6026,11 @@ type AiPostAiAskOK struct {
 	ToolCalls         []AiPostAiAskOKToolCallsItem `json:"tool_calls"`
 }
 
+// GetActions returns the value of Actions.
+func (s *AiPostAiAskOK) GetActions() []AiPostAiAskOKActionsItem {
+	return s.Actions
+}
+
 // GetAnswer returns the value of Answer.
 func (s *AiPostAiAskOK) GetAnswer() []string {
 	return s.Answer
@@ -5364,6 +6044,11 @@ func (s *AiPostAiAskOK) GetAskedAt() time.Time {
 // GetCitations returns the value of Citations.
 func (s *AiPostAiAskOK) GetCitations() []AiPostAiAskOKCitationsItem {
 	return s.Citations
+}
+
+// GetCommands returns the value of Commands.
+func (s *AiPostAiAskOK) GetCommands() []AiPostAiAskOKCommandsItem {
+	return s.Commands
 }
 
 // GetConversationID returns the value of ConversationID.
@@ -5416,6 +6101,11 @@ func (s *AiPostAiAskOK) GetToolCalls() []AiPostAiAskOKToolCallsItem {
 	return s.ToolCalls
 }
 
+// SetActions sets the value of Actions.
+func (s *AiPostAiAskOK) SetActions(val []AiPostAiAskOKActionsItem) {
+	s.Actions = val
+}
+
 // SetAnswer sets the value of Answer.
 func (s *AiPostAiAskOK) SetAnswer(val []string) {
 	s.Answer = val
@@ -5429,6 +6119,11 @@ func (s *AiPostAiAskOK) SetAskedAt(val time.Time) {
 // SetCitations sets the value of Citations.
 func (s *AiPostAiAskOK) SetCitations(val []AiPostAiAskOKCitationsItem) {
 	s.Citations = val
+}
+
+// SetCommands sets the value of Commands.
+func (s *AiPostAiAskOK) SetCommands(val []AiPostAiAskOKCommandsItem) {
+	s.Commands = val
 }
 
 // SetConversationID sets the value of ConversationID.
@@ -5481,6 +6176,115 @@ func (s *AiPostAiAskOK) SetToolCalls(val []AiPostAiAskOKToolCallsItem) {
 	s.ToolCalls = val
 }
 
+type AiPostAiAskOKActionsItem struct {
+	// Its page.
+	Href string `json:"href"`
+	// The device, finding or incident.
+	ID string `json:"id"`
+	// Check_device = scan its ports and services now; approve_device = add a new device; handle_finding =
+	// open the dialog that marks a finding handled; resolve_incident = close an incident.
+	Kind AiPostAiAskOKActionsItemKind `json:"kind"`
+	// Its name on the box, never the AI's words.
+	Name string `json:"name"`
+}
+
+// GetHref returns the value of Href.
+func (s *AiPostAiAskOKActionsItem) GetHref() string {
+	return s.Href
+}
+
+// GetID returns the value of ID.
+func (s *AiPostAiAskOKActionsItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AiPostAiAskOKActionsItem) GetKind() AiPostAiAskOKActionsItemKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *AiPostAiAskOKActionsItem) GetName() string {
+	return s.Name
+}
+
+// SetHref sets the value of Href.
+func (s *AiPostAiAskOKActionsItem) SetHref(val string) {
+	s.Href = val
+}
+
+// SetID sets the value of ID.
+func (s *AiPostAiAskOKActionsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AiPostAiAskOKActionsItem) SetKind(val AiPostAiAskOKActionsItemKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *AiPostAiAskOKActionsItem) SetName(val string) {
+	s.Name = val
+}
+
+// Check_device = scan its ports and services now; approve_device = add a new device; handle_finding =
+// open the dialog that marks a finding handled; resolve_incident = close an incident.
+type AiPostAiAskOKActionsItemKind string
+
+const (
+	AiPostAiAskOKActionsItemKindCheckDevice     AiPostAiAskOKActionsItemKind = "check_device"
+	AiPostAiAskOKActionsItemKindApproveDevice   AiPostAiAskOKActionsItemKind = "approve_device"
+	AiPostAiAskOKActionsItemKindHandleFinding   AiPostAiAskOKActionsItemKind = "handle_finding"
+	AiPostAiAskOKActionsItemKindResolveIncident AiPostAiAskOKActionsItemKind = "resolve_incident"
+)
+
+// AllValues returns all AiPostAiAskOKActionsItemKind values.
+func (AiPostAiAskOKActionsItemKind) AllValues() []AiPostAiAskOKActionsItemKind {
+	return []AiPostAiAskOKActionsItemKind{
+		AiPostAiAskOKActionsItemKindCheckDevice,
+		AiPostAiAskOKActionsItemKindApproveDevice,
+		AiPostAiAskOKActionsItemKindHandleFinding,
+		AiPostAiAskOKActionsItemKindResolveIncident,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiAskOKActionsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiAskOKActionsItemKindCheckDevice:
+		return []byte(s), nil
+	case AiPostAiAskOKActionsItemKindApproveDevice:
+		return []byte(s), nil
+	case AiPostAiAskOKActionsItemKindHandleFinding:
+		return []byte(s), nil
+	case AiPostAiAskOKActionsItemKindResolveIncident:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiAskOKActionsItemKind) UnmarshalText(data []byte) error {
+	switch AiPostAiAskOKActionsItemKind(data) {
+	case AiPostAiAskOKActionsItemKindCheckDevice:
+		*s = AiPostAiAskOKActionsItemKindCheckDevice
+		return nil
+	case AiPostAiAskOKActionsItemKindApproveDevice:
+		*s = AiPostAiAskOKActionsItemKindApproveDevice
+		return nil
+	case AiPostAiAskOKActionsItemKindHandleFinding:
+		*s = AiPostAiAskOKActionsItemKindHandleFinding
+		return nil
+	case AiPostAiAskOKActionsItemKindResolveIncident:
+		*s = AiPostAiAskOKActionsItemKindResolveIncident
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type AiPostAiAskOKCitationsItem struct {
 	Title string    `json:"title"`
 	URL   OptString `json:"url"`
@@ -5504,6 +6308,346 @@ func (s *AiPostAiAskOKCitationsItem) SetTitle(val string) {
 // SetURL sets the value of URL.
 func (s *AiPostAiAskOKCitationsItem) SetURL(val OptString) {
 	s.URL = val
+}
+
+type AiPostAiAskOKCommandsItem struct {
+	// The source in words.
+	BasedOn string `json:"based_on"`
+	// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
+	// knowledge of the AI, to check against the vendor's documentation.
+	Basis AiPostAiAskOKCommandsItemBasis `json:"basis"`
+	// IP addresses in the code or the undo that neither the person nor the inventory named, and the hosts
+	// of its web addresses: the person checks them first.
+	Check []string `json:"check"`
+	// The lines as they are pasted; a value the box does not know is a placeholder such as <ADMIN_NETWORK>.
+	Code string `json:"code"`
+	// The device of the inventory the block is for, so the page can offer to check it after the person
+	// applied it; null when it is for none or several.
+	Device NilAiPostAiAskOKCommandsItemDevice `json:"device"`
+	// The placeholders of code, undo and verify the person fills in on the page; what they type stays in
+	// the browser.
+	Placeholders []AiPostAiAskOKCommandsItemPlaceholdersItem `json:"placeholders"`
+	// What stops working or changes, said before the person copies the block.
+	SideEffect string `json:"side_effect"`
+	// What the block does, on which device.
+	Title string `json:"title"`
+	// The lines that put it back.
+	Undo string `json:"undo"`
+	// Lines of undo that fetch and run a program or destroy data.
+	UndoWarnings []AiPostAiAskOKCommandsItemUndoWarningsItem `json:"undo_warnings"`
+	// How to check that it works, in a sentence or two.
+	Verify string `json:"verify"`
+	// Risky lines as the box read them, marked on their line.
+	Warnings []AiPostAiAskOKCommandsItemWarningsItem `json:"warnings"`
+	// Where to run it: "PowerShell as administrator", "the firewall's CLI".
+	Where string `json:"where"`
+}
+
+// GetBasedOn returns the value of BasedOn.
+func (s *AiPostAiAskOKCommandsItem) GetBasedOn() string {
+	return s.BasedOn
+}
+
+// GetBasis returns the value of Basis.
+func (s *AiPostAiAskOKCommandsItem) GetBasis() AiPostAiAskOKCommandsItemBasis {
+	return s.Basis
+}
+
+// GetCheck returns the value of Check.
+func (s *AiPostAiAskOKCommandsItem) GetCheck() []string {
+	return s.Check
+}
+
+// GetCode returns the value of Code.
+func (s *AiPostAiAskOKCommandsItem) GetCode() string {
+	return s.Code
+}
+
+// GetDevice returns the value of Device.
+func (s *AiPostAiAskOKCommandsItem) GetDevice() NilAiPostAiAskOKCommandsItemDevice {
+	return s.Device
+}
+
+// GetPlaceholders returns the value of Placeholders.
+func (s *AiPostAiAskOKCommandsItem) GetPlaceholders() []AiPostAiAskOKCommandsItemPlaceholdersItem {
+	return s.Placeholders
+}
+
+// GetSideEffect returns the value of SideEffect.
+func (s *AiPostAiAskOKCommandsItem) GetSideEffect() string {
+	return s.SideEffect
+}
+
+// GetTitle returns the value of Title.
+func (s *AiPostAiAskOKCommandsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetUndo returns the value of Undo.
+func (s *AiPostAiAskOKCommandsItem) GetUndo() string {
+	return s.Undo
+}
+
+// GetUndoWarnings returns the value of UndoWarnings.
+func (s *AiPostAiAskOKCommandsItem) GetUndoWarnings() []AiPostAiAskOKCommandsItemUndoWarningsItem {
+	return s.UndoWarnings
+}
+
+// GetVerify returns the value of Verify.
+func (s *AiPostAiAskOKCommandsItem) GetVerify() string {
+	return s.Verify
+}
+
+// GetWarnings returns the value of Warnings.
+func (s *AiPostAiAskOKCommandsItem) GetWarnings() []AiPostAiAskOKCommandsItemWarningsItem {
+	return s.Warnings
+}
+
+// GetWhere returns the value of Where.
+func (s *AiPostAiAskOKCommandsItem) GetWhere() string {
+	return s.Where
+}
+
+// SetBasedOn sets the value of BasedOn.
+func (s *AiPostAiAskOKCommandsItem) SetBasedOn(val string) {
+	s.BasedOn = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *AiPostAiAskOKCommandsItem) SetBasis(val AiPostAiAskOKCommandsItemBasis) {
+	s.Basis = val
+}
+
+// SetCheck sets the value of Check.
+func (s *AiPostAiAskOKCommandsItem) SetCheck(val []string) {
+	s.Check = val
+}
+
+// SetCode sets the value of Code.
+func (s *AiPostAiAskOKCommandsItem) SetCode(val string) {
+	s.Code = val
+}
+
+// SetDevice sets the value of Device.
+func (s *AiPostAiAskOKCommandsItem) SetDevice(val NilAiPostAiAskOKCommandsItemDevice) {
+	s.Device = val
+}
+
+// SetPlaceholders sets the value of Placeholders.
+func (s *AiPostAiAskOKCommandsItem) SetPlaceholders(val []AiPostAiAskOKCommandsItemPlaceholdersItem) {
+	s.Placeholders = val
+}
+
+// SetSideEffect sets the value of SideEffect.
+func (s *AiPostAiAskOKCommandsItem) SetSideEffect(val string) {
+	s.SideEffect = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiPostAiAskOKCommandsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetUndo sets the value of Undo.
+func (s *AiPostAiAskOKCommandsItem) SetUndo(val string) {
+	s.Undo = val
+}
+
+// SetUndoWarnings sets the value of UndoWarnings.
+func (s *AiPostAiAskOKCommandsItem) SetUndoWarnings(val []AiPostAiAskOKCommandsItemUndoWarningsItem) {
+	s.UndoWarnings = val
+}
+
+// SetVerify sets the value of Verify.
+func (s *AiPostAiAskOKCommandsItem) SetVerify(val string) {
+	s.Verify = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *AiPostAiAskOKCommandsItem) SetWarnings(val []AiPostAiAskOKCommandsItemWarningsItem) {
+	s.Warnings = val
+}
+
+// SetWhere sets the value of Where.
+func (s *AiPostAiAskOKCommandsItem) SetWhere(val string) {
+	s.Where = val
+}
+
+// Box = follows data of this box (a finding's fix, a confirmed recommendation); general = general
+// knowledge of the AI, to check against the vendor's documentation.
+type AiPostAiAskOKCommandsItemBasis string
+
+const (
+	AiPostAiAskOKCommandsItemBasisBox     AiPostAiAskOKCommandsItemBasis = "box"
+	AiPostAiAskOKCommandsItemBasisGeneral AiPostAiAskOKCommandsItemBasis = "general"
+)
+
+// AllValues returns all AiPostAiAskOKCommandsItemBasis values.
+func (AiPostAiAskOKCommandsItemBasis) AllValues() []AiPostAiAskOKCommandsItemBasis {
+	return []AiPostAiAskOKCommandsItemBasis{
+		AiPostAiAskOKCommandsItemBasisBox,
+		AiPostAiAskOKCommandsItemBasisGeneral,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiAskOKCommandsItemBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiAskOKCommandsItemBasisBox:
+		return []byte(s), nil
+	case AiPostAiAskOKCommandsItemBasisGeneral:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiAskOKCommandsItemBasis) UnmarshalText(data []byte) error {
+	switch AiPostAiAskOKCommandsItemBasis(data) {
+	case AiPostAiAskOKCommandsItemBasisBox:
+		*s = AiPostAiAskOKCommandsItemBasisBox
+		return nil
+	case AiPostAiAskOKCommandsItemBasisGeneral:
+		*s = AiPostAiAskOKCommandsItemBasisGeneral
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiAskOKCommandsItemDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *AiPostAiAskOKCommandsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *AiPostAiAskOKCommandsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *AiPostAiAskOKCommandsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *AiPostAiAskOKCommandsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type AiPostAiAskOKCommandsItemPlaceholdersItem struct {
+	Example string `json:"example"`
+	Label   string `json:"label"`
+	// As written in the code, with its brackets.
+	Name string `json:"name"`
+}
+
+// GetExample returns the value of Example.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) GetExample() string {
+	return s.Example
+}
+
+// GetLabel returns the value of Label.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) GetLabel() string {
+	return s.Label
+}
+
+// GetName returns the value of Name.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) GetName() string {
+	return s.Name
+}
+
+// SetExample sets the value of Example.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) SetExample(val string) {
+	s.Example = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetName sets the value of Name.
+func (s *AiPostAiAskOKCommandsItemPlaceholdersItem) SetName(val string) {
+	s.Name = val
+}
+
+type AiPostAiAskOKCommandsItemUndoWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiAskOKCommandsItemUndoWarningsItem) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiAskOKCommandsItemWarningsItem struct {
+	Kind string `json:"kind"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) GetKind() string {
+	return s.Kind
+}
+
+// GetLine returns the value of Line.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) GetLine() int {
+	return s.Line
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLine sets the value of Line.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) SetLine(val int) {
+	s.Line = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiAskOKCommandsItemWarningsItem) SetText(val string) {
+	s.Text = val
 }
 
 type AiPostAiAskOKHooksItem struct {
@@ -5912,8 +7056,17 @@ func (s *AiPostAiAskOKToolCallsItem) SetTool(val string) {
 }
 
 type AiPostAiAskReq struct {
-	ConversationID OptString `json:"conversation_id"`
-	Question       string    `json:"question"`
+	// What the question is about, when asked from its page: the box adds its facts as data.
+	About          OptAiPostAiAskReqAbout `json:"about"`
+	ConversationID OptString              `json:"conversation_id"`
+	// Made up by the page, to read the progress of this question while it runs.
+	ProgressID OptString `json:"progress_id"`
+	Question   string    `json:"question"`
+}
+
+// GetAbout returns the value of About.
+func (s *AiPostAiAskReq) GetAbout() OptAiPostAiAskReqAbout {
+	return s.About
 }
 
 // GetConversationID returns the value of ConversationID.
@@ -5921,9 +7074,19 @@ func (s *AiPostAiAskReq) GetConversationID() OptString {
 	return s.ConversationID
 }
 
+// GetProgressID returns the value of ProgressID.
+func (s *AiPostAiAskReq) GetProgressID() OptString {
+	return s.ProgressID
+}
+
 // GetQuestion returns the value of Question.
 func (s *AiPostAiAskReq) GetQuestion() string {
 	return s.Question
+}
+
+// SetAbout sets the value of About.
+func (s *AiPostAiAskReq) SetAbout(val OptAiPostAiAskReqAbout) {
+	s.About = val
 }
 
 // SetConversationID sets the value of ConversationID.
@@ -5931,9 +7094,88 @@ func (s *AiPostAiAskReq) SetConversationID(val OptString) {
 	s.ConversationID = val
 }
 
+// SetProgressID sets the value of ProgressID.
+func (s *AiPostAiAskReq) SetProgressID(val OptString) {
+	s.ProgressID = val
+}
+
 // SetQuestion sets the value of Question.
 func (s *AiPostAiAskReq) SetQuestion(val string) {
 	s.Question = val
+}
+
+// What the question is about, when asked from its page: the box adds its facts as data.
+type AiPostAiAskReqAbout struct {
+	ID   string                  `json:"id"`
+	Kind AiPostAiAskReqAboutKind `json:"kind"`
+}
+
+// GetID returns the value of ID.
+func (s *AiPostAiAskReqAbout) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AiPostAiAskReqAbout) GetKind() AiPostAiAskReqAboutKind {
+	return s.Kind
+}
+
+// SetID sets the value of ID.
+func (s *AiPostAiAskReqAbout) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AiPostAiAskReqAbout) SetKind(val AiPostAiAskReqAboutKind) {
+	s.Kind = val
+}
+
+type AiPostAiAskReqAboutKind string
+
+const (
+	AiPostAiAskReqAboutKindDevice   AiPostAiAskReqAboutKind = "device"
+	AiPostAiAskReqAboutKindFinding  AiPostAiAskReqAboutKind = "finding"
+	AiPostAiAskReqAboutKindIncident AiPostAiAskReqAboutKind = "incident"
+)
+
+// AllValues returns all AiPostAiAskReqAboutKind values.
+func (AiPostAiAskReqAboutKind) AllValues() []AiPostAiAskReqAboutKind {
+	return []AiPostAiAskReqAboutKind{
+		AiPostAiAskReqAboutKindDevice,
+		AiPostAiAskReqAboutKindFinding,
+		AiPostAiAskReqAboutKindIncident,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiAskReqAboutKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiAskReqAboutKindDevice:
+		return []byte(s), nil
+	case AiPostAiAskReqAboutKindFinding:
+		return []byte(s), nil
+	case AiPostAiAskReqAboutKindIncident:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiAskReqAboutKind) UnmarshalText(data []byte) error {
+	switch AiPostAiAskReqAboutKind(data) {
+	case AiPostAiAskReqAboutKindDevice:
+		*s = AiPostAiAskReqAboutKindDevice
+		return nil
+	case AiPostAiAskReqAboutKindFinding:
+		*s = AiPostAiAskReqAboutKindFinding
+		return nil
+	case AiPostAiAskReqAboutKindIncident:
+		*s = AiPostAiAskReqAboutKindIncident
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type AiPostAiCveIDExplainOK struct {
@@ -68411,11 +69653,11 @@ func (s *DetectionGetDetectionAlertsWindow) UnmarshalText(data []byte) error {
 }
 
 type DetectionGetDetectionOverviewOK struct {
-	Alerts      DetectionGetDetectionOverviewOKAlerts `json:"alerts"`
-	GeneratedAt time.Time                             `json:"generated_at"`
+	Alerts       DetectionGetDetectionOverviewOKAlerts       `json:"alerts"`
+	BadAddresses DetectionGetDetectionOverviewOKBadAddresses `json:"bad_addresses"`
+	GeneratedAt  time.Time                                   `json:"generated_at"`
 	// Every kind, in the order of DetectionKind, zero included.
-	Kinds          []DetectionGetDetectionOverviewOKKindsItem    `json:"kinds"`
-	MirrorPortHits DetectionGetDetectionOverviewOKMirrorPortHits `json:"mirror_port_hits"`
+	Kinds []DetectionGetDetectionOverviewOKKindsItem `json:"kinds"`
 	// In display order: traps, logs, mirror_port, ips_events; a watcher this install cannot run is listed
 	// as unavailable, an engine the box does not have is never listed.
 	Watchers   []DetectionGetDetectionOverviewOKWatchersItem `json:"watchers"`
@@ -68427,6 +69669,11 @@ func (s *DetectionGetDetectionOverviewOK) GetAlerts() DetectionGetDetectionOverv
 	return s.Alerts
 }
 
+// GetBadAddresses returns the value of BadAddresses.
+func (s *DetectionGetDetectionOverviewOK) GetBadAddresses() DetectionGetDetectionOverviewOKBadAddresses {
+	return s.BadAddresses
+}
+
 // GetGeneratedAt returns the value of GeneratedAt.
 func (s *DetectionGetDetectionOverviewOK) GetGeneratedAt() time.Time {
 	return s.GeneratedAt
@@ -68435,11 +69682,6 @@ func (s *DetectionGetDetectionOverviewOK) GetGeneratedAt() time.Time {
 // GetKinds returns the value of Kinds.
 func (s *DetectionGetDetectionOverviewOK) GetKinds() []DetectionGetDetectionOverviewOKKindsItem {
 	return s.Kinds
-}
-
-// GetMirrorPortHits returns the value of MirrorPortHits.
-func (s *DetectionGetDetectionOverviewOK) GetMirrorPortHits() DetectionGetDetectionOverviewOKMirrorPortHits {
-	return s.MirrorPortHits
 }
 
 // GetWatchers returns the value of Watchers.
@@ -68457,6 +69699,11 @@ func (s *DetectionGetDetectionOverviewOK) SetAlerts(val DetectionGetDetectionOve
 	s.Alerts = val
 }
 
+// SetBadAddresses sets the value of BadAddresses.
+func (s *DetectionGetDetectionOverviewOK) SetBadAddresses(val DetectionGetDetectionOverviewOKBadAddresses) {
+	s.BadAddresses = val
+}
+
 // SetGeneratedAt sets the value of GeneratedAt.
 func (s *DetectionGetDetectionOverviewOK) SetGeneratedAt(val time.Time) {
 	s.GeneratedAt = val
@@ -68465,11 +69712,6 @@ func (s *DetectionGetDetectionOverviewOK) SetGeneratedAt(val time.Time) {
 // SetKinds sets the value of Kinds.
 func (s *DetectionGetDetectionOverviewOK) SetKinds(val []DetectionGetDetectionOverviewOKKindsItem) {
 	s.Kinds = val
-}
-
-// SetMirrorPortHits sets the value of MirrorPortHits.
-func (s *DetectionGetDetectionOverviewOK) SetMirrorPortHits(val DetectionGetDetectionOverviewOKMirrorPortHits) {
-	s.MirrorPortHits = val
 }
 
 // SetWatchers sets the value of Watchers.
@@ -68506,6 +69748,35 @@ func (s *DetectionGetDetectionOverviewOKAlerts) SetAffected(val int) {
 
 // SetTotal sets the value of Total.
 func (s *DetectionGetDetectionOverviewOKAlerts) SetTotal(val int) {
+	s.Total = val
+}
+
+type DetectionGetDetectionOverviewOKBadAddresses struct {
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
+	Daily7d []int `json:"daily_7d"`
+	// Connections to listed addresses in the window, seen in received logs or on the mirror port; the list
+	// is GET /logs/bad-connections.
+	Total int `json:"total"`
+}
+
+// GetDaily7d returns the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) GetDaily7d() []int {
+	return s.Daily7d
+}
+
+// GetTotal returns the value of Total.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) GetTotal() int {
+	return s.Total
+}
+
+// SetDaily7d sets the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) SetDaily7d(val []int) {
+	s.Daily7d = val
+}
+
+// SetTotal sets the value of Total.
+func (s *DetectionGetDetectionOverviewOKBadAddresses) SetTotal(val int) {
 	s.Total = val
 }
 
@@ -68609,244 +69880,17 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalText(data []byte
 	}
 }
 
-type DetectionGetDetectionOverviewOKMirrorPortHits struct {
-	// The newest five; the full list is GET /logs/bad-connections.
-	Latest []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem `json:"latest"`
-	// Bad-address hits seen through the mirror port in the window.
-	Total int `json:"total"`
-}
-
-// GetLatest returns the value of Latest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) GetLatest() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem {
-	return s.Latest
-}
-
-// GetTotal returns the value of Total.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) GetTotal() int {
-	return s.Total
-}
-
-// SetLatest sets the value of Latest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) SetLatest(val []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) {
-	s.Latest = val
-}
-
-// SetTotal sets the value of Total.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHits) SetTotal(val int) {
-	s.Total = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem struct {
-	Dest     string                                                          `json:"dest"`
-	DestKind DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind `json:"dest_kind"`
-	// The inventory device with src_ip; null when none has it.
-	Device NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice `json:"device"`
-	// Threat feeds that list the destination.
-	Feeds   []string                                                       `json:"feeds"`
-	SeenVia DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia `json:"seen_via"`
-	// IPv4 or IPv6 address as the event names it.
-	SrcIP string    `json:"src_ip"`
-	Ts    time.Time `json:"ts"`
-}
-
-// GetDest returns the value of Dest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDest() string {
-	return s.Dest
-}
-
-// GetDestKind returns the value of DestKind.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDestKind() DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind {
-	return s.DestKind
-}
-
-// GetDevice returns the value of Device.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetDevice() NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
-	return s.Device
-}
-
-// GetFeeds returns the value of Feeds.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetFeeds() []string {
-	return s.Feeds
-}
-
-// GetSeenVia returns the value of SeenVia.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetSeenVia() DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia {
-	return s.SeenVia
-}
-
-// GetSrcIP returns the value of SrcIP.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetSrcIP() string {
-	return s.SrcIP
-}
-
-// GetTs returns the value of Ts.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) GetTs() time.Time {
-	return s.Ts
-}
-
-// SetDest sets the value of Dest.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDest(val string) {
-	s.Dest = val
-}
-
-// SetDestKind sets the value of DestKind.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDestKind(val DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) {
-	s.DestKind = val
-}
-
-// SetDevice sets the value of Device.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetDevice(val NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) {
-	s.Device = val
-}
-
-// SetFeeds sets the value of Feeds.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetFeeds(val []string) {
-	s.Feeds = val
-}
-
-// SetSeenVia sets the value of SeenVia.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetSeenVia(val DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) {
-	s.SeenVia = val
-}
-
-// SetSrcIP sets the value of SrcIP.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetSrcIP(val string) {
-	s.SrcIP = val
-}
-
-// SetTs sets the value of Ts.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItem) SetTs(val time.Time) {
-	s.Ts = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind string
-
-const (
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP     DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind = "ip"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind = "domain"
-)
-
-// AllValues returns all DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind values.
-func (DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) AllValues() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind {
-	return []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind{
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) MarshalText() ([]byte, error) {
-	switch s {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind) UnmarshalText(data []byte) error {
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKind(data) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindIP
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDestKindDomain
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// GetID returns the value of ID.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) GetName() string {
-	return s.Name
-}
-
-// SetID sets the value of ID.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetName(val string) {
-	s.Name = val
-}
-
-type DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia string
-
-const (
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS  DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_dns"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni  DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_sni"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_http"
-	DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia = "span_flow"
-)
-
-// AllValues returns all DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia values.
-func (DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) AllValues() []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia {
-	return []DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia{
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP,
-		DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) MarshalText() ([]byte, error) {
-	switch s {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP:
-		return []byte(s), nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia) UnmarshalText(data []byte) error {
-	switch DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenVia(data) {
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanDNS
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanSni
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanHTTP
-		return nil
-	case DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow:
-		*s = DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemSeenViaSpanFlow
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type DetectionGetDetectionOverviewOKWatchersItem struct {
 	// Null when nothing can be done here (unavailable).
 	Action NilDetectionGetDetectionOverviewOKWatchersItemAction `json:"action"`
+	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
+	// except for ips_events, where an alert that repeats counts on each of its days.
+	Daily7d []int `json:"daily_7d"`
 	// One plain sentence for the row, for display only (for example "3 of 4 log sources are sending.");
 	// logic reads state.
 	Detail string `json:"detail"`
-	// What it raised in the last 7 days: trap hits, bad-address hits, log anomalies, alerts.
+	// What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs
+	// showed and the log anomalies; the ones the mirror port showed; alerts.
 	Detections7d int `json:"detections_7d"`
 	// Traps = decoy services and honey tokens (honeypot); logs = received logs matched against bad-address
 	// feeds and checked for anomalies (logs); mirror_port = DNS, TLS SNI, HTTP Host and flow metadata read
@@ -68869,6 +69913,11 @@ type DetectionGetDetectionOverviewOKWatchersItem struct {
 // GetAction returns the value of Action.
 func (s *DetectionGetDetectionOverviewOKWatchersItem) GetAction() NilDetectionGetDetectionOverviewOKWatchersItemAction {
 	return s.Action
+}
+
+// GetDaily7d returns the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKWatchersItem) GetDaily7d() []int {
+	return s.Daily7d
 }
 
 // GetDetail returns the value of Detail.
@@ -68904,6 +69953,11 @@ func (s *DetectionGetDetectionOverviewOKWatchersItem) GetState() DetectionGetDet
 // SetAction sets the value of Action.
 func (s *DetectionGetDetectionOverviewOKWatchersItem) SetAction(val NilDetectionGetDetectionOverviewOKWatchersItemAction) {
 	s.Action = val
+}
+
+// SetDaily7d sets the value of Daily7d.
+func (s *DetectionGetDetectionOverviewOKWatchersItem) SetDaily7d(val []int) {
+	s.Daily7d = val
 }
 
 // SetDetail sets the value of Detail.
@@ -223369,6 +224423,51 @@ func (o NilAiGetAiConfigOKPaused) Or(d AiGetAiConfigOKPaused) AiGetAiConfigOKPau
 	return d
 }
 
+// NewNilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice returns new NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice with value set to v.
+func NewNilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice(v AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice {
+	return NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice{
+		Value: v,
+	}
+}
+
+// NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice is nullable AiGetAiConversationsIDOKTurnsItemCommandsItemDevice.
+type NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice struct {
+	Value AiGetAiConversationsIDOKTurnsItemCommandsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) SetTo(v AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) SetToNull() {
+	o.Null = true
+	var v AiGetAiConversationsIDOKTurnsItemCommandsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) Get() (v AiGetAiConversationsIDOKTurnsItemCommandsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiConversationsIDOKTurnsItemCommandsItemDevice) Or(d AiGetAiConversationsIDOKTurnsItemCommandsItemDevice) AiGetAiConversationsIDOKTurnsItemCommandsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiGetAiConversationsIDOKTurnsItemTable returns new NilAiGetAiConversationsIDOKTurnsItemTable with value set to v.
 func NewNilAiGetAiConversationsIDOKTurnsItemTable(v AiGetAiConversationsIDOKTurnsItemTable) NilAiGetAiConversationsIDOKTurnsItemTable {
 	return NilAiGetAiConversationsIDOKTurnsItemTable{
@@ -223678,6 +224777,51 @@ func (o NilAiGetAiProfilesOKItemsItemLastTest) Get() (v AiGetAiProfilesOKItemsIt
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiGetAiProfilesOKItemsItemLastTest) Or(d AiGetAiProfilesOKItemsItemLastTest) AiGetAiProfilesOKItemsItemLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiAskOKCommandsItemDevice returns new NilAiPostAiAskOKCommandsItemDevice with value set to v.
+func NewNilAiPostAiAskOKCommandsItemDevice(v AiPostAiAskOKCommandsItemDevice) NilAiPostAiAskOKCommandsItemDevice {
+	return NilAiPostAiAskOKCommandsItemDevice{
+		Value: v,
+	}
+}
+
+// NilAiPostAiAskOKCommandsItemDevice is nullable AiPostAiAskOKCommandsItemDevice.
+type NilAiPostAiAskOKCommandsItemDevice struct {
+	Value AiPostAiAskOKCommandsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiAskOKCommandsItemDevice) SetTo(v AiPostAiAskOKCommandsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiAskOKCommandsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiAskOKCommandsItemDevice) SetToNull() {
+	o.Null = true
+	var v AiPostAiAskOKCommandsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiAskOKCommandsItemDevice) Get() (v AiPostAiAskOKCommandsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiAskOKCommandsItemDevice) Or(d AiPostAiAskOKCommandsItemDevice) AiPostAiAskOKCommandsItemDevice {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -232997,53 +234141,6 @@ func (o NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) Get() (v DetectionGe
 
 // Or returns value if set, or given parameter if does not.
 func (o NilDetectionGetDetectionAlertsOKItemsItemSrcDevice) Or(d DetectionGetDetectionAlertsOKItemsItemSrcDevice) DetectionGetDetectionAlertsOKItemsItemSrcDevice {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewNilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice returns new NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice with value set to v.
-func NewNilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice(v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
-	return NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice{
-		Value: v,
-	}
-}
-
-// NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice is nullable DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice.
-type NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice struct {
-	Value DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetTo(v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) IsNull() bool {
-	return o.Null
-}
-
-// SetToNull sets value to null.
-func (o *NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) SetToNull() {
-	o.Null = true
-	var v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Get() (v DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilDetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) Or(d DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice) DetectionGetDetectionOverviewOKMirrorPortHitsLatestItemDevice {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -268896,6 +269993,52 @@ func (o OptAiGetAiActivityResult) Get() (v AiGetAiActivityResult, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAiGetAiActivityResult) Or(d AiGetAiActivityResult) AiGetAiActivityResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAiPostAiAskReqAbout returns new OptAiPostAiAskReqAbout with value set to v.
+func NewOptAiPostAiAskReqAbout(v AiPostAiAskReqAbout) OptAiPostAiAskReqAbout {
+	return OptAiPostAiAskReqAbout{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAiPostAiAskReqAbout is optional AiPostAiAskReqAbout.
+type OptAiPostAiAskReqAbout struct {
+	Value AiPostAiAskReqAbout
+	Set   bool
+}
+
+// IsSet returns true if OptAiPostAiAskReqAbout was set.
+func (o OptAiPostAiAskReqAbout) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAiPostAiAskReqAbout) Reset() {
+	var v AiPostAiAskReqAbout
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAiPostAiAskReqAbout) SetTo(v AiPostAiAskReqAbout) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAiPostAiAskReqAbout) Get() (v AiPostAiAskReqAbout, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAiPostAiAskReqAbout) Or(d AiPostAiAskReqAbout) AiPostAiAskReqAbout {
 	if v, ok := o.Get(); ok {
 		return v
 	}

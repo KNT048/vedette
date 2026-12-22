@@ -311,13 +311,17 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 	go func() {
 		cctx, cancel := context.WithTimeout(k.life(ctx), keptTimeout)
 		defer cancel()
+		cctx, partial := notePartial(cctx)
 		v, err := e.op.compute(withPublic(cctx, k.publicSource()), k.svc, e.args) // one read of the public issues per answer
 		var body []byte
 		if err == nil {
 			body, err = json.Marshal(v)
 		}
-		f.body, f.err = body, err
 		k.mu.Lock()
+		if err == nil && partial.Load() && e.failures < partialTries {
+			body, err = nil, errPartial
+		}
+		f.body, f.err = body, err
 		if e.flight == f {
 			e.flight = nil
 		}
@@ -575,6 +579,7 @@ func (h *FindingHandlers) FeedsMoved(ctx context.Context) { h.kept.outsideChange
 // DevicesChanged says a device the lists show changed outside the findings (inventory's events: added, approved, ignored, edited,
 // deleted): every kept answer is computed again once such changes are quiet.
 func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
+	h.svc.devGen.Add(1)
 	h.watchWrites()
 	h.kept.outsideChanged(ctx, false)
 }

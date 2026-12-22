@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,9 @@ func TestWiringFirewallIPSEventRaisesAnIntrusionIncidentAndTheFindingIsUnderAtta
 	}
 	if at(ov, "watchers", 3, "id") != "ips_events" || at(ov, "watchers", 3, "state") != "watching" || at(ov, "watchers", 3, "detections_7d") != float64(3) {
 		t.Errorf("IPS watcher %v", at(ov, "watchers", 3))
+	}
+	if d := at(ov, "watchers", 3, "daily_7d"); fmt.Sprint(d) != "[0 0 0 0 0 0 3]" { // the three alerts are of the last 24 hours
+		t.Errorf("IPS watcher by day %v", d)
 	}
 	if at(ov, "watchers", 1, "id") != "logs" || at(ov, "watchers", 1, "state") != "watching" {
 		t.Errorf("logs watcher %v", at(ov, "watchers", 1))

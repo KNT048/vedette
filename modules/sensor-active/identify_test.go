@@ -440,3 +440,20 @@ func TestPortRuleNeverAfterAGentleOrNormalScan(t *testing.T) {
 		t.Errorf("gentle identified = %q %q", found, why)
 	}
 }
+
+// What the box's own versions scan reads of a device of unknown type never gives it a type that opens the normal scans; one that keeps
+// it careful stays, and so does everything that is no type.
+func TestAutomaticVersionsScanLiftsNoCare(t *testing.T) {
+	var in []observe.Observation
+	for _, k := range []string{"pc", "server", "firewall", "laptop", "camera", "plc"} {
+		in = append(in, observe.Observation{Field: observe.Kind, Value: k})
+	}
+	in = append(in, observe.Observation{Field: observe.OS, Value: "Microsoft Windows"})
+	var got []string
+	for _, o := range withoutOpenKinds(in) {
+		got = append(got, o.Value)
+	}
+	if want := []string{"camera", "plc", "Microsoft Windows"}; !slices.Equal(got, want) {
+		t.Errorf("kept %v, want %v", got, want)
+	}
+}

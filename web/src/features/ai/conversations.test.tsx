@@ -10,15 +10,24 @@ const ask = async (question: string, conversation_id?: string) => {
   return (await r.json()) as { conversation_id: string }
 }
 beforeEach(() => sessionStorage.clear()) // the half-typed question is kept per tab
-const listNav = () => screen.getByRole('navigation', { name: 'Your conversations' })
+/** Opens History and gives the list of conversations in its sheet. */
+const openList = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'History' }))
+  return screen.findByRole('navigation', { name: 'Your conversations' })
+}
+const closeList = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Your conversations' })).toBeNull())
+}
 
 describe('assistant: Ask is a conversation (S-AI-5)', () => {
-  it('a new conversation: the suggested questions are chips under the box, the list says there is none yet, and there is no separate history tab', async () => {
+  it('a new conversation: a few questions worth asking under the box, the history says there is none yet', async () => {
+    const user = userEvent.setup()
     renderApp('/assistant')
     const chips = await screen.findByRole('group', { name: 'Suggested questions' })
-    expect(within(chips).getByRole('button', { name: 'Which machines still expose RDP?' })).toBeInTheDocument()
-    expect(await within(listNav()).findByText(/No conversations yet/)).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Recent questions' })).toBeNull()
+    expect(within(chips).getAllByRole('button').length).toBeLessThanOrEqual(3)
+    expect(screen.queryByRole('navigation', { name: 'Your conversations' })).toBeNull()
+    expect(await within(await openList(user)).findByText(/No conversations yet/)).toBeInTheDocument()
   })
 
   it('a question starts a conversation; a follow-up stays in it, sends its id, and the thread reads oldest first', async () => {
@@ -30,9 +39,10 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     await user.type(box, 'Which machines still expose RDP?')
     await user.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByRole('region', { name: 'Answer to: Which machines still expose RDP?' })).toBeInTheDocument()
-    const item = await within(listNav()).findByRole('button', { name: /^Which machines still expose RDP\?/ })
+    const item = await within(await openList(user)).findByRole('button', { name: /^Which machines still expose RDP\?/ })
     expect(item).toHaveAttribute('aria-current', 'page')
     expect(item).toHaveTextContent('1 question')
+    await closeList(user)
 
     const follow = screen.getByRole('textbox', { name: 'Follow-up question' })
     expect(follow).toHaveValue('')
@@ -40,13 +50,15 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     await user.type(follow, 'Which devices are not approved yet?')
     await user.click(screen.getByRole('button', { name: 'Ask' }))
     const thread = await screen.findByRole('list', { name: 'Conversation: Which machines still expose RDP?' })
-    await waitFor(() => expect(within(thread).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
+    await waitFor(() => expect(within(thread).getAllByRole('region', { name: /^Answer to/ }).map((r) => r.getAttribute('aria-label'))).toEqual([
       'Answer to: Which machines still expose RDP?', 'Answer to: Which devices are not approved yet?',
     ]))
-    await waitFor(() => expect(within(listNav()).getAllByRole('button', { name: /^Which machines/ })[0]).toHaveTextContent('2 questions'))
-    expect(within(listNav()).queryByRole('button', { name: /^Which devices are not approved/ })).toBeNull() // no second conversation
+    const list = await openList(user)
+    await waitFor(() => expect(within(list).getAllByRole('button', { name: /^Which machines/ })[0]).toHaveTextContent('2 questions'))
+    expect(within(list).queryByRole('button', { name: /^Which devices are not approved/ })).toBeNull() // no second conversation
+    await closeList(user)
 
-    await user.click(within(listNav()).getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('button', { name: 'New conversation' }))
     expect(await screen.findByRole('textbox', { name: 'Question' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: /^Conversation:/ })).toBeNull()
   })
@@ -60,7 +72,7 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     await ask('Which of those are servers?', first.conversation_id) // used last: first in the list
     const user = userEvent.setup()
     renderApp('/assistant')
-    const nav = await screen.findByRole('navigation', { name: 'Your conversations' })
+    let nav = await openList(user)
     await waitFor(() => expect(within(nav).getAllByRole('button', { name: /^Which/ })).toHaveLength(6))
     expect(within(nav).getAllByRole('button', { name: /^Which/ })[0]).toHaveTextContent(/^Which machines still expose RDP\?/)
     expect(within(nav).queryByText(/Hikvision/)).toBeNull()
@@ -68,6 +80,7 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     await user.click(within(nav).getAllByRole('button', { name: /^Which machines still expose RDP\?/ })[0]!)
     expect(await screen.findByRole('region', { name: 'Answer to: Which of those are servers?' })).toBeInTheDocument()
 
+    nav = await openList(user) // picking one closed the sheet
     await user.type(within(nav).getByRole('searchbox', { name: 'Search your conversations' }), 'nas')
     expect(within(nav).getAllByRole('button', { name: /^Which/ })).toHaveLength(1)
     await user.clear(within(nav).getByRole('searchbox', { name: 'Search your conversations' }))
@@ -77,6 +90,7 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     expect(dialog).toHaveTextContent('and its 2 answers are removed for good')
     await user.click(within(dialog).getByRole('button', { name: 'Remove conversation' }))
     await waitFor(() => expect(within(nav).getAllByRole('button', { name: /^Which/ })).toHaveLength(5))
+    await closeList(user)
     expect(await screen.findByRole('textbox', { name: 'Question' })).toBeInTheDocument() // the open one was removed: back to a new conversation
   })
 

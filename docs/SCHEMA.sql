@@ -2535,7 +2535,7 @@ CREATE TABLE ai_activity (
     links       TEXT    CHECK (links IS NULL OR json_valid(links)),
     prev_hash   TEXT    NOT NULL CHECK (length(prev_hash) = 64),
     hash        TEXT    NOT NULL CHECK (length(hash) = 64)
-, outcome TEXT CHECK (outcome IS NULL OR outcome IN ('capped', 'not_sent')), stop TEXT CHECK (stop IS NULL OR stop IN ('end', 'max_tokens', 'tool_use', 'other')), retried INTEGER NOT NULL DEFAULT 0 CHECK (retried IN (0, 1)));
+, outcome TEXT CHECK (outcome IS NULL OR outcome IN ('capped', 'not_sent')), stop TEXT CHECK (stop IS NULL OR stop IN ('end', 'max_tokens', 'tool_use', 'other')), retried INTEGER NOT NULL DEFAULT 0 CHECK (retried IN (0, 1)), tokens_cached INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE ai_result (
     id          TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),

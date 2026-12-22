@@ -341,11 +341,11 @@ export function feedParts(f: string): { name: string; credit: string | null } {
 }
 const credits = (rows: IocPair[]) => [...new Set(rows.flatMap((r) => r.feeds.map((f) => feedParts(f).credit).filter((c): c is string => !!c)))]
 
-export type LogView = 'bad' | 'new' | 'spikes' | 'events'
-export const LOG_VIEWS: LogView[] = ['bad', 'new', 'spikes', 'events']
+export type LogView = 'bad' | 'new' | 'spikes' | 'events' | 'ai'
+export const LOG_VIEWS: LogView[] = ['bad', 'new', 'spikes', 'events', 'ai']
 
 /** One of the digest's lists: bad connections, new log types or spikes (the saved filters of the explorer). */
-function DigestView({ view }: { view: Exclude<LogView, 'events'> }) {
+function DigestView({ view }: { view: Exclude<LogView, 'events' | 'ai'> }) {
   const { t } = useTranslation('logs')
   const q = useDigest()
   const feedsOn = useModuleEnabled('feeds')
@@ -473,14 +473,15 @@ const ANCHOR: Record<string, { tab?: string; view?: LogView }> = { sources: { ta
 
 /**
  * Logs is one explorer: the headline (what today's logs say), the saved filters with their counts (bad destinations, new log types,
- * spikes, all lines), the one list they choose, then the AI digest. Settings, one level down (`?tab=sources`; `?tab=retention` of older
- * links is the same page), has every source with what it keeps, the mirror port among them, and the limit they share.
+ * spikes, all lines) and the one list they choose; the AI digest is the last of them, a view of its own while AI is on. Settings, one
+ * level down (`?tab=sources`; `?tab=retention` of older links is the same page), has every source with what it keeps, the mirror port among them, and the limit they share.
  */
 function Content() {
   const { t } = useTranslation('logs')
   const sources = useSources()
   const digest = useDigest()
   const feedsOn = useModuleEnabled('feeds')
+  const aiOn = useModuleEnabled('ai') !== false
   const [params, setParams] = useSearchParams()
   const { hash, search } = useLocation()
   const keep = useKeepListParams()
@@ -544,7 +545,7 @@ function Content() {
   const bad = d?.bad_connections ?? []
   // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
   const matchable = bad.length > 0 || (feedsOn !== false && !!d?.ioc_matching)
-  const view: LogView = LOG_VIEWS.find((v) => v === params.get('view')) ?? 'bad'
+  const view: LogView = LOG_VIEWS.find((v) => v === params.get('view') && (v !== 'ai' || aiOn)) ?? 'bad'
   const setView = (v: LogView) => setParams((prev) => { const p = new URLSearchParams(prev); if (v === 'bad') p.delete('view'); else p.set('view', v); return p }, { replace: true, preventScrollReset: true })
   return (
     <>
@@ -565,9 +566,9 @@ function Content() {
             { value: 'new', label: t('views.new'), count: d?.new.length, title: t('views.newTitle') },
             { value: 'spikes', label: t('views.spikes'), count: d?.spikes.length, title: t('views.spikesTitle') },
             { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
+            ...(aiOn ? [{ value: 'ai' as const, label: t('views.ai'), title: t('views.aiTitle') }] : []),
           ]} />
-          {view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
-          <Slot name="logs.panels" props={{}} />
+          {view === 'ai' ? <Slot name="logs.panels" props={{}} /> : view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
         </>
       )}
     </>

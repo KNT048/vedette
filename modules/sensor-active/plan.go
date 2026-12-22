@@ -75,7 +75,7 @@ func (s *Service) DeviceOutlook(ctx context.Context, id string, sweepAt *time.Ti
 	if err != nil {
 		return out, err
 	}
-	if !dec.Allowed || dec.Never {
+	if !dec.checkable() {
 		return out, nil
 	}
 	if out.NextFullPortsAt, err = s.nextFullPorts(ctx, st, dec, id, sweepAt); err != nil {
@@ -136,7 +136,7 @@ func (s *Service) nextOwed(ctx context.Context, st Settings, dec Decision, id st
 		return s.afterQueue(st, s.inWindow(st, s.clock(), 0)), nil
 	}
 	// A normal scan was made lately: the next one is owed once it is owedRetry old (only a device that had a gentle look).
-	if o.queuedNow == 0 && o.busy > 0 && o.gentle > 0 && !dec.Fragile && !dec.Unclassified && !dec.FirstGentle && o.lastNormal != "" {
+	if o.queuedNow == 0 && o.busy > 0 && o.gentle > 0 && !dec.Fragile && (!dec.Unclassified || dec.VersionsOnly) && !dec.FirstGentle && o.lastNormal != "" {
 		if last, err := time.Parse(time.RFC3339Nano, o.lastNormal); err == nil {
 			return s.afterQueue(st, s.inWindow(st, last.Add(owedRetry), 0)), nil
 		}
@@ -373,7 +373,7 @@ func (s *Service) plan(ctx context.Context, in PlanInput) (planned, error) {
 		if err != nil {
 			return planned{}, err
 		}
-		if !dec.Allowed || dec.Never {
+		if !dec.checkable() {
 			continue
 		}
 		o, err := s.owedState(ctx, id, since)

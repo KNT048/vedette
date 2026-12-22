@@ -16,6 +16,8 @@ const (
 	AiGetAiActivitySettingsOperation                                 OperationName = "AiGetAiActivitySettings"
 	AiGetAiActivityVerifyOperation                                   OperationName = "AiGetAiActivityVerify"
 	AiGetAiAskConnectionsOperation                                   OperationName = "AiGetAiAskConnections"
+	AiGetAiAskProgressIDOperation                                    OperationName = "AiGetAiAskProgressID"
+	AiGetAiAskSuggestionsOperation                                   OperationName = "AiGetAiAskSuggestions"
 	AiGetAiAssignmentsOperation                                      OperationName = "AiGetAiAssignments"
 	AiGetAiAssignmentsSuggestionOperation                            OperationName = "AiGetAiAssignmentsSuggestion"
 	AiGetAiConfigOperation                                           OperationName = "AiGetAiConfig"

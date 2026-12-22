@@ -291,14 +291,11 @@ func versioned(f Fix) bool { return f.Kind == FixUpdate && f.Version != "" }
 // applies to a block); when none leaves them all, the lowest that leaves the most. A CVE the target does not leave is not covered and
 // is not deferred, so the group never says an update covers a CVE it does not. It reads only the catalogue and the device, never the AI.
 func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, map[string]bool) {
-	in := swInfoOn(s, a)
+	line, keys := swInfoOn(s, a), rowKeys(s)
 	stated := make([][]fixedEntry, len(vs))
 	cands := map[string]bool{fix: true}
 	for i, v := range vs {
-		var key []identity
-		if keyedTo(s, v) {
-			key = keyIDs(v)
-		}
+		in, key := fixNames(line, keys, v)
 		for _, e := range fixedPartsOf(in, v, key).ents {
 			if e.r.IsZero() && e.c.Version.Kind != Value && e.c.Version.Kind != Any {
 				continue // no version ("-"): says nothing about a release. Every version ("*" with no bound) holds every release
@@ -322,7 +319,7 @@ func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, 
 	for _, x := range list {
 		got := map[string]bool{}
 		for i, v := range vs {
-			if !slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return holds(in, product, e, x) }) {
+			if !slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return holds(line, product, e, x) }) {
 				got[v.CVE] = true
 			}
 		}

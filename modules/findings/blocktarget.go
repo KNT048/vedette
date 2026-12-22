@@ -265,10 +265,7 @@ func rangeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
 	if _, ok := windowsFixedIn(in, v); ok {
 		return nil
 	}
-	var key []identity
-	if keyedTo(s, v) {
-		key = keyIDs(v)
-	}
+	in, key := fixNames(in, rowKeys(s), v)
 	if f := fixedInSoftware(in, v, key); f == nil || f.Kind != "fixed" {
 		return nil
 	}

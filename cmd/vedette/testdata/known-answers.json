@@ -1266,7 +1266,7 @@
    "truth": "affected",
    "fixed": "16.0.10417.20037",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2025-53770",
-   "vedette": "silent",
+   "vedette": "affected",
    "program": "Microsoft Corporation"
   },
   {
@@ -1277,7 +1277,7 @@
    "truth": "not_affected",
    "fixed": "16.0.10417.20037",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2025-53770",
-   "vedette": "silent",
+   "vedette": "affected",
    "program": "Microsoft Corporation"
   },
   {
@@ -1288,7 +1288,7 @@
    "truth": "affected",
    "fixed": "16.0.18526.20508",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2025-53770",
-   "vedette": "silent",
+   "vedette": "affected",
    "program": "Microsoft Corporation"
   },
   {
@@ -1486,7 +1486,7 @@
    "truth": "affected",
    "fixed": "10.0.9",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2024-45519",
-   "vedette": "silent",
+   "vedette": "affected",
    "pick": "zimbra-collaboration"
   },
   {

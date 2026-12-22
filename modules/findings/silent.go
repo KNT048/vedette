@@ -77,12 +77,7 @@ func whySilent(dm *devMatch, i, vi int) string {
 	if in.winOnly != 0 {
 		return SilentWindowsRevision
 	}
-	keyed := keyedBy(dm.keys[i], keyOf(v))
-	var key []identity
-	if keyed {
-		key = keyIDs(v)
-	}
-	m, out := matchOne(dm.a, s, in, v, keyed, key, dm.named[i][vi], dm.now)
+	m, out, in, _ := readNames(dm.a, s, in, v, dm.keys[i], keyOf(v), nil, dm.named[i][vi], dm.now)
 	if out == outNone && !m.lineUnlisted {
 		if m.silent == "" && schemeDecides(dm.a, s, in, v) {
 			// viaNVD reads a line with a version only where the vendor's rows decide it (schemeNames) or NVD's list names it: rows of the

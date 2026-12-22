@@ -4,6 +4,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+- A program whose name carries a release year, an edition or a language after the product's name ("Microsoft SharePoint Server 2019"), or one word more or less than the exploited list writes ("Zimbra Collaboration" for "Zimbra Collaboration Suite"), is now matched with the list's product. Before, such a program showed nothing for its exploited CVEs. A finding found this way stays open after an update until you mark it handled.
+
 ## [1.2.4] - 2026-12-22
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.

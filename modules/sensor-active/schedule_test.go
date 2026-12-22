@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -306,6 +307,57 @@ func TestPendingGentleScanRunsAtTheFirstWindowTick(t *testing.T) {
 	}
 	if p.reads != 1 {
 		t.Fatalf("the waiting devices were read %d times: once per start", p.reads)
+	}
+}
+
+// A device of unknown type that most likely is one a scan does not harm gets the versions scan after its gentle one, once: -sV, never
+// -O, at the policy's rate. One the policy says nothing of stays passive.
+func TestWindowReadsTheVersionsOfALikelyType(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, fakeOpts{})
+	e.inv.addrs = map[netip.Addr]string{netip.MustParseAddr("192.168.10.20"): "a-web", netip.MustParseAddr("192.168.10.30"): "a-printer"}
+	first := sa.Decision{Allowed: true, Rate: 1, Reason: "first_gentle_scan", FirstGentle: true, Unclassified: true}
+	e.inv.decision = map[string]sa.Decision{"a-web": first, "a-printer": first}
+	for _, id := range []string{"a-web", "a-printer"} {
+		if err := e.svc.Enqueue(e.ctx(), id, "discovered"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	markSweepDone(t, e, "saj-sweep-a")
+	if err := e.svc.Tick(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	passive := sa.Decision{Reason: "unclassified_passive_only", Unclassified: true, Scope: "inside_network"}
+	likely := passive
+	likely.VersionsOnly, likely.Rate, likely.IP = true, 7, netip.MustParseAddr("192.168.10.20")
+	e.inv.mu.Lock()
+	e.inv.decision = map[string]sa.Decision{"a-web": likely, "a-printer": passive}
+	e.inv.mu.Unlock()
+	for day := 10; day <= 11; day++ { // the second window owes nothing
+		e.setClock(local(day, 2, 0))
+		markSweepDone(t, e, "saj-sweep-"+strconv.Itoa(day))
+		if err := e.svc.Tick(e.ctx()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var web int
+	for _, c := range e.nm.calls(t) {
+		switch {
+		case slices.Contains(c, "-O"):
+			t.Errorf("OS detection of a device of unknown type: %v", c)
+		case slices.Contains(c, "192.168.10.30") && slices.Contains(c, "-sV"):
+			t.Errorf("a versions scan nothing allows: %v", c)
+		case slices.Contains(c, "192.168.10.20") && slices.Contains(c, "-sV"):
+			if slices.Contains(c, "--top-ports") { // the other run is the same check's extra ports
+				web++
+			}
+			if i := slices.Index(c, "--max-rate"); i < 0 || c[i+1] != "7" {
+				t.Errorf("rate of %v, want 7", c)
+			}
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'versions'`); n != 1 || web != 1 {
+		t.Fatalf("%d versions probes, %d runs with -sV, want 1", n, web)
 	}
 }
 

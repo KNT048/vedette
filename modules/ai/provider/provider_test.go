@@ -107,7 +107,7 @@ func TestAnthropicWireFormat(t *testing.T) {
 	if b["output_config"].(map[string]any)["format"].(map[string]any)["type"] != "json_schema" {
 		t.Fatalf("structured output missing: %v", b["output_config"])
 	}
-	want := Response{Text: "Hello world", Usage: Usage{12, 7}, Stop: StopToolUse, Model: "m-1-actual"}
+	want := Response{Text: "Hello world", Usage: Usage{InputTokens: 12, OutputTokens: 7}, Stop: StopToolUse, Model: "m-1-actual"}
 	if resp.Text != want.Text || resp.Usage != want.Usage || resp.Stop != want.Stop || resp.Model != want.Model {
 		t.Fatalf("response: %+v", resp)
 	}
@@ -147,7 +147,7 @@ func TestOpenAIWireFormat(t *testing.T) {
 		if got.body["response_format"].(map[string]any)["type"] != "json_schema" || got.body["tools"] == nil {
 			t.Fatalf("tools/response_format missing: %v", got.body)
 		}
-		if resp.Stop != StopToolUse || resp.Usage != (Usage{20, 5}) || resp.ToolCalls[0].ID != "call_1" || string(resp.ToolCalls[0].Arguments) != `{"ip":"10.0.0.3"}` {
+		if resp.Stop != StopToolUse || resp.Usage != (Usage{InputTokens: 20, OutputTokens: 5}) || resp.ToolCalls[0].ID != "call_1" || string(resp.ToolCalls[0].Arguments) != `{"ip":"10.0.0.3"}` {
 			t.Fatalf("response: %+v", resp)
 		}
 	}
@@ -194,7 +194,7 @@ func TestGeminiWireFormat(t *testing.T) {
 	if contents[1].(map[string]any)["role"] != "model" || contents[2].(map[string]any)["parts"].([]any)[0].(map[string]any)["functionResponse"] == nil {
 		t.Fatalf("contents: %v", contents)
 	}
-	if resp.Text != "Answer." || resp.Usage != (Usage{30, 10}) || resp.Stop != StopToolUse || resp.ToolCalls[0].Name != "search_assets" || resp.Model != "gem-1" {
+	if resp.Text != "Answer." || resp.Usage != (Usage{InputTokens: 30, OutputTokens: 10}) || resp.Stop != StopToolUse || resp.ToolCalls[0].Name != "search_assets" || resp.Model != "gem-1" {
 		t.Fatalf("response: %+v", resp)
 	}
 }
@@ -491,7 +491,7 @@ func (f *probeFake) Complete(_ context.Context, r Request) (Response, error) {
 	case r.Schema != nil:
 		return Response{Text: `{"ok":true}`}, nil
 	}
-	return Response{Text: "ok", Usage: Usage{14, 3}}, nil
+	return Response{Text: "ok", Usage: Usage{InputTokens: 14, OutputTokens: 3}}, nil
 }
 
 func TestProbeReportsLatencyTokensAndCapabilities(t *testing.T) {

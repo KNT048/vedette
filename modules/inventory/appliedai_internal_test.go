@@ -465,6 +465,7 @@ func TestAINothingCalledForAStatedDevice(t *testing.T) {
 	e, f := readerEnv(t)
 	e.device("a1", "", "snmp", "Brother")
 	e.observe("a1", "model", "snmp", "DCP-T720DW")
+	e.exec(`UPDATE inv_asset SET kind = 'printer'`) // its type too, or its profile is read for that
 	e.say("a1", "mdns", printerText, e.now)
 	f.answers[printerText] = brotherReading()
 	e.pass()
@@ -472,6 +473,7 @@ func TestAINothingCalledForAStatedDevice(t *testing.T) {
 		t.Fatalf("calls %+v for a device a source names", f.calls)
 	}
 	e.device("a2", "", "passive", "Brother Industries, Ltd.")
+	e.exec(`UPDATE inv_asset SET kind = 'printer'`)
 	e.say("a2", "mdns", printerText, e.now)
 	e.pass()
 	if !slices.Equal(f.texts(), []string{printerText}) {

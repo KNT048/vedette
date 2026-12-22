@@ -71,6 +71,9 @@ type LineStatement struct {
 	RejectedAt                time.Time
 	// Research is the research behind the reading (fnd_line_research, P-12); nil for a reading of the pages the box fetched.
 	Research *LineResearch
+	// healed: the stored row says unsure and heal reads it as affected. Such a reading never opened a finding before, so it never stands
+	// as the older answer a finding rests on (lineReading.held), and readingsFor asks the record's own rows first.
+	healed bool
 }
 
 func statementKey(cve, product, line, record, page string) string {
@@ -96,6 +99,26 @@ func (st LineStatement) identity() string {
 // the line's own rows alone is read once more (the old reading applies until then, P-3).
 func recordHash(stamp string) string { return hashHex("rec2\x1f" + stamp) }
 
+// inferredNoLine is in the reason of an inferred reading kept unsure because its quote named no release of the line (readingOfAnswer).
+const inferredNoLine = " opens only from a quote that names a release of this line: "
+
+// heal gives a stored reading the answer the AI gave when only the words it put in the line made the box keep it as unsure (an earlier
+// version read the line from those words alone, onQuotedTrain): no AI call. Only a reading of the CVE record kept unsure for exactly
+// that reason (inferredNoLine): one of a page skipped the checks of the page, and any other reason is a rule that decided.
+func (st *LineStatement) heal() {
+	if st.Status != StatementUnsure || !st.QuoteFound || st.URL != "" || st.Research == nil || st.Research.Detail.Verdict != StatementAffected {
+		return
+	}
+	if !strings.HasPrefix(st.Reason, "An inference from ") || !strings.Contains(st.Reason, inferredNoLine) {
+		return
+	}
+	if t, ok := st.onQuotedTrain(CheckID{Product: st.Product, Line: st.Line, Version: st.Line}); ok {
+		_, why, _ := strings.Cut(st.Reason, inferredNoLine)
+		t.Status, t.Reason, t.healed = StatementAffected, why, true
+		*st = t
+	}
+}
+
 // pageHash is the identity of a page's text as the box fetched it.
 func pageHash(text string) string { return hashHex("page1\x1f" + text) }
 
@@ -112,6 +135,7 @@ func scanStatement(sc scanner) (LineStatement, error) {
 		return LineStatement{}, err
 	}
 	st.Research = parseResearch(research)
+	st.heal()
 	var err error
 	if st.AskedAt, err = parseTS(asked); err != nil {
 		return LineStatement{}, err
@@ -243,7 +267,8 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 			continue
 		}
 		own := st.Line == id.Line
-		if !own && !st.coversLine(id) {
+		onTrain := st.Basis == BasisInferred && st.Status == StatementAffected && st.boundsOnly() && st.namedByRelease(id)
+		if !own && !onTrain && !st.coversLine(id) {
 			continue
 		}
 		if st.withdrawn() { // as if never stored: no opener, no proposal, the line due for research
@@ -271,7 +296,7 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 				older = true
 				continue
 			}
-			if older && st.CVE == cve && st.Product == id.Product && st.Line == id.Line && st.RejectedBy == "" && !st.withdrawn() &&
+			if older && st.CVE == cve && st.Product == id.Product && st.Line == id.Line && st.RejectedBy == "" && !st.withdrawn() && !st.healed &&
 				st.verdictFor(id) == VerdictAffected {
 				r.held = st
 				break
@@ -667,6 +692,41 @@ func (st LineStatement) namedByRelease(id CheckID) bool {
 	return n > 0
 }
 
+// onQuotedTrain is an inferred "affected" with its release line read from the quote itself, when the line the AI named does not place
+// id's version: the train of a "before X" of the quote that the version is on (onFixTrain, at least two numbers: "16.0.17932" of
+// "before 16.0.17932.21216"). Which words an AI puts in the line ("officeltsc2024", "16.0.0", the train) differs from answer to answer;
+// the sentence it quotes does not. ok only when the quote then names the version (namedByRelease: before every release of the train).
+func (st LineStatement) onQuotedTrain(id CheckID) (LineStatement, bool) {
+	if st.Basis != BasisInferred || st.Status == StatementNotAffected || st.coversLine(id) || st.namedByRelease(id) {
+		return st, false
+	}
+	x := st.quotedFix(id)
+	i := strings.LastIndexAny(x, ".-_")
+	if i <= 0 || !strings.Contains(x[:i], ".") {
+		return st, false
+	}
+	st.StatedLine = x[:i]
+	return st, st.boundsOnly() && st.namedByRelease(id)
+}
+
+// boundsOnly says every release of the stated line the quote names is the end of a range ("before X") or its start ("from X", "after X"):
+// the range the quote states then holds for any release of the line. A release written another way ("7.2.3 and later before 7.2.9") may
+// start the range too, so the quote says nothing for a release it does not name.
+func (st LineStatement) boundsOnly() bool {
+	for _, at := range reVersionToken.FindAllStringIndex(st.Quote, -1) {
+		if tok := st.Quote[at[0]:at[1]]; tok != st.StatedLine && !dottedPrefix(st.StatedLine, tok) {
+			continue
+		}
+		if to := st.Quote[:at[0]]; !reUpperBound.MatchString(to) && !reLowerBound.MatchString(to) {
+			return false
+		}
+	}
+	return true
+}
+
+// reUpperBound is the words before a release that ends a range (reBefore).
+var reUpperBound = regexp.MustCompile(`(?i)\b(?:before|prior to|earlier than)\s+(?:version\s+|v)?$`)
+
 // fix is the fix a finding the reading opened says for id: the stated fixed release, kept only when the quote names it; else the
 // release a "before X" of the quote names on id's own train, when id is before it; none for a reading inferred from another product's
 // line (BasisInferred) or one whose quote does not pair its versions with this product's name (BasisUnpaired).
@@ -762,11 +822,26 @@ func readingsFor(ctx context.Context, q querier, qs []Question) (map[string]line
 		if x.CheckKey == "" || x.Detail.Check == nil {
 			continue
 		}
-		if r := readingFor(sts, x.CVE, *x.Detail.Check); r.applied != nil || r.rejected != nil || r.withdrawn != nil {
+		r := readingFor(sts, x.CVE, *x.Detail.Check)
+		if a := r.applied; a != nil && a.healed && x.ownRowsOnLine(a.StatedLine) { // as a new reading: the product's own row decides (ownRowOnLine)
+			c := *a
+			c.Status = StatementUnsure
+			r.applied = &c
+		}
+		if r.applied != nil || r.rejected != nil || r.withdrawn != nil {
 			out[x.CheckKey] = r
 		}
 	}
 	return out, nil
+}
+
+// ownRowsOnLine says one of the record's rows about the question's own product names a release of line, or that the question holds only
+// the first of its rows.
+func (q Question) ownRowsOnLine(line string) bool {
+	rows := q.undecidedRows()
+	return len(rows) >= undecidedRows || slices.ContainsFunc(rows, func(r string) bool {
+		return slices.ContainsFunc(reVersionToken.FindAllString(r, -1), func(tok string) bool { return tok == line || dottedPrefix(line, tok) })
+	})
 }
 
 // due says the line of id should be read again: no reading yet, the CVE record changed since the newest one, an unsure reading older

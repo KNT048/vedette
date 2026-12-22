@@ -168,6 +168,7 @@ func (s *Service) saveMirror(ctx context.Context, all []mirrorLine, pol map[stri
 		return nil
 	}
 	var size pages
+	var total int64
 	var full bool
 	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) (err error) {
 		if full, err = storeLines(ctx, tx, lines, pol); err != nil {
@@ -178,13 +179,16 @@ func (s *Service) saveMirror(ctx context.Context, all []mirrorLine, pol map[stri
 				return err
 			}
 		}
+		if total, err = keptBytes(ctx, tx); err != nil {
+			return err
+		}
 		size, err = measure(ctx, tx)
 		return err
 	}); err != nil {
 		return err
 	}
 	s.mirrorDone(seen)
-	if full || (spaceErr == nil && size.used > space.effective()) {
+	if full || (spaceErr == nil && space.over(total, size.used)) {
 		s.startPurge()
 	}
 	return nil

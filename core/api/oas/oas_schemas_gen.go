@@ -217659,8 +217659,8 @@ type LogsGetLogsSourcesOK struct {
 	// Disk space the kept logs take, in bytes (the log database and its write-ahead log); null when it
 	// cannot be read.
 	LogsBytes NilInt `json:"logs_bytes"`
-	// Disk space the kept logs use, in bytes: the pages of the log database in use, what the shared limit
-	// counts; null when it cannot be read.
+	// About how much disk space the kept logs of every source use, in bytes: the sum of their kept_bytes,
+	// what the shared limit counts; null when it cannot be read.
 	LogsUsedBytes NilInt `json:"logs_used_bytes"`
 	// The lower shared limit an administrator chose, in bytes; null = automatic.
 	MaxBytes NilInt `json:"max_bytes"`

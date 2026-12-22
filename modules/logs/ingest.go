@@ -65,8 +65,8 @@ func isControl(r rune) bool {
 // are dropped and counted (FORBID-5). At most MaxBatch lines (ErrBatchTooLarge). A line's time is its receive time,
 // receive time, and one outside [now - what its source keeps, now] (zero, in the future, older) is now: a line
 // dated on that boundary would be deleted by the next purge. The lines of a source that does not save them (Policy) are read like the
-// others, for the counters, the matching and Received, and are not written. When the pages logs.db uses pass the bound (the
-// storage limit, or the disk room: limits, read from a cache) the purge job is woken (at most one purge at a time, in the job); Ingest
+// others, for the counters, the matching and Received, and are not written. When what the sources keep passes the shared limit, or
+// the pages of logs.db the disk room (limits, read from a cache), the purge job is woken (at most one purge at a time, in the job); Ingest
 // never waits for it. While storing is paused (the disk is nearly full for reasons other than the logs: settlePause) the lines of
 // declared sources are not written to logs_events and are counted (IngestResult.Dropped); the counters, the IOC hits and Received go
 // on as usual, and the purge is not woken.
@@ -124,8 +124,14 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	space, spaceErr := s.spaceNow(ctx)
 	paused := spaceErr == nil && space.paused
 	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
+	for k, v := range sigs.daily { // the sample is a copy of a line: none is kept of a source that does not save its lines
+		if !pol[k.source].SaveLines {
+			v.sample = ""
+		}
+	}
 	hits, _ := s.matchIOC(ctx, sigs.conns, names) // before the transaction: the writer is not held while the feeds are read
 	var size pages
+	var total int64
 	var full bool
 	var fresh []iocRow
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
@@ -151,6 +157,9 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		if err := s.storeIOC(ctx, tx, hits, &fresh); err != nil {
 			return err
 		}
+		if total, err = keptBytes(ctx, tx); err != nil { // one row per source
+			return err
+		}
 		size, err = measure(ctx, tx) // two PRAGMAs of the transaction: no scan
 		return err
 	})
@@ -174,7 +183,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		return res, nil
 	}
 	res.Stored = len(save)
-	if full || (spaceErr == nil && size.used > space.effective()) {
+	if full || (spaceErr == nil && space.over(total, size.used)) {
 		s.startPurge()
 	}
 	return res, nil

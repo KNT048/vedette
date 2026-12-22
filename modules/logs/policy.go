@@ -176,6 +176,14 @@ func sourceSizes(ctx context.Context, q querier) ([]sourceSize, error) {
 	return out, rows.Err()
 }
 
+// keptBytes is about what every source together keeps on disk (the sum of sourceSize.disk): what the shared limit counts.
+func keptBytes(ctx context.Context, q rowQuerier) (n int64, err error) {
+	if err = q.QueryRowContext(ctx, `SELECT coalesce(sum(bytes + lines * ?), 0) FROM logs_source_size`, rowOverhead).Scan(&n); err != nil {
+		return 0, fmt.Errorf("logs: reading the size of the sources: %w", err)
+	}
+	return n, nil
+}
+
 // kept is what each source keeps now, for the sources page.
 func (s *Service) kept(ctx context.Context) (map[string]Kept, error) {
 	sizes, err := sourceSizes(ctx, s.cfg.Volume.Reader())

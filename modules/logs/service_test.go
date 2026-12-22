@@ -453,14 +453,14 @@ func TestPurgeChunksCapAndContext(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, slices.Repeat([]string{strings.Repeat("0123456789", 100)}, 500)...)); err != nil { // 500 KB
 		t.Fatal(err)
 	}
-	limit := e.used() * 6 / 10
+	limit := e.kept() * 6 / 10
 	e.limit(limit)
 	e.svc.chunk = 20
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Over == 0 || res.Over >= 500 || res.Expired != 0 {
 		t.Fatalf("over the bound: %+v %v", res, err)
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the limit)", used, limit-limit/10)
 	}
 	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 500-res.Over || count(t, e.vol, `SELECT min(id) FROM logs_events`) != res.Over+1 {
@@ -635,6 +635,9 @@ func (e *env) bulkSized(sourceID string, n, size int, ts time.Time) {
 		if _, err := tx.ExecContext(e.t.Context(), `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?) INSERT INTO logs_events (ts, source_id, line) SELECT ?, ?, substr('l' || hex(zeroblob(?)), 1, ?) FROM c`, n, store.FormatTS(ts), sourceID, size, size); err != nil {
 			return err
 		}
+		if err := addSize(e.t.Context(), tx, sourceID, int64(n*size), int64(n)); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_volume SET line_bytes = line_bytes + ?`, n*size)
 		return err
 	})
@@ -643,7 +646,7 @@ func (e *env) bulkSized(sourceID string, n, size int, ts time.Time) {
 	}
 }
 
-// used is what the storage limit counts: the pages logs.db uses, in bytes.
+// used is what the disk room counts: the pages logs.db uses, in bytes (kept is what the shared limit counts).
 func (e *env) used() int64 {
 	e.t.Helper()
 	p, err := measure(e.t.Context(), e.vol.Reader())
@@ -833,7 +836,7 @@ func TestPurgeKeepsLiveMarksAndAuditsTheCapAlone(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil {
 		t.Fatal(err)
 	}
-	e.limit(e.used() - 20_000)
+	e.limit(e.kept() - 20_000)
 	e.svc.chunk = 1 // one line per chunk
 	chunks := 0
 	e.svc.afterChunk = func() { chunks++ }
@@ -938,7 +941,7 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	limit := e.used() + 60_000
+	limit := e.kept() + 60_000
 	e.limit(limit)
 	stop, passes := e.runJob()
 	if e.pass(passes) != true {
@@ -965,7 +968,7 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	if !e.pass(passes) {
 		t.Fatal("the kick did not run a purge")
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the bound)", used, limit-limit/10)
 	}
 	if err := stop(); !errors.Is(err, context.Canceled) {
@@ -1124,7 +1127,7 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil { // 100 KB fresh
 		t.Fatal(err)
 	}
-	e.limit(e.used() * 8 / 10) // over; the expired half alone leaves about 55% of it, under 72%
+	e.limit(e.kept() * 8 / 10) // over; the expired half alone leaves about 55% of it, under 72%
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Expired != 100 || res.Over != 0 {
 		t.Fatalf("%+v %v, want 100 expired and nothing over", res, err)
@@ -1134,8 +1137,8 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	}
 }
 
-// The line counter of logs_volume is kept for an older binary only: a counter that is far too high deletes nothing, the bound is the
-// pages logs.db uses.
+// The line counter of logs_volume is kept for an older binary only: a counter that is far too high deletes nothing: the sizes
+// taken from it are never more than the pages logs.db uses.
 func TestPurgeIgnoresTheLineCounter(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -1171,7 +1174,7 @@ func TestKickedPurgesStartAMinuteApart(t *testing.T) {
 		e := newEnv(t)
 		e.svc.now = time.Now // the bubble's clock: the timers and the gap agree
 		s := e.add("FW", "192.168.10.1")
-		e.limit(e.used() + 50_000)
+		e.limit(e.kept() + 50_000)
 		big := func() []Line { return kb(s.ID, time.Now(), 150) } // 150 KB: over on its own
 		started := func() int {
 			return count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`)
@@ -1305,7 +1308,7 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
 	e.bulkSized(s.ID, 1500, 1000, *e.clock) // 1,500 lines of 1,000 bytes
-	limit := e.used() / 2
+	limit := e.kept() / 2
 	e.limit(limit)
 	sched := jobs.New(slog.New(slog.DiscardHandler), offGate{}, func() time.Time { return *e.clock })
 	for _, j := range Jobs(e.svc) {
@@ -1322,7 +1325,7 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used, want at most %d", used, limit-limit/10)
 	}
 }

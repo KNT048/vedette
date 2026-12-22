@@ -128,7 +128,7 @@
     "deleted": "Log source deleted.",
     "deleteTitle": "Delete log source {{name}}?",
     "deleteBody": "The box stops accepting logs from this IP.",
-    "deleteBodyInfo": "Logs already received are kept until the retention period ends. The device configuration is not removed.",
+    "deleteBodyInfo": "Logs already saved are kept for as long as this source kept them. The device configuration is not removed.",
     "kindSearch": "Find your device or software",
     "kindPlaceholder": "Try FortiGate, Synology, nginx, Windows…",
     "matches_one": "{{count}} match",

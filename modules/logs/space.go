@@ -82,47 +82,46 @@ type limits struct {
 	paused  bool
 }
 
-// cap is the shared limit: the chosen one or the automatic one, whichever is lower (0: neither is known).
+// cap is the shared limit: the chosen one or the automatic one, whichever is lower. With none chosen and no disk reading yet in this
+// process (statfs failing since the start) it is the default limit: never no bound at all. It holds what the sources keep by their own
+// counters (sourceSize.disk): the pages of logs.db do not say it, because a page holds lines of several sources and is freed only once
+// all of them are gone.
 func (l limits) cap() int64 {
 	switch {
-	case !l.disk:
+	case !l.disk && l.max > 0:
 		return l.max
+	case !l.disk:
+		return DefaultMaxBytes
 	case l.max > 0:
 		return min(l.max, max(l.share, l.keepMin))
 	}
 	return max(l.share, l.keepMin)
 }
 
-// effective is the bound the purge holds the pages in use under: the shared limit or the disk room, whichever is lower, the disk room
-// never under keepMin (a disk short for reasons other than the logs pauses storing instead of deleting every line). With no limit and no
-// disk reading yet in this process (statfs failing since the start), the default limit bounds the logs: never no bound at all.
-func (l limits) effective() int64 {
-	e := int64(math.MaxInt64)
-	if c := l.cap(); c > 0 {
-		e = c
+// diskRoom is what the pages in use may take before the disk floor, never under keepMin (a disk short for reasons other than the logs
+// pauses storing instead of deleting every line).
+func (l limits) diskRoom() int64 {
+	if !l.disk {
+		return math.MaxInt64
 	}
-	switch {
-	case l.disk:
-		e = min(e, max(l.room, l.keepMin))
-	case l.max == 0:
-		e = DefaultMaxBytes
-	}
-	return e
+	return max(l.room, l.keepMin)
 }
 
-// byDisk says the disk, not the shared limit, is the bound: the disk floor, or the default limit that stands in for an unreadable disk.
-func (l limits) byDisk() bool {
-	c := l.cap()
-	return c == 0 || (l.disk && max(l.room, l.keepMin) < c)
-}
+// effective is what the logs may take now: the shared limit or the disk room, whichever is lower.
+func (l limits) effective() int64 { return min(l.cap(), l.diskRoom()) }
 
-// cutTo is what a purge over the bound deletes down to: 90% of the bound, so that not every batch wakes it, but never under keepMin
-// when the disk is the bound.
-func (l limits) cutTo() int64 {
-	b := l.effective()
-	t := b - b/10
-	if l.byDisk() {
-		t = max(t, min(b, l.keepMin))
+// byDisk says the disk floor, not the shared limit, is the lower bound.
+func (l limits) byDisk() bool { return l.diskRoom() < l.cap() }
+
+// over says that what the sources keep is over the shared limit, or the pages in use over the disk room.
+func (l limits) over(kept, used int64) bool { return kept > l.cap() || used > l.diskRoom() }
+
+// cutTo is what a purge over a bound deletes down to: 90% of it, so that not every batch wakes it, but never under keepMin when the
+// bound comes from the disk and not from a choice.
+func (l limits) cutTo(bound int64) int64 {
+	t := bound - bound/10
+	if bound != l.max {
+		t = max(t, min(bound, l.keepMin))
 	}
 	return t
 }
@@ -333,8 +332,8 @@ func (s *Service) storageView(ctx context.Context, out *SourcesView) error {
 			out.AutoBytes = &a
 		}
 	}
-	if p, err := measure(ctx, s.cfg.Volume.Reader()); err == nil {
-		out.LogsUsedBytes = &p.used
+	if n, err := keptBytes(ctx, s.cfg.Volume.Reader()); err == nil {
+		out.LogsUsedBytes = &n
 	}
 	if free, total, err := s.disk(s.cfg.DataDir); err == nil && total > 0 {
 		floor := diskFloor(total)
@@ -409,7 +408,7 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk,
 		if err := s.cfg.Alert(store.Detach(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: the alert about the full disk was not sent", "error", err)
 		}
-	case marked && !cutByDisk && ((l.cap() > 0 && l.cap() <= l.room) || used <= l.room/10*8):
+	case marked && !cutByDisk && (l.cap() <= l.room || used <= l.room/10*8):
 		if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_alerted_at = NULL WHERE id = 1`)
 			return err

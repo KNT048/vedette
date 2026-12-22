@@ -414,7 +414,7 @@ test('storage: the page changes what a source keeps, the API refuses what is not
     await page.getByRole('button', { name: `Storage for ${src.name}` }).click()
     const dlg = page.getByRole('dialog', { name: `Saved logs: ${src.name}` })
     await dlg.getByLabel('Keep for').selectOption('168')
-    await dlg.getByLabel('Storage limit').fill('0.5')
+    await dlg.getByRole('textbox', { name: 'Storage limit' }).fill('0.5')
     await dlg.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(dlg).toBeHidden()
     expect(await mine()).toMatchObject({ save_lines: true, keep_hours: 168, max_bytes: 5e8 })

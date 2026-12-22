@@ -268,7 +268,7 @@ test.describe('logs: digest, event search, storage', () => {
     const dlg = page.getByRole('dialog', { name: 'Saved logs: Mirror port (SPAN)' })
     await dlg.getByRole('switch', { name: 'Save logs' }).click()
     await dlg.getByLabel('Keep for').selectOption('24')
-    await dlg.getByLabel('Storage limit').fill('2')
+    await dlg.getByRole('textbox', { name: 'Storage limit' }).fill('2')
     await dlg.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(visible(page.getByText('24 hours, up to 2 GB'))).toBeVisible()
     await page.reload()

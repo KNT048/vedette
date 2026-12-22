@@ -81,7 +81,7 @@ export const SourcesResponse = z.object({
   shared_bytes: z.number().int().nullable().describe('The disk space the kept logs of every source together may take now, in bytes: the lowest of max_bytes, auto_bytes and what leaves the disk floor free. Past it the oldest lines of the source that keeps the most are deleted'),
   auto_bytes: z.number().int().nullable().describe('What shared_bytes is with no limit chosen: 70% of the space there is for logs (what they use plus what is free), less when the disk floor allows less; null when the disk cannot be read'),
   max_bytes: z.number().int().nullable().describe('The lower shared limit an administrator chose, in bytes; null = automatic'),
-  logs_used_bytes: z.number().int().nullable().describe('Disk space the kept logs use, in bytes: the pages of the log database in use, what the shared limit counts; null when it cannot be read'),
+  logs_used_bytes: z.number().int().nullable().describe('About how much disk space the kept logs of every source use, in bytes: the sum of their kept_bytes, what the shared limit counts; null when it cannot be read'),
   disk_total_bytes: z.number().int().nullable().describe('Size of the filesystem of the box data directory, in bytes; null when it cannot be read'),
   disk_floor_bytes: z.number().int().nullable().describe('Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the limits; null when the filesystem cannot be read'),
   oldest_line_at: iso.nullable().describe('Receive time of the oldest line kept; null when none is kept'),

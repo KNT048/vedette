@@ -516,6 +516,7 @@ function Content() {
   )
   const d = digest.data
   const notSending = all.length - receiving
+  const buttonTitle = notSending > 0 ? t('settings.notSendingTitle', { count: notSending }) : undefined
   const bad = d?.bad_connections ?? []
   // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
   const matchable = bad.length > 0 || (feedsOn !== false && !!d?.ioc_matching)
@@ -526,7 +527,7 @@ function Content() {
       <PageHeader title={t('common:shell.logs')} stories={['S-LOG-1', 'S-LOG-2', 'S-LOG-4']}
         info={<><p>{t('pageInfo')}</p>{d && !noSources && !noLogs ? <p>{t(learning ? 'metaLearning' : 'meta', { lines: fmtNumber(d.lines_24h), days: d.baseline_days })} {t('updated', { time: fmtDateTime(d.generated_at) })}</p> : null}</>}
         summary={status}
-        actions={<Button asChild><Link to={keep('?tab=sources')} title={notSending > 0 ? t('settings.notSendingTitle', { count: notSending }) : undefined}><Settings2 />{t('settings.button')} <Counter count={notSending} label={t('settings.notSending')} /></Link></Button>} />
+        actions={<Button asChild><Link to={keep('?tab=sources')} title={buttonTitle}><Settings2 />{t('settings.button')} <Counter count={notSending} label={t('settings.notSending')} /></Link></Button>} />
       {sources.data && !noSources ? <PausedNotice s={sources.data} /> : null}
       {noSources ? (
         // the first step is right here: the sources list with its Add, and any sender the box already drops

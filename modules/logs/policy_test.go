@@ -28,6 +28,16 @@ func (e *env) setPolicy(id string, save bool, hours int, limit int64) {
 	}
 }
 
+// kept is what the shared limit counts.
+func (e *env) kept() int64 {
+	e.t.Helper()
+	n, err := keptBytes(e.t.Context(), e.vol.Reader())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return n
+}
+
 func (e *env) linesOf(id string) int {
 	e.t.Helper()
 	return count(e.t, e.vol, `SELECT count(*) FROM logs_events WHERE source_id = ?`, id)
@@ -110,11 +120,85 @@ func TestContract_INV4_TheSharedLimitCutsTheLargestSource(t *testing.T) {
 	for range 4 {
 		e.store(kb(loud.ID, *e.clock, 400))
 	}
-	e.limit(e.used() * 3 / 4)
-	if r := e.purge(); r.Over == 0 || e.linesOf(quiet.ID) != 40 || e.linesOf(loud.ID) >= 1600 || e.linesOf(loud.ID) < 600 {
+	e.limit(e.kept() * 3 / 4) // 1,640 lines of 1,200 bytes: down to 90% of 75% of them
+	if r := e.purge(); r.Over != 533 || e.linesOf(quiet.ID) != 40 || e.linesOf(loud.ID) != 1067 {
 		t.Fatalf("%+v, %d loud and %d quiet lines", r, e.linesOf(loud.ID), e.linesOf(quiet.ID))
 	}
 	e.sizesAgree()
+}
+
+// INV-4: however the lines of the sources are mixed in the file, the shared limit takes from the largest no more than what is over.
+func TestContract_INV4_TheSharedLimitDoesNotOverCutMixedSources(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.svc.chunk = 500
+	var ids []string
+	for i := range 13 {
+		ids = append(ids, e.add(fmt.Sprintf("S%d", i), fmt.Sprintf("192.168.10.%d", i+1)).ID)
+	}
+	text := strings.Repeat("x", 250)
+	for range 12 {
+		var batch []Line
+		for i := range 500 { // the first source sends 40% of the lines, the others share the rest
+			id := ids[0]
+			if i%5 > 1 {
+				id = ids[1+i%12]
+			}
+			batch = append(batch, Line{SourceID: id, At: *e.clock, Text: text})
+		}
+		e.store(batch)
+	}
+	before, all := e.linesOf(ids[0]), count(t, e.vol, `SELECT count(*) FROM logs_events`)
+	e.limit(e.kept() * 99 / 100)
+	r := e.purge()
+	if want := all * 11 / 100; r.Over < want-20 || r.Over > want+20 || e.linesOf(ids[0]) != before-r.Over {
+		t.Fatalf("%d of %d lines cut, want about %d, all of the largest source (%d of %d left)", r.Over, all, want, e.linesOf(ids[0]), before)
+	}
+	if r := e.purge(); r.Over != 0 {
+		t.Fatalf("cut again: %+v", r)
+	}
+	e.sizesAgree()
+}
+
+// Lines of a source deleted before the update have no rules of their own: they keep the time the box had chosen.
+func TestLinesOfASourceDeletedBeforeTheUpdateKeepTheOldRetention(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if err := e.cfg.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE logs_retention SET days = 180`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.bulk("ls-gone", 1, e.clock.Add(-100*24*time.Hour))
+	e.bulk("ls-gone", 1, e.clock.Add(-181*24*time.Hour))
+	if r := e.purge(); r.Expired != 1 || e.linesOf("ls-gone") != 1 {
+		t.Fatalf("%+v, %d lines left, want the 100-day-old one", r, e.linesOf("ls-gone"))
+	}
+}
+
+// A source that does not save its lines keeps no copy of one either: no example of a new kind of line, and none from before.
+func TestASourceThatDoesNotSaveKeepsNoSample(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.add("SRV", "192.168.10.1")
+	samples := func() int {
+		return count(t, e.vol, `SELECT count(*) FROM logs_signature_daily WHERE sample <> ''`)
+	}
+	e.store(lines(s.ID, *e.clock, "user alice opened report.docx"))
+	if samples() != 1 {
+		t.Fatal("no sample of a saved line")
+	}
+	e.setPolicy(s.ID, false, 720, 0)
+	e.store(lines(s.ID, *e.clock, "disk 4 failed"))
+	if samples() != 1 || count(t, e.vol, `SELECT count(*) FROM logs_signature_daily`) != 2 {
+		t.Fatal("the text of a line that is not saved was kept")
+	}
+	e.advance(time.Minute)
+	e.purge()
+	if samples() != 0 {
+		t.Fatal("the sample from before saving was turned off stays")
+	}
 }
 
 // A source that does not save its lines is still read: counted, matched, handed on. Its stored lines stay until their time is up.

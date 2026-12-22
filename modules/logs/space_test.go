@@ -70,14 +70,14 @@ func TestLoweringTheLimitPurgesToNinetyPercentAndKeepsTheNewest(t *testing.T) {
 		}
 	}
 	newest := count(t, e.vol, `SELECT max(id) FROM logs_events`)
-	limit := e.used() / 2
+	limit := e.kept() / 2
 	e.limit(limit)
 	e.svc.chunk = 50
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Over == 0 || res.Expired != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if used := e.used(); used > limit-limit/10 {
+	if used := e.kept(); used > limit-limit/10 {
 		t.Fatalf("%d bytes used, want at most %d", used, limit-limit/10)
 	}
 	if got := count(t, e.vol, `SELECT max(id) FROM logs_events`); got != newest {
@@ -422,7 +422,7 @@ func TestSourcesCarryTheStorageFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.MaxBytes != nil || v.AutoBytes != nil || v.SharedBytes == nil || *v.SharedBytes != DefaultMaxBytes || v.LogsUsedBytes == nil || *v.LogsUsedBytes <= 0 || v.OldestLineAt != nil || v.SpaceCut != nil {
+	if v.MaxBytes != nil || v.AutoBytes != nil || v.SharedBytes == nil || *v.SharedBytes != DefaultMaxBytes || v.LogsUsedBytes == nil || *v.LogsUsedBytes != 0 || v.OldestLineAt != nil || v.SpaceCut != nil {
 		t.Fatalf("an empty box: %+v", v)
 	}
 	if v.DiskTotalBytes != nil || v.DiskFloorBytes != nil || v.DiskFreeBytes != nil {

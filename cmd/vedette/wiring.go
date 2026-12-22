@@ -998,6 +998,9 @@ func (a findingsFeeds) Stamp(ctx context.Context) (string, error) {
 	if a.on != nil && !a.on() { // the module is off: it answers nothing, whatever its data
 		return "off", nil
 	}
+	if a.cache != nil { // every page that shows findings asks: a person looking keeps the reads warm, also when the answer is a kept one
+		a.cache.noteAsk(ctx)
+	}
 	return a.st.PullStamp(ctx)
 }
 

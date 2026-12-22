@@ -48,6 +48,7 @@ func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possi
 	if feed.on != nil && !feed.on() {
 		return nil
 	}
+	job := ctx
 	ctx = context.WithValue(ctx, warmKey{}, true) // not a person's read
 	stamp, err := feedsStamps(ctx, feed.st)
 	if err != nil {
@@ -79,9 +80,12 @@ func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possi
 		if lists == nil {
 			return nil
 		}
-		return lists.KeepDisplay(ctx)
+		return lists.KeepDisplay(job) // without warmKey: the entries it reads are in use, refreshPinned keeps them
 	}
 	if due := !w.started || settled || watched && aging; !due {
+		if stamp != seen { // a pull is writing: what is computed now is out of date with its next page
+			return nil
+		}
 		return keep()
 	}
 	if _, err := feed.Vulns(ctx); err != nil { // the exploited list, once (its readers wait for this read)

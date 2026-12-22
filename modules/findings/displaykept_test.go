@@ -15,13 +15,29 @@ type stampedFeeds struct {
 	*fakeFeeds
 	mu    sync.Mutex
 	stamp string
-	reads int // MatchSet calls: a computation of the kept values reads the catalogue
+	// exploited, when set, is asked before Exploited answers
+	exploited func(ctx context.Context) error
+	reads     int // MatchSet calls: a computation of the kept values reads the catalogue
 }
 
 func (f *stampedFeeds) Stamp(context.Context) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.stamp, nil
+}
+
+func (f *stampedFeeds) Exploited(ctx context.Context, cves []string) (map[string]bool, error) {
+	if f.exploited != nil {
+		if err := f.exploited(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return f.fakeFeeds.Exploited(ctx, cves)
+}
+
+func (f *stampedFeeds) MatchSet(ctx context.Context, scope MatchScope) ([]Vuln, error) {
+	vs, err := f.fakeFeeds.MatchSet(ctx, scope)
+	return vs, errors.Join(err, ctx.Err())
 }
 
 func (f *stampedFeeds) move(to string) {
@@ -95,6 +111,89 @@ func TestDisplayKept_OneDeviceNeverComputesTheWholeBox(t *testing.T) {
 	}
 	if e.svc.display.items[0].cur == nil || e.svc.display.items[1].cur == nil || e.svc.display.steps[0].cur == nil {
 		t.Error("KeepDisplay left something to compute")
+	}
+}
+
+// An answer that went on without something it could not read is its own reader's alone: the next one computes, and gets the whole
+// answer. So does the next reader after one that left while the shared value was computed.
+func TestDisplayKept_AnIncompleteAnswerIsNotKept(t *testing.T) {
+	t.Parallel()
+	for name, fail := range map[string]func(cancel context.CancelFunc) error{
+		"a read failed once":     func(context.CancelFunc) error { return errors.New("disk I/O error") },
+		"the reader went away":   func(cancel context.CancelFunc) error { cancel(); return context.Canceled },
+		"it left, the read went": func(cancel context.CancelFunc) error { cancel(); return nil },
+	} {
+		t.Run("possible CVEs: "+name, func(t *testing.T) {
+			t.Parallel()
+			e, f := keptWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			f.exploited = func(context.Context) error { return fail(cancel) }
+			_, _ = e.svc.Possible(ctx, PossibleFilter{}, Page{Limit: PageMax})
+			f.exploited = nil
+			if rows, counts := possibleRows(t, e); rows["pc-01|"+cveCovered].Deferred == nil || counts.Deferred != 1 {
+				t.Errorf("the next reader: counts %+v, want the CVE under the finding's update", counts)
+			}
+		})
+	}
+	t.Run("fix steps: the reader went away", func(t *testing.T) {
+		t.Parallel()
+		e, f := keptWorld(t, []string{"pc-01"}, cveAnchor)
+		// a second finding of the line, fixed later, that the first one's release does not clear: the step needs the ranges
+		cpe := "cpe:2.3:a:quillfeather:mail:*:*:*:*:*:*:*:*"
+		f.vulns = append(f.vulns, Vuln{CVE: "CVE-2024-77001", NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "115.10.0"}},
+			{CPE: cpe, Range: VersionRange{StartIncl: "115.11.0", EndExcl: "115.14.0"}}}})
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		step := func(ctx context.Context) (string, error) {
+			c, err := e.svc.ByFix(ctx, ListFilter{}, Page{Limit: PageMax})
+			if err != nil || len(c.Items) == 0 || c.Items[0].Fix.Version == nil {
+				return "", err
+			}
+			return *c.Items[0].Fix.Version, nil
+		}
+		var direct string
+		gs, err := e.svc.lineGroups(t.Context(), ListFilter{})
+		if err != nil || len(gs) < 2 {
+			t.Fatalf("groups %+v %v: want two fixes of one line", gs, err)
+		}
+		direct = gs[0].StepFix.Version
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		was := f.onMatchSet
+		f.onMatchSet = cancel
+		_, _ = step(ctx)
+		f.onMatchSet = was
+		if got, err := step(t.Context()); err != nil || got != direct {
+			t.Errorf("the next reader is told to update to %q (%v), want %q", got, err, direct)
+		}
+	})
+}
+
+// A renewal does not make the readers wait: they get the value that is there until the new one is.
+func TestKeptSlot_RenewalServesTheOldValueMeanwhile(t *testing.T) {
+	t.Parallel()
+	var c keptSlot[int]
+	key, now := displayKey{gen: 1}, time.Now()
+	value := func(v int) func(context.Context) (int, error) {
+		return func(context.Context) (int, error) { return v, nil }
+	}
+	if v, err := c.get(t.Context(), key, now, false, value(1)); v != 1 || err != nil {
+		t.Fatal(v, err)
+	}
+	later := now.Add(displayRenew)
+	v, err := c.get(t.Context(), key, later, true, func(ctx context.Context) (int, error) {
+		if v, err := c.get(ctx, key, later, false, value(3)); v != 1 || err != nil {
+			t.Errorf("a reader during the renewal: %d %v, want the old value at once", v, err)
+		}
+		return 2, nil
+	})
+	if v != 2 || err != nil {
+		t.Fatal(v, err)
+	}
+	if v, _ := c.get(t.Context(), key, later, false, value(4)); v != 2 {
+		t.Errorf("after the renewal: %d, want 2", v)
 	}
 }
 
@@ -244,7 +343,7 @@ func TestKeptSlot(t *testing.T) {
 		key, now := displayKey{gen: 1}, time.Now()
 		release := make(chan error)
 		calls := 0
-		slow := func() (int, error) { calls++; err := <-release; return 7, err }
+		slow := func(context.Context) (int, error) { calls++; err := <-release; return 7, err }
 		var wg sync.WaitGroup
 		got := make([]int, 3)
 		for i := range got {
@@ -271,14 +370,14 @@ func TestKeptSlot(t *testing.T) {
 		})
 		synctest.Wait()
 		wg.Go(func() {
-			if v, err := c.get(t.Context(), key, now, false, func() (int, error) { return 8, nil }); v != 8 || err != nil {
+			if v, err := c.get(t.Context(), key, now, false, func(context.Context) (int, error) { return 8, nil }); v != 8 || err != nil {
 				t.Errorf("the waiting reader: %d %v, want its own computation", v, err)
 			}
 		})
 		synctest.Wait()
 		release <- failed
 		wg.Wait()
-		if v, err := c.get(t.Context(), key, now, false, func() (int, error) { return 9, nil }); v != 9 || err != nil {
+		if v, err := c.get(t.Context(), key, now, false, func(context.Context) (int, error) { return 9, nil }); v != 9 || err != nil {
 			t.Errorf("after a failure: %d %v, want a new computation", v, err)
 		}
 	})

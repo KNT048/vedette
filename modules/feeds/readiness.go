@@ -235,7 +235,11 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	if err != nil {
 		return Readiness{}, err
 	}
-	needs := s.distroNeedSet(ctx)
+	at, err := s.firstLoadAt(ctx)
+	if err != nil {
+		return Readiness{}, err
+	}
+	needs := s.distroNeedSet(ctx, at == nil) // the mark below is for good: decided from the devices as they are now
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
 		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) || deviceLineFeeds[r.ID] && s.distroNote(r.ID) != "" {
@@ -272,10 +276,6 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		if r.ID == cveOrgFeedID && settled && s.loading(ctx, r) { // its records by ID are in; the whole list goes on in the background
 			out.Background = append(out.Background, item())
 		}
-	}
-	at, err := s.firstLoadAt(ctx)
-	if err != nil {
-		return Readiness{}, err
 	}
 	if at == nil && (len(out.Waiting) == 0 || s.loadedBefore(rows, now)) {
 		if at, err = s.markFirstLoad(ctx, now); err != nil {
@@ -314,7 +314,8 @@ const distroNeedKeep = time.Minute
 
 // distroNeedSet says, for a distribution feed, whether some device runs its distribution; the inventory is asked once. An inventory
 // that cannot say counts every distribution as needed but those of the statedOnly feeds (Alpine, RHEL), as distroNeeds does.
-func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
+// fresh: asked now, whatever is kept.
+func (s *Service) distroNeedSet(ctx context.Context, fresh bool) func(id string) bool {
 	unknown := func(id string) bool { return !statedOnly[id] }
 	l, ok := s.Inventory.(DistroLister)
 	if !ok || !s.inventoryOn() {
@@ -322,7 +323,7 @@ func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
 	}
 	s.needMu.Lock()
 	defer s.needMu.Unlock()
-	if at := s.now(); s.needSeen == nil || at.Sub(s.needAt) >= distroNeedKeep || at.Before(s.needAt) {
+	if at := s.now(); fresh || s.needSeen == nil || at.Sub(s.needAt) >= distroNeedKeep || at.Before(s.needAt) {
 		got, err := l.Distros(ctx)
 		if err != nil {
 			return unknown

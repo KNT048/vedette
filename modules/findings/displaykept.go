@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/winrel"
@@ -100,15 +101,28 @@ type keptValue[T any] struct {
 	ok   bool // set before done is closed
 }
 
-// get is the kept value of key, or compute's, kept for the next reader. A reader that finds the value being computed waits for it, and
-// computes its own when that computation failed. renew: a value older than displayRenew is computed again.
-func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, renew bool, compute func() (T, error)) (T, error) {
-	limit := displayMax
-	if renew {
-		limit = displayRenew
+// partialCtx carries the mark a computation sets when it left something out.
+type partialCtx struct{}
+
+// warnPartial logs that a derivation goes on without something it could not read, and marks the kept value being computed in ctx, if
+// any, as incomplete: its own reader still gets the answer, no other one does.
+func (s *Service) warnPartial(ctx context.Context, msg string, args ...any) {
+	if p, ok := ctx.Value(partialCtx{}).(*atomic.Bool); ok {
+		p.Store(true)
 	}
+	s.cfg.Log.WarnContext(ctx, msg, args...)
+}
+
+// get is the kept value of key, or compute's, kept for the next reader when it is complete: not when it failed, left out something it
+// could not read (warnPartial) or its reader went away meanwhile. A reader that finds the value being computed waits for it, and
+// computes its own when it was not kept. renew: a value older than displayRenew is computed again, the readers served the old one
+// until the new one is there.
+func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, renew bool, compute func(ctx context.Context) (T, error)) (T, error) {
+	partial := new(atomic.Bool)
+	cctx := context.WithValue(ctx, partialCtx{}, partial)
+	whole := func(err error) bool { return err == nil && !partial.Load() && ctx.Err() == nil }
 	c.mu.Lock()
-	if e := c.cur; e != nil && e.key == key && now.Sub(e.at) < limit && !now.Before(e.at) {
+	if e := c.cur; e != nil && e.key == key && now.Sub(e.at) < displayMax && !now.Before(e.at) {
 		c.mu.Unlock()
 		select {
 		case <-e.done:
@@ -116,10 +130,23 @@ func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, re
 			var zero T
 			return zero, ctx.Err()
 		}
-		if e.ok {
+		if !e.ok {
+			return compute(cctx)
+		}
+		if !renew || now.Sub(e.at) < displayRenew {
 			return e.v, nil
 		}
-		return compute()
+		v, err := compute(cctx)
+		if whole(err) {
+			n := &keptValue[T]{key: key, at: now, done: make(chan struct{}), v: v, ok: true}
+			close(n.done)
+			c.mu.Lock()
+			if c.cur == e {
+				c.cur = n
+			}
+			c.mu.Unlock()
+		}
+		return v, err
 	}
 	e := &keptValue[T]{key: key, at: now, done: make(chan struct{})}
 	c.cur = e
@@ -134,8 +161,8 @@ func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, re
 		}
 		close(e.done)
 	}()
-	v, err := compute()
-	if err == nil {
+	v, err := compute(cctx)
+	if whole(err) {
 		e.v, e.ok = v, true
 	}
 	return v, err
@@ -195,7 +222,7 @@ func (s *Service) displayItems(ctx context.Context, device string, review bool) 
 	if !ok || device != "" && !s.display.items[slotOf(review)].ready(key, s.now()) {
 		return nil, false, nil // a read of one device does not wait for every other device's
 	}
-	kept, err := s.display.items[slotOf(review)].get(ctx, key, s.now(), renewing(ctx), func() (keptItems, error) {
+	kept, err := s.display.items[slotOf(review)].get(ctx, key, s.now(), renewing(ctx), func(ctx context.Context) (keptItems, error) {
 		items, readings, err := s.computeItems(ctx, "", review)
 		return keptItems{items: items, readings: readings}, err
 	})
@@ -250,7 +277,7 @@ func (s *Service) displaySteps(ctx context.Context, gs []lineGroup, f ListFilter
 	if !ok || some && !s.display.steps[slotOf(ignored)].ready(key, s.now()) {
 		return false, nil
 	}
-	kept, err := s.display.steps[slotOf(ignored)].get(ctx, key, s.now(), renewing(ctx), func() (keptSteps, error) {
+	kept, err := s.display.steps[slotOf(ignored)].get(ctx, key, s.now(), renewing(ctx), func(ctx context.Context) (keptSteps, error) {
 		// without the key: the direct computation, in this read's own transaction
 		all, err := s.lineGroups(context.WithValue(ctx, displayKeyCtx{}, nil), ListFilter{Ignored: ignored})
 		if err != nil {

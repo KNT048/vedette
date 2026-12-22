@@ -20,11 +20,13 @@ export interface EmailProvider {
   username?: string
   /** The provider's own instructions, linked from the dialog. */
   doc?: string
+  /** Vedette's own steps for this preset, a Help page in the app (docs/cookbook); linked instead of `doc`. */
+  guide?: string
 }
 
 export const EMAIL_PROVIDERS: EmailProvider[] = [
   // An app with a client secret sends through Microsoft Graph (application permission Mail.Send): no SMTP AUTH, no Exchange PowerShell.
-  { id: 'microsoft-graph', group: 'oauth', auth: 'microsoft_graph', host: 'graph.microsoft.com', port: '443', security: 'ssl', doc: 'https://learn.microsoft.com/en-us/graph/api/user-sendmail' },
+  { id: 'microsoft-graph', group: 'oauth', auth: 'microsoft_graph', host: 'graph.microsoft.com', port: '443', security: 'ssl', guide: '/help/04-alerts-email-telegram-zalo#option-2-microsoft-graph-app-client-secret' },
   { id: 'custom', group: 'password', auth: 'password', host: '', port: '587', security: 'starttls' },
   { id: 'gmail', group: 'password', auth: 'password', host: 'smtp.gmail.com', port: '587', security: 'starttls', doc: 'https://support.google.com/accounts/answer/185833' },
   { id: 'yahoo', group: 'password', auth: 'password', hidden: true, host: 'smtp.mail.yahoo.com', port: '465', security: 'ssl', doc: 'https://help.yahoo.com/kb/SLN4724.html' },
@@ -37,7 +39,7 @@ export const EMAIL_PROVIDERS: EmailProvider[] = [
   { id: 'postmark', group: 'service', auth: 'token_as_user', host: 'smtp.postmarkapp.com', port: '587', security: 'starttls', doc: 'https://postmarkapp.com/developer/user-guide/send-email-with-smtp' },
   { id: 'brevo', group: 'service', auth: 'password', host: 'smtp-relay.brevo.com', port: '587', security: 'starttls', doc: 'https://help.brevo.com/hc/en-us/articles/7924908994450' },
   // The user signs in once (Microsoft device code; Google with the customer's own Desktop client, address pasted back)
-  { id: 'microsoft365-user', group: 'oauth', auth: 'microsoft_user', host: 'smtp.office365.com', port: '587', security: 'starttls', doc: 'https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code' },
+  { id: 'microsoft365-user', group: 'oauth', auth: 'microsoft_user', host: 'smtp.office365.com', port: '587', security: 'starttls', guide: '/help/04-alerts-email-telegram-zalo#option-1-microsoft-365-sign-in-as-the-user' },
   { id: 'outlook', group: 'oauth', auth: 'microsoft_user', hidden: true, host: 'smtp-mail.outlook.com', port: '587', security: 'starttls', doc: 'https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040' },
   { id: 'gmail-oauth', group: 'oauth', auth: 'google_user', hidden: true, host: 'smtp.gmail.com', port: '587', security: 'starttls', doc: 'https://developers.google.com/identity/protocols/oauth2/native-app' },
   { id: 'microsoft365', group: 'oauth', auth: 'microsoft_oauth', hidden: true, host: 'smtp.office365.com', port: '587', security: 'starttls', doc: 'https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth' },

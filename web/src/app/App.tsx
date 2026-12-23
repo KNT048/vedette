@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createBrowserRouter, createMemoryRouter } from 'react-router'
 import { Toaster } from 'sonner'
 import { buildRoutes } from './router'
+import { warmFor } from './warm'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { BoxRestarting, resetBoxRestart, useBoxRestarting } from '@/features/core/BoxRestarting'
@@ -16,7 +17,7 @@ export const retryOnce = (count: number, err: unknown) => count < 1 && !(err ins
 const basename = () => import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
 
 export function makeQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: import.meta.env.MODE === 'test' ? false : retryOnce, refetchOnWindowFocus: false, notifyOnChangeProps: 'all' }, mutations: { retry: 0 } } })
+  return new QueryClient({ defaultOptions: { queries: { retry: import.meta.env.MODE === 'test' ? false : retryOnce, staleTime: warmFor, refetchOnWindowFocus: false, notifyOnChangeProps: 'all' }, mutations: { retry: 0 } } })
 }
 
 export function App({ initialPath }: { initialPath?: string }) {

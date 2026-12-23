@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './lib/i18n'
 import { initTheme } from './lib/theme'
+import { initMotion } from './lib/motion'
 import { installClientErrors } from './lib/clientErrors'
 import { App } from './app/App'
 import { DEMO } from './demo/demo'
@@ -40,6 +41,7 @@ async function start() {
     }
   }
   initTheme()
+  initMotion()
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 }
 

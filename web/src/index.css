@@ -128,11 +128,48 @@
   background-repeat: no-repeat;
 }
 
+/* A page that has just opened (app/Layout.tsx): its blocks rise 8 px and fade in, each a beat after the one above, so the page reads
+   as laid down from the top. No fill after the end: a transform left on a block would trap the sticky and fixed parts inside it. */
+@utility page-enter {
+  & > :not(.late) { animation: rise var(--motion-slow) var(--ease-out) backwards; }
+  & > :nth-child(2) { animation-delay: 45ms; }
+  & > :nth-child(3) { animation-delay: 90ms; }
+  & > :nth-child(4) { animation-delay: 135ms; }
+  & > :nth-child(n + 5) { animation-delay: 180ms; }
+  /* the rows of a list follow each other down; past the fold they come together */
+  & :is(.lt, tbody, ul) > * { animation: rise-row var(--motion-slow) var(--ease-out) 414ms backwards; }
+  & :is(.lt, tbody, ul) > :nth-child(1) { animation-delay: 76ms; }
+  & :is(.lt, tbody, ul) > :nth-child(2) { animation-delay: 102ms; }
+  & :is(.lt, tbody, ul) > :nth-child(3) { animation-delay: 128ms; }
+  & :is(.lt, tbody, ul) > :nth-child(4) { animation-delay: 154ms; }
+  & :is(.lt, tbody, ul) > :nth-child(5) { animation-delay: 180ms; }
+  & :is(.lt, tbody, ul) > :nth-child(6) { animation-delay: 206ms; }
+  & :is(.lt, tbody, ul) > :nth-child(7) { animation-delay: 232ms; }
+  & :is(.lt, tbody, ul) > :nth-child(8) { animation-delay: 258ms; }
+  & :is(.lt, tbody, ul) > :nth-child(9) { animation-delay: 284ms; }
+  & :is(.lt, tbody, ul) > :nth-child(10) { animation-delay: 310ms; }
+  & :is(.lt, tbody, ul) > :nth-child(11) { animation-delay: 336ms; }
+  & :is(.lt, tbody, ul) > :nth-child(12) { animation-delay: 362ms; }
+  & :is(.lt, tbody, ul) > :nth-child(13) { animation-delay: 388ms; }
+}
+
+/* A loading state keeps its place but shows only when the wait is felt: an answer within 200 ms never flashes grey. */
+@utility late { animation: fade var(--motion-fast) linear 200ms backwards; }
+
+/* The line over a list that waits for a new filter's answer (components/common/Settling.tsx). */
+@utility settling-bar {
+  position: absolute; inset: 0 0 auto; height: 2px; z-index: 1; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-vivid), transparent);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
 /* Skeleton fill that matches the rows it stands in for. */
 @utility skeleton {
   background: linear-gradient(90deg, var(--skel) 0%, var(--skel-hi) 50%, var(--skel) 100%);
   background-size: 200% 100%;
-  animation: var(--animate-shimmer);
+  /* the grey itself waits as `late` does, whatever holds it */
+  animation: var(--animate-shimmer), fade var(--motion-fast) linear 200ms backwards;
 }
 
 /* The hairline list (components/common/ListTable.tsx): one grid for the header row, the fix row and the CVE row, so their columns
@@ -319,6 +356,8 @@
   /* A menu lifts 4 px towards the side it opens on (Radix sets data-side): down under its trigger, up above it. */
   @keyframes pop { from { opacity: 0; transform: translateY(var(--lift, -4px)); } }
   @keyframes pop-out { to { opacity: 0; transform: translateY(var(--lift, -4px)); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes rise-row { from { opacity: 0; transform: translateY(12px); } }
   @keyframes clip { from, to { overflow: hidden; } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes fade-out { to { opacity: 0; } }
@@ -439,8 +478,9 @@ details[open]::details-content { block-size: auto; opacity: 1; overflow: visible
 /* Reduce motion (as GitHub and Apple read it): what tells a state keeps moving (spinners, progress bars, the skeleton shimmer), the
    large moves become a short fade (sheets, dialogs, menus), a group opens at once, figures change at once, and the under-attack ring
    stops pulsing (the filled marker says it). It no longer stops every animation: that froze "Saving…" and the skeletons. */
+/* A person who picked "Always on" for motion (data-motion='full', lib/motion.ts) gets all of it on a computer that asks for less. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion='full']) {
     --animate-pop: fade var(--motion-fast) var(--ease-out);
     --animate-pop-out: fade-out var(--motion-fast) var(--ease-out) forwards;
     --animate-dialog-in: fade var(--motion-fast) var(--ease-out);
@@ -451,6 +491,7 @@ details[open]::details-content { block-size: auto; opacity: 1; overflow: visible
     --animate-sheet-left-out: fade-out var(--motion-fast) var(--ease-out) forwards;
     --animate-pulse-ring: none;
   }
-  html { scroll-behavior: auto; }
-  [data-collapse], .count-up, details::details-content { transition-duration: 0s !important; }
+  html:not([data-motion='full']) { scroll-behavior: auto; }
+  html:not([data-motion='full']) .page-enter :is(.lt, tbody, ul) > *, html:not([data-motion='full']) .page-enter > :not(.late) { animation: none !important; }
+  html:not([data-motion='full']) :is([data-collapse], .count-up), html:not([data-motion='full']) details::details-content { transition-duration: 0s !important; }
 }

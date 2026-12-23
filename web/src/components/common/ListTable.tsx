@@ -253,5 +253,5 @@ export function ListFoot({ children }: { children: ReactNode }) {
 /** Rows that wait for their data, in the list's own shape. */
 export function ListSkeleton({ rows = 6, label }: { rows?: number; label?: string }) {
   const { t } = useTranslation()
-  return <div role="status" aria-busy="true" aria-label={label ?? t('loading')}><SkeletonRows rows={rows} columns={2} /></div>
+  return <div role="status" aria-busy="true" className="late" aria-label={label ?? t('loading')}><SkeletonRows rows={rows} columns={2} /></div>
 }

@@ -534,7 +534,7 @@ function useOnboarding(s: Overview, firstRun: boolean): ReactNode {
 function HomeSkeleton() {
   const { t } = useTranslation('feeds')
   return (
-    <div role="status" aria-busy="true" aria-label={t('dash.loading')}>
+    <div role="status" aria-busy="true" className="late" aria-label={t('dash.loading')}>
       <div className="mb-6 grid gap-2.5">
         <span className="skeleton h-5 w-36 rounded-full" />
         <span className="skeleton h-7 w-full max-w-120 rounded-sm" />

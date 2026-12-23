@@ -80,7 +80,7 @@ export function SkeletonRows({ rows = 5, columns = 2 }: { rows?: number; columns
 export function Loading({ label, rows = 5 }: { label?: string; rows?: number }) {
   const { t } = useTranslation()
   return (
-    <div role="status" aria-live="polite" className="overflow-hidden rounded-lg border border-rule bg-surface">
+    <div role="status" aria-live="polite" className="late overflow-hidden rounded-lg border border-rule bg-surface">
       <span className="sr-only">{label ?? t('loading')}</span>
       <div aria-hidden className="h-8.5 border-b border-rule bg-subtle" />
       <SkeletonRows rows={rows} />

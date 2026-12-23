@@ -9,7 +9,7 @@
   animation: vp-job-slide 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .vp-job-indeterminate {
+  html:not([data-motion='full']) .vp-job-indeterminate {
     width: 100%;
     animation: none !important;
     transform: none;

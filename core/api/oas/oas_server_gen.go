@@ -1921,7 +1921,8 @@ type Handler interface {
 	InventoryGetInventoryDevices(ctx context.Context, params InventoryGetInventoryDevicesParams) (*InventoryGetInventoryDevicesOK, error)
 	// InventoryGetInventoryDevicesID implements inventory_get_inventory_devices_id operation.
 	//
-	// Device details: observations, services, software.
+	// Device details: observations, services, software. 404 not_found: no such device; the error has
+	// merged_into (the id of the device to open instead) when the device was joined into another one.
 	//
 	// GET /inventory/devices/{id}
 	InventoryGetInventoryDevicesID(ctx context.Context, params InventoryGetInventoryDevicesIDParams) (*InventoryGetInventoryDevicesIDOK, error)

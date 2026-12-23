@@ -394,6 +394,9 @@ func splitID(ctx context.Context, tx *sql.Tx, m *mergedFrom, fresh string) (stri
 	if n > 0 {
 		return fresh, nil
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_moved WHERE old_id = ?`, m.fromID); err != nil { // it is a device again (INV-76)
+		return "", fmt.Errorf("inventory: forget where a device went: %w", err)
+	}
 	return m.fromID, nil
 }
 

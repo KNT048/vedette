@@ -69,6 +69,11 @@ detail is in its doc comment.
   the approved row is ignored, or onto the box. `TestClaims_AnAddedRouterStaysAddedWhenItsCardsJoin`, `TestAJoinCarriesTheApproval`,
   `TestClaims_TheApprovedRowsOwnMACAlreadyReachesIt` (why it opens nothing to a forged MAC),
   `TestClaims_AnAddedRouterIsNotAnnouncedAgain`.
+- **INV-76** (S-INV-3; `moved.go`, `inv_moved`) **The id of a joined device leads to the device it is now.** Every join, a rule's or a
+  person's, records it in the same write, and a later join moves it on, so the answer is always a device that is there. `GET
+  /inventory/devices/{id}` of a joined device is 404 `not_found` with `merged_into`, and the device page opens that device. A device a
+  person deleted has none, a split that gives the id back ends it, and the row goes with the kept device or after 400 days. No
+  other route follows it: a write to an id that is gone stays refused. `TestContract_INV76_*`.
 - **INV-31** Two rows with private (locally administered) MACs and the same specific host name are one machine (`sameMachine`).
 - **INV-35** An address is an attribute, never the identity: a device added by hand binds a sensor's MAC at its address only when
   that is a burned-in MAC, the address was confirmed by a person within 72 hours, and it is the first and only MAC seen there.

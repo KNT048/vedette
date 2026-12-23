@@ -157,6 +157,7 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_software_event":     {export: "id asset_id software_id product_key display ts kind from_version to_version source actor"}, // the history of a software line
 	// a person's value a newer reading replaced (INV-73)
 	"inv_replaced":           {export: "id asset_id software_id field display entered entered_by entered_at reads source ts dismissed_at dismissed_by"},
+	"inv_moved":              {export: "old_id asset_id moved_at"}, // where a joined device went (INV-76)
 	"inv_source":             {export: "source first_seen"},
 	"inv_detected_keep":      {export: "asset_id field detected kept_at kept_by"},                                                      // detected values a person chose not to switch to
 	"inv_separate":           {export: "a b decided_by decided_at"},                                                                    // pairs a person kept separate

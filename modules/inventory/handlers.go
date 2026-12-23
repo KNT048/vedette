@@ -103,6 +103,9 @@ func (h *Handlers) InventoryGetInventoryDevices(ctx context.Context, p oas.Inven
 // InventoryGetInventoryDevicesID implements GET /inventory/devices/{id} (viewer).
 func (h *Handlers) InventoryGetInventoryDevicesID(ctx context.Context, params oas.InventoryGetInventoryDevicesIDParams) (*oas.InventoryGetInventoryDevicesIDOK, error) {
 	d, err := h.svc.DetailPage(ctx, params.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, h.svc.goneDevice(ctx, params.ID)
+	}
 	if err != nil {
 		return nil, fail(err)
 	}

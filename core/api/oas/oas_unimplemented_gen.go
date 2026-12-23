@@ -2709,7 +2709,8 @@ func (UnimplementedHandler) InventoryGetInventoryDevices(ctx context.Context, pa
 
 // InventoryGetInventoryDevicesID implements inventory_get_inventory_devices_id operation.
 //
-// Device details: observations, services, software.
+// Device details: observations, services, software. 404 not_found: no such device; the error has
+// merged_into (the id of the device to open instead) when the device was joined into another one.
 //
 // GET /inventory/devices/{id}
 func (UnimplementedHandler) InventoryGetInventoryDevicesID(ctx context.Context, params InventoryGetInventoryDevicesIDParams) (r *InventoryGetInventoryDevicesIDOK, _ error) {

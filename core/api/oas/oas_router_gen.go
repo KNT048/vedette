@@ -20491,7 +20491,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return r, true
 								case "GET":
 									r.name = InventoryGetInventoryDevicesIDOperation
-									r.summary = "Device details: observations, services, software"
+									r.summary = "Device details: observations, services, software. 404 not_found: no such device; the error has merged_into (the id of the device to open instead) when the device was joined into another one"
 									r.operationID = "inventory_get_inventory_devices_id"
 									r.operationGroup = ""
 									r.pathPattern = "/inventory/devices/{id}"

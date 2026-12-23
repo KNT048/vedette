@@ -1168,6 +1168,17 @@ CREATE INDEX inv_replaced_asset_ix ON inv_replaced (asset_id, ts);
 
 CREATE INDEX inv_replaced_line_ix ON inv_replaced (software_id) WHERE software_id IS NOT NULL;
 
+CREATE TABLE inv_moved (
+    old_id   TEXT NOT NULL PRIMARY KEY CHECK (length(old_id) BETWEEN 1 AND 96),
+    asset_id TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE CHECK (length(asset_id) BETWEEN 1 AND 96),
+    moved_at TEXT NOT NULL CHECK (moved_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    CHECK (old_id <> asset_id)
+) WITHOUT ROWID;
+
+CREATE INDEX inv_moved_asset_ix ON inv_moved (asset_id);
+
+CREATE INDEX inv_moved_at_ix ON inv_moved (moved_at);
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (

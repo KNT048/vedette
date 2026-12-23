@@ -19,7 +19,7 @@
 
    ① the Operating system tab, with what waits ② Check for OS updates ③ automatic security updates ④ the maintenance window ⑤ Install security updates
 
-3. **Settings** tab: choose the **Software channel** and the **Update method**. **Stable** (recommended) gets builds that ran at least 7 days on **Beta** first; Beta gets new builds sooner, for a test box. **Manual**: the box tells you about a new build and you press Update. **Automatic**: it installs a new build in the maintenance window. **Update history** lists every change and who made it.
+3. **Settings** tab: choose the **Software channel** and the **Update method**. **Stable** (recommended) gets the released versions. **Beta** gets test builds only, when there are any, and is not offered the stable releases: use it on a test box only. **Manual**: the box tells you about a new build and you press Update. **Automatic**: it installs a new build in the maintenance window. **Update history** lists every change and who made it.
 
    ![The Settings tab of Updates](images/08-updates-settings.webp)
 

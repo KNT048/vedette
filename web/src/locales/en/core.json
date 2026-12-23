@@ -896,8 +896,8 @@
     "stable": "Stable",
     "beta": "Beta",
     "channelHint": {
-      "stable": "Builds that ran at least 7 days on beta first. Recommended.",
-      "beta": "Get new builds early; they may have bugs. Use on a test box only."
+      "stable": "The released versions. Recommended.",
+      "beta": "Test builds only, when there are any; they may have bugs. A box on Beta is not offered the stable releases."
     },
     "mode": "Update method",
     "auto": "Automatic",

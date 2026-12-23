@@ -73,7 +73,7 @@ the comment above them in the `Makefile`), not by CI. In short:
    notices-check` compares `THIRD_PARTY_NOTICES.md` with what is actually linked.
 3. The release gates rebuild the package at the tag and check every artifact; the images are pushed by digest, signed with cosign (the
    SBOMs attached as attestations), and the index and manifest are signed with minisign and checked with the box's own verifier.
-4. The GitHub release is published with the index last. Test releases go to the `beta` channel first.
+4. The GitHub release is published with the index last. 1.x releases are published on `stable` directly; a test release, when there is one, goes to `beta`.
 
 ## 5. Flaws in Vedette itself
 

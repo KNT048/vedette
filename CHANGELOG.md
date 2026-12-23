@@ -6,6 +6,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ### Changed
 - The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.
+- Settings → Updates no longer says that stable builds ran 7 days on the beta channel first: releases are published on the stable channel directly. It says that a box on Beta is not offered the stable releases.
 
 ## [1.2.4] - 2026-12-23
 

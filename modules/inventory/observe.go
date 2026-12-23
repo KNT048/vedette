@@ -1004,7 +1004,7 @@ func handBound(ctx context.Context, tx *sql.Tx, id string) (from, why string, er
 
 // sweptAway says whether the discovery sweep could have confirmed device id at its address since cutoff and did not
 // (#872): the sweep ran since cutoff (sensor-active's nmap mac observations; an ARP ping is answered by every live host on
-// the segment), the address is in the confirmed scope, and the sweep probes the device (not sweepSkips: a device added by hand, the box,
+// the segment), the address is in the confirmed scope, and the sweep probes the device (not sweepSkips: one whose network scan is off, the box,
 // one set to "never", a fragile or unclassified one after its first scan are never probed). Only then is its silence news; the passive
 // sensor hears broadcasts only, so a quiet server it never hears is not stale.
 func sweptAway(ctx context.Context, tx *sql.Tx, id, cutoff string) (bool, error) {

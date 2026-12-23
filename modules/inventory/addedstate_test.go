@@ -51,7 +51,7 @@ func TestContract_INV75_NoOrderOfSightingsDropsAnAddedDevice(t *testing.T) {
 	e := newEnv(t, func(c *inventory.Config) { c.Lifecycle = hooks })
 	ips := []string{rbIP, "192.168.40.176", jnprIP, "10.142.0.60", "10.142.0.61"}
 	for run := range runs {
-		r := rand.New(rand.NewPCG(75, uint64(run)))
+		r := rand.New(rand.NewPCG(75, uint64(run))) //nolint:gosec // G404: a fixed seed, so a failure plays again
 		ip := func() string { return ips[r.IntN(len(ips))] }
 		pick := func(l ...string) string { return l[r.IntN(len(l))] }
 		e.exec(`DELETE FROM inv_asset`)

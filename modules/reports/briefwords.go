@@ -33,9 +33,25 @@ func (b Brief) Headline() string {
 func (b Brief) Lead() string {
 	var parts []string
 	if b.PlanSteps > 0 {
-		s := plural(b.PlanSteps, "update covers", "updates cover") + " it"
+		pcs := ""
 		if b.PlanPCs > 0 && b.PlanPCs < b.PlanSteps {
-			s += fmt.Sprintf(", %s of them on PCs", num(b.PlanPCs))
+			pcs = fmt.Sprintf(", %s of them on PCs", num(b.PlanPCs))
+		}
+		s := plural(b.PlanSteps, "update covers", "updates cover") + " it" + pcs
+		// what the plan leaves is said here too: "covers it" would promise the reader more than the updates are known to fix
+		if n := len(b.Steps); n > 0 && b.Steps[n-1].Left > 0 {
+			all, left := b.Steps[0].Left, b.Steps[n-1].Left
+			verb := "fix"
+			if b.PlanSteps == 1 {
+				verb = "fixes"
+			}
+			if pcs != "" {
+				pcs += ","
+			}
+			s = fmt.Sprintf("%s%s %s %s of the %s flaws with known attacks", plural(b.PlanSteps, "update", "updates"), pcs, verb, num(all-left), num(all))
+			if left >= all {
+				s = "No update is known to fix these flaws yet"
+			}
 		}
 		parts = append(parts, s+".")
 	}

@@ -58,12 +58,17 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
   const { t } = useTranslation('reports')
   const asked = b.decisions.filter((d) => !d.hidden)
   const hidden = b.decisions.filter((d) => d.hidden)
+  const rest = b.steps.at(-1)?.left ?? 0
+  const flaws = b.steps[0]?.left ?? 0
+  const pcs = b.plan_computers > 0 && b.plan_computers < b.plan_steps
+  // What the plan leaves is said in the lead too: "covers it" would promise more than the updates are known to fix
+  const plan = !b.plan_steps ? '' : rest && rest >= flaws ? t('brief.lead.stepsNone')
+    : t(rest ? (pcs ? 'brief.lead.stepsPartPcs' : 'brief.lead.stepsPart') : (pcs ? 'brief.lead.stepsPcs' : 'brief.lead.steps'), { count: b.plan_steps, pcs: b.plan_computers, fixed: flaws - rest, flaws })
   const lead = [
-    b.plan_steps ? t(b.plan_computers && b.plan_computers < b.plan_steps ? 'brief.lead.stepsPcs' : 'brief.lead.steps', { count: b.plan_steps, pcs: b.plan_computers }) : '',
+    plan,
     asked.length ? t('brief.lead.decisions', { count: asked.length }) : '',
     b.mitigated ? t('brief.lead.mitigated', { count: b.mitigated }) : '',
   ].filter(Boolean).join(' ')
-  const rest = b.steps.at(-1)?.left ?? 0
   const last = b.steps.length - 1
   return (
     <div className="report-sheet grid gap-7">

@@ -321,3 +321,27 @@ func TestServiceSaysTheBoxBeganInsideThePeriod(t *testing.T) {
 		t.Errorf("kept_since is missing: %v, %v", b.KeptSince, doc.Summary.KeptSince)
 	}
 }
+
+// INV-16: the lead never says the updates cover everything when the plan itself leaves flaws they are not known to fix.
+func TestLeadSaysWhatThePlanLeaves(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		steps, pcs int
+		left       []int
+		want       string
+	}{
+		{1, 0, []int{7, 0}, "1 update covers it."},
+		{5, 2, []int{7, 3, 0}, "5 updates cover it, 2 of them on PCs."},
+		{1, 0, []int{7, 2}, "1 update fixes 5 of the 7 flaws with known attacks."},
+		{14, 6, []int{35, 21, 9}, "14 updates, 6 of them on PCs, fix 26 of the 35 flaws with known attacks."},
+		{2, 0, []int{3, 3}, "No update is known to fix these flaws yet."},
+	} {
+		b := Brief{PlanSteps: c.steps, PlanPCs: c.pcs}
+		for _, n := range c.left {
+			b.Steps = append(b.Steps, BriefStep{Left: n})
+		}
+		if got := b.Lead(); got != c.want {
+			t.Errorf("lead = %q, want %q", got, c.want)
+		}
+	}
+}

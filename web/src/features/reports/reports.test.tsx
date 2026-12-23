@@ -63,6 +63,15 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(within(r).getByText('1 more device or product to replace is in the work plan.')).toBeInTheDocument()
   })
 
+  it('the lead never says the updates cover it when the plan leaves flaws they are not known to fix', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const d = await (await api('/reports/document')).json() as ReportDocument
+    const doc = { ...d, brief: { ...d.brief!, plan_steps: 14, plan_computers: 6, steps: [35, 21, 9].map((left) => ({ ...d.brief!.steps[0]!, left })) } }
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
+    renderApp('/reports')
+    expect(within(await report()).getByText(/^14 updates, 6 of them on PCs, fix 26 of the 35 flaws with known attacks\./)).toBeInTheDocument()
+  })
+
   it('Management page: what is chosen is all that shows and prints, with nothing to edit', async () => {
     renderApp('/reports')
     await report()

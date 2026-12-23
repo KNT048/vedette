@@ -63,7 +63,7 @@ detail is in its doc comment.
   any other MAC is recorded only. An address a device is about to take (an intended claim: an ARP probe, a DHCP request in the
   selecting state) never joins: a new device of the same batch set to an address another device holds is an address conflict
   between two machines, and both stay listed. `TestClaims_TheRouterIsOneDeviceInEveryOrder`, `TestClaims_AManagementAddressJoinsTheDeviceThatAnswersThere`.
-- **INV-74** **A join never sends an added device back to Not added.** When a join rule (any of INV-29, INV-31, INV-35, an agent's row, a
+- **INV-75** **A join never sends an added device back to Not added.** When a join rule (any of INV-29, INV-31, INV-35, an agent's row, a
   shared MAC) puts an approved, watched row into one nobody approved, the kept row is approved, with the time of the approval, and the
   merge audit row says so; no `inventory.asset.approved` goes out. It does not when either row is marked unknown (a person decides), when
   the approved row is ignored, or onto the box. `TestClaims_AnAddedRouterStaysAddedWhenItsCardsJoin`, `TestAJoinCarriesTheApproval`,

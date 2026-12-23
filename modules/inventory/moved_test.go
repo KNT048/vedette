@@ -121,3 +121,22 @@ func TestContract_INV76_TheAnswerNamesTheKeptDevice(t *testing.T) {
 		t.Errorf("an id no device had answers merged_into %v", got)
 	}
 }
+
+// INV-76: a row left by a build that does not know the table (a rollback, then a split that gave the id back) never stops a later join.
+func TestContract_INV76_AStaleRowNeverStopsAJoin(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(dhcp(burnt1, "10.142.0.60", "one")...)
+	e.record(dhcp(burnt2, "10.142.0.61", "two")...)
+	x, y := e.idByMAC(burnt1), e.idByMAC(burnt2)
+	e.exec(`INSERT INTO inv_moved (old_id, asset_id, moved_at) VALUES (?, ?, '2026-11-09T10:00:00.000Z')`, x, y)
+	if err := e.svc.Merge(e.ctx(), "anna", x, y); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.mergedInto(y); got != x {
+		t.Errorf("%s leads to %q, want %s", y, got, x)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_moved`); n != 1 {
+		t.Errorf("%d rows, want one", n)
+	}
+}

@@ -17,6 +17,10 @@ const movedRetention = 400 * 24 * time.Hour
 // rememberMoved records, in the join's transaction and before from's row goes, that device from is into now. What was joined into from
 // earlier follows it.
 func rememberMoved(ctx context.Context, tx *sql.Tx, from, into, now string) error {
+	// into is a device that is there, so it went nowhere: an older build, which does not know this table, may have split it off again
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_moved WHERE old_id = ?`, into); err != nil {
+		return fmt.Errorf("inventory: forget where a device went: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_moved SET asset_id = ? WHERE asset_id = ?`, into, from); err != nil {
 		return fmt.Errorf("inventory: move the ids joined before: %w", err)
 	}

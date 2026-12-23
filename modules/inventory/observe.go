@@ -479,7 +479,11 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 				if err != nil {
 					return err
 				}
-				o.add(EventAssetDiscovered, AssetEvent{AssetID: id, Notify: notify && !quiet, Match: true, Learning: learn[created[id]]})
+				var added bool // a device a person had added joined this new row, which is added with it (INV-75): nothing unknown to announce
+				if err := tx.QueryRowContext(ctx, `SELECT approved FROM inv_asset WHERE id = ?`, id).Scan(&added); err != nil {
+					return fmt.Errorf("inventory: read device: %w", err)
+				}
+				o.add(EventAssetDiscovered, AssetEvent{AssetID: id, Notify: notify && !quiet && !added, Match: true, Learning: learn[created[id]]})
 			case changed || match:
 				o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: match})
 			}

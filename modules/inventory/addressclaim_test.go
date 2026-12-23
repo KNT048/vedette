@@ -438,3 +438,29 @@ func TestClaims_TheApprovedRowsOwnMACAlreadyReachesIt(t *testing.T) {
 		t.Errorf("id %s ip %s approved %v, want the approved row %s at %s", d.ID, d.IP, d.Approved, id, jnprIP)
 	}
 }
+
+// The same join when the answering card was never seen before: its new row is added with the router in the batch that makes it, so it is
+// announced to the readers of new devices, but not as an unknown device a person should look at.
+func TestClaims_AnAddedRouterIsNotAnnouncedAgain(t *testing.T) {
+	t.Parallel()
+	for _, added := range []bool{true, false} {
+		e := newEnv(t)
+		e.record(rbMNDP()...)
+		if added {
+			if err := e.svc.Approve(e.ctx(), "anna", e.idByMAC(rbPort)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.ev.reset()
+		e.tick(time.Minute)
+		e.record(rbARP()...)
+		d := e.only()
+		if d.IP != rbIP || d.Approved != added {
+			t.Fatalf("added %v: after the join: ip %s approved %v", added, d.IP, d.Approved)
+		}
+		ev := e.ev.named(inventory.EventAssetDiscovered)
+		if len(ev) != 1 || ev[0].Data.(inventory.AssetEvent).AssetID != d.ID || ev[0].Data.(inventory.AssetEvent).Notify == added {
+			t.Errorf("added %v: discovered events %+v, want one for %s with notify %v", added, ev, d.ID, !added)
+		}
+	}
+}

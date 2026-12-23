@@ -659,7 +659,8 @@ const mergedInto = "Closed by Vedette: merged into "
 
 // DeviceMerged is notify's part of a merge (core/lifecycle, inside the inventory's write): the row inventory joined into another
 // device leaves the open new-device incidents like a delete (INV-20), with the reason that says where it went: "Closed by Vedette:
-// merged into <name>.". The device it joined keeps its own incident: it is still to approve. Every other incident that lists the row
+// merged into <name>.". The device it joined keeps its own incident here; when the join
+// approved it too (inventory INV-75), the update that follows closes that one (assetUpdated). Every other incident that lists the row
 // (a trap hit, a bad connection, a resolved one) lists the device it joined instead, with the name it stored; one that already lists
 // that device keeps its row.
 func (s *Service) DeviceMerged(ctx context.Context, tx *sql.Tx, m lifecycle.Merge) error {

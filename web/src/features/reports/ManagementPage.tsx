@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { Stat, StatGroup } from '@/components/common/Stat'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -49,9 +50,9 @@ function Block({ title, children, className }: { title: string; children: ReactN
   return <section aria-label={title} className={cn('report-block grid content-start gap-3', className)}><h3 className="text-sm font-semibold text-ink">{title}</h3>{children}</section>
 }
 
-/** What a person may change before the report goes: leave a decision out or put it back, and the button of the note. Absent on a sent
- *  report, on the management page's preview and for a viewer. */
-export type BriefEditor = { leaveOut: (key: string) => void; putBack: (key: string) => void; busy: boolean; note: ReactNode }
+/** What a person may change before the report goes: leave a decision out or put it back, and the button of the note; `busy` is the
+ *  key of the decision being saved. Absent on a sent report, on the management page's preview and for a viewer. */
+export type BriefEditor = { leaveOut: (key: string) => void; putBack: (key: string) => void; busy?: string; note: ReactNode }
 
 export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; charts: boolean; growth: boolean; editor?: BriefEditor }) {
   const { t } = useTranslation('reports')
@@ -92,7 +93,7 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
                   <li key={d.key} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] gap-x-3 border-b border-rule py-3">
                     <span aria-hidden className="font-semibold text-accent tabular-nums">{i + 1}</span>
                     <div className="grid gap-0.5"><p className="font-semibold text-ink">{w.ask}</p><p className="text-muted">{w.why}</p></div>
-                    {editor ? <button type="button" disabled={editor.busy} aria-label={t('brief.decisions.leaveOutLabel', { ask: w.ask })} onClick={() => editor.leaveOut(d.key)} className="no-print link h-fit text-meta">{t('brief.decisions.leaveOut')}</button> : <span />}
+                    {editor ? <Button variant="link" size="sm" disabled={!!editor.busy} busy={editor.busy === d.key} busyLabel={t('common:busy.saving')} aria-label={t('brief.decisions.leaveOutLabel', { ask: w.ask })} onClick={() => editor.leaveOut(d.key)} className="no-print h-fit min-h-0 px-0 py-0 sm:h-fit">{t('brief.decisions.leaveOut')}</Button> : <span />}
                   </li>
                 )
               })}
@@ -105,7 +106,7 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
               <ul className="grid gap-1">
                 {hidden.map((d) => {
                   const { ask } = decisionWords(d, t)
-                  return <li key={d.key} className="flex flex-wrap items-baseline gap-x-3"><span className="min-w-0">{ask}</span><button type="button" disabled={editor.busy} aria-label={t('brief.decisions.putBackLabel', { ask })} onClick={() => editor.putBack(d.key)} className="link">{t('brief.decisions.putBack')}</button></li>
+                  return <li key={d.key} className="flex flex-wrap items-baseline gap-x-3"><span className="min-w-0">{ask}</span><Button variant="link" size="sm" disabled={!!editor.busy} busy={editor.busy === d.key} busyLabel={t('common:busy.saving')} aria-label={t('brief.decisions.putBackLabel', { ask })} onClick={() => editor.putBack(d.key)} className="h-fit min-h-0 px-0 py-0 sm:h-fit">{t('brief.decisions.putBack')}</Button></li>
                 })}
               </ul>
             </div>

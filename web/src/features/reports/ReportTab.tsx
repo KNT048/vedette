@@ -53,9 +53,11 @@ function useEditor(): BriefEditor | undefined {
   const operator = useCan('operator')
   const draft = useDraft(operator).data
   const save = useSaveDraft()
+  const [key, setKey] = useState('')
   if (!operator || !draft) return undefined
-  return { busy: save.isPending, note: <NoteButton draft={draft} />,
-    leaveOut: (k) => save.mutate({ ...draft, hidden: [...draft.hidden, k] }), putBack: (k) => save.mutate({ ...draft, hidden: draft.hidden.filter((x) => x !== k) }) }
+  const change = (k: string, hidden: string[]) => { setKey(k); save.mutate({ ...draft, hidden }) }
+  return { busy: save.isPending ? key : undefined, note: <><NoteButton draft={draft} /><div className="no-print empty:hidden"><ActionError error={save.error} /></div></>,
+    leaveOut: (k) => change(k, [...draft.hidden, k]), putBack: (k) => change(k, draft.hidden.filter((x) => x !== k)) }
 }
 
 /** A report with its index, whole or its management page alone: what is chosen is what prints, and what those recipients get. */

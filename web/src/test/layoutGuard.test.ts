@@ -181,6 +181,7 @@ const ALLOWED: { rule: string; file: string; hits: number; why: string }[] = [
   { rule: 'hand-row', file: 'features/logs/LogsPage.tsx', hits: 1, why: 'the unknown senders inside a warning notice, each a sentence with its one fix' },
   { rule: 'hand-row', file: 'features/response/NeverTouch.tsx', hits: 1, why: 'the rows of one settings form being edited, saved together' },
   { rule: 'hand-row', file: 'features/reports/SecurityReport.tsx', hits: 2, why: 'the printed report: its own A4 layout, read on paper' },
+  { rule: 'hand-row', file: 'features/reports/ManagementPage.tsx', hits: 1, why: 'the decisions of the printed management page: its own A4 layout, read on paper' },
 ]
 
 const LOCALES: Record<string, unknown> = Object.fromEntries(readdirSync(join(SRC, 'locales/en')).filter((f) => f.endsWith('.json'))

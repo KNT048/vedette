@@ -63,6 +63,12 @@ detail is in its doc comment.
   any other MAC is recorded only. An address a device is about to take (an intended claim: an ARP probe, a DHCP request in the
   selecting state) never joins: a new device of the same batch set to an address another device holds is an address conflict
   between two machines, and both stay listed. `TestClaims_TheRouterIsOneDeviceInEveryOrder`, `TestClaims_AManagementAddressJoinsTheDeviceThatAnswersThere`.
+- **INV-75** **A join never sends an added device back to Not added.** When a join rule (any of INV-29, INV-31, INV-35, an agent's row, a
+  shared MAC) puts an approved, watched row into one nobody approved, the kept row is approved, with the time of the approval, and the
+  merge audit row says so; no `inventory.asset.approved` goes out, and a kept row made in the same batch is announced without `notify`. It does not when either row is marked unknown (a person decides), when
+  the approved row is ignored, or onto the box. `TestClaims_AnAddedRouterStaysAddedWhenItsCardsJoin`, `TestAJoinCarriesTheApproval`,
+  `TestClaims_TheApprovedRowsOwnMACAlreadyReachesIt` (why it opens nothing to a forged MAC),
+  `TestClaims_AnAddedRouterIsNotAnnouncedAgain`.
 - **INV-31** Two rows with private (locally administered) MACs and the same specific host name are one machine (`sameMachine`).
 - **INV-35** An address is an attribute, never the identity: a device added by hand binds a sensor's MAC at its address only when
   that is a burned-in MAC, the address was confirmed by a person within 72 hours, and it is the first and only MAC seen there.

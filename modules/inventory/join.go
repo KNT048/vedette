@@ -190,14 +190,11 @@ const (
 
 // joinInto moves device from into device into and deletes from: its observations (the MAC as the chassis mark in a
 // chassis join), software and open ports; the suspicious flag, the notes and the scan choices a person made on it when into has none;
-// the agent bound to it when into has none. The approval never moves (review H1 of #722): a device that joins an approved row would
-// otherwise be approved by a MAC anyone can pick, so a person approves the joined device. The one exception is a machine join
-// (keptOrder's agentOrphan, sameMAC, sameMachine; handBound's from is never approved; a person's Merge approves on its own) that keeps
-// a row a person declared (origin manual, review r1 L1 of #955): keptOrder keeps it first, so a watched, approved from (an agent
-// enrolment's approval, a person's) carries its approval onto it, unless a mark makes the joined row suspicious. No MAC picked a
-// declared row; without this a declared row Unignore left unapproved would drop the enrolment's approval for good. An ignored from's
-// approval never carries (a device a person stopped watching approves nothing), and a chassis join never
-// carries (review r1 L1 of #959: sameDevice picks into by LLDP name or MAC block, the H1 surface, not keptOrder). One audit row inventory.merge. into keeps
+// the agent bound to it when into has none. A watched, approved from carries its approval onto into, in every mode: a device a person (or
+// an enrolment) added never goes back to Not added because a rule found its other card. It gives a forger nothing new: a MAC heard on the
+// wire is the approved row's identity already, so sending that MAC from an address reaches the approved row with no join
+// (TestClaims_TheApprovedRowsOwnMACAlreadyReachesIt). It never carries when a mark makes the joined row suspicious (a person decides),
+// from an ignored row (a device a person stopped watching approves nothing) or onto the box. One audit row inventory.merge. into keeps
 // its id; in a chassis join also its address and MAC; in a machine join it takes from's address when from was seen later and into is
 // a discovered device (a person's address and the box's stay). The fields are folded again by the usual rules (RecomputeAsset).
 // A join never changes whether into is watched: into keeps its own ignored_at. When the two rows
@@ -225,11 +222,10 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	var fromIgnored, intoIgnored, fromApproved, carry bool
 	var fromApprovedAt sql.NullString
 	if err := tx.QueryRowContext(ctx, `SELECT f.ignored_at IS NOT NULL, i.ignored_at IS NOT NULL, f.approved, f.approved_at,
-		f.approved = 1 AND f.ignored_at IS NULL AND i.approved = 0 AND i.origin = 'manual' AND i.is_box = 0 FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`, from, into).
+		f.approved = 1 AND f.ignored_at IS NULL AND i.approved = 0 AND i.is_box = 0 FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`, from, into).
 		Scan(&fromIgnored, &intoIgnored, &fromApproved, &fromApprovedAt, &carry); err != nil {
 		return "", fmt.Errorf("inventory: read devices: %w", err)
 	}
-	carry = carry && mode == joinMachine
 	watch := ""
 	switch {
 	case intoIgnored && !fromIgnored && fromApproved:

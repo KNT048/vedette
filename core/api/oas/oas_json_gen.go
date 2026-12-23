@@ -430638,6 +430638,10 @@ func (s *ReportsGetReportsDocumentOKBrief) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("decisions_more")
+		e.Int(s.DecisionsMore)
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -430654,6 +430658,10 @@ func (s *ReportsGetReportsDocumentOKBrief) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("level")
 		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("mitigated")
+		e.Int(s.Mitigated)
 	}
 	{
 		e.FieldStart("new_open")
@@ -430718,6 +430726,10 @@ func (s *ReportsGetReportsDocumentOKBrief) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("unexplained_more")
+		e.Int(s.UnexplainedMore)
+	}
+	{
 		e.FieldStart("updates")
 		e.Int(s.Updates)
 	}
@@ -430727,30 +430739,33 @@ func (s *ReportsGetReportsDocumentOKBrief) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKBrief = [23]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKBrief = [26]string{
 	0:  "at_risk",
 	1:  "at_risk_other",
 	2:  "checked",
 	3:  "decisions",
-	4:  "devices",
-	5:  "exploited",
-	6:  "kept_since",
-	7:  "level",
-	8:  "new_open",
-	9:  "next_steps",
-	10: "no_exploit",
-	11: "note",
-	12: "open_before",
-	13: "open_now",
-	14: "overdue",
-	15: "plan_computers",
-	16: "plan_steps",
-	17: "published",
-	18: "steps",
-	19: "unchecked",
-	20: "unexplained",
-	21: "updates",
-	22: "updates_top",
+	4:  "decisions_more",
+	5:  "devices",
+	6:  "exploited",
+	7:  "kept_since",
+	8:  "level",
+	9:  "mitigated",
+	10: "new_open",
+	11: "next_steps",
+	12: "no_exploit",
+	13: "note",
+	14: "open_before",
+	15: "open_now",
+	16: "overdue",
+	17: "plan_computers",
+	18: "plan_steps",
+	19: "published",
+	20: "steps",
+	21: "unchecked",
+	22: "unexplained",
+	23: "unexplained_more",
+	24: "updates",
+	25: "updates_top",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKBrief from json.
@@ -430758,7 +430773,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBrief to nil")
 	}
-	var requiredBitSet [3]uint8
+	var requiredBitSet [4]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -430816,8 +430831,20 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"decisions\"")
 			}
-		case "devices":
+		case "decisions_more":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.DecisionsMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions_more\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -430829,7 +430856,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -430851,7 +430878,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kept_since\"")
 			}
 		case "level":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Level.Decode(d); err != nil {
 					return err
@@ -430860,8 +430887,20 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"level\"")
 			}
+		case "mitigated":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Mitigated = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mitigated\"")
+			}
 		case "new_open":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.NewOpen = int(v)
@@ -430873,7 +430912,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"new_open\"")
 			}
 		case "next_steps":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NextSteps = int(v)
@@ -430885,7 +430924,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"next_steps\"")
 			}
 		case "no_exploit":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.NoExploit = int(v)
@@ -430897,7 +430936,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"no_exploit\"")
 			}
 		case "note":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -430909,7 +430948,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
 		case "open_before":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenBefore = int(v)
@@ -430921,7 +430960,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open_before\"")
 			}
 		case "open_now":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenNow = int(v)
@@ -430933,7 +430972,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open_now\"")
 			}
 		case "overdue":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Overdue = int(v)
@@ -430945,7 +430984,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"overdue\"")
 			}
 		case "plan_computers":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.PlanComputers = int(v)
@@ -430957,7 +430996,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"plan_computers\"")
 			}
 		case "plan_steps":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.PlanSteps = int(v)
@@ -430979,7 +431018,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"published\"")
 			}
 		case "steps":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				s.Steps = make([]ReportsGetReportsDocumentOKBriefStepsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -430997,7 +431036,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"steps\"")
 			}
 		case "unchecked":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Unchecked = int(v)
@@ -431009,7 +431048,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
 		case "unexplained":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				s.Unexplained = make([]ReportsGetReportsDocumentOKBriefUnexplainedItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -431026,8 +431065,20 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unexplained\"")
 			}
+		case "unexplained_more":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.UnexplainedMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained_more\"")
+			}
 		case "updates":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Updates = int(v)
@@ -431039,7 +431090,7 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updates\"")
 			}
 		case "updates_top":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				if err := s.UpdatesTop.Decode(d); err != nil {
 					return err
@@ -431057,10 +431108,11 @@ func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [3]uint8{
-		0b10111111,
+	for i, mask := range [4]uint8{
+		0b01111111,
 		0b11111111,
-		0b01111101,
+		0b11110111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -431594,6 +431646,8 @@ func (s *ReportsGetReportsDocumentOKBriefDecisionsItemKind) Decode(d *jx.Decoder
 		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
 		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
 		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage:
@@ -435305,6 +435359,10 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Encode(e *
 // encodeFields encodes fields.
 func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("admin_page")
+		e.Bool(s.AdminPage)
+	}
+	{
 		e.FieldStart("engine")
 		s.Engine.Encode(e)
 	}
@@ -435318,10 +435376,11 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) encodeFiel
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem = [3]string{
-	0: "engine",
-	1: "severity",
-	2: "title",
+var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem = [4]string{
+	0: "admin_page",
+	1: "engine",
+	2: "severity",
+	3: "title",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem from json.
@@ -435333,8 +435392,20 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Decode(d *
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "engine":
+		case "admin_page":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.AdminPage = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"admin_page\"")
+			}
+		case "engine":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Engine.Decode(d); err != nil {
 					return err
@@ -435344,7 +435415,7 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Decode(d *
 				return errors.Wrap(err, "decode field \"engine\"")
 			}
 		case "severity":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -435354,7 +435425,7 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Decode(d *
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "title":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -435375,7 +435446,7 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Decode(d *
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -447866,6 +447937,10 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) encodeFields(e *jx.Encoder) 
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("decisions_more")
+		e.Int(s.DecisionsMore)
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -447882,6 +447957,10 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) encodeFields(e *jx.Encoder) 
 	{
 		e.FieldStart("level")
 		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("mitigated")
+		e.Int(s.Mitigated)
 	}
 	{
 		e.FieldStart("new_open")
@@ -447946,6 +448025,10 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) encodeFields(e *jx.Encoder) 
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("unexplained_more")
+		e.Int(s.UnexplainedMore)
+	}
+	{
 		e.FieldStart("updates")
 		e.Int(s.Updates)
 	}
@@ -447955,30 +448038,33 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBrief = [23]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBrief = [26]string{
 	0:  "at_risk",
 	1:  "at_risk_other",
 	2:  "checked",
 	3:  "decisions",
-	4:  "devices",
-	5:  "exploited",
-	6:  "kept_since",
-	7:  "level",
-	8:  "new_open",
-	9:  "next_steps",
-	10: "no_exploit",
-	11: "note",
-	12: "open_before",
-	13: "open_now",
-	14: "overdue",
-	15: "plan_computers",
-	16: "plan_steps",
-	17: "published",
-	18: "steps",
-	19: "unchecked",
-	20: "unexplained",
-	21: "updates",
-	22: "updates_top",
+	4:  "decisions_more",
+	5:  "devices",
+	6:  "exploited",
+	7:  "kept_since",
+	8:  "level",
+	9:  "mitigated",
+	10: "new_open",
+	11: "next_steps",
+	12: "no_exploit",
+	13: "note",
+	14: "open_before",
+	15: "open_now",
+	16: "overdue",
+	17: "plan_computers",
+	18: "plan_steps",
+	19: "published",
+	20: "steps",
+	21: "unchecked",
+	22: "unexplained",
+	23: "unexplained_more",
+	24: "updates",
+	25: "updates_top",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentBrief from json.
@@ -447986,7 +448072,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 	if s == nil {
 		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBrief to nil")
 	}
-	var requiredBitSet [3]uint8
+	var requiredBitSet [4]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -448044,8 +448130,20 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"decisions\"")
 			}
-		case "devices":
+		case "decisions_more":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.DecisionsMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions_more\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -448057,7 +448155,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -448079,7 +448177,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"kept_since\"")
 			}
 		case "level":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Level.Decode(d); err != nil {
 					return err
@@ -448088,8 +448186,20 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"level\"")
 			}
+		case "mitigated":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Mitigated = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mitigated\"")
+			}
 		case "new_open":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.NewOpen = int(v)
@@ -448101,7 +448211,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"new_open\"")
 			}
 		case "next_steps":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NextSteps = int(v)
@@ -448113,7 +448223,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"next_steps\"")
 			}
 		case "no_exploit":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.NoExploit = int(v)
@@ -448125,7 +448235,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"no_exploit\"")
 			}
 		case "note":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -448137,7 +448247,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"note\"")
 			}
 		case "open_before":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenBefore = int(v)
@@ -448149,7 +448259,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"open_before\"")
 			}
 		case "open_now":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenNow = int(v)
@@ -448161,7 +448271,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"open_now\"")
 			}
 		case "overdue":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Overdue = int(v)
@@ -448173,7 +448283,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"overdue\"")
 			}
 		case "plan_computers":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.PlanComputers = int(v)
@@ -448185,7 +448295,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"plan_computers\"")
 			}
 		case "plan_steps":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.PlanSteps = int(v)
@@ -448207,7 +448317,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"published\"")
 			}
 		case "steps":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				s.Steps = make([]ReportsGetReportsHistoryIDOKDocumentBriefStepsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -448225,7 +448335,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"steps\"")
 			}
 		case "unchecked":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Unchecked = int(v)
@@ -448237,7 +448347,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
 		case "unexplained":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				s.Unexplained = make([]ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -448254,8 +448364,20 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unexplained\"")
 			}
+		case "unexplained_more":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.UnexplainedMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained_more\"")
+			}
 		case "updates":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Updates = int(v)
@@ -448267,7 +448389,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"updates\"")
 			}
 		case "updates_top":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				if err := s.UpdatesTop.Decode(d); err != nil {
 					return err
@@ -448285,10 +448407,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error 
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [3]uint8{
-		0b10111111,
+	for i, mask := range [4]uint8{
+		0b01111111,
 		0b11111111,
-		0b01111101,
+		0b11110111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -448822,6 +448945,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) Decode(d *j
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage:
@@ -452533,6 +452658,10 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) E
 // encodeFields encodes fields.
 func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("admin_page")
+		e.Bool(s.AdminPage)
+	}
+	{
 		e.FieldStart("engine")
 		s.Engine.Encode(e)
 	}
@@ -452546,10 +452675,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) e
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem = [3]string{
-	0: "engine",
-	1: "severity",
-	2: "title",
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem = [4]string{
+	0: "admin_page",
+	1: "engine",
+	2: "severity",
+	3: "title",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem from json.
@@ -452561,8 +452691,20 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) D
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "engine":
+		case "admin_page":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.AdminPage = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"admin_page\"")
+			}
+		case "engine":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Engine.Decode(d); err != nil {
 					return err
@@ -452572,7 +452714,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) D
 				return errors.Wrap(err, "decode field \"engine\"")
 			}
 		case "severity":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -452582,7 +452724,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) D
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "title":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -452603,7 +452745,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) D
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

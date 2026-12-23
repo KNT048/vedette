@@ -320,9 +320,11 @@ type ExposureTarget struct {
 
 // ExposureIssue is one open issue by name.
 type ExposureIssue struct {
-	Engine   string `json:"engine"`
-	Severity string `json:"severity"`
-	Title    string `json:"title"`
+	// AdminPage: an admin page anyone on the Internet reaches; such issues come first in TopIssues.
+	AdminPage bool   `json:"admin_page"`
+	Engine    string `json:"engine"`
+	Severity  string `json:"severity"`
+	Title     string `json:"title"`
 }
 
 // ReportExposure is section 5.

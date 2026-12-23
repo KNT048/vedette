@@ -22,13 +22,14 @@ const (
 const (
 	DecideMaintenance = "maintenance" // agree a time to update network devices and servers
 	DecideReplace     = "replace"     // replace a device, or isolate it: no update it is known to run fixes it
+	DecideRetire      = "retire"      // remove or replace a product at its end of life; the device stays
 	DecidePaid        = "paid"        // buy extended support, or move to a supported release
 	DecideCoverage    = "coverage"    // let the agent on the devices Vedette can't check
 )
 
 const (
 	maxDecisionDevices = 5
-	maxDecisions       = 6
+	maxReplace         = 3 // devices to replace and products to retire a page asks for, each; the rest are counted
 	maxUnexplained     = 3
 	maxBriefSteps      = 4 // steps after "today": the computers and the three devices that clear the most
 	maxPlanSteps       = 60
@@ -97,8 +98,11 @@ type Brief struct {
 	PlanPCs     int           `json:"plan_computers"` // of them, on computers
 	NextSteps   int           `json:"next_steps"`     // updates with public attack code
 	Decisions   []Decision    `json:"decisions"`
+	MoreAsked   int           `json:"decisions_more"` // decisions of the same kinds the page has no room for
+	Mitigated   int           `json:"mitigated"`      // exploited findings a measure blocks: still affected, in no other figure
 	Steps       []BriefStep   `json:"steps"`
 	Unexplained []Unexplained `json:"unexplained"`
+	MoreEvents  int           `json:"unexplained_more"`
 	OpenBefore  int           `json:"open_before"`
 	OpenNow     int           `json:"open_now"`
 	NewOpen     int           `json:"new_open"`            // found in the period and still open
@@ -249,7 +253,7 @@ func planOf(open []row, steps []openStep) *Plan {
 }
 
 // briefOf is the management page.
-func briefOf(in docInput, open, fresh, handled []row, before int, steps []openStep, from, to time.Time) *Brief {
+func briefOf(in docInput, open, fresh, handled, still []row, before int, steps []openStep, from, to time.Time) *Brief {
 	b := &Brief{Decisions: []Decision{}, Steps: []BriefStep{}, Unexplained: []Unexplained{}, OpenBefore: before, OpenNow: len(open), Note: in.draft.Note}
 	listed := map[string]bool{}
 	withAgent := 0
@@ -307,9 +311,14 @@ func briefOf(in docInput, open, fresh, handled []row, before int, steps []openSt
 	}
 	b.updatesOf(handled)
 	b.growthOf(in, fresh, steps, from, to)
-	b.Decisions = decisionsOf(steps, unchecked, b.Devices, withAgent, in.draft.Hidden)
+	for _, r := range still {
+		if r.f.Urgency <= 2 {
+			b.Mitigated++
+		}
+	}
+	b.Decisions, b.MoreAsked = decisionsOf(steps, unchecked, b.Devices, withAgent, in.draft.Hidden)
 	b.Steps = briefSteps(b.Exploited, steps)
-	b.Unexplained = unexplainedOf(in)
+	b.Unexplained, b.MoreEvents = unexplainedOf(in)
 	switch {
 	case b.Exploited > 0:
 		b.Level = LevelAct
@@ -388,7 +397,7 @@ func (b *Brief) growthOf(in docInput, fresh []row, steps []openStep, from, to ti
 }
 
 // decisionsOf are the things only management can settle, by fixed rules over the exploited findings (INV-16).
-func decisionsOf(steps []openStep, unchecked []DeviceRef, devices, withAgent int, hidden []string) []Decision {
+func decisionsOf(steps []openStep, unchecked []DeviceRef, devices, withAgent int, hidden []string) (list []Decision, more int) {
 	out := []Decision{}
 	window := Decision{Key: DecideMaintenance, Kind: DecideMaintenance}
 	paid := Decision{Key: DecidePaid, Kind: DecidePaid}
@@ -401,23 +410,30 @@ func decisionsOf(steps []openStep, unchecked []DeviceRef, devices, withAgent int
 		d.Ransomware += o.ransom
 		d.Unfixed += o.unfixed
 	}
-	var replace []Decision
+	var replace, retire []Decision
+	// one decision per device to replace or product to retire, every step of it counted
+	join := func(list *[]Decision, d Decision, o openStep) {
+		i := slices.IndexFunc(*list, func(x Decision) bool { return x.Key == d.Key })
+		if i < 0 {
+			i = len(*list)
+			*list = append(*list, d)
+		}
+		addDevice(&(*list)[i], o)
+	}
 	for _, o := range steps {
 		if o.exploited == 0 {
 			continue
 		}
 		eol := o.st.Fix.Kind == "end_of_life"
 		switch {
-		case eol || o.st.Infra && o.st.LineChange:
+		case eol && !o.st.Infra: // the product goes, not the device it is on
+			join(&retire, Decision{Key: clip(DecideRetire+":"+o.system(), 120), Kind: DecideRetire, Product: o.system(), EndOfLife: true}, o)
+		case o.st.Infra && (eol || o.st.LineChange):
 			d := Decision{Key: DecideReplace + ":" + o.device.ID, Kind: DecideReplace, Product: o.step().Product, From: clip(o.st.Version, 100), EndOfLife: eol}
 			if o.st.Fix.Version != nil {
 				d.To = clip(*o.st.Fix.Version, 100)
 			}
-			if slices.ContainsFunc(replace, func(x Decision) bool { return x.Key == d.Key }) {
-				continue
-			}
-			addDevice(&d, o)
-			replace = append(replace, d)
+			join(&replace, d, o)
 		case o.st.Fix.Channel == "esu":
 			addDevice(&paid, o)
 		case o.st.Infra && namesRelease(o.st.Fix):
@@ -427,15 +443,26 @@ func decisionsOf(steps []openStep, unchecked []DeviceRef, devices, withAgent int
 	if len(window.Devices) > 0 {
 		out = append(out, window)
 	}
-	slices.SortStableFunc(replace, func(a, b Decision) int { return cmp.Compare(b.Findings, a.Findings) })
-	out = append(out, replace...)
+	for _, l := range [][]Decision{replace, retire} { // the ones behind the most findings; one left out makes room for the next
+		slices.SortStableFunc(l, func(a, b Decision) int { return cmp.Compare(b.Findings, a.Findings) })
+		shown := 0
+		for _, d := range l {
+			if d.Hidden = slices.Contains(hidden, d.Key); !d.Hidden {
+				if shown == maxReplace {
+					more++
+					continue
+				}
+				shown++
+			}
+			out = append(out, d)
+		}
+	}
 	if len(paid.Devices) > 0 {
 		out = append(out, paid)
 	}
 	if n := len(unchecked); n > 0 && n*5 >= devices { // a fifth of the devices or more: the report itself is not complete without them
 		out = append(out, Decision{Key: DecideCoverage, Kind: DecideCoverage, Devices: unchecked, WithAgent: withAgent})
 	}
-	out = out[:min(len(out), maxDecisions)]
 	for i := range out {
 		out[i].DeviceCount = len(out[i].Devices)
 		out[i].Devices = out[i].Devices[:min(len(out[i].Devices), maxDecisionDevices)]
@@ -444,7 +471,7 @@ func decisionsOf(steps []openStep, unchecked []DeviceRef, devices, withAgent int
 		}
 		out[i].Hidden = slices.Contains(hidden, out[i].Key)
 	}
-	return out
+	return out, more
 }
 
 // briefSteps is what the plan removes: the exploited findings left after the computers are updated, then after each of the devices that
@@ -500,19 +527,12 @@ func briefSteps(exploited int, steps []openStep) []BriefStep {
 }
 
 // unexplainedOf lists the critical alerts nobody closed and the admin pages the Internet reaches.
-func unexplainedOf(in docInput) []Unexplained {
+func unexplainedOf(in docInput) (list []Unexplained, more int) {
 	out := []Unexplained{}
-	if in.detections.on {
-		for _, g := range alertGroups(in) {
-			if g.Severity == "critical" && g.Open > 0 {
-				out = append(out, Unexplained{Kind: g.Kind, Title: g.Title, Device: g.Device, Hits: g.Hits, At: g.LastAt})
-			}
-		}
-	}
 	if in.exposure != nil {
 		for _, t := range in.exposure.Targets {
 			for _, i := range t.TopIssues {
-				if i.Engine != "surface" {
+				if !i.AdminPage {
 					continue
 				}
 				u := Unexplained{Kind: "exposed", Title: i.Title, Hits: 1, Target: t.Value}
@@ -523,29 +543,45 @@ func unexplainedOf(in docInput) []Unexplained {
 			}
 		}
 	}
-	return out[:min(len(out), maxUnexplained)]
+	// an admin page the Internet reaches comes before the alerts: it is open now
+	if in.detections.on {
+		for _, g := range in.detections.groups {
+			if g.OpenCritical == 0 || !slices.Contains(detectionKinds, g.Kind) {
+				continue
+			}
+			a := alertGroup(in, g)
+			out = append(out, Unexplained{Kind: a.Kind, Title: a.Title, Device: a.Device, Hits: a.Hits, At: a.LastAt})
+		}
+	}
+	n := min(len(out), maxUnexplained)
+	return out[:n], len(out) - n
 }
 
 // alertGroups are the serious alerts of the period as the document names them: one row per device and kind, however many alerts it raised.
 func alertGroups(in docInput) []AlertGroup {
-	devs := map[string]Device{}
-	for _, d := range in.devices {
-		devs[d.ID] = d
-	}
 	out := []AlertGroup{}
-	for _, g := range in.detections.groups {
-		if !slices.Contains(detectionKinds, g.Kind) || len(out) == maxAlertGroups {
-			continue
-		}
-		a := AlertGroup{Kind: g.Kind, Title: clip(g.Title, 200), Severity: g.Severity, Incidents: g.Incidents, Open: g.Open, Hits: g.Hits, FirstAt: ts(g.FirstAt), LastAt: ts(g.LastAt)}
-		if g.DeviceID != "" {
-			dev, known := devs[g.DeviceID]
-			ref := DeviceRef{ID: g.DeviceID, Name: clip(cmp.Or(dev.Name, g.DeviceName, g.DeviceID), 200), Added: !known || dev.Approved}
-			if ref.Added || in.def.Options.IncludeNotAdded {
-				a.Device = &ref
+	for _, open := range []bool{true, false} { // what nobody closed first, so a full list never hides it
+		for _, g := range in.detections.groups {
+			if (g.Open > 0) == open && slices.Contains(detectionKinds, g.Kind) && len(out) < maxAlertGroups {
+				out = append(out, alertGroup(in, g))
 			}
 		}
-		out = append(out, a)
 	}
 	return out
+}
+
+func alertGroup(in docInput, g DetectionGroup) AlertGroup {
+	a := AlertGroup{Kind: g.Kind, Title: clip(g.Title, 200), Severity: g.Severity, Incidents: g.Incidents, Open: g.Open, Hits: g.Hits, FirstAt: ts(g.FirstAt), LastAt: ts(g.LastAt)}
+	if g.DeviceID != "" {
+		i := slices.IndexFunc(in.devices, func(d Device) bool { return d.ID == g.DeviceID })
+		var dev Device
+		if i >= 0 {
+			dev = in.devices[i]
+		}
+		ref := DeviceRef{ID: g.DeviceID, Name: clip(cmp.Or(dev.Name, g.DeviceName, g.DeviceID), 200), Added: i < 0 || dev.Approved}
+		if ref.Added || in.def.Options.IncludeNotAdded {
+			a.Device = &ref
+		}
+	}
+	return a
 }

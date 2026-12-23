@@ -70,7 +70,8 @@ func (s *Service) SaveDraft(ctx context.Context, actor string, in Draft) (Draft,
 	opts, _ := json.Marshal(def.Options)
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO rep_definition (id, name, kind, options, recipients, updated_at, updated_by, draft_note, draft_hidden, draft_at) VALUES (?, ?, 'security', ?, '[]', ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET draft_note = excluded.draft_note, draft_hidden = excluded.draft_hidden, draft_at = excluded.draft_at`,
+			ON CONFLICT (id) DO UPDATE SET draft_note = excluded.draft_note, draft_hidden = excluded.draft_hidden,
+			draft_at = CASE WHEN draft_note IS excluded.draft_note THEN draft_at ELSE excluded.draft_at END`,
 			DefinitionID, def.Name, string(opts), def.UpdatedAt, def.UpdatedBy, in.Note, string(hidden), store.NewID("draft")); err != nil {
 			return err
 		}

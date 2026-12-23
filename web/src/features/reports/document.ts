@@ -137,7 +137,7 @@ function briefOf(open: ReportFinding[], handled: { device: DeviceRef; product: s
     level: hot.length ? 'act' : next ? 'plan' : x.clean ? 'unknown' : 'clear', devices, at_risk: [...risk.values()].filter((d) => d.added).length, at_risk_other: [...risk.values()].filter((d) => !d.added).length,
     exploited: hot.length, overdue: hot.filter((f) => dueOf(f) && dueOf(f) < today).length, checked: x.clean ? 0 : devices - 2, unchecked: x.clean ? 0 : 2,
     updates: new Set(updates.map((r) => `${r.device.id}|${r.product}`)).size, updates_top: updates[0] ? { product: updates[0].product, device: updates[0].device, findings: updates.filter((r) => r.product === updates[0]!.product).length } : null,
-    plan_steps: hot.length, plan_computers: computers, next_steps: next, decisions, steps,
+    plan_steps: hot.length, plan_computers: computers, next_steps: next, decisions, decisions_more: 0, mitigated: 0, unexplained_more: 0, steps,
     unexplained: x.clean ? [] : [{ kind: 'intrusion', title: 'Exploit attempt for CVE-2021-41773 against web-01', device: D.web, hits: 5, at: new Date(x.end - DAY).toISOString() }],
     open_before: open.length - fresh.length + handled.length, open_now: open.length, new_open: newOpen.length, published: Math.min(1, newOpen.length), no_exploit: open.filter((f) => f.status === 'update_recommended').length, note: x.draft.note,
   }

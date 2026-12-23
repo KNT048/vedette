@@ -282416,6 +282416,8 @@ type ReportsGetReportsDocumentOKBrief struct {
 	AtRiskOther int                                             `json:"at_risk_other"`
 	Checked     int                                             `json:"checked"`
 	Decisions   []ReportsGetReportsDocumentOKBriefDecisionsItem `json:"decisions"`
+	// Devices or products to replace the page has no room for.
+	DecisionsMore int `json:"decisions_more"`
 	// The devices the Devices page counts.
 	Devices int `json:"devices"`
 	// Open findings under attack or exploited.
@@ -282425,6 +282427,8 @@ type ReportsGetReportsDocumentOKBrief struct {
 	// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
 	// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
 	Level ReportsGetReportsDocumentOKBriefLevel `json:"level"`
+	// Exploited findings a measure blocks: still affected, in no other figure.
+	Mitigated int `json:"mitigated"`
 	// Found in the period and still open.
 	NewOpen int `json:"new_open"`
 	// Updates with public attack code.
@@ -282448,7 +282452,8 @@ type ReportsGetReportsDocumentOKBrief struct {
 	// Vedette can't check them yet, a hidden marker included.
 	Unchecked int `json:"unchecked"`
 	// Critical alerts nobody closed and admin pages open to the Internet.
-	Unexplained []ReportsGetReportsDocumentOKBriefUnexplainedItem `json:"unexplained"`
+	Unexplained     []ReportsGetReportsDocumentOKBriefUnexplainedItem `json:"unexplained"`
+	UnexplainedMore int                                               `json:"unexplained_more"`
 	// Updates seen in the period: one per device, product and release.
 	Updates int `json:"updates"`
 	// The one that closed the most findings.
@@ -282475,6 +282480,11 @@ func (s *ReportsGetReportsDocumentOKBrief) GetDecisions() []ReportsGetReportsDoc
 	return s.Decisions
 }
 
+// GetDecisionsMore returns the value of DecisionsMore.
+func (s *ReportsGetReportsDocumentOKBrief) GetDecisionsMore() int {
+	return s.DecisionsMore
+}
+
 // GetDevices returns the value of Devices.
 func (s *ReportsGetReportsDocumentOKBrief) GetDevices() int {
 	return s.Devices
@@ -282493,6 +282503,11 @@ func (s *ReportsGetReportsDocumentOKBrief) GetKeptSince() OptDateTime {
 // GetLevel returns the value of Level.
 func (s *ReportsGetReportsDocumentOKBrief) GetLevel() ReportsGetReportsDocumentOKBriefLevel {
 	return s.Level
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKBrief) GetMitigated() int {
+	return s.Mitigated
 }
 
 // GetNewOpen returns the value of NewOpen.
@@ -282560,6 +282575,11 @@ func (s *ReportsGetReportsDocumentOKBrief) GetUnexplained() []ReportsGetReportsD
 	return s.Unexplained
 }
 
+// GetUnexplainedMore returns the value of UnexplainedMore.
+func (s *ReportsGetReportsDocumentOKBrief) GetUnexplainedMore() int {
+	return s.UnexplainedMore
+}
+
 // GetUpdates returns the value of Updates.
 func (s *ReportsGetReportsDocumentOKBrief) GetUpdates() int {
 	return s.Updates
@@ -282590,6 +282610,11 @@ func (s *ReportsGetReportsDocumentOKBrief) SetDecisions(val []ReportsGetReportsD
 	s.Decisions = val
 }
 
+// SetDecisionsMore sets the value of DecisionsMore.
+func (s *ReportsGetReportsDocumentOKBrief) SetDecisionsMore(val int) {
+	s.DecisionsMore = val
+}
+
 // SetDevices sets the value of Devices.
 func (s *ReportsGetReportsDocumentOKBrief) SetDevices(val int) {
 	s.Devices = val
@@ -282608,6 +282633,11 @@ func (s *ReportsGetReportsDocumentOKBrief) SetKeptSince(val OptDateTime) {
 // SetLevel sets the value of Level.
 func (s *ReportsGetReportsDocumentOKBrief) SetLevel(val ReportsGetReportsDocumentOKBriefLevel) {
 	s.Level = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKBrief) SetMitigated(val int) {
+	s.Mitigated = val
 }
 
 // SetNewOpen sets the value of NewOpen.
@@ -282675,6 +282705,11 @@ func (s *ReportsGetReportsDocumentOKBrief) SetUnexplained(val []ReportsGetReport
 	s.Unexplained = val
 }
 
+// SetUnexplainedMore sets the value of UnexplainedMore.
+func (s *ReportsGetReportsDocumentOKBrief) SetUnexplainedMore(val int) {
+	s.UnexplainedMore = val
+}
+
 // SetUpdates sets the value of Updates.
 func (s *ReportsGetReportsDocumentOKBrief) SetUpdates(val int) {
 	s.Updates = val
@@ -282698,8 +282733,8 @@ type ReportsGetReportsDocumentOKBriefDecisionsItem struct {
 	// Stable while the same device is behind it: what ReportDraft.hidden names.
 	Key string `json:"key"`
 	// Maintenance: agree a time to update network devices and servers; replace: replace the device or
-	// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
-	// cannot be checked.
+	// isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended
+	// support is a subscription; coverage: let the agent on the devices that cannot be checked.
 	Kind    ReportsGetReportsDocumentOKBriefDecisionsItemKind `json:"kind"`
 	Product OptString                                         `json:"product"`
 	// Of findings, used in ransomware attacks.
@@ -282893,13 +282928,14 @@ func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) SetName(val s
 }
 
 // Maintenance: agree a time to update network devices and servers; replace: replace the device or
-// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
-// cannot be checked.
+// isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended
+// support is a subscription; coverage: let the agent on the devices that cannot be checked.
 type ReportsGetReportsDocumentOKBriefDecisionsItemKind string
 
 const (
 	ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance ReportsGetReportsDocumentOKBriefDecisionsItemKind = "maintenance"
 	ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace     ReportsGetReportsDocumentOKBriefDecisionsItemKind = "replace"
+	ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire      ReportsGetReportsDocumentOKBriefDecisionsItemKind = "retire"
 	ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid        ReportsGetReportsDocumentOKBriefDecisionsItemKind = "paid"
 	ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage    ReportsGetReportsDocumentOKBriefDecisionsItemKind = "coverage"
 )
@@ -282909,6 +282945,7 @@ func (ReportsGetReportsDocumentOKBriefDecisionsItemKind) AllValues() []ReportsGe
 	return []ReportsGetReportsDocumentOKBriefDecisionsItemKind{
 		ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance,
 		ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace,
+		ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire,
 		ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid,
 		ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage,
 	}
@@ -282920,6 +282957,8 @@ func (s ReportsGetReportsDocumentOKBriefDecisionsItemKind) MarshalText() ([]byte
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
 		return []byte(s), nil
@@ -282938,6 +282977,9 @@ func (s *ReportsGetReportsDocumentOKBriefDecisionsItemKind) UnmarshalText(data [
 		return nil
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
 		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace
+		return nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire
 		return nil
 	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
 		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid
@@ -284863,9 +284905,16 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProto) Unmars
 }
 
 type ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem struct {
-	Engine   ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
-	Severity ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
-	Title    string                                                              `json:"title"`
+	// An admin page anyone on the Internet reaches; these come first.
+	AdminPage bool                                                                `json:"admin_page"`
+	Engine    ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
+	Severity  ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
+	Title     string                                                              `json:"title"`
+}
+
+// GetAdminPage returns the value of AdminPage.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetAdminPage() bool {
+	return s.AdminPage
 }
 
 // GetEngine returns the value of Engine.
@@ -284881,6 +284930,11 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetSeverit
 // GetTitle returns the value of Title.
 func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetTitle() string {
 	return s.Title
+}
+
+// SetAdminPage sets the value of AdminPage.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) SetAdminPage(val bool) {
+	s.AdminPage = val
 }
 
 // SetEngine sets the value of Engine.
@@ -292477,6 +292531,8 @@ type ReportsGetReportsHistoryIDOKDocumentBrief struct {
 	AtRiskOther int                                                      `json:"at_risk_other"`
 	Checked     int                                                      `json:"checked"`
 	Decisions   []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem `json:"decisions"`
+	// Devices or products to replace the page has no room for.
+	DecisionsMore int `json:"decisions_more"`
 	// The devices the Devices page counts.
 	Devices int `json:"devices"`
 	// Open findings under attack or exploited.
@@ -292486,6 +292542,8 @@ type ReportsGetReportsHistoryIDOKDocumentBrief struct {
 	// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
 	// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
 	Level ReportsGetReportsHistoryIDOKDocumentBriefLevel `json:"level"`
+	// Exploited findings a measure blocks: still affected, in no other figure.
+	Mitigated int `json:"mitigated"`
 	// Found in the period and still open.
 	NewOpen int `json:"new_open"`
 	// Updates with public attack code.
@@ -292509,7 +292567,8 @@ type ReportsGetReportsHistoryIDOKDocumentBrief struct {
 	// Vedette can't check them yet, a hidden marker included.
 	Unchecked int `json:"unchecked"`
 	// Critical alerts nobody closed and admin pages open to the Internet.
-	Unexplained []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem `json:"unexplained"`
+	Unexplained     []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem `json:"unexplained"`
+	UnexplainedMore int                                                        `json:"unexplained_more"`
 	// Updates seen in the period: one per device, product and release.
 	Updates int `json:"updates"`
 	// The one that closed the most findings.
@@ -292536,6 +292595,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetDecisions() []ReportsGetR
 	return s.Decisions
 }
 
+// GetDecisionsMore returns the value of DecisionsMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetDecisionsMore() int {
+	return s.DecisionsMore
+}
+
 // GetDevices returns the value of Devices.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetDevices() int {
 	return s.Devices
@@ -292554,6 +292618,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetKeptSince() OptDateTime {
 // GetLevel returns the value of Level.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetLevel() ReportsGetReportsHistoryIDOKDocumentBriefLevel {
 	return s.Level
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetMitigated() int {
+	return s.Mitigated
 }
 
 // GetNewOpen returns the value of NewOpen.
@@ -292621,6 +292690,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUnexplained() []ReportsGe
 	return s.Unexplained
 }
 
+// GetUnexplainedMore returns the value of UnexplainedMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUnexplainedMore() int {
+	return s.UnexplainedMore
+}
+
 // GetUpdates returns the value of Updates.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUpdates() int {
 	return s.Updates
@@ -292651,6 +292725,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetDecisions(val []ReportsGe
 	s.Decisions = val
 }
 
+// SetDecisionsMore sets the value of DecisionsMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetDecisionsMore(val int) {
+	s.DecisionsMore = val
+}
+
 // SetDevices sets the value of Devices.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetDevices(val int) {
 	s.Devices = val
@@ -292669,6 +292748,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetKeptSince(val OptDateTime
 // SetLevel sets the value of Level.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetLevel(val ReportsGetReportsHistoryIDOKDocumentBriefLevel) {
 	s.Level = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetMitigated(val int) {
+	s.Mitigated = val
 }
 
 // SetNewOpen sets the value of NewOpen.
@@ -292736,6 +292820,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUnexplained(val []Reports
 	s.Unexplained = val
 }
 
+// SetUnexplainedMore sets the value of UnexplainedMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUnexplainedMore(val int) {
+	s.UnexplainedMore = val
+}
+
 // SetUpdates sets the value of Updates.
 func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUpdates(val int) {
 	s.Updates = val
@@ -292759,8 +292848,8 @@ type ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem struct {
 	// Stable while the same device is behind it: what ReportDraft.hidden names.
 	Key string `json:"key"`
 	// Maintenance: agree a time to update network devices and servers; replace: replace the device or
-	// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
-	// cannot be checked.
+	// isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended
+	// support is a subscription; coverage: let the agent on the devices that cannot be checked.
 	Kind    ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind `json:"kind"`
 	Product OptString                                                  `json:"product"`
 	// Of findings, used in ransomware attacks.
@@ -292954,13 +293043,14 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) SetN
 }
 
 // Maintenance: agree a time to update network devices and servers; replace: replace the device or
-// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
-// cannot be checked.
+// isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended
+// support is a subscription; coverage: let the agent on the devices that cannot be checked.
 type ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "maintenance"
 	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace     ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "replace"
+	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire      ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "retire"
 	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid        ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "paid"
 	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage    ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "coverage"
 )
@@ -292970,6 +293060,7 @@ func (ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) AllValues() []
 	return []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind{
 		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance,
 		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace,
+		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire,
 		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid,
 		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage,
 	}
@@ -292981,6 +293072,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) MarshalText(
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
 		return []byte(s), nil
@@ -292999,6 +293092,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) UnmarshalTe
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid
@@ -294924,9 +295020,16 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProt
 }
 
 type ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem struct {
-	Engine   ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
-	Severity ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
-	Title    string                                                                       `json:"title"`
+	// An admin page anyone on the Internet reaches; these come first.
+	AdminPage bool                                                                         `json:"admin_page"`
+	Engine    ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
+	Severity  ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
+	Title     string                                                                       `json:"title"`
+}
+
+// GetAdminPage returns the value of AdminPage.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) GetAdminPage() bool {
+	return s.AdminPage
 }
 
 // GetEngine returns the value of Engine.
@@ -294942,6 +295045,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) G
 // GetTitle returns the value of Title.
 func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) GetTitle() string {
 	return s.Title
+}
+
+// SetAdminPage sets the value of AdminPage.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) SetAdminPage(val bool) {
+	s.AdminPage = val
 }
 
 // SetEngine sets the value of Engine.

@@ -197,6 +197,13 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 	}
 	if d.Plan != nil {
 		doc.Sections = append(doc.Sections, reportPlanSections(d.Plan)...)
+		if d.Open != nil && len(d.Open.Mitigated) > 0 { // still affected: apart from the plan, never left out
+			t := channel.DocTable{Head: []string{"Finding", "Device"}}
+			for _, f := range d.Open.Mitigated {
+				t.Rows = append(t.Rows, []string{f.CVE + " · " + f.Product, reportDevice(f.Device)})
+			}
+			doc.Sections = append(doc.Sections, channel.DocSection{Title: "Mitigated, still affected", Tables: []channel.DocTable{t}})
+		}
 	}
 	if s := d.Summary; s != nil && d.Brief == nil {
 		sec := channel.DocSection{Title: "Summary"}

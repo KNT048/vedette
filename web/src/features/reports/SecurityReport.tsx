@@ -109,7 +109,7 @@ export function SecurityReport({ doc: whole, management = false, editor }: { doc
 
       {doc.brief ? <section id={sectionId('summary')} aria-labelledby="sr-summary-title" className="scroll-mt-20"><ManagementPage b={doc.brief} charts={o.charts} growth={o.sections.new} editor={editor} /></section> : null}
       {s ? <Summary s={s} handled={doc.handled} charts={o.charts} /> : null}
-      {doc.plan ? <ReportSection k="open" title={t('plan.title')} page={!!doc.brief}><WorkPlan plan={doc.plan} /></ReportSection> : null}
+      {doc.plan ? <ReportSection k="open" title={t('plan.title')} page={!!doc.brief}><WorkPlan plan={doc.plan} /><Mitigated items={doc.open?.mitigated} /></ReportSection> : null}
       {doc.handled ? <Handled h={doc.handled} charts={o.charts} /> : null}
       {doc.open && !doc.plan ? <Open open={doc.open} since={doc.period.from} /> : null}
       {doc.new && !newForm(doc) ? <New fresh={doc.new} /> : null}
@@ -359,6 +359,26 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
   )
 }
 
+/** The flaws a measure blocks: still affected, so listed apart from what is open and never left out. */
+function Mitigated({ items }: { items: ReportOpen['mitigated'] }) {
+  const { t } = useTranslation('reports')
+  if (!items?.length) return null
+  return (
+        <div className="report-block mt-4 grid gap-2" data-testid="report-mitigated">
+          <p className="text-meta font-medium text-muted">{t('sr.mitigatedTitle', { count: items.length })}</p>
+          <ul className="grid gap-1 text-sm">
+            {items.map((f) => (
+              <li key={f.finding_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <StatusBadge code="mitigated" />
+                <span className="font-medium">{f.cve}</span>
+                <span className="text-muted">{t('sr.mitigatedOn', { product: f.product, device: f.device.name })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+  )
+}
+
 /** Still open, by fix: the ten most urgent fixes (what was found in this period marked New), then how many findings are left and where
  *  they are. The number of fixes left is said only when the report lists every open finding (else it is not known). */
 function Open({ open, since }: { open: ReportOpen; since: string }) {
@@ -370,20 +390,7 @@ function Open({ open, since }: { open: ReportOpen; since: string }) {
   return (
     <ReportSection k="open" aside={open.total ? t('sr.groupCount', { count: open.total }) : undefined}>
       {open.total === 0 ? <p className="text-muted">{t('sr.openNone')}</p> : <FixList label={t('sr.openList')} groups={shown} rest={rest} restFixes={restFixes} since={since} />}
-      {open.mitigated?.length ? (
-        <div className="report-block mt-4 grid gap-2" data-testid="report-mitigated">
-          <p className="text-meta font-medium text-muted">{t('sr.mitigatedTitle', { count: open.mitigated.length })}</p>
-          <ul className="grid gap-1 text-sm">
-            {open.mitigated.map((f) => (
-              <li key={f.finding_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <StatusBadge code="mitigated" />
-                <span className="font-medium">{f.cve}</span>
-                <span className="text-muted">{t('sr.mitigatedOn', { product: f.product, device: f.device.name })}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <Mitigated items={open.mitigated} />
     </ReportSection>
   )
 }

@@ -446,6 +446,10 @@ func reencode(v json.Marshaler, into any) error {
 
 type reportsExposure struct{ d *deps }
 
+// exposureAdminPage starts the key of an issue that is an admin page open to the Internet (exposure keyAdminPage); the same engine
+// also reports certificates and script findings.
+const exposureAdminPage = "admin_page:"
+
 // Targets is every enabled target with its open services, the services closed in the period, and its open issues by engine and
 // severity: "what changed" is the rows' first_seen, last_seen and state (exposure 3.6), never a diff of two scans.
 func (a reportsExposure) Targets(ctx context.Context, from, to time.Time) ([]reports.ExposureTarget, error) {
@@ -520,13 +524,21 @@ func (a reportsExposure) Targets(ctx context.Context, from, to time.Time) ([]rep
 			}
 			t.Issues[i].Open++
 			if is.Severity == "critical" || is.Severity == "high" {
-				t.TopIssues = append(t.TopIssues, reports.ExposureIssue{Engine: k.engine, Severity: is.Severity, Title: clipRunesN(is.Title, 200)})
+				t.TopIssues = append(t.TopIssues, reports.ExposureIssue{AdminPage: strings.HasPrefix(is.Key, exposureAdminPage), Engine: k.engine, Severity: is.Severity, Title: clipRunesN(is.Title, 200)})
 			}
 			if in(is.FirstSeen) {
 				t.Issues[i].New++
 			}
 		}
-		slices.SortStableFunc(t.TopIssues, func(a, b reports.ExposureIssue) int { return cmp.Compare(a.Severity, b.Severity) }) // critical before high
+		slices.SortStableFunc(t.TopIssues, func(a, b reports.ExposureIssue) int { // an admin page first, then critical before high
+			if a.AdminPage != b.AdminPage {
+				if a.AdminPage {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(a.Severity, b.Severity)
+		})
 		t.TopIssues = t.TopIssues[:min(len(t.TopIssues), 5)]
 		out = append(out, t)
 	}
@@ -554,7 +566,7 @@ func (a reportsDetections) Period(ctx context.Context, from, to time.Time, top i
 	var groups []reports.DetectionGroup
 	for _, g := range p.Groups {
 		groups = append(groups, reports.DetectionGroup{Kind: string(g.Kind), Title: g.Title, Severity: string(g.Severity), DeviceID: g.DeviceID, DeviceName: g.DeviceName,
-			Incidents: g.Incidents, Open: g.Open, Hits: g.Hits, FirstAt: g.FirstSeen, LastAt: g.LastSeen})
+			Incidents: g.Incidents, Open: g.Open, OpenCritical: g.OpenCritical, Hits: g.Hits, FirstAt: g.FirstSeen, LastAt: g.LastSeen})
 	}
 	return counts, tops, groups, nil
 }

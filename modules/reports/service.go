@@ -111,13 +111,17 @@ func (s *Service) Document(ctx context.Context) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	return s.document(ctx, def)
+	draft, err := s.Draft(ctx)
+	if err != nil {
+		return Document{}, err
+	}
+	return s.document(ctx, def, draft)
 }
 
-func (s *Service) document(ctx context.Context, def Definition) (Document, error) {
+func (s *Service) document(ctx context.Context, def Definition, draft Draft) (Document, error) {
 	now, loc := s.clock(), s.loc(ctx)
 	whole := s.follow(ctx, &def)
-	in := docInput{def: def, whole: whole, now: now, loc: loc}
+	in := docInput{def: def, draft: draft, whole: whole, now: now, loc: loc}
 	if s.cfg.OrgName != nil {
 		if n, err := s.cfg.OrgName(ctx); err == nil {
 			in.org = n
@@ -153,11 +157,6 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 				s.cfg.Log.WarnContext(ctx, "reports: the urgency reasons could not be read", "error", err)
 			}
 			return rs
-		}
-	}
-	if sec.Summary {
-		if in.draft, err = s.Draft(ctx); err != nil {
-			return Document{}, err
 		}
 	}
 	if sec.Summary || sec.Coverage || sec.Detections {
@@ -256,7 +255,7 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	if err != nil {
 		return SentItem{}, err
 	}
-	doc, berr := s.document(ctx, def)
+	doc, berr := s.document(ctx, def, draft)
 	switch {
 	case berr != nil:
 		s.cfg.Log.WarnContext(ctx, "reports: the report could not be made", "error", berr)

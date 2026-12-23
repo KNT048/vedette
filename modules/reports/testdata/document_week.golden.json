@@ -67,6 +67,8 @@
           "with_agent": 2
         }
       ],
+      "decisions_more": 0,
+      "mitigated": 1,
       "steps": [
         {
           "kind": "now",
@@ -105,6 +107,7 @@
         }
       ],
       "unexplained": [],
+      "unexplained_more": 0,
       "open_before": 4,
       "open_now": 4,
       "new_open": 2,
@@ -852,7 +855,7 @@
   },
   "mail": {
     "Title": "Security report: Action needed: 3 devices run software that attackers are known to exploit (5 Nov to 11 Nov 2026)",
-    "What": "3 updates cover it. 1 decision is needed from you.\nOpen flaws stayed at 4. Of the 2 found in this period, 0 were published in it; the rest are older flaws that Vedette has now found. 1 of the 4 have no known exploit and can follow the normal update cycle.\nOpen at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
+    "What": "3 updates cover it. 1 decision is needed from you. 1 more flaw with known attacks is blocked by a measure, not fixed.\nOpen flaws stayed at 4. Of the 2 found in this period, 0 were published in it; the rest are older flaws that Vedette has now found. 1 of the 4 have no known exploit and can follow the normal update cycle.\nOpen at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
     "Action": "Active attack: CVE-2021-41773 in Apache HTTP Server on web-01: update to 2.4.51",
     "Items": [
       "Decision needed: Agree that company PCs and servers get the Vedette agent. 2 devices have it. This report cannot say whether the 1 device Vedette can't check are safe.",

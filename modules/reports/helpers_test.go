@@ -143,6 +143,8 @@ type fakeMail struct {
 	ready bool
 	err   error
 	sent  []sentMail
+	// during runs while a mail goes out
+	during func()
 }
 type sentMail struct {
 	to []string
@@ -151,6 +153,9 @@ type sentMail struct {
 
 func (f *fakeMail) Ready(context.Context) (bool, string) { return f.ready, "not ready" }
 func (f *fakeMail) Send(_ context.Context, to []string, m Mail) error {
+	if f.during != nil {
+		f.during()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {

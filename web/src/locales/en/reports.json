@@ -685,7 +685,9 @@
       "stepsPcs_one": "{{count, number}} update covers it, {{pcs, number}} of them on PCs.",
       "stepsPcs_other": "{{count, number}} updates cover it, {{pcs, number}} of them on PCs.",
       "decisions_one": "{{count, number}} decision is needed from you.",
-      "decisions_other": "{{count, number}} decisions are needed from you."
+      "decisions_other": "{{count, number}} decisions are needed from you.",
+      "mitigated_one": "{{count, number}} more flaw with known attacks is blocked by a measure, not fixed.",
+      "mitigated_other": "{{count, number}} more flaws with known attacks are blocked by a measure, not fixed."
     },
     "kpi": {
       "label": "Key figures",
@@ -744,7 +746,13 @@
       "leaveOutLabel": "Leave out: {{ask}}",
       "leftOut": "Left out of the report",
       "putBack": "Put back",
-      "putBackLabel": "Put back: {{ask}}"
+      "putBackLabel": "Put back: {{ask}}",
+      "retire": {
+        "ask": "Remove or replace {{product}} on {{names}}.",
+        "why": "It is at its end of life: no fix will come for its {{flaws}}."
+      },
+      "rest_one": "{{count, number}} more device or product to replace is in the work plan.",
+      "rest_other": "{{count, number}} more devices or products to replace are in the work plan."
     },
     "note": {
       "add": "Add a note",
@@ -774,7 +782,9 @@
       "exposedNoDay": "{{title}} ({{target}}).",
       "exposedWhy": "Confirm it is closed.",
       "other": "{{title}}, {{day}}.",
-      "otherWhy": "Nobody has closed this alert."
+      "otherWhy": "Nobody has closed this alert.",
+      "more_one": "{{count, number}} more event is open under Incidents.",
+      "more_other": "{{count, number}} more events are open under Incidents."
     },
     "growth": {
       "title": "What changed in the total",

@@ -50,6 +50,19 @@ describe('reports: the security report (S-REP-1)', () => {
     await expectNoA11yViolations()
   })
 
+  it('a flaw a measure blocks stays in the report, under the work plan and beside the headline; what has no room is counted', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const d = await (await api('/reports/document')).json() as ReportDocument
+    const doc = { ...d, open: { ...d.open!, mitigated: [d.open!.groups[0]!.items[0]!] }, brief: { ...d.brief!, mitigated: 1, unexplained_more: 2, decisions_more: 1 } }
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
+    renderApp('/reports')
+    const r = await report()
+    expect(within(within(r).getByRole('region', { name: 'Work plan' })).getByTestId('report-mitigated')).toBeInTheDocument()
+    expect(within(r).getByText(/1 more flaw with known attacks is blocked by a measure, not fixed\./)).toBeInTheDocument()
+    expect(within(r).getByText('2 more events are open under Incidents.')).toBeInTheDocument()
+    expect(within(r).getByText('1 more device or product to replace is in the work plan.')).toBeInTheDocument()
+  })
+
   it('Management page: what is chosen is all that shows and prints, with nothing to edit', async () => {
     renderApp('/reports')
     await report()

@@ -144,6 +144,7 @@ type DetectionGroup struct {
 	Kind, Title, Severity string
 	DeviceID, DeviceName  string
 	Incidents, Open, Hits int
+	OpenCritical          int // of Open, the critical ones
 	FirstAt, LastAt       time.Time
 }
 

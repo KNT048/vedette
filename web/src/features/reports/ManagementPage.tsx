@@ -28,6 +28,8 @@ export function decisionWords(d: Decision, t: T): { ask: string; why: string } {
     case 'replace': // the device is what goes, not the system on it
       return { ask: t(`${k}.ask`, { names: names(d.devices, [], d.device_count, t) }), why: d.end_of_life ? t(`${k}.eol`, { product: d.product, flaws })
         : [t(`${k}.why`, { flaws, from: d.from, to: d.to }), d.unfixed ? t(`${k}.unfixed`, { count: d.unfixed }) : ''].filter(Boolean).join(' ') }
+    case 'retire':
+      return { ask: t(`${k}.ask`, { product: d.product, names: names(d.devices, [], d.device_count, t) }), why: t(`${k}.why`, { flaws }) }
     case 'paid':
       return { ask: t(`${k}.ask`, { names: on }), why: t(`${k}.why`, { flaws }) }
     case 'coverage':
@@ -58,6 +60,7 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
   const lead = [
     b.plan_steps ? t(b.plan_computers && b.plan_computers < b.plan_steps ? 'brief.lead.stepsPcs' : 'brief.lead.steps', { count: b.plan_steps, pcs: b.plan_computers }) : '',
     asked.length ? t('brief.lead.decisions', { count: asked.length }) : '',
+    b.mitigated ? t('brief.lead.mitigated', { count: b.mitigated }) : '',
   ].filter(Boolean).join(' ')
   const rest = b.steps.at(-1)?.left ?? 0
   const last = b.steps.length - 1
@@ -95,6 +98,7 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
               })}
             </ol>
           ) : null}
+          {b.decisions_more ? <p className="text-meta text-faint">{t('brief.decisions.rest', { count: b.decisions_more })}</p> : null}
           {editor && hidden.length ? (
             <div className="no-print grid gap-1 text-meta text-faint">
               <p>{t('brief.decisions.leftOut')}</p>
@@ -128,6 +132,7 @@ export function ManagementPage({ b, charts, growth, editor }: { b: ReportBrief; 
                   return <li key={i} className="text-muted"><span className="font-medium text-ink">{what}</span> {why}</li>
                 })}
               </ul>
+              {b.unexplained_more ? <p className="text-meta text-faint">{t('brief.events.more', { count: b.unexplained_more })}</p> : null}
             </Block>
           ) : null}
         </div>

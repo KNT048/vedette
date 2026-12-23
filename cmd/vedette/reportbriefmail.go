@@ -52,13 +52,20 @@ func reportBriefSections(d reports.Document, loc *time.Location) []channel.DocSe
 			t.Rows = append(t.Rows, []string{ask, why})
 		}
 		if len(t.Rows) > 0 {
-			out = append(out, channel.DocSection{Title: "Decisions needed from you", Tables: []channel.DocTable{t}})
+			s := channel.DocSection{Title: "Decisions needed from you", Tables: []channel.DocTable{t}}
+			if b.MoreAsked > 0 {
+				s.More = reportPlural(b.MoreAsked, "more device or product to replace is in the work plan.", "more devices or products to replace are in the work plan.")
+			}
+			out = append(out, s)
 		}
 	}
 	if len(b.Unexplained) > 0 {
 		s := channel.DocSection{Title: "Still unexplained"}
 		for _, u := range b.Unexplained {
 			s.Paragraphs = append(s.Paragraphs, u.Line(loc))
+		}
+		if b.MoreEvents > 0 {
+			s.Paragraphs = append(s.Paragraphs, reportPlural(b.MoreEvents, "more event is open under Incidents.", "more events are open under Incidents."))
 		}
 		out = append(out, s)
 	}

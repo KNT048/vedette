@@ -385,7 +385,7 @@ func buildDocument(in docInput) Document {
 	if s.Summary || s.Open {
 		steps := openSteps(open, in.first)
 		if s.Summary {
-			doc.Brief = briefOf(in, open, fresh, handled, before, steps, from, to)
+			doc.Brief = briefOf(in, open, fresh, handled, still, before, steps, from, to)
 		}
 		if s.Open {
 			doc.Plan = planOf(open, steps)

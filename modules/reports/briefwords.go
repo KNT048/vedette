@@ -48,6 +48,9 @@ func (b Brief) Lead() string {
 	if n > 0 {
 		parts = append(parts, plural(n, "decision is", "decisions are")+" needed from you.")
 	}
+	if b.Mitigated > 0 {
+		parts = append(parts, plural(b.Mitigated, "more flaw with known attacks is", "more flaws with known attacks are")+" blocked by a measure, not fixed.")
+	}
 	return strings.Join(parts, " ")
 }
 
@@ -102,6 +105,9 @@ func (d Decision) Words() (ask, why string) {
 		if d.Unfixed > 0 {
 			why += " " + plural(d.Unfixed, "of them has", "of them have") + " no known fixed release."
 		}
+	case DecideRetire:
+		ask = "Remove or replace " + d.Product + " on " + names(d.Devices, nil, d.DeviceCount) + "."
+		why = "It is at its end of life: no fix will come for its " + flaws + "."
 	case DecidePaid:
 		ask = "Pay for extended security updates on " + on + ", or move to a supported release."
 		why = "The fixes for " + flaws + " come only with a subscription."

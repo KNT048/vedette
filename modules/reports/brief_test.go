@@ -105,9 +105,28 @@ func TestDecisionsOfPaidAndEndOfLife(t *testing.T) {
 	}
 	esu := fix("os_update", "Windows 10 22H2", "19045.6000")
 	esu.Channel = "esu"
-	ds := decisionsOf([]openStep{mk("pc", esu), mk("nas", fix("end_of_life", "QTS 4", ""))}, []DeviceRef{{ID: "x"}}, 50, 3, nil)
-	if len(ds) != 2 || ds[0].Kind != DecideReplace || !ds[0].EndOfLife || ds[1].Kind != DecidePaid {
+	nas := mk("nas", fix("end_of_life", "QTS 4", ""))
+	nas.st.Infra = true
+	flash := fix("end_of_life", "Flash Player", "")
+	ds, more := decisionsOf([]openStep{mk("pc", esu), nas, mk("pc-1", flash), mk("pc-2", flash)}, []DeviceRef{{ID: "x"}}, 50, 3, nil)
+	if len(ds) != 3 || more != 0 || ds[0].Kind != DecideReplace || !ds[0].EndOfLife || ds[1].Kind != DecideRetire || ds[1].Findings != 2 || ds[2].Kind != DecidePaid {
 		t.Fatalf("decisions = %+v", ds)
+	}
+	// an application at its end of life never costs a person their PC
+	if ask, _ := ds[1].Words(); ask != "Remove or replace Flash Player on pc-1 and pc-2." {
+		t.Errorf("ask = %q", ask)
+	}
+
+	// more devices to replace than fit are counted, never drop another kind of decision, and one left out makes room for the next
+	var many []openStep
+	for _, id := range []string{"n1", "n2", "n3", "n4", "n5"} {
+		o := mk(id, fix("end_of_life", "QTS 4", ""))
+		o.st.Infra = true
+		many = append(many, o, o)
+	}
+	ds, more = decisionsOf(append(many, mk("pc", esu)), []DeviceRef{{ID: "x"}}, 5, 3, []string{"replace:a-n1"})
+	if len(ds) != 6 || more != 1 || !ds[0].Hidden || ds[1].Findings != 2 || ds[4].Kind != DecidePaid || ds[5].Kind != DecideCoverage {
+		t.Errorf("%d more, decisions = %+v", more, ds)
 	}
 }
 
@@ -146,24 +165,68 @@ func TestBriefUnexplained(t *testing.T) {
 	t.Parallel()
 	e := briefEnv(t)
 	e.det.counts = []DetectionCount{{Kind: "trap", N: 8, LastAt: t0}}
-	g := DetectionGroup{Kind: "trap", Title: "touched the decoy", Severity: "critical", DeviceID: "a-lap", Incidents: 8, Open: 8, Hits: 22, FirstAt: t0.Add(-time.Hour), LastAt: t0.Add(-time.Minute)}
+	g := DetectionGroup{Kind: "trap", Title: "touched the decoy", Severity: "critical", DeviceID: "a-lap", Incidents: 8, Open: 8, OpenCritical: 8, Hits: 22, FirstAt: t0.Add(-time.Hour), LastAt: t0.Add(-time.Minute)}
 	closed := g
-	closed.DeviceID, closed.Open = "a-pc", 0
-	e.det.groups = []DetectionGroup{g, closed}
+	closed.DeviceID, closed.Open, closed.OpenCritical = "a-pc", 0, 0
+	mixed := closed // a critical alert somebody closed, and a high one still open
+	mixed.Open = 1
+	e.det.groups = nil
+	for range maxAlertGroups { // closed alerts, newer than the open one, never push it out
+		e.det.groups = append(e.det.groups, closed)
+	}
+	e.det.groups = append(e.det.groups, mixed, g)
 	e.exp.ts = []ExposureTarget{{TargetID: "t", Value: "198.51.100.7", LastScanAt: sp("2026-11-04T09:00:00.000Z"),
-		TopIssues: []ExposureIssue{{Engine: "surface", Severity: "high", Title: "Admin page of FortiGate open to the Internet"}, {Engine: "nuclei", Severity: "high", Title: "other"}}}}
+		TopIssues: []ExposureIssue{{AdminPage: true, Engine: "surface", Severity: "high", Title: "Admin page of FortiGate open to the Internet"}, {Engine: "surface", Severity: "high", Title: "Certificate of www has expired"}}}}
 	b, doc := e.brief(t)
 	var got []string
 	for _, u := range b.Unexplained {
 		got = append(got, u.Line(time.UTC))
 	}
-	want := []string{"laptop-12 touched a decoy 22 times, last on 11 Nov 2026. Nobody should: it was a test, or someone is exploring the network.",
-		"Admin page of FortiGate open to the Internet (198.51.100.7), last checked 4 Nov 2026. Confirm it is closed."}
+	want := []string{"Admin page of FortiGate open to the Internet (198.51.100.7), last checked 4 Nov 2026. Confirm it is closed.",
+		"laptop-12 touched a decoy 22 times, last on 11 Nov 2026. Nobody should: it was a test, or someone is exploring the network."}
 	if !slices.Equal(got, want) {
 		t.Errorf("unexplained = %q", got)
 	}
-	if len(doc.Detections.Groups) != 2 {
+	if n := len(doc.Detections.Groups); n != maxAlertGroups || doc.Detections.Groups[0].Open == 0 || doc.Detections.Groups[1].Open == 0 {
 		t.Errorf("groups = %+v", doc.Detections.Groups)
+	}
+}
+
+// A flaw a measure blocks is still there: the page says so beside its headline.
+func TestBriefSaysWhatIsOnlyMitigated(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.inv.devs = []Device{{ID: devWeb.ID, Name: devWeb.Name, Approved: true, Checked: true}}
+	m := handledEv("2026-10-06T12:00:00Z", "mitigated", "person", "it@acme.example", nil, nil, nil, nil)
+	e.views.vs = []FindingView{{ID: "f", CVE: "CVE-2021-44228", Device: devWeb, Product: "Log4j", Status: "mitigated", Urgency: 2, Handled: m.Handled, FirstSeen: at("2026-10-01T12:00:00Z"),
+		Events: []FindingEvent{created("2026-10-01T12:00:00Z"), m}}}
+	if b, _ := e.brief(t); b.Mitigated != 1 || b.Lead() != "1 more flaw with known attacks is blocked by a measure, not fixed." {
+		t.Errorf("mitigated %d, lead %q", b.Mitigated, b.Lead())
+	}
+}
+
+// A decision left out while the report goes does not keep its note for the next one; a note written meanwhile stays.
+func TestNoteWrittenDuringASendStays(t *testing.T) {
+	t.Parallel()
+	e := briefEnv(t)
+	_, err := e.svc.SaveDefinition(e.ctx(), "admin@acme.example", DefinitionInput{Name: "R", Options: DefaultOptions, Recipients: []string{"it@acme.example"}})
+	mustNoErr(t, err)
+	send := func(during Draft) string {
+		t.Helper()
+		_, err := e.svc.SaveDraft(e.ctx(), "op@acme.example", Draft{Note: "first"})
+		mustNoErr(t, err)
+		e.mail.during = func() { _, err := e.svc.SaveDraft(e.ctx(), "op@acme.example", during); mustNoErr(t, err) }
+		_, err = e.svc.SendNow(e.ctx(), "op@acme.example")
+		mustNoErr(t, err)
+		d, err := e.svc.Draft(e.ctx())
+		mustNoErr(t, err)
+		return d.Note
+	}
+	if n := send(Draft{Note: "first", Hidden: []string{"coverage"}}); n != "" {
+		t.Errorf("a choice made during the send kept the note %q", n)
+	}
+	if n := send(Draft{Note: "second"}); n != "second" {
+		t.Errorf("the note written during the send is %q", n)
 	}
 }
 

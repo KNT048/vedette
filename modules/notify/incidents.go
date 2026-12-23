@@ -328,6 +328,7 @@ type IncidentPeriod struct {
 type IncidentGroup struct {
 	IncidentTop
 	Incidents, Open, Hits int
+	OpenCritical          int // of Open, the critical ones: a closed critical alert beside an open high one is none
 	FirstSeen             time.Time
 }
 
@@ -418,6 +419,9 @@ func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) 
 		g.Kind, g.Severity, g.Incidents = IncidentKind(kind), Severity(sev), 1
 		g.FirstSeen, _ = time.Parse(time.RFC3339Nano, first)
 		g.LastSeen, _ = time.Parse(time.RFC3339Nano, last)
+		if g.Severity == Critical {
+			g.OpenCritical = g.Open
+		}
 		k := [2]string{kind, cmp.Or(g.DeviceID, "title "+g.Title)}
 		i, ok := at[k]
 		if !ok {
@@ -428,6 +432,7 @@ func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) 
 		x := &out[i]
 		x.Incidents++
 		x.Open += g.Open
+		x.OpenCritical += g.OpenCritical
 		x.Hits += g.Hits
 		if g.FirstSeen.Before(x.FirstSeen) {
 			x.FirstSeen = g.FirstSeen

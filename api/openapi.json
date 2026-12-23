@@ -100411,10 +100411,11 @@
                                 "enum": [
                                   "maintenance",
                                   "replace",
+                                  "retire",
                                   "paid",
                                   "coverage"
                                 ],
-                                "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
+                                "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
                               },
                               "devices": {
                                 "maxItems": 5,
@@ -100515,6 +100516,18 @@
                             "additionalProperties": false,
                             "description": "One thing only management can settle, chosen by fixed rules"
                           }
+                        },
+                        "decisions_more": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Devices or products to replace the page has no room for"
+                        },
+                        "mitigated": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Exploited findings a measure blocks: still affected, in no other figure"
                         },
                         "steps": {
                           "type": "array",
@@ -100658,6 +100671,11 @@
                           },
                           "description": "Critical alerts nobody closed and admin pages open to the Internet"
                         },
+                        "unexplained_more": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
                         "open_before": {
                           "type": "integer",
                           "minimum": 0,
@@ -100713,8 +100731,11 @@
                         "plan_computers",
                         "next_steps",
                         "decisions",
+                        "decisions_more",
+                        "mitigated",
                         "steps",
                         "unexplained",
+                        "unexplained_more",
                         "open_before",
                         "open_now",
                         "new_open",
@@ -103340,6 +103361,10 @@
                                 "items": {
                                   "type": "object",
                                   "properties": {
+                                    "admin_page": {
+                                      "type": "boolean",
+                                      "description": "An admin page anyone on the Internet reaches; these come first"
+                                    },
                                     "engine": {
                                       "type": "string",
                                       "enum": [
@@ -103363,6 +103388,7 @@
                                     }
                                   },
                                   "required": [
+                                    "admin_page",
                                     "engine",
                                     "severity",
                                     "title"
@@ -104470,10 +104496,11 @@
                                     "enum": [
                                       "maintenance",
                                       "replace",
+                                      "retire",
                                       "paid",
                                       "coverage"
                                     ],
-                                    "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
+                                    "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
                                   },
                                   "devices": {
                                     "maxItems": 5,
@@ -104574,6 +104601,18 @@
                                 "additionalProperties": false,
                                 "description": "One thing only management can settle, chosen by fixed rules"
                               }
+                            },
+                            "decisions_more": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Devices or products to replace the page has no room for"
+                            },
+                            "mitigated": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Exploited findings a measure blocks: still affected, in no other figure"
                             },
                             "steps": {
                               "type": "array",
@@ -104717,6 +104756,11 @@
                               },
                               "description": "Critical alerts nobody closed and admin pages open to the Internet"
                             },
+                            "unexplained_more": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
                             "open_before": {
                               "type": "integer",
                               "minimum": 0,
@@ -104772,8 +104816,11 @@
                             "plan_computers",
                             "next_steps",
                             "decisions",
+                            "decisions_more",
+                            "mitigated",
                             "steps",
                             "unexplained",
+                            "unexplained_more",
                             "open_before",
                             "open_now",
                             "new_open",
@@ -107399,6 +107446,10 @@
                                     "items": {
                                       "type": "object",
                                       "properties": {
+                                        "admin_page": {
+                                          "type": "boolean",
+                                          "description": "An admin page anyone on the Internet reaches; these come first"
+                                        },
                                         "engine": {
                                           "type": "string",
                                           "enum": [
@@ -107422,6 +107473,7 @@
                                         }
                                       },
                                       "required": [
+                                        "admin_page",
                                         "engine",
                                         "severity",
                                         "title"

@@ -1,6 +1,6 @@
 # Vedette: product description
 
-Document version: 2026-12-02, Vedette 1.0 (scope: [ROADMAP.md](ROADMAP.md))
+Document version: 2026-12-23, Vedette 1.2.4 (what 1.0 set out to cover: [ROADMAP.md](ROADMAP.md))
 
 ## 1. In one sentence
 
@@ -40,7 +40,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 - Email, Telegram, Slack, Zalo or webhook alerts, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary. (S-ALERT-1)
 
 **Know what you have**
-- Automatic network inventory: devices, vendor, model, OS, version, open services, with nothing installed on employee machines.; a printer's firmware version read once a day with the one question every computer asks it before printing (IPP), by default (an admin can turn it off per printer). (S-INV-1)
+- Automatic network inventory: devices, vendor, model, OS, version, open services, with nothing installed on employee machines; a printer's firmware version read once a day with the one question every computer asks it before printing (IPP), by default (an admin can turn it off per printer). (S-INV-1)
 - Lists what is exposed to the Internet: domains, subdomains, IPs, ports, admin interfaces. (S-EXP-1)
 - Reports a new unknown device when it appears. (S-INV-3)
 
@@ -69,7 +69,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 
 **Model**
 - Open source, free forever (Apache-2.0). Install it yourself or hire someone to deploy/operate it.
-- Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them, and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, never about the box), which goes to the project's relay built into Vedette (or another relay an administrator sets; with neither, nothing is sent), is shown with its address under Settings → Privacy and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
+- Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them, and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; apart from plain downloads of the project's signed data files from GitHub releases (the daily CVE pack among them), the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, and which public product a program's name stands for; never the devices or installed versions), which goes to the project's relay built into Vedette (or another relay an administrator sets; with neither, nothing is sent), is shown with its address under Settings → Privacy and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
 - Any amd64 or arm64 machine running Ubuntu 24.04, Ubuntu 26.04 or Debian 13, with 4 GB of memory (8 GB recommended). It is not in the network path: it listens to a mirror port and never blocks traffic, and it can be taken out at any time. From the install until it is uninstalled, Vedette manages the machine's network, but installing and updating change nothing in it: it records the network files and says when they change, changes the management address from Box network (with a confirmation window) where its own network file sets the card (address changes for the other setups, such as a person's netplan file, ifupdown or NetworkManager, come in later versions), sets up the SPAN card you choose and puts its settings back if something removes them (Box network > Stop managing undoes that), and an uninstall gives back every network file it changed. The SPAN card is silent once the system has started (on Ubuntu 26.04 the boot stage before that sends about 6 DHCP frames that no file under /etc can stop; taking the card over from an active NetworkManager profile sends one frame at that moment, then none).
 
 ## 5. What we do not do (said plainly to customers)
@@ -82,14 +82,14 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 
 ## 6. Deployment forms
 
-1.0 ships one form: **one box = server + sensor**, on SQLite, with local users in three roles (viewer, operator, administrator) and
+Vedette ships in one form: **one box = server + sensor**, on SQLite, with local users in three roles (viewer, operator, administrator) and
 two-step sign-in, installed either as an appliance (`install.sh`, with the system helper `vedette-host`) or as containers only
 (`docs/INSTALL-CONTAINER.md`, without the features that need the helper). Every feature comes from **one** codebase with modules
 switched on or off, no separate editions.
 
 For larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
 `ARCHITECTURE.md` §6). Single sign-on (`auth-oidc`), the MCP server for a SIEM and response actions exist in the code but are not
-offered in the 1.0 interface. Several sites or customers in one place (P3) are not supported.
+offered in the interface. Several sites or customers in one place (P3) are not supported.
 
 ## 7. Real differences (against the competitor survey)
 

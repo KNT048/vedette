@@ -4,7 +4,10 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
-## [1.2.4] - 2026-12-22
+### Changed
+- The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.
+
+## [1.2.4] - 2026-12-23
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.
 

@@ -16,7 +16,7 @@
 
    ![The Devices list](images/02-devices-list.webp)
 
-   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Scan, Passive (listening), Manual, SNMP, osquery…
+   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Network scan, Listening, Manual, SNMP, osquery…
 
 2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, or **Ignore** on a device you know but need not watch (it moves to the ignored list). A device you do not recognise can be removed from the list (**More → Remove from list** on its page). Removing deletes it and what Vedette knows about it, and nothing keeps it out: if it is seen again, it comes back under **Not added** as a new device. For a device that is still on your network and that you do not want to watch, use **Ignore** instead. **Add all** takes them all.
 
@@ -53,11 +53,11 @@
 - The device appears in **Devices** with its product and version, and SNMP or osquery under **Sources**.
 - Each device says where its check stands: **Waiting for data** while Vedette loads its vulnerability data for the first time, right after setup, **Checking**, then checked, or **Can't check yet** with what is missing (most often a version).
 - A printer, and a device that announces itself on the network (UPnP), has its firmware version read by Vedette once a day, with no setting to change. An admin can turn this off for one device: the **Firmware read** row of its **Sources** tab.
-- For an agent: **Devices → Sensor and agents → Agents** lists the token with **Machines enrolled** and the machine under **Machines with an agent**. An agent asks the box for its settings every 5 minutes and counts as quiet after three missed calls.
+- For an agent: **Devices → Sensor and agents → Agents** lists the machine under **Machines with an agent**, with the token it used; a token no machine has used yet is under **Waiting for a machine**. An agent asks the box for its settings every 5 minutes and counts as quiet after three missed calls.
 
   ![The Agents view](images/02-agents.webp)
 
-  ① Agents ② the enrollment tokens: who made them, when they expire, how many machines used them ③ Remove unused tokens ④ the machines that report through an agent
+  ① Agents ② the tokens that no machine has used yet: who made them and when they expire ③ Remove unused tokens ④ the machines that report through an agent
 
 ## Next
 

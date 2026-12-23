@@ -37,7 +37,8 @@ const (
 	// different cards, or a card of a device a person kept separate from this one): paused, it may not be the person's device now.
 	ScopeAddressDoubt = "address_doubt"
 	// ScopeAgentAddress: included, outside the networks, and its address comes only from the report of its own agent: paused until
-	// another source (a sensor that sees its card there) confirms the address.
+	// another source (a sensor that sees its card there) confirms the address. Of an agent with no key (it reports by address) it holds
+	// back only a device whose network scan was never set.
 	ScopeAgentAddress = "agent_address"
 )
 
@@ -79,7 +80,8 @@ func ScopeOf(f scanFacts, st Settings, box []netip.Addr) ScanScope {
 		return reason(ScopeTurnedOff)
 	case included && f.doubt:
 		return reason(ScopeAddressDoubt)
-	case included && f.agentAddr && sc.InsideCIDR == "":
+	case included && f.agentAddr && (f.agentBound || f.scanSrc == "") && sc.InsideCIDR == "":
+		// a keyless agent (Wazuh) pauses the default only: a person who turned the scan on for that address meant it
 		return reason(ScopeAgentAddress)
 	case included && sc.InsideCIDR != "":
 		sc.On = true

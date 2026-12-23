@@ -28,9 +28,13 @@ type mergedFacts struct {
 	// TookName (rows of older merges): the kept device had no name in Vedette and took the merged device's (joinAs); the split gives
 	// it back. Newer rows say it with Kept.
 	TookName bool `json:"took_name,omitempty"`
-	// Origin is how the merged device came to be known ("manual": a person added it, so it is not scanned like a found one); ""
+	// Origin is how the merged device came to be known ("manual": a person added it); ""
 	// in rows of older merges, which give back a found device.
 	Origin string `json:"origin,omitempty"`
+	// ScanOff and NeverScan are what held the merged device back: its network scan turned off, regular scans never. The split keeps
+	// both on the device it gives back.
+	ScanOff   bool `json:"scan_off,omitempty"`
+	NeverScan bool `json:"never_scan,omitempty"`
 	// Kept is what the kept device was before the merge and right after it: the split gives the "before" back when it still is the
 	// "after" (nobody changed it since). nil in rows of older merges and once the row followed the kept device into another merge.
 	Kept *keptOwn `json:"kept,omitempty"`
@@ -132,7 +136,9 @@ func sameName(a, b *string) bool { return a == nil && b == nil || a != nil && b 
 func rememberMerged(ctx context.Context, tx *sql.Tx, into, from, now string) error {
 	var ip, mac, fromName sql.NullString
 	var origin string
-	if err := tx.QueryRowContext(ctx, `SELECT ip, mac, user_name, origin FROM inv_asset WHERE id = ?`, from).Scan(&ip, &mac, &fromName, &origin); err != nil {
+	var scanOff, never bool
+	if err := tx.QueryRowContext(ctx, `SELECT ip, mac, user_name, origin, coalesce(scan_source, '') = 'off', regular_scan = 'never' FROM inv_asset WHERE id = ?`, from).
+		Scan(&ip, &mac, &fromName, &origin, &scanOff, &never); err != nil {
 		return fmt.Errorf("inventory: read devices: %w", err)
 	}
 	if !ip.Valid && !mac.Valid {
@@ -163,7 +169,7 @@ func rememberMerged(ctx context.Context, tx *sql.Tx, into, from, now string) err
 	if err != nil {
 		return fmt.Errorf("inventory: read observations: %w", err)
 	}
-	facts := mergedFacts{Obs: []mergedObs{}, Origin: origin}
+	facts := mergedFacts{Obs: []mergedObs{}, Origin: origin, ScanOff: scanOff, NeverScan: never}
 	for rows.Next() {
 		var o mergedObs
 		if err := rows.Scan(&o.Field, &o.Value, &o.Source, &o.Confidence, &o.SeenAt, &o.Only); err != nil {
@@ -327,6 +333,14 @@ func (m *mergedFrom) origin() string {
 		return "manual"
 	}
 	return "discovered"
+}
+
+// held is what held the merged device back from the scans; nothing when no merge brought it or in rows of older merges.
+func (m *mergedFrom) held() (scanOff, never bool) {
+	if m == nil {
+		return false, false
+	}
+	return m.facts.ScanOff, m.facts.NeverScan
 }
 
 // mergedAt finds what a merge kept of the device whose main interface was the one split off (ip or mac of it), nil when none.

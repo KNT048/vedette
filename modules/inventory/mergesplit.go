@@ -609,9 +609,10 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 	wIPs, wMACs := s.wazuhSet(ctx) // read before the write: it is agent-intake's table
 	var newID string
 	err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		var box, approved bool
+		var box, approved, scanOff, never bool
 		var approvedAt, mainIP, mainMAC sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT is_box, approved, approved_at, ip, mac FROM inv_asset WHERE id = ?`, id).Scan(&box, &approved, &approvedAt, &mainIP, &mainMAC)
+		err := tx.QueryRowContext(ctx, `SELECT is_box, approved, approved_at, ip, mac, coalesce(scan_source, '') = 'off', regular_scan = 'never' FROM inv_asset WHERE id = ?`, id).
+			Scan(&box, &approved, &approvedAt, &mainIP, &mainMAC, &scanOff, &never)
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFoundDevice()
 		} else if err != nil {
@@ -656,7 +657,7 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 			if err := tx.QueryRowContext(ctx, `SELECT first_seen, coalesce(ip_confirmed_at, last_seen) FROM inv_asset WHERE id = ?`, id).Scan(&first, &last); err != nil {
 				return fmt.Errorf("inventory: read device: %w", err)
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = NULL, ip_confirmed_at = NULL, mac = NULL WHERE id = ?`, id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = NULL, ip_confirmed_at = NULL, ip_agent_at = NULL, mac = NULL WHERE id = ?`, id); err != nil {
 				return fmt.Errorf("inventory: split an address: %w", err)
 			}
 		} else if _, err := tx.ExecContext(ctx, `DELETE FROM inv_asset_address WHERE id = ?`, moved.id); err != nil {
@@ -672,9 +673,12 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 		if moved.ip.Valid {
 			confirmed = last
 		}
-		// a device a merge took comes back as it came: one a person added stays added by hand (it is not scanned like a found one)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, ip, mac, ip_confirmed_at, kind, origin, approved, approved_at, fragile, first_seen, last_seen)
-			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 0, ?, ?)`, newID, moved.ip, moved.mac, confirmed, gone.origin(), approved, at, first, max(first, last)); err != nil {
+		wasOff, wasNever := gone.held()
+		// a device a merge took comes back as it came: one a person added stays added by hand. What
+		// held either device back from the scans (network scan off, never scan) holds the one given back too: a split starts no scan
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, ip, mac, ip_confirmed_at, kind, origin, approved, approved_at, fragile, first_seen, last_seen, scan_source, regular_scan)
+			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 0, ?, ?, CASE WHEN ? THEN 'off' END, CASE WHEN ? THEN 'never' ELSE 'follow' END)`, newID, moved.ip, moved.mac, confirmed, gone.origin(), approved, at, first, max(first, last),
+			scanOff || wasOff, never || wasNever); err != nil {
 			return fmt.Errorf("inventory: split an address: %w", err)
 		}
 		if err := copyFloors(ctx, tx, id, newID, moved.mac.String); err != nil { // the guard of the OSes its card vouches for goes with it

@@ -183,13 +183,13 @@
   "scope": {
     "open": "Confirm the scope",
     "dialogTitle": "Confirm what Vedette may scan",
-    "dialogDescription": "Vedette scans these networks and the devices you include, and nothing else by itself.",
+    "dialogDescription": "Vedette scans these networks and the devices you add or include, and nothing else by itself.",
     "dialogInfo": "Internal IPv4 networks only (RFC 1918 or 100.64.0.0/10), and none is needed: devices can be included one by one. Both stay editable under Scans, Scan policy.",
     "rangesHint": "For example 192.168.10.0/24.",
     "save": "Add and confirm",
     "saved": "Network ranges saved and confirmed",
     "current": "Ranges now",
-    "noneYet": "No network yet: only the devices you include are scanned.",
+    "noneYet": "No network yet: only the devices you add or include are scanned.",
     "confirmedBy": "Confirmed by {{by}}.",
     "notConfirmed": "Not confirmed yet.",
     "addOptional": "A network to add (optional)",
@@ -207,7 +207,8 @@
   "safety": {
     "adminOnly": "Only an admin can change these settings. You can still read them.",
     "appliesTo": "Set once for every engine on your LAN: network discovery, service versions, SNMP and the safe checks. Scans of your public targets follow their own testing terms and are not covered here yet, except the window: their scheduled scans start only inside it.",
-    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you include or pick. Changing the networks asks for the confirmation again.",
+    "removedStillScanned": "Devices already added in a network you remove are still scanned. To stop that, exclude the network's addresses.",
+    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you add, include or pick. Changing the networks asks for the confirmation again.",
     "confirmedBy": "Confirmed on {{date}} by {{by}}.",
     "confirmAgain": "The networks changed: tick the confirmation again.",
     "notConfirmed": "Not confirmed yet: no active scan leaves the box until you tick it.",
@@ -276,7 +277,7 @@
       "remove": "Remove",
       "editNamed": "Edit range {{value}}",
       "removeNamed": "Remove range {{value}}",
-      "none": "No automatic network scanning. Vedette scans only devices you include or pick.",
+      "none": "No automatic network scanning. Vedette scans only devices you add, include or pick.",
       "duplicate": "{{value}} is already in the list.",
       "note": "{{from}} was added as {{to}}, the first address of its range.",
       "problem": {
@@ -648,7 +649,7 @@
       "fragile_other": "{{count}} devices are treated as fragile",
       "fragileWhy": "Scanned once, gently, when first seen, then not scanned again. Check that the list is right.",
       "fragileFix": "Review them",
-      "noNetworkWhy": "Vedette scans only the devices you include or pick. Add a network to find new devices by itself."
+      "noNetworkWhy": "Vedette scans only the devices you add, include or pick. Add a network to find new devices by itself."
     },
     "runningTitle": "Scanners now",
     "board": {

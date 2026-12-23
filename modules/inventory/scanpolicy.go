@@ -326,9 +326,10 @@ type scanFacts struct {
 	ignored                   bool
 	approved                  bool // a person added the device (or its enrolled agent did): it is not waiting under To review
 	// doubt: the device is known only by its address (no card, no agent) and, within ipTrust, two different cards were seen at that
-	// address, or a card of a device a person kept separate from it (inv_hand_seen). agentAddr: an agent is bound to it and the address
-	// was last moved there by that agent's report alone (ip_agent_at).
+	// address, or a card of a device a person kept separate from it (inv_hand_seen). agentAddr: the address was put there by an
+	// agent's report alone (ip_agent_at), of an agent bound to the device or one that reports by address (Wazuh).
 	doubt, agentAddr bool
+	agentBound       bool // an agent is bound to the device by its key
 }
 
 // effectiveSNMP is a device's SNMP setting as the SNMP policy applies it: off while a person ignores the device (#945: the stored choice
@@ -348,7 +349,7 @@ const doubtSQL = `(inv_asset.mac IS NULL AND inv_asset.agent_key IS NULL AND (
 // scanCols are the columns scanFacts reads. Its first bound parameter, ?1, is the cutoff of doubtSQL: a query that reads them binds it
 // first (doubtCutoff), and its own "?" are numbered after it.
 const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, coalesce(scan_source, ''), ` + effectiveSNMP +
-	`, ignored_at IS NOT NULL, approved, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
+	`, ignored_at IS NOT NULL, approved, ` + doubtSQL + `, ip_agent_at IS NOT NULL, agent_key IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
 
 // doubtCutoff is the first parameter of scanCols: the sightings at a device's address that count for doubt are those since ipTrust.
 func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ipTrust)) }
@@ -356,7 +357,7 @@ func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ip
 // scan reads scanCols, after any leading destinations (the id of a batch row).
 func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 	var ip, firstScan sql.NullString
-	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.approved, &f.doubt, &f.agentAddr, &f.orderKind)...); err != nil {
+	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.approved, &f.doubt, &f.agentAddr, &f.agentBound, &f.orderKind)...); err != nil {
 		return err
 	}
 	f.kind = devicetypes.ActsAs(f.kind) // the policies are keyed on the 13 kinds; a type acts as one of them

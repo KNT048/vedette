@@ -57,8 +57,8 @@ func TestSplit_GivesBackTheHandAddedDeviceItsSoftwareAndOrigin(t *testing.T) {
 	if back != hand {
 		t.Fatalf("split gave %s, want %s", back, hand)
 	}
-	if d := e.device(back); d.Origin != "manual" {
-		t.Errorf("origin after the split = %q, want manual", d.Origin)
+	if d := e.device(back); d.Origin != "manual" || d.ScanSource != inventory.SourceOn {
+		t.Errorf("after the split: origin %q, network scan %s; want manual, on", d.Origin, d.ScanSource)
 	}
 	if got := e.presentLines(back); !slices.Equal(got["esxi"], []string{"manual"}) {
 		t.Errorf("software given back: %v, want the ESXi line entered by hand", got)
@@ -378,5 +378,34 @@ func TestSplit_AfterALaterMergeTheThirdDeviceKeepsItsOwnEntry(t *testing.T) {
 	}
 	if got := e.presentLines(c)["esxi"]; !slices.Equal(got, []string{"manual"}) {
 		t.Errorf("the third device's own entry: %v, want it kept", got)
+	}
+}
+
+// What held a merged device back from the scans (network scan off, never scan) holds it after the split too, also when a person turned
+// the kept device's scan on in between: a split never starts a scan.
+func TestSplit_KeepsWhatHeldTheDeviceBack(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.30.0/24")
+	off, on, never := false, inventory.SourceOn, "never"
+	hand := e.addDevice(inventory.AddInput{CatalogID: "fortigate", Name: "fw", IP: "192.0.2.90", Scan: &off})
+	if err := e.svc.PatchDevice(e.ctx(), admin, hand, inventory.Patch{RegularScan: &never}); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	e.record(vmCard(vmCard1, "192.0.2.131", "")...)
+	vm := e.idOf("192.0.2.131")
+	if err := e.svc.Merge(e.ctx(), admin, vm, hand); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetSources(e.ctx(), admin, vm, &on, nil); err != nil {
+		t.Fatal(err)
+	}
+	back, err := e.svc.Split(e.ctx(), admin, vm, "192.0.2.90")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := e.device(back); d.ScanSource != inventory.SourceOff || d.RegularScan != "never" {
+		t.Errorf("after the split: network scan %s, regular scan %s; want off, never", d.ScanSource, d.RegularScan)
 	}
 }

@@ -27,7 +27,7 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	on, off := inventory.SourceOn, inventory.SourceOff
 	found := func(n int, ip, kind string) string {
 		mac := "aa:bb:cc:00:30:" + string("abcdefghijklmnop"[n/16%16]) + string("0123456789abcdef"[n%16])
-		e.record(obs(netip.MustParseAddr(ip), mac, observe.Kind, kind, observe.Agent, 0.9))
+		e.record(obs(netip.MustParseAddr(ip), mac, observe.Kind, kind, observe.Passive, 0.9))
 		return e.idByMAC(mac)
 	}
 	set := func(id string, v string) {
@@ -85,6 +85,10 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	set(agentFar, on)
 	e.exec(`UPDATE inv_asset SET agent_key = 'osquery:node-far', ip_agent_at = ? WHERE id = ?`, now, agentFar)
 
+	// an agent that reports by address alone (no key: Wazuh), at an address nothing else saw, and a person added the device
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("100.66.0.60")}, Field: observe.Kind, Value: "pc", Source: observe.Agent, Confidence: 0.9})
+	byAddressAgent := approve(e.idOf("100.66.0.60"))
+
 	cases := []struct {
 		name, id, reason string
 		on, consent      bool
@@ -106,6 +110,7 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 		{"not a local address", notLocal, inventory.ScopeNotLocal, false, false, ""},
 		{"no address", noIP, inventory.ScopeNoIP, false, false, ""},
 		{"address in doubt", doubt, inventory.ScopeAddressDoubt, false, true, ""},
+		{"added, address only a keyless agent reported", byAddressAgent, inventory.ScopeAgentAddress, false, true, ""},
 		{"address only its agent reported", agentFar, inventory.ScopeAgentAddress, false, true, ""},
 	}
 	list, err := e.svc.DevicesPage(e.ctx(), inventory.DeviceFilter{})

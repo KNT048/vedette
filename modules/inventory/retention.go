@@ -46,7 +46,11 @@ func (s *Service) PruneAgentSoftware(ctx context.Context) error {
 	if replacedErr != nil {
 		s.log.WarnContext(ctx, "inventory: the replaced-value notes past their life stay until the next run", "error", replacedErr)
 	}
-	return errors.Join(removedErr, replacedErr, s.expireAgentSoftware(ctx))
+	movedErr := s.pruneMoved(ctx)
+	if movedErr != nil {
+		s.log.WarnContext(ctx, "inventory: the ids of joined devices past their life stay until the next run", "error", movedErr)
+	}
+	return errors.Join(removedErr, replacedErr, movedErr, s.expireAgentSoftware(ctx))
 }
 
 // replacedRetention is how long a note of a replaced value is kept (INV-73): its 30 days on the page, and the two days a late daily

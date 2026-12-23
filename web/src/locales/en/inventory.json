@@ -595,6 +595,7 @@
     "title": "{{name}}: {{kind}}, last seen {{when}}",
     "meta": "Every observation is kept for comparison. For each field Vedette uses the value you entered; otherwise it ranks the sources: agent first, then SNMP, then what the device announces about itself over LLDP, then the network scan (its operating system is a guess from the device's answers), then passive listening. Within the same source the higher confidence wins, then the newest observation.",
     "notFound": "This device does not exist",
+    "joined": "This is the same device as the one you opened: its records were joined.",
     "delete": "Remove from list",
     "rename": "Rename",
     "renameDevice": "Rename device",

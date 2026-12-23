@@ -35923,7 +35923,8 @@ func (s *Server) handleInventoryGetInventoryDevicesRequest(args [0]string, argsE
 
 // handleInventoryGetInventoryDevicesIDRequest handles inventory_get_inventory_devices_id operation.
 //
-// Device details: observations, services, software.
+// Device details: observations, services, software. 404 not_found: no such device; the error has
+// merged_into (the id of the device to open instead) when the device was joined into another one.
 //
 // GET /inventory/devices/{id}
 func (s *Server) handleInventoryGetInventoryDevicesIDRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36002,7 +36003,7 @@ func (s *Server) handleInventoryGetInventoryDevicesIDRequest(args [1]string, arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryGetInventoryDevicesIDOperation,
-			OperationSummary: "Device details: observations, services, software",
+			OperationSummary: "Device details: observations, services, software. 404 not_found: no such device; the error has merged_into (the id of the device to open instead) when the device was joined into another one",
 			OperationID:      "inventory_get_inventory_devices_id",
 			Body:             nil,
 			RawBody:          rawBody,

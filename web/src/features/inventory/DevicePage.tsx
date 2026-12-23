@@ -677,7 +677,7 @@ function Body() {
   const back = <Breadcrumbs items={crumbs} />
   // The page used to open on an Overview tab; its findings lead now and its facts sit in the side rail. An old link lands where its
   // part went: #sources and the fragile line on Sources and checks, #addresses on Observations, anything else on the first tab.
-  const { hash } = useLocation()
+  const { hash, search } = useLocation()
   usePossibleCheckWatch() // a check of this device's possible findings runs in the background: its end is said here, whatever the tab
   useCheckEnded(q.data?.check ?? null) // the device's match ended: its findings and Home are read again
   useEffect(() => {
@@ -687,7 +687,16 @@ function Body() {
     const to = OVERVIEW_PART[hash.slice(1)]
     setParams((prev) => { const p = new URLSearchParams(prev); if (to) p.set('tab', to); else p.delete('tab'); return p }, { replace: true })
   }, [params, setParams, hash, navigate])
+  // The device was joined into another one (a link sent earlier, or the box found its other network card while this page was open):
+  // the page opens the device it is now, on the same tab (inventory INV-76).
+  const goneTo = q.error instanceof ApiError && q.error.status === 404 && typeof q.error.details.merged_into === 'string' ? q.error.details.merged_into : ''
+  useEffect(() => {
+    if (!goneTo) return
+    toast.info(t('detail.joined'), { id: `joined-${goneTo}` })
+    void navigate({ pathname: `/devices/${encodeURIComponent(goneTo)}`, search, hash }, { replace: true })
+  }, [goneTo, search, hash, navigate, t])
 
+  if (goneTo) return <>{back}<Loading /></>
   if (q.isPending) {
     // the device list (cached when the person came from it) already names the device: its header shows at once, the body waits
     const row = listRow

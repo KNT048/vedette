@@ -638,7 +638,7 @@ const idOutcome = id.extend(withOutcome)
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/inventory/devices', summary: 'List devices matching the filters (all when none), with counts per tab over the whole inventory', stories: ['S-INV-1', 'S-INV-3'], role: 'viewer', query: DevicesQuery, response: DevicesResponse },
   { method: 'post', path: '/inventory/devices', status: 201, summary: 'Declare a device manually using a product from the suggestion list', stories: ['S-INV-2'], role: 'operator', body: AddDeviceInput, response: AddDeviceResult.extend(withOutcome) },
-  { method: 'get', path: '/inventory/devices/{id}', summary: 'Device details: observations, services, software', stories: ['S-INV-1'], role: 'viewer', params: id, response: DeviceDetail, example: { params: { id: 'a-nas02' } } },
+  { method: 'get', path: '/inventory/devices/{id}', summary: 'Device details: observations, services, software. 404 not_found: no such device; the error has merged_into (the id of the device to open instead) when the device was joined into another one', stories: ['S-INV-1'], role: 'viewer', params: id, response: DeviceDetail, example: { params: { id: 'a-nas02' } } },
   { method: 'patch', path: '/inventory/devices/{id}', summary: 'Rename the device in Vedette, change the type, maker or model, mark as fragile, override regular scans or edit the notes of a device. 400 bad_name: a name over 64 characters or with < or >', stories: ['S-INV-1'], role: 'operator', params: id,
     body: z.object({
       name: z.string().max(200).optional().describe('The name in Vedette: trimmed, at most 64 characters, no < or >; empty clears it (back to the default name). The host name the network reports is not changed'),

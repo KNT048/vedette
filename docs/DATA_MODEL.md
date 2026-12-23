@@ -127,6 +127,7 @@ The read model of one CVE is `feeds.Brief`.
 | `inv_replaced` | A version or OS a person entered that a newer reading replaced (inventory INV-73): one row per lapse, shown once on the device page for 30 days, hidden for good by a person or ended by their new value; deleted 32 days after the lapse. |
 | `inv_separate`, `inv_hand_seen`, `inv_detected_keep` | A person's decisions about identity: two devices kept apart, the MAC bound to a hand-added device, a detected value the person chose to override. |
 | `inv_merged_from` | What a person's merge took in (the merged device's id, main interface, origin, name in Vedette and observations, and what the kept device was before), so Split off of that interface gives the device back as it was. |
+| `inv_moved` | The id of a device that was joined into another one and the device it is now (inventory INV-76), so an old link still opens it; kept 400 days. |
 | `inv_merged_reading` | The software readings each merged device brought (its line, source and instance), so Split off gives its software, and with it its findings, back. |
 | `inv_source`, `inv_setting` | When each source first reported; inventory settings (LAN ranges, scan scope, fragile kinds …). |
 | `intake_agent_tokens`, `intake_osquery_nodes` | osquery enrolment tokens (hashed; optionally for one device) and the enrolled nodes with their reporting rhythm (`NodeHealth`). |

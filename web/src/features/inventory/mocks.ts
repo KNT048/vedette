@@ -711,6 +711,8 @@ const find = (id: string) => allAssets().find((x) => x.id === id)
 // still waiting for review; the backend's rules (shared MAC, name or model with a private Wi-Fi address, never online together) are
 // in modules/inventory/samedevice.go. ----
 const separateStore = collection<string[]>('inv_separate', () => [])
+/** Where a joined device went, by the id that is gone (inventory INV-76). */
+export const movedStore = collection<Record<string, string>>('inv_moved', () => ({}))
 const pairKey = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`)
 const label = (h: string | null) => (h ?? '').split('.')[0]!.toLowerCase()
 function samePairs(): { a: Asset; b: Asset; why: string }[] {
@@ -766,7 +768,8 @@ function mergeRefusal(into: string, from: string[], request: Request) {
   for (const f of from) { const refused = pairRefusal(find(into), find(f), request, 'merged with another device'); if (refused) return refused }
   return null
 }
-const notFound = (_request?: Request) => fail(404, 'not_found', 'No such device. It may have been removed; go back to the list to see the remaining devices.')
+const NO_DEVICE = 'No such device. It may have been removed; go back to the list to see the remaining devices.'
+const notFound = (_request?: Request) => fail(404, 'not_found', NO_DEVICE)
 
 /** scan=true of Add and Import: a device with a local IPv4 address gets its network scan turned on (audited as the switch); one
  *  with no address or another address keeps the default. Returns whether it was included. */
@@ -1344,7 +1347,8 @@ export const handlers = [
   http.get(`${API}/inventory/devices/:id`, ({ params, request }) => {
     const denied = guard('viewer'); if (denied) return denied
     const a = find(String(params.id))
-    if (!a) return notFound(request)
+    const into = movedStore.get()[String(params.id)]
+    if (!a) return into && find(into) ? fail(404, 'not_found', NO_DEVICE, { merged_into: into }) : notFound(request)
     const software = linesOf(a)
     const observations = markCurrent(obsOf(a)).sort((x, y) => FIELD_ORDER.indexOf(x.field) - FIELD_ORDER.indexOf(y.field) || new Date(y.seen_at).getTime() - new Date(x.seen_at).getTime())
     // INV-46: the newest manual observation or manual software row; a device added by hand with neither: when it was added
@@ -1412,6 +1416,7 @@ export const handlers = [
       metaStore.update((m) => { const { [f.id]: gone, ...rest } = m; return a.approved || !f.approved ? rest : { ...rest, [a.id]: { ...rest[a.id], approved_at: gone?.approved_at, suspicious: false } } })
       findingsStore.update((l) => l.map((x) => (x.asset_id === f.id ? { ...x, asset_id: a.id } : x)))
       separateStore.update((l) => l.filter((k) => !k.split('|').includes(f.id)))
+      movedStore.update((m) => ({ ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v === f.id ? a.id : v])), [f.id]: a.id }))
       audit('inventory.merge', nameOf(a, a.kind), `${nameOf(f, f.kind)} is the same device: a person merged them`)
     }
     const f = b.fields ?? {}

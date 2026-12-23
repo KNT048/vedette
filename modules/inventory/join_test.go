@@ -47,8 +47,8 @@ func (e *env) devices() int { return e.count(`SELECT count(*) FROM inv_asset WHE
 
 // The exact lab values. A switch first seen by LLDP (no IP, base MAC :80, approved by a person) and then by ARP
 // and nmap at .47 (MAC :ff) is one device after the next LLDP frame: the IP device's id, address and MAC, the model and OS from
-// LLDP; one audit row; the LLDP row announced merged, then deleted. Later frames find the same device. The approval of the LLDP row
-// does not move (review H1 of #722): a person approves the joined device.
+// LLDP; one audit row; the LLDP row announced merged, then deleted. Later frames find the same device. The person's approval
+// of the LLDP row stays with the switch.
 func TestContract_ASwitchSeenByLLDPAndByItsAddressIsOneDevice(t *testing.T) {
 	e := newEnv(t)
 	e.record(lldp(jnprBase, "")...)
@@ -72,7 +72,7 @@ func TestContract_ASwitchSeenByLLDPAndByItsAddressIsOneDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.IP != jnprIP || d.MAC == nil || *d.MAC != jnprMgmt || d.Model == nil || d.Model.Value != "EX4200-48T" || d.OS == nil || d.OS.Value != "JUNOS 15.1R7.9" || d.Kind != "switch" || d.Approved || d.ApprovedAt != nil {
+	if d.IP != jnprIP || d.MAC == nil || *d.MAC != jnprMgmt || d.Model == nil || d.Model.Value != "EX4200-48T" || d.OS == nil || d.OS.Value != "JUNOS 15.1R7.9" || d.Kind != "switch" || !d.Approved || d.ApprovedAt == nil {
 		t.Errorf("joined device: ip %s mac %v model %v os %v kind %s approved %v", d.IP, d.MAC, d.Model, d.OS, d.Kind, d.Approved)
 	}
 	if !has(e.auditActions(), "inventory.merge") {

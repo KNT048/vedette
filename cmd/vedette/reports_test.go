@@ -130,7 +130,7 @@ func TestParseParagraphs(t *testing.T) {
 }
 
 // The report mail carries the report itself: HTML with a plain-text alternative, its sections in the page's words, a still-open finding
-// with its badge, reasons line and verification line, and the link to the sent report. Before, it was a plain-text digest of figures.
+// under its update in the work plan, and the link to the sent report. Who gets the management page alone gets that and no more.
 func TestWiringReportMailCarriesTheReport(t *testing.T) {
 	t.Parallel()
 	s, sink := linkStack(t, false, []string{"vedette.office.example"}, "0.0.0.0:8443") // the box has an address: the mail links to the sent report
@@ -142,7 +142,7 @@ func TestWiringReportMailCarriesTheReport(t *testing.T) {
 		t.Fatalf("definition: %d %v", code, def)
 	}
 	opts, _ := json.Marshal(def["options"])
-	if code, b := s.do("PUT", "/reports/definition", "admin", `{"name":"Security report","options":`+string(opts)+`,"recipients":["boss@acme.example"]}`); code != 200 {
+	if code, b := s.do("PUT", "/reports/definition", "admin", `{"name":"Security report","options":`+string(opts)+`,"recipients":["it@acme.example","boss@acme.example"],"brief_recipients":["boss@acme.example"]}`); code != 200 {
 		t.Fatalf("save definition: %d %v", code, b)
 	}
 	before := len(sink.messages())
@@ -151,10 +151,37 @@ func TestWiringReportMailCarriesTheReport(t *testing.T) {
 		t.Fatalf("send: %d %v", code, sent)
 	}
 	msgs := sink.messages()[before:]
-	if len(msgs) != 1 {
-		t.Fatalf("%d mails, want the report", len(msgs))
+	if len(msgs) != 2 {
+		t.Fatalf("%d mails, want the full report and the management page", len(msgs))
 	}
-	m, err := mail.ReadMessage(strings.NewReader(msgs[0]))
+	full, brief := mailParts(t, msgs[0]), mailParts(t, msgs[1])
+	link := "/reports/sent/" + sent["id"].(string)
+	for _, typ := range []string{"text/plain", "text/html"} {
+		for _, want := range []string{"Action needed: 1 device runs software that attackers are known to exploit", "What changed in the total", link} {
+			if !strings.Contains(full[typ], want) || !strings.Contains(brief[typ], want) {
+				t.Errorf("%s part: %q missing (full %v, management %v)", typ, want, strings.Contains(full[typ], want), strings.Contains(brief[typ], want))
+			}
+		}
+		for _, want := range []string{"Work plan", "FortiGate", "Handled this period", "External exposure", "Detections", "Coverage"} {
+			if !strings.Contains(full[typ], want) {
+				t.Errorf("%s part: %q missing", typ, want)
+			}
+		}
+		for _, no := range []string{"Work plan", "Handled this period", "Coverage"} {
+			if strings.Contains(brief[typ], no) {
+				t.Errorf("%s part of the management page holds %q", typ, no)
+			}
+		}
+	}
+	if t.Failed() {
+		t.Logf("text part:\n%s", full["text/plain"])
+	}
+}
+
+// mailParts is the parts of a multipart/alternative mail by type.
+func mailParts(t *testing.T, msg string) map[string]string {
+	t.Helper()
+	m, err := mail.ReadMessage(strings.NewReader(msg))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,19 +203,7 @@ func TestWiringReportMailCarriesTheReport(t *testing.T) {
 		pt, _, _ := mime.ParseMediaType(p.Header.Get("Content-Type"))
 		parts[pt] = string(b)
 	}
-	link := "/reports/sent/" + sent["id"].(string)
-	for _, typ := range []string{"text/plain", "text/html"} {
-		body := parts[typ]
-		for _, want := range []string{"Summary", "Handled this period", "Still open", "New this period", "External exposure", "Detections", "Coverage",
-			"CVE-2026-4001", "Exploited: CISA KEV (", "Unconfirmed · entered version", link} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s part: %q missing", typ, want)
-			}
-		}
-	}
-	if t.Failed() {
-		t.Logf("text part:\n%s", parts["text/plain"])
-	}
+	return parts
 }
 
 // An open finding's fix in the report is its step's release (the one update of its software line By device and Home name), with the

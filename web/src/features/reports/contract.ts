@@ -157,10 +157,62 @@ export const ReportDefinition = z.object({
   id: z.string(), name: z.string().min(1).max(80),
   options: ReportOptions,
   recipients: z.array(email).max(20),
+  brief_recipients: z.array(email).max(20).describe('Those of recipients who get the management page alone; the others get the full report'),
   schedule_key: z.string().describe('The owner key of its schedule in the shared schedules (GET/PUT /schedules/{owner_key}), reports.def:<id>'),
   updated_at: iso, updated_by: z.string(),
 }).describe('The one report: a single template with section switches, its period, recipients and schedule')
 export const ReportDefinitionInput = ReportDefinition.pick({ name: true, options: true, recipients: true })
+  .extend({ brief_recipients: z.array(email).max(20).optional().describe('Absent = nobody: every recipient gets the full report') })
+export const ReportDraft = z.object({
+  note: z.string().max(1000).describe('A note to management on the next report; cleared once a report carrying it was sent'),
+  hidden: z.array(z.string().min(1).max(120)).max(50).describe('The keys of the decisions left out of the report until they are shown again'),
+}).describe('What a person changes in the next report before it goes')
+
+const count = z.number().int().min(0)
+export const Decision = z.object({
+  key: z.string().max(120).describe('Stable while the same device is behind it: what ReportDraft.hidden names'),
+  kind: z.enum(['maintenance', 'replace', 'retire', 'paid', 'coverage']).describe('maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; retire: remove or replace a product at its end of life, the device stays; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked'),
+  devices: z.array(DeviceRef).max(5), systems: z.array(z.string().max(200)).max(5).describe('What the update is for on each of devices, in the same order; empty for coverage'), device_count: count,
+  findings: count.describe('Exploited findings behind it'), ransomware: count.describe('Of findings, used in ransomware attacks'), unfixed: count.describe('Of findings, with no fixed release known'),
+  product: z.string().max(200).optional(), from: z.string().max(100).optional(), to: z.string().max(100).optional().describe('replace: the release named for it, on another release line than from'),
+  end_of_life: z.boolean().optional(), with_agent: count.optional().describe('coverage: the devices that have the agent'),
+  hidden: z.boolean().optional().describe('A person left it out: never in a sent report'),
+}).describe('One thing only management can settle, chosen by fixed rules')
+export const ReportBrief = z.object({
+  level: z.enum(['act', 'plan', 'clear', 'unknown']).describe('act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an alert should not wait; clear: nothing urgent; unknown: no device could be checked'),
+  devices: count.describe('The devices the Devices page counts'), at_risk: count.describe('Of devices, those with an exploited finding'), at_risk_other: count.describe('Devices not added and public addresses with one'),
+  exploited: count.describe('Open findings under attack or exploited'), overdue: count.describe('Of exploited, past the date CISA asks for the fix'),
+  checked: count, unchecked: count.describe("Vedette can't check them yet, a hidden marker included"),
+  updates: count.describe('Updates seen in the period: one per device, product and release'),
+  updates_top: z.object({ product: z.string().max(200), device: DeviceRef, findings: count }).nullable().describe('The one that closed the most findings'),
+  plan_steps: count.describe('Updates that cover the exploited findings'), plan_computers: count.describe('Of plan_steps, on computers'), next_steps: count.describe('Updates with public attack code'),
+  decisions: z.array(Decision), decisions_more: count.describe('Devices or products to replace the page has no room for'),
+  mitigated: count.describe('Exploited findings a measure blocks: still affected, in no other figure'),
+  steps: z.array(z.object({ kind: z.enum(['now', 'computers', 'device', 'others']), device: DeviceRef.nullable(), system: z.string().max(200).optional().describe('device: what is updated on it'), left: count })).describe('The exploited findings left after each part of the plan; only what an update is known to fix leaves'),
+  unexplained: z.array(z.object({
+    kind: z.enum([...DetectionKind.options, 'exposed']), title: z.string().max(200), device: DeviceRef.nullable(), hits: count,
+    at: z.string().max(40).describe('The newest time, or the last scan of an address; empty when never'), target: z.string().max(253).optional().describe('exposed: the public address'),
+  })).max(3).describe('Critical alerts nobody closed and admin pages open to the Internet'),
+  unexplained_more: count,
+  open_before: count, open_now: count, new_open: count.describe('Found in the period and still open'),
+  published: count.optional().describe('Of new_open, published in the period; absent when it could not be counted'),
+  no_exploit: count.describe('Open findings with no known exploit'),
+  kept_since: iso.optional().describe('When this box began keeping findings, only when that is inside the period'),
+  note: z.string().max(1000).describe('The note to management; empty when none'),
+}).describe('The management page')
+export const PlanDevice = z.object({
+  device: DeviceRef,
+  steps: z.array(z.object({
+    finding_id: z.string(), status: OpenStatus, product: z.string().max(200), version: z.string().max(100), fix: Fix,
+    exploited: count, findings: count, due: z.string().max(10).describe('The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none'),
+    unproven: count.describe('Exploited findings the update is not known to fix'), line_change: z.boolean().describe('The update is on another release line: the device may not run it'),
+  })),
+})
+export const ReportPlan = z.object({
+  first_steps: count, first_findings: count.describe('Every open finding those updates cover'), exploited: count, open: count,
+  first: z.array(PlanDevice).describe('The updates that cover every exploited finding, by device, in the order of Home'), first_more: count.describe('Updates not listed'),
+  next_steps: count, next_no_fix: count, next: z.array(PlanDevice).describe('The updates with public attack code or a critical flaw on an edge device'), next_more: count,
+}).describe('The work plan for IT')
 
 export const ReportSummary = z.object({
   open_by_status: z.array(z.object({ status: OpenStatus, n: z.number().int() })).describe('Open findings now, one row per status that has any'),
@@ -212,6 +264,7 @@ export const ExposureTarget = z.object({
   last_scan_at: iso.nullable(),
   services: z.array(ExposureService).describe('Open ports, then those closed in the period'),
   issues: z.array(z.object({ engine: IssueEngine, severity: z.enum(['critical', 'high', 'medium', 'low', 'info']), open: z.number().int(), new: z.number().int() })),
+  top_issues: z.array(z.object({ admin_page: z.boolean().describe('An admin page anyone on the Internet reaches; these come first'), engine: IssueEngine, severity: z.enum(['critical', 'high']), title: z.string().max(200) })).max(5).optional().describe('The open issues of critical and high severity by name; absent when none and in reports sent before it existed'),
 })
 export const ReportExposure = z.object({
   module_on: z.boolean().describe('False when external exposure is off: the section says so instead of showing nothing'),
@@ -223,6 +276,10 @@ export const ReportDetections = z.object({
   top: z.array(z.object({ kind: DetectionKind, title: z.string().max(200), severity: z.enum(['critical', 'high', 'medium', 'low', 'info']), device: DeviceRef.nullable(),
     device_count: z.number().int().min(2).optional().describe('How many devices the incident names when more than one (device is the first); absent for one device and in reports sent before it existed'),
     at: iso })).max(5),
+  groups: z.array(z.object({
+    kind: DetectionKind, title: z.string().max(200).describe('The newest alert\'s'), severity: z.enum(['critical', 'high', 'medium', 'low', 'info']), device: DeviceRef.nullable(),
+    incidents: count, open: count.describe('Of incidents, not closed'), hits: count.describe('How often it happened'), first_at: iso, last_at: iso,
+  })).max(10).optional().describe('The critical and high alerts, one row per kind and device; absent when none and in reports sent before it existed'),
 })
 export const ReportCoverage = z.object({
   devices: z.number().int(), with_agent: z.number().int(), not_added: z.number().int(),
@@ -236,6 +293,8 @@ export const ReportDocument = z.object({
   org: z.string().max(120).describe('The organisation name when the report was made, so a sent report keeps it'),
   period: z.object({ kind: PeriodKind, from: iso, to: iso, tz: z.string().max(64) }),
   options: ReportOptions.describe('The options the document was made with'),
+  brief: ReportBrief.optional().describe('The management page (the Summary switch); absent in reports sent before it existed'),
+  plan: ReportPlan.optional().describe('The work plan (the Still open switch); absent in reports sent before it existed'),
   summary: ReportSummary.optional(), handled: ReportHandled.optional(), open: ReportOpen.optional(), new: ReportNew.optional(),
   exposure: ReportExposure.optional(), detections: ReportDetections.optional(), coverage: ReportCoverage.optional(),
   ai_summary: AiSummary.nullable(),
@@ -252,6 +311,8 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/reports/definition', summary: 'The report definition: name, options, section switches, recipients and the key of its schedule', stories: ['S-REP-1'], role: 'viewer', response: ReportDefinition },
   { method: 'put', path: '/reports/definition', summary: 'Save the report name, options and recipients (emails validated, max 20)', stories: ['S-REP-1'], role: 'admin', body: ReportDefinitionInput, response: ReportDefinition },
   { method: 'get', path: '/reports/document', summary: 'The report of the current period, made with the saved options when opened', stories: ['S-REP-1'], role: 'viewer', response: ReportDocument },
+  { method: 'get', path: '/reports/draft', summary: 'What a person changed in the next report: the note to management and the decisions left out', stories: ['S-REP-1'], role: 'viewer', response: ReportDraft },
+  { method: 'put', path: '/reports/draft', summary: 'Save the note to management and the decisions left out of the next report', stories: ['S-REP-1'], role: 'operator', body: ReportDraft, response: ReportDraft },
   { method: 'post', path: '/reports/send', summary: 'Make the report now and send it to the saved recipients; the sent document is kept', stories: ['S-REP-1'], role: 'operator', response: SentReportItem },
   { method: 'get', path: '/reports/history', summary: 'Reports sent, newest first', stories: ['S-REP-1'], role: 'viewer', response: z.object({ items: z.array(SentReportItem) }) },
   { method: 'get', path: '/reports/history/{id}', summary: 'One sent report, the document exactly as it was sent', stories: ['S-REP-1'], role: 'viewer', params: z.object({ id: z.string() }), response: SentReport, example: { params: { id: 'rh-1' } } },

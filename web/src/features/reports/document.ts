@@ -5,7 +5,7 @@ import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { orgStore } from '@/mocks/stores'
 import { dayOf } from '@/lib/format'
 import type {
-  CveSeverity, DeviceRef, ExposureTarget, Handled, HandledItem, OpenStatus, ReportDefinition, ReportDocument, ReportFinding, ReportOptions, Reason,
+  CveSeverity, Decision, DeviceRef, PlanDevice, ReportBrief, ReportDraft, ExposureTarget, Handled, HandledItem, OpenStatus, ReportDefinition, ReportDocument, ReportFinding, ReportOptions, Reason,
 } from './types'
 import type { z } from 'zod'
 import type * as C from './contract'
@@ -96,8 +96,55 @@ const TARGETS = (end: number): ExposureTarget[] => [
 
 const groupLimit = 100
 
+/** The document as a release before the management page kept it. */
+export const asSentBefore = ({ brief: _brief, plan: _plan, ...doc }: ReportDocument): ReportDocument =>
+  ({ ...doc, ...(doc.detections ? { detections: { module_on: doc.detections.module_on, by_kind: doc.detections.by_kind, top: doc.detections.top } } : {}) })
+
+const dueOf = (f: ReportFinding) => f.reasons.map((r) => r.due).filter((d): d is string => !!d).sort()[0] ?? ''
+
+function planDevices(fs: ReportFinding[]): PlanDevice[] {
+  const out: PlanDevice[] = []
+  for (const f of fs) {
+    let d = out.find((x) => x.device.id === f.device.id)
+    if (!d) out.push(d = { device: f.device, steps: [] })
+    d.steps.push({ finding_id: f.finding_id, status: f.status as OpenStatus, product: f.product, version: f.version ?? '', fix: f.fix, exploited: rank(f.status) <= 1 ? 1 : 0, findings: 1, due: dueOf(f), unproven: 0, line_change: false })
+  }
+  return out
+}
+
+/** The management page of the sample network, by the rules of the box (modules/reports/brief.go). */
+function briefOf(open: ReportFinding[], handled: { device: DeviceRef; product: string; handled: Omit<Handled, 'accepted_until'> }[], fresh: ReportFinding[],
+  x: { from: number; end: number; clean: boolean; draft: ReportDraft; notAdded: boolean }): ReportBrief {
+  const hot = open.filter((f) => rank(f.status) <= 1)
+  const risk = new Map(hot.map((f) => [f.device.id, f.device]))
+  const devices = x.clean ? 1 : x.notAdded ? 8 : 7
+  const today = dayOf(new Date(x.end).toISOString())
+  const updates = handled.filter((r) => r.handled.resolution === 'patched' && r.handled.via !== 'software_removed')
+  const shared = hot.filter((f) => f.device.id === D.fw.id || f.device.id === D.nas.id)
+  const base = { ransomware: 0, unfixed: 0 }
+  const decisions: Decision[] = [
+    ...(shared.length ? [{ ...base, key: 'maintenance', kind: 'maintenance' as const, devices: shared.map((f) => f.device), systems: shared.map((f) => f.fix.product), device_count: shared.length, findings: shared.length, ransomware: 1 }] : []),
+    ...(x.clean ? [] : [{ ...base, key: 'coverage', kind: 'coverage' as const, devices: [D.prn, D.rtr], systems: [], device_count: 2, findings: 0, with_agent: 3 }]),
+  ].map((d) => (x.draft.hidden.includes(d.key) ? { ...d, hidden: true } : d))
+  const computers = hot.filter((f) => f.device.id === D.lap.id).length
+  let left = hot.length
+  const steps: ReportBrief['steps'] = hot.length ? [{ kind: 'now', device: null, left }] : []
+  if (computers) steps.push({ kind: 'computers', device: null, left: left -= computers })
+  for (const f of hot.filter((h) => h.device.id !== D.lap.id)) steps.push({ kind: 'device', device: f.device, system: f.fix.product, left: left -= 1 })
+  const next = open.filter((f) => rank(f.status) === 2 || rank(f.status) === 3).length
+  const newOpen = fresh.filter((f) => rank(f.status) < URGENCY.length)
+  return {
+    level: hot.length ? 'act' : next ? 'plan' : x.clean ? 'unknown' : 'clear', devices, at_risk: [...risk.values()].filter((d) => d.added).length, at_risk_other: [...risk.values()].filter((d) => !d.added).length,
+    exploited: hot.length, overdue: hot.filter((f) => dueOf(f) && dueOf(f) < today).length, checked: x.clean ? 0 : devices - 2, unchecked: x.clean ? 0 : 2,
+    updates: new Set(updates.map((r) => `${r.device.id}|${r.product}`)).size, updates_top: updates[0] ? { product: updates[0].product, device: updates[0].device, findings: updates.filter((r) => r.product === updates[0]!.product).length } : null,
+    plan_steps: hot.length, plan_computers: computers, next_steps: next, decisions, decisions_more: 0, mitigated: 0, unexplained_more: 0, steps,
+    unexplained: x.clean ? [] : [{ kind: 'intrusion', title: 'Exploit attempt for CVE-2021-41773 against web-01', device: D.web, hits: 5, at: new Date(x.end - DAY).toISOString() }],
+    open_before: open.length - fresh.length + handled.length, open_now: open.length, new_open: newOpen.length, published: Math.min(1, newOpen.length), no_exploit: open.filter((f) => f.status === 'update_recommended').length, note: x.draft.note,
+  }
+}
+
 /** The document of `def` made at `at` (default now). */
-export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDocument {
+export function buildDocument(def: ReportDefinition, at = Date.now(), draft: ReportDraft = { note: '', hidden: [] }): ReportDocument {
   const o = def.options
   const period = periodOf(o.period, at)
   const from = Date.parse(period.from), end = Date.parse(period.to)
@@ -133,6 +180,12 @@ export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDoc
           ...(f.version ? { version: f.version } : {}) }
       }),
     }
+  }
+  if (s.summary) doc.brief = briefOf(open, handled, fresh, { from, end, clean, draft, notAdded: o.include_not_added })
+  if (s.open) {
+    const first = open.filter((f) => rank(f.status) <= 1), next = open.filter((f) => rank(f.status) === 2 || rank(f.status) === 3)
+    doc.plan = { first_steps: first.length, first_findings: first.length, exploited: first.length, open: open.length, first: planDevices(first), first_more: 0,
+      next_steps: next.length, next_no_fix: 0, next: planDevices(next), next_more: 0 }
   }
   if (s.handled) {
     const totals = new Map<string, { resolution: Handled['resolution']; via: Handled['via']; n: number }>()
@@ -180,6 +233,10 @@ export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDoc
       top: [
         { kind: 'intrusion', title: 'Exploit attempt for CVE-2021-41773 against web-01', severity: 'critical', device: D.web, at: new Date(end - DAY).toISOString() },
         { kind: 'trap', title: 'A device touched the SSH trap', severity: 'high', device: keep(D.lap) ? D.lap : null, at: new Date(end - 2 * DAY).toISOString() },
+      ],
+      groups: [
+        { kind: 'intrusion', title: 'Exploit attempt for CVE-2021-41773 against web-01', severity: 'critical', device: D.web, incidents: 2, open: 2, hits: 5, first_at: new Date(end - 2 * DAY).toISOString(), last_at: new Date(end - DAY).toISOString() },
+        { kind: 'trap', title: 'A device touched the SSH trap', severity: 'high', device: keep(D.lap) ? D.lap : null, incidents: 3, open: 0, hits: 9, first_at: new Date(end - 4 * DAY).toISOString(), last_at: new Date(end - 2 * DAY).toISOString() },
       ],
     }
   }

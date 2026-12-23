@@ -399249,6 +399249,182 @@ func (s *NilReportsGetReportsDocumentOKAiSummary) UnmarshalJSON(data []byte) err
 	return s.Decode(d)
 }
 
+// Encode encodes ReportsGetReportsDocumentOKBriefStepsItemDevice as json.
+func (o NilReportsGetReportsDocumentOKBriefStepsItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefStepsItemDevice from json.
+func (o *NilReportsGetReportsDocumentOKBriefStepsItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsDocumentOKBriefStepsItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsDocumentOKBriefStepsItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsDocumentOKBriefStepsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsDocumentOKBriefStepsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefUnexplainedItemDevice as json.
+func (o NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUnexplainedItemDevice from json.
+func (o *NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsDocumentOKBriefUnexplainedItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefUpdatesTop as json.
+func (o NilReportsGetReportsDocumentOKBriefUpdatesTop) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUpdatesTop from json.
+func (o *NilReportsGetReportsDocumentOKBriefUpdatesTop) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsDocumentOKBriefUpdatesTop to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsDocumentOKBriefUpdatesTop
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsDocumentOKBriefUpdatesTop) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsDocumentOKBriefUpdatesTop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKDetectionsGroupsItemDevice as json.
+func (o NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKDetectionsGroupsItemDevice from json.
+func (o *NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsDocumentOKDetectionsGroupsItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ReportsGetReportsDocumentOKDetectionsTopItemDevice as json.
 func (o NilReportsGetReportsDocumentOKDetectionsTopItemDevice) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -399597,6 +399773,182 @@ func (s NilReportsGetReportsHistoryIDOKDocumentAiSummary) MarshalJSON() ([]byte,
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilReportsGetReportsHistoryIDOKDocumentAiSummary) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice as json.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice from json.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice as json.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice from json.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop as json.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop from json.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice as json.
+func (o NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice from json.
+func (o *NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -425943,6 +426295,39 @@ func (s *OptOutcomeFollow) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ReportsGetReportsDocumentOKBrief as json.
+func (o OptReportsGetReportsDocumentOKBrief) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBrief from json.
+func (o *OptReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsDocumentOKBrief to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsDocumentOKBrief) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsDocumentOKBrief) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ReportsGetReportsDocumentOKCoverage as json.
 func (o OptReportsGetReportsDocumentOKCoverage) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -426438,6 +426823,105 @@ func (s *OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Unmarsha
 	return s.Decode(d)
 }
 
+// Encode encodes ReportsGetReportsDocumentOKPlan as json.
+func (o OptReportsGetReportsDocumentOKPlan) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlan from json.
+func (o *OptReportsGetReportsDocumentOKPlan) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsDocumentOKPlan to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsDocumentOKPlan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsDocumentOKPlan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel as json.
+func (o OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel from json.
+func (o *OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel as json.
+func (o OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel from json.
+func (o *OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ReportsGetReportsDocumentOKSummary as json.
 func (o OptReportsGetReportsDocumentOKSummary) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -426566,6 +427050,39 @@ func (s OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel) MarshalJSON() 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBrief as json.
+func (o OptReportsGetReportsHistoryIDOKDocumentBrief) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBrief from json.
+func (o *OptReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsHistoryIDOKDocumentBrief to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsHistoryIDOKDocumentBrief) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsHistoryIDOKDocumentBrief) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -427061,6 +427578,105 @@ func (s OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlan as json.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlan) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlan from json.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlan) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsHistoryIDOKDocumentPlan to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsHistoryIDOKDocumentPlan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsHistoryIDOKDocumentPlan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel as json.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel from json.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel as json.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel from json.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -428677,6 +429293,14 @@ func (s *ReportsGetReportsDefinitionOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsGetReportsDefinitionOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("brief_recipients")
+		e.ArrStart()
+		for _, elem := range s.BriefRecipients {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("id")
 		e.Str(s.ID)
 	}
@@ -428710,14 +429334,15 @@ func (s *ReportsGetReportsDefinitionOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDefinitionOK = [7]string{
-	0: "id",
-	1: "name",
-	2: "options",
-	3: "recipients",
-	4: "schedule_key",
-	5: "updated_at",
-	6: "updated_by",
+var jsonFieldsNameOfReportsGetReportsDefinitionOK = [8]string{
+	0: "brief_recipients",
+	1: "id",
+	2: "name",
+	3: "options",
+	4: "recipients",
+	5: "schedule_key",
+	6: "updated_at",
+	7: "updated_by",
 }
 
 // Decode decodes ReportsGetReportsDefinitionOK from json.
@@ -428729,8 +429354,28 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "id":
+		case "brief_recipients":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.BriefRecipients = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.BriefRecipients = append(s.BriefRecipients, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"brief_recipients\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -428742,7 +429387,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -428754,7 +429399,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "options":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Options.Decode(d); err != nil {
 					return err
@@ -428764,7 +429409,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"options\"")
 			}
 		case "recipients":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Recipients = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -428784,7 +429429,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"recipients\"")
 			}
 		case "schedule_key":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.ScheduleKey = string(v)
@@ -428796,7 +429441,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_key\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -428808,7 +429453,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "updated_by":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.UpdatedBy = string(v)
@@ -428829,7 +429474,7 @@ func (s *ReportsGetReportsDefinitionOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -429344,6 +429989,12 @@ func (s *ReportsGetReportsDocumentOK) encodeFields(e *jx.Encoder) {
 		s.AiSummary.Encode(e)
 	}
 	{
+		if s.Brief.Set {
+			e.FieldStart("brief")
+			s.Brief.Encode(e)
+		}
+	}
+	{
 		if s.Coverage.Set {
 			e.FieldStart("coverage")
 			s.Coverage.Encode(e)
@@ -429400,6 +430051,12 @@ func (s *ReportsGetReportsDocumentOK) encodeFields(e *jx.Encoder) {
 		s.Period.Encode(e)
 	}
 	{
+		if s.Plan.Set {
+			e.FieldStart("plan")
+			s.Plan.Encode(e)
+		}
+	}
+	{
 		if s.Summary.Set {
 			e.FieldStart("summary")
 			s.Summary.Encode(e)
@@ -429411,21 +430068,23 @@ func (s *ReportsGetReportsDocumentOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOK = [14]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOK = [16]string{
 	0:  "ai_summary",
-	1:  "coverage",
-	2:  "definition_id",
-	3:  "detections",
-	4:  "exposure",
-	5:  "generated_at",
-	6:  "handled",
-	7:  "new",
-	8:  "open",
-	9:  "options",
-	10: "org",
-	11: "period",
-	12: "summary",
-	13: "title",
+	1:  "brief",
+	2:  "coverage",
+	3:  "definition_id",
+	4:  "detections",
+	5:  "exposure",
+	6:  "generated_at",
+	7:  "handled",
+	8:  "new",
+	9:  "open",
+	10: "options",
+	11: "org",
+	12: "period",
+	13: "plan",
+	14: "summary",
+	15: "title",
 }
 
 // Decode decodes ReportsGetReportsDocumentOK from json.
@@ -429447,6 +430106,16 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ai_summary\"")
 			}
+		case "brief":
+			if err := func() error {
+				s.Brief.Reset()
+				if err := s.Brief.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"brief\"")
+			}
 		case "coverage":
 			if err := func() error {
 				s.Coverage.Reset()
@@ -429458,7 +430127,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"coverage\"")
 			}
 		case "definition_id":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.DefinitionID = string(v)
@@ -429490,7 +430159,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"exposure\"")
 			}
 		case "generated_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.GeneratedAt = v
@@ -429532,7 +430201,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open\"")
 			}
 		case "options":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Options.Decode(d); err != nil {
 					return err
@@ -429542,7 +430211,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"options\"")
 			}
 		case "org":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Org = string(v)
@@ -429554,7 +430223,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"org\"")
 			}
 		case "period":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Period.Decode(d); err != nil {
 					return err
@@ -429562,6 +430231,16 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"period\"")
+			}
+		case "plan":
+			if err := func() error {
+				s.Plan.Reset()
+				if err := s.Plan.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan\"")
 			}
 		case "summary":
 			if err := func() error {
@@ -429574,7 +430253,7 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -429595,8 +430274,8 @@ func (s *ReportsGetReportsDocumentOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00100101,
-		0b00101110,
+		0b01001001,
+		0b10011100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -429925,6 +430604,2044 @@ func (s *ReportsGetReportsDocumentOKAiSummaryTokens) MarshalJSON() ([]byte, erro
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsDocumentOKAiSummaryTokens) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBrief) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBrief) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at_risk")
+		e.Int(s.AtRisk)
+	}
+	{
+		e.FieldStart("at_risk_other")
+		e.Int(s.AtRiskOther)
+	}
+	{
+		e.FieldStart("checked")
+		e.Int(s.Checked)
+	}
+	{
+		e.FieldStart("decisions")
+		e.ArrStart()
+		for _, elem := range s.Decisions {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("decisions_more")
+		e.Int(s.DecisionsMore)
+	}
+	{
+		e.FieldStart("devices")
+		e.Int(s.Devices)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		if s.KeptSince.Set {
+			e.FieldStart("kept_since")
+			s.KeptSince.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("mitigated")
+		e.Int(s.Mitigated)
+	}
+	{
+		e.FieldStart("new_open")
+		e.Int(s.NewOpen)
+	}
+	{
+		e.FieldStart("next_steps")
+		e.Int(s.NextSteps)
+	}
+	{
+		e.FieldStart("no_exploit")
+		e.Int(s.NoExploit)
+	}
+	{
+		e.FieldStart("note")
+		e.Str(s.Note)
+	}
+	{
+		e.FieldStart("open_before")
+		e.Int(s.OpenBefore)
+	}
+	{
+		e.FieldStart("open_now")
+		e.Int(s.OpenNow)
+	}
+	{
+		e.FieldStart("overdue")
+		e.Int(s.Overdue)
+	}
+	{
+		e.FieldStart("plan_computers")
+		e.Int(s.PlanComputers)
+	}
+	{
+		e.FieldStart("plan_steps")
+		e.Int(s.PlanSteps)
+	}
+	{
+		if s.Published.Set {
+			e.FieldStart("published")
+			s.Published.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("unchecked")
+		e.Int(s.Unchecked)
+	}
+	{
+		e.FieldStart("unexplained")
+		e.ArrStart()
+		for _, elem := range s.Unexplained {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("unexplained_more")
+		e.Int(s.UnexplainedMore)
+	}
+	{
+		e.FieldStart("updates")
+		e.Int(s.Updates)
+	}
+	{
+		e.FieldStart("updates_top")
+		s.UpdatesTop.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBrief = [26]string{
+	0:  "at_risk",
+	1:  "at_risk_other",
+	2:  "checked",
+	3:  "decisions",
+	4:  "decisions_more",
+	5:  "devices",
+	6:  "exploited",
+	7:  "kept_since",
+	8:  "level",
+	9:  "mitigated",
+	10: "new_open",
+	11: "next_steps",
+	12: "no_exploit",
+	13: "note",
+	14: "open_before",
+	15: "open_now",
+	16: "overdue",
+	17: "plan_computers",
+	18: "plan_steps",
+	19: "published",
+	20: "steps",
+	21: "unchecked",
+	22: "unexplained",
+	23: "unexplained_more",
+	24: "updates",
+	25: "updates_top",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBrief from json.
+func (s *ReportsGetReportsDocumentOKBrief) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBrief to nil")
+	}
+	var requiredBitSet [4]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at_risk":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.AtRisk = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_risk\"")
+			}
+		case "at_risk_other":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.AtRiskOther = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_risk_other\"")
+			}
+		case "checked":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Checked = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"checked\"")
+			}
+		case "decisions":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Decisions = make([]ReportsGetReportsDocumentOKBriefDecisionsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKBriefDecisionsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Decisions = append(s.Decisions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions\"")
+			}
+		case "decisions_more":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.DecisionsMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions_more\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.Devices = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"devices\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "kept_since":
+			if err := func() error {
+				s.KeptSince.Reset()
+				if err := s.KeptSince.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_since\"")
+			}
+		case "level":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "mitigated":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Mitigated = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mitigated\"")
+			}
+		case "new_open":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.NewOpen = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"new_open\"")
+			}
+		case "next_steps":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.NextSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_steps\"")
+			}
+		case "no_exploit":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.NoExploit = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"no_exploit\"")
+			}
+		case "note":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Note = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "open_before":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.OpenBefore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open_before\"")
+			}
+		case "open_now":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.OpenNow = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open_now\"")
+			}
+		case "overdue":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Overdue = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"overdue\"")
+			}
+		case "plan_computers":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.PlanComputers = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan_computers\"")
+			}
+		case "plan_steps":
+			requiredBitSet[2] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.PlanSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan_steps\"")
+			}
+		case "published":
+			if err := func() error {
+				s.Published.Reset()
+				if err := s.Published.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"published\"")
+			}
+		case "steps":
+			requiredBitSet[2] |= 1 << 4
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsDocumentOKBriefStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKBriefStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		case "unchecked":
+			requiredBitSet[2] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.Unchecked = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unchecked\"")
+			}
+		case "unexplained":
+			requiredBitSet[2] |= 1 << 6
+			if err := func() error {
+				s.Unexplained = make([]ReportsGetReportsDocumentOKBriefUnexplainedItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKBriefUnexplainedItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Unexplained = append(s.Unexplained, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained\"")
+			}
+		case "unexplained_more":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.UnexplainedMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained_more\"")
+			}
+		case "updates":
+			requiredBitSet[3] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Updates = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updates\"")
+			}
+		case "updates_top":
+			requiredBitSet[3] |= 1 << 1
+			if err := func() error {
+				if err := s.UpdatesTop.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updates_top\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBrief")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [4]uint8{
+		0b01111111,
+		0b11111111,
+		0b11110111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBrief) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBrief[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBrief) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBrief) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device_count")
+		e.Int(s.DeviceCount)
+	}
+	{
+		e.FieldStart("devices")
+		e.ArrStart()
+		for _, elem := range s.Devices {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.EndOfLife.Set {
+			e.FieldStart("end_of_life")
+			s.EndOfLife.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		if s.From.Set {
+			e.FieldStart("from")
+			s.From.Encode(e)
+		}
+	}
+	{
+		if s.Hidden.Set {
+			e.FieldStart("hidden")
+			s.Hidden.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		if s.Product.Set {
+			e.FieldStart("product")
+			s.Product.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("ransomware")
+		e.Int(s.Ransomware)
+	}
+	{
+		e.FieldStart("systems")
+		e.ArrStart()
+		for _, elem := range s.Systems {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.To.Set {
+			e.FieldStart("to")
+			s.To.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("unfixed")
+		e.Int(s.Unfixed)
+	}
+	{
+		if s.WithAgent.Set {
+			e.FieldStart("with_agent")
+			s.WithAgent.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItem = [14]string{
+	0:  "device_count",
+	1:  "devices",
+	2:  "end_of_life",
+	3:  "findings",
+	4:  "from",
+	5:  "hidden",
+	6:  "key",
+	7:  "kind",
+	8:  "product",
+	9:  "ransomware",
+	10: "systems",
+	11: "to",
+	12: "unfixed",
+	13: "with_agent",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefDecisionsItem from json.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefDecisionsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device_count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.DeviceCount = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device_count\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Devices = make([]ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Devices = append(s.Devices, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"devices\"")
+			}
+		case "end_of_life":
+			if err := func() error {
+				s.EndOfLife.Reset()
+				if err := s.EndOfLife.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"end_of_life\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "from":
+			if err := func() error {
+				s.From.Reset()
+				if err := s.From.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"from\"")
+			}
+		case "hidden":
+			if err := func() error {
+				s.Hidden.Reset()
+				if err := s.Hidden.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			if err := func() error {
+				s.Product.Reset()
+				if err := s.Product.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ransomware":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Ransomware = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ransomware\"")
+			}
+		case "systems":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				s.Systems = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Systems = append(s.Systems, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"systems\"")
+			}
+		case "to":
+			if err := func() error {
+				s.To.Reset()
+				if err := s.To.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"to\"")
+			}
+		case "unfixed":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Unfixed = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfixed\"")
+			}
+		case "with_agent":
+			if err := func() error {
+				s.WithAgent.Reset()
+				if err := s.WithAgent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"with_agent\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefDecisionsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11001011,
+		0b00010110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem from json.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefDecisionsItemKind as json.
+func (s ReportsGetReportsDocumentOKBriefDecisionsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefDecisionsItemKind from json.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefDecisionsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKBriefDecisionsItemKind(v) {
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindRetire
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage
+	default:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKBriefDecisionsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefLevel as json.
+func (s ReportsGetReportsDocumentOKBriefLevel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefLevel from json.
+func (s *ReportsGetReportsDocumentOKBriefLevel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefLevel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKBriefLevel(v) {
+	case ReportsGetReportsDocumentOKBriefLevelAct:
+		*s = ReportsGetReportsDocumentOKBriefLevelAct
+	case ReportsGetReportsDocumentOKBriefLevelPlan:
+		*s = ReportsGetReportsDocumentOKBriefLevelPlan
+	case ReportsGetReportsDocumentOKBriefLevelClear:
+		*s = ReportsGetReportsDocumentOKBriefLevelClear
+	case ReportsGetReportsDocumentOKBriefLevelUnknown:
+		*s = ReportsGetReportsDocumentOKBriefLevelUnknown
+	default:
+		*s = ReportsGetReportsDocumentOKBriefLevel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKBriefLevel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefLevel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("left")
+		e.Int(s.Left)
+	}
+	{
+		if s.System.Set {
+			e.FieldStart("system")
+			s.System.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItem = [4]string{
+	0: "device",
+	1: "kind",
+	2: "left",
+	3: "system",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefStepsItem from json.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefStepsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "left":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Left = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"left\"")
+			}
+		case "system":
+			if err := func() error {
+				s.System.Reset()
+				if err := s.System.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"system\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefStepsItemDevice from json.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefStepsItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefStepsItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefStepsItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefStepsItemKind as json.
+func (s ReportsGetReportsDocumentOKBriefStepsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefStepsItemKind from json.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefStepsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKBriefStepsItemKind(v) {
+	case ReportsGetReportsDocumentOKBriefStepsItemKindNow:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindNow
+	case ReportsGetReportsDocumentOKBriefStepsItemKindComputers:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindComputers
+	case ReportsGetReportsDocumentOKBriefStepsItemKindDevice:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindDevice
+	case ReportsGetReportsDocumentOKBriefStepsItemKindOthers:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindOthers
+	default:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKBriefStepsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		e.Str(s.At)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("hits")
+		e.Int(s.Hits)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		if s.Target.Set {
+			e.FieldStart("target")
+			s.Target.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItem = [6]string{
+	0: "at",
+	1: "device",
+	2: "hits",
+	3: "kind",
+	4: "target",
+	5: "title",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUnexplainedItem from json.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefUnexplainedItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.At = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "hits":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Hits = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hits\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "target":
+			if err := func() error {
+				s.Target.Reset()
+				if err := s.Target.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"target\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefUnexplainedItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00101111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUnexplainedItemDevice from json.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefUnexplainedItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefUnexplainedItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefUnexplainedItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKBriefUnexplainedItemKind as json.
+func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUnexplainedItemKind from json.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefUnexplainedItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKBriefUnexplainedItemKind(v) {
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed
+	default:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTop = [3]string{
+	0: "device",
+	1: "findings",
+	2: "product",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUpdatesTop from json.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefUpdatesTop to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefUpdatesTop")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTop) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTop[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTopDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKBriefUpdatesTopDevice from json.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKBriefUpdatesTopDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKBriefUpdatesTopDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTopDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKBriefUpdatesTopDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -430471,6 +433188,16 @@ func (s *ReportsGetReportsDocumentOKDetections) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.Groups != nil {
+			e.FieldStart("groups")
+			e.ArrStart()
+			for _, elem := range s.Groups {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("module_on")
 		e.Bool(s.ModuleOn)
 	}
@@ -430484,10 +433211,11 @@ func (s *ReportsGetReportsDocumentOKDetections) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKDetections = [3]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKDetections = [4]string{
 	0: "by_kind",
-	1: "module_on",
-	2: "top",
+	1: "groups",
+	2: "module_on",
+	3: "top",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKDetections from json.
@@ -430517,8 +433245,25 @@ func (s *ReportsGetReportsDocumentOKDetections) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by_kind\"")
 			}
+		case "groups":
+			if err := func() error {
+				s.Groups = make([]ReportsGetReportsDocumentOKDetectionsGroupsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKDetectionsGroupsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Groups = append(s.Groups, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"groups\"")
+			}
 		case "module_on":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.ModuleOn = bool(v)
@@ -430530,7 +433275,7 @@ func (s *ReportsGetReportsDocumentOKDetections) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"module_on\"")
 			}
 		case "top":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Top = make([]ReportsGetReportsDocumentOKDetectionsTopItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -430557,7 +433302,7 @@ func (s *ReportsGetReportsDocumentOKDetections) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -430773,6 +433518,455 @@ func (s ReportsGetReportsDocumentOKDetectionsByKindItemKind) MarshalJSON() ([]by
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsDocumentOKDetectionsByKindItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("first_at")
+		json.EncodeDateTime(e, s.FirstAt)
+	}
+	{
+		e.FieldStart("hits")
+		e.Int(s.Hits)
+	}
+	{
+		e.FieldStart("incidents")
+		e.Int(s.Incidents)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("last_at")
+		json.EncodeDateTime(e, s.LastAt)
+	}
+	{
+		e.FieldStart("open")
+		e.Int(s.Open)
+	}
+	{
+		e.FieldStart("severity")
+		s.Severity.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItem = [9]string{
+	0: "device",
+	1: "first_at",
+	2: "hits",
+	3: "incidents",
+	4: "kind",
+	5: "last_at",
+	6: "open",
+	7: "severity",
+	8: "title",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKDetectionsGroupsItem from json.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKDetectionsGroupsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "first_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.FirstAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_at\"")
+			}
+		case "hits":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Hits = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hits\"")
+			}
+		case "incidents":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Incidents = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"incidents\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "last_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.LastAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_at\"")
+			}
+		case "open":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.Open = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open\"")
+			}
+		case "severity":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Severity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"severity\"")
+			}
+		case "title":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKDetectionsGroupsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKDetectionsGroupsItemDevice from json.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKDetectionsGroupsItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKDetectionsGroupsItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKDetectionsGroupsItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKDetectionsGroupsItemKind as json.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKDetectionsGroupsItemKind from json.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKDetectionsGroupsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKDetectionsGroupsItemKind(v) {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion
+	default:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity as json.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity from json.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity(v) {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo
+	default:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -431343,12 +434537,22 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) encodeFields(e *jx.Enco
 		e.Str(s.TargetID)
 	}
 	{
+		if s.TopIssues != nil {
+			e.FieldStart("top_issues")
+			e.ArrStart()
+			for _, elem := range s.TopIssues {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("value")
 		e.Str(s.Value)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItem = [8]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItem = [9]string{
 	0: "issues",
 	1: "kind",
 	2: "last_scan_at",
@@ -431356,7 +434560,8 @@ var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItem = [8]string{
 	4: "proof",
 	5: "services",
 	6: "target_id",
-	7: "value",
+	7: "top_issues",
+	8: "value",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKExposureTargetsItem from json.
@@ -431364,7 +434569,7 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) Decode(d *jx.Decoder) e
 	if s == nil {
 		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKExposureTargetsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -431456,8 +434661,25 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) Decode(d *jx.Decoder) e
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
+		case "top_issues":
+			if err := func() error {
+				s.TopIssues = make([]ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.TopIssues = append(s.TopIssues, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"top_issues\"")
+			}
 		case "value":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Value = string(v)
@@ -431477,8 +434699,9 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) Decode(d *jx.Decoder) e
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11111111,
+	for i, mask := range [2]uint8{
+		0b01111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -432122,6 +435345,235 @@ func (s ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProto) Marshal
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProto) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("admin_page")
+		e.Bool(s.AdminPage)
+	}
+	{
+		e.FieldStart("engine")
+		s.Engine.Encode(e)
+	}
+	{
+		e.FieldStart("severity")
+		s.Severity.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem = [4]string{
+	0: "admin_page",
+	1: "engine",
+	2: "severity",
+	3: "title",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem from json.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "admin_page":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.AdminPage = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"admin_page\"")
+			}
+		case "engine":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Engine.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"engine\"")
+			}
+		case "severity":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Severity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"severity\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine as json.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine from json.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine(v) {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch
+	default:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity as json.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity from json.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity(v) {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh
+	default:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -439815,6 +443267,1930 @@ func (s *ReportsGetReportsDocumentOKPeriodKind) UnmarshalJSON(data []byte) error
 }
 
 // Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlan) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlan) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("first")
+		e.ArrStart()
+		for _, elem := range s.First {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("first_findings")
+		e.Int(s.FirstFindings)
+	}
+	{
+		e.FieldStart("first_more")
+		e.Int(s.FirstMore)
+	}
+	{
+		e.FieldStart("first_steps")
+		e.Int(s.FirstSteps)
+	}
+	{
+		e.FieldStart("next")
+		e.ArrStart()
+		for _, elem := range s.Next {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("next_more")
+		e.Int(s.NextMore)
+	}
+	{
+		e.FieldStart("next_no_fix")
+		e.Int(s.NextNoFix)
+	}
+	{
+		e.FieldStart("next_steps")
+		e.Int(s.NextSteps)
+	}
+	{
+		e.FieldStart("open")
+		e.Int(s.Open)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlan = [10]string{
+	0: "exploited",
+	1: "first",
+	2: "first_findings",
+	3: "first_more",
+	4: "first_steps",
+	5: "next",
+	6: "next_more",
+	7: "next_no_fix",
+	8: "next_steps",
+	9: "open",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlan from json.
+func (s *ReportsGetReportsDocumentOKPlan) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlan to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "exploited":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "first":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.First = make([]ReportsGetReportsDocumentOKPlanFirstItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKPlanFirstItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.First = append(s.First, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first\"")
+			}
+		case "first_findings":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstFindings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_findings\"")
+			}
+		case "first_more":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_more\"")
+			}
+		case "first_steps":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_steps\"")
+			}
+		case "next":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				s.Next = make([]ReportsGetReportsDocumentOKPlanNextItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKPlanNextItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Next = append(s.Next, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next\"")
+			}
+		case "next_more":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.NextMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_more\"")
+			}
+		case "next_no_fix":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.NextNoFix = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_no_fix\"")
+			}
+		case "next_steps":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.NextSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_steps\"")
+			}
+		case "open":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Open = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlan")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlan) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlan[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItem = [2]string{
+	0: "device",
+	1: "steps",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItem from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsDocumentOKPlanFirstItemStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKPlanFirstItemStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanFirstItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemDevice from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanFirstItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("due")
+		e.Str(s.Due)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("finding_id")
+		e.Str(s.FindingID)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("fix")
+		s.Fix.Encode(e)
+	}
+	{
+		e.FieldStart("line_change")
+		e.Bool(s.LineChange)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("unproven")
+		e.Int(s.Unproven)
+	}
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItem = [10]string{
+	0: "due",
+	1: "exploited",
+	2: "finding_id",
+	3: "findings",
+	4: "fix",
+	5: "line_change",
+	6: "product",
+	7: "status",
+	8: "unproven",
+	9: "version",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItem from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemStepsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "due":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Due = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"due\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "finding_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.FindingID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"finding_id\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "fix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Fix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fix\"")
+			}
+		case "line_change":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.LineChange = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"line_change\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "unproven":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Unproven = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unproven\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanFirstItemStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) encodeFields(e *jx.Encoder) {
+	{
+		if s.Channel.Set {
+			e.FieldStart("channel")
+			s.Channel.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("ref")
+		s.Ref.Encode(e)
+	}
+	{
+		e.FieldStart("url")
+		s.URL.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItemFix = [7]string{
+	0: "channel",
+	1: "key",
+	2: "kind",
+	3: "product",
+	4: "ref",
+	5: "url",
+	6: "version",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "channel":
+			if err := func() error {
+				s.Channel.Reset()
+				if err := s.Channel.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"channel\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ref":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Ref.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ref\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanFirstItemStepsItemFix[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel as json.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel(v) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu
+	default:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind as json.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind(v) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown
+	default:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus as json.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus from json.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus(v) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended
+	default:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItem = [2]string{
+	0: "device",
+	1: "steps",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItem from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsDocumentOKPlanNextItemStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsDocumentOKPlanNextItemStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanNextItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemDevice from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanNextItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("due")
+		e.Str(s.Due)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("finding_id")
+		e.Str(s.FindingID)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("fix")
+		s.Fix.Encode(e)
+	}
+	{
+		e.FieldStart("line_change")
+		e.Bool(s.LineChange)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("unproven")
+		e.Int(s.Unproven)
+	}
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItem = [10]string{
+	0: "due",
+	1: "exploited",
+	2: "finding_id",
+	3: "findings",
+	4: "fix",
+	5: "line_change",
+	6: "product",
+	7: "status",
+	8: "unproven",
+	9: "version",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItem from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemStepsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "due":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Due = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"due\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "finding_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.FindingID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"finding_id\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "fix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Fix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fix\"")
+			}
+		case "line_change":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.LineChange = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"line_change\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "unproven":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Unproven = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unproven\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanNextItemStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) encodeFields(e *jx.Encoder) {
+	{
+		if s.Channel.Set {
+			e.FieldStart("channel")
+			s.Channel.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("ref")
+		s.Ref.Encode(e)
+	}
+	{
+		e.FieldStart("url")
+		s.URL.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItemFix = [7]string{
+	0: "channel",
+	1: "key",
+	2: "kind",
+	3: "product",
+	4: "ref",
+	5: "url",
+	6: "version",
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFix from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemStepsItemFix to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "channel":
+			if err := func() error {
+				s.Channel.Reset()
+				if err := s.Channel.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"channel\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ref":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Ref.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ref\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDocumentOKPlanNextItemStepsItemFix")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItemFix) {
+					name = jsonFieldsNameOfReportsGetReportsDocumentOKPlanNextItemStepsItemFix[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel as json.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel(v) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu
+	default:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind as json.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind(v) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown
+	default:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus as json.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus from json.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus(v) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended
+	default:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ReportsGetReportsDocumentOKSummary) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -441507,6 +446883,131 @@ func (s *ReportsGetReportsDocumentOKSummaryOpenByStatusItemStatus) UnmarshalJSON
 }
 
 // Encode implements json.Marshaler.
+func (s *ReportsGetReportsDraftOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsDraftOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hidden")
+		e.ArrStart()
+		for _, elem := range s.Hidden {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("note")
+		e.Str(s.Note)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsDraftOK = [2]string{
+	0: "hidden",
+	1: "note",
+}
+
+// Decode decodes ReportsGetReportsDraftOK from json.
+func (s *ReportsGetReportsDraftOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsDraftOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hidden":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Hidden = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Hidden = append(s.Hidden, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "note":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Note = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsDraftOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsDraftOK) {
+					name = jsonFieldsNameOfReportsGetReportsDraftOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsDraftOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsDraftOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ReportsGetReportsHistoryIDOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -441787,6 +447288,12 @@ func (s *ReportsGetReportsHistoryIDOKDocument) encodeFields(e *jx.Encoder) {
 		s.AiSummary.Encode(e)
 	}
 	{
+		if s.Brief.Set {
+			e.FieldStart("brief")
+			s.Brief.Encode(e)
+		}
+	}
+	{
 		if s.Coverage.Set {
 			e.FieldStart("coverage")
 			s.Coverage.Encode(e)
@@ -441843,6 +447350,12 @@ func (s *ReportsGetReportsHistoryIDOKDocument) encodeFields(e *jx.Encoder) {
 		s.Period.Encode(e)
 	}
 	{
+		if s.Plan.Set {
+			e.FieldStart("plan")
+			s.Plan.Encode(e)
+		}
+	}
+	{
 		if s.Summary.Set {
 			e.FieldStart("summary")
 			s.Summary.Encode(e)
@@ -441854,21 +447367,23 @@ func (s *ReportsGetReportsHistoryIDOKDocument) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocument = [14]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocument = [16]string{
 	0:  "ai_summary",
-	1:  "coverage",
-	2:  "definition_id",
-	3:  "detections",
-	4:  "exposure",
-	5:  "generated_at",
-	6:  "handled",
-	7:  "new",
-	8:  "open",
-	9:  "options",
-	10: "org",
-	11: "period",
-	12: "summary",
-	13: "title",
+	1:  "brief",
+	2:  "coverage",
+	3:  "definition_id",
+	4:  "detections",
+	5:  "exposure",
+	6:  "generated_at",
+	7:  "handled",
+	8:  "new",
+	9:  "open",
+	10: "options",
+	11: "org",
+	12: "period",
+	13: "plan",
+	14: "summary",
+	15: "title",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocument from json.
@@ -441890,6 +447405,16 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ai_summary\"")
 			}
+		case "brief":
+			if err := func() error {
+				s.Brief.Reset()
+				if err := s.Brief.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"brief\"")
+			}
 		case "coverage":
 			if err := func() error {
 				s.Coverage.Reset()
@@ -441901,7 +447426,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"coverage\"")
 			}
 		case "definition_id":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.DefinitionID = string(v)
@@ -441933,7 +447458,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"exposure\"")
 			}
 		case "generated_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.GeneratedAt = v
@@ -441975,7 +447500,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open\"")
 			}
 		case "options":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Options.Decode(d); err != nil {
 					return err
@@ -441985,7 +447510,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"options\"")
 			}
 		case "org":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Org = string(v)
@@ -441997,7 +447522,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"org\"")
 			}
 		case "period":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Period.Decode(d); err != nil {
 					return err
@@ -442005,6 +447530,16 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"period\"")
+			}
+		case "plan":
+			if err := func() error {
+				s.Plan.Reset()
+				if err := s.Plan.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan\"")
 			}
 		case "summary":
 			if err := func() error {
@@ -442017,7 +447552,7 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -442038,8 +447573,8 @@ func (s *ReportsGetReportsHistoryIDOKDocument) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00100101,
-		0b00101110,
+		0b01001001,
+		0b10011100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -442368,6 +447903,2044 @@ func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) MarshalJSON() ([]b
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at_risk")
+		e.Int(s.AtRisk)
+	}
+	{
+		e.FieldStart("at_risk_other")
+		e.Int(s.AtRiskOther)
+	}
+	{
+		e.FieldStart("checked")
+		e.Int(s.Checked)
+	}
+	{
+		e.FieldStart("decisions")
+		e.ArrStart()
+		for _, elem := range s.Decisions {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("decisions_more")
+		e.Int(s.DecisionsMore)
+	}
+	{
+		e.FieldStart("devices")
+		e.Int(s.Devices)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		if s.KeptSince.Set {
+			e.FieldStart("kept_since")
+			s.KeptSince.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("mitigated")
+		e.Int(s.Mitigated)
+	}
+	{
+		e.FieldStart("new_open")
+		e.Int(s.NewOpen)
+	}
+	{
+		e.FieldStart("next_steps")
+		e.Int(s.NextSteps)
+	}
+	{
+		e.FieldStart("no_exploit")
+		e.Int(s.NoExploit)
+	}
+	{
+		e.FieldStart("note")
+		e.Str(s.Note)
+	}
+	{
+		e.FieldStart("open_before")
+		e.Int(s.OpenBefore)
+	}
+	{
+		e.FieldStart("open_now")
+		e.Int(s.OpenNow)
+	}
+	{
+		e.FieldStart("overdue")
+		e.Int(s.Overdue)
+	}
+	{
+		e.FieldStart("plan_computers")
+		e.Int(s.PlanComputers)
+	}
+	{
+		e.FieldStart("plan_steps")
+		e.Int(s.PlanSteps)
+	}
+	{
+		if s.Published.Set {
+			e.FieldStart("published")
+			s.Published.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("unchecked")
+		e.Int(s.Unchecked)
+	}
+	{
+		e.FieldStart("unexplained")
+		e.ArrStart()
+		for _, elem := range s.Unexplained {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("unexplained_more")
+		e.Int(s.UnexplainedMore)
+	}
+	{
+		e.FieldStart("updates")
+		e.Int(s.Updates)
+	}
+	{
+		e.FieldStart("updates_top")
+		s.UpdatesTop.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBrief = [26]string{
+	0:  "at_risk",
+	1:  "at_risk_other",
+	2:  "checked",
+	3:  "decisions",
+	4:  "decisions_more",
+	5:  "devices",
+	6:  "exploited",
+	7:  "kept_since",
+	8:  "level",
+	9:  "mitigated",
+	10: "new_open",
+	11: "next_steps",
+	12: "no_exploit",
+	13: "note",
+	14: "open_before",
+	15: "open_now",
+	16: "overdue",
+	17: "plan_computers",
+	18: "plan_steps",
+	19: "published",
+	20: "steps",
+	21: "unchecked",
+	22: "unexplained",
+	23: "unexplained_more",
+	24: "updates",
+	25: "updates_top",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBrief from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBrief to nil")
+	}
+	var requiredBitSet [4]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at_risk":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.AtRisk = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_risk\"")
+			}
+		case "at_risk_other":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.AtRiskOther = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at_risk_other\"")
+			}
+		case "checked":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Checked = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"checked\"")
+			}
+		case "decisions":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Decisions = make([]ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Decisions = append(s.Decisions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions\"")
+			}
+		case "decisions_more":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.DecisionsMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisions_more\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.Devices = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"devices\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "kept_since":
+			if err := func() error {
+				s.KeptSince.Reset()
+				if err := s.KeptSince.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_since\"")
+			}
+		case "level":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "mitigated":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Mitigated = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mitigated\"")
+			}
+		case "new_open":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.NewOpen = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"new_open\"")
+			}
+		case "next_steps":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.NextSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_steps\"")
+			}
+		case "no_exploit":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.NoExploit = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"no_exploit\"")
+			}
+		case "note":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Note = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "open_before":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.OpenBefore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open_before\"")
+			}
+		case "open_now":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.OpenNow = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open_now\"")
+			}
+		case "overdue":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Overdue = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"overdue\"")
+			}
+		case "plan_computers":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.PlanComputers = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan_computers\"")
+			}
+		case "plan_steps":
+			requiredBitSet[2] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.PlanSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"plan_steps\"")
+			}
+		case "published":
+			if err := func() error {
+				s.Published.Reset()
+				if err := s.Published.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"published\"")
+			}
+		case "steps":
+			requiredBitSet[2] |= 1 << 4
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsHistoryIDOKDocumentBriefStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentBriefStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		case "unchecked":
+			requiredBitSet[2] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.Unchecked = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unchecked\"")
+			}
+		case "unexplained":
+			requiredBitSet[2] |= 1 << 6
+			if err := func() error {
+				s.Unexplained = make([]ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Unexplained = append(s.Unexplained, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained\"")
+			}
+		case "unexplained_more":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.UnexplainedMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unexplained_more\"")
+			}
+		case "updates":
+			requiredBitSet[3] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Updates = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updates\"")
+			}
+		case "updates_top":
+			requiredBitSet[3] |= 1 << 1
+			if err := func() error {
+				if err := s.UpdatesTop.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updates_top\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBrief")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [4]uint8{
+		0b01111111,
+		0b11111111,
+		0b11110111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBrief) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBrief[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device_count")
+		e.Int(s.DeviceCount)
+	}
+	{
+		e.FieldStart("devices")
+		e.ArrStart()
+		for _, elem := range s.Devices {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.EndOfLife.Set {
+			e.FieldStart("end_of_life")
+			s.EndOfLife.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		if s.From.Set {
+			e.FieldStart("from")
+			s.From.Encode(e)
+		}
+	}
+	{
+		if s.Hidden.Set {
+			e.FieldStart("hidden")
+			s.Hidden.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		if s.Product.Set {
+			e.FieldStart("product")
+			s.Product.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("ransomware")
+		e.Int(s.Ransomware)
+	}
+	{
+		e.FieldStart("systems")
+		e.ArrStart()
+		for _, elem := range s.Systems {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.To.Set {
+			e.FieldStart("to")
+			s.To.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("unfixed")
+		e.Int(s.Unfixed)
+	}
+	{
+		if s.WithAgent.Set {
+			e.FieldStart("with_agent")
+			s.WithAgent.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem = [14]string{
+	0:  "device_count",
+	1:  "devices",
+	2:  "end_of_life",
+	3:  "findings",
+	4:  "from",
+	5:  "hidden",
+	6:  "key",
+	7:  "kind",
+	8:  "product",
+	9:  "ransomware",
+	10: "systems",
+	11: "to",
+	12: "unfixed",
+	13: "with_agent",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device_count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.DeviceCount = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device_count\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Devices = make([]ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Devices = append(s.Devices, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"devices\"")
+			}
+		case "end_of_life":
+			if err := func() error {
+				s.EndOfLife.Reset()
+				if err := s.EndOfLife.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"end_of_life\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "from":
+			if err := func() error {
+				s.From.Reset()
+				if err := s.From.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"from\"")
+			}
+		case "hidden":
+			if err := func() error {
+				s.Hidden.Reset()
+				if err := s.Hidden.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			if err := func() error {
+				s.Product.Reset()
+				if err := s.Product.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ransomware":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Ransomware = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ransomware\"")
+			}
+		case "systems":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				s.Systems = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Systems = append(s.Systems, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"systems\"")
+			}
+		case "to":
+			if err := func() error {
+				s.To.Reset()
+				if err := s.To.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"to\"")
+			}
+		case "unfixed":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Unfixed = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfixed\"")
+			}
+		case "with_agent":
+			if err := func() error {
+				s.WithAgent.Reset()
+				if err := s.WithAgent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"with_agent\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11001011,
+		0b00010110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindRetire
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefLevel as json.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefLevel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefLevel from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefLevel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefLevel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentBriefLevel(v) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelAct:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelAct
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelClear:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelClear
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefLevel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefLevel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("left")
+		e.Int(s.Left)
+	}
+	{
+		if s.System.Set {
+			e.FieldStart("system")
+			s.System.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItem = [4]string{
+	0: "device",
+	1: "kind",
+	2: "left",
+	3: "system",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefStepsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "left":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Left = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"left\"")
+			}
+		case "system":
+			if err := func() error {
+				s.System.Reset()
+				if err := s.System.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"system\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		e.Str(s.At)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("hits")
+		e.Int(s.Hits)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		if s.Target.Set {
+			e.FieldStart("target")
+			s.Target.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem = [6]string{
+	0: "at",
+	1: "device",
+	2: "hits",
+	3: "kind",
+	4: "target",
+	5: "title",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.At = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "hits":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Hits = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hits\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "target":
+			if err := func() error {
+				s.Target.Reset()
+				if err := s.Target.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"target\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00101111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop = [3]string{
+	0: "device",
+	1: "findings",
+	2: "product",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -442914,6 +450487,16 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) encodeFields(e *jx.Enco
 		e.ArrEnd()
 	}
 	{
+		if s.Groups != nil {
+			e.FieldStart("groups")
+			e.ArrStart()
+			for _, elem := range s.Groups {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("module_on")
 		e.Bool(s.ModuleOn)
 	}
@@ -442927,10 +450510,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) encodeFields(e *jx.Enco
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetections = [3]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetections = [4]string{
 	0: "by_kind",
-	1: "module_on",
-	2: "top",
+	1: "groups",
+	2: "module_on",
+	3: "top",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentDetections from json.
@@ -442960,8 +450544,25 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) Decode(d *jx.Decoder) e
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by_kind\"")
 			}
+		case "groups":
+			if err := func() error {
+				s.Groups = make([]ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Groups = append(s.Groups, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"groups\"")
+			}
 		case "module_on":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.ModuleOn = bool(v)
@@ -442973,7 +450574,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"module_on\"")
 			}
 		case "top":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Top = make([]ReportsGetReportsHistoryIDOKDocumentDetectionsTopItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -443000,7 +450601,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) Decode(d *jx.Decoder) e
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -443216,6 +450817,455 @@ func (s ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) MarshalJSO
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("first_at")
+		json.EncodeDateTime(e, s.FirstAt)
+	}
+	{
+		e.FieldStart("hits")
+		e.Int(s.Hits)
+	}
+	{
+		e.FieldStart("incidents")
+		e.Int(s.Incidents)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("last_at")
+		json.EncodeDateTime(e, s.LastAt)
+	}
+	{
+		e.FieldStart("open")
+		e.Int(s.Open)
+	}
+	{
+		e.FieldStart("severity")
+		s.Severity.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem = [9]string{
+	0: "device",
+	1: "first_at",
+	2: "hits",
+	3: "incidents",
+	4: "kind",
+	5: "last_at",
+	6: "open",
+	7: "severity",
+	8: "title",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "first_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.FirstAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_at\"")
+			}
+		case "hits":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Hits = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hits\"")
+			}
+		case "incidents":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Incidents = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"incidents\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "last_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.LastAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_at\"")
+			}
+		case "open":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.Open = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open\"")
+			}
+		case "severity":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Severity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"severity\"")
+			}
+		case "title":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity as json.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity(v) {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -443786,12 +451836,22 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) encodeFields(e
 		e.Str(s.TargetID)
 	}
 	{
+		if s.TopIssues != nil {
+			e.FieldStart("top_issues")
+			e.ArrStart()
+			for _, elem := range s.TopIssues {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("value")
 		e.Str(s.Value)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItem = [8]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItem = [9]string{
 	0: "issues",
 	1: "kind",
 	2: "last_scan_at",
@@ -443799,7 +451859,8 @@ var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItem = [8
 	4: "proof",
 	5: "services",
 	6: "target_id",
-	7: "value",
+	7: "top_issues",
+	8: "value",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem from json.
@@ -443807,7 +451868,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) Decode(d *jx.D
 	if s == nil {
 		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -443899,8 +451960,25 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"target_id\"")
 			}
+		case "top_issues":
+			if err := func() error {
+				s.TopIssues = make([]ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.TopIssues = append(s.TopIssues, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"top_issues\"")
+			}
 		case "value":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Value = string(v)
@@ -443920,8 +451998,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) Decode(d *jx.D
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11111111,
+	for i, mask := range [2]uint8{
+		0b01111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -444565,6 +452644,235 @@ func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProto
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProto) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("admin_page")
+		e.Bool(s.AdminPage)
+	}
+	{
+		e.FieldStart("engine")
+		s.Engine.Encode(e)
+	}
+	{
+		e.FieldStart("severity")
+		s.Severity.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem = [4]string{
+	0: "admin_page",
+	1: "engine",
+	2: "severity",
+	3: "title",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "admin_page":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.AdminPage = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"admin_page\"")
+			}
+		case "engine":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Engine.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"engine\"")
+			}
+		case "severity":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Severity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"severity\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine as json.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine(v) {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity as json.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity(v) {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -452253,6 +460561,1930 @@ func (s ReportsGetReportsHistoryIDOKDocumentPeriodKind) MarshalJSON() ([]byte, e
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsGetReportsHistoryIDOKDocumentPeriodKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("first")
+		e.ArrStart()
+		for _, elem := range s.First {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("first_findings")
+		e.Int(s.FirstFindings)
+	}
+	{
+		e.FieldStart("first_more")
+		e.Int(s.FirstMore)
+	}
+	{
+		e.FieldStart("first_steps")
+		e.Int(s.FirstSteps)
+	}
+	{
+		e.FieldStart("next")
+		e.ArrStart()
+		for _, elem := range s.Next {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("next_more")
+		e.Int(s.NextMore)
+	}
+	{
+		e.FieldStart("next_no_fix")
+		e.Int(s.NextNoFix)
+	}
+	{
+		e.FieldStart("next_steps")
+		e.Int(s.NextSteps)
+	}
+	{
+		e.FieldStart("open")
+		e.Int(s.Open)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlan = [10]string{
+	0: "exploited",
+	1: "first",
+	2: "first_findings",
+	3: "first_more",
+	4: "first_steps",
+	5: "next",
+	6: "next_more",
+	7: "next_no_fix",
+	8: "next_steps",
+	9: "open",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlan from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlan to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "exploited":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "first":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.First = make([]ReportsGetReportsHistoryIDOKDocumentPlanFirstItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentPlanFirstItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.First = append(s.First, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first\"")
+			}
+		case "first_findings":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstFindings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_findings\"")
+			}
+		case "first_more":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_more\"")
+			}
+		case "first_steps":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.FirstSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_steps\"")
+			}
+		case "next":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				s.Next = make([]ReportsGetReportsHistoryIDOKDocumentPlanNextItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentPlanNextItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Next = append(s.Next, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next\"")
+			}
+		case "next_more":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.NextMore = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_more\"")
+			}
+		case "next_no_fix":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.NextNoFix = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_no_fix\"")
+			}
+		case "next_steps":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.NextSteps = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_steps\"")
+			}
+		case "open":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Open = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlan")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlan) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlan[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItem = [2]string{
+	0: "device",
+	1: "steps",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("due")
+		e.Str(s.Due)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("finding_id")
+		e.Str(s.FindingID)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("fix")
+		s.Fix.Encode(e)
+	}
+	{
+		e.FieldStart("line_change")
+		e.Bool(s.LineChange)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("unproven")
+		e.Int(s.Unproven)
+	}
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem = [10]string{
+	0: "due",
+	1: "exploited",
+	2: "finding_id",
+	3: "findings",
+	4: "fix",
+	5: "line_change",
+	6: "product",
+	7: "status",
+	8: "unproven",
+	9: "version",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "due":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Due = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"due\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "finding_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.FindingID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"finding_id\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "fix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Fix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fix\"")
+			}
+		case "line_change":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.LineChange = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"line_change\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "unproven":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Unproven = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unproven\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) encodeFields(e *jx.Encoder) {
+	{
+		if s.Channel.Set {
+			e.FieldStart("channel")
+			s.Channel.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("ref")
+		s.Ref.Encode(e)
+	}
+	{
+		e.FieldStart("url")
+		s.URL.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix = [7]string{
+	0: "channel",
+	1: "key",
+	2: "kind",
+	3: "product",
+	4: "ref",
+	5: "url",
+	6: "version",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "channel":
+			if err := func() error {
+				s.Channel.Reset()
+				if err := s.Channel.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"channel\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ref":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Ref.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ref\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItem = [2]string{
+	0: "device",
+	1: "steps",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "device":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Steps = make([]ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanNextItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice = [3]string{
+	0: "added",
+	1: "id",
+	2: "name",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("due")
+		e.Str(s.Due)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("finding_id")
+		e.Str(s.FindingID)
+	}
+	{
+		e.FieldStart("findings")
+		e.Int(s.Findings)
+	}
+	{
+		e.FieldStart("fix")
+		s.Fix.Encode(e)
+	}
+	{
+		e.FieldStart("line_change")
+		e.Bool(s.LineChange)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("unproven")
+		e.Int(s.Unproven)
+	}
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem = [10]string{
+	0: "due",
+	1: "exploited",
+	2: "finding_id",
+	3: "findings",
+	4: "fix",
+	5: "line_change",
+	6: "product",
+	7: "status",
+	8: "unproven",
+	9: "version",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "due":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Due = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"due\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "finding_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.FindingID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"finding_id\"")
+			}
+		case "findings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Findings = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"findings\"")
+			}
+		case "fix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Fix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fix\"")
+			}
+		case "line_change":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.LineChange = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"line_change\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "unproven":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Unproven = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unproven\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) encodeFields(e *jx.Encoder) {
+	{
+		if s.Channel.Set {
+			e.FieldStart("channel")
+			s.Channel.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("ref")
+		s.Ref.Encode(e)
+	}
+	{
+		e.FieldStart("url")
+		s.URL.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix = [7]string{
+	0: "channel",
+	1: "key",
+	2: "kind",
+	3: "product",
+	4: "ref",
+	5: "url",
+	6: "version",
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "channel":
+			if err := func() error {
+				s.Channel.Reset()
+				if err := s.Channel.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"channel\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "product":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "ref":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Ref.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ref\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) {
+					name = jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus as json.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus from json.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus(v) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended
+	default:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -464047,6 +474279,14 @@ func (s *ReportsPutReportsDefinitionOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsPutReportsDefinitionOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("brief_recipients")
+		e.ArrStart()
+		for _, elem := range s.BriefRecipients {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("id")
 		e.Str(s.ID)
 	}
@@ -464080,14 +474320,15 @@ func (s *ReportsPutReportsDefinitionOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsPutReportsDefinitionOK = [7]string{
-	0: "id",
-	1: "name",
-	2: "options",
-	3: "recipients",
-	4: "schedule_key",
-	5: "updated_at",
-	6: "updated_by",
+var jsonFieldsNameOfReportsPutReportsDefinitionOK = [8]string{
+	0: "brief_recipients",
+	1: "id",
+	2: "name",
+	3: "options",
+	4: "recipients",
+	5: "schedule_key",
+	6: "updated_at",
+	7: "updated_by",
 }
 
 // Decode decodes ReportsPutReportsDefinitionOK from json.
@@ -464099,8 +474340,28 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "id":
+		case "brief_recipients":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.BriefRecipients = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.BriefRecipients = append(s.BriefRecipients, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"brief_recipients\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -464112,7 +474373,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -464124,7 +474385,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "options":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Options.Decode(d); err != nil {
 					return err
@@ -464134,7 +474395,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"options\"")
 			}
 		case "recipients":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Recipients = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -464154,7 +474415,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"recipients\"")
 			}
 		case "schedule_key":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.ScheduleKey = string(v)
@@ -464166,7 +474427,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_key\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -464178,7 +474439,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "updated_by":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.UpdatedBy = string(v)
@@ -464199,7 +474460,7 @@ func (s *ReportsPutReportsDefinitionOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -464710,6 +474971,16 @@ func (s *ReportsPutReportsDefinitionReq) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsPutReportsDefinitionReq) encodeFields(e *jx.Encoder) {
 	{
+		if s.BriefRecipients != nil {
+			e.FieldStart("brief_recipients")
+			e.ArrStart()
+			for _, elem := range s.BriefRecipients {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
@@ -464727,10 +474998,11 @@ func (s *ReportsPutReportsDefinitionReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsPutReportsDefinitionReq = [3]string{
-	0: "name",
-	1: "options",
-	2: "recipients",
+var jsonFieldsNameOfReportsPutReportsDefinitionReq = [4]string{
+	0: "brief_recipients",
+	1: "name",
+	2: "options",
+	3: "recipients",
 }
 
 // Decode decodes ReportsPutReportsDefinitionReq from json.
@@ -464742,8 +475014,27 @@ func (s *ReportsPutReportsDefinitionReq) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "brief_recipients":
+			if err := func() error {
+				s.BriefRecipients = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.BriefRecipients = append(s.BriefRecipients, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"brief_recipients\"")
+			}
 		case "name":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -464755,7 +475046,7 @@ func (s *ReportsPutReportsDefinitionReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "options":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Options.Decode(d); err != nil {
 					return err
@@ -464765,7 +475056,7 @@ func (s *ReportsPutReportsDefinitionReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"options\"")
 			}
 		case "recipients":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Recipients = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -464794,7 +475085,7 @@ func (s *ReportsPutReportsDefinitionReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -465291,6 +475582,256 @@ func (s *ReportsPutReportsDefinitionReqOptionsSections) MarshalJSON() ([]byte, e
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReportsPutReportsDefinitionReqOptionsSections) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsPutReportsDraftOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsPutReportsDraftOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hidden")
+		e.ArrStart()
+		for _, elem := range s.Hidden {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("note")
+		e.Str(s.Note)
+	}
+}
+
+var jsonFieldsNameOfReportsPutReportsDraftOK = [2]string{
+	0: "hidden",
+	1: "note",
+}
+
+// Decode decodes ReportsPutReportsDraftOK from json.
+func (s *ReportsPutReportsDraftOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsPutReportsDraftOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hidden":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Hidden = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Hidden = append(s.Hidden, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "note":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Note = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsPutReportsDraftOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsPutReportsDraftOK) {
+					name = jsonFieldsNameOfReportsPutReportsDraftOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsPutReportsDraftOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsPutReportsDraftOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReportsPutReportsDraftReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReportsPutReportsDraftReq) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hidden")
+		e.ArrStart()
+		for _, elem := range s.Hidden {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("note")
+		e.Str(s.Note)
+	}
+}
+
+var jsonFieldsNameOfReportsPutReportsDraftReq = [2]string{
+	0: "hidden",
+	1: "note",
+}
+
+// Decode decodes ReportsPutReportsDraftReq from json.
+func (s *ReportsPutReportsDraftReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReportsPutReportsDraftReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hidden":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Hidden = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Hidden = append(s.Hidden, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "note":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Note = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReportsPutReportsDraftReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReportsPutReportsDraftReq) {
+					name = jsonFieldsNameOfReportsPutReportsDraftReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReportsPutReportsDraftReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReportsPutReportsDraftReq) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -111,12 +111,14 @@ type docInput struct {
 	// keptSince is when this box began keeping findings (store.ModuleSince of findings, the day Home's trend starts on); zero when
 	// unknown.
 	keptSince time.Time
+	draft     Draft
 }
 
 type detectionsIn struct {
 	on     bool
 	counts []DetectionCount
 	top    []Detection
+	groups []DetectionGroup
 }
 
 // history is what a finding's events say about the period: whether it was open at the start and at the end, and its last handling
@@ -380,6 +382,15 @@ func buildDocument(in docInput) Document {
 			doc.Summary.KeptSince = &k
 		}
 	}
+	if s.Summary || s.Open {
+		steps := openSteps(open, in.first)
+		if s.Summary {
+			doc.Brief = briefOf(in, open, fresh, handled, still, before, steps, from, to)
+		}
+		if s.Open {
+			doc.Plan = planOf(open, steps)
+		}
+	}
 	if s.Handled {
 		doc.Handled = handledOf(handled)
 		doc.Handled.NotRelevantLeftOut = leftOut
@@ -589,6 +600,7 @@ func detectionsOf(in docInput, o Options) *ReportDetections {
 			out.ByKind = append(out.ByKind, KindCountAt{Kind: c.Kind, N: c.N, LastAt: ts(c.LastAt)})
 		}
 	}
+	out.Groups = alertGroups(in)
 	devs := map[string]Device{}
 	for _, d := range in.devices {
 		devs[d.ID] = d

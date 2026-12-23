@@ -639,6 +639,7 @@
       "sensor.interface_set": "Set sensor interface",
       "report.ai_summary": "Draft an AI commentary on a report",
       "report.definition": "Change the security report settings",
+      "report.draft": "Edit the note or decisions of the next report",
       "report.pdpl_generate": "Create the data protection self-assessment",
       "report.pdpl_org": "Save organisation details for the self-assessment",
       "report.schedule": "Change the weekly report schedule",

@@ -192,7 +192,20 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 	if a := d.AISummary; a != nil && len(a.Paragraphs) > 0 {
 		doc.Sections = append(doc.Sections, channel.DocSection{Title: "Commentary", Paragraphs: a.Paragraphs})
 	}
-	if s := d.Summary; s != nil {
+	if d.Brief != nil {
+		doc.Heading, doc.Sections = d.Brief.Headline(), append(doc.Sections, reportBriefSections(d, loc)...)
+	}
+	if d.Plan != nil {
+		doc.Sections = append(doc.Sections, reportPlanSections(d.Plan)...)
+		if d.Open != nil && len(d.Open.Mitigated) > 0 { // still affected: apart from the plan, never left out
+			t := channel.DocTable{Head: []string{"Finding", "Device"}}
+			for _, f := range d.Open.Mitigated {
+				t.Rows = append(t.Rows, []string{f.CVE + " · " + f.Product, reportDevice(f.Device)})
+			}
+			doc.Sections = append(doc.Sections, channel.DocSection{Title: "Mitigated, still affected", Tables: []channel.DocTable{t}})
+		}
+	}
+	if s := d.Summary; s != nil && d.Brief == nil {
 		sec := channel.DocSection{Title: "Summary"}
 		sec.Paragraphs = append(sec.Paragraphs, reports.FlowLine(*s))
 		if h := d.Handled; h != nil && h.MedianDays != nil {
@@ -251,7 +264,7 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		}
 		doc.Sections = append(doc.Sections, sec)
 	}
-	if o := d.Open; o != nil {
+	if o := d.Open; o != nil && d.Plan == nil {
 		sec := channel.DocSection{Title: "Still open"}
 		if o.Total == 0 {
 			sec.Paragraphs = append(sec.Paragraphs, "No finding is open.")
@@ -276,7 +289,7 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		}
 		doc.Sections = append(doc.Sections, sec)
 	}
-	if nw := d.New; nw != nil {
+	if nw := d.New; nw != nil && d.Plan == nil {
 		sec := channel.DocSection{Title: "New this period"}
 		if nw.Total == 0 {
 			sec.Paragraphs = append(sec.Paragraphs, "No new finding in this period.")
@@ -304,6 +317,11 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		doc.Sections = append(doc.Sections, reportDetectionsSection(x, loc))
 	}
 	if c := d.Coverage; c != nil {
+		if b := d.Brief; b != nil { // the management page counts the devices whose marker a person hid: one number for both
+			x := *c
+			x.CannotCheck = b.Unchecked
+			c = &x
+		}
 		doc.Sections = append(doc.Sections, reportCoverageSection(c, loc))
 	}
 	return doc
@@ -405,7 +423,17 @@ func reportDetectionsSection(x *reports.ReportDetections, loc *time.Location) ch
 		kinds.Rows = append(kinds.Rows, []string{reportKind(k.Kind), reportNum(k.N), reportDay(k.LastAt, loc)})
 	}
 	sec.Tables = append(sec.Tables, kinds)
-	if len(x.Top) > 0 {
+	if len(x.Groups) > 0 {
+		t := channel.DocTable{Caption: "Serious alerts", Head: []string{"What", "Times", "Last", "State"}}
+		for _, g := range x.Groups {
+			state := "Closed"
+			if g.Open > 0 {
+				state = "Open"
+			}
+			t.Rows = append(t.Rows, []string{reportKind(g.Kind) + ": " + g.Title, reportNum(g.Hits), reportDay(g.LastAt, loc), state})
+		}
+		sec.Tables = append(sec.Tables, t)
+	} else if len(x.Top) > 0 {
 		top := channel.DocTable{Caption: "Notable", Head: []string{"What", "Severity", "Device", "When"}}
 		for _, t := range x.Top {
 			dev := ""

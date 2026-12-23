@@ -188,6 +188,29 @@ func TestVersionEntryMatrix(t *testing.T) {
 			}
 			personsWord(t, finding(t, s, r.ID, ranged))
 		}},
+		// typed and taken back: the person's word that it is not there, never an update Vedette saw. A product an agent stops reporting
+		// keeps its patch credit (findings TestMatchPass).
+		{"firmware / person adds it / person removes what they typed: closed as their word, no patch credit", func(t *testing.T, s *stack) {
+			junosFeeds(t, s)
+			r, err := s.d.Inventory.AddDevice(t.Context(), person, inventory.AddInput{Vendor: "Juniper", Product: "Junos OS", Version: junos, Name: "core-switch", IP: "192.0.2.72"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			personsWord(t, finding(t, s, r.ID, ranged))
+			var line string
+			if err := s.d.DB.Reader().QueryRowContext(t.Context(), `SELECT id FROM inv_software WHERE asset_id = ? AND state = 'present'`, r.ID).Scan(&line); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.d.Inventory.RemoveSoftware(t.Context(), person, r.ID, line); err != nil {
+				t.Fatal(err)
+			}
+			if n := s.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = ? AND (state = 'open' OR resolution = 'patched')`, r.ID); n != 0 {
+				t.Errorf("%d findings are open or credited as patched", n)
+			}
+			if n := s.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = ? AND resolution = 'not_relevant' AND via = 'not_installed' AND resolved_by = ?`, r.ID, person); n == 0 {
+				t.Error("no finding closed as the person's word")
+			}
+		}},
 		{"firmware / person's version / person clears the entry: back to the device's own statement", func(t *testing.T, s *stack) {
 			junosFeeds(t, s)
 			asset, line := lldpSwitch(t, s)

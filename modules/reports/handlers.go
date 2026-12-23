@@ -91,6 +91,32 @@ func (h *ReportsHandlers) ReportsGetReportsDocument(ctx context.Context) (*oas.R
 	return into[oas.ReportsGetReportsDocumentOK](v)
 }
 
+// ReportsGetReportsDraft implements reports_get_reports_draft.
+func (h *ReportsHandlers) ReportsGetReportsDraft(ctx context.Context) (*oas.ReportsGetReportsDraftOK, error) {
+	v, err := h.svc.Draft(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.ReportsGetReportsDraftOK](v)
+}
+
+// ReportsPutReportsDraft implements reports_put_reports_draft (operator).
+func (h *ReportsHandlers) ReportsPutReportsDraft(ctx context.Context, req *oas.ReportsPutReportsDraftReq) (*oas.ReportsPutReportsDraftOK, error) {
+	user, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in, err := body[Draft](req)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.SaveDraft(ctx, user, in)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.ReportsPutReportsDraftOK](v)
+}
+
 // ReportsPostReportsSend implements reports_post_reports_send (operator).
 func (h *ReportsHandlers) ReportsPostReportsSend(ctx context.Context) (*oas.ReportsPostReportsSendOK, error) {
 	user, err := actor(ctx)

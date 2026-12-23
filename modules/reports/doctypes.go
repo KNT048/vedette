@@ -46,13 +46,15 @@ const (
 
 // Definition is the one report: its name, options and recipients, and the key of its schedule in core/schedule.
 type Definition struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Options     Options  `json:"options"`
-	Recipients  []string `json:"recipients"`
-	ScheduleKey string   `json:"schedule_key"`
-	UpdatedAt   string   `json:"updated_at"`
-	UpdatedBy   string   `json:"updated_by"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Options    Options  `json:"options"`
+	Recipients []string `json:"recipients"`
+	// BriefRecipients are those of Recipients who get the management page alone.
+	BriefRecipients []string `json:"brief_recipients"`
+	ScheduleKey     string   `json:"schedule_key"`
+	UpdatedAt       string   `json:"updated_at"`
+	UpdatedBy       string   `json:"updated_by"`
 }
 
 // DefinitionInput is the body of PUT /reports/definition.
@@ -60,6 +62,16 @@ type DefinitionInput struct {
 	Name       string   `json:"name"`
 	Options    Options  `json:"options"`
 	Recipients []string `json:"recipients"`
+	// BriefRecipients: absent = nobody, every recipient gets the full report.
+	BriefRecipients []string `json:"brief_recipients,omitempty"`
+}
+
+// Draft is what a person changes in the next report before it goes: a note to management, and the decisions left out of it.
+type Draft struct {
+	Note   string   `json:"note"`
+	Hidden []string `json:"hidden"`
+	// at marks the save it was read from, so a send clears only the note it carried.
+	at string
 }
 
 // CveSeverity is the CVSS base score of a CVE and its band (findings contract). nil = "Not scored yet".
@@ -302,6 +314,17 @@ type ExposureTarget struct {
 	LastScanAt *string           `json:"last_scan_at"`
 	Services   []ExposureService `json:"services"`
 	Issues     []ExposureIssues  `json:"issues"`
+	// TopIssues names the open issues of critical and high severity (5 at most). Absent when none, and in documents sent before it existed.
+	TopIssues []ExposureIssue `json:"top_issues,omitempty"`
+}
+
+// ExposureIssue is one open issue by name.
+type ExposureIssue struct {
+	// AdminPage: an admin page anyone on the Internet reaches; such issues come first in TopIssues.
+	AdminPage bool   `json:"admin_page"`
+	Engine    string `json:"engine"`
+	Severity  string `json:"severity"`
+	Title     string `json:"title"`
 }
 
 // ReportExposure is section 5.
@@ -334,6 +357,24 @@ type ReportDetections struct {
 	ModuleOn bool           `json:"module_on"`
 	ByKind   []KindCountAt  `json:"by_kind"`
 	Top      []TopDetection `json:"top"`
+	// Groups are the critical and high alerts by kind and device. Absent in documents sent before it existed.
+	Groups []AlertGroup `json:"groups,omitempty"`
+}
+
+// maxAlertGroups is how many rows of alerts a document names.
+const maxAlertGroups = 10
+
+// AlertGroup is the serious alerts of one kind on one device.
+type AlertGroup struct {
+	Kind      string     `json:"kind"`
+	Title     string     `json:"title"`
+	Severity  string     `json:"severity"`
+	Device    *DeviceRef `json:"device"`
+	Incidents int        `json:"incidents"`
+	Open      int        `json:"open"`
+	Hits      int        `json:"hits"`
+	FirstAt   string     `json:"first_at"`
+	LastAt    string     `json:"last_at"`
 }
 
 // SourceOn says whether a module that sees the network is on.
@@ -363,20 +404,24 @@ type ReportCoverage struct {
 
 // Document is the report as made at GeneratedAt; a section switched off is absent.
 type Document struct {
-	DefinitionID string            `json:"definition_id"`
-	Title        string            `json:"title"`
-	GeneratedAt  string            `json:"generated_at"`
-	Org          string            `json:"org"`
-	Period       DocPeriod         `json:"period"`
-	Options      Options           `json:"options"`
-	Summary      *ReportSummary    `json:"summary,omitempty"`
-	Handled      *ReportHandled    `json:"handled,omitempty"`
-	Open         *ReportOpen       `json:"open,omitempty"`
-	New          *ReportNew        `json:"new,omitempty"`
-	Exposure     *ReportExposure   `json:"exposure,omitempty"`
-	Detections   *ReportDetections `json:"detections,omitempty"`
-	Coverage     *ReportCoverage   `json:"coverage,omitempty"`
-	AISummary    *AiSummary        `json:"ai_summary"`
+	DefinitionID string    `json:"definition_id"`
+	Title        string    `json:"title"`
+	GeneratedAt  string    `json:"generated_at"`
+	Org          string    `json:"org"`
+	Period       DocPeriod `json:"period"`
+	Options      Options   `json:"options"`
+	// Brief is the management page and Plan the work plan, with the Summary and Still open switches. Absent in documents sent before
+	// they existed, which show Summary, Still open and New instead.
+	Brief      *Brief            `json:"brief,omitempty"`
+	Plan       *Plan             `json:"plan,omitempty"`
+	Summary    *ReportSummary    `json:"summary,omitempty"`
+	Handled    *ReportHandled    `json:"handled,omitempty"`
+	Open       *ReportOpen       `json:"open,omitempty"`
+	New        *ReportNew        `json:"new,omitempty"`
+	Exposure   *ReportExposure   `json:"exposure,omitempty"`
+	Detections *ReportDetections `json:"detections,omitempty"`
+	Coverage   *ReportCoverage   `json:"coverage,omitempty"`
+	AISummary  *AiSummary        `json:"ai_summary"`
 }
 
 // SentPeriod is the period of a sent report.

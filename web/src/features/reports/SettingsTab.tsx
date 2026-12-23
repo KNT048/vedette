@@ -29,7 +29,10 @@ const PERIODS: ReportOptions['period'][] = ['last_7_days', 'last_30_days', 'cale
 const FOLLOWS: Partial<Record<string, ReportOptions['period']>> = { weekly: 'last_7_days', monthly: 'calendar_month' }
 const SECTIONS: (keyof ReportOptions['sections'])[] = ['summary', 'handled', 'open', 'new', 'exposure', 'detections', 'coverage']
 
-const input = (d: ReportDefinition): ReportDefinitionInput => ({ name: d.name, options: structuredClone(d.options), recipients: [...d.recipients] })
+/** The sections the report names otherwise than one sent before them did. */
+const SECTION_NAMES: Partial<Record<keyof ReportOptions['sections'], string>> = { summary: 'brief.view.management', open: 'plan.title', new: 'brief.growth.title' }
+
+const input = (d: ReportDefinition): ReportDefinitionInput => ({ name: d.name, options: structuredClone(d.options), recipients: [...d.recipients], brief_recipients: [...d.brief_recipients] })
 
 /** The report's settings: what it covers (one template, its sections switched on or off) and when and to whom it goes. */
 export default function SettingsTab() {
@@ -52,7 +55,8 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const dirty = JSON.stringify(f) !== JSON.stringify(input(def))
   const opt = <K extends keyof ReportOptions>(k: K, v: ReportOptions[K]) => { setF((p) => ({ ...p, options: { ...p.options, [k]: v } })); save.reset() }
-  const sec = (k: keyof ReportOptions['sections'], v: boolean) => { setSecErr(''); opt('sections', { ...f.options.sections, [k]: v }) }
+  // with the management page off nobody can get it alone: its recipients go back to the full report
+  const sec = (k: keyof ReportOptions['sections'], v: boolean) => { setSecErr(''); opt('sections', { ...f.options.sections, [k]: v }); if (k === 'summary' && !v) setF((p) => ({ ...p, brief_recipients: [] })) }
 
   // A refusal the box names by field is said at that field, with the address when it is one of the list.
   const field = save.error instanceof ApiError ? String(save.error.details.field ?? '') : ''
@@ -101,11 +105,15 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
               </div>
             </Field>
             {f.recipients.length ? (
-              <ul className="flex flex-wrap gap-2" aria-label={t('settings.list')}>
+              <ul className="grid max-w-2xl divide-y divide-rule rounded-lg border border-rule" aria-label={t('settings.list')}>
                 {f.recipients.map((e) => (
-                  <li key={e} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-rule bg-subtle pr-0.5 pl-2.5 text-meta text-ink">{e}
+                  <li key={e} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 pr-2 pl-3 text-sm text-ink"><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{e}</span>
+                    <Select aria-label={t('settings.gets', { email: e })} className="w-44" value={f.brief_recipients?.includes(e) ? 'brief' : 'full'} disabled={!admin || !f.options.sections.summary} title={reason ?? (f.options.sections.summary ? undefined : t('settings.briefOff'))}
+                      onChange={(x) => { const brief = x.target.value === 'brief'; setF((p) => ({ ...p, brief_recipients: [...(p.brief_recipients ?? []).filter((y) => y !== e), ...(brief ? [e] : [])] })); save.reset() }}>
+                      <option value="full">{t('settings.getsFull')}</option><option value="brief">{t('settings.getsBrief')}</option>
+                    </Select>
                     <button type="button" disabled={!admin} aria-label={t('settings.remove', { email: e })} className="grid size-6 place-items-center rounded-sm text-faint hover:bg-sunken hover:text-ink disabled:opacity-50"
-                      onClick={() => { setF((p) => ({ ...p, recipients: p.recipients.filter((x) => x !== e) })); save.reset() }}><X className="size-3.5" aria-hidden /></button>
+                      onClick={() => { setF((p) => ({ ...p, recipients: p.recipients.filter((x) => x !== e), brief_recipients: p.brief_recipients?.filter((x) => x !== e) })); save.reset() }}><X className="size-3.5" aria-hidden /></button>
                   </li>
                 ))}
               </ul>
@@ -134,7 +142,7 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
                 {SECTIONS.map((k) => (
                   <div key={k} className="flex items-center gap-2">
                     <Checkbox id={`rep-sec-${k}`} checked={f.options.sections[k]} disabled={!admin} onCheckedChange={(v) => sec(k, v === true)} />
-                    <Label htmlFor={`rep-sec-${k}`} className="font-normal">{t(`sr.section.${k}`)}</Label>
+                    <Label htmlFor={`rep-sec-${k}`} className="font-normal">{t(SECTION_NAMES[k] ?? `sr.section.${k}`)}</Label>
                   </div>
                 ))}
               </div>

@@ -3700,6 +3700,15 @@ func (UnimplementedHandler) ReportsGetReportsDocument(ctx context.Context) (r *R
 	return r, ht.ErrNotImplemented
 }
 
+// ReportsGetReportsDraft implements reports_get_reports_draft operation.
+//
+// What a person changed in the next report: the note to management and the decisions left out.
+//
+// GET /reports/draft
+func (UnimplementedHandler) ReportsGetReportsDraft(ctx context.Context) (r *ReportsGetReportsDraftOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ReportsGetReportsHistory implements reports_get_reports_history operation.
 //
 // Reports sent, newest first.
@@ -3760,6 +3769,15 @@ func (UnimplementedHandler) ReportsPostReportsSend(ctx context.Context) (r *Repo
 //
 // PUT /reports/definition
 func (UnimplementedHandler) ReportsPutReportsDefinition(ctx context.Context, req *ReportsPutReportsDefinitionReq) (r *ReportsPutReportsDefinitionOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReportsPutReportsDraft implements reports_put_reports_draft operation.
+//
+// Save the note to management and the decisions left out of the next report.
+//
+// PUT /reports/draft
+func (UnimplementedHandler) ReportsPutReportsDraft(ctx context.Context, req *ReportsPutReportsDraftReq) (r *ReportsPutReportsDraftOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

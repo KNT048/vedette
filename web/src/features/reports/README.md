@@ -1,6 +1,7 @@
 # features/reports
 
 Story: S-REP-1 (one-page weekly report: preview, send schedule, recipients, send now, history, print/save PDF), S-REP-2 (safety assessment under the Personal Data Protection Law: organisation form, items generated from the inventory and findings, the disclaimer "an aid to assessment, not legal advice", print/save PDF).
+The report opens with the management page (`ManagementPage.tsx`, one A4 sheet) and the work plan (`WorkPlan.tsx`), then the evidence (`SecurityReport.tsx`); a report sent before they existed keeps its Summary, Still open and New.
 Provides and consumes no slots. Periodic report: three tabs Report / History / Settings; a sent report opens at `/reports/sent/:id` exactly as it was sent; printing uses `window.print()` with `.print-report` (index.css, A4, colours kept). Assessment print page: `/reports/print/pdpl`. No PDF library.
 Tables: `rep_definition` (the one report: options, recipients; its schedule is the shared `reports.def:<id>`), `rep_history` (each sent document, kept exactly as sent; the mock calls it `rep_sent`), `rep_pdpl`. The mock document is `document.ts`; `conformance.test.ts` checks the contract. API contract: `contract.ts` → `types.ts`.
 AI commentary shows only inside `AiBlock` and records `recordAiRun` (it does not go through the ai module token cap, because the cap lives in that module's mock).

@@ -227,7 +227,8 @@ type MatchDevice struct {
 	StaleCorrections []string
 	// NotInstalled are the lines a person said are not installed on the device (INV-41 (6)): matching leaves them out (they are not in
 	// Software), and findings closes the open findings only they produce. Each is the line as its strongest source reads it, with
-	// Correction naming the person ("op@example.com said OpenSSH 10.2 (nmap) is not installed on 17 Nov 2026"); nil when none.
+	// Correction naming the person ("op@example.com said OpenSSH 10.2 (nmap) is not installed on 17 Nov 2026"); nil when none. The lines a
+	// person had typed and then removed come after them (takenBack).
 	NotInstalled []MatchSoftware
 }
 
@@ -301,7 +302,39 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev, replaced); err != nil {
 		return MatchDevice{}, false, err
 	}
+	taken, err := takenBack(ctx, q, id)
+	if err != nil {
+		return MatchDevice{}, false, err
+	}
+	d.NotInstalled = append(d.NotInstalled, taken...)
 	return d, true, nil
+}
+
+// takenBack reads the lines a person had typed and then removed (RemoveSoftware): their word, not something a source saw, so findings
+// closes what only they produced as that person's and credits no update. A line an agent or a scan reported and no longer does is not
+// one of them: its removal is not part of the person's own change (the two events of one are written together).
+func takenBack(ctx context.Context, q querier, id string) ([]MatchSoftware, error) {
+	rows, err := q.QueryContext(ctx, `SELECT s.id, s.display, s.vendor, s.product, e.ts, ifnull(e.actor, '')
+		FROM inv_software s
+		JOIN inv_software_event e ON e.id = (SELECT max(id) FROM inv_software_event WHERE software_id = s.id AND kind <> 'removed')
+		JOIN inv_software_event r ON r.id = (SELECT max(id) FROM inv_software_event WHERE software_id = s.id AND kind = 'removed')
+		WHERE s.asset_id = ? AND s.state = 'removed' AND e.kind = 'entry_cleared' AND r.id > e.id
+			AND (julianday(r.ts) - julianday(e.ts)) * 86400 < 5
+		ORDER BY s.display, s.id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read removed entries: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []MatchSoftware
+	for rows.Next() {
+		m := MatchSoftware{Source: sourceManual}
+		if err := rows.Scan(&m.ID, &m.Display, &m.Vendor, &m.Product, &m.MarkedAt, &m.MarkedBy); err != nil {
+			return nil, fmt.Errorf("inventory: read removed entries: %w", err)
+		}
+		m.Key = m.ID
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // matchSoftware reads what the matcher compares of a device: each present line's effective reading, then every other reading

@@ -24,7 +24,10 @@ type Device struct {
 	// CannotCheck: the device was matched and nothing Vedette knows of it has a version to match (Home's "can't check yet"), and
 	// nobody hid that marker; only an added device can be in that state.
 	CannotCheck bool
-	Sources     []string // the source of each of vendor, model and OS that is known
+	// CheckMuted: the same, with the marker hidden by a person: in no count of CannotCheck, still not checked. Checked: the last match
+	// could compare it.
+	CheckMuted, Checked bool
+	Sources             []string // the source of each of vendor, model and OS that is known
 }
 
 // Inventory lists the devices a person did not ignore.
@@ -98,7 +101,10 @@ type FirstStep struct {
 	Version    string // the version the line runs ("" = none)
 	Fix        Fix    // the step's release
 	LineChange bool   // the release is on another release line than Version: the device may not run it
-	Findings   []StepFinding
+	// Computer: the device is a PC, laptop or workstation. Infra: the step updates a network device, a hypervisor, storage or a server's
+	// system, so installing it interrupts other people.
+	Computer, Infra bool
+	Findings        []StepFinding
 }
 
 // StepFinding is one finding of a step. Rest is its own fix when the step's release is not known to fix it (the step's rest: often
@@ -106,6 +112,10 @@ type FirstStep struct {
 type StepFinding struct {
 	ID   string
 	Rest *Fix
+	// Due is the day CISA's list asks for the fix, Published the day the CVE was published (YYYY-MM-DD, "" when not known); Ransomware:
+	// the list says ransomware attacks use it.
+	Due, Published string
+	Ransomware     bool
 }
 
 // Exposure reads every external exposure target as the report's section shows it, with the changes inside the period.
@@ -128,10 +138,20 @@ type Detection struct {
 	At                    time.Time
 }
 
+// DetectionGroup is the critical and high incidents of one kind on one device with activity in the period: how many, how many nobody
+// closed, and how often it happened (Hits). Title is the newest one's.
+type DetectionGroup struct {
+	Kind, Title, Severity string
+	DeviceID, DeviceName  string
+	Incidents, Open, Hits int
+	OpenCritical          int // of Open, the critical ones
+	FirstAt, LastAt       time.Time
+}
+
 // Detections reads the incidents with activity in the period (notify): every kind counted whole, and the top few by severity
 // then recency.
 type Detections interface {
-	Period(ctx context.Context, from, to time.Time, top int) ([]DetectionCount, []Detection, error)
+	Period(ctx context.Context, from, to time.Time, top int) ([]DetectionCount, []Detection, []DetectionGroup, error)
 }
 
 // FeedHealth is one enabled vulnerability feed: when it last loaded and whether that is older than its schedule allows.
@@ -158,8 +178,11 @@ type KEV interface {
 	Entries(ctx context.Context) ([]KEVEntry, error)
 }
 
-// Mail is the digest sent by email. Path is the page of Vedette the mail links to.
+// Mail is the digest sent by email. Path is the page of Vedette the mail links to. Document is the report it was made from, as it is
+// kept; Management asks for its management page alone.
 type Mail struct {
+	Document            *Document `json:"-"`
+	Management          bool      `json:"-"`
 	Title, What, Action string
 	Items               []string
 	Path                string

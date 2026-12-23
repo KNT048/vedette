@@ -1,3 +1,4 @@
+import { lessMotion } from '@/lib/motion'
 import { useEffect, useRef, type RefObject } from 'react'
 
 /** A motion token of index.css (`--motion-base`) in milliseconds, for what a script has to time. */
@@ -24,7 +25,7 @@ export function useSlide<T extends HTMLElement>(pseudo: '::before' | '::after'):
       if (!now || now === last) return
       const from = last
       last = now
-      if (!from?.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (!from?.isConnected || lessMotion()) return
       const a = from.getBoundingClientRect()
       const b = now.getBoundingClientRect()
       if (a.top !== b.top) return // the row wrapped: a mark crossing lines would only distract

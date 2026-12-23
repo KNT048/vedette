@@ -27,6 +27,7 @@ import { usePossibleSame } from '@/features/inventory/api'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useModuleEnabled } from '@/lib/modules'
 import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
+import { Settling } from '@/components/common/Settling'
 import { useAllPossible, useDeviceCards, useDevicePages, useFixPages, useFixRows, useOverview, usePossibleCounts } from './api'
 import { NOT_DECIDED } from './Possible'
 import { statusesOf } from './StatusFilter'
@@ -184,7 +185,7 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
   }, [covered])
   return (
     <QueryState query={pages}>
-      {() => (<>
+      {() => (<Settling busy={pages.isPlaceholderData}>
         {total === 0 ? <Empty filtered={filtered} clear={() => set({ q: '', status: 'all' })} /> : (
         <ListTable label={t('open.byFix')}>
           <ListHead first={t('open.colFix')} count={t('open.colCount')} />
@@ -202,7 +203,7 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
           ) : null}
         </ListTable>
         )}
-      </>)}
+      </Settling>)}
     </QueryState>
   )
 }
@@ -379,7 +380,7 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
   const { isOpen, toggle } = useOpenSet()
   return (
     <QueryState query={pages}>
-      {() => (<>
+      {() => (<Settling busy={pages.isPlaceholderData}>
         {total === 0 ? <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', ...(own ? {} : { device: '' }) })} /> : (
         <ListTable label={t('open.byDevice')} devices={false}>
           <ListHead first={own ? t('open.colFix') : t('open.colDevice')} devices="" count={t('open.colCount')} />
@@ -392,7 +393,7 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
           ) : null}
         </ListTable>
         )}
-      </>)}
+      </Settling>)}
     </QueryState>
   )
 }

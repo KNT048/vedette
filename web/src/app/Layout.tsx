@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Menu, PanelLeft, Search } from 'lucide-react'
@@ -17,6 +17,7 @@ import { shellNamespaces } from './feature'
 import { PipelineStatus } from './PipelineStatus'
 import { Brand, NavList, Sidebar, UserMenu } from './Sidebar'
 import { navItemOf, useNavState } from './nav'
+import { useWarmLinks } from './warm'
 import { cn } from '@/lib/utils'
 import { DEMO } from '@/demo/demo'
 
@@ -51,6 +52,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
   const nav = useNavState()
   const loc = useLocation()
   usePageChrome()
+  useWarmLinks()
   useDeepLinkTarget() // docs/UI.md §0: a deep link's #field is focused once its page has drawn it
   const closeByLink = () => { byLink.current = true; setOpen(false) }
   const collapse = nav.rail ? t('layout.expand') : t('layout.collapse')
@@ -91,13 +93,27 @@ export function Layout({ loading = false }: { loading?: boolean }) {
         </Dialog>
         <RevokedBanner />
         <OutcomeFollower />
-        <main id="main" tabIndex={-1} key={loc.pathname} className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8">
+        <Page key={loc.pathname}>
           <PageModule.Provider value={navItemOf(loc.pathname)?.module ?? null}>{loading ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}</PageModule.Provider>
-        </main>
+        </Page>
       </div>
       <ScrollRestoration />
     </div>
   )
+}
+
+/** How long a page counts as just opened: its parts, and the answers that arrive in this time, rise into place (index.css, page-enter). */
+const ENTER_MS = 1000
+
+/** The page's place, new for each path. Its blocks rise one after the other from the top, once: a tab, a filter or a list that reads
+ *  itself again later moves nothing. */
+function Page({ children }: { children: ReactNode }) {
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    const id = window.setTimeout(() => setEntering(false), ENTER_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+  return <main id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8', entering && 'page-enter')}>{children}</main>
 }
 
 const CVE = /^CVE-\d{4}-\d{4,}$/i

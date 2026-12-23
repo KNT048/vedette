@@ -101,13 +101,17 @@ by role: `rounded-sm` 4 px chips, checkboxes, segments; `rounded-md` 6 px button
 counters, switches and the ⓘ. **Shadow**: none on anything in the page (edges are `rule` borders); `shadow-md` popovers,
 menus, tooltips, `shadow-lg` dialogs and the drawer. In dark, overlays keep the border because shadows barely show
 ([Material elevation](https://m3.material.io/styles/elevation/overview)). **Motion**: one ease-out curve and
-three durations (`--motion-fast` 120 ms, `--motion-base` 180 ms, `--motion-slow` 240 ms, index.css), only in answer to an action; none on
-load. Everything that opens in the page opens the same way: `Collapse` (rows, "Details", menu groups; `ListRow` takes the part as `panel`)
+three durations (`--motion-fast` 120 ms, `--motion-base` 180 ms, `--motion-slow` 240 ms, index.css), only in answer to an action.
+A page that opens is laid down from the top, once: its blocks rise 8 px and its list rows 12 px, each a beat after the one above, all in
+place in about half a second (`page-enter`, Layout.tsx). A wait shows its grey only after 200 ms (`skeleton`, `late`), and a list that
+still shows the last filter's rows dims under a moving line after 250 ms (`Settling`). Resting the pointer on a link reads its page ahead
+(`app/warm.ts`). Everything that opens in the page opens the same way: `Collapse` (rows, "Details", menu groups; `ListRow` takes the part as `panel`)
 and every `<details>` are pulled down to their height and fade in over 240 ms, and fold back over 180 ms. Never `{open ? … : null}`
 under a toggle. The space above the part is its own padding, not a `gap` of the parent (a gap jumps). The mark of the chosen tab or
-segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a page change, a tab's content, rows added
+segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a tab's content, rows added
 by "Show more", the rail toggle (it would reflow the whole page every frame), a list that refreshes itself. Progress fills may ease over 700 ms
-(`JobProgress`); `prefers-reduced-motion` honoured globally.
+(`JobProgress`); `prefers-reduced-motion` honoured globally, unless the
+person picks Motion › Always on in the account menu (`lib/motion.ts`).
 
 ## 2. App shell (`app/Layout.tsx`; **build** `app/Sidebar.tsx`, `app/nav.ts`; one caller, so in `app/`, not `components/`)
 

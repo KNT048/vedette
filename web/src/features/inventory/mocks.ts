@@ -918,8 +918,8 @@ function ipNote(ip: string, ranges: string[], included = false): string {
   const priv = isPrivateCidr(`${ip}/32`) || (a === 169 && b === 254) || a === 127 // local networks incl. 100.64/10, link-local, loopback
   if (ranges.some((r) => { const c = cidrRange(r); const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0); return n >= c.base && n < c.base + c.size })) return ''
   if (!priv) return `IP ${ip} is a public address. The device was added, but Vedette scans only local addresses.`
-  // included one by one, a device outside the networks is scanned all the same: no word needed
-  if (ranges.length && !included) return `IP ${ip} is outside your saved networks. The device was added; Vedette scans it only when you include it or pick it.`
+  if (ranges.length && included) return `IP ${ip} is outside your saved networks. The device was added and included in the automatic scans.`
+  if (ranges.length) return `IP ${ip} is outside your saved networks. The device was added; Vedette scans it only when you include it or pick it.`
   return ''
 }
 const MAX_IMPORT_BYTES = 200_000

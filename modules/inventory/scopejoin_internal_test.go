@@ -32,6 +32,7 @@ func TestAJoinRuleNeverIncludesADevice(t *testing.T) {
 		{"a person's merge carries on", "", "on", "on", "admin@acme.example", false},
 		{"off wins a person's merge", "on", "off", "off", "admin@acme.example", false},
 		{"off wins a rule", "off", "on", "off", systemActor, true},
+		{"the other row's off wins a rule", "", "off", "off", systemActor, false},
 	} {
 		var got string
 		var rows, before int

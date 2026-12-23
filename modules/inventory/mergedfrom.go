@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -35,6 +36,9 @@ type mergedFacts struct {
 	// both on the device it gives back.
 	ScanOff   bool `json:"scan_off,omitempty"`
 	NeverScan bool `json:"never_scan,omitempty"`
+	// AgentIPs are the main addresses of the two devices that only an agent's report had put there (ip_agent_at): the other addresses
+	// have no such mark, so a split that makes one a main address again marks it (agentPlaced).
+	AgentIPs []string `json:"agent_ips,omitempty"`
 	// Kept is what the kept device was before the merge and right after it: the split gives the "before" back when it still is the
 	// "after" (nobody changed it since). nil in rows of older merges and once the row followed the kept device into another merge.
 	Kept *keptOwn `json:"kept,omitempty"`
@@ -170,6 +174,9 @@ func rememberMerged(ctx context.Context, tx *sql.Tx, into, from, now string) err
 		return fmt.Errorf("inventory: read observations: %w", err)
 	}
 	facts := mergedFacts{Obs: []mergedObs{}, Origin: origin, ScanOff: scanOff, NeverScan: never}
+	if facts.AgentIPs, err = candidates(ctx, tx, `SELECT ip FROM inv_asset WHERE id IN (?, ?) AND ip IS NOT NULL AND ip_agent_at IS NOT NULL ORDER BY ip`, into, from); err != nil {
+		return err
+	}
 	for rows.Next() {
 		var o mergedObs
 		if err := rows.Scan(&o.Field, &o.Value, &o.Source, &o.Confidence, &o.SeenAt, &o.Only); err != nil {
@@ -333,6 +340,20 @@ func (m *mergedFrom) origin() string {
 		return "manual"
 	}
 	return "discovered"
+}
+
+// agentPlaced says whether only an agent's report is known to have put device id at the address of x: an agent saw it there last, or
+// it was so marked when a merge brought the two devices together (mergedFacts.AgentIPs) and nothing has seen it there since. Read
+// before the split takes the merge's row away.
+func agentPlaced(ctx context.Context, tx *sql.Tx, id string, x extraAddr) (bool, error) {
+	if !x.ip.Valid || x.source != addrMerge {
+		return x.ip.Valid && x.source == string(observe.Agent), nil
+	}
+	var marked bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM inv_merged_from m, json_each(m.facts, '$.agent_ips') j WHERE m.asset_id = ? AND j.value = ?)`, id, x.ip.String).Scan(&marked); err != nil {
+		return false, fmt.Errorf("inventory: read merged devices: %w", err)
+	}
+	return marked, nil
 }
 
 // held is what held the merged device back from the scans; nothing when no merge brought it or in rows of older merges.

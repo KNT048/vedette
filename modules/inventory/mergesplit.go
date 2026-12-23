@@ -609,10 +609,10 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 	wIPs, wMACs := s.wazuhSet(ctx) // read before the write: it is agent-intake's table
 	var newID string
 	err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		var box, approved, scanOff, never bool
+		var box, approved, scanOff, never, mainByAgent bool
 		var approvedAt, mainIP, mainMAC sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT is_box, approved, approved_at, ip, mac, coalesce(scan_source, '') = 'off', regular_scan = 'never' FROM inv_asset WHERE id = ?`, id).
-			Scan(&box, &approved, &approvedAt, &mainIP, &mainMAC, &scanOff, &never)
+		err := tx.QueryRowContext(ctx, `SELECT is_box, approved, approved_at, ip, mac, coalesce(scan_source, '') = 'off', regular_scan = 'never', ip_agent_at IS NOT NULL FROM inv_asset WHERE id = ?`, id).
+			Scan(&box, &approved, &approvedAt, &mainIP, &mainMAC, &scanOff, &never, &mainByAgent)
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFoundDevice()
 		} else if err != nil {
@@ -652,6 +652,23 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 		if err != nil {
 			return err
 		}
+		// the interface that goes, and the one that becomes the main one: an address only an agent reported keeps that mark
+		movedByAgent, next, nextByAgent := mainByAgent, extraAddr{}, false
+		if main {
+			next = extras[0]
+			for _, x := range extras {
+				if x.ip.Valid && !next.ip.Valid {
+					next = x
+					break
+				}
+			}
+			nextByAgent, err = agentPlaced(ctx, tx, id, next)
+		} else {
+			movedByAgent, err = agentPlaced(ctx, tx, id, moved)
+		}
+		if err != nil {
+			return err
+		}
 		first, last := moved.firstSeen, moved.lastS
 		if main {
 			if err := tx.QueryRowContext(ctx, `SELECT first_seen, coalesce(ip_confirmed_at, last_seen) FROM inv_asset WHERE id = ?`, id).Scan(&first, &last); err != nil {
@@ -676,9 +693,9 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 		wasOff, wasNever := gone.held()
 		// a device a merge took comes back as it came: one a person added stays added by hand. What
 		// held either device back from the scans (network scan off, never scan) holds the one given back too: a split starts no scan
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, ip, mac, ip_confirmed_at, kind, origin, approved, approved_at, fragile, first_seen, last_seen, scan_source, regular_scan)
-			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 0, ?, ?, CASE WHEN ? THEN 'off' END, CASE WHEN ? THEN 'never' ELSE 'follow' END)`, newID, moved.ip, moved.mac, confirmed, gone.origin(), approved, at, first, max(first, last),
-			scanOff || wasOff, never || wasNever); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, ip, mac, ip_confirmed_at, kind, origin, approved, approved_at, fragile, first_seen, last_seen, scan_source, regular_scan, ip_agent_at)
+			VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?, 0, ?, ?, CASE WHEN ? THEN 'off' END, CASE WHEN ? THEN 'never' ELSE 'follow' END, CASE WHEN ? THEN ? END)`, newID, moved.ip, moved.mac, confirmed, gone.origin(), approved, at, first, max(first, last),
+			scanOff || wasOff, never || wasNever, movedByAgent, last); err != nil {
 			return fmt.Errorf("inventory: split an address: %w", err)
 		}
 		if err := copyFloors(ctx, tx, id, newID, moved.mac.String); err != nil { // the guard of the OSes its card vouches for goes with it
@@ -701,13 +718,6 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 			return err
 		}
 		if main { // the other address seen last is the device's main one now
-			next := extras[0]
-			for _, x := range extras {
-				if x.ip.Valid && !next.ip.Valid {
-					next = x
-					break
-				}
-			}
 			if err := s.unbindAddress(ctx, tx, id, next.id); err != nil {
 				return err
 			}
@@ -718,7 +728,7 @@ func (s *Service) Split(ctx context.Context, actor, id, address string) (string,
 			if next.ip.Valid {
 				confirmed = next.lastS
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, mac = ? WHERE id = ?`, next.ip, confirmed, next.mac, id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, ip_agent_at = CASE WHEN ? THEN ? END, mac = ? WHERE id = ?`, next.ip, confirmed, nextByAgent, next.lastS, next.mac, id); err != nil {
 				return fmt.Errorf("inventory: split an address: %w", err)
 			}
 			if err := keepMACObs(ctx, tx, id, next.mac, next.source, next.lastS); err != nil {

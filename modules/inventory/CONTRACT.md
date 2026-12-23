@@ -793,8 +793,8 @@ detail is in its doc comment.
   (`BoxIPs`), ignored, no address, an address that is not local, an exclusion, the network scan turned off; then a device included as
   one (network scan on; paused when it is known only by its address and two cards, or a card of a device a person kept separate from
   it, answered there within `ipTrust`: `address_doubt`; or when it is bound to an agent whose report alone moved it outside the
-  networks, `ip_agent_at`: `agent_address`; of an agent with no key only when the network scan was never set; a merge carries the mark with the address,
-  `TestAJoinKeepsTheAgentAddressMark`), then the networks. Included: its network scan turned on, or never set and
+  networks, `ip_agent_at`: `agent_address`; of an agent with no key only when the network scan was never set; a merge and a split carry the mark with
+  the address, `TestAJoinKeepsTheAgentAddressMark`, `TestSplit_KeepsTheAgentAddressMark`), then the networks. Included: its network scan turned on, or never set and
   the device added by hand, or added and in no network (INV-5). `ScanPolicy`, `VulnScanPolicy`
   and `VulnScanPolicies` read it, so does the API's `scan_scope` on the Devices list and the device page (read in one batch for the
   list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping

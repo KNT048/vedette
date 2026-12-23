@@ -314,8 +314,9 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		o.after = append(o.after, func(ctx context.Context) { s.lifecycle.MergeCommitted(ctx, m) })
 	}
 	// The network scan: off on either row wins (the safe side). A person's merge carries the other row's "on" (their act on the two
-	// rows they saw); a join rule keeps the kept row's own setting, so a device is never included by a rule (a wrong bind would send
-	// scans to another machine), and says so when it drops a person's "on".
+	// rows they saw); a join rule keeps the kept row's own setting (a wrong bind would send scans to another machine), and says so when
+	// it drops a person's "on". A kept row whose scan was never set has the default of an added device once the rule carries the
+	// approval to it (INV-75, INV-5): the person added this machine, and an address only an agent reported stays marked.
 	var intoScan, fromScan string
 	if err := tx.QueryRowContext(ctx, `SELECT coalesce(i.scan_source, ''), coalesce(f.scan_source, '') FROM inv_asset i, inv_asset f WHERE i.id = ? AND f.id = ?`, into, from).Scan(&intoScan, &fromScan); err != nil {
 		return "", fmt.Errorf("inventory: read device: %w", err)

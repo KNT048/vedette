@@ -407,7 +407,7 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string, scan
 					return err
 				}
 			case scan != nil:
-				if _, err = s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
+				if err = s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
 					return err
 				}
 			}

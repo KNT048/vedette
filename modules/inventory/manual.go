@@ -254,21 +254,20 @@ func (s *Service) AddDevice(ctx context.Context, actor string, in AddInput) (Add
 		case !*in.Scan:
 			return s.setScanTx(ctx, tx, actor, id, SourceOff)
 		}
-		_, err = s.includeTx(ctx, tx, actor, id, a.ip)
-		return err
+		return s.includeTx(ctx, tx, actor, id, a.ip)
 	})
 	return res, mapUnique(err, a.ip)
 }
 
 // includeTx turns the network scan of device id on as actor (audited as PUT /inventory/devices/{id}/sources does) when its address ip
 // is a local IPv4 address: the device is then in the automatic scope wherever that address is. A device with no address or a
-// non-local one is left at its default. It says whether it included the device.
-func (s *Service) includeTx(ctx context.Context, tx *sql.Tx, actor, id, ip string) (bool, error) {
+// non-local one is left at its default.
+func (s *Service) includeTx(ctx context.Context, tx *sql.Tx, actor, id, ip string) error {
 	a, ok := ipv4(ip)
 	if !ok || !localnet.Addr(a) {
-		return false, nil
+		return nil
 	}
-	return true, s.setScanTx(ctx, tx, actor, id, SourceOn)
+	return s.setScanTx(ctx, tx, actor, id, SourceOn)
 }
 
 // setScanTx stores the network scan of a device being added as actor chose it (on or off), audited.

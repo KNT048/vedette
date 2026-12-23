@@ -13,11 +13,10 @@
 
 ## Steps
 
-1. **Run the installer** on the machine. Take `install.sh` from the newest release on the [Releases page](https://github.com/KNT048/vedette/releases) (1.0.0 is the first stable release):
+1. **Run the installer** on the machine. Take `install.sh` from the newest release on the [Releases page](https://github.com/KNT048/vedette/releases):
 
    ```
-   VERSION=1.0.0
-   curl -fsSLO https://github.com/KNT048/vedette/releases/download/v$VERSION/install.sh
+   curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.sh
    sudo sh install.sh
    ```
 
@@ -45,7 +44,7 @@
 
 6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds network scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
 
-   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI model, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
+   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI model, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. It also shares which public product a program's name stands for, when your AI worked that out and the name holds only the product's own and generic words. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
 
    Unticking does not stop **receiving**: every 6 hours the box still downloads the signed shared feed from GitHub (which sees the box's IP address), and that feed can still open a finding marked "From the community". To stop the download too, turn off **Use the shared feed** under **Settings → Privacy**, where the sharing switch also is. Press **Finish setup**.
 
@@ -69,7 +68,7 @@ You land on **Home**. The headline at the top names the one update to do first, 
 
 ① the update to do first ② your posture: open findings by urgency and severity, devices affected, public addresses ③ After that: the next fixes ④ Needs review: incidents, alerts not delivered, devices that need your answer ⑤ Newly exploited: the products on your devices
 
-Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your admin account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
+Within the first hour **Devices** starts to fill with what the sensor hears. Until the vulnerability data has loaded once (about 5 to 15 minutes, longer on a slow Internet connection), each device shows **Waiting for data**. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your admin account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
 
 ## Next
 

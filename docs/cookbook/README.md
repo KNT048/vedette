@@ -1,6 +1,6 @@
 # Vedette cookbook
 
-Short recipes for the main things you do with Vedette 1.0. Each one states its goal and what you need before you start, then walks through numbered steps with a screenshot; the numbers drawn on a screenshot (①, ②…) are explained right under it. Each recipe ends with how to check that it worked.
+Short recipes for the main things you do with Vedette. Each one states its goal and what you need before you start, then walks through numbered steps with a screenshot; the numbers drawn on a screenshot (①, ②…) are explained right under it. Each recipe ends with how to check that it worked.
 
 The same recipes are in the Vedette interface under **Help** in the menu, and each main screen links to its recipe. They work offline: nothing is fetched from the Internet.
 

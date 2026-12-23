@@ -90,10 +90,10 @@ export const SHOTS = [
     async run({ page, mark, shoot }) {
       await setupAccount(page)
       await page.getByRole('button', { name: 'Continue' }).click()
-      await page.getByRole('checkbox', { name: /I confirm these ranges/ }).click()
+      await page.getByRole('checkbox', { name: /I confirm the networks above/ }).click()
       await mark(page.getByLabel('Range 1'), 1)
       await mark(page.getByRole('button', { name: 'Add range' }), 2)
-      await mark(page.getByRole('checkbox', { name: /I confirm these ranges/ }).locator('xpath=ancestor::*[contains(., "Ticked:")][1]'), 3)
+      await mark(page.getByRole('checkbox', { name: /I confirm the networks above/ }).locator('xpath=ancestor::*[contains(., "Ticked:")][1]'), 3)
       await shoot({ area: 'full' })
     },
   },
@@ -212,8 +212,8 @@ export const SHOTS = [
     async run({ page, mark, shoot }) {
       await ensureAgentIntake(page)
       await page.goto('/devices/setup?tab=agents')
-      await mark(page.getByRole('tab', { name: 'Agents' }), 1)
-      await mark(page.getByText('Enrollment tokens', { exact: true }).locator('xpath=following::table[1]'), 2)
+      await mark(page.getByRole('tab', { name: /^Agents/ }), 1)
+      await mark(page.getByText('Waiting for a machine', { exact: true }).locator('xpath=following::table[1]'), 2)
       await mark(page.getByRole('button', { name: 'Remove unused tokens' }), 3)
       await mark(page.getByText('Machines with an agent', { exact: true }).locator('xpath=following::table[1]'), 4)
       await shoot({ area: main(page), margin: 0 })
@@ -236,12 +236,12 @@ export const SHOTS = [
     name: '03-findings-list', height: 1000,
     async run({ page, mark, shoot }) {
       await page.goto('/findings')
-      await page.getByRole('button', { name: /^Exploited Update FortiOS to 7.2.7/ }).click()
+      await page.getByRole('button', { name: /Update FortiOS to 7.2.7/ }).click()
       await mark(page.getByRole('group', { name: 'Group the open findings' }), 1)
       await mark(page.getByRole('tablist', { name: 'Findings lists' }), 2)
       await mark(page.getByRole('radiogroup', { name: 'Filter by urgency' }), 3)
-      await mark(main(page).getByRole('button', { name: /^Exploited Update FortiOS to 7.2.7/ }), 4)
-      await mark(main(page).getByRole('button', { name: /^Close Update FortiOS/ }), 5)
+      await mark(main(page).getByRole('button', { name: /Update FortiOS to 7.2.7/ }), 4)
+      await mark(main(page).getByRole('button', { name: 'Close on' }), 5)
       await shoot()
     },
   },
@@ -251,7 +251,7 @@ export const SHOTS = [
       await page.goto('/findings/fv-fw01-fos-1')
       await mark(page.getByRole('heading', { level: 1 }), 1, { tight: true })
       await mark(page.getByRole('button', { name: 'Close…' }), 2)
-      await mark(page.getByRole('heading', { name: 'Evidence' }).locator('xpath=ancestor::section[1]'), 3)
+      await mark(page.getByRole('tablist', { name: 'Finding sections' }), 3)
       await shoot({ area: main(page), margin: 0, maxHeight: 1950 })
     },
   },
@@ -259,6 +259,7 @@ export const SHOTS = [
     name: '03-finding-what-to-do', height: 1300,
     async run({ page, mark, shoot }) {
       await page.goto('/findings/fv-fw01-fos-1')
+      await page.getByRole('tab', { name: 'Fix' }).click()
       const sec = page.getByRole('heading', { name: 'What to do' }).locator('xpath=ancestor::section[1]')
       await mark(sec.getByText('1. Install the patch'), 1, { tight: true })
       await mark(sec.getByText(/^2\. Temporary workaround/), 2, { tight: true })

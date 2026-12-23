@@ -1,12 +1,15 @@
 # Data pipeline: the box fetches its own feeds
 
-Each box pulls every feed **directly from its publisher**, parses it on the box and keeps one vulnerability catalogue plus the signals
-that make a CVE urgent. No feed data goes through the project's repository or a server of the project. The project's GitHub
+Each box pulls its feeds **directly from their publishers**, parses them on the box and keeps one vulnerability catalogue plus the
+signals that make a CVE urgent. One exception: the NVD's and the CVE Program's records start from the CVE pack, a signed copy the
+project publishes each day ([first-data-load.md](architecture/first-data-load.md)); without a usable pack the box reads both sources
+itself. The project's GitHub
 publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and a few
 signed data files of its own, attached to the releases of the feed repository (`github.com/KNT048/vedette-feed`): the shared research
 feed `research.json` and the shared identification feed `identity.json`, built from what boxes read and identified (§5); the facts of
 the OpenJDK Vulnerability Group's advisories `openjdk.json` (§6); and the facts of device makers' bulletins and advisories
-(`bulletins.json`, `advisories.json`, §2), read by code from the makers' public pages. Every one is checked against its signature
+(`bulletins.json`, `advisories.json`, §2), read by code from the makers' public pages; and the CVE pack (`cve-pack.json` and its two
+data files). Every one is checked against its signature
 before it is parsed (§5.1).
 The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
 sends, is flow 1 of [PRIVACY.md](../PRIVACY.md).

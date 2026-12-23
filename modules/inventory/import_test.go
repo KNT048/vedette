@@ -15,7 +15,7 @@ import (
 
 func (e *env) importCSV(text string) inventory.ImportResult {
 	e.t.Helper()
-	r, err := e.svc.Import(e.ctx(), "it@acme.example", "devices.csv", text, false)
+	r, err := e.svc.Import(e.ctx(), "it@acme.example", "devices.csv", text, nil)
 	if err != nil {
 		e.t.Fatalf("Import: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 			"too large":     {"name\n" + strings.Repeat("a", inventory.MaxImportBytes), "too_large"},
 			"too many rows": {"name\n" + strings.Repeat("x\n", inventory.MaxImportRows+1), "too_many_rows"},
 		} {
-			_, err := e.svc.Import(e.ctx(), "it@acme.example", "f.csv", tc.text, false)
+			_, err := e.svc.Import(e.ctx(), "it@acme.example", "f.csv", tc.text, nil)
 			t.Run(name, func(t *testing.T) { wantAPIError(t, err, 400, tc.code) })
 		}
 		// exactly 500 rows is fine

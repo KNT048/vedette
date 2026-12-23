@@ -92,7 +92,7 @@ func (s *Service) loadDevices(ctx context.Context, q querier, where string, limi
 		d.Approved, d.Fragile, d.Suspicious, d.IsBox = approved, fragile, suspicious, box
 		d.PrivateMAC = mac.Valid && PrivateMAC(mac.String)
 		d.IgnoredAt = ptr(ignoredAt)
-		d.ScanSource, d.SNMPSource = sourceState(d.ScanSource, d.Origin), snmpState(st, d.SNMPSource, d.Origin, ip.String)
+		d.ScanSource, d.SNMPSource = scanState(d.ScanSource), snmpState(st, d.SNMPSource, d.Origin, ip.String)
 		if d.IgnoredAt != nil { // Both are off while it is ignored, as the policies apply them; the stored choice stays
 			d.ScanSource, d.SNMPSource = SourceOff, SourceOff
 		}
@@ -329,7 +329,7 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 		f.Risks = nil
 	}
 	var scopes map[string]ScanScope
-	if withScope || f.Scan == ScanFilterOff {
+	if withScope || f.Scan != "" {
 		if scopes, err = s.scopes(ctx, db, ""); err != nil {
 			return nil, false, err
 		}
@@ -979,7 +979,10 @@ func snmpState(st Settings, stored, origin, ip string) string {
 			return SourceOff
 		}
 	}
-	return sourceState(stored, origin)
+	if stored == "" && origin == "manual" {
+		return SourceOff
+	}
+	return scanState(stored)
 }
 
 // inRanges reports whether ip is inside lan_ranges, exclusions aside.
@@ -987,14 +990,11 @@ func inRanges(st Settings, ip netip.Addr) bool {
 	return st.InScope(ip) || st.Excluded(ip)
 }
 
-// sourceState resolves a device's stored setting of one active source: "" is the default, off for a device added by hand and on
-// for one a sensor found.
-func sourceState(stored, origin string) string {
-	switch {
-	case stored != "":
-		return stored
-	case origin == "manual":
-		return SourceOff
+// scanState resolves a device's stored network scan: "" is the default, on for every device, added by hand or found by a sensor.
+// Whether the box scans it by itself is ScopeOf's (a device nobody added is scanned inside the networks only).
+func scanState(stored string) string {
+	if stored == "" {
+		return SourceOn
 	}
-	return SourceOn
+	return stored
 }

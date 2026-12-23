@@ -105966,8 +105966,6 @@ func (s InventoryGetInventoryDevicesIDOKAssetScanScopeReason) Validate() error {
 		return nil
 	case "outside_networks":
 		return nil
-	case "by_hand":
-		return nil
 	case "turned_off":
 		return nil
 	case "excluded":
@@ -108062,8 +108060,6 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Validate() error {
 	case "excluded":
 		return nil
 	case "turned_off":
-		return nil
-	case "by_hand":
 		return nil
 	case "address_doubt":
 		return nil
@@ -110674,8 +110670,6 @@ func (s InventoryGetInventoryDevicesOKItemsItemScanScopeReason) Validate() error
 	case "included_inside":
 		return nil
 	case "outside_networks":
-		return nil
-	case "by_hand":
 		return nil
 	case "turned_off":
 		return nil
@@ -116481,8 +116475,6 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Validate() error {
 	case "excluded":
 		return nil
 	case "turned_off":
-		return nil
-	case "by_hand":
 		return nil
 	case "address_doubt":
 		return nil

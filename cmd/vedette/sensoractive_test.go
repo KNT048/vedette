@@ -250,17 +250,18 @@ func TestSensorActiveScansADiscoveredDevice(t *testing.T) {
 		t.Fatalf("sweep runs with 2 new devices = %d", got)
 	}
 
-	// a device declared by hand is never scanned
-	hand, err := s.d.Inventory.AddDevice(t.Context(), "it@acme.example", inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.40"})
+	// a device added by hand whose network scan is off is never scanned
+	off := false
+	hand, err := s.d.Inventory.AddDevice(t.Context(), "it@acme.example", inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.40", Scan: &off})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := len(nm.calls(t))
 	if err := svc.ScanDevice(t.Context(), hand.ID, "test"); err == nil {
-		t.Fatal("a device declared by hand was scanned")
+		t.Fatal("a device whose network scan is off was scanned")
 	}
 	if len(nm.calls(t)) != before {
-		t.Fatal("a hand-declared device reached nmap")
+		t.Fatal("a device whose network scan is off reached nmap")
 	}
 }
 
@@ -379,9 +380,9 @@ func mustAddr(t *testing.T, s string) netip.Addr {
 	return a
 }
 
-// "Afterwards passive only", inventory INV-5 "never scanned", M2: the daily sweep (-sn) skips the addresses of
-// a fragile device that already had its one gentle scan (and is marked regular_scan=never), of a device declared
-// by hand and of the box itself, though they are inside the scope; their neighbours are still swept.
+// "Afterwards passive only", M2: the daily sweep (-sn) skips the addresses of
+// a fragile device that already had its one gentle scan (and is marked regular_scan=never), of a device whose
+// network scan is off and of the box itself, though they are inside the scope; their neighbours are still swept.
 func TestSensorActiveSweepSkipsProtectedAddresses(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -400,7 +401,8 @@ func TestSensorActiveSweepSkipsProtectedAddresses(t *testing.T) {
 	if err := s.d.Inventory.PatchDevice(t.Context(), "it@acme.example", printer, inventory.Patch{RegularScan: &never}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.d.Inventory.AddDevice(t.Context(), "it@acme.example", inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.40"}); err != nil {
+	off := false
+	if _, err := s.d.Inventory.AddDevice(t.Context(), "it@acme.example", inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.40", Scan: &off}); err != nil {
 		t.Fatal(err)
 	}
 	before := len(nm.calls(t))

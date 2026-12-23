@@ -66,7 +66,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       let target = created ?? adoptRef.current
       if (!target) {
         try {
-          const r = await addDevice.mutateAsync({ ...productFields(product!), name: name.trim() || undefined, ip: address, ...(scan.admin ? { scan: includes } : {}) })
+          const r = await addDevice.mutateAsync({ ...productFields(product!), name: name.trim() || undefined, ip: address, ...scan.choice })
           target = { id: r.id, name: r.display }
           added.current = r.outcome
           setCreated(target)

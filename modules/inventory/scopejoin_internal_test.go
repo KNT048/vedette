@@ -32,6 +32,7 @@ func TestAJoinRuleNeverIncludesADevice(t *testing.T) {
 		{"a person's merge carries on", "", "on", "on", "admin@acme.example", false},
 		{"off wins a person's merge", "on", "off", "off", "admin@acme.example", false},
 		{"off wins a rule", "off", "on", "off", systemActor, true},
+		{"the other row's off wins a rule", "", "off", "off", systemActor, false},
 	} {
 		var got string
 		var rows, before int
@@ -69,6 +70,56 @@ func TestAJoinRuleNeverIncludesADevice(t *testing.T) {
 		}
 		if got != c.want || (rows-before == 1) != (c.audited && c.from == SourceOn && c.want != SourceOn) {
 			t.Errorf("%s: network scan %q (want %q), %d audit rows", c.name, got, c.want, rows-before)
+		}
+	}
+}
+
+// The mark of an address only an agent's report put there (ip_agent_at) goes with the address when two rows become one, by a rule or
+// by a person: without it the kept device, added, would be scanned at an address nothing else confirmed.
+func TestAJoinKeepsTheAgentAddressMark(t *testing.T) {
+	t.Parallel()
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: Migrations})
+	svc, err := New(Config{DB: db, Audit: audit.New(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	const seen, later = "2026-11-09T10:00:00.000Z", "2026-11-09T11:00:00.000Z"
+	for _, c := range []struct {
+		name               string
+		intoMark, fromMark any
+		keep               bool
+		marked             bool
+	}{
+		{"a rule moves a marked address", nil, later, false, true},
+		{"a rule moves a confirmed address over a marked one", seen, nil, false, false},
+		{"a person's merge moves a marked address", nil, later, true, true},
+		{"a person's merge moves a confirmed address over a marked one", seen, nil, true, false},
+	} {
+		err := db.Write(ctx, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM inv_asset`); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, ip, mac, ip_confirmed_at, ip_agent_at, kind, origin, approved, first_seen, last_seen) VALUES
+				('a-into', '192.168.30.20', 'aa:bb:cc:dd:00:01', ?1, ?3, 'pc', 'discovered', 1, ?1, ?1),
+				('a-from', '192.168.99.24', 'aa:bb:cc:dd:00:02', ?2, ?4, 'pc', 'discovered', 1, ?1, ?2)`, seen, later, c.intoMark, c.fromMark); err != nil {
+				return err
+			}
+			if _, err := svc.joinAs(ctx, tx, &outbox{}, "a-from", "a-into", "test", joinMachine, systemActor, c.keep); err != nil {
+				return err
+			}
+			var ip string
+			var marked bool
+			if err := tx.QueryRowContext(ctx, `SELECT ip, ip_agent_at IS NOT NULL FROM inv_asset WHERE id = 'a-into'`).Scan(&ip, &marked); err != nil {
+				return err
+			}
+			if ip != "192.168.99.24" || marked != c.marked {
+				t.Errorf("%s: at %s, marked %v; want 192.168.99.24, %v", c.name, ip, marked, c.marked)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
 		}
 	}
 }

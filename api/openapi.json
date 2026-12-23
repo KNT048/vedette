@@ -81144,7 +81144,6 @@
                                   "not_local",
                                   "excluded",
                                   "turned_off",
-                                  "by_hand",
                                   "address_doubt",
                                   "agent_address",
                                   "no_card",
@@ -81662,7 +81661,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "included: the devices included one by one (their network scan turned on), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
+              "description": "included: the devices included one by one (their network scan turned on, or added by a person and covered by no network), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
               "type": "string",
               "enum": [
                 "included",
@@ -82343,7 +82342,6 @@
                                   "included",
                                   "included_inside",
                                   "outside_networks",
-                                  "by_hand",
                                   "turned_off",
                                   "excluded",
                                   "ignored",
@@ -82353,7 +82351,7 @@
                                   "address_doubt",
                                   "agent_address"
                                 ],
-                                "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
+                                "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (a person added it, or its network scan was turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor and not added yet, its address outside every network: adding it, or turning its network scan on, includes it), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
                               },
                               "inside_cidr": {
                                 "description": "The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when it is inside none or the device has no address",
@@ -83287,7 +83285,7 @@
                     "type": "string"
                   },
                   "scan": {
-                    "description": "Include the device in the automatic scans (its network scan turned on, audited as PUT /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from another role is 403 forbidden and nothing is added. A device with no address, or one that is not local, is added with its network scan at the default (off for a device added by hand). Left out or false: the default. The device's first check is not started here: the page asks for it (POST /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it",
+                    "description": "Include the device in the automatic scans (its network scan turned on, audited as PUT /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from another role is 403 forbidden and nothing is added. false: its network scan is turned off. Left out: the default, on for an added device (as is true for one with no address yet, which is scanned once it has a local one). The device's first check is not started here: the page asks for it (POST /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it",
                     "type": "boolean"
                   }
                 },
@@ -84145,7 +84143,6 @@
                                 "included",
                                 "included_inside",
                                 "outside_networks",
-                                "by_hand",
                                 "turned_off",
                                 "excluded",
                                 "ignored",
@@ -84155,7 +84152,7 @@
                                 "address_doubt",
                                 "agent_address"
                               ],
-                              "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (its network scan turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor, its address outside every network, network scan at its default: turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
+                              "description": "On: inside_network (found by a sensor, its address inside a network, network scan left at its default), included (a person added it, or its network scan was turned on: included as a device, scanned at whatever address it has now), included_inside (included as a device, and inside a network as well). Off: outside_networks (found by a sensor and not added yet, its address outside every network: adding it, or turning its network scan on, includes it), turned_off (its network scan turned off: not scanned automatically even inside a network), excluded (its address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known only by its address, and another device answered at that address in the last 72 hours, or one a person kept separate from it did: Merge it, or remove it and add it again), agent_address (its address outside the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest"
                             },
                             "inside_cidr": {
                               "description": "The network the address is inside (as saved, e.g. 192.168.10.0/24), whatever the reason; absent when it is inside none or the device has no address",
@@ -87806,7 +87803,6 @@
                                   "not_local",
                                   "excluded",
                                   "turned_off",
-                                  "by_hand",
                                   "address_doubt",
                                   "agent_address",
                                   "no_card",
@@ -88020,7 +88016,7 @@
                 "type": "object",
                 "properties": {
                   "scan": {
-                    "description": "default: the device leaves the devices included one by one (Scans › Policy) and is back to its default: still scanned by itself when its address is inside a network and it was found by a sensor",
+                    "description": "default: the stored choice cleared: a device a person added is in the automatic scans wherever its address is, one still under To review only inside a network",
                     "type": "string",
                     "enum": [
                       "on",
@@ -88482,7 +88478,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "included: the devices included one by one (their network scan turned on), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
+              "description": "included: the devices included one by one (their network scan turned on, or added by a person and covered by no network), whatever their scan_scope is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped",
               "type": "string",
               "enum": [
                 "included",
@@ -88813,7 +88809,7 @@
                     "description": "UTF-8 CSV content, at most 200 KB and 500 rows"
                   },
                   "scan": {
-                    "description": "Include every imported device that has a local IPv4 address in the automatic scans (its network scan turned on, audited per device), as AddDeviceInput.scan; administrators only (403 forbidden, nothing imported). A file's network_scan off and regular_scan never are kept over it; a file's network_scan on is never taken. Left out or false: the default (off for a device added by hand)",
+                    "description": "Include every imported device that has a local IPv4 address in the automatic scans (its network scan turned on, audited per device), as AddDeviceInput.scan; administrators only (403 forbidden, nothing imported). A file's network_scan off and regular_scan never are kept over it; a file's network_scan on is never taken. false: the network scan of every imported device is turned off. Left out: the default, on for an added device",
                     "type": "boolean"
                   }
                 },
@@ -88852,7 +88848,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Created devices whose network scan was turned on by scan (0 without it)"
+                      "description": "Created devices in the automatic scans: those with a local address whose network scan is not off"
                     },
                     "included_outside": {
                       "type": "integer",
@@ -89639,7 +89635,7 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991
                                 },
-                                "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
+                                "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
                               }
                             },
                             "required": [
@@ -90092,7 +90088,7 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
-                          "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
+                          "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
                         }
                       },
                       "required": [
@@ -128870,7 +128866,7 @@
     "/scanning/engines/nmap-discovery/run": {
       "post": {
         "operationId": "scanning_post_scanning_engines_nmap_discovery_run",
-        "summary": "Scan the LAN now (no targets: a sweep of the whole scope, then the scans of the devices it queued) or check these devices now (targets), whatever the window, for at most one hour (devices not reached by then wait for the window). Audited before anything is sent (scanning.run: the run id and the ranges or devices; no audit row, no run). Runs in the background: the answer is the run, which GET /scanning lists in running[] with its progress until it ends. Works while the Vulnerability scans module is off. A target outside the automatic scope that a person may check with consent (its network scan off, added by hand, outside the networks, or its address in doubt) is checked only when override names it, with the scan its kind gets (fragile: the gentle scan; kind unknown: at a quarter of the speed). 400 unknown_device, out_of_scope (excluded, or the box or a decoy), needs_consent (the device needs the person's consent: error.target names it, error.reason is outside_networks, by_hand, turned_off, agent_address or address_doubt as in scan_scope), bad_override (an override id targets does not name), not_local (the device's address is not a local address), ignored (a person ignored the device), scope_not_confirmed, not_scannable (the device's safety rules refuse it: never scan, no address, more than 64); 409 no_ranges (no targets and no network to sweep: add a network, or check devices one by one), module_off (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is going on now, or gave way to a check and goes on after it; any other run in the way queues this one behind it (queued true), and its progress message says so with its place in line and when it starts: \"Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes\"; a check asked while the scan worker has not reported since a restart waits for it (\"Waiting for the scan worker to be available\"); a device that already has a check queued, waiting or going answers that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503 scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not reported)",
+        "summary": "Scan the LAN now (no targets: a sweep of the whole scope, then the scans of the devices it queued) or check these devices now (targets), whatever the window, for at most one hour (devices not reached by then wait for the window). Audited before anything is sent (scanning.run: the run id and the ranges or devices; no audit row, no run). Runs in the background: the answer is the run, which GET /scanning lists in running[] with its progress until it ends. Works while the Vulnerability scans module is off. A target outside the automatic scope that a person may check with consent (its network scan off, added by hand, outside the networks, or its address in doubt) is checked only when override names it, with the scan its kind gets (fragile: the gentle scan; kind unknown: at a quarter of the speed). 400 unknown_device, out_of_scope (excluded, or the box or a decoy), needs_consent (the device needs the person's consent: error.target names it, error.reason is outside_networks, turned_off, agent_address or address_doubt as in scan_scope), bad_override (an override id targets does not name), not_local (the device's address is not a local address), ignored (a person ignored the device), scope_not_confirmed, not_scannable (the device's safety rules refuse it: never scan, no address, more than 64); 409 no_ranges (no targets and no network to sweep: add a network, or check devices one by one), module_off (sensor-active off), engine_off (active discovery off), busy (a LAN sweep is going on now, or gave way to a check and goes on after it; any other run in the way queues this one behind it (queued true), and its progress message says so with its place in line and when it starts: \"Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5 minutes\"; a check asked while the scan worker has not reported since a restart waits for it (\"Waiting for the scan worker to be available\"); a device that already has a check queued, waiting or going answers that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503 scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not reported)",
         "tags": [
           "scanning"
         ],

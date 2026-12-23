@@ -280,10 +280,10 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 			return "", err
 		}
 	}
-	var fromIP, fromSeen, fromAgent, fromAgentIP, fromConfirmed sql.NullString
+	var fromIP, fromSeen, fromAgent, fromAgentIP, fromConfirmed, fromAgentAt sql.NullString
 	var newer bool // from was seen after into (before the join folds their times)
-	if err := tx.QueryRowContext(ctx, `SELECT f.ip, f.last_seen, f.agent_key, f.agent_ip, f.ip_confirmed_at, f.last_seen >= i.last_seen FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`,
-		from, into).Scan(&fromIP, &fromSeen, &fromAgent, &fromAgentIP, &fromConfirmed, &newer); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT f.ip, f.last_seen, f.agent_key, f.agent_ip, f.ip_confirmed_at, f.ip_agent_at, f.last_seen >= i.last_seen FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`,
+		from, into).Scan(&fromIP, &fromSeen, &fromAgent, &fromAgentIP, &fromConfirmed, &fromAgentAt, &newer); err != nil {
 		return "", fmt.Errorf("inventory: read device: %w", err)
 	}
 	placed, err := s.moveAddresses(ctx, tx, from, into, keep && mode == joinMachine || mode == joinCard, mode == joinCard)
@@ -314,8 +314,9 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		o.after = append(o.after, func(ctx context.Context) { s.lifecycle.MergeCommitted(ctx, m) })
 	}
 	// The network scan: off on either row wins (the safe side). A person's merge carries the other row's "on" (their act on the two
-	// rows they saw); a join rule keeps the kept row's own setting, so a device is never included by a rule (a wrong bind would send
-	// scans to another machine), and says so when it drops a person's "on".
+	// rows they saw); a join rule keeps the kept row's own setting (a wrong bind would send scans to another machine), and says so when
+	// it drops a person's "on". A kept row whose scan was never set has the default of an added device once the rule carries the
+	// approval to it (INV-75, INV-5): the person added this machine, and an address only an agent reported stays marked.
 	var intoScan, fromScan string
 	if err := tx.QueryRowContext(ctx, `SELECT coalesce(i.scan_source, ''), coalesce(f.scan_source, '') FROM inv_asset i, inv_asset f WHERE i.id = ? AND f.id = ?`, into, from).Scan(&intoScan, &fromScan); err != nil {
 		return "", fmt.Errorf("inventory: read device: %w", err)
@@ -413,9 +414,9 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	}
 	// from is deleted: its address is free. A hand-added row bound to a MAC or an agent moves like a discovered one (#829).
 	if mode == joinMachine && fromIP.Valid && !placed {
-		if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ? WHERE id = ? AND is_box = 0
+		if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, ip_agent_at = ? WHERE id = ? AND is_box = 0
 			AND (origin = 'discovered' OR mac IS NOT NULL OR agent_key IS NOT NULL) AND (ip IS NULL OR ?)`,
-			fromIP.String, fromConfirmed, into, newer); err != nil {
+			fromIP.String, fromConfirmed, fromAgentAt, into, newer); err != nil {
 			return "", fmt.Errorf("inventory: move the address: %w", err)
 		}
 	}
@@ -447,17 +448,18 @@ func (s *Service) moveAddresses(ctx context.Context, tx *sql.Tx, from, into stri
 	}
 	type side struct {
 		ip, mac, confirmed sql.NullString
+		agentAt            sql.NullString // ip_agent_at: only an agent's report put the address there; it goes where the address goes
 		first, last        string
 	}
 	var f, i side
 	var newer, movable, unconfirmed bool
-	if err := tx.QueryRowContext(ctx, `SELECT f.ip, f.mac, f.ip_confirmed_at, f.first_seen, coalesce(f.ip_confirmed_at, f.last_seen),
-		i.ip, i.mac, i.ip_confirmed_at, i.first_seen, coalesce(i.ip_confirmed_at, i.last_seen),
+	if err := tx.QueryRowContext(ctx, `SELECT f.ip, f.mac, f.ip_confirmed_at, f.ip_agent_at, f.first_seen, coalesce(f.ip_confirmed_at, f.last_seen),
+		i.ip, i.mac, i.ip_confirmed_at, i.ip_agent_at, i.first_seen, coalesce(i.ip_confirmed_at, i.last_seen),
 		f.last_seen >= i.last_seen, i.is_box = 0 AND (i.origin = 'discovered' OR i.mac IS NOT NULL OR i.agent_key IS NOT NULL),
 		i.origin = 'manual' AND i.mac IS NULL AND i.agent_key IS NULL AND i.is_box = 0 AND coalesce(i.ip_confirmed_at, '') <= i.first_seen
 			AND f.ip IS NOT NULL AND f.ip_confirmed_at IS NOT NULL AND (f.origin = 'discovered' OR f.mac IS NOT NULL OR f.agent_key IS NOT NULL)
 		FROM inv_asset f, inv_asset i WHERE f.id = ? AND i.id = ?`,
-		from, into).Scan(&f.ip, &f.mac, &f.confirmed, &f.first, &f.last, &i.ip, &i.mac, &i.confirmed, &i.first, &i.last, &newer, &movable, &unconfirmed); err != nil {
+		from, into).Scan(&f.ip, &f.mac, &f.confirmed, &f.agentAt, &f.first, &f.last, &i.ip, &i.mac, &i.confirmed, &i.agentAt, &i.first, &i.last, &newer, &movable, &unconfirmed); err != nil {
 		return false, fmt.Errorf("inventory: read devices: %w", err)
 	}
 	// an address has one home: from's main address leaves from before it is anyone else's
@@ -489,13 +491,13 @@ func (s *Service) moveAddresses(ctx context.Context, tx *sql.Tx, from, into stri
 		}
 	case !main.ip.Valid && row.ip.Valid, !main.mac.Valid && !row.ip.Valid: // two halves of one interface: they are into's main address
 		if !main.ip.Valid {
-			main.ip, main.confirmed, row.ip = row.ip, row.confirmed, sql.NullString{}
+			main.ip, main.confirmed, main.agentAt, row.ip = row.ip, row.confirmed, row.agentAt, sql.NullString{}
 		}
 		if !main.mac.Valid {
 			main.mac, row.mac = row.mac, sql.NullString{}
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, mac = ? WHERE id = ?`, main.ip, main.confirmed, main.mac, into); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ip = ?, ip_confirmed_at = ?, ip_agent_at = ?, mac = ? WHERE id = ?`, main.ip, main.confirmed, main.agentAt, main.mac, into); err != nil {
 		return false, fmt.Errorf("inventory: move the addresses: %w", err)
 	}
 	src := addrMerge

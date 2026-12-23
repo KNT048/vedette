@@ -11,7 +11,6 @@ const (
 	ReachOutside   Reach = "outside"    // outside the automatic scope: a pick with consent reaches it
 	ReachOff       Reach = "off"        // network scanning is off
 	ReachNoRanges  Reach = "no_ranges"  // the scan scope is not confirmed yet
-	ReachByHand    Reach = "by_hand"    // added by hand, network scan never turned on: a pick with consent reaches it
 	ReachDeviceOff Reach = "device_off" // this device's own network scan setting is off: a pick with consent reaches it
 	ReachExcluded  Reach = "excluded"   // the address is on the exclusion list: never
 	ReachNever     Reach = "never"      // a person set "never scan": never
@@ -35,8 +34,6 @@ func (s *Service) Reach(ctx context.Context, assetID string) (Reach, error) {
 		return ReachOff, nil
 	case dec.Reason == reasonNoScope:
 		return ReachNoRanges, nil
-	case dec.Reason == "declared_by_hand" && dec.Consentable:
-		return ReachByHand, nil
 	case dec.Reason == reasonNever && dec.Consentable:
 		return ReachDeviceOff, nil
 	case dec.Reason == reasonNever:

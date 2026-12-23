@@ -37,7 +37,7 @@ const facts = (id: string, over: Partial<ScanFacts> = {}): ScanFacts => ({ id, i
 /** A device outside the networks in the sample data, so the server agrees with the page. */
 const outside = () => {
   const pc = assetsStore.get().find((a) => a.id === 'a-pc01')!
-  assetsStore.update((l) => [...l, { ...pc, id: 'a-far1', ip: '10.30.0.9', mac: '02:00:00:00:00:09', hostname: 'FAR-ONE', fragile: true }])
+  assetsStore.update((l) => [...l, { ...pc, id: 'a-far1', ip: '10.30.0.9', mac: '02:00:00:00:00:09', hostname: 'FAR-ONE', fragile: true, approved: false }])
 }
 
 describe('the consent dialog of a person\'s pick', () => {
@@ -118,7 +118,7 @@ describe('the consent dialog of a person\'s pick', () => {
 
   it('more than 64 devices: the dialog says so and keeps the buttons that would send too many off', async () => {
     const ids = Array.from({ length: 70 }, (_, i) => `a-x${i}`)
-    renderHere(<ScanNowButton targets={ids} label="Scan selected (70)" devices={ids.map((id, i) => facts(id, i === 0 ? { scan_scope: { on: false, reason: 'by_hand' } } : {}))} />)
+    renderHere(<ScanNowButton targets={ids} label="Scan selected (70)" devices={ids.map((id, i) => facts(id, i === 0 ? { scan_scope: { on: false, reason: 'turned_off' } } : {}))} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Scan selected (70)' }, T))
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByText('One run takes at most 64 devices; this would send 70. Untick some devices first.')).toBeInTheDocument()

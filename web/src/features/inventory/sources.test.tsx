@@ -141,7 +141,7 @@ describe('Device page: Sources, three rows from the server', () => {
 })
 
 // A user request (a FortiGate added by hand: "I should still be able to add other checks later like osquery or SNMP; let the user toggle
-// each part on/off"): each active source is switched per device; a hand-added device starts silent.
+// each part on/off"): each active source is switched per device; a hand-added device starts with its network scan on and SNMP not set up.
 describe('Device page: Sources switches', () => {
   const addByHand = async (ip: string) => {
     const r = await api('POST', '/devices', { catalog_id: 'fortigate', ip })
@@ -149,13 +149,13 @@ describe('Device page: Sources switches', () => {
     return ((await r.json()) as { id: string }).id
   }
 
-  it('a device added by hand starts silent: not scanned automatically, SNMP not set up, one line "Added by hand"; setting SNMP up turns that source on only', async () => {
+  it('a device added by hand starts scanned automatically, SNMP not set up, one line "Added by hand"; setting SNMP up turns that source on only', async () => {
     enableModule('agent-intake', true)
     const id = await addByHand('192.168.10.77')
     renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     await sources()
-    expect(scanSwitch()).not.toBeChecked()
-    expect(screen.getByTestId('scope-line')).toHaveTextContent('Off: added by hand')
+    expect(scanSwitch()).toBeChecked()
+    expect(screen.getByTestId('scope-line')).toHaveTextContent('On: included as a device, also inside 192.168.10.0/24')
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull()
     expect(await screen.findByTestId('sources-only', {}, T)).toHaveTextContent(/^Manual/)
     cleanup()
@@ -165,9 +165,9 @@ describe('Device page: Sources switches', () => {
     renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     await vi.waitFor(async () => expect(sw(await row('snmp'))).toBeChecked(), T)
     expect(await row('snmp')).not.toHaveTextContent('Not set up')
-    expect(scanSwitch()).not.toBeChecked() // that source only
+    expect(scanSwitch()).toBeChecked() // that source only
     const d = (await (await api('GET', `/devices/${id}`)).json()) as { asset: { scan_source: string; snmp_source: string } }
-    expect(d.asset).toMatchObject({ scan_source: 'off', snmp_source: 'on' })
+    expect(d.asset).toMatchObject({ scan_source: 'on', snmp_source: 'on' })
   })
 
   it('a device with SNMP settings whose switch a person turned off shows the switch off, and turns it on again', async () => {

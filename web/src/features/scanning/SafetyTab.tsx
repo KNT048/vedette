@@ -130,6 +130,7 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
         <SettingsGroup id="scope" title={t('safety.networksTitle')} description={t('safety.networksDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>}>
           <RangeList items={rangeList} disabled={dis} onChange={(v) => { setRanges(v.join('\n')); setConfirmed(false) }}
             cost={(r, onRefused) => <DraftCost input={costOf(r)} pps={pps} onRefused={onRefused} />} />
+          {s.scope.lan_ranges.some((r) => !rangeList.includes(r)) ? <p className="text-meta text-warn" role="status">{t('safety.removedStillScanned')}</p> : null}
           {cost ? <SweepCost c={cost} pps={pps} admin={admin} onPps={setPps} onWiden={widen} /> : null}
         </SettingsGroup>
 

@@ -68,7 +68,7 @@ type AssetEvent struct {
 	// Learning is set on discovered events when the source that found the device (passive sensor, active scan, SNMP, agent, vulnerability
 	// scan) first reported to this box less than LearningWindow ago (MK-1): notify folds such devices into one summary.
 	Learning bool `json:"learning,omitempty"`
-	// ScanOn is set on inventory.asset.updated when a person turned the device's network scan on: sensor-active queues it for
+	// ScanOn is set on inventory.asset.updated when a person turned the device's network scan on or added a device outside the networks: sensor-active queues it for
 	// the next window, as a newly discovered device.
 	ScanOn bool `json:"scan_on,omitempty"`
 	// Actor is the person who approved (inventory.asset.approved), ignored (inventory.asset.ignored) or deleted
@@ -338,7 +338,7 @@ type AssetCore struct {
 	ApprovedAt  *string            `json:"approved_at"` // when a person (or osquery enrolment) approved it; nil when not approved, added by hand, or approved before approval times were recorded
 	RegularScan string             `json:"regular_scan"`
 	// ScanSource and SNMPSource say whether the box's network scan and its SNMP reads are on for this device ("on" or "off", the
-	// default resolved: on for a device a sensor found, off for one added by hand).
+	// default resolved: the network scan is on; SNMP is on for a device a sensor found, off for one added by hand).
 	ScanSource string `json:"scan_source"`
 	SNMPSource string `json:"snmp_source"`
 	// IgnoredAt is when a person ignored the device: known, not watched. nil = watched.

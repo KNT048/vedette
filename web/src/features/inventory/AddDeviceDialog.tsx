@@ -40,8 +40,8 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
   const scan = useScanOnAdd()
   const pending = addDevice.isPending || addSoftware.isPending || scan.run.isPending
   const say = useOutcomeWords()
-  // a device added by address is included in the automatic scans when the person ticks it (administrators; a local address only)
-  const includes = mode === 'device' && scan.on && (!ip.trim() || isLocalIp(ip))
+  // an added device is in the automatic scans unless an administrator unticks it; its first check is asked for now (a local address)
+  const includes = mode === 'device' && scan.on && isLocalIp(ip)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -65,7 +65,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
     }
     const where = mode === 'device' ? { name: name.trim() || undefined, ip: ip.trim() || undefined } : {}
     setDup(null)
-    addDevice.mutate({ ...productFields(product), version: (!product.makerOnly && windowsVersion(product.display, version.trim())) || undefined, ...where, ...(mode === 'device' && scan.admin ? { scan: includes } : {}) }, {
+    addDevice.mutate({ ...productFields(product), version: (!product.makerOnly && windowsVersion(product.display, version.trim())) || undefined, ...where, ...(mode === 'device' ? scan.choice : {}) }, {
       onSuccess: async (r) => {
         // a device is named as the list names it (the name typed, else its address), with the product it runs
         const device = name.trim() || ip.trim()
@@ -74,7 +74,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
           : product.makerOnly ? t('add.doneDeviceMaker', { name: device, maker: r.display })
           : (r.kev_cves > 0 ? t('add.doneDeviceKev', { name: device, product: r.display, count: r.kev_cves }) : t('add.doneDevice', { name: device, product: r.display }))
         // its first check, asked for now (an address to check, the device included): the outcome says when it comes
-        const first = includes && ip.trim() ? firstCheckWords(t, scan, await scan.firstChecks([r.id])) : ''
+        const first = includes ? firstCheckWords(t, scan, await scan.firstChecks([r.id])) : ''
         // a maker alone has no version to miss: its line already says what to add
         say.toast(r.outcome, { said: (first ? `${msg} ${first}` : msg) + (product.makerOnly ? '' : noVersion), device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
         onDone()

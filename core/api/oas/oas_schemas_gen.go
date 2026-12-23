@@ -192186,19 +192186,18 @@ type InventoryGetInventoryDevicesIDOKAssetScanScope struct {
 	// (needs_consent).
 	On bool `json:"on"`
 	// On: inside_network (found by a sensor, its address inside a network, network scan left at its
-	// default), included (its network scan turned on: included as a device, scanned at whatever address it
-	// has now), included_inside (included as a device, and inside a network as well). Off:
-	// outside_networks (found by a sensor, its address outside every network, network scan at its default:
-	// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
-	// (its network scan turned off: not scanned automatically even inside a network), excluded (its
-	// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
-	// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
-	// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
-	// only by its address, and another device answered at that address in the last 72 hours, or one a
-	// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
-	// address outside the networks comes only from its agent, and no other source confirmed it in the last
-	// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
-	// rest.
+	// default), included (a person added it, or its network scan was turned on: included as a device,
+	// scanned at whatever address it has now), included_inside (included as a device, and inside a network
+	// as well). Off: outside_networks (found by a sensor and not added yet, its address outside every
+	// network: adding it, or turning its network scan on, includes it), turned_off (its network scan
+	// turned off: not scanned automatically even inside a network), excluded (its address is in an
+	// exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box
+	// itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP
+	// address). Paused (included, not scanned automatically for now): address_doubt (known only by its
+	// address, and another device answered at that address in the last 72 hours, or one a person kept
+	// separate from it did: Merge it, or remove it and add it again), agent_address (its address outside
+	// the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The
+	// order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest.
 	Reason InventoryGetInventoryDevicesIDOKAssetScanScopeReason `json:"reason"`
 }
 
@@ -192233,19 +192232,18 @@ func (s *InventoryGetInventoryDevicesIDOKAssetScanScope) SetReason(val Inventory
 }
 
 // On: inside_network (found by a sensor, its address inside a network, network scan left at its
-// default), included (its network scan turned on: included as a device, scanned at whatever address it
-// has now), included_inside (included as a device, and inside a network as well). Off:
-// outside_networks (found by a sensor, its address outside every network, network scan at its default:
-// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
-// (its network scan turned off: not scanned automatically even inside a network), excluded (its
-// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
-// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
-// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
-// only by its address, and another device answered at that address in the last 72 hours, or one a
-// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
-// address outside the networks comes only from its agent, and no other source confirmed it in the last
-// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
-// rest.
+// default), included (a person added it, or its network scan was turned on: included as a device,
+// scanned at whatever address it has now), included_inside (included as a device, and inside a network
+// as well). Off: outside_networks (found by a sensor and not added yet, its address outside every
+// network: adding it, or turning its network scan on, includes it), turned_off (its network scan
+// turned off: not scanned automatically even inside a network), excluded (its address is in an
+// exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box
+// itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP
+// address). Paused (included, not scanned automatically for now): address_doubt (known only by its
+// address, and another device answered at that address in the last 72 hours, or one a person kept
+// separate from it did: Merge it, or remove it and add it again), agent_address (its address outside
+// the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The
+// order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest.
 type InventoryGetInventoryDevicesIDOKAssetScanScopeReason string
 
 const (
@@ -192253,7 +192251,6 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded        InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "included"
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside  InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "included_inside"
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "outside_networks"
-	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand          InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "by_hand"
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff       InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "turned_off"
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded        InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "excluded"
 	InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored         InventoryGetInventoryDevicesIDOKAssetScanScopeReason = "ignored"
@@ -192271,7 +192268,6 @@ func (InventoryGetInventoryDevicesIDOKAssetScanScopeReason) AllValues() []Invent
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncluded,
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside,
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks,
-		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand,
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff,
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded,
 		InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIgnored,
@@ -192293,8 +192289,6 @@ func (s InventoryGetInventoryDevicesIDOKAssetScanScopeReason) MarshalText() ([]b
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks:
-		return []byte(s), nil
-	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff:
 		return []byte(s), nil
@@ -192331,9 +192325,6 @@ func (s *InventoryGetInventoryDevicesIDOKAssetScanScopeReason) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks:
 		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks
-		return nil
-	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand:
-		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff:
 		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff
@@ -197232,7 +197223,6 @@ const (
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_local"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "excluded"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff      InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "turned_off"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "by_hand"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "address_doubt"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "agent_address"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_card"
@@ -197251,7 +197241,6 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) AllValues() []Inventor
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff,
-		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard,
@@ -197276,8 +197265,6 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
-		return []byte(s), nil
-	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
 		return []byte(s), nil
@@ -197318,9 +197305,6 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
-		return nil
-	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
-		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
@@ -202715,19 +202699,18 @@ type InventoryGetInventoryDevicesOKItemsItemScanScope struct {
 	// (needs_consent).
 	On bool `json:"on"`
 	// On: inside_network (found by a sensor, its address inside a network, network scan left at its
-	// default), included (its network scan turned on: included as a device, scanned at whatever address it
-	// has now), included_inside (included as a device, and inside a network as well). Off:
-	// outside_networks (found by a sensor, its address outside every network, network scan at its default:
-	// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
-	// (its network scan turned off: not scanned automatically even inside a network), excluded (its
-	// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
-	// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
-	// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
-	// only by its address, and another device answered at that address in the last 72 hours, or one a
-	// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
-	// address outside the networks comes only from its agent, and no other source confirmed it in the last
-	// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
-	// rest.
+	// default), included (a person added it, or its network scan was turned on: included as a device,
+	// scanned at whatever address it has now), included_inside (included as a device, and inside a network
+	// as well). Off: outside_networks (found by a sensor and not added yet, its address outside every
+	// network: adding it, or turning its network scan on, includes it), turned_off (its network scan
+	// turned off: not scanned automatically even inside a network), excluded (its address is in an
+	// exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box
+	// itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP
+	// address). Paused (included, not scanned automatically for now): address_doubt (known only by its
+	// address, and another device answered at that address in the last 72 hours, or one a person kept
+	// separate from it did: Merge it, or remove it and add it again), agent_address (its address outside
+	// the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The
+	// order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest.
 	Reason InventoryGetInventoryDevicesOKItemsItemScanScopeReason `json:"reason"`
 }
 
@@ -202762,19 +202745,18 @@ func (s *InventoryGetInventoryDevicesOKItemsItemScanScope) SetReason(val Invento
 }
 
 // On: inside_network (found by a sensor, its address inside a network, network scan left at its
-// default), included (its network scan turned on: included as a device, scanned at whatever address it
-// has now), included_inside (included as a device, and inside a network as well). Off:
-// outside_networks (found by a sensor, its address outside every network, network scan at its default:
-// turning it on includes it), by_hand (added by hand and its network scan never turned on), turned_off
-// (its network scan turned off: not scanned automatically even inside a network), excluded (its
-// address is in an exclusion: never touched, whatever its switch), ignored (a person ignored it), box
-// (the Vedette box itself or one of its decoys), not_local (its address is not a local address), no_ip
-// (it has no IP address). Paused (included, not scanned automatically for now): address_doubt (known
-// only by its address, and another device answered at that address in the last 72 hours, or one a
-// person kept separate from it did: Merge it, or remove it and add it again), agent_address (its
-// address outside the networks comes only from its agent, and no other source confirmed it in the last
-// 72 hours). The order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the
-// rest.
+// default), included (a person added it, or its network scan was turned on: included as a device,
+// scanned at whatever address it has now), included_inside (included as a device, and inside a network
+// as well). Off: outside_networks (found by a sensor and not added yet, its address outside every
+// network: adding it, or turning its network scan on, includes it), turned_off (its network scan
+// turned off: not scanned automatically even inside a network), excluded (its address is in an
+// exclusion: never touched, whatever its switch), ignored (a person ignored it), box (the Vedette box
+// itself or one of its decoys), not_local (its address is not a local address), no_ip (it has no IP
+// address). Paused (included, not scanned automatically for now): address_doubt (known only by its
+// address, and another device answered at that address in the last 72 hours, or one a person kept
+// separate from it did: Merge it, or remove it and add it again), agent_address (its address outside
+// the networks comes only from its agent, and no other source confirmed it in the last 72 hours). The
+// order of the checks: box, ignored, no_ip, not_local, excluded, turned_off, then the rest.
 type InventoryGetInventoryDevicesOKItemsItemScanScopeReason string
 
 const (
@@ -202782,7 +202764,6 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded        InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "included"
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside  InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "included_inside"
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "outside_networks"
-	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand          InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "by_hand"
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff       InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "turned_off"
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded        InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "excluded"
 	InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored         InventoryGetInventoryDevicesOKItemsItemScanScopeReason = "ignored"
@@ -202800,7 +202781,6 @@ func (InventoryGetInventoryDevicesOKItemsItemScanScopeReason) AllValues() []Inve
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncluded,
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside,
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks,
-		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand,
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff,
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded,
 		InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIgnored,
@@ -202822,8 +202802,6 @@ func (s InventoryGetInventoryDevicesOKItemsItemScanScopeReason) MarshalText() ([
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks:
-		return []byte(s), nil
-	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff:
 		return []byte(s), nil
@@ -202860,9 +202838,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemScanScopeReason) UnmarshalText(d
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks:
 		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks
-		return nil
-	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand:
-		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff:
 		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff
@@ -203534,9 +203509,10 @@ func (s *InventoryGetInventoryDevicesOKTopSoftwareReviewItem) SetName(val string
 	s.Name = val
 }
 
-// Included: the devices included one by one (their network scan turned on), whatever their scan_scope
-// is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does
-// not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped.
+// Included: the devices included one by one (their network scan turned on, or added by a person and
+// covered by no network), whatever their scan_scope is now (paused or excluded too): the Devices list
+// of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false).
+// Filtered on the server, before the list is capped.
 type InventoryGetInventoryDevicesScan string
 
 const (
@@ -203762,9 +203738,10 @@ func (s InventoryGetInventoryExportCsvOK) Read(p []byte) (n int, err error) {
 	return s.Data.Read(p)
 }
 
-// Included: the devices included one by one (their network scan turned on), whatever their scan_scope
-// is now (paused or excluded too): the Devices list of Scans › Policy; off: the devices the box does
-// not scan by itself (scan_scope.on false). Filtered on the server, before the list is capped.
+// Included: the devices included one by one (their network scan turned on, or added by a person and
+// covered by no network), whatever their scan_scope is now (paused or excluded too): the Devices list
+// of Scans › Policy; off: the devices the box does not scan by itself (scan_scope.on false).
+// Filtered on the server, before the list is capped.
 type InventoryGetInventoryExportCsvScan string
 
 const (
@@ -205101,8 +205078,8 @@ type InventoryGetInventorySensorsOKSensorsItemUpnpReads struct {
 	// parse, mac_moved, off_link, error.
 	Failed InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed `json:"failed"`
 	// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
-	// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
-	// off, rate, ….
+	// box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate,
+	// ….
 	NotAsked InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked `json:"not_asked"`
 	// Requests kept until the device may be asked.
 	Pending int `json:"pending"`
@@ -205172,8 +205149,8 @@ func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed) init() Invent
 }
 
 // Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
-// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
-// off, rate, ….
+// box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate,
+// ….
 type InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked map[string]int
 
 func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked) init() InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked {
@@ -208755,8 +208732,8 @@ type InventoryPatchInventorySensorsIDOKUpnpReads struct {
 	// parse, mac_moved, off_link, error.
 	Failed InventoryPatchInventorySensorsIDOKUpnpReadsFailed `json:"failed"`
 	// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
-	// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
-	// off, rate, ….
+	// box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate,
+	// ….
 	NotAsked InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked `json:"not_asked"`
 	// Requests kept until the device may be asked.
 	Pending int `json:"pending"`
@@ -208826,8 +208803,8 @@ func (s *InventoryPatchInventorySensorsIDOKUpnpReadsFailed) init() InventoryPatc
 }
 
 // Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
-// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
-// off, rate, ….
+// box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate,
+// ….
 type InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked map[string]int
 
 func (s *InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked) init() InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked {
@@ -211125,7 +211102,6 @@ const (
 	InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal       InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_local"
 	InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded       InventoryPostInventoryBoxCheckOKRowsItemWhy = "excluded"
 	InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff      InventoryPostInventoryBoxCheckOKRowsItemWhy = "turned_off"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyByHand         InventoryPostInventoryBoxCheckOKRowsItemWhy = "by_hand"
 	InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt   InventoryPostInventoryBoxCheckOKRowsItemWhy = "address_doubt"
 	InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress   InventoryPostInventoryBoxCheckOKRowsItemWhy = "agent_address"
 	InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard         InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_card"
@@ -211144,7 +211120,6 @@ func (InventoryPostInventoryBoxCheckOKRowsItemWhy) AllValues() []InventoryPostIn
 		InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff,
-		InventoryPostInventoryBoxCheckOKRowsItemWhyByHand,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard,
@@ -211169,8 +211144,6 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalText() ([]byte, erro
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
-		return []byte(s), nil
-	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
 		return []byte(s), nil
@@ -211211,9 +211184,6 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalText(data []byte)
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
-		return nil
-	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
-		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
@@ -212929,9 +212899,9 @@ type InventoryPostInventoryDevicesReq struct {
 	Product OptString `json:"product"`
 	// Include the device in the automatic scans (its network scan turned on, audited as PUT
 	// /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from
-	// another role is 403 forbidden and nothing is added. A device with no address, or one that is not
-	// local, is added with its network scan at the default (off for a device added by hand). Left out or
-	// false: the default. The device's first check is not started here: the page asks for it (POST
+	// another role is 403 forbidden and nothing is added. false: its network scan is turned off. Left out:
+	// the default, on for an added device (as is true for one with no address yet, which is scanned once
+	// it has a local one). The device's first check is not started here: the page asks for it (POST
 	// /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it.
 	Scan OptBool `json:"scan"`
 	// Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the
@@ -213343,7 +213313,7 @@ type InventoryPostInventoryImportOK struct {
 	// The ids of the devices created, in the order of their rows in the file (the page starts the first
 	// checks of the first 64).
 	Ids []string `json:"ids"`
-	// Created devices whose network scan was turned on by scan (0 without it).
+	// Created devices in the automatic scans: those with a local address whose network scan is not off.
 	Included int `json:"included"`
 	// Of included, those whose address is outside every network (included as devices only).
 	IncludedOutside int `json:"included_outside"`
@@ -213478,7 +213448,8 @@ type InventoryPostInventoryImportReq struct {
 	// Include every imported device that has a local IPv4 address in the automatic scans (its network scan
 	// turned on, audited per device), as AddDeviceInput.scan; administrators only (403 forbidden, nothing
 	// imported). A file's network_scan off and regular_scan never are kept over it; a file's network_scan
-	// on is never taken. Left out or false: the default (off for a device added by hand).
+	// on is never taken. false: the network scan of every imported device is turned off. Left out: the
+	// default, on for an added device.
 	Scan   OptBool `json:"scan"`
 	SHA256 string  `json:"sha256"`
 	Size   int     `json:"size"`
@@ -215241,8 +215212,8 @@ type InventoryPutInventoryDevicesIDSourcesReq struct {
 	// scanned because of it. off: never read, not even its UPnP description. on and default: read (default
 	// clears an admin's off).
 	Ask OptInventoryPutInventoryDevicesIDSourcesReqAsk `json:"ask"`
-	// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
-	// default: still scanned by itself when its address is inside a network and it was found by a sensor.
+	// Default: the stored choice cleared: a device a person added is in the automatic scans wherever its
+	// address is, one still under To review only inside a network.
 	Scan OptInventoryPutInventoryDevicesIDSourcesReqScan `json:"scan"`
 	// Default: the stored choice cleared (on for a device a sensor found, off for one added by hand).
 	Snmp OptInventoryPutInventoryDevicesIDSourcesReqSnmp `json:"snmp"`
@@ -215386,8 +215357,8 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqAsk) UnmarshalText(data []byte)
 	}
 }
 
-// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
-// default: still scanned by itself when its address is inside a network and it was found by a sensor.
+// Default: the stored choice cleared: a device a person added is in the automatic scans wherever its
+// address is, one still under To review only inside a network.
 type InventoryPutInventoryDevicesIDSourcesReqScan string
 
 const (

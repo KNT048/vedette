@@ -42,7 +42,7 @@ describe('Scan policy: the devices included one by one', () => {
   it('no network is a valid scope: the Networks list says what happens without one; the tick says what saving without it does', async () => {
     inventorySettingsStore.update((s) => ({ ...s, lan_ranges: [] }))
     renderApp(POLICY, { role: 'admin' })
-    expect(await screen.findByText('No automatic network scanning. Vedette scans only devices you include or pick.', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText('No automatic network scanning. Vedette scans only devices you add, include or pick.', undefined, T)).toBeInTheDocument()
     // unticking says what saving without it does
     await userEvent.click(screen.getByRole('checkbox', { name: /I confirm these network/ }))
     expect(screen.getByText('Saving without the tick stops every active scan, picks and SNMP included.')).toBeInTheDocument()
@@ -76,6 +76,20 @@ describe('Scan policy: the devices included one by one', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Remove from automatic scans' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
     expect(sent).toEqual([{ path: '/api/v1/inventory/devices/a-srvad/sources', body: { scan: 'default' } }])
+    await waitFor(async () => expect(within(await devices()).queryByRole('link', { name: 'SRV-AD' })).toBeNull(), T)
+  })
+
+  it('Remove: an added device no network holds is listed without a stored choice, and removing it turns its scans off', async () => {
+    metaStore.set({})
+    assetsStore.update((l) => l.map((a) => (a.id === 'a-srvad' ? { ...a, ip: '10.77.0.9', approved: true } : a)))
+    const sent = capture()
+    renderApp(POLICY, { role: 'admin' })
+    await userEvent.click(await within(await devices()).findByRole('button', { name: 'Remove SRV-AD from the automatic scans' }, T))
+    const dlg = await screen.findByRole('dialog', { name: 'Remove SRV-AD from the automatic scans?' })
+    expect(dlg).toHaveTextContent('Vedette stops scanning it by itself.')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Remove from automatic scans' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    expect(sent).toEqual([{ path: '/api/v1/inventory/devices/a-srvad/sources', body: { scan: 'off' } }])
     await waitFor(async () => expect(within(await devices()).queryByRole('link', { name: 'SRV-AD' })).toBeNull(), T)
   })
 

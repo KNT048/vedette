@@ -1,5 +1,6 @@
 // "Scan this device automatically" where a person adds devices (Add a device by address and by SNMP, CSV import): ticked by default
-// for an administrator, who alone may include devices (AddDeviceInput.scan, ImportInput.scan); an operator reads who can. After the
+// for an administrator, who alone may change it (AddDeviceInput.scan, ImportInput.scan); a device an operator adds is scanned
+// automatically too (the server's default), and they read that. After the
 // save the page itself asks for the first check (POST /scanning/engines/nmap-discovery/run: a device stored on is in the scope, no
 // consent needed), so a new device is identified at once; when the page closes first, the next scan window checks it.
 import { useId, useState } from 'react'
@@ -28,6 +29,8 @@ export function useScanOnAdd() {
   const box = admin ? boxLevel(scanning.data) : null
   return {
     admin, on: admin && on, setOn, box, run,
+    /** What the add sends: the administrator's tick; an operator sends nothing, which is the default (scanned automatically). */
+    choice: admin ? { scan: on } : {},
     /** Asks for the first checks of the devices just added (the first 64): resolves to how many are checking now, 0 when the box
      *  cannot scan or the ask failed (the next window checks them then). */
     async firstChecks(ids: string[]): Promise<number> {
@@ -39,7 +42,7 @@ export function useScanOnAdd() {
 }
 export type ScanOnAdd = ReturnType<typeof useScanOnAdd>
 
-/** The checkbox with its line: an operator reads that an administrator turns scanning on; an address that is not local unticks it
+/** The checkbox with its line: an operator reads that the device is scanned automatically and who can change it; an address that is not local unticks it
  *  with why; a box that cannot scan says why with the fix. `label` names it ("Scan this device automatically", or the import's). */
 export function ScanOnAddField({ s, label, ip, hint }: { s: ScanOnAdd; label: string; /** The address typed (Add by address, SNMP). */ ip?: string; hint?: string }) {
   const { t } = useTranslation('scanning')

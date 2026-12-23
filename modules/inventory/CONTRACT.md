@@ -372,7 +372,7 @@ detail is in its doc comment.
   `upnp` (the description its root device announced, INV-47). `inv_asset.ask_source` is `off` (an admin turned it off), `on` or NULL
   (both read; `on` is a row stored before this rule and means the default); only `PUT /inventory/devices/{id}/sources` `ask` (admin,
   one audit row "asking the device: on|off|default") writes it; the box is 409 `box_device`. `AskPolicy(id, reader)` decides, in
-  order: every refusal of `ScopeOf` but `by_hand` (box or decoy, ignored, no or a non-local address, excluded, network scan turned off,
+  order: every refusal of `ScopeOf` but outside the networks (box or decoy, ignored, no or a non-local address, excluded, network scan turned off,
   address in doubt, agent address; a device added by hand is read too, its card binding the address); network discovery off for the
   box (`scanning_off`: `active.enabled` false, the switch "Network discovery" under Scans, Advanced; the box then sends devices no
   frame of its own, every reader); no card (`no_card`: the worker
@@ -692,12 +692,16 @@ detail is in its doc comment.
 **Devices and people**
 - **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version, or its maker alone (no software line, an
   address or a name needed, no version: `TestAddDeviceWithAMakerOnly`); a duplicate software is 409.
-- **INV-5** A device added by hand is not scanned or read by SNMP by itself until a person turns that source on (see INV-37), or an
-  administrator ticks scan when adding or importing it (`AddInput.Scan`, `Import(…, scan)`: only a local IPv4 address; 403
-  `forbidden` from another role; `AddManualDevice` never does). A person's pick may still check it with per-device consent
-  (`ScanDecision.Consentable`; sensor-active INV-21, scan INV-1). `TestContract_INV5_AddWithScanIsAnAdministratorsChoice`.
-- **INV-37** Network scan and SNMP are on, off or default per device (`scan_source`, `snmp_source`; default on for a discovered
-  device, off for one added by hand; a person may set default again, which clears the stored choice). A change is audited. Network
+- **INV-5** A device a person added is in the automatic scans by default, however it was added: by hand (with an address or not yet,
+  whoever adds it), by an import, "I have it", or from the found devices, inside or outside the networks (`scanFacts.included`: read
+  from the row, so no way of adding has to turn it on). Unticking scan at the add or the import (`AddInput.Scan`, `Import(…, scan)`
+  false) turns its network scan off; true stores the choice and is an administrator's (403 `forbidden` from another role). Adding a
+  found device outside the networks queues its first check (`scan_on`). A split keeps what held the device back (network scan off,
+  never scan: `TestSplit_KeepsWhatHeldTheDeviceBack`). SNMP is not read by itself on a device added by hand until a
+  person turns it on. `TestContract_INV5_AddWithScanIsAnAdministratorsChoice`, `TestContract_INV5_ManualDevicesAreScannedByDefault`,
+  `TestContract_INV5_AddingAFoundDeviceQueuesItsFirstCheck`.
+- **INV-37** Network scan and SNMP are on, off or default per device (`scan_source`, `snmp_source`; the network scan is on by
+  default; SNMP is on for a discovered device, off for one added by hand; a person may set default again, which clears the stored choice). A change is audited. Network
   scan on is the device included in the automatic scope (INV-62) at whatever address it has now; off keeps it out of every automatic
   scan even inside a network. A join rule keeps the kept row's own network scan setting (an audit line when it drops a person's on);
   a person's merge carries on; off on either row wins. The CSV export writes the stored values (`network_scan`, `regular_scan`); an
@@ -789,7 +793,9 @@ detail is in its doc comment.
   (`BoxIPs`), ignored, no address, an address that is not local, an exclusion, the network scan turned off; then a device included as
   one (network scan on; paused when it is known only by its address and two cards, or a card of a device a person kept separate from
   it, answered there within `ipTrust`: `address_doubt`; or when it is bound to an agent whose report alone moved it outside the
-  networks, `ip_agent_at`: `agent_address`), one added by hand and never turned on, then the networks. `ScanPolicy`, `VulnScanPolicy`
+  networks, `ip_agent_at`: `agent_address`; of an agent with no key only when the network scan was never set; a merge and a split carry the mark with
+  the address, `TestAJoinKeepsTheAgentAddressMark`, `TestSplit_KeepsTheAgentAddressMark`), then the networks. Included: its network scan turned on, or never set and
+  the device added by hand, or added and in no network (INV-5). `ScanPolicy`, `VulnScanPolicy`
   and `VulnScanPolicies` read it, so does the API's `scan_scope` on the Devices list and the device page (read in one batch for the
   list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping
   two devices separate does not. `TestContract_ScanScopeEqualsThePolicies`, `TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice`,
@@ -823,7 +829,7 @@ detail is in its doc comment.
   `ReplaceSoftware`.
 - **PRE-3 / POST-3** `ScanPolicy`: whether discovery may scan a device, at what rate, and why (INV-5, 7, 8, 62); never the box. The
   decision names the address it was decided for (`IP`), its scope reason (`Scope`) and whether a person's pick may cross the refusal
-  with consent (`Consentable`: turned off, added by hand, outside the scope, address in doubt; never never-scan, excluded, box,
+  with consent (`Consentable`: turned off, outside the scope, address in doubt; never never-scan, excluded, box,
   ignored, no or non-local address). `VulnScanPolicy` (PRE-3b): `explicit` only when a person picked exactly this device;
   `consented` only when that person also consented to it (it crosses exactly the Consentable refusals). POST-3c/3d: the careful and
   fragile flags.

@@ -86,7 +86,6 @@ func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac string, suggestio
 	d := UPnPDecision{MAC: mac, IP: f.addr}
 	switch sc := ScopeOf(f, st, box); sc.Reason {
 	case ScopeInsideNetwork, ScopeIncluded, ScopeIncludedInside, ScopeOutside:
-	case ScopeByHand: // added by hand: its card binds the address (checked below and by the worker's ARP table)
 	default:
 		d.Reason = sc.Reason
 		return d

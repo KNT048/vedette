@@ -500,7 +500,7 @@ func TestContract_INV8_ProtectedIPs(t *testing.T) {
 		have = append(have, a.String())
 	}
 	slices.Sort(have)
-	want := []string{"192.168.10.2", "192.168.10.3", "192.168.10.40", "192.168.10.43", "192.168.10.44"}
+	want := []string{"192.168.10.2", "192.168.10.40", "192.168.10.43", "192.168.10.44"}
 	if !slices.Equal(have, want) {
 		t.Fatalf("protected = %v\nwant       %v", have, want)
 	}

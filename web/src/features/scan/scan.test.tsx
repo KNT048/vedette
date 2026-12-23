@@ -75,9 +75,10 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     assetsStore.update((l) => l.map((a) => (a.id === 'a-web01' ? { ...a, origin: 'manual' as const } : a.id === 'a-unk01' ? { ...a, approved: true } : a)))
     as('u-admin')
     expect((await fetch(`${base()}/inventory/devices/a-srvad`, json('PATCH', { regular_scan: 'never' }))).status).toBe(200)
+    expect((await fetch(`${base()}/inventory/devices/a-web01/sources`, json('PUT', { scan: 'off' }))).status).toBe(200)
     const items = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; label: string; fragile: boolean; selectable: boolean; reason: string | null }[]
     const byId = (id: string) => items.find((x) => x.id === id)!
-    // Added by hand and never included: outside the automatic scope, so a pick needs the person's consent (override); included, a pick is enough
+    // Its network scan turned off: outside the automatic scope, so a pick needs the person's consent (override); included, a pick is enough
     expect(byId('a-web01')).toMatchObject({ selectable: false, reason: 'needs_consent' })
     as('u-op')
     const asked = await postRun(['a-web01'])
@@ -86,7 +87,7 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     const stray = await fetch(`${base()}/scans/runs`, json('POST', { targets: ['a-web01'], override: ['a-nas02'] }))
     expect((await stray.json()).error.code).toBe('bad_override')
     as('u-admin')
-    expect((await fetch(`${base()}/inventory/devices/a-web01/sources`, json('PUT', { scan: 'on' }))).status).toBe(200)
+    expect((await fetch(`${base()}/inventory/devices/a-web01/sources`, json('PUT', { scan: 'default' }))).status).toBe(200)
     const again = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; selectable: boolean; reason: string | null }[]
     expect(again.find((x) => x.id === 'a-web01')).toMatchObject({ selectable: true, reason: null })
     expect(byId('a-nas02')).toMatchObject({ selectable: true, fragile: true })

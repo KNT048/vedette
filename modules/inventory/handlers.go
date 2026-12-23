@@ -27,10 +27,18 @@ func NewHandlers(svc *Service) *Handlers { return &Handlers{svc: svc} }
 // convert re-reads v, through its JSON form, as the generated type T.
 func convert[T any](v any) (*T, error) { return apijson.Into[T](v) }
 
+// scanChoice is the request's scan field: nil when it was left out (the default, on).
+func scanChoice(o oas.OptBool) *bool {
+	if v, ok := o.Get(); ok {
+		return &v
+	}
+	return nil
+}
+
 // adminForScan refuses scan=true from anyone but an administrator (403 forbidden): adding and importing devices are an operator's,
 // turning a device's network scan on is an administrator's (PUT /inventory/devices/{id}/sources).
-func adminForScan(ctx context.Context, scan bool) error {
-	if p, ok := server.PrincipalFrom(ctx); scan && (!ok || p.Role != routes.Admin) {
+func adminForScan(ctx context.Context, scan *bool) error {
+	if p, ok := server.PrincipalFrom(ctx); scan != nil && *scan && (!ok || p.Role != routes.Admin) {
 		return apierr.Forbidden()
 	}
 	return nil
@@ -116,7 +124,7 @@ func (h *Handlers) InventoryPostInventoryDevices(ctx context.Context, req *oas.I
 	if err != nil {
 		return nil, err
 	}
-	scan := req.Scan.Or(false)
+	scan := scanChoice(req.Scan)
 	if err := adminForScan(ctx, scan); err != nil {
 		return nil, err
 	}
@@ -664,7 +672,7 @@ func (h *Handlers) InventoryPostInventoryImport(ctx context.Context, req *oas.In
 	if err != nil {
 		return nil, err
 	}
-	scan := req.Scan.Or(false)
+	scan := scanChoice(req.Scan)
 	if err := adminForScan(ctx, scan); err != nil {
 		return nil, err
 	}

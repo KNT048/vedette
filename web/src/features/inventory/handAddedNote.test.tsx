@@ -6,8 +6,7 @@ import { server } from '@/test/server'
 import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { ensureBox } from './mocks'
 
-// A device added by hand says why it is not scanned automatically once: on the Scanning block's switch ("Off: added by hand"). Every
-// other place says what it means, and a person's check still reaches it with consent.
+// A device added by hand is scanned automatically like any other: its page never says it is left out, and the Scanning block says it is on.
 vi.setConfig({ testTimeout: 30_000 })
 beforeEach(() => ensureBox())
 
@@ -25,17 +24,16 @@ const noRuns = () => server.use(http.get('*/api/v1/scans/runs', () => HttpRespon
 const fragileHint = () => screen.getByRole('switch', { name: 'Fragile (one gentle scan only)' }).closest('dd') as HTMLElement
 const notes = () => document.body.textContent?.match(NOTE)?.length ?? 0
 
-describe('the device page of a device added by hand says why it is not scanned once', () => {
-  it('the reason shows once, on the Scanning switch; the fragile row explains fragile; Last checks keeps its check, which asks first', async () => {
+describe('the device page of a device added by hand', () => {
+  it('scanned automatically by default; the fragile row explains fragile; Last checks keeps its check', async () => {
     sessionStore.set({ userId: 'u-admin' })
     modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' || m.id === 'scan' ? { ...m, enabled: true } : m)))
     noRuns()
     addDevice({ origin: 'manual' })
     renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
     const block = await screen.findByRole('region', { name: 'Scanning' }, T)
-    expect(await within(block).findByTestId('scope-line', undefined, T)).toHaveTextContent('Off: added by hand')
-    expect(screen.getByRole('switch', { name: 'Scan automatically' })).not.toBeChecked()
-    await vi.waitFor(() => expect(notes()).toBe(1), T)
+    expect(await within(block).findByTestId('scope-line', undefined, T)).toHaveTextContent('On: included as a device, also inside 192.168.10.0/24')
+    expect(screen.getByRole('switch', { name: 'Scan automatically' })).toBeChecked()
 
     // the fragile row says what fragile means, not why the device is not scanned
     expect(fragileHint()).not.toHaveTextContent(/added by hand/i)
@@ -53,30 +51,6 @@ describe('the device page of a device added by hand says why it is not scanned o
     renderApp('/devices/a-hand1?tab=services')
     const tip = await screen.findByRole('button', { name: 'About No open port seen yet' }, T)
     expect(tip).toHaveAccessibleDescription(/press Check this device now under Last checks on the Overview tab/)
-    expect(notes()).toBe(0)
-  })
-
-  it('SNMP feeding it and its automatic scans still off: the Scanning switch still says why, once', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    addDevice({ origin: 'manual' })
-    modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: true } : m)))
-    // saving its SNMP settings turns SNMP on for it; its network scan stays off
-    const res = await fetch(`${location.origin}/api/v1/inventory/snmp/devices/a-hand1`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 'v2c', community: 'ro-community-1' }) })
-    expect(res.status).toBe(200)
-    renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
-    const block = await screen.findByRole('region', { name: 'Scanning' }, T)
-    expect(await within(block).findByTestId('scope-line', undefined, T)).toHaveTextContent('Off: added by hand')
-    expect(notes()).toBe(1)
-  })
-
-  it('included: it reads as included, and nowhere says added by hand', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    addDevice({ origin: 'manual' })
-    const res = await fetch(`${location.origin}/api/v1/inventory/devices/a-hand1/sources`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scan: 'on' }) })
-    expect(res.status).toBe(200)
-    renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
-    const block = await screen.findByRole('region', { name: 'Scanning' }, T)
-    expect(await within(block).findByTestId('scope-line', undefined, T)).toHaveTextContent('On: included as a device, also inside 192.168.10.0/24')
     expect(notes()).toBe(0)
   })
 

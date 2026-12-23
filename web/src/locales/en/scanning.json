@@ -183,13 +183,13 @@
   "scope": {
     "open": "Confirm the scope",
     "dialogTitle": "Confirm what Vedette may scan",
-    "dialogDescription": "Vedette scans these networks and the devices you include, and nothing else by itself.",
+    "dialogDescription": "Vedette scans these networks and the devices you add or include, and nothing else by itself.",
     "dialogInfo": "Internal IPv4 networks only (RFC 1918 or 100.64.0.0/10), and none is needed: devices can be included one by one. Both stay editable under Scans, Scan policy.",
     "rangesHint": "For example 192.168.10.0/24.",
     "save": "Add and confirm",
     "saved": "Network ranges saved and confirmed",
     "current": "Ranges now",
-    "noneYet": "No network yet: only the devices you include are scanned.",
+    "noneYet": "No network yet: only the devices you add or include are scanned.",
     "confirmedBy": "Confirmed by {{by}}.",
     "notConfirmed": "Not confirmed yet.",
     "addOptional": "A network to add (optional)",
@@ -207,7 +207,8 @@
   "safety": {
     "adminOnly": "Only an admin can change these settings. You can still read them.",
     "appliesTo": "Set once for every engine on your LAN: network discovery, service versions, SNMP and the safe checks. Scans of your public targets follow their own testing terms and are not covered here yet, except the window: their scheduled scans start only inside it.",
-    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you include or pick. Changing the networks asks for the confirmation again.",
+    "removedStillScanned": "Devices already added in a network you remove are still scanned. To stop that, exclude the network's addresses.",
+    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you add, include or pick. Changing the networks asks for the confirmation again.",
     "confirmedBy": "Confirmed on {{date}} by {{by}}.",
     "confirmAgain": "The networks changed: tick the confirmation again.",
     "notConfirmed": "Not confirmed yet: no active scan leaves the box until you tick it.",
@@ -276,7 +277,7 @@
       "remove": "Remove",
       "editNamed": "Edit range {{value}}",
       "removeNamed": "Remove range {{value}}",
-      "none": "No automatic network scanning. Vedette scans only devices you include or pick.",
+      "none": "No automatic network scanning. Vedette scans only devices you add, include or pick.",
       "duplicate": "{{value}} is already in the list.",
       "note": "{{from}} was added as {{to}}, the first address of its range.",
       "problem": {
@@ -648,7 +649,7 @@
       "fragile_other": "{{count}} devices are treated as fragile",
       "fragileWhy": "Scanned once, gently, when first seen, then not scanned again. Check that the list is right.",
       "fragileFix": "Review them",
-      "noNetworkWhy": "Vedette scans only the devices you include or pick. Add a network to find new devices by itself."
+      "noNetworkWhy": "Vedette scans only the devices you add, include or pick. Add a network to find new devices by itself."
     },
     "runningTitle": "Scanners now",
     "board": {
@@ -734,7 +735,6 @@
     "consentAdmin": "An admin can confirm these: only an administrator can scan a device outside the automatic scans, or include it in them. The other devices are checked now.",
     "consent": {
       "outside_networks": "outside your networks",
-      "by_hand": "added by hand, not included",
       "turned_off": "automatic scans turned off",
       "agent_address": "paused: its address comes only from its agent",
       "address_doubt": "paused: another device answered at its address",
@@ -775,14 +775,14 @@
     "info": "Whether Vedette scans this device by itself, and how gently. Check this device now is not bound by it: it asks you first when the device is outside the automatic scans.",
     "switch": "Scan automatically",
     "switchInfo": "On: the device is in the automatic scans (Scans, Scan policy, Devices) at whatever address it has now, inside or outside your networks. Off: Vedette does not scan it by itself, even inside a network. Exclusions, the scan window, fragile devices and never scan still apply.",
+    "waitsForIp": "On: scanned once it has an IP address",
     "savedOn": "{{name}} is included in the automatic scans",
     "savedOff": "{{name}} is no longer scanned automatically",
     "reason": {
       "inside_network": "On: inside {{cidr}}",
       "included": "On: included as a device",
       "included_inside": "On: included as a device, also inside {{cidr}}",
-      "outside_networks": "Off: outside your networks. Turn it on to include it.",
-      "by_hand": "Off: added by hand",
+      "outside_networks": "Off: outside your networks. Add the device or turn this on to include it.",
       "turned_off": "Off: turned off, not scanned automatically even inside a network",
       "excluded": "Off: excluded, never touched",
       "ignored": "Off: ignored",
@@ -807,7 +807,7 @@
   },
   "addScan": {
     "label": "Scan this device automatically",
-    "adminOnly": "An admin can turn on scanning for it.",
+    "adminOnly": "Vedette scans it automatically. An admin can turn that off.",
     "notLocal": "Not a local address: Vedette scans only addresses on your own network.",
     "off": "Not scanned automatically. You can still check it from its page.",
     "onHint": "Vedette checks it right after you add it, then in its automatic scans.",

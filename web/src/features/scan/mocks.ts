@@ -223,7 +223,6 @@ const identRow = (t: ScanTarget, found: string[], reason: IdentReason | null, no
 function identOne(t: ScanTarget): RunIdentRow {
   const a = assetsStore.get().find((x: Asset) => x.id === t.id)
   if (!a) return identRow(t, [], 'not_scanned')
-  if (a.origin === 'manual') return identRow(t, [], 'declared_by_hand')
   if (a.fragile && a.kind !== 'unknown') return identRow(t, [], 'gentle_only')
   const found = [...(a.os ? [`Operating system: ${a.os.value}`] : []), ...(a.kind !== 'unknown' ? [`Type: ${a.kind}`] : []), ...a.software.slice(0, 18).map((s) => `Software: ${s.display}`)]
   if (a.software.some((s) => s.version)) return identRow(t, found, null)

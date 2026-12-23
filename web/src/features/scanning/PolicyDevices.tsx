@@ -81,13 +81,14 @@ function IncludedRow({ d, disabled, onRemove }: { d: DeviceRow; disabled: boolea
   )
 }
 
-/** Remove one device from the list: its network scan back to the default (PUT /inventory/devices/{id}/sources {scan: default}). A
- *  device a sensor found inside a network is still scanned there by itself; the dialog says so. */
+/** Remove one device from the list (PUT /inventory/devices/{id}/sources): one a sensor found inside a network goes back to the default,
+ *  so it is still scanned through that network, and the dialog says so; any other is turned off, since an added device is scanned
+ *  automatically by default. */
 function RemoveDialog({ d, onClose }: { d: DeviceRow; onClose: () => void }) {
   const { t } = useTranslation('scanning')
   const set = useSetDeviceScan()
   const say = useOutcomeWords()
-  const inside = d.scan_scope?.inside_cidr
+  const inside = d.origin === 'manual' ? undefined : d.scan_scope?.inside_cidr
   const name = nameOfRow(d)
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
@@ -95,7 +96,7 @@ function RemoveDialog({ d, onClose }: { d: DeviceRow; onClose: () => void }) {
         <DialogFooter error={set}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
           <Button variant="primary" busy={set.isPending} busyLabel={t('common:busy.removing')}
-            onClick={() => set.mutate({ ids: [d.id], scan: 'default' }, { onSuccess: (r) => { say.toast(r.outcome, { said: t('policyDevices.removed', { name }), device: { id: d.id, name } }); onClose() } })}>{t('policyDevices.removeConfirm')}</Button>
+            onClick={() => set.mutate({ ids: [d.id], scan: inside ? 'default' : 'off' }, { onSuccess: (r) => { say.toast(r.outcome, { said: t('policyDevices.removed', { name }), device: { id: d.id, name } }); onClose() } })}>{t('policyDevices.removeConfirm')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

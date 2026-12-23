@@ -57,8 +57,8 @@ func TestSplit_GivesBackTheHandAddedDeviceItsSoftwareAndOrigin(t *testing.T) {
 	if back != hand {
 		t.Fatalf("split gave %s, want %s", back, hand)
 	}
-	if d := e.device(back); d.Origin != "manual" {
-		t.Errorf("origin after the split = %q, want manual", d.Origin)
+	if d := e.device(back); d.Origin != "manual" || d.ScanSource != inventory.SourceOn {
+		t.Errorf("after the split: origin %q, network scan %s; want manual, on", d.Origin, d.ScanSource)
 	}
 	if got := e.presentLines(back); !slices.Equal(got["esxi"], []string{"manual"}) {
 		t.Errorf("software given back: %v, want the ESXi line entered by hand", got)
@@ -378,5 +378,78 @@ func TestSplit_AfterALaterMergeTheThirdDeviceKeepsItsOwnEntry(t *testing.T) {
 	}
 	if got := e.presentLines(c)["esxi"]; !slices.Equal(got, []string{"manual"}) {
 		t.Errorf("the third device's own entry: %v, want it kept", got)
+	}
+}
+
+// What held a merged device back from the scans (network scan off, never scan) holds it after the split too, also when a person turned
+// the kept device's scan on in between: a split never starts a scan.
+func TestSplit_KeepsWhatHeldTheDeviceBack(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.30.0/24")
+	off, on, never := false, inventory.SourceOn, "never"
+	hand := e.addDevice(inventory.AddInput{CatalogID: "fortigate", Name: "fw", IP: "192.0.2.90", Scan: &off})
+	if err := e.svc.PatchDevice(e.ctx(), admin, hand, inventory.Patch{RegularScan: &never}); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	e.record(vmCard(vmCard1, "192.0.2.131", "")...)
+	vm := e.idOf("192.0.2.131")
+	if err := e.svc.Merge(e.ctx(), admin, vm, hand); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetSources(e.ctx(), admin, vm, &on, nil); err != nil {
+		t.Fatal(err)
+	}
+	back, err := e.svc.Split(e.ctx(), admin, vm, "192.0.2.90")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := e.device(back); d.ScanSource != inventory.SourceOff || d.RegularScan != "never" {
+		t.Errorf("after the split: network scan %s, regular scan %s; want off, never", d.ScanSource, d.RegularScan)
+	}
+}
+
+// An address only an agent reported stays marked through a merge and a split, whichever device was kept and whichever address is split
+// off: the device that has it again is paused, not scanned there by default.
+func TestSplit_KeepsTheAgentAddressMark(t *testing.T) {
+	t.Parallel()
+	for _, agentKept := range []bool{false, true} {
+		for _, splitAgent := range []bool{false, true} {
+			e := newEnv(t)
+			e.confirmScope("192.168.30.0/24")
+			const agentIP, seenIP = "192.0.2.24", "192.168.30.20"
+			e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr(agentIP)}, Field: observe.Hostname, Value: "laptop", Source: observe.Agent, Confidence: 0.9})
+			e.tick(time.Minute)
+			e.record(vmCard(vmCard1, seenIP, "")...)
+			byAgent, seen := e.idOf(agentIP), e.idOf(seenIP)
+			for _, id := range []string{byAgent, seen} {
+				if err := e.svc.Approve(e.ctx(), admin, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.exec(`UPDATE inv_asset SET ip = '100.66.0.24' WHERE id = ?`, byAgent) // a local address outside the networks
+			into, from := seen, byAgent
+			if agentKept {
+				into, from = byAgent, seen
+			}
+			if err := e.svc.Merge(e.ctx(), admin, into, from); err != nil {
+				t.Fatal(err)
+			}
+			split := seenIP
+			if splitAgent {
+				split = "100.66.0.24"
+			}
+			if _, err := e.svc.Split(e.ctx(), admin, into, split); err != nil {
+				t.Fatal(err)
+			}
+			d, err := e.svc.ScanPolicy(e.ctx(), e.idOf("100.66.0.24"))
+			if err != nil || d.Allowed || d.Scope != inventory.ScopeAgentAddress {
+				t.Errorf("agent's device kept %v, its address split off %v: %+v, %v; want paused", agentKept, splitAgent, d, err)
+			}
+			if d, err := e.svc.ScanPolicy(e.ctx(), e.idOf(seenIP)); err != nil || !d.Allowed {
+				t.Errorf("agent's device kept %v, its address split off %v: the seen device %+v, %v; want scanned", agentKept, splitAgent, d, err)
+			}
+		}
 	}
 }

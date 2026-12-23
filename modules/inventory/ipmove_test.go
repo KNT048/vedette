@@ -419,7 +419,7 @@ func TestContract_829_AListAtAStaleAddressMakesNoDevice(t *testing.T) {
 	}
 }
 
-// Review r2 H-new-1 of #872: the sweep's silence says nothing about a device it never probes (a device added by hand, a fragile or
+// Review r2 H-new-1 of #872: the sweep's silence says nothing about a device it never probes (one whose network scan is off, a fragile or
 // unclassified one after its first scan, one set to "never", one outside the confirmed scope): a quiet one keeps its Wazuh facts
 // however long since a MAC sighting, while the sweep runs.
 func TestContract_829_ADeviceTheSweepSkipsKeepsItsFacts(t *testing.T) {
@@ -428,8 +428,9 @@ func TestContract_829_ADeviceTheSweepSkipsKeepsItsFacts(t *testing.T) {
 		e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr(ip)}, Field: observe.OS, Value: os, Source: observe.Agent, Confidence: 0.9})
 	}
 	cases := map[string]func(e *env) (id, ip string){
-		"hand-added and bound": func(e *env) (string, string) {
-			id := e.addDevice(inventory.AddInput{Vendor: "Canonical", Product: "Ubuntu", IP: "10.0.18.20", Name: "srv"})
+		"network scan turned off": func(e *env) (string, string) {
+			off := false
+			id := e.addDevice(inventory.AddInput{Vendor: "Canonical", Product: "Ubuntu", IP: "10.0.18.20", Name: "srv", Scan: &off})
 			e.record(arp(xenMAC, "10.0.18.20")...)
 			return id, "10.0.18.20"
 		},

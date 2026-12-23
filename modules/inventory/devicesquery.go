@@ -184,7 +184,13 @@ func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk,
 	}
 	switch f.Scan {
 	case ScanFilterIncluded:
-		add("coalesce(a.scan_source, '') = ?", SourceOn)
+		var ids []string
+		for id, sc := range scopes {
+			if sc.listed {
+				ids = append(ids, id)
+			}
+		}
+		add("a.id IN (SELECT value FROM json_each(?))", jsonList(ids))
 	case ScanFilterOff:
 		var ids []string
 		for id, sc := range scopes {

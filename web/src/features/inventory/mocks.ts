@@ -56,9 +56,10 @@ const sourceOf = (a: Asset, which: 'scan_source' | 'snmp_source'): 'on' | 'off' 
   if (metaStore.get()[a.id]?.ignored_at) return 'off' // Off while ignored; the stored choice stays for when it is watched again
   const stored = metaStore.get()[a.id]?.[which]
   if (stored) return stored
+  if (which === 'scan_source') return 'on'
   if (a.origin === 'manual') return 'off'
   // outside the LAN ranges a discovered device's default SNMP does not reach it; it shows off until a person turns it on
-  if (which === 'snmp_source' && IPV4_RE.test(a.ip) && !inList(a.ip, loadSettings().lan_ranges)) return 'off'
+  if (IPV4_RE.test(a.ip) && !inList(a.ip, loadSettings().lan_ranges)) return 'off'
   return 'on'
 }
 export type StoredObs = Omit<Observation, 'current'>
@@ -477,9 +478,17 @@ const scanInfo = (a: Asset) => ({
 })
 /** The local addresses (as the box's localnet): RFC 1918 and the shared range of 100.64.0.0/10. */
 const LOCAL_NETS = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10']
+/** In the automatic scope as a device (inventory scanFacts.included): turned on, or never set and added by a person (by hand, or a found
+ *  one no network holds). */
+const included = (a: Pick<Asset, 'id' | 'ip' | 'origin' | 'approved'>) => {
+  const stored = metaStore.get()[a.id]?.scan_source
+  if (stored || a.id === BOX_ID || !IPV4_RE.test(a.ip) || !inList(a.ip, LOCAL_NETS)) return stored === 'on'
+  return a.origin === 'manual' || (a.approved && !inList(a.ip, loadSettings().lan_ranges))
+}
 /** The device's place in the automatic scope, as the box's ScopeOf decides it: the box, ignored, no address, not local, excluded,
- *  turned off, then included (paused when its address is in doubt), added by hand, inside or outside the networks. */
-export function scopeOf(a: Pick<Asset, 'id' | 'ip' | 'origin'>): ScanScope {
+ *  turned off, then included (turned on, added by hand, or added and in no network; paused when its address is in doubt), inside or
+ *  outside the networks. */
+export function scopeOf(a: Pick<Asset, 'id' | 'ip' | 'origin' | 'approved'>): ScanScope {
   const st = loadSettings()
   const m = metaStore.get()[a.id]
   const ip = IPV4_RE.test(a.ip) ? a.ip : ''
@@ -491,8 +500,7 @@ export function scopeOf(a: Pick<Asset, 'id' | 'ip' | 'origin'>): ScanScope {
   if (!inList(ip, LOCAL_NETS)) return at(false, 'not_local')
   if (inList(ip, st.active.exclusions)) return at(false, 'excluded')
   if (m?.scan_source === 'off') return at(false, 'turned_off')
-  if (m?.scan_source === 'on') return m.scan_pause ? at(false, m.scan_pause) : at(true, inside ? 'included_inside' : 'included')
-  if (a.origin === 'manual') return at(false, 'by_hand')
+  if (included(a)) return m?.scan_pause ? at(false, m.scan_pause) : at(true, inside ? 'included_inside' : 'included')
   return inside ? at(true, 'inside_network') : at(false, 'outside_networks')
 }
 // The box is always "just seen": it is the machine running Vedette.
@@ -694,7 +702,7 @@ function deviceFilter(url: string): ((r: DeviceRow) => boolean) | Response {
   const scan = p.get('scan')
   if (scan !== null && scan !== '' && scan !== 'included' && scan !== 'off') return fail(400, 'invalid', 'The parameter "scan" is not valid.')
   return (r) =>
-    (!scan || (scan === 'included' ? metaStore.get()[r.id]?.scan_source === 'on' : r.scan_scope?.on === false))
+    (!scan || (scan === 'included' ? included(r) : r.scan_scope?.on === false))
     && (r.ignored_at !== null) === (ignored === true) // An ignored device only when asked for
     && (approved === null || r.approved === approved)
     && (fragile === null || r.fragile === fragile)
@@ -768,10 +776,16 @@ function mergeRefusal(into: string, from: string[], request: Request) {
 }
 const notFound = (_request?: Request) => fail(404, 'not_found', 'No such device. It may have been removed; go back to the list to see the remaining devices.')
 
-/** scan=true of Add and Import: a device with a local IPv4 address gets its network scan turned on (audited as the switch); one
- *  with no address or another address keeps the default. Returns whether it was included. */
-function includeAdded(a: Asset): boolean {
+/** The scan choice of Add and Import: true turns the network scan of a device with a local IPv4 address on, false turns it off (both
+ *  audited as the switch); left out, the default (on). Returns whether the device is in the automatic scans. */
+function includeAdded(a: Asset, scan: boolean | undefined): boolean {
+  if (scan === false) {
+    metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], scan_source: 'off' } }))
+    audit('inventory.set_source', a.hostname ?? a.id, 'network scan: off')
+    return false
+  }
   if (!IPV4_RE.test(a.ip) || !inList(a.ip, LOCAL_NETS)) return false
+  if (scan === undefined) return true
   metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], scan_source: 'on' } }))
   audit('inventory.set_source', a.hostname ?? a.id, 'network scan: on')
   return true
@@ -904,8 +918,8 @@ function ipNote(ip: string, ranges: string[], included = false): string {
   const priv = isPrivateCidr(`${ip}/32`) || (a === 169 && b === 254) || a === 127 // local networks incl. 100.64/10, link-local, loopback
   if (ranges.some((r) => { const c = cidrRange(r); const n = ip.split('.').reduce((x, y) => x * 256 + Number(y), 0); return n >= c.base && n < c.base + c.size })) return ''
   if (!priv) return `IP ${ip} is a public address. The device was added, but Vedette scans only local addresses.`
-  // included one by one, a device outside the networks is scanned all the same: no word needed
-  if (ranges.length && !included) return `IP ${ip} is outside your saved networks. The device was added; Vedette scans it only when you include it or pick it.`
+  if (ranges.length && included) return `IP ${ip} is outside your saved networks. The device was added and included in the automatic scans.`
+  if (ranges.length) return `IP ${ip} is outside your saved networks. The device was added; Vedette scans it only when you include it or pick it.`
   return ''
 }
 const MAX_IMPORT_BYTES = 200_000
@@ -1337,7 +1351,7 @@ export const handlers = [
     const a = createManual(v.entry ?? null, { ...v, maker })
     const display = v.entry?.display ?? maker
     audit('inventory.add_manual', display, v.ip || undefined)
-    if (input.scan === true) includeAdded(a)
+    includeAdded(a, input.scan)
     return HttpResponse.json({ id: a.id, display, kev_cves: v.entry?.kev_count ?? 0, outcome: done() } satisfies WithOutcome<AddDeviceResult>, { status: 201 })
   }),
 
@@ -1962,12 +1976,12 @@ export const handlers = [
       const made = createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also })
       res.ids.push(made.id)
       res.created++
-      if (b.scan === true && includeAdded(made)) {
+      if (includeAdded(made, b.scan)) {
         res.included++
         if (!inList(made.ip, ranges)) res.included_outside++
       }
       for (const message of notes) res.notes.push({ line, message })
-      const note = v.ip ? ipNote(v.ip, ranges, b.scan === true) : ''
+      const note = v.ip ? ipNote(v.ip, ranges, b.scan !== false) : ''
       if (note) res.notes.push({ line, message: note })
     })
     audit('inventory.import', b.filename ? String(b.filename).slice(0, 80) : 'csv', `${res.created} devices, ${res.errors.length} errors`)

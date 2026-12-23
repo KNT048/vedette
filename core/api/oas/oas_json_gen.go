@@ -324257,8 +324257,6 @@ func (s *InventoryGetInventoryDevicesIDOKAssetScanScopeReason) Decode(d *jx.Deco
 		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonIncludedInside
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks:
 		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonOutsideNetworks
-	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand:
-		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonByHand
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff:
 		*s = InventoryGetInventoryDevicesIDOKAssetScanScopeReasonTurnedOff
 	case InventoryGetInventoryDevicesIDOKAssetScanScopeReasonExcluded:
@@ -330226,8 +330224,6 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decode
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
-	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
-		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
@@ -335880,8 +335876,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemScanScopeReason) Decode(d *jx.De
 		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonIncludedInside
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks:
 		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonOutsideNetworks
-	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand:
-		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonByHand
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff:
 		*s = InventoryGetInventoryDevicesOKItemsItemScanScopeReasonTurnedOff
 	case InventoryGetInventoryDevicesOKItemsItemScanScopeReasonExcluded:
@@ -349153,8 +349147,6 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) erro
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
-	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
-		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:

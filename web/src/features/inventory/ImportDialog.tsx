@@ -49,7 +49,7 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
     try {
       const text = await readText(file)
       const sha256 = await sha256Hex(text)
-      imp.mutate({ filename: file.name, size: file.size, sha256, text, ...(scan.admin ? { scan: scan.on } : {}) }, {
+      imp.mutate({ filename: file.name, size: file.size, sha256, text, ...scan.choice }, {
         onSuccess: async (r) => {
           setChecking(await firstChecks(r))
           setResult(r)

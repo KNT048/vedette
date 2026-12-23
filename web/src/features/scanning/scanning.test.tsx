@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient } from '@/app/App'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { assetsStore, auditStore, modulesStore, sessionStore } from '@/mocks/stores'
-import { inventorySettingsStore } from '@/features/inventory/mocks'
+import { inventorySettingsStore, metaStore } from '@/features/inventory/mocks'
 import { exposureTargetsStore, exposureTreeStore, greenboneChoiceStore } from '@/features/exposure/mocks'
 import { scanningPoll } from './api'
 import { ScanNowButton, ScansRunningIndicator } from './ScanNow'
@@ -491,6 +491,7 @@ describe('#877', () => {
   it('M2: Select all → Scan selected counts every ticked device; the dialog names the ones that need consent and the box, and Don\'t scan these sends the rest', async () => {
     const pc = assetsStore.get().find((a) => a.id === 'a-pc01')!
     assetsStore.update((l) => [...l, { ...pc, id: 'a-man1', ip: '192.168.10.240', mac: null, hostname: 'MAN-ONE', origin: 'manual' }])
+    metaStore.update((m) => ({ ...m, 'a-man1': { scan_source: 'off' } }))
     const cap = await capture((m, p) => m === 'POST' && p.endsWith('/scanning/engines/nmap-discovery/run'))
     renderApp('/devices')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select every device shown' }, { timeout: 4000 }))
@@ -499,7 +500,7 @@ describe('#877', () => {
     expect(screen.queryByText(/Not in Scan selected/)).toBeNull()
     await userEvent.click(scan)
     const dlg = await screen.findByRole('dialog', { name: `Scan ${all} selected devices` })
-    expect(within(within(dlg).getByTestId('pick-consent')).getByText('MAN-ONE').closest('li')).toHaveTextContent('added by hand, not included')
+    expect(within(within(dlg).getByTestId('pick-consent')).getByText('MAN-ONE').closest('li')).toHaveTextContent('automatic scans turned off')
     expect(within(within(dlg).getByTestId('pick-blocked')).getByText('the Vedette box itself')).toBeInTheDocument()
     await userEvent.click(within(dlg).getByRole('button', { name: "Don't scan these" }))
     await waitFor(() => expect(cap.sent).toHaveLength(1))

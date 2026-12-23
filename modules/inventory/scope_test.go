@@ -11,9 +11,9 @@ import (
 )
 
 // The device page and the Devices list show the automatic scope the box applies: scan_scope is decided by the one function ScanPolicy
-// and VulnScanPolicy read, for every row of the scope table (inside a network, outside, added by hand, included, turned off, excluded,
+// and VulnScanPolicy read, for every row of the scope table (inside a network, outside, added by hand or from the found ones, included, turned off, excluded,
 // ignored, the box, not local, no address, an address in doubt, an address only the device's agent reported). A refusal a
-// person's pick may cross with consent is exactly turned off, added by hand, outside the scope and an address in doubt.
+// person's pick may cross with consent is exactly turned off, outside the scope and an address in doubt.
 func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -43,6 +43,18 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	inside := found(1, "192.168.30.20", "pc")
 	outside := found(2, "100.66.0.20", "pc")
 	hand := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.30.30"})
+	handDefaultFar := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "100.66.0.31"})
+	approve := func(id string) string {
+		t.Helper()
+		if err := e.svc.Approve(e.ctx(), who, id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	addedInside, addedFar := approve(found(10, "192.168.30.50", "pc")), approve(found(11, "100.66.0.51", "pc"))
+	addedOff := found(12, "100.66.0.52", "pc")
+	set(addedOff, off)
+	approve(addedOff)
 	handFar := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "100.66.0.30"})
 	set(handFar, on)
 	onInside := found(3, "192.168.30.40", "pc")
@@ -80,7 +92,11 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 	}{
 		{"inside a network", inside, inventory.ScopeInsideNetwork, true, false, "192.168.30.0/24"},
 		{"outside every network", outside, inventory.ScopeOutside, false, true, ""},
-		{"added by hand", hand, inventory.ScopeByHand, false, true, "192.168.30.0/24"},
+		{"added by hand inside", hand, inventory.ScopeIncludedInside, true, false, "192.168.30.0/24"},
+		{"added by hand outside", handDefaultFar, inventory.ScopeIncluded, true, false, ""},
+		{"found and added inside", addedInside, inventory.ScopeInsideNetwork, true, false, "192.168.30.0/24"},
+		{"found and added outside", addedFar, inventory.ScopeIncluded, true, false, ""},
+		{"turned off, then added", addedOff, inventory.ScopeTurnedOff, false, true, ""},
 		{"included outside", handFar, inventory.ScopeIncluded, true, false, ""},
 		{"included inside", onInside, inventory.ScopeIncludedInside, true, false, "192.168.30.0/24"},
 		{"turned off inside", turnedOff, inventory.ScopeTurnedOff, false, true, "192.168.30.0/24"},
@@ -163,16 +179,16 @@ func TestContract_ScanScopeEqualsThePolicies(t *testing.T) {
 		return out
 	}
 	inc := ids(inventory.ScanFilterIncluded)
-	for _, id := range []string{handFar, onInside, excluded, notLocal, noIP, doubt, agentFar} {
+	for _, id := range []string{hand, handDefaultFar, addedFar, handFar, onInside, excluded, notLocal, noIP, doubt, agentFar} {
 		if !inc[id] {
-			t.Errorf("scan=included leaves out %s, whose network scan is on", id)
+			t.Errorf("scan=included leaves out %s, which is included as a device", id)
 		}
 	}
-	if inc[inside] || inc[hand] || inc[turnedOff] {
-		t.Errorf("scan=included lists a device at its default or turned off: %v", inc)
+	if inc[inside] || inc[addedInside] || inc[outside] || inc[turnedOff] || inc[addedOff] {
+		t.Errorf("scan=included lists a device only a network covers, not added or turned off: %v", inc)
 	}
 	offs := ids(inventory.ScanFilterOff)
-	if offs[inside] || offs[handFar] || offs[onInside] || !offs[outside] || !offs[hand] || !offs[turnedOff] || !offs[doubt] {
+	if offs[inside] || offs[handFar] || offs[onInside] || !offs[outside] || offs[hand] || offs[addedFar] || !offs[addedOff] || !offs[turnedOff] || !offs[doubt] {
 		t.Errorf("scan=off = %v", offs)
 	}
 }
@@ -299,7 +315,7 @@ func TestContract_INV7_SetupWithNoNetworkTurnsScanningOn(t *testing.T) {
 	if len(st.LANRanges) != 0 || st.ScopeConfirmedAt == nil || !st.Active.Enabled {
 		t.Fatalf("settings after a setup with no network: %+v", st)
 	}
-	id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.30.1", Scan: true})
+	id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.30.1"})
 	if d, _ := e.svc.ScanPolicy(e.ctx(), id); !d.Allowed || d.Scope != inventory.ScopeIncluded {
 		t.Fatalf("an included device with no network: %+v", d)
 	}

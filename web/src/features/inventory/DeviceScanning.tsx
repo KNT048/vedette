@@ -26,13 +26,14 @@ type A = DeviceDetail['asset']
 
 /** The reasons the switch shows on: in the scope, or included and only paused. */
 const ON: ScopeReason[] = ['inside_network', 'included', 'included_inside', 'address_doubt', 'agent_address']
-/** The reasons the switch cannot change: the server refuses it (ignored) or it would change nothing (no address, not local). */
-const LOCKED: ScopeReason[] = ['ignored', 'no_ip', 'not_local']
+/** The reasons the switch cannot change: the server refuses it (ignored) or it would change nothing (not local). */
+const LOCKED: ScopeReason[] = ['ignored', 'not_local']
 
 /** The switch's line: the effective value and why, one sentence per scan_scope reason. Namespace scanning. */
-export function scopeLine(t: (k: string, o?: Record<string, unknown>) => string, a: Pick<A, 'scan_scope'>): string {
+export function scopeLine(t: (k: string, o?: Record<string, unknown>) => string, a: Pick<A, 'scan_scope' | 'scan_source'>): string {
   const s = a.scan_scope
   if (!s) return ''
+  if (s.reason === 'no_ip' && a.scan_source === 'on') return t('deviceScan.waitsForIp')
   return t(`deviceScan.reason.${s.reason}`, { cidr: s.inside_cidr ?? '' })
 }
 
@@ -89,7 +90,7 @@ function AutoScan({ d }: { d: DeviceDetail }) {
   const a = d.asset
   const s = a.scan_scope
   const name = nameOf(a, kindLabel(a.kind))
-  const checked = s ? ON.includes(s.reason) || (s.reason === 'excluded' && a.scan_source === 'on') : a.scan_source === 'on'
+  const checked = s ? ON.includes(s.reason) || ((s.reason === 'excluded' || s.reason === 'no_ip') && a.scan_source === 'on') : a.scan_source === 'on'
   const locked = !!s && LOCKED.includes(s.reason)
   const box = s?.on ? boxLevel(scanning) : null
   const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(v ? 'deviceScan.savedOn' : 'deviceScan.savedOff', { name }), device: { id: a.id, name }, here: true, quiet: true }).text

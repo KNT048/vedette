@@ -807,8 +807,6 @@ func consentText(reason string) string {
 	switch reason {
 	case "turned_off":
 		return "its network scan is turned off"
-	case "by_hand":
-		return "it was added by hand and its network scan was never turned on"
 	case "agent_address":
 		return "only its agent reported its address"
 	case "address_doubt":
@@ -822,8 +820,6 @@ func refusalText(reason string) string {
 	switch reason {
 	case "regular_scan_never":
 		return "it is set to never be scanned, or its network scan is off on its page (Sources)."
-	case "declared_by_hand":
-		return "it was added by hand: turn its network scan on, on its page (Sources), first."
 	case "no_ip":
 		return "it has no IP address."
 	case "too_many":

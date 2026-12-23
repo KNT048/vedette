@@ -44,11 +44,27 @@ describe('device page: the Scanning block says whether Vedette scans the device 
     expect(metaStore.get()['a-srvad']?.scan_source).toBe('on')
   })
 
-  it('outside every network: off, and turning it on includes it', async () => {
+  it('added, outside every network: on by default', async () => {
     confirmed()
-    assetsStore.update((l) => l.map((x) => (x.id === 'a-srvad' ? { ...x, ip: '192.168.99.9' } : x)))
+    assetsStore.update((l) => l.map((x) => (x.id === 'a-srvad' ? { ...x, ip: '192.168.99.9', approved: true } : x)))
     renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
-    expect(await line()).toHaveTextContent('Off: outside your networks. Turn it on to include it.')
+    expect(await line()).toHaveTextContent(/^On: included as a device$/)
+    expect(sw()).toBeChecked()
+  })
+
+  it('added without an address: on, scanned once it has one', async () => {
+    confirmed()
+    assetsStore.update((l) => l.map((x) => (x.id === 'a-srvad' ? { ...x, ip: '—', approved: true } : x)))
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
+    expect(await line()).toHaveTextContent('On: scanned once it has an IP address')
+    expect(sw()).toBeChecked()
+  })
+
+  it('not added yet, outside every network: off, and turning it on includes it', async () => {
+    confirmed()
+    assetsStore.update((l) => l.map((x) => (x.id === 'a-srvad' ? { ...x, ip: '192.168.99.9', approved: false } : x)))
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
+    expect(await line()).toHaveTextContent('Off: outside your networks. Add the device or turn this on to include it.')
     await userEvent.click(sw())
     await vi.waitFor(async () => expect(await line()).toHaveTextContent(/^On: included as a device$/), T)
   })

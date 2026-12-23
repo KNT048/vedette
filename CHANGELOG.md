@@ -8,6 +8,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 
 ### Changed
+- A device you add is scanned automatically by default, however it is added: by hand, by CSV or SNMP, from the found devices, by an operator, without an address yet, inside or outside your networks. Before, one added from the found devices outside your networks, or by an operator, stayed off until an administrator turned it on. Devices already in the list follow the same rule after the upgrade, including those added by hand with the box unticked: turn **Scan automatically** off on a device's page to keep it out. Exclusions, never scan, the scan window and the gentle scan of fragile devices still apply.
 - The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.
 - Settings → Updates no longer says that stable builds ran 7 days on the beta channel first: releases are published on the stable channel directly. It says that a box on Beta is not offered the stable releases.
 

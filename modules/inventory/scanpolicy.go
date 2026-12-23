@@ -72,8 +72,8 @@ const (
 	ReasonExcluded = "excluded"
 )
 
-// The per-device setting of one active source (inv_asset.scan_source, snmp_source). "" is the default: on for a device a sensor
-// found, off for one added by hand.
+// The per-device setting of one active source (inv_asset.scan_source, snmp_source). "" is the default: the network scan is on (for a
+// device nobody added yet, inside the networks only: ScopeOf); SNMP is on for a device a sensor found, off for one added by hand.
 const (
 	SourceOn  = "on"
 	SourceOff = "off"
@@ -83,8 +83,7 @@ const (
 
 // ScanPolicy decides whether sensor-active may probe a device by itself (PRE-3, POST-3; INV-5, 7, 8): only a device in the automatic
 // scope (ScopeOf: inside a network, or included as a device wherever its address is now; never the box or a decoy, an ignored device,
-// an excluded or non-local address, a device whose network scan a person turned off, nor one added by hand until a person turns its
-// network scan on), with active scanning on and the scope commitment given. A fragile device, and one whose kind is still unknown
+// an excluded or non-local address, nor a device whose network scan a person turned off), with active scanning on and the scope commitment given. A fragile device, and one whose kind is still unknown
 // (it may be fragile), gets one gentle scan when first seen and then only if regular scans are allowed for it (regular_scan "never"
 // beats the type setting; an unknown kind is in no type setting); "never" means never for every kind, after the one gentle scan.
 // A refusal a person's pick may cross with consent is marked Consentable, with the device's facts (Fragile, Unclassified, Never, IP)
@@ -194,9 +193,8 @@ func decideSNMP(f scanFacts, st Settings, src string) ScanDecision {
 // also consented to scanning it although the automatic scope leaves it out (the consent dialog: implies explicit).
 //
 // Always refused: no IP, scope not confirmed, the box's decoys, an ignored device, a non-local or excluded address and
-// regular_scan=never. Outside the automatic scope (a network scan turned off, a device added by hand whose network scan nobody turned
-// on, outside the networks, an address in doubt: INV-5) it is refused unless consented, and the refusal says Consentable. A device
-// included as one, or added by hand with its network scan on, is scanned like a discovered one inside a network.
+// regular_scan=never. Outside the automatic scope (a network scan turned off, outside the networks and not added, an address in doubt: INV-5) it is refused unless consented, and the refusal says Consentable. A device
+// included as one, or added by a person, is scanned like a discovered one inside a network.
 // The box itself is refused unless explicit: a person may scan it, nothing automatic does; picked, it goes through
 // the same checks as any device and runs at the normal rate.
 // A fragile device and an unclassified one (kind unknown) are refused for schedules and the KEV rescan (explicit=false), and
@@ -265,7 +263,7 @@ func decideVuln(f scanFacts, st Settings, box []netip.Addr, explicit, consented 
 	explicit = explicit || consented
 	g := f
 	if f.isBox && explicit {
-		g.isBox = false
+		g.isBox, g.approved = false, false // in the scope through a network only: nobody included the box as a device
 		box = slices.DeleteFunc(slices.Clone(box), func(a netip.Addr) bool { return a == f.addr.Unmap() })
 	}
 	sc := ScopeOf(g, st, box)
@@ -326,6 +324,7 @@ type scanFacts struct {
 	scanSrc, snmpSrc          string
 	fragile, isBox, firstScan bool
 	ignored                   bool
+	approved                  bool // a person added the device (or its enrolled agent did): it is not waiting under To review
 	// doubt: the device is known only by its address (no card, no agent) and, within ipTrust, two different cards were seen at that
 	// address, or a card of a device a person kept separate from it (inv_hand_seen). agentAddr: an agent is bound to it and the address
 	// was last moved there by that agent's report alone (ip_agent_at).
@@ -349,7 +348,7 @@ const doubtSQL = `(inv_asset.mac IS NULL AND inv_asset.agent_key IS NULL AND (
 // scanCols are the columns scanFacts reads. Its first bound parameter, ?1, is the cutoff of doubtSQL: a query that reads them binds it
 // first (doubtCutoff), and its own "?" are numbered after it.
 const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, coalesce(scan_source, ''), ` + effectiveSNMP +
-	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
+	`, ignored_at IS NOT NULL, approved, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
 
 // doubtCutoff is the first parameter of scanCols: the sightings at a device's address that count for doubt are those since ipTrust.
 func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ipTrust)) }
@@ -357,7 +356,7 @@ func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ip
 // scan reads scanCols, after any leading destinations (the id of a batch row).
 func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 	var ip, firstScan sql.NullString
-	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr, &f.orderKind)...); err != nil {
+	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.approved, &f.doubt, &f.agentAddr, &f.orderKind)...); err != nil {
 		return err
 	}
 	f.kind = devicetypes.ActsAs(f.kind) // the policies are keyed on the 13 kinds; a type acts as one of them
@@ -406,12 +405,11 @@ func lessCareful(before, after scanFacts, st Settings) bool {
 	return before.fragile && !after.fragile || before.careful() && !after.careful() || before.heldBack(st) && !after.heldBack(st)
 }
 
-// sweepSkips says whether the discovery sweep leaves the device out (ProtectedIPs): the box, a device added by hand whose network scan
-// nobody turned on, one whose network scan is off, one set to "never",
+// sweepSkips says whether the discovery sweep leaves the device out (ProtectedIPs): the box, one whose network scan is off, one set to "never",
 // and a fragile or unclassified one after its first gentle scan. f.kind is the kind it acts as. The sweep never confirms such a device at
 // its address, so its silence there says nothing (resolve, #829).
 func sweepSkips(st Settings, f scanFacts) bool {
-	return f.isBox || f.ignored || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f).Allowed)
+	return f.isBox || f.ignored || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f).Allowed)
 }
 
 // regularKind says the regular-scan types a person picked (RegularScanKinds) hold the device's type, and also the type the order by
@@ -479,7 +477,7 @@ func (s *Service) BoxIPs(ctx context.Context) ([]netip.Addr, error) {
 }
 
 // ProtectedIPs lists the addresses a sweep must not probe, whatever MAC shows up there: the box itself,
-// devices declared by hand (unless a person turned their network scan on), devices whose network scan is off, devices with regular_scan=never, and devices that already had their gentle scan and
+// devices whose network scan is off, devices with regular_scan=never, and devices that already had their gentle scan and
 // are fragile or unclassified without permission for regular scans (INV-5). A fragile or
 // unclassified device that has not had its gentle scan yet is not listed: its one gentle scan is the policy's. The
 // addresses of Config.BoxOwnedIPs (the decoys of the honeypot) are listed too: they are the box.
@@ -546,8 +544,7 @@ func (s *Service) MarkFirstScan(ctx context.Context, assetID string) error {
 	})
 }
 
-// PendingGentleScans lists the devices whose one gentle scan is still to come (#714): discovered
-// (or added by hand with its network scan turned on, and never one whose scan is off), kind unknown, not fragile, not set to never, not the box, with an IP and no first scan,
+// PendingGentleScans lists the devices whose one gentle scan is still to come (#714): network scan not off, kind unknown, not fragile, not set to never, not the box, with an IP and no first scan,
 // and inside the automatic scope (ScopeOf: the networks plus the devices included one by one, less the exclusions), as every
 // automatic scan is. Migration 0004 cleared the first scan of such devices seen before, so the gentle scan with titles reaches them;
 // sensor-active queues them once per start, since only a new device's inventory.asset.discovered queues one otherwise. A device
@@ -555,7 +552,7 @@ func (s *Service) MarkFirstScan(ctx context.Context, assetID string) error {
 // sensor-active's first check of the window reaches it (its "first_check"). Read-only.
 func (s *Service) PendingGentleScans(ctx context.Context) ([]string, error) {
 	db := s.db.Reader()
-	rows, err := db.QueryContext(ctx, `SELECT id FROM inv_asset WHERE (origin = 'discovered' OR scan_source = 'on') AND coalesce(scan_source, '') <> 'off' AND kind = 'unknown' AND fragile = 0
+	rows, err := db.QueryContext(ctx, `SELECT id FROM inv_asset WHERE coalesce(scan_source, '') <> 'off' AND kind = 'unknown' AND fragile = 0
 		AND regular_scan <> 'never' AND is_box = 0 AND ip IS NOT NULL AND first_scan_at IS NULL AND ignored_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read devices waiting for their gentle scan: %w", err)

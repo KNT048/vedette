@@ -79,6 +79,20 @@ describe('Scan policy: the devices included one by one', () => {
     await waitFor(async () => expect(within(await devices()).queryByRole('link', { name: 'SRV-AD' })).toBeNull(), T)
   })
 
+  it('Remove: an added device no network holds is listed without a stored choice, and removing it turns its scans off', async () => {
+    metaStore.set({})
+    assetsStore.update((l) => l.map((a) => (a.id === 'a-srvad' ? { ...a, ip: '10.77.0.9', approved: true } : a)))
+    const sent = capture()
+    renderApp(POLICY, { role: 'admin' })
+    await userEvent.click(await within(await devices()).findByRole('button', { name: 'Remove SRV-AD from the automatic scans' }, T))
+    const dlg = await screen.findByRole('dialog', { name: 'Remove SRV-AD from the automatic scans?' })
+    expect(dlg).toHaveTextContent('Vedette stops scanning it by itself.')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Remove from automatic scans' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    expect(sent).toEqual([{ path: '/api/v1/inventory/devices/a-srvad/sources', body: { scan: 'off' } }])
+    await waitFor(async () => expect(within(await devices()).queryByRole('link', { name: 'SRV-AD' })).toBeNull(), T)
+  })
+
   it('Add a device by address opens the Add device dialog', async () => {
     renderApp(POLICY, { role: 'admin' })
     await userEvent.click(within(await devices()).getByRole('button', { name: 'Add a device by address' }))

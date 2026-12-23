@@ -89,7 +89,7 @@ func TestDeviceSources_ThreeRowsDecidedOnTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Rows[0].State != "off" || v.Rows[1].State != "no_address" || v.Rows[2].State != "none" || str(v.Rows[2].Action) != "create_token" || str(v.Only) != "manual" || v.ManualAt == nil {
+	if v.Rows[0].State != "no_address" || v.Rows[1].State != "no_address" || v.Rows[2].State != "none" || str(v.Rows[2].Action) != "create_token" || str(v.Only) != "manual" || v.ManualAt == nil {
 		t.Fatalf("hand-added: %+v only %q", v.Rows, str(v.Only))
 	}
 	// an ignored device and the box itself: no switch and no button the server would refuse (409 device_ignored, 409 box_device)

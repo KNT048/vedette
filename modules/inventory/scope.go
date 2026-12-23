@@ -17,15 +17,16 @@ type ScanScope struct {
 	Reason string `json:"reason"`
 	// InsideCIDR is the network the address is inside (as saved), whatever the reason; "" when it is inside none.
 	InsideCIDR string `json:"inside_cidr,omitempty"`
+	// listed: the device is one of the devices included one by one (Scans › Policy, Devices: ScanFilterIncluded), whatever pauses it now.
+	listed bool
 }
 
 // Reasons of a ScanScope (the API's scan_scope.reason).
 const (
 	ScopeInsideNetwork  = "inside_network"   // found by a sensor, inside a network, network scan at its default
-	ScopeIncluded       = "included"         // network scan turned on: included as a device, at whatever address it has
+	ScopeIncluded       = "included"         // an added device, or one whose network scan is on: included at whatever address it has
 	ScopeIncludedInside = "included_inside"  // included as a device, and inside a network as well
-	ScopeOutside        = "outside_networks" // found by a sensor, outside every network, network scan at its default
-	ScopeByHand         = "by_hand"          // added by hand, network scan never turned on
+	ScopeOutside        = "outside_networks" // found by a sensor and not added yet, outside every network, network scan at its default
 	ScopeTurnedOff      = "turned_off"       // network scan turned off: not scanned by itself even inside a network
 	ScopeExcluded       = "excluded"         // the address is in an exclusion: never touched
 	ScopeIgnored        = "ignored"          // a person ignored the device
@@ -41,11 +42,11 @@ const (
 )
 
 // consentReason says a device out of the automatic scope for this reason may still be checked when a person picks it and consents to
-// it for that run: its network scan turned off, added by hand, outside the networks (an address only its agent reported included), or
+// it for that run: its network scan turned off, outside the networks (an address only its agent reported included), or
 // its address in doubt. Never the box, an ignored device, no address, an address that is not local or excluded.
 func consentReason(reason string) bool {
 	switch reason {
-	case ScopeTurnedOff, ScopeByHand, ScopeOutside, ScopeAgentAddress, ScopeAddressDoubt:
+	case ScopeTurnedOff, ScopeOutside, ScopeAgentAddress, ScopeAddressDoubt:
 		return true
 	}
 	return false
@@ -53,14 +54,16 @@ func consentReason(reason string) bool {
 
 // ScopeOf decides a device's place in the automatic scope from its row (f), the settings and the box's addresses (the box's own and its
 // decoys': box). In this order: the box, ignored, no address, an address that is not local, an exclusion, the network scan turned off;
-// then a device included as one (paused when its address is in doubt or only its agent reported it outside the networks), one added
-// by hand and never turned on, and the networks.
+// then a device included as one (paused when its address is in doubt or only its agent reported it outside the networks), and the
+// networks. A device a person added is included by default, however it was added (scanFacts.included).
 func ScopeOf(f scanFacts, st Settings, box []netip.Addr) ScanScope {
 	sc := ScanScope{}
 	if f.addr.IsValid() {
 		sc.InsideCIDR = st.network(f.addr)
 	}
 	reason := func(r string) ScanScope { sc.Reason = r; return sc }
+	included := f.included(sc.InsideCIDR != "")
+	sc.listed = f.scanSrc == SourceOn || (included && f.addr.IsValid() && localnet.Addr(f.addr.Unmap()))
 	switch {
 	case f.isBox || (f.addr.IsValid() && slices.Contains(box, f.addr.Unmap())):
 		return reason(ScopeBox)
@@ -74,23 +77,28 @@ func ScopeOf(f scanFacts, st Settings, box []netip.Addr) ScanScope {
 		return reason(ScopeExcluded)
 	case f.scanSrc == SourceOff:
 		return reason(ScopeTurnedOff)
-	case f.scanSrc == SourceOn && f.doubt:
+	case included && f.doubt:
 		return reason(ScopeAddressDoubt)
-	case f.scanSrc == SourceOn && f.agentAddr && sc.InsideCIDR == "":
+	case included && f.agentAddr && sc.InsideCIDR == "":
 		return reason(ScopeAgentAddress)
-	case f.scanSrc == SourceOn && sc.InsideCIDR != "":
+	case included && sc.InsideCIDR != "":
 		sc.On = true
 		return reason(ScopeIncludedInside)
-	case f.scanSrc == SourceOn:
+	case included:
 		sc.On = true
 		return reason(ScopeIncluded)
-	case f.origin == "manual":
-		return reason(ScopeByHand)
 	case sc.InsideCIDR != "":
 		sc.On = true
 		return reason(ScopeInsideNetwork)
 	}
 	return reason(ScopeOutside)
+}
+
+// included says the device is in the automatic scope as a device, not only through a network: its network scan was turned on, or it was
+// never set and a person added the device: by hand (any form, an import, "I have it"), or by adding one a sensor found that no network
+// holds (one inside a network is scanned through it). Read from the row, so no way of adding a device has to remember to turn it on.
+func (f scanFacts) included(inside bool) bool {
+	return f.scanSrc == SourceOn || (f.scanSrc == "" && !f.isBox && (f.origin == "manual" || (f.approved && !inside)))
 }
 
 // network is the saved network that holds ip ("" when none), whatever the exclusions say.
@@ -112,8 +120,6 @@ func compatReason(scope string) string {
 		return ReasonBox
 	case ScopeNoIP:
 		return ReasonNoIP
-	case ScopeByHand:
-		return ReasonDeclaredByHand
 	case ScopeTurnedOff, ScopeIgnored: // as before: an ignored device reads its network scan as off
 		return ReasonRegularScanNever
 	}

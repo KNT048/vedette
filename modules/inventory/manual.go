@@ -26,10 +26,10 @@ type AddInput struct {
 	Name      string
 	IP        string
 	UserName  string // the name in Vedette: only CSV import sets it, from its name_in_vedette column
-	// Scan includes the device in the automatic scans (its network scan turned on, audited) in the add's transaction: an
-	// administrator's choice (the handler refuses it from another role). A device with no address or a non-local one keeps the
-	// default (off). AddManualDevice never sets it.
-	Scan bool
+	// Scan is what the person chose for the automatic scans, stored in the add's transaction and audited: true turns the network scan
+	// on (an administrator's choice: the handler refuses it from another role; a device with no address or a non-local one keeps the
+	// default), false turns it off. nil: not said, the default, which is on.
+	Scan *bool
 }
 
 // AddResult is POST /inventory/devices.
@@ -112,8 +112,8 @@ func checkAdd(c *Catalog, in AddInput, requireProduct bool) (addChecked, *apierr
 	return addChecked{entry: entry, version: version, name: name, ip: ip, userName: user}, nil
 }
 
-// createManual inserts a declared device with its observations and software (INV-4, INV-5): approved, never
-// scanned, source "manual" at confidence 1. actor is the person who added it: the author of the version it was added with, so that
+// createManual inserts a declared device with its observations and software (INV-4, INV-5): approved, its
+// network scan at the default (on), source "manual" at confidence 1. actor is the person who added it: the author of the version it was added with, so that
 // version is their word like any version a person gives a line (set_by).
 func (s *Service) createManual(ctx context.Context, tx *sql.Tx, o *outbox, actor string, a addChecked, kind string) (string, error) {
 	if a.ip != "" {
@@ -248,12 +248,14 @@ func (s *Service) AddDevice(ctx context.Context, actor string, in AddInput) (Add
 		if err := s.auditTx(ctx, tx, actor, "inventory.add_manual", res.Display, a.ip); err != nil {
 			return err
 		}
-		if in.Scan {
-			if _, err := s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
-				return err
-			}
+		switch {
+		case in.Scan == nil:
+			return nil
+		case !*in.Scan:
+			return s.setScanTx(ctx, tx, actor, id, SourceOff)
 		}
-		return nil
+		_, err = s.includeTx(ctx, tx, actor, id, a.ip)
+		return err
 	})
 	return res, mapUnique(err, a.ip)
 }
@@ -266,10 +268,15 @@ func (s *Service) includeTx(ctx context.Context, tx *sql.Tx, actor, id, ip strin
 	if !ok || !localnet.Addr(a) {
 		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = ? WHERE id = ?`, SourceOn, id); err != nil {
-		return false, fmt.Errorf("inventory: set network scan: %w", err)
+	return true, s.setScanTx(ctx, tx, actor, id, SourceOn)
+}
+
+// setScanTx stores the network scan of a device being added as actor chose it (on or off), audited.
+func (s *Service) setScanTx(ctx context.Context, tx *sql.Tx, actor, id, v string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = ? WHERE id = ?`, v, id); err != nil {
+		return fmt.Errorf("inventory: set network scan: %w", err)
 	}
-	return true, s.auditTx(ctx, tx, actor, "inventory.set_source", deviceName(ctx, tx, id), "network scan: "+SourceOn)
+	return s.auditTx(ctx, tx, actor, "inventory.set_source", deviceName(ctx, tx, id), "network scan: "+v)
 }
 
 // duplicateSoftware is the 409 of adding software the device already has (line dup): a row a source reads is named with the release
@@ -605,7 +612,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 		if err != nil {
 			return err
 		}
-		out = Sources{Scan: sourceState(curScan, origin), SNMP: snmpState(st, curSNMP, origin, ip), Agent: agentState(curAgent), Ask: askState(curAsk)}
+		out = Sources{Scan: scanState(curScan), SNMP: snmpState(st, curSNMP, origin, ip), Agent: agentState(curAgent), Ask: askState(curAsk)}
 		if changed { // a PUT that changes nothing stops nothing (review r1 L3)
 			o.add(EventAssetUpdated, AssetEvent{AssetID: id, ScanOn: scanOn})
 		}
@@ -692,8 +699,18 @@ func (s *Service) Approve(ctx context.Context, actor, id string) error {
 		if err := s.flagTx(ctx, tx, o, actor, id, `UPDATE inv_asset SET approved_at = CASE WHEN approved = 1 THEN approved_at ELSE ? END, approved = 1, suspicious = 0 WHERE id = ?`, []any{s.now(), id}, "inventory.approve"); err != nil {
 			return err
 		}
-		if !was {
-			o.add(EventAssetApproved, AssetEvent{AssetID: id, Actor: actor})
+		if was {
+			return nil
+		}
+		o.add(EventAssetApproved, AssetEvent{AssetID: id, Actor: actor})
+		// a device outside the networks enters the automatic scans by being added: sensor-active queues its first check, which was
+		// refused while nobody had added it. One inside a network has been in them since it was found.
+		f, st, err := s.scanFactsIn(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if sc := ScopeOf(f, st, nil); sc.On && sc.InsideCIDR == "" {
+			o.add(EventAssetUpdated, AssetEvent{AssetID: id, ScanOn: true})
 		}
 		return nil
 	})
@@ -753,7 +770,7 @@ func (s *Service) SetIgnored(ctx context.Context, actor, id string, ignored bool
 		// unignored first; then updated with match: findings matches it again and rates its findings at once, and ScanOn:
 		// sensor-active queues a discovered device for its next window (the default is on).
 		o.add(EventAssetUnignored, AssetEvent{AssetID: id, Actor: actor})
-		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true, ScanOn: sourceState(scanSrc, origin) == SourceOn})
+		o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: true, ScanOn: scanState(scanSrc) == SourceOn})
 		return s.auditTx(ctx, tx, actor, "inventory.unignore", name, id)
 	})
 }

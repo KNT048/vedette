@@ -209,10 +209,10 @@ func parseKind(text string) string {
 // Import adds devices from CSV text (S-INV-2, INV-13): at most 200 KB and 500 rows; the header needs a name or
 // product column; a bad row is reported by its number and the valid rows are still added.
 //
-// scan includes every created device with a local IPv4 address in the automatic scans (an administrator's choice, checked by the
-// handler), as AddInput.Scan. A Vedette export's network_scan "off" and regular_scan "never" are kept over it; its network_scan "on"
-// is never taken (only scan, by an administrator, turns a network scan on).
-func (s *Service) Import(ctx context.Context, actor, filename, text string, scan bool) (ImportResult, error) {
+// scan is AddInput.Scan for every created device: true turns the network scan of those with a local IPv4 address on (an administrator's
+// choice, checked by the handler), false turns it off, nil leaves the default (on). A Vedette export's network_scan "off" and
+// regular_scan "never" are kept over it; its network_scan "on" is never stored as a person's choice.
+func (s *Service) Import(ctx context.Context, actor, filename, text string, scan *bool) (ImportResult, error) {
 	if strings.TrimSpace(text) == "" {
 		return ImportResult{}, badRequest("empty_file", "The file is empty. Download the template, fill in your devices and choose it again.")
 	}
@@ -398,23 +398,22 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string, scan
 					return err
 				}
 			}
-			included := false
+			addr, ok := ipv4(a.ip)
+			included := ok && localnet.Addr(addr) // in the automatic scans: the default of an added device
 			switch {
-			case r.netScan == SourceOff:
-				if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = ? WHERE id = ?`, SourceOff, id); err != nil {
-					return fmt.Errorf("inventory: set network scan: %w", err)
-				}
-				if err := s.auditTx(ctx, tx, actor, "inventory.set_source", deviceName(ctx, tx, id), "network scan: "+SourceOff); err != nil {
+			case r.netScan == SourceOff, scan != nil && !*scan:
+				included = false
+				if err := s.setScanTx(ctx, tx, actor, id, SourceOff); err != nil {
 					return err
 				}
-			case scan:
-				if included, err = s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
+			case scan != nil:
+				if _, err = s.includeTx(ctx, tx, actor, id, a.ip); err != nil {
 					return err
 				}
 			}
 			if included {
 				res.Included++
-				if addr, ok := ipv4(a.ip); ok && st.network(addr) == "" {
+				if st.network(addr) == "" {
 					res.IncludedOutside++
 				}
 			}
@@ -530,7 +529,7 @@ func plural(n int, word string) string {
 }
 
 // ipNote says what is unusual about an imported IP: a public address, or one outside the saved networks. Declaring such a device by hand
-// is allowed; included (its network scan turned on) it is scanned at that address, otherwise not by itself.
+// is allowed; included (its network scan not turned off) it is scanned at that address, otherwise not by itself.
 func ipNote(st Settings, ip string, included bool) string {
 	a, ok := ipv4(ip)
 	if !ok {
@@ -544,7 +543,7 @@ func ipNote(st Settings, ip string, included bool) string {
 	if !localnet.Addr(a) && !a.IsLinkLocalUnicast() && !a.IsLoopback() { // a 100.64/10 device is on a local network, not public
 		return fmt.Sprintf("IP %s is a public address. The device was added, but Vedette only scans addresses of your own networks.", ip)
 	}
-	if included {
+	if included && len(st.LANRanges) > 0 {
 		return fmt.Sprintf("IP %s is outside your networks. The device was added and included in the automatic scans as a device, at that address.", ip)
 	}
 	if len(st.LANRanges) > 0 {

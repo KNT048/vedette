@@ -146,11 +146,11 @@ func TestHandlersRolesAndShapes(t *testing.T) {
 	a.want("POST", "/inventory/devices/"+id+"/approve", "operator", "", 200, "")
 
 	// The sources of a device, admin only; the device says them, the default resolved
-	if asset["scan_source"] != "off" || asset["snmp_source"] != "off" {
+	if asset["scan_source"] != "on" || asset["snmp_source"] != "off" {
 		t.Fatalf("a hand-added device's sources = %v/%v", asset["scan_source"], asset["snmp_source"])
 	}
 	a.want("PUT", "/inventory/devices/"+id+"/sources", "operator", `{"snmp":"on"}`, 403, "forbidden")
-	if m := a.want("PUT", "/inventory/devices/"+id+"/sources", "admin", `{"snmp":"on"}`, 200, ""); m["snmp_source"] != "on" || m["scan_source"] != "off" {
+	if m := a.want("PUT", "/inventory/devices/"+id+"/sources", "admin", `{"snmp":"on"}`, 200, ""); m["snmp_source"] != "on" || m["scan_source"] != "on" {
 		t.Fatalf("sources = %v", m)
 	}
 	a.want("PUT", "/inventory/devices/"+id+"/sources", "admin", `{"snmp":"maybe"}`, 400, "invalid")

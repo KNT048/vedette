@@ -3184,15 +3184,15 @@ type Handler interface {
 	// override names it, with the scan its kind gets (fragile: the gentle scan; kind unknown: at a quarter
 	// of the speed). 400 unknown_device, out_of_scope (excluded, or the box or a decoy), needs_consent
 	// (the device needs the person's consent: error.target names it, error.reason is outside_networks,
-	// by_hand, turned_off, agent_address or address_doubt as in scan_scope), bad_override (an override id
-	// targets does not name), not_local (the device's address is not a local address), ignored (a person
-	// ignored the device), scope_not_confirmed, not_scannable (the device's safety rules refuse it: never
-	// scan, no address, more than 64); 409 no_ranges (no targets and no network to sweep: add a network,
-	// or check devices one by one), module_off (sensor-active off), engine_off (active discovery off),
-	// busy (a LAN sweep is going on now, or gave way to a check and goes on after it; any other run in the
-	// way queues this one behind it (queued true), and its progress message says so with its place in line
-	// and when it starts: "Queued behind “…” and 1 run queued before it (2nd in line); it starts in
-	// about 5 minutes"; a check asked while the scan worker has not reported since a restart waits for it
+	// turned_off, agent_address or address_doubt as in scan_scope), bad_override (an override id targets
+	// does not name), not_local (the device's address is not a local address), ignored (a person ignored
+	// the device), scope_not_confirmed, not_scannable (the device's safety rules refuse it: never scan, no
+	// address, more than 64); 409 no_ranges (no targets and no network to sweep: add a network, or check
+	// devices one by one), module_off (sensor-active off), engine_off (active discovery off), busy (a LAN
+	// sweep is going on now, or gave way to a check and goes on after it; any other run in the way queues
+	// this one behind it (queued true), and its progress message says so with its place in line and when
+	// it starts: "Queued behind “…” and 1 run queued before it (2nd in line); it starts in about 5
+	// minutes"; a check asked while the scan worker has not reported since a restart waits for it
 	// ("Waiting for the scan worker to be available"); a device that already has a check queued, waiting
 	// or going answers that run), too_soon (a sweep less than 10 minutes ago; retry_after in seconds); 503
 	// scanner_unavailable (nmap is not available; for a LAN sweep also while the scan worker has not

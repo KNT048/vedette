@@ -12,13 +12,12 @@ import (
 // then says nothing about the scan). cmd/vedette sets it; without it the line does not mention the scan.
 type ScanReach func(ctx context.Context, assetID string) string
 
-// The ScanReach answers. Outside, by hand and device off are outside the automatic scope only: a check a person starts still reaches
+// The ScanReach answers. Outside and device off are outside the automatic scope only: a check a person starts still reaches
 // the device once they confirm it (the consent of Scan now), so the line says so rather than that it cannot be checked.
 const (
 	ScanOutside   = "outside"    // outside the automatic scope (outside the networks, or an address in doubt)
 	ScanOff       = "off"        // network scanning is off
 	ScanNoRanges  = "no_ranges"  // the scan scope is not confirmed yet
-	ScanByHand    = "by_hand"    // the device was added by hand and its network scan was never turned on
 	ScanDeviceOff = "device_off" // this device's own network scan is turned off
 	ScanExcluded  = "excluded"   // the device's address is on the exclusion list: never scanned
 	ScanNever     = "never"      // a person set the device to never be scanned
@@ -28,7 +27,6 @@ var reachText = map[string]string{
 	ScanOutside:   "the device is outside the automatic scope; a check you start asks you to confirm it first",
 	ScanOff:       "network scanning is off",
 	ScanNoRanges:  "the scan scope is not confirmed yet",
-	ScanByHand:    "the device was added by hand and is not scanned automatically; a check you start asks you to confirm it first",
 	ScanDeviceOff: "its network scan is turned off, so it is not scanned automatically; a check you start asks you to confirm it first",
 	ScanExcluded:  "the device's address is on the exclusion list, so it is never scanned",
 	ScanNever:     "the device is set to never be scanned",

@@ -3,10 +3,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
-import { inventorySettingsStore, metaStore } from './mocks'
+import { assetsStore } from '@/mocks/stores'
+import { inventorySettingsStore, metaStore, scopeOf } from './mocks'
 
 // "Scan this device automatically" where devices are added: ticked for an administrator (only an administrator may include devices),
-// the first check asked for right after the save, and the outcome says when it comes; an operator reads who can turn it on.
+// the first check asked for right after the save, and the outcome says when it comes; an operator reads that it is scanned and who can turn that off.
 const T = { timeout: 5000 }
 afterEach(() => server.events.removeAllListeners())
 /** The devices included by the add or the import (the sample data includes two of its own), in the order they were stored. */
@@ -45,7 +46,7 @@ describe('Add a device by address: Scan this device automatically', () => {
     expect(run.body).toEqual({ targets: included() })
   })
 
-  it('unticked: the device keeps the default and no check is asked for', async () => {
+  it('unticked: the device is kept out of the automatic scans and no check is asked for', async () => {
     const user = userEvent.setup()
     const sent = capture()
     renderApp('/devices?add=manual', { role: 'admin' })
@@ -57,6 +58,7 @@ describe('Add a device by address: Scan this device automatically', () => {
     await screen.findByText(/^Added 192\.168\.30\.10, running FortiGate/, undefined, T)
     expect(sent.find((x) => x.path.endsWith('/inventory/devices'))!.body).toMatchObject({ scan: false })
     expect(sent.some((x) => x.path.endsWith('/nmap-discovery/run'))).toBe(false)
+    expect(scopeOf(assetsStore.get().find((a) => a.ip === '192.168.30.10')!)).toMatchObject({ on: false, reason: 'turned_off' })
   })
 
   it('an address that is not local unticks it with why', async () => {
@@ -79,17 +81,18 @@ describe('Add a device by address: Scan this device automatically', () => {
     expect(within(field).getByRole('button', { name: 'Confirm the scope' })).toBeInTheDocument()
   })
 
-  it('an operator: no checkbox, a line that says an admin turns it on, and the add sends no scan', async () => {
+  it('an operator: no checkbox, a line that says it is scanned automatically; the add sends no scan and the device is in the scans', async () => {
     const user = userEvent.setup()
     const sent = capture()
     renderApp('/devices?add=manual', { role: 'operator' })
     const dlg = await screen.findByRole('dialog', { name: 'Add a device' }, T)
     expect(within(dlg).queryByRole('checkbox', { name: 'Scan this device automatically' })).toBeNull()
-    expect(within(dlg).getByText('An admin can turn on scanning for it.')).toBeInTheDocument()
+    expect(within(dlg).getByText('Vedette scans it automatically. An admin can turn that off.')).toBeInTheDocument()
     await addByAddress(user, '192.168.30.11')
     await user.click(within(dlg).getByRole('button', { name: 'Add' }))
     await screen.findByText(/^Added 192\.168\.30\.11, running FortiGate/, undefined, T)
     expect(sent.find((x) => x.path.endsWith('/inventory/devices'))!.body).not.toHaveProperty('scan')
+    expect(scopeOf(assetsStore.get().find((a) => a.ip === '192.168.30.11')!)).toMatchObject({ on: true })
   })
 })
 
@@ -134,7 +137,7 @@ describe('CSV import: Scan the imported devices now and in automatic scans', () 
     const sent = capture()
     const dlg = await importFile(user, rows(2, '192.168.20', 200), 'operator')
     await within(dlg).findByText(/Added 2 devices/, undefined, T)
-    expect(within(dlg).getByText('An admin can turn on scanning for it.')).toBeInTheDocument()
+    expect(within(dlg).getByText('Vedette scans it automatically. An admin can turn that off.')).toBeInTheDocument()
     await waitFor(() => expect(sent.find((x) => x.path.endsWith('/inventory/import'))!.body).not.toHaveProperty('scan'))
   })
 })

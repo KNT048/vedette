@@ -390,7 +390,7 @@ func TestContract_INV4_ManualDeclaration(t *testing.T) {
 	})
 }
 
-func TestContract_INV5_ManualDevicesAreNeverScanned(t *testing.T) {
+func TestContract_INV5_ManualDevicesAreScannedByDefault(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.confirmScope("192.168.30.0/24")
@@ -400,14 +400,14 @@ func TestContract_INV5_ManualDevicesAreNeverScanned(t *testing.T) {
 		t.Fatalf("first_scan_at = %v, want null", *d.Asset.FirstScanAt)
 	}
 	dec, err := e.svc.ScanPolicy(e.ctx(), id)
-	if err != nil || dec.Allowed || dec.Reason != inventory.ReasonDeclaredByHand {
+	if err != nil || !dec.Allowed || dec.Scope != inventory.ScopeIncludedInside {
 		t.Fatalf("ScanPolicy = %+v, %v", dec, err)
 	}
-	// even after a first-scan mark (a scanner that ignored the policy): still no
+	// after its first scan too
 	if err := e.svc.MarkFirstScan(e.ctx(), id); err != nil {
 		t.Fatal(err)
 	}
-	if dec, _ := e.svc.ScanPolicy(e.ctx(), id); dec.Allowed {
+	if dec, _ := e.svc.ScanPolicy(e.ctx(), id); !dec.Allowed {
 		t.Fatalf("ScanPolicy after a first scan = %+v", dec)
 	}
 }

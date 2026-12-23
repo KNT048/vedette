@@ -93,19 +93,19 @@ func TestContract_VulnScanPolicy_Rules(t *testing.T) {
 		}, deny(inventory.ReasonFragilePassiveOnly), ok(quarter)},
 		{"unclassified", false, func(e *env) string { return seen(e, "192.168.10.20", "") },
 			deny(inventory.ReasonUnclassifiedPassiveOnly), ok(quarter)},
-		// A device added by hand whose network scan nobody turned on is refused even when picked; turned on, it is
-		// scanned like a discovered one (fragile: a pick at a quarter of the rate, no schedule).
+		// A device added by hand is scanned like a discovered one, its network scan never set or turned on (fragile: a pick at a
+		// quarter of the rate, no schedule).
 		{"declared by hand, ordinary", false, func(e *env) string {
 			id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.30"})
 			pc := "pc"
 			patch(e, id, inventory.Patch{Kind: &pc})
 			return id
-		}, deny(inventory.ReasonDeclaredByHand), deny(inventory.ReasonDeclaredByHand)},
+		}, ok(normal), ok(normal)},
 		{"declared by hand, regular_scan=allow", false, func(e *env) string {
 			id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.30"})
 			patch(e, id, regular("allow"))
 			return id
-		}, deny(inventory.ReasonDeclaredByHand), deny(inventory.ReasonDeclaredByHand)},
+		}, ok(normal), ok(normal)},
 		{"declared by hand, scan on, ordinary", false, func(e *env) string {
 			id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", IP: "192.168.10.30"})
 			pc, on := "pc", inventory.SourceOn

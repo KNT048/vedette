@@ -44,31 +44,31 @@ func TestContract_SourcesPerDevice(t *testing.T) {
 		return false
 	}
 
-	// Silent by default: no scan, no SNMP, the sweep leaves it out, the device says off for both.
+	// By default: in the automatic scans, no SNMP; the sweep may reach it, and the device says so.
 	scan, snmp := policy(hand)
-	if scan.Allowed || scan.Reason != inventory.ReasonDeclaredByHand || snmp.Allowed || snmp.Reason != inventory.ReasonDeclaredByHand {
+	if !scan.Allowed || scan.Scope != inventory.ScopeIncludedInside || snmp.Allowed || snmp.Reason != inventory.ReasonDeclaredByHand {
 		t.Fatalf("hand-added by default: scan %+v, snmp %+v", scan, snmp)
 	}
-	if !protected("192.168.30.1") {
-		t.Fatal("the sweep must leave a hand-added device out by default")
+	if protected("192.168.30.1") {
+		t.Fatal("the sweep must not leave a hand-added device out by default")
 	}
-	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, true, false); vd.Allowed || vd.Reason != inventory.ReasonDeclaredByHand {
-		t.Fatalf("a pick in Scan now of a hand-added device whose scan is off (review r1 M1): %+v", vd)
+	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, true, false); !vd.Allowed {
+		t.Fatalf("a pick in Scan now of a hand-added device: %+v", vd)
 	}
-	if d := e.detail(hand); d.Asset.ScanSource != off || d.Asset.SNMPSource != off {
-		t.Fatalf("hand-added sources = %s/%s, want off/off", d.Asset.ScanSource, d.Asset.SNMPSource)
+	if d := e.detail(hand); d.Asset.ScanSource != on || d.Asset.SNMPSource != off {
+		t.Fatalf("hand-added sources = %s/%s, want on/off", d.Asset.ScanSource, d.Asset.SNMPSource)
 	}
 	if d := e.detail(seen); d.Asset.ScanSource != on || d.Asset.SNMPSource != on {
 		t.Fatalf("discovered sources = %s/%s, want on/on", d.Asset.ScanSource, d.Asset.SNMPSource)
 	}
 
-	// SNMP on: read, the network scan stays off (that source only).
+	// SNMP on: read, the network scan stays as it was (that source only).
 	e.ev.reset()
 	got, err := e.svc.SetSources(e.ctx(), who, hand, nil, &on)
-	if err != nil || got != (inventory.Sources{Scan: off, SNMP: on, Agent: on, Ask: on}) {
+	if err != nil || got != (inventory.Sources{Scan: on, SNMP: on, Agent: on, Ask: on}) {
 		t.Fatalf("SNMP on: %+v, %v", got, err)
 	}
-	if scan, snmp = policy(hand); scan.Allowed || !snmp.Allowed {
+	if scan, snmp = policy(hand); !scan.Allowed || !snmp.Allowed {
 		t.Fatalf("SNMP on: scan %+v, snmp %+v", scan, snmp)
 	}
 	if ev := e.ev.named(inventory.EventAssetUpdated); len(ev) != 1 || ev[0].Data.(inventory.AssetEvent).ScanOn {
@@ -88,9 +88,6 @@ func TestContract_SourcesPerDevice(t *testing.T) {
 	}
 	if ev := e.ev.named(inventory.EventAssetUpdated); len(ev) != 1 || !ev[0].Data.(inventory.AssetEvent).ScanOn {
 		t.Fatalf("scan on publishes scan_on: %+v", ev)
-	}
-	if vd, _ := e.svc.VulnScanPolicy(e.ctx(), hand, false, false); vd.Reason == inventory.ReasonDeclaredByHand {
-		t.Fatalf("scan on lifts declared_by_hand for the scheduled vulnerability scans too: %+v", vd)
 	}
 
 	// Off, for a discovered device too: refused with a plain reason, protected from the sweep, absolute for the scan module.

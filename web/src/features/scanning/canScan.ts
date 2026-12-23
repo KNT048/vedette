@@ -34,9 +34,9 @@ export function factsOf(d: Pick<DeviceRow, 'id' | 'is_box' | 'ip' | 'regular_sca
   return { id: d.id, is_box: d.is_box, ip: d.ip, regular_scan: d.regular_scan, scan_scope: d.scan_scope, ignored_at: d.ignored_at, fragile: d.fragile, kind: d.kind, label: observedName(d, kindLabel(d.kind)) }
 }
 
-/** The scope reasons a person's consent crosses (inventory ScanDecision.Consentable): outside the networks, added by hand and
- *  never included, turned off, or included but paused (address only reported by its agent, or in doubt). */
-export const CONSENT_REASONS = ['outside_networks', 'by_hand', 'turned_off', 'agent_address', 'address_doubt'] as const
+/** The scope reasons a person's consent crosses (inventory ScanDecision.Consentable): outside the networks and not added,
+ *  turned off, or included but paused (address only reported by its agent, or in doubt). */
+export const CONSENT_REASONS = ['outside_networks', 'turned_off', 'agent_address', 'address_doubt'] as const
 export type ConsentReason = (typeof CONSENT_REASONS)[number]
 const isConsent = (r: string | undefined): r is ConsentReason => !!r && (CONSENT_REASONS as readonly string[]).includes(r)
 

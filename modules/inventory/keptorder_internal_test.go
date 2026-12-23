@@ -63,11 +63,11 @@ func TestKeptOrderKeepsAWatchedApprovedRowOverAnIgnoredOne(t *testing.T) {
 
 // Review r1 L1 of #955: a hand-added device that was ignored, un-ignored (which clears its approval) and ignored again, joined to the
 // row an osquery enrolment approved (agentOrphan, sameMAC), stays the kept row with its origin and typed address, is watched again
-// and keeps the enrolment's approval: no watched, unapproved device in To review whose approval nobody will give again. The approval
-// still never moves onto a discovered row (review H1 of #722), a suspicious mark on either row keeps the declared row waiting for a
-// person, an ignored row's approval never carries and a chassis join never carries (r1 L1 of #959).
+// and keeps the enrolment's approval: no watched, unapproved device in To review whose approval nobody will give again. A discovered row
+// and a card's or chassis join keep it the same way. A suspicious mark on either row keeps the kept row waiting for a person, and an
+// ignored row's approval never carries.
 // The merge audit row says so only when the approval was kept (r1 L2 of #959).
-func TestAJoinCarriesTheApprovalOntoADeclaredRow(t *testing.T) {
+func TestAJoinCarriesTheApproval(t *testing.T) {
 	t.Parallel()
 	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: Migrations})
 	svc, err := New(Config{DB: db, Audit: audit.New(nil)})
@@ -109,8 +109,10 @@ func TestAJoinCarriesTheApprovalOntoADeclaredRow(t *testing.T) {
 		{name: "declared and marked suspicious", declared: true, suspicious: true, mode: joinMachine},
 		{name: "the approved row marked suspicious", declared: true, fromSuspicious: true, mode: joinMachine},
 		{name: "the approved row ignored", declared: true, fromIgnored: true, mode: joinMachine},
-		{name: "a chassis join (review r1 L1 of #959)", declared: true, mode: joinChassis},
-		{name: "discovered (H1 of #722)", mode: joinMachine},
+		{name: "a chassis join", declared: true, mode: joinChassis, wantApproved: true},
+		{name: "discovered", mode: joinMachine, wantApproved: true},
+		{name: "discovered, a chassis join", mode: joinChassis, wantApproved: true},
+		{name: "discovered, a chassis join, marked suspicious", suspicious: true, mode: joinChassis},
 	} {
 		err := db.Write(ctx, func(tx *sql.Tx) error {
 			for _, q := range []struct {

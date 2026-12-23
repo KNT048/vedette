@@ -360,3 +360,81 @@ func TestClaims_AProbeOfAHeldAddressKeepsTwoDevices(t *testing.T) {
 	}
 	e.selfchecksClean()
 }
+
+// A person adds a router known by the port that announces its address; the first SNMP answer makes the bridge card answer ARP there, and
+// the port's row joins the bridge's, which nobody added. The router stays added: a join never sends a device back to Not added. No
+// approved event goes out (no person approved it now) and the merge audit row says why the kept row is approved.
+func TestClaims_AnAddedRouterStaysAddedWhenItsCardsJoin(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		mark         func(e *env, port, bridge string) error // before the join
+		wantApproved bool
+	}{
+		"added":                        {wantApproved: true},
+		"the added row marked unknown": {mark: func(e *env, port, _ string) error { return e.svc.SetSuspicious(e.ctx(), "anna", port, true) }},
+		"the kept row marked unknown":  {mark: func(e *env, _, bridge string) error { return e.svc.SetSuspicious(e.ctx(), "anna", bridge, true) }},
+		"the added row ignored since":  {mark: func(e *env, port, _ string) error { return e.svc.SetIgnored(e.ctx(), "anna", port, true) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.record(byMAC(rbBridge, observe.MAC, rbBridge, 0.9), byMAC(rbBridge, observe.Vendor, "Routerboard.com", 0.4)) // no address yet
+			e.tick(time.Minute)
+			e.record(rbMNDP()...)
+			port, bridge := e.idByMAC(rbPort), e.idByMAC(rbBridge)
+			if e.devices() != 2 || e.mainIP(port) != rbIP {
+				t.Fatalf("before: %d devices, the port's row at %q; want two, the port's row at %s", e.devices(), e.mainIP(port), rbIP)
+			}
+			if err := e.svc.Approve(e.ctx(), "anna", port); err != nil {
+				t.Fatal(err)
+			}
+			at := e.device(port).ApprovedAt
+			if c.mark != nil {
+				if err := c.mark(e, port, bridge); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.ev.reset()
+			e.tick(time.Minute)
+			e.record(rbARP()...)
+			d := e.only()
+			if d.ID != bridge || d.IP != rbIP || d.Approved != c.wantApproved {
+				t.Fatalf("after the join: id %s (want %s) ip %s approved %v, want %v", d.ID, bridge, d.IP, d.Approved, c.wantApproved)
+			}
+			if c.wantApproved && (d.ApprovedAt == nil || at == nil || *d.ApprovedAt != *at) {
+				t.Errorf("approved at %v, want the person's %v", d.ApprovedAt, at)
+			}
+			want := 0
+			if c.wantApproved {
+				want = 1
+			}
+			if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.merge' AND detail LIKE '%was approved, so%'`); n != want {
+				t.Errorf("%d merge audit rows say the approval was kept, want %d", n, want)
+			}
+			if ev := e.ev.named(inventory.EventAssetApproved); len(ev) != 0 {
+				t.Errorf("the join published %v", ev)
+			}
+			if e.updatedFor(bridge) == 0 { // notify closes the kept row's new-device incident on it
+				t.Error("no inventory.asset.updated for the kept row")
+			}
+			e.selfchecksClean()
+		})
+	}
+}
+
+// Why a join may carry the approval: the MAC a sensor hears is already the approved row's identity. Whoever can forge the pair of cards
+// that joins can send the approved row's own MAC from an address, and that reaches the approved row with no join at all.
+func TestClaims_TheApprovedRowsOwnMACAlreadyReachesIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(lldp(jnprBase, "")...)
+	id := e.idByMAC(jnprBase)
+	if err := e.svc.Approve(e.ctx(), "anna", id); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	e.record(seenAt(jnprBase, jnprIP, "")...)
+	if d := e.only(); d.ID != id || d.IP != jnprIP || !d.Approved {
+		t.Errorf("id %s ip %s approved %v, want the approved row %s at %s", d.ID, d.IP, d.Approved, id, jnprIP)
+	}
+}

@@ -397,6 +397,8 @@
   .print-report .report-sheet section > div { padding-block: 10px; gap: 6px; }
   .print-report h3, .print-report h4 { break-after: avoid; }
   .print-report tr { break-inside: avoid; }
+  .print-report .report-row td { padding-block: 6px; }
+  .print-report article > footer { break-inside: avoid; break-before: avoid; }
   .print-report a { text-decoration: none; }
   /* the hairline list's rows on paper: nothing is cut, a long fix or note wraps */
   .print-report :is(.lt-title, .lt-note) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }

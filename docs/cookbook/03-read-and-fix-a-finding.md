@@ -20,21 +20,21 @@
 
    ![The Findings list, by fix](images/03-findings-list.webp)
 
-   ① By fix or By device ② Open, Needs review (with the maybe-affected CVEs) and Closed ③ filter by urgency ④ the update that fixes this group of findings, opened to show its CVE ⑤ Close these… for the whole group
+   ① By fix or By device ② Open, Needs review (with the maybe-affected CVEs) and Closed ③ filter by urgency ④ the update that fixes this group of findings, opened to show its CVE ⑤ Close on: close the group's findings on one of its devices
 
-3. **Open the finding** (click its CVE). The title says the CVE, the device and why it is urgent; **Evidence** says why Vedette thinks the device is affected, how sure it is (the Status line and the matching details) and how to check it yourself.
+3. **Open the finding** (click its CVE). The title says the CVE, the device and why it is urgent; the **Summary** tab gives the short answer: what to do, why it matters and whether the device is affected. The **Evidence** tab says why Vedette thinks the device is affected, how sure it is (the Status line and the matching details) and how to check it yourself.
 
    ![The top of a finding page](images/03-finding-top.webp)
 
-   ① the title and the status ② Close… ③ Evidence: how it was confirmed, confidence, source and how to check it yourself
+   ① the title and the status ② Close… ③ the tabs: Summary, Fix (step 4), Evidence (how it was confirmed, confidence, source and how to check it yourself), Compromise, Ask AI and History
 
-4. **Read What to do.** It is a short plan, each part with its source: install the patch (the fixed version), a temporary workaround when the vendor publishes one, the firewall configuration that cuts off access (or **Ask AI** for one, when the AI module is on), and how to check the fix.
+4. **Open the Fix tab and read What to do.** It is a short plan, each part with its source: install the patch (the fixed version), a temporary workaround when the vendor publishes one, the firewall configuration that cuts off access (or **Ask AI** for one, when the AI module is on), and how to check the fix.
 
-   ![What to do on a finding page](images/03-finding-what-to-do.webp)
+   ![What to do on the Fix tab of a finding page](images/03-finding-what-to-do.webp)
 
    ① install the patch: the version that fixes it ② a workaround if you cannot update yet ③ the firewall configuration ④ the checklist to confirm the fix
 
-   Below it, **Have I been hit?** lists the signs an intruder tends to leave on this kind of device and what to do if you see them.
+   The **Compromise** tab lists the signs an intruder tends to leave on this kind of device and what to do if you see them.
 
 5. **Install the update** on the device, following the vendor advisory.
 

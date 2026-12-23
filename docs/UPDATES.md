@@ -8,7 +8,7 @@ in [RELEASE_KEYS.md](RELEASE_KEYS.md).
 
 | What | Where it comes from | How the box trusts it |
 |---|---|---|
-| Feed data (exploited lists, CVE records, fixed versions, signals, indicators) | each publisher directly, on the feed's own schedule ([DATA_PIPELINE.md](DATA_PIPELINE.md)) | the parser fails closed; no data goes through the project |
+| Feed data (exploited lists, CVE records, fixed versions, signals, indicators) | each publisher directly, on the feed's own schedule ([DATA_PIPELINE.md](DATA_PIPELINE.md)); the CVE pack (NVD and CVE Program records) and a few other data files from the project's feed repository on GitHub | the parser fails closed; each of the project's files is checked against its signature first |
 | Vedette software: the `core`, `sensor`, `scan` and `honeypot` images | GitHub Releases (the signed `index.json` and `release-manifest.json`) and `ghcr.io` (the images, by digest) | minisign signatures on the index and the manifest, checked by `core` and again by `vedette-host`; a cosign signature on every image |
 | `vedette-host` itself | the `.deb` of the release, its SHA-256 in the signed manifest | installed by the running `vedette-host` as the first step of a software run (`host.self_update`), or by `install.sh` |
 | Content that ships with the software: confirmed recommendation packs, the product catalogue, device types, safe-check packs, log parsers | inside the signed `core` image | the image's signature |
@@ -27,12 +27,13 @@ wherever it comes from; TLS only protects the transfer.
   channel of the release it was installed from until an administrator chooses one; after that it never changes channel by itself.
 - **From 0.1.x to 1.x**: a box on 0.1.1 or later that follows `beta` is not offered the 1.x releases. An administrator sets Settings → Updates
   → Settings → Software channel to Stable, then presses Check for Vedette releases on the Vedette tab (Check and install new releases
-  in automatic mode) and installs the newest stable release (1.2.0 since 2026-12-10). On 0.1.1 to 0.1.8 the page has no tabs: Software channel is under Channel and update
+  in automatic mode) and installs the newest stable release (1.2.4 since 2026-12-23). On 0.1.1 to 0.1.8 the page has no tabs: Software channel is under Channel and update
   method.
   1.0.0 and 1.1.1 are marked `rollback.safe=false`: rolling it back restores the database backup taken just before the update (see Rollback).
   1.1.2 is marked `rollback.safe=true` from 1.1.1: it only adds tables, so a rollback to 1.1.1 keeps the data written after the update.
   1.2.0 is marked `rollback.safe=false`: its migrations rewrite the run history and replace an index, so a rollback to 1.1.2 restores
-  the database backup taken just before the update.
+  the database backup taken just before the update. 1.2.1, 1.2.2 and 1.2.4 are marked `rollback.safe=false` too, each for the reason in
+  its upgrade notes in the [changelog](../CHANGELOG.md). There is no 1.2.3 release.
 - **Rollout**: each channel of the index names a rollout percentage; a box is offered the release, by hand or automatically, only when
   its cohort is inside it. Until then the Updates page says the box is not in the rollout yet.
 - **Mode**: manual (the default: the page offers the release and asks before it starts) or automatic (installs inside the maintenance
@@ -50,7 +51,7 @@ wherever it comes from; TLS only protects the transfer.
 A **container-only** install has no `vedette-host`: it does not update itself. Settings → Updates names the new release and shows the
 `pull` and `up -d` commands with the release's image digests ([INSTALL-CONTAINER.md](INSTALL-CONTAINER.md)).
 
-The **offline bundle** for air-gapped networks is not in 1.0: the interface does not offer it.
+The **offline bundle** for air-gapped networks is not available: the interface does not offer it.
 
 ## 3. Operating system updates
 
@@ -72,7 +73,7 @@ the comment above them in the `Makefile`), not by CI. In short:
    notices-check` compares `THIRD_PARTY_NOTICES.md` with what is actually linked.
 3. The release gates rebuild the package at the tag and check every artifact; the images are pushed by digest, signed with cosign (the
    SBOMs attached as attestations), and the index and manifest are signed with minisign and checked with the box's own verifier.
-4. The GitHub release is published with the index last. Test releases go to the `beta` channel first.
+4. The GitHub release is published with the index last. 1.x releases are published on `stable` directly; a test release, when there is one, goes to `beta`.
 
 ## 5. Flaws in Vedette itself
 

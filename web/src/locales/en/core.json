@@ -896,8 +896,8 @@
     "stable": "Stable",
     "beta": "Beta",
     "channelHint": {
-      "stable": "Builds that ran at least 7 days on beta first. Recommended.",
-      "beta": "Get new builds early; they may have bugs. Use on a test box only."
+      "stable": "The released versions. Recommended.",
+      "beta": "Test builds only, when there are any; they may have bugs. A box on Beta is not offered the stable releases."
     },
     "mode": "Update method",
     "auto": "Automatic",
@@ -1330,7 +1330,7 @@
       },
       "2": {
         "name": "Anonymous signal",
-        "what": "Not sent. The box sends no anonymous signal: no usage counts, no device or finding data, and this version has no code that sends one. Only three things may reach a server of the Vedette project: the update check of flow 6 (the running version, in the request to the project's GitHub releases), the downloads of the facts files of flow 1 (the OpenJDK advisories' facts while a device runs Java and the device makers' bulletin facts while a device runs RouterOS, and the device makers' advisory facts: two plain GETs each of the project's GitHub releases, nothing of the box in them) and the shared research of flow 17: sending, while its switch is on and it has a relay address (the one built into Vedette, or one an admin sets), and receiving, the download of the signed feed from the project's GitHub releases, while its own switch is on.",
+        "what": "Not sent. The box sends no anonymous signal: no usage counts, no device or finding data, and this version has no code that sends one. Only four things may reach a server of the Vedette project: the update check of flow 6 (the running version, in the request to the project's GitHub releases), the downloads of the facts files of flow 1 (the OpenJDK advisories' facts while a device runs Java and the device makers' bulletin facts while a device runs RouterOS, and the device makers' advisory facts: two plain GETs each of the project's GitHub releases, nothing of the box in them), the downloads of the CVE pack of flow 1 (plain GETs of the project's GitHub releases, nothing of the box in them) and the shared research of flow 17: sending, while its switch is on and it has a relay address (the one built into Vedette, or one an admin sets), and receiving, the download of the signed feed from the project's GitHub releases, while its own switch is on.",
         "to": "Nowhere",
         "control": "Not sent"
       },

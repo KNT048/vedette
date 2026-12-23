@@ -508,7 +508,7 @@ test.describe('updates', () => {
     }
     await page.getByRole('tab', { name: 'Settings' }).click() // the update channel is on the Settings tab
     await page.getByRole('button', { name: 'Beta' }).click()
-    await expect(page.getByText(/Get new builds early/)).toBeVisible()
+    await expect(page.getByText(/Test builds only, when there are any/)).toBeVisible()
     await page.getByRole('button', { name: 'Stable' }).click()
     await page.goto('/settings/privacy')
     const updateCheck = page.getByRole('switch', { name: 'Automatic update check' })

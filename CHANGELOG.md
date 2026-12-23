@@ -7,11 +7,15 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ### Added
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 
+### Changed
+- The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.
+- Settings → Updates no longer says that stable builds ran 7 days on the beta channel first: releases are published on the stable channel directly. It says that a box on Beta is not offered the stable releases.
+
 ### Fixed
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 
-## [1.2.4] - 2026-12-22
+## [1.2.4] - 2026-12-23
 
 Published on the stable channel. Devices are found and named from what they say about themselves: the box asks the local discovery groups who is there, reads what devices announce and, once a day, the firmware version of printers and UPnP devices, and shows maker, model and type as "not confirmed" until a person confirms them. Every device says whether it was checked or cannot be checked yet. Older CVEs of the software your devices run are reported for an affected version. A new box matches once its vulnerability data has loaded, then reports everything at once. Boxes on 1.0.0 or later update in place from Settings → Updates.
 

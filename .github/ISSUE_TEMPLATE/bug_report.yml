@@ -36,7 +36,7 @@ body:
     attributes:
       label: Vedette version
       description: Shown under Settings › Updates, or the commit you built.
-      placeholder: "1.2.2"
+      placeholder: "1.2.4"
     validations:
       required: true
   - type: dropdown

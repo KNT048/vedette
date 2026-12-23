@@ -22,7 +22,7 @@ const ScheduleOwnerKey = "reports.def"
 func ScheduleKey(id string) string { return ScheduleOwnerKey + ":" + id }
 
 func defaultDefinition() Definition {
-	return Definition{ID: DefinitionID, Name: "Security report", Options: DefaultOptions, Recipients: []string{}, ScheduleKey: ScheduleKey(DefinitionID),
+	return Definition{ID: DefinitionID, Name: "Security report", Options: DefaultOptions, Recipients: []string{}, BriefRecipients: []string{}, ScheduleKey: ScheduleKey(DefinitionID),
 		UpdatedAt: "1970-01-01T00:00:00.000Z", UpdatedBy: "system"}
 }
 
@@ -33,8 +33,8 @@ type rowQuerier interface {
 // loadDefinition reads the definition; one nobody saved is the default (off, no recipients: a clean install sends nothing).
 func loadDefinition(ctx context.Context, q rowQuerier, id string) (Definition, error) {
 	d := defaultDefinition()
-	var opts, rec string
-	err := q.QueryRowContext(ctx, `SELECT name, options, recipients, updated_at, updated_by FROM rep_definition WHERE id = ?`, id).Scan(&d.Name, &opts, &rec, &d.UpdatedAt, &d.UpdatedBy)
+	var opts, rec, brief string
+	err := q.QueryRowContext(ctx, `SELECT name, options, recipients, brief_recipients, updated_at, updated_by FROM rep_definition WHERE id = ?`, id).Scan(&d.Name, &opts, &rec, &brief, &d.UpdatedAt, &d.UpdatedBy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return d, nil
 	}
@@ -49,9 +49,15 @@ func loadDefinition(ctx context.Context, q rowQuerier, id string) (Definition, e
 	if err := json.Unmarshal([]byte(rec), &d.Recipients); err != nil {
 		return d, fmt.Errorf("reports: reading the report recipients: %w", err)
 	}
+	if err := json.Unmarshal([]byte(brief), &d.BriefRecipients); err != nil {
+		return d, fmt.Errorf("reports: reading the report recipients: %w", err)
+	}
 	d.Options = o
 	if d.Recipients == nil {
 		d.Recipients = []string{}
+	}
+	if d.BriefRecipients == nil {
+		d.BriefRecipients = []string{}
 	}
 	return d, nil
 }
@@ -93,6 +99,21 @@ func checkDefinition(in DefinitionInput) (DefinitionInput, *apierr.Error) {
 		}
 	}
 	in.Recipients = out
+	brief := []string{} // in the order of the recipients, each one of them
+	for _, e := range out {
+		if slices.ContainsFunc(in.BriefRecipients, func(x string) bool { return strings.EqualFold(strings.TrimSpace(x), e) }) {
+			brief = append(brief, e)
+		}
+	}
+	for i, x := range in.BriefRecipients {
+		if !seen[strings.ToLower(strings.TrimSpace(x))] {
+			return in, bad("invalid_recipients", "The management page goes to people on the recipient list only.").With("field", fmt.Sprintf("brief_recipients[%d]", i))
+		}
+	}
+	if len(brief) > 0 && !in.Options.Sections.Summary {
+		return in, bad("no_management_page", "The management page is off, so nobody can get it alone. Turn it on, or send the full report.").With("field", "brief_recipients")
+	}
+	in.BriefRecipients = brief
 	return in, nil
 }
 
@@ -109,11 +130,12 @@ func (s *Service) SaveDefinition(ctx context.Context, actor string, in Definitio
 	}
 	opts, _ := json.Marshal(in.Options)
 	rec, _ := json.Marshal(in.Recipients)
+	brief, _ := json.Marshal(in.BriefRecipients)
 	now := ts(s.clock())
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO rep_definition (id, name, kind, options, recipients, updated_at, updated_by) VALUES (?, ?, 'security', ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET name = excluded.name, options = excluded.options, recipients = excluded.recipients,
-			updated_at = excluded.updated_at, updated_by = excluded.updated_by`, DefinitionID, in.Name, string(opts), string(rec), now, actor); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO rep_definition (id, name, kind, options, recipients, brief_recipients, updated_at, updated_by) VALUES (?, ?, 'security', ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET name = excluded.name, options = excluded.options, recipients = excluded.recipients, brief_recipients = excluded.brief_recipients,
+			updated_at = excluded.updated_at, updated_by = excluded.updated_by`, DefinitionID, in.Name, string(opts), string(rec), string(brief), now, actor); err != nil {
 			return err
 		}
 		return s.auditTx(ctx, tx, actor, "report.definition", DefinitionID, fmt.Sprintf("%s, by %s, %d recipients", in.Options.Period, in.Options.Grouping, len(in.Recipients)))
@@ -122,6 +144,6 @@ func (s *Service) SaveDefinition(ctx context.Context, actor string, in Definitio
 		return Definition{}, fmt.Errorf("reports: saving the report definition: %w", err)
 	}
 	d := defaultDefinition()
-	d.Name, d.Options, d.Recipients, d.UpdatedAt, d.UpdatedBy = in.Name, in.Options, in.Recipients, now, actor
+	d.Name, d.Options, d.Recipients, d.BriefRecipients, d.UpdatedAt, d.UpdatedBy = in.Name, in.Options, in.Recipients, in.BriefRecipients, now, actor
 	return d, nil
 }

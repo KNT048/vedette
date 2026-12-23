@@ -321,7 +321,9 @@
       "sent": "Report sent. It is kept in History.",
       "failed": "Not sent: {{error}}. The attempt is kept in History.",
       "failedNoReason": "Not sent: the box made the report but could not send it. The attempt is kept in History.",
-      "again": "Send again"
+      "again": "Send again",
+      "full": "Full report",
+      "brief": "Management page"
     },
     "next": "Next send {{time}} to {{recipients}}",
     "nextRecipients_one": "{{count}} recipient",
@@ -415,7 +417,11 @@
     "include": "What it counts",
     "includeDescription": "Devices and findings the figures and lists include.",
     "discard": "Discard",
-    "sections": "Sections"
+    "sections": "Sections",
+    "gets": "What {{email}} gets",
+    "getsFull": "Full report",
+    "getsBrief": "Management page",
+    "briefOff": "Turn on the Management page section to send it alone."
   },
   "sr": {
     "label": "Security report",
@@ -568,7 +574,12 @@
       "noAgent_one": "{{count, number}} device has no agent: Vedette knows its software only from scans.",
       "noAgent_other": "{{count, number}} devices have no agent: Vedette knows their software only from scans.",
       "ofDevices": "of {{total, number}}",
-      "figures": "Coverage figures"
+      "figures": "Coverage figures",
+      "feedsOk_one": "The {{count, number}} source this network needs is up to date.",
+      "feedsOk_other": "All {{count, number}} sources this network needs are up to date.",
+      "feedsLate_one": "{{count, number}} of {{total, number}} sources is out of date:",
+      "feedsLate_other": "{{count, number}} of {{total, number}} sources are out of date:",
+      "allOn": "Everything Vedette can watch with is on: listening, scans, agents, traps, logs, external exposure and intrusion detection."
     },
     "source": {
       "sensor-passive": "Network listener",
@@ -626,7 +637,20 @@
     "newClosedLine_one": "already closed in this period: see Closed.",
     "newClosedLine_other": "already closed in this period: see Closed.",
     "moreOpen_one": "and {{count, number}} more open finding.",
-    "moreOpen_other": "and {{count, number}} more open findings."
+    "moreOpen_other": "and {{count, number}} more open findings.",
+    "alerts": {
+      "list": "Serious alerts",
+      "what": "What happened",
+      "when": "Last",
+      "times": "Times",
+      "state": "State",
+      "open": "Open",
+      "closed": "Closed",
+      "rest_one": "and {{count, number}} less serious alert",
+      "rest_other": "and {{count, number}} less serious alerts",
+      "all": "See all in Incidents"
+    },
+    "topIssues": "Most serious"
   },
   "ai": {
     "button": "Write AI commentary",
@@ -638,5 +662,155 @@
     "openAi": "Open AI settings",
     "openModules": "Turn on the AI module in Settings, Modules",
     "askAdmin": "An admin sets it up in Settings, AI."
+  },
+  "brief": {
+    "title": "For management",
+    "view": {
+      "label": "What to show",
+      "full": "Full report",
+      "management": "Management page"
+    },
+    "head": {
+      "act_one": "Action needed: {{count, number}} device runs software that attackers are known to exploit",
+      "act_other": "Action needed: {{count, number}} devices run software that attackers are known to exploit",
+      "plan_one": "No known attacks on this software, but {{count, number}} update should not wait",
+      "plan_other": "No known attacks on this software, but {{count, number}} updates should not wait",
+      "event": "No known attacks on this software, but an event needs an answer",
+      "clear": "Nothing urgent on the devices Vedette checked",
+      "unknown": "Vedette cannot check any device yet, so this report cannot say how safe they are"
+    },
+    "lead": {
+      "steps_one": "{{count, number}} update covers it.",
+      "steps_other": "{{count, number}} updates cover it.",
+      "stepsPcs_one": "{{count, number}} update covers it, {{pcs, number}} of them on PCs.",
+      "stepsPcs_other": "{{count, number}} updates cover it, {{pcs, number}} of them on PCs.",
+      "decisions_one": "{{count, number}} decision is needed from you.",
+      "decisions_other": "{{count, number}} decisions are needed from you."
+    },
+    "kpi": {
+      "label": "Key figures",
+      "risk": "Devices at risk now",
+      "ofDevices": "of {{total, number}}",
+      "riskFoot_one": "{{count, number}} flaw with known attacks",
+      "riskFoot_other": "{{count, number}} flaws with known attacks",
+      "riskNone": "No flaw with known attacks",
+      "riskOther_one": "and {{count, number}} device not added or public address",
+      "riskOther_other": "and {{count, number}} devices not added or public addresses",
+      "overdue": "Past the fix-by date",
+      "ofFlaws_one": "of {{count, number}} flaw",
+      "ofFlaws_other": "of {{count, number}} flaws",
+      "overdueFoot": "Dates CISA sets for US agencies, used as a benchmark",
+      "updates": "Updates seen",
+      "updatesFoot_one": "{{product}} on {{device}} closed {{count, number}} flaw",
+      "updatesFoot_other": "{{product}} on {{device}} closed {{count, number}} flaws",
+      "updatesNone": "None in this period",
+      "checked": "Devices checked",
+      "uncheckedFoot_one": "{{count, number}} can't be checked yet",
+      "uncheckedFoot_other": "{{count, number}} can't be checked yet"
+    },
+    "decisions": {
+      "title": "Decisions needed from you",
+      "flaws_one": "{{count, number}} flaw with known attacks",
+      "flaws_other": "{{count, number}} flaws with known attacks",
+      "more_one": "{{count, number}} more device",
+      "more_other": "{{count, number}} more devices",
+      "maintenance": {
+        "ask": "Approve a maintenance window for {{names}}.",
+        "why_one": "It carries {{flaws}}.",
+        "why_other": "They carry {{flaws}}.",
+        "whyRansom_one": "It carries {{flaws}}, {{ransomware, number}} used in ransomware attacks.",
+        "whyRansom_other": "They carry {{flaws}}, {{ransomware, number}} used in ransomware attacks.",
+        "then": "Updating can interrupt the network or the services on it, so it needs an agreed time."
+      },
+      "replace": {
+        "ask": "Replace {{names}}, or isolate it from the network.",
+        "eol": "{{product}} is at its end of life: no fix will come for its {{flaws}}.",
+        "why": "It has {{flaws}}, and the update named for it ({{to}}) is on another release line than {{from}}: this device may not run it.",
+        "unfixed_one": "{{count, number}} of them has no known fixed release.",
+        "unfixed_other": "{{count, number}} of them have no known fixed release."
+      },
+      "paid": {
+        "ask": "Pay for extended security updates on {{names}}, or move to a supported release.",
+        "why": "The fixes for {{flaws}} come only with a subscription."
+      },
+      "coverage": {
+        "ask": "Agree that company PCs and servers get the Vedette agent.",
+        "have_one": "{{count, number}} device has it.",
+        "have_other": "{{count, number}} devices have it.",
+        "why_one": "This report cannot say whether the {{count, number}} device Vedette can't check is safe.",
+        "why_other": "This report cannot say whether the {{count, number}} devices Vedette can't check are safe."
+      },
+      "leaveOut": "Leave out",
+      "leaveOutLabel": "Leave out: {{ask}}",
+      "leftOut": "Left out of the report",
+      "putBack": "Put back",
+      "putBackLabel": "Put back: {{ask}}"
+    },
+    "note": {
+      "add": "Add a note",
+      "edit": "Edit the note",
+      "title": "Note to management",
+      "body": "It stands under the headline of the next report, and is cleared once that report is sent.",
+      "field": "Note",
+      "save": "Save",
+      "tooLong": "The note holds {{max, number}} characters at most; this one has {{count, number}}."
+    },
+    "steps": {
+      "title": "What the plan removes",
+      "now": "Today",
+      "computers": "PCs updated",
+      "device": "+ {{name}}",
+      "others": "+ other devices",
+      "foot": "Flaws with known attacks left after each step.",
+      "rest_one": "The last {{count, number}} needs a vendor's answer or a replacement.",
+      "rest_other": "The last {{count, number}} need a vendor's answer or a replacement."
+    },
+    "events": {
+      "title": "Still unexplained",
+      "trap_one": "{{name}} touched a decoy, on {{day}}.",
+      "trap_other": "{{name}} touched a decoy {{count, number}} times, last on {{day}}.",
+      "trapWhy": "Nobody should: it was a test, or someone is exploring the network.",
+      "exposed": "{{title}} ({{target}}), last checked {{day}}.",
+      "exposedNoDay": "{{title}} ({{target}}).",
+      "exposedWhy": "Confirm it is closed.",
+      "other": "{{title}}, {{day}}.",
+      "otherWhy": "Nobody has closed this alert."
+    },
+    "growth": {
+      "title": "What changed in the total",
+      "began_one": "Vedette began checking on {{day}} and has found {{count, number}} open flaw.",
+      "began_other": "Vedette began checking on {{day}} and has found {{count, number}} open flaws.",
+      "same": "Open flaws stayed at {{now, number}}.",
+      "moved": "Open flaws went from {{before, number}} to {{now, number}}.",
+      "published_one": "Of the {{found, number}} found in this period, {{count, number}} was published in it.",
+      "published_other": "Of the {{found, number}} found in this period, {{count, number}} were published in it.",
+      "publishedRest_one": "Of the {{found, number}} found in this period, {{count, number}} was published in it; the rest are older flaws that Vedette has now found.",
+      "publishedRest_other": "Of the {{found, number}} found in this period, {{count, number}} were published in it; the rest are older flaws that Vedette has now found.",
+      "noExploit": "{{n, number}} of the {{now, number}} have no known exploit and can follow the normal update cycle."
+    }
+  },
+  "plan": {
+    "title": "Work plan",
+    "lead_one": "{{count, number}} update covers {{flaws}} and {{covered, number}} of the {{open, number}} open flaws.",
+    "lead_other": "{{count, number}} updates cover {{flaws}} and {{covered, number}} of the {{open, number}} open flaws.",
+    "none": "No update is urgent: no open flaw has known attacks.",
+    "col": {
+      "update": "Update",
+      "attacks": "Known attacks",
+      "flaws": "All flaws",
+      "due": "Oldest fix-by date",
+      "updates": "Updates"
+    },
+    "noDue": "No date set",
+    "unproven_one": "{{count, number}} flaw is not known to be fixed by it: see the vendor advisory",
+    "unproven_other": "{{count, number}} flaws are not known to be fixed by it: see the vendor advisory",
+    "lineChange": "On another release line: check that this device can run it",
+    "next": "Then: updates with public attack code",
+    "nextLead": "No attacks are known yet on these.",
+    "noFix_one": "{{count, number}} has no fix yet.",
+    "noFix_other": "{{count, number}} have no fix yet.",
+    "more_one": "and {{count, number}} more update.",
+    "more_other": "and {{count, number}} more updates.",
+    "all": "See all in Findings"
   }
 }

@@ -580,6 +580,7 @@ detail is in its doc comment.
   as it was), and `replace` sets exactly the answer sent: an Undo puts back what the line held, never clearing another question's
   "Another system" (`EditPlatform`, `PlatformWas`). `TestPlatformSaid_*`, `TestSoftwareLines_ShowAPersonsAnswerAboutTheLinesSystem`,
   `TestEditPlatform_UndoPutsBackTheAnswerBefore`.
+- **INV-41b** A line a person typed and then removed (`RemoveSoftware`, no source of its own) reaches findings as their word that it is not installed (`MatchDevice.NotInstalled`, `takenBack`): its findings close as theirs and no update is credited. A line a source stopped reporting is not one of them. `cmd/vedette` `TestVersionEntryMatrix`.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or
   dropped silently: a package release only on a distribution package (`packageLine`: the device's OS names a Linux distribution, or a
   source read the line from a package database or with a package release; or the text is itself a distribution's release,

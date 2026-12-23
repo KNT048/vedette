@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/modules/notify/channel"
 	"github.com/knt048/vedette/modules/reports"
 )
 
@@ -119,5 +120,47 @@ func TestReportMailCountsHaveThousandsSeparators(t *testing.T) {
 	sec := reportCoverageSection(&reports.ReportCoverage{Devices: 1200, WithAgent: 1200}, time.UTC)
 	if want := "Devices: 1,200. With an agent: 1,200 of 1,200. Not added yet: 0."; sec.Paragraphs[0] != want {
 		t.Errorf("coverage line %q, want %q", sec.Paragraphs[0], want)
+	}
+}
+
+// The mail of the management page has the page's decisions and events in its words, without a decision a person left out, and nothing
+// of the work plan; the full mail has both, and a fix that names no release does not say twice to see the vendor.
+func TestReportManagementMail(t *testing.T) {
+	t.Parallel()
+	v := "7.6.7"
+	fw := reports.DeviceRef{ID: "a", Name: "edge-fw", Added: true}
+	d := reports.Document{Title: "Security report", Org: "Acme", Period: reports.DocPeriod{From: "2026-12-16T00:00:00.000Z", To: "2026-12-23T00:00:00.000Z", TZ: "UTC"}, Options: reports.DefaultOptions,
+		Brief: &reports.Brief{Level: reports.LevelAct, Devices: 9, AtRisk: 1, Exploited: 3, Overdue: 2, PlanSteps: 1, OpenBefore: 1, OpenNow: 3, Note: "The switch is ordered.",
+			Decisions: []reports.Decision{{Key: "maintenance", Kind: reports.DecideMaintenance, Devices: []reports.DeviceRef{fw}, Systems: []string{"FortiGate"}, DeviceCount: 1, Findings: 3},
+				{Key: "coverage", Kind: reports.DecideCoverage, DeviceCount: 4, WithAgent: 2, Hidden: true}},
+			Steps:       []reports.BriefStep{{Kind: "now", Left: 3}, {Kind: "device", Device: &fw, System: "FortiGate", Left: 0}},
+			Unexplained: []reports.Unexplained{{Kind: "exposed", Title: "Admin page of FortiGate open to the Internet", Target: "198.51.100.7"}}},
+		Plan: &reports.Plan{FirstSteps: 1, FirstFindings: 3, Exploited: 3, Open: 3, First: []reports.PlanDevice{{Device: fw, Steps: []reports.PlanStep{
+			{Product: "FortiGate", Version: "7.2.5", Fix: reports.Fix{Kind: "update", Product: "FortiGate", Version: &v}, Exploited: 3, Findings: 3, Due: "2026-01-30", Unproven: 1}}}}}}
+	flat := func(doc *channel.Doc) string {
+		var b strings.Builder
+		b.WriteString(doc.Heading)
+		for _, s := range doc.Sections {
+			b.WriteString("\n" + s.Title + "\n" + strings.Join(s.Paragraphs, "\n"))
+			for _, tb := range s.Tables {
+				for _, r := range tb.Rows {
+					b.WriteString("\n" + strings.Join(r, " | "))
+				}
+			}
+		}
+		return b.String()
+	}
+	page, full := flat(reportManagementDoc(d)), flat(reportMailDoc(d))
+	for _, want := range []string{"Action needed: 1 device runs software", "1 decision is needed from you.", "The switch is ordered.", "Approve a maintenance window for FortiGate (edge-fw).", "FortiGate (edge-fw) updated | 0",
+		"Admin page of FortiGate open to the Internet (198.51.100.7). Confirm it is closed."} {
+		if !strings.Contains(page, want) || !strings.Contains(full, want) {
+			t.Errorf("%q missing (management %v, full %v)", want, strings.Contains(page, want), strings.Contains(full, want))
+		}
+	}
+	if strings.Contains(page+full, "Vedette agent") || strings.Contains(page, "Work plan") {
+		t.Errorf("the mail holds what it should leave out:\n%s", page)
+	}
+	if !strings.Contains(full, "edge-fw | Update FortiGate 7.2.5 → 7.6.7. 1 flaw is not known to be fixed by it: see the vendor advisory | 3 | 3 | 30 Jan 2026") {
+		t.Errorf("work plan:\n%s", full)
 	}
 }

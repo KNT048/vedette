@@ -64,14 +64,14 @@ test.describe('reports: clean install', () => {
 })
 
 test.describe('reports: the security report (sample data)', () => {
-  test('seven sections; Settings change the report; Send now confirms and lands in History; a sent report reopens as sent', async ({ page }) => {
+  test('the management page, the work plan and the evidence; Settings change the report; Send now confirms and lands in History; a sent report reopens as sent', async ({ page }) => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/reports')
     await expect(page.locator('header:has(h1)').first()).toContainText('Not sent automatically') // no schedule yet: the header says so, beside Send now
     const doc = page.getByRole('article', { name: 'Security report' })
     await expect(doc).toBeVisible()
-    for (const s of ['Summary', 'Closed this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage']) await expect(doc.getByRole('heading', { level: 2, name: s })).toBeVisible()
+    for (const s of [/^Action needed: /, 'Work plan', 'Closed this period', 'External exposure', 'Detections', 'Coverage']) await expect(doc.getByRole('heading', { level: 2, name: s })).toBeVisible()
     await expect(doc.getByText(/By Vedette: version moved 6\.24 → 7\.23/).first()).toBeVisible()
     await shot(page, 'reports', `report-${device(page)}`)
     await expectAccessible(page, 'security report')

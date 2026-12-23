@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -318,7 +319,20 @@ type IncidentTop struct {
 type IncidentPeriod struct {
 	Kinds []KindCount
 	Top   []IncidentTop
+	// Groups are the critical and high incidents, one row per kind and first device (per title without one), most severe then newest first.
+	Groups []IncidentGroup
 }
+
+// IncidentGroup is the critical and high incidents of one kind on one device: how many, how many nobody closed, how often they happened
+// (the sum of their counts), and the newest one's title.
+type IncidentGroup struct {
+	IncidentTop
+	Incidents, Open, Hits int
+	FirstSeen             time.Time
+}
+
+// maxGrouped is how many serious incidents of a period are grouped, newest and most severe first.
+const maxGrouped = 1000
 
 // IncidentsIn reads the incidents with activity in the period (from, to]: first seen before its end and last seen after its start,
 // for the periodic report; top is how many incidents to name.
@@ -373,7 +387,69 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return p, fmt.Errorf("notify: top incidents: %w", err)
 	}
-	return p, s.topNames(ctx, db, p.Top, ids)
+	if err := s.topNames(ctx, db, p.Top, ids); err != nil {
+		return p, err
+	}
+	p.Groups, err = s.incidentGroups(ctx, db, f, t)
+	return p, err
+}
+
+// incidentGroups groups the critical and high incidents with activity in (from, to] by kind and device: a laptop that touched the decoy
+// eight times is one row, not eight.
+func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) ([]IncidentGroup, error) {
+	rows, err := db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.first_seen, i.last_seen, i.count, i.status <> 'resolved',
+			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
+			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), '')
+		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.severity IN ('critical', 'high')
+		ORDER BY i.severity = 'high', i.last_seen DESC, i.id LIMIT ?`, from, to, maxGrouped)
+	if err != nil {
+		return nil, fmt.Errorf("notify: group incidents: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []IncidentGroup
+	var ids []string
+	at := map[[2]string]int{}
+	for rows.Next() {
+		var g IncidentGroup
+		var id, kind, sev, first, last string
+		if err := rows.Scan(&id, &kind, &sev, &g.Title, &first, &last, &g.Hits, &g.Open, &g.DeviceID, &g.DeviceName); err != nil {
+			return nil, fmt.Errorf("notify: group incidents: %w", err)
+		}
+		g.Kind, g.Severity, g.Incidents = IncidentKind(kind), Severity(sev), 1
+		g.FirstSeen, _ = time.Parse(time.RFC3339Nano, first)
+		g.LastSeen, _ = time.Parse(time.RFC3339Nano, last)
+		k := [2]string{kind, cmp.Or(g.DeviceID, "title "+g.Title)}
+		i, ok := at[k]
+		if !ok {
+			at[k] = len(out)
+			out, ids = append(out, g), append(ids, id)
+			continue
+		}
+		x := &out[i]
+		x.Incidents++
+		x.Open += g.Open
+		x.Hits += g.Hits
+		if g.FirstSeen.Before(x.FirstSeen) {
+			x.FirstSeen = g.FirstSeen
+		}
+		if g.LastSeen.After(x.LastSeen) {
+			x.LastSeen = g.LastSeen
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("notify: group incidents: %w", err)
+	}
+	tops := make([]IncidentTop, len(out))
+	for i := range out {
+		tops[i] = out[i].IncidentTop
+	}
+	if err := s.topNames(ctx, db, tops, ids); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].IncidentTop = tops[i]
+	}
+	return out, nil
 }
 
 // topNames gives the incidents of a report (top, their ids) the current names of their devices, as the incidents page shows them.

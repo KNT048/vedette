@@ -99782,6 +99782,15 @@
                         "maxLength": 120
                       }
                     },
+                    "brief_recipients": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "description": "Those of recipients who get the management page alone; the others get the full report"
+                    },
                     "schedule_key": {
                       "type": "string",
                       "description": "The owner key of its schedule in the shared schedules (GET/PUT /schedules/{owner_key}), reports.def:<id>"
@@ -99800,6 +99809,7 @@
                     "name",
                     "options",
                     "recipients",
+                    "brief_recipients",
                     "schedule_key",
                     "updated_at",
                     "updated_by"
@@ -99930,6 +99940,15 @@
                       "type": "string",
                       "maxLength": 120
                     }
+                  },
+                  "brief_recipients": {
+                    "description": "Absent = nobody: every recipient gets the full report",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120
+                    }
                   }
                 },
                 "required": [
@@ -100045,6 +100064,15 @@
                         "maxLength": 120
                       }
                     },
+                    "brief_recipients": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "description": "Those of recipients who get the management page alone; the others get the full report"
+                    },
                     "schedule_key": {
                       "type": "string",
                       "description": "The owner key of its schedule in the shared schedules (GET/PUT /schedules/{owner_key}), reports.def:<id>"
@@ -100063,6 +100091,7 @@
                     "name",
                     "options",
                     "recipients",
+                    "brief_recipients",
                     "schedule_key",
                     "updated_at",
                     "updated_by"
@@ -100236,6 +100265,878 @@
                       ],
                       "additionalProperties": false,
                       "description": "The options the document was made with"
+                    },
+                    "brief": {
+                      "description": "The management page (the Summary switch); absent in reports sent before it existed",
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "act",
+                            "plan",
+                            "clear",
+                            "unknown"
+                          ],
+                          "description": "act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an alert should not wait; clear: nothing urgent; unknown: no device could be checked"
+                        },
+                        "devices": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The devices the Devices page counts"
+                        },
+                        "at_risk": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of devices, those with an exploited finding"
+                        },
+                        "at_risk_other": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Devices not added and public addresses with one"
+                        },
+                        "exploited": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Open findings under attack or exploited"
+                        },
+                        "overdue": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of exploited, past the date CISA asks for the fix"
+                        },
+                        "checked": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "unchecked": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Vedette can't check them yet, a hidden marker included"
+                        },
+                        "updates": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Updates seen in the period: one per device, product and release"
+                        },
+                        "updates_top": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "product": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "device": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "The device id when the report was made; the device may be gone since"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "added": {
+                                      "type": "boolean",
+                                      "description": "false = \"Not added yet\""
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "added"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "findings": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "product",
+                                "device",
+                                "findings"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The one that closed the most findings"
+                        },
+                        "plan_steps": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Updates that cover the exploited findings"
+                        },
+                        "plan_computers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of plan_steps, on computers"
+                        },
+                        "next_steps": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Updates with public attack code"
+                        },
+                        "decisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "maxLength": 120,
+                                "description": "Stable while the same device is behind it: what ReportDraft.hidden names"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "maintenance",
+                                  "replace",
+                                  "paid",
+                                  "coverage"
+                                ],
+                                "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
+                              },
+                              "devices": {
+                                "maxItems": 5,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "The device id when the report was made; the device may be gone since"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "added": {
+                                      "type": "boolean",
+                                      "description": "false = \"Not added yet\""
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "added"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "systems": {
+                                "maxItems": 5,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "description": "What the update is for on each of devices, in the same order; empty for coverage"
+                              },
+                              "device_count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "findings": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Exploited findings behind it"
+                              },
+                              "ransomware": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Of findings, used in ransomware attacks"
+                              },
+                              "unfixed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Of findings, with no fixed release known"
+                              },
+                              "product": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "from": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "to": {
+                                "description": "replace: the release named for it, on another release line than from",
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "end_of_life": {
+                                "type": "boolean"
+                              },
+                              "with_agent": {
+                                "description": "coverage: the devices that have the agent",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "hidden": {
+                                "description": "A person left it out: never in a sent report",
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "kind",
+                              "devices",
+                              "systems",
+                              "device_count",
+                              "findings",
+                              "ransomware",
+                              "unfixed"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One thing only management can settle, chosen by fixed rules"
+                          }
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "now",
+                                  "computers",
+                                  "device",
+                                  "others"
+                                ]
+                              },
+                              "device": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The device id when the report was made; the device may be gone since"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      "added": {
+                                        "type": "boolean",
+                                        "description": "false = \"Not added yet\""
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "added"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "system": {
+                                "description": "device: what is updated on it",
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "left": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "device",
+                              "left"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The exploited findings left after each part of the plan; only what an update is known to fix leaves"
+                        },
+                        "unexplained": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "trap",
+                                  "bad_address",
+                                  "log_anomaly",
+                                  "unknown_device",
+                                  "intrusion",
+                                  "exposed"
+                                ]
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "device": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The device id when the report was made; the device may be gone since"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      "added": {
+                                        "type": "boolean",
+                                        "description": "false = \"Not added yet\""
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "added"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "hits": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "at": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "description": "The newest time, or the last scan of an address; empty when never"
+                              },
+                              "target": {
+                                "description": "exposed: the public address",
+                                "type": "string",
+                                "maxLength": 253
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "title",
+                              "device",
+                              "hits",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Critical alerts nobody closed and admin pages open to the Internet"
+                        },
+                        "open_before": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "open_now": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "new_open": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Found in the period and still open"
+                        },
+                        "published": {
+                          "description": "Of new_open, published in the period; absent when it could not be counted",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "no_exploit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Open findings with no known exploit"
+                        },
+                        "kept_since": {
+                          "description": "When this box began keeping findings, only when that is inside the period",
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "The note to management; empty when none"
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "devices",
+                        "at_risk",
+                        "at_risk_other",
+                        "exploited",
+                        "overdue",
+                        "checked",
+                        "unchecked",
+                        "updates",
+                        "updates_top",
+                        "plan_steps",
+                        "plan_computers",
+                        "next_steps",
+                        "decisions",
+                        "steps",
+                        "unexplained",
+                        "open_before",
+                        "open_now",
+                        "new_open",
+                        "no_exploit",
+                        "note"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "plan": {
+                      "description": "The work plan (the Still open switch); absent in reports sent before it existed",
+                      "type": "object",
+                      "properties": {
+                        "first_steps": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "first_findings": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Every open finding those updates cover"
+                        },
+                        "exploited": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "open": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "first": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The device id when the report was made; the device may be gone since"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\""
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "added"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "steps": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "finding_id": {
+                                      "type": "string"
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "under_attack",
+                                        "exploited",
+                                        "public_exploit",
+                                        "critical_edge",
+                                        "update_recommended"
+                                      ],
+                                      "description": "The open statuses: the urgency layers 1 to 5 in order"
+                                    },
+                                    "product": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "version": {
+                                      "type": "string",
+                                      "maxLength": 100
+                                    },
+                                    "fix": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400,
+                                          "description": "The \"By fix\" group; opaque"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "update",
+                                            "distro_update",
+                                            "os_update",
+                                            "feature_update",
+                                            "restart",
+                                            "none_yet",
+                                            "end_of_life",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "description": "The product the fix is for, as people name it"
+                                        },
+                                        "version": {
+                                          "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "ref": {
+                                          "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "url": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "format": "uri"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The vendor advisory or release notes"
+                                        },
+                                        "channel": {
+                                          "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                          "type": "string",
+                                          "enum": [
+                                            "public",
+                                            "ubuntu_pro",
+                                            "esu"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "kind",
+                                        "product",
+                                        "version",
+                                        "ref",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "exploited": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "findings": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "due": {
+                                      "type": "string",
+                                      "maxLength": 10,
+                                      "description": "The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none"
+                                    },
+                                    "unproven": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "Exploited findings the update is not known to fix"
+                                    },
+                                    "line_change": {
+                                      "type": "boolean",
+                                      "description": "The update is on another release line: the device may not run it"
+                                    }
+                                  },
+                                  "required": [
+                                    "finding_id",
+                                    "status",
+                                    "product",
+                                    "version",
+                                    "fix",
+                                    "exploited",
+                                    "findings",
+                                    "due",
+                                    "unproven",
+                                    "line_change"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "steps"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The updates that cover every exploited finding, by device, in the order of Home"
+                        },
+                        "first_more": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Updates not listed"
+                        },
+                        "next_steps": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "next_no_fix": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "next": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The device id when the report was made; the device may be gone since"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\""
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "added"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "steps": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "finding_id": {
+                                      "type": "string"
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "under_attack",
+                                        "exploited",
+                                        "public_exploit",
+                                        "critical_edge",
+                                        "update_recommended"
+                                      ],
+                                      "description": "The open statuses: the urgency layers 1 to 5 in order"
+                                    },
+                                    "product": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "version": {
+                                      "type": "string",
+                                      "maxLength": 100
+                                    },
+                                    "fix": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400,
+                                          "description": "The \"By fix\" group; opaque"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "update",
+                                            "distro_update",
+                                            "os_update",
+                                            "feature_update",
+                                            "restart",
+                                            "none_yet",
+                                            "end_of_life",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "description": "The product the fix is for, as people name it"
+                                        },
+                                        "version": {
+                                          "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "ref": {
+                                          "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "url": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "format": "uri"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The vendor advisory or release notes"
+                                        },
+                                        "channel": {
+                                          "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                          "type": "string",
+                                          "enum": [
+                                            "public",
+                                            "ubuntu_pro",
+                                            "esu"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "kind",
+                                        "product",
+                                        "version",
+                                        "ref",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "exploited": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "findings": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "due": {
+                                      "type": "string",
+                                      "maxLength": 10,
+                                      "description": "The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none"
+                                    },
+                                    "unproven": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "Exploited findings the update is not known to fix"
+                                    },
+                                    "line_change": {
+                                      "type": "boolean",
+                                      "description": "The update is on another release line: the device may not run it"
+                                    }
+                                  },
+                                  "required": [
+                                    "finding_id",
+                                    "status",
+                                    "product",
+                                    "version",
+                                    "fix",
+                                    "exploited",
+                                    "findings",
+                                    "due",
+                                    "unproven",
+                                    "line_change"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "steps"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The updates with public attack code or a critical flaw on an edge device"
+                        },
+                        "next_more": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "first_steps",
+                        "first_findings",
+                        "exploited",
+                        "open",
+                        "first",
+                        "first_more",
+                        "next_steps",
+                        "next_no_fix",
+                        "next",
+                        "next_more"
+                      ],
+                      "additionalProperties": false
                     },
                     "summary": {
                       "type": "object",
@@ -102431,6 +103332,43 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "top_issues": {
+                                "description": "The open issues of critical and high severity by name; absent when none and in reports sent before it existed",
+                                "maxItems": 5,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string",
+                                      "enum": [
+                                        "surface",
+                                        "nuclei",
+                                        "zap",
+                                        "openvas",
+                                        "match"
+                                      ]
+                                    },
+                                    "severity": {
+                                      "type": "string",
+                                      "enum": [
+                                        "critical",
+                                        "high"
+                                      ]
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "engine",
+                                    "severity",
+                                    "title"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -102572,6 +103510,110 @@
                               "severity",
                               "device",
                               "at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "groups": {
+                          "description": "The critical and high alerts, one row per kind and device; absent when none and in reports sent before it existed",
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "trap",
+                                  "bad_address",
+                                  "log_anomaly",
+                                  "unknown_device",
+                                  "intrusion"
+                                ]
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "description": "The newest alert's"
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "critical",
+                                  "high",
+                                  "medium",
+                                  "low",
+                                  "info"
+                                ]
+                              },
+                              "device": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The device id when the report was made; the device may be gone since"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      "added": {
+                                        "type": "boolean",
+                                        "description": "false = \"Not added yet\""
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "added"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "incidents": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "open": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Of incidents, not closed"
+                              },
+                              "hits": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How often it happened"
+                              },
+                              "first_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "last_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "title",
+                              "severity",
+                              "device",
+                              "incidents",
+                              "open",
+                              "hits",
+                              "first_at",
+                              "last_at"
                             ],
                             "additionalProperties": false
                           }
@@ -102755,6 +103797,153 @@
                   ],
                   "additionalProperties": false,
                   "description": "The report as made at generated_at; a section switched off is absent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/draft": {
+      "get": {
+        "operationId": "reports_get_reports_draft",
+        "summary": "What a person changed in the next report: the note to management and the decisions left out",
+        "tags": [
+          "reports"
+        ],
+        "x-stories": [
+          "S-REP-1"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "A note to management on the next report; cleared once a report carrying it was sent"
+                    },
+                    "hidden": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "description": "The keys of the decisions left out of the report until they are shown again"
+                    }
+                  },
+                  "required": [
+                    "note",
+                    "hidden"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What a person changes in the next report before it goes"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "reports_put_reports_draft",
+        "summary": "Save the note to management and the decisions left out of the next report",
+        "tags": [
+          "reports"
+        ],
+        "x-stories": [
+          "S-REP-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "A note to management on the next report; cleared once a report carrying it was sent"
+                  },
+                  "hidden": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": "The keys of the decisions left out of the report until they are shown again"
+                  }
+                },
+                "required": [
+                  "note",
+                  "hidden"
+                ],
+                "additionalProperties": false,
+                "description": "What a person changes in the next report before it goes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "A note to management on the next report; cleared once a report carrying it was sent"
+                    },
+                    "hidden": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "description": "The keys of the decisions left out of the report until they are shown again"
+                    }
+                  },
+                  "required": [
+                    "note",
+                    "hidden"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What a person changes in the next report before it goes"
                 }
               }
             }
@@ -103135,6 +104324,878 @@
                           ],
                           "additionalProperties": false,
                           "description": "The options the document was made with"
+                        },
+                        "brief": {
+                          "description": "The management page (the Summary switch); absent in reports sent before it existed",
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "act",
+                                "plan",
+                                "clear",
+                                "unknown"
+                              ],
+                              "description": "act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an alert should not wait; clear: nothing urgent; unknown: no device could be checked"
+                            },
+                            "devices": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The devices the Devices page counts"
+                            },
+                            "at_risk": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Of devices, those with an exploited finding"
+                            },
+                            "at_risk_other": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Devices not added and public addresses with one"
+                            },
+                            "exploited": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Open findings under attack or exploited"
+                            },
+                            "overdue": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Of exploited, past the date CISA asks for the fix"
+                            },
+                            "checked": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "unchecked": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Vedette can't check them yet, a hidden marker included"
+                            },
+                            "updates": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Updates seen in the period: one per device, product and release"
+                            },
+                            "updates_top": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "product": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "device": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "description": "The device id when the report was made; the device may be gone since"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        },
+                                        "added": {
+                                          "type": "boolean",
+                                          "description": "false = \"Not added yet\""
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "added"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "findings": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "product",
+                                    "device",
+                                    "findings"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one that closed the most findings"
+                            },
+                            "plan_steps": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Updates that cover the exploited findings"
+                            },
+                            "plan_computers": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Of plan_steps, on computers"
+                            },
+                            "next_steps": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Updates with public attack code"
+                            },
+                            "decisions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "maxLength": 120,
+                                    "description": "Stable while the same device is behind it: what ReportDraft.hidden names"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "maintenance",
+                                      "replace",
+                                      "paid",
+                                      "coverage"
+                                    ],
+                                    "description": "maintenance: agree a time to update network devices and servers; replace: replace the device or isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that cannot be checked"
+                                  },
+                                  "devices": {
+                                    "maxItems": 5,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "description": "The device id when the report was made; the device may be gone since"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        },
+                                        "added": {
+                                          "type": "boolean",
+                                          "description": "false = \"Not added yet\""
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "added"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "systems": {
+                                    "maxItems": 5,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "description": "What the update is for on each of devices, in the same order; empty for coverage"
+                                  },
+                                  "device_count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "findings": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Exploited findings behind it"
+                                  },
+                                  "ransomware": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Of findings, used in ransomware attacks"
+                                  },
+                                  "unfixed": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Of findings, with no fixed release known"
+                                  },
+                                  "product": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "from": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "to": {
+                                    "description": "replace: the release named for it, on another release line than from",
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "end_of_life": {
+                                    "type": "boolean"
+                                  },
+                                  "with_agent": {
+                                    "description": "coverage: the devices that have the agent",
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "hidden": {
+                                    "description": "A person left it out: never in a sent report",
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "kind",
+                                  "devices",
+                                  "systems",
+                                  "device_count",
+                                  "findings",
+                                  "ransomware",
+                                  "unfixed"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One thing only management can settle, chosen by fixed rules"
+                              }
+                            },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "now",
+                                      "computers",
+                                      "device",
+                                      "others"
+                                    ]
+                                  },
+                                  "device": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "description": "The device id when the report was made; the device may be gone since"
+                                          },
+                                          "name": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          "added": {
+                                            "type": "boolean",
+                                            "description": "false = \"Not added yet\""
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name",
+                                          "added"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "system": {
+                                    "description": "device: what is updated on it",
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "left": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "device",
+                                  "left"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "The exploited findings left after each part of the plan; only what an update is known to fix leaves"
+                            },
+                            "unexplained": {
+                              "maxItems": 3,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "trap",
+                                      "bad_address",
+                                      "log_anomaly",
+                                      "unknown_device",
+                                      "intrusion",
+                                      "exposed"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "device": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "description": "The device id when the report was made; the device may be gone since"
+                                          },
+                                          "name": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          "added": {
+                                            "type": "boolean",
+                                            "description": "false = \"Not added yet\""
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name",
+                                          "added"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "hits": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "maxLength": 40,
+                                    "description": "The newest time, or the last scan of an address; empty when never"
+                                  },
+                                  "target": {
+                                    "description": "exposed: the public address",
+                                    "type": "string",
+                                    "maxLength": 253
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "title",
+                                  "device",
+                                  "hits",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "Critical alerts nobody closed and admin pages open to the Internet"
+                            },
+                            "open_before": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "open_now": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "new_open": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Found in the period and still open"
+                            },
+                            "published": {
+                              "description": "Of new_open, published in the period; absent when it could not be counted",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "no_exploit": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Open findings with no known exploit"
+                            },
+                            "kept_since": {
+                              "description": "When this box began keeping findings, only when that is inside the period",
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "note": {
+                              "type": "string",
+                              "maxLength": 1000,
+                              "description": "The note to management; empty when none"
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "devices",
+                            "at_risk",
+                            "at_risk_other",
+                            "exploited",
+                            "overdue",
+                            "checked",
+                            "unchecked",
+                            "updates",
+                            "updates_top",
+                            "plan_steps",
+                            "plan_computers",
+                            "next_steps",
+                            "decisions",
+                            "steps",
+                            "unexplained",
+                            "open_before",
+                            "open_now",
+                            "new_open",
+                            "no_exploit",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "plan": {
+                          "description": "The work plan (the Still open switch); absent in reports sent before it existed",
+                          "type": "object",
+                          "properties": {
+                            "first_steps": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "first_findings": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Every open finding those updates cover"
+                            },
+                            "exploited": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "open": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "first": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "device": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The device id when the report was made; the device may be gone since"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      "added": {
+                                        "type": "boolean",
+                                        "description": "false = \"Not added yet\""
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "added"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "steps": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "finding_id": {
+                                          "type": "string"
+                                        },
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "under_attack",
+                                            "exploited",
+                                            "public_exploit",
+                                            "critical_edge",
+                                            "update_recommended"
+                                          ],
+                                          "description": "The open statuses: the urgency layers 1 to 5 in order"
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        },
+                                        "version": {
+                                          "type": "string",
+                                          "maxLength": 100
+                                        },
+                                        "fix": {
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400,
+                                              "description": "The \"By fix\" group; opaque"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "distro_update",
+                                                "os_update",
+                                                "feature_update",
+                                                "restart",
+                                                "none_yet",
+                                                "end_of_life",
+                                                "unknown"
+                                              ]
+                                            },
+                                            "product": {
+                                              "type": "string",
+                                              "description": "The product the fix is for, as people name it"
+                                            },
+                                            "version": {
+                                              "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "ref": {
+                                              "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ],
+                                              "description": "The vendor advisory or release notes"
+                                            },
+                                            "channel": {
+                                              "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                              "type": "string",
+                                              "enum": [
+                                                "public",
+                                                "ubuntu_pro",
+                                                "esu"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "kind",
+                                            "product",
+                                            "version",
+                                            "ref",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "exploited": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "findings": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "due": {
+                                          "type": "string",
+                                          "maxLength": 10,
+                                          "description": "The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none"
+                                        },
+                                        "unproven": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991,
+                                          "description": "Exploited findings the update is not known to fix"
+                                        },
+                                        "line_change": {
+                                          "type": "boolean",
+                                          "description": "The update is on another release line: the device may not run it"
+                                        }
+                                      },
+                                      "required": [
+                                        "finding_id",
+                                        "status",
+                                        "product",
+                                        "version",
+                                        "fix",
+                                        "exploited",
+                                        "findings",
+                                        "due",
+                                        "unproven",
+                                        "line_change"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "device",
+                                  "steps"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "The updates that cover every exploited finding, by device, in the order of Home"
+                            },
+                            "first_more": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Updates not listed"
+                            },
+                            "next_steps": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "next_no_fix": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "next": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "device": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The device id when the report was made; the device may be gone since"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      "added": {
+                                        "type": "boolean",
+                                        "description": "false = \"Not added yet\""
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "added"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "steps": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "finding_id": {
+                                          "type": "string"
+                                        },
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "under_attack",
+                                            "exploited",
+                                            "public_exploit",
+                                            "critical_edge",
+                                            "update_recommended"
+                                          ],
+                                          "description": "The open statuses: the urgency layers 1 to 5 in order"
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        },
+                                        "version": {
+                                          "type": "string",
+                                          "maxLength": 100
+                                        },
+                                        "fix": {
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400,
+                                              "description": "The \"By fix\" group; opaque"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "distro_update",
+                                                "os_update",
+                                                "feature_update",
+                                                "restart",
+                                                "none_yet",
+                                                "end_of_life",
+                                                "unknown"
+                                              ]
+                                            },
+                                            "product": {
+                                              "type": "string",
+                                              "description": "The product the fix is for, as people name it"
+                                            },
+                                            "version": {
+                                              "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "ref": {
+                                              "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ],
+                                              "description": "The vendor advisory or release notes"
+                                            },
+                                            "channel": {
+                                              "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                              "type": "string",
+                                              "enum": [
+                                                "public",
+                                                "ubuntu_pro",
+                                                "esu"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "kind",
+                                            "product",
+                                            "version",
+                                            "ref",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "exploited": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "findings": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "due": {
+                                          "type": "string",
+                                          "maxLength": 10,
+                                          "description": "The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none"
+                                        },
+                                        "unproven": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991,
+                                          "description": "Exploited findings the update is not known to fix"
+                                        },
+                                        "line_change": {
+                                          "type": "boolean",
+                                          "description": "The update is on another release line: the device may not run it"
+                                        }
+                                      },
+                                      "required": [
+                                        "finding_id",
+                                        "status",
+                                        "product",
+                                        "version",
+                                        "fix",
+                                        "exploited",
+                                        "findings",
+                                        "due",
+                                        "unproven",
+                                        "line_change"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "device",
+                                  "steps"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "The updates with public attack code or a critical flaw on an edge device"
+                            },
+                            "next_more": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "first_steps",
+                            "first_findings",
+                            "exploited",
+                            "open",
+                            "first",
+                            "first_more",
+                            "next_steps",
+                            "next_no_fix",
+                            "next",
+                            "next_more"
+                          ],
+                          "additionalProperties": false
                         },
                         "summary": {
                           "type": "object",
@@ -105330,6 +107391,43 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "top_issues": {
+                                    "description": "The open issues of critical and high severity by name; absent when none and in reports sent before it existed",
+                                    "maxItems": 5,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "engine": {
+                                          "type": "string",
+                                          "enum": [
+                                            "surface",
+                                            "nuclei",
+                                            "zap",
+                                            "openvas",
+                                            "match"
+                                          ]
+                                        },
+                                        "severity": {
+                                          "type": "string",
+                                          "enum": [
+                                            "critical",
+                                            "high"
+                                          ]
+                                        },
+                                        "title": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "engine",
+                                        "severity",
+                                        "title"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -105471,6 +107569,110 @@
                                   "severity",
                                   "device",
                                   "at"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "groups": {
+                              "description": "The critical and high alerts, one row per kind and device; absent when none and in reports sent before it existed",
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "trap",
+                                      "bad_address",
+                                      "log_anomaly",
+                                      "unknown_device",
+                                      "intrusion"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                    "description": "The newest alert's"
+                                  },
+                                  "severity": {
+                                    "type": "string",
+                                    "enum": [
+                                      "critical",
+                                      "high",
+                                      "medium",
+                                      "low",
+                                      "info"
+                                    ]
+                                  },
+                                  "device": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "description": "The device id when the report was made; the device may be gone since"
+                                          },
+                                          "name": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          "added": {
+                                            "type": "boolean",
+                                            "description": "false = \"Not added yet\""
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name",
+                                          "added"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "incidents": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "open": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Of incidents, not closed"
+                                  },
+                                  "hits": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How often it happened"
+                                  },
+                                  "first_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "last_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "title",
+                                  "severity",
+                                  "device",
+                                  "incidents",
+                                  "open",
+                                  "hits",
+                                  "first_at",
+                                  "last_at"
                                 ],
                                 "additionalProperties": false
                               }

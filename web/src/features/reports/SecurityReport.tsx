@@ -18,6 +18,8 @@ import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { cn } from '@/lib/utils'
 import { BarList } from './charts'
+import { ManagementPage, type BriefEditor } from './ManagementPage'
+import { WorkPlan } from './WorkPlan'
 import type {
   DeviceRef, ExposureService, ExposureTarget, HandledItem, HandledStatus, OpenStatus, ReportCoverage, ReportDetections, ReportDocument, ReportExposure,
   ReportFinding, ReportHandled, ReportNew, ReportOpen, ReportSummary,
@@ -27,7 +29,8 @@ import type {
 // so what a manager reads on paper is what the page shows. It is built from the app's own parts (the stat block, the hairline list
 // of Findings, the status and severity chips), so a finding looks the same here as on every page. Sections follow the order a
 // manager asks: where do we stand, what was done, what is left, what is new, what the Internet sees, what happened, and what
-// Vedette cannot see. A section switched off in Settings is absent from the document.
+// Vedette cannot see. A section switched off in Settings is absent from the document. A document with a management page opens with it and
+// the work plan (ManagementPage, WorkPlan) in place of Summary, Still open and New; one sent before they existed shows those three.
 
 export const SECTION_KEYS = ['summary', 'handled', 'open', 'new', 'exposure', 'detections', 'coverage'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
@@ -36,11 +39,24 @@ export const sectionId = (k: SectionKey) => `sr-${k}`
 
 /** The sections the document holds, for the index beside it (names only: each section says its own count). */
 export function sectionsOf(doc: ReportDocument): { key: SectionKey }[] {
-  return SECTION_KEYS.filter((k) => doc[k] !== undefined).map((key) => ({ key }))
+  return (newForm(doc) ? NEW_ORDER : SECTION_KEYS).filter((k) => doc[k] !== undefined && !(k === 'new' && newForm(doc))).map((key) => ({ key }))
+}
+
+/** The order of a document with a management page: what to do comes before what was done. */
+const NEW_ORDER: readonly SectionKey[] = ['summary', 'open', 'handled', 'exposure', 'detections', 'coverage']
+
+/** The document has the management page or the work plan, so what is new is said there and not as a section of its own. */
+export const newForm = (doc: ReportDocument) => !!doc.brief || !!doc.plan
+
+/** The name of a section in this document: Summary and Still open are the management page and the work plan where it has them. */
+export function sectionTitle(k: SectionKey, doc: ReportDocument, t: (k: string) => string) {
+  return k === 'summary' && doc.brief ? t('brief.title') : k === 'open' && doc.plan ? t('plan.title') : t(`sr.section.${k}`)
 }
 
 /** How many groups a list shows before "and N more": a briefing, not the full list (Findings holds that). */
 export const TOP = 10
+/** A table this short stays on one sheet of paper; a longer one may break between its rows. */
+const SHORT = 6
 
 const LAYER_TONE: Record<OpenStatus, string> = {
   under_attack: 'bg-exploited-deep', exploited: 'bg-exploited', public_exploit: 'bg-heat-3', critical_edge: 'bg-heat-4', update_recommended: 'bg-heat-5',
@@ -56,11 +72,11 @@ export function periodText(p: ReportDocument['period'], t: (k: string, o?: Recor
 }
 
 /** A section of the report: the shared section heading, its count on the right, and its body. */
-function ReportSection({ k, aside, children }: { k: SectionKey; aside?: ReactNode; children: ReactNode }) {
+function ReportSection({ k, title, aside, page = false, children }: { k: SectionKey; title?: string; aside?: ReactNode; page?: boolean; children: ReactNode }) {
   const { t } = useTranslation('reports')
   return (
-    <div className="scroll-mt-20 [&>section]:mb-0">
-      <Section id={sectionId(k)} title={t(`sr.section.${k}`)} actions={aside ? <span className="text-meta text-faint tabular-nums">{aside}</span> : undefined}>
+    <div className={cn('scroll-mt-20 [&>section]:mb-0', page && 'report-page')}>
+      <Section id={sectionId(k)} title={title ?? t(`sr.section.${k}`)} actions={aside ? <span className="text-meta text-faint tabular-nums">{aside}</span> : undefined}>
         {children}
       </Section>
     </div>
@@ -71,11 +87,13 @@ function DeviceName({ device }: { device: DeviceRef }) {
   return <span className="inline-flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{device.name}</span><NotAddedChip asset={{ approved: device.added }} /></span>
 }
 
-/** The document of one period; its masthead names the organisation as it was when the report was made. */
-export function SecurityReport({ doc }: { doc: ReportDocument }) {
+/** The document of one period; its masthead names the organisation as it was when the report was made. `management` shows the management
+ *  page alone, as those who get only it do; `editor` is what a person may still change. */
+export function SecurityReport({ doc: whole, management = false, editor }: { doc: ReportDocument; management?: boolean; editor?: BriefEditor }) {
   const { t } = useTranslation('reports')
-  const s = doc.summary
-  const o = doc.options
+  const o = whole.options
+  const doc: ReportDocument = management && whole.brief ? { ...whole, plan: undefined, summary: undefined, handled: undefined, open: undefined, new: undefined, exposure: undefined, detections: undefined, coverage: undefined } : whole
+  const s = doc.brief ? undefined : doc.summary
   return (
     // every name in a report comes from the network (a signature, a device, a product): an unbroken one wraps rather than widening
     // the page past a phone's width
@@ -83,19 +101,21 @@ export function SecurityReport({ doc }: { doc: ReportDocument }) {
       <header className="report-block flex items-start justify-between gap-6 border-b border-rule pb-5">
         <div className="grid gap-1">
           {doc.org ? <p className="text-meta font-medium text-faint">{doc.org}</p> : null}
-          <h2 className="text-lg font-semibold text-ink">{doc.title}</h2>
+          {doc.brief ? <p className="font-semibold text-ink">{doc.title}</p> : <h2 className="text-lg font-semibold text-ink">{doc.title}</h2>}
           <p className="text-meta text-muted">{periodText(doc.period, t)}</p>
         </div>
         <Logo decorative className="mt-1 h-5 w-auto shrink-0" />
       </header>
 
+      {doc.brief ? <section id={sectionId('summary')} aria-labelledby="sr-summary-title" className="scroll-mt-20"><ManagementPage b={doc.brief} charts={o.charts} growth={o.sections.new} editor={editor} /></section> : null}
       {s ? <Summary s={s} handled={doc.handled} charts={o.charts} /> : null}
+      {doc.plan ? <ReportSection k="open" title={t('plan.title')} page={!!doc.brief}><WorkPlan plan={doc.plan} /></ReportSection> : null}
       {doc.handled ? <Handled h={doc.handled} charts={o.charts} /> : null}
-      {doc.open ? <Open open={doc.open} since={doc.period.from} /> : null}
-      {doc.new ? <New fresh={doc.new} /> : null}
+      {doc.open && !doc.plan ? <Open open={doc.open} since={doc.period.from} /> : null}
+      {doc.new && !newForm(doc) ? <New fresh={doc.new} /> : null}
       {doc.exposure ? <Exposure e={doc.exposure} at={doc.generated_at} /> : null}
       {doc.detections ? <Detections d={doc.detections} charts={o.charts} /> : null}
-      {doc.coverage ? <Coverage c={doc.coverage} charts={o.charts} /> : null}
+      {doc.coverage ? <Coverage c={doc.brief ? { ...doc.coverage, cannot_check: doc.brief.unchecked || undefined } : doc.coverage} charts={o.charts} short={newForm(doc)} /> : null}
 
       {doc.ai_summary ? (
         <AiBlock model={doc.ai_summary.profile ? `${doc.ai_summary.model} (${doc.ai_summary.profile})` : doc.ai_summary.model} tokens={doc.ai_summary.tokens}>
@@ -247,7 +267,7 @@ function Handled({ h, charts }: { h: ReportHandled; charts: boolean }) {
               ))}
             </ul>
           </div>
-          <StaticTable caption={t('sr.section.handled')} columns={[{ label: t('sr.col.happened') }, { label: t('sr.col.closed'), className: 'w-24 text-right' }]}>
+          <StaticTable caption={t('sr.section.handled')} className={cn(shown.length <= SHORT && 'report-block')} columns={[{ label: t('sr.col.happened') }, { label: t('sr.col.closed'), className: 'w-24 text-right' }]}>
             <tbody>
               {shown.map((g) => (
                 <StaticRow key={g.key} cells={[
@@ -269,9 +289,9 @@ function Handled({ h, charts }: { h: ReportHandled; charts: boolean }) {
 }
 
 /** The line under a short list: how much more there is, and where the whole list is (a link on screen, words on paper). */
-function More({ to, children }: { to: string; children: ReactNode }) {
+function More({ to, all, children }: { to: string; all?: string; children: ReactNode }) {
   const { t } = useTranslation('reports')
-  return <p className="text-meta text-faint">{children} <Link to={to} className="link no-print">{t('sr.seeAll')}</Link></p>
+  return <p className="text-meta text-faint">{children} <Link to={to} className="link no-print">{all ?? t('sr.seeAll')}</Link></p>
 }
 
 /** The fixes of a list of findings, as Findings › By fix groups them: one per fix, its most urgent status and worst severity, the
@@ -433,6 +453,11 @@ function Target({ x, at }: { x: ExposureTarget; at: string }) {
           )) : <span className="text-faint">{t('sr.issuesNone')}</span>}
         </div>
       )}
+      {x.top_issues?.length ? (
+        <ul aria-label={t('sr.topIssues')} className="grid gap-1 border-t border-rule px-4 py-2.5">
+          {x.top_issues.map((i, n) => <li key={n} className="flex flex-wrap items-center gap-2"><SeverityBadge severity={i.severity} compact /><span className="font-medium text-ink">{i.title}</span></li>)}
+        </ul>
+      ) : null}
       {x.services.length ? (
         <StaticTable caption={x.value} className="rounded-none border-x-0 border-b-0" columns={[{ label: t('sr.svc.port') }, { label: t('sr.svc.software'), className: 'hidden sm:table-cell' }, { label: t('sr.svc.change') }, { label: t('sr.svc.cert') }]}>
           <tbody>
@@ -468,7 +493,7 @@ function Detections({ d, charts }: { d: ReportDetections; charts: boolean }) {
   return (
     <ReportSection k="detections" aside={total ? t('sr.times', { count: total }) : undefined}>
       {!d.module_on ? <p className="text-muted">{t('sr.detectionsOff')}</p>
-        : total === 0 ? <p className="text-muted">{t('sr.detectionsNone')}</p> : (
+        : total === 0 ? <p className="text-muted">{t('sr.detectionsNone')}</p> : d.groups?.length ? <Alerts d={d} total={total} /> : (
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
             {charts ? (
               <div className="report-block rounded-lg border border-rule bg-surface p-4">
@@ -498,6 +523,32 @@ function Detections({ d, charts }: { d: ReportDetections; charts: boolean }) {
   )
 }
 
+/** The serious alerts, one row per device and kind however often it happened, and how many less serious ones there were. */
+function Alerts({ d, total }: { d: ReportDetections; total: number }) {
+  const { t } = useTranslation('reports')
+  const groups = d.groups ?? []
+  const rest = total - groups.reduce((n, g) => n + g.incidents, 0)
+  const num = 'w-20 text-right tabular-nums max-sm:hidden' // a phone has the times and the day under the alert
+  return (
+    <div className="grid gap-2">
+      <StaticTable caption={t('sr.alerts.list')} className={cn(groups.length <= SHORT && 'report-block')} columns={[{ label: t('sr.alerts.what') }, { label: t('sr.alerts.times'), className: num }, { label: t('sr.alerts.when'), className: 'w-32 max-sm:hidden' }, { label: t('sr.alerts.state'), className: 'w-24' }]}>
+        <tbody>
+          {groups.map((g, i) => (
+            <StaticRow key={i} cells={[
+              { content: <><span className="flex flex-wrap items-center gap-2"><SeverityBadge severity={g.severity} compact /><span className="font-medium text-ink">{g.title}</span></span>
+                <span className="text-meta text-faint">{[t(`sr.dkind.${g.kind}`), g.device?.name].filter(Boolean).join(' · ')}<span className="sm:hidden"> · {fmt(g.hits)}× · {fmtDate(g.last_at)}</span></span></> },
+              { content: fmt(g.hits), className: num },
+              { content: fmtDate(g.last_at), className: 'whitespace-nowrap text-muted max-sm:hidden' },
+              { content: g.open ? <Chip tone="warn">{t('sr.alerts.open')}</Chip> : <Chip tone="ok">{t('sr.alerts.closed')}</Chip> },
+            ]} />
+          ))}
+        </tbody>
+      </StaticTable>
+      {rest > 0 ? <More to="/incidents" all={t('sr.alerts.all')}>{t('sr.alerts.rest', { count: rest })}</More> : null}
+    </div>
+  )
+}
+
 /** Where a feed stands: up to date, out of date, never updated, or not needed (a distribution feed no device runs: not updated on
  *  purpose, so never shown as a failure). */
 function FeedStateDot({ f }: { f: ReportCoverage['feeds'][number] }) {
@@ -507,8 +558,12 @@ function FeedStateDot({ f }: { f: ReportCoverage['feeds'][number] }) {
   return <StateDot tone={f.stale ? 'warn' : 'ok'} className="font-normal">{f.stale ? t('sr.cov.feedStale', { time: fmtDateTime(f.last_ok_at) }) : t('sr.cov.feedOk', { time: fmtDateTime(f.last_ok_at) })}</StateDot>
 }
 
-function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
+function Coverage({ c, charts, short }: { c: ReportCoverage; charts: boolean; short: boolean }) {
   const { t } = useTranslation('reports')
+  // the management page's report names only the sources that are late: thirty lines of "up to date" tell a manager nothing
+  const needed = c.feeds.filter((f) => !f.not_needed)
+  const late = needed.filter((f) => f.stale || !f.last_ok_at)
+  const feeds = short ? late : c.feeds
   const noAgent = c.devices - c.with_agent
   return (
     <ReportSection k="coverage">
@@ -523,25 +578,26 @@ function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
         <div className="report-block grid gap-6 sm:grid-cols-2 sm:gap-8">
           <div className="grid content-start gap-2">
             <p className="text-meta font-medium text-muted">{t('sr.cov.sources')}</p>
-            <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
+            {short && !c.sources.some((s) => !s.on) ? <p className="text-meta text-ink">{t('sr.cov.allOn')}</p> : <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
               {c.sources.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2">
                   <span className="text-ink">{t(`sr.source.${s.id}`)}</span>
                   <StateDot tone={s.on ? 'ok' : 'off'}>{s.on ? t('sr.cov.on') : t('sr.cov.off')}</StateDot>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </div>
           <div className="grid content-start gap-2">
             <p className="text-meta font-medium text-muted">{t('sr.cov.feeds')}</p>
-            <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
-              {c.feeds.map((f) => (
+            {short && needed.length ? <p className="text-meta text-ink">{late.length ? t('sr.cov.feedsLate', { count: late.length, total: needed.length }) : t('sr.cov.feedsOk', { count: needed.length })}</p> : null}
+            {feeds.length ? <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
+              {feeds.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 py-2">
                   <span className="font-medium text-ink">{f.name}</span>
                   <FeedStateDot f={f} />
                 </li>
               ))}
-            </ul>
+            </ul> : null}
           </div>
         </div>
       </div>

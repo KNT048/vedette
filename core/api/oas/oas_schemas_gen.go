@@ -255229,6 +255229,186 @@ func (o NilReportsGetReportsDocumentOKAiSummary) Or(d ReportsGetReportsDocumentO
 	return d
 }
 
+// NewNilReportsGetReportsDocumentOKBriefStepsItemDevice returns new NilReportsGetReportsDocumentOKBriefStepsItemDevice with value set to v.
+func NewNilReportsGetReportsDocumentOKBriefStepsItemDevice(v ReportsGetReportsDocumentOKBriefStepsItemDevice) NilReportsGetReportsDocumentOKBriefStepsItemDevice {
+	return NilReportsGetReportsDocumentOKBriefStepsItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsDocumentOKBriefStepsItemDevice is nullable ReportsGetReportsDocumentOKBriefStepsItemDevice.
+type NilReportsGetReportsDocumentOKBriefStepsItemDevice struct {
+	Value ReportsGetReportsDocumentOKBriefStepsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsDocumentOKBriefStepsItemDevice) SetTo(v ReportsGetReportsDocumentOKBriefStepsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsDocumentOKBriefStepsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsDocumentOKBriefStepsItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsDocumentOKBriefStepsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsDocumentOKBriefStepsItemDevice) Get() (v ReportsGetReportsDocumentOKBriefStepsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsDocumentOKBriefStepsItemDevice) Or(d ReportsGetReportsDocumentOKBriefStepsItemDevice) ReportsGetReportsDocumentOKBriefStepsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsDocumentOKBriefUnexplainedItemDevice returns new NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice with value set to v.
+func NewNilReportsGetReportsDocumentOKBriefUnexplainedItemDevice(v ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice {
+	return NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice is nullable ReportsGetReportsDocumentOKBriefUnexplainedItemDevice.
+type NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice struct {
+	Value ReportsGetReportsDocumentOKBriefUnexplainedItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) SetTo(v ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsDocumentOKBriefUnexplainedItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Get() (v ReportsGetReportsDocumentOKBriefUnexplainedItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) Or(d ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) ReportsGetReportsDocumentOKBriefUnexplainedItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsDocumentOKBriefUpdatesTop returns new NilReportsGetReportsDocumentOKBriefUpdatesTop with value set to v.
+func NewNilReportsGetReportsDocumentOKBriefUpdatesTop(v ReportsGetReportsDocumentOKBriefUpdatesTop) NilReportsGetReportsDocumentOKBriefUpdatesTop {
+	return NilReportsGetReportsDocumentOKBriefUpdatesTop{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsDocumentOKBriefUpdatesTop is nullable ReportsGetReportsDocumentOKBriefUpdatesTop.
+type NilReportsGetReportsDocumentOKBriefUpdatesTop struct {
+	Value ReportsGetReportsDocumentOKBriefUpdatesTop
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsDocumentOKBriefUpdatesTop) SetTo(v ReportsGetReportsDocumentOKBriefUpdatesTop) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsDocumentOKBriefUpdatesTop) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsDocumentOKBriefUpdatesTop) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsDocumentOKBriefUpdatesTop
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsDocumentOKBriefUpdatesTop) Get() (v ReportsGetReportsDocumentOKBriefUpdatesTop, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsDocumentOKBriefUpdatesTop) Or(d ReportsGetReportsDocumentOKBriefUpdatesTop) ReportsGetReportsDocumentOKBriefUpdatesTop {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsDocumentOKDetectionsGroupsItemDevice returns new NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice with value set to v.
+func NewNilReportsGetReportsDocumentOKDetectionsGroupsItemDevice(v ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice {
+	return NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice is nullable ReportsGetReportsDocumentOKDetectionsGroupsItemDevice.
+type NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice struct {
+	Value ReportsGetReportsDocumentOKDetectionsGroupsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) SetTo(v ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsDocumentOKDetectionsGroupsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Get() (v ReportsGetReportsDocumentOKDetectionsGroupsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) Or(d ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) ReportsGetReportsDocumentOKDetectionsGroupsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilReportsGetReportsDocumentOKDetectionsTopItemDevice returns new NilReportsGetReportsDocumentOKDetectionsTopItemDevice with value set to v.
 func NewNilReportsGetReportsDocumentOKDetectionsTopItemDevice(v ReportsGetReportsDocumentOKDetectionsTopItemDevice) NilReportsGetReportsDocumentOKDetectionsTopItemDevice {
 	return NilReportsGetReportsDocumentOKDetectionsTopItemDevice{
@@ -255587,6 +255767,190 @@ func (o NilReportsGetReportsHistoryIDOKDocumentAiSummary) Get() (v ReportsGetRep
 
 // Or returns value if set, or given parameter if does not.
 func (o NilReportsGetReportsHistoryIDOKDocumentAiSummary) Or(d ReportsGetReportsHistoryIDOKDocumentAiSummary) ReportsGetReportsHistoryIDOKDocumentAiSummary {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice returns new NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice with value set to v.
+func NewNilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice(v ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice {
+	return NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice is nullable ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice.
+type NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice struct {
+	Value ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) SetTo(v ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Get() (v ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) Or(d ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice returns new NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice with value set to v.
+func NewNilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice(v ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice {
+	return NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice is nullable ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice.
+type NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice struct {
+	Value ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) SetTo(v ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Get() (v ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) Or(d ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop returns new NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop with value set to v.
+func NewNilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop(v ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop {
+	return NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop is nullable ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop.
+type NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop struct {
+	Value ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) SetTo(v ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Get() (v ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) Or(d ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice returns new NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice with value set to v.
+func NewNilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice(v ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice {
+	return NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice is nullable ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice.
+type NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice struct {
+	Value ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) SetTo(v ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Get() (v ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) Or(d ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -278306,6 +278670,52 @@ func (o OptOutcomeFollow) Or(d OutcomeFollow) OutcomeFollow {
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKBrief returns new OptReportsGetReportsDocumentOKBrief with value set to v.
+func NewOptReportsGetReportsDocumentOKBrief(v ReportsGetReportsDocumentOKBrief) OptReportsGetReportsDocumentOKBrief {
+	return OptReportsGetReportsDocumentOKBrief{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKBrief is optional ReportsGetReportsDocumentOKBrief.
+type OptReportsGetReportsDocumentOKBrief struct {
+	Value ReportsGetReportsDocumentOKBrief
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKBrief was set.
+func (o OptReportsGetReportsDocumentOKBrief) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKBrief) Reset() {
+	var v ReportsGetReportsDocumentOKBrief
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKBrief) SetTo(v ReportsGetReportsDocumentOKBrief) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKBrief) Get() (v ReportsGetReportsDocumentOKBrief, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKBrief) Or(d ReportsGetReportsDocumentOKBrief) ReportsGetReportsDocumentOKBrief {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKCoverage returns new OptReportsGetReportsDocumentOKCoverage with value set to v.
 func NewOptReportsGetReportsDocumentOKCoverage(v ReportsGetReportsDocumentOKCoverage) OptReportsGetReportsDocumentOKCoverage {
 	return OptReportsGetReportsDocumentOKCoverage{
@@ -278998,6 +279408,144 @@ func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Or(d Repo
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKPlan returns new OptReportsGetReportsDocumentOKPlan with value set to v.
+func NewOptReportsGetReportsDocumentOKPlan(v ReportsGetReportsDocumentOKPlan) OptReportsGetReportsDocumentOKPlan {
+	return OptReportsGetReportsDocumentOKPlan{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKPlan is optional ReportsGetReportsDocumentOKPlan.
+type OptReportsGetReportsDocumentOKPlan struct {
+	Value ReportsGetReportsDocumentOKPlan
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKPlan was set.
+func (o OptReportsGetReportsDocumentOKPlan) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKPlan) Reset() {
+	var v ReportsGetReportsDocumentOKPlan
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKPlan) SetTo(v ReportsGetReportsDocumentOKPlan) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKPlan) Get() (v ReportsGetReportsDocumentOKPlan, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKPlan) Or(d ReportsGetReportsDocumentOKPlan) ReportsGetReportsDocumentOKPlan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel returns new OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel(v ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel {
+	return OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel is optional ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel.
+type OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel struct {
+	Value ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel was set.
+func (o OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) SetTo(v ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Get() (v ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) Or(d ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel returns new OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel(v ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel {
+	return OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel is optional ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel.
+type OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel struct {
+	Value ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel was set.
+func (o OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) SetTo(v ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Get() (v ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) Or(d ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKSummary returns new OptReportsGetReportsDocumentOKSummary with value set to v.
 func NewOptReportsGetReportsDocumentOKSummary(v ReportsGetReportsDocumentOKSummary) OptReportsGetReportsDocumentOKSummary {
 	return OptReportsGetReportsDocumentOKSummary{
@@ -279176,6 +279724,52 @@ func (o OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel) Get() (v Repor
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel) Or(d ReportsGetReportsDocumentOKSummaryFirstItemFixChannel) ReportsGetReportsDocumentOKSummaryFirstItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentBrief returns new OptReportsGetReportsHistoryIDOKDocumentBrief with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentBrief(v ReportsGetReportsHistoryIDOKDocumentBrief) OptReportsGetReportsHistoryIDOKDocumentBrief {
+	return OptReportsGetReportsHistoryIDOKDocumentBrief{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentBrief is optional ReportsGetReportsHistoryIDOKDocumentBrief.
+type OptReportsGetReportsHistoryIDOKDocumentBrief struct {
+	Value ReportsGetReportsHistoryIDOKDocumentBrief
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentBrief was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentBrief) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentBrief) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentBrief
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentBrief) SetTo(v ReportsGetReportsHistoryIDOKDocumentBrief) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentBrief) Get() (v ReportsGetReportsHistoryIDOKDocumentBrief, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentBrief) Or(d ReportsGetReportsHistoryIDOKDocumentBrief) ReportsGetReportsHistoryIDOKDocumentBrief {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -279876,6 +280470,148 @@ func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentPlan returns new OptReportsGetReportsHistoryIDOKDocumentPlan with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentPlan(v ReportsGetReportsHistoryIDOKDocumentPlan) OptReportsGetReportsHistoryIDOKDocumentPlan {
+	return OptReportsGetReportsHistoryIDOKDocumentPlan{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentPlan is optional ReportsGetReportsHistoryIDOKDocumentPlan.
+type OptReportsGetReportsHistoryIDOKDocumentPlan struct {
+	Value ReportsGetReportsHistoryIDOKDocumentPlan
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentPlan was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlan) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlan) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentPlan
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlan) SetTo(v ReportsGetReportsHistoryIDOKDocumentPlan) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlan) Get() (v ReportsGetReportsHistoryIDOKDocumentPlan, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlan) Or(d ReportsGetReportsHistoryIDOKDocumentPlan) ReportsGetReportsHistoryIDOKDocumentPlan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel(v ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel is optional ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel(v ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel is optional ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -281066,14 +281802,21 @@ func (s *OutcomeState) UnmarshalText(data []byte) error {
 
 // The one report: a single template with section switches, its period, recipients and schedule.
 type ReportsGetReportsDefinitionOK struct {
-	ID         string                               `json:"id"`
-	Name       string                               `json:"name"`
-	Options    ReportsGetReportsDefinitionOKOptions `json:"options"`
-	Recipients []string                             `json:"recipients"`
+	// Those of recipients who get the management page alone; the others get the full report.
+	BriefRecipients []string                             `json:"brief_recipients"`
+	ID              string                               `json:"id"`
+	Name            string                               `json:"name"`
+	Options         ReportsGetReportsDefinitionOKOptions `json:"options"`
+	Recipients      []string                             `json:"recipients"`
 	// The owner key of its schedule in the shared schedules (GET/PUT /schedules/{owner_key}), reports.def:.
 	ScheduleKey string    `json:"schedule_key"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	UpdatedBy   string    `json:"updated_by"`
+}
+
+// GetBriefRecipients returns the value of BriefRecipients.
+func (s *ReportsGetReportsDefinitionOK) GetBriefRecipients() []string {
+	return s.BriefRecipients
 }
 
 // GetID returns the value of ID.
@@ -281109,6 +281852,11 @@ func (s *ReportsGetReportsDefinitionOK) GetUpdatedAt() time.Time {
 // GetUpdatedBy returns the value of UpdatedBy.
 func (s *ReportsGetReportsDefinitionOK) GetUpdatedBy() string {
 	return s.UpdatedBy
+}
+
+// SetBriefRecipients sets the value of BriefRecipients.
+func (s *ReportsGetReportsDefinitionOK) SetBriefRecipients(val []string) {
+	s.BriefRecipients = val
 }
 
 // SetID sets the value of ID.
@@ -281394,7 +282142,9 @@ func (s *ReportsGetReportsDefinitionOKOptionsSections) SetSummary(val bool) {
 
 // The report as made at generated_at; a section switched off is absent.
 type ReportsGetReportsDocumentOK struct {
-	AiSummary    NilReportsGetReportsDocumentOKAiSummary  `json:"ai_summary"`
+	AiSummary NilReportsGetReportsDocumentOKAiSummary `json:"ai_summary"`
+	// The management page (the Summary switch); absent in reports sent before it existed.
+	Brief        OptReportsGetReportsDocumentOKBrief      `json:"brief"`
 	Coverage     OptReportsGetReportsDocumentOKCoverage   `json:"coverage"`
 	DefinitionID string                                   `json:"definition_id"`
 	Detections   OptReportsGetReportsDocumentOKDetections `json:"detections"`
@@ -281406,8 +282156,10 @@ type ReportsGetReportsDocumentOK struct {
 	// The options the document was made with.
 	Options ReportsGetReportsDocumentOKOptions `json:"options"`
 	// The organisation name when the report was made, so a sent report keeps it.
-	Org     string                                `json:"org"`
-	Period  ReportsGetReportsDocumentOKPeriod     `json:"period"`
+	Org    string                            `json:"org"`
+	Period ReportsGetReportsDocumentOKPeriod `json:"period"`
+	// The work plan (the Still open switch); absent in reports sent before it existed.
+	Plan    OptReportsGetReportsDocumentOKPlan    `json:"plan"`
 	Summary OptReportsGetReportsDocumentOKSummary `json:"summary"`
 	Title   string                                `json:"title"`
 }
@@ -281415,6 +282167,11 @@ type ReportsGetReportsDocumentOK struct {
 // GetAiSummary returns the value of AiSummary.
 func (s *ReportsGetReportsDocumentOK) GetAiSummary() NilReportsGetReportsDocumentOKAiSummary {
 	return s.AiSummary
+}
+
+// GetBrief returns the value of Brief.
+func (s *ReportsGetReportsDocumentOK) GetBrief() OptReportsGetReportsDocumentOKBrief {
+	return s.Brief
 }
 
 // GetCoverage returns the value of Coverage.
@@ -281472,6 +282229,11 @@ func (s *ReportsGetReportsDocumentOK) GetPeriod() ReportsGetReportsDocumentOKPer
 	return s.Period
 }
 
+// GetPlan returns the value of Plan.
+func (s *ReportsGetReportsDocumentOK) GetPlan() OptReportsGetReportsDocumentOKPlan {
+	return s.Plan
+}
+
 // GetSummary returns the value of Summary.
 func (s *ReportsGetReportsDocumentOK) GetSummary() OptReportsGetReportsDocumentOKSummary {
 	return s.Summary
@@ -281485,6 +282247,11 @@ func (s *ReportsGetReportsDocumentOK) GetTitle() string {
 // SetAiSummary sets the value of AiSummary.
 func (s *ReportsGetReportsDocumentOK) SetAiSummary(val NilReportsGetReportsDocumentOKAiSummary) {
 	s.AiSummary = val
+}
+
+// SetBrief sets the value of Brief.
+func (s *ReportsGetReportsDocumentOK) SetBrief(val OptReportsGetReportsDocumentOKBrief) {
+	s.Brief = val
 }
 
 // SetCoverage sets the value of Coverage.
@@ -281540,6 +282307,11 @@ func (s *ReportsGetReportsDocumentOK) SetOrg(val string) {
 // SetPeriod sets the value of Period.
 func (s *ReportsGetReportsDocumentOK) SetPeriod(val ReportsGetReportsDocumentOKPeriod) {
 	s.Period = val
+}
+
+// SetPlan sets the value of Plan.
+func (s *ReportsGetReportsDocumentOK) SetPlan(val OptReportsGetReportsDocumentOKPlan) {
+	s.Plan = val
 }
 
 // SetSummary sets the value of Summary.
@@ -281634,6 +282406,998 @@ func (s *ReportsGetReportsDocumentOKAiSummaryTokens) SetInput(val float64) {
 // SetOutput sets the value of Output.
 func (s *ReportsGetReportsDocumentOKAiSummaryTokens) SetOutput(val float64) {
 	s.Output = val
+}
+
+// The management page (the Summary switch); absent in reports sent before it existed.
+type ReportsGetReportsDocumentOKBrief struct {
+	// Of devices, those with an exploited finding.
+	AtRisk int `json:"at_risk"`
+	// Devices not added and public addresses with one.
+	AtRiskOther int                                             `json:"at_risk_other"`
+	Checked     int                                             `json:"checked"`
+	Decisions   []ReportsGetReportsDocumentOKBriefDecisionsItem `json:"decisions"`
+	// The devices the Devices page counts.
+	Devices int `json:"devices"`
+	// Open findings under attack or exploited.
+	Exploited int `json:"exploited"`
+	// When this box began keeping findings, only when that is inside the period.
+	KeptSince OptDateTime `json:"kept_since"`
+	// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
+	// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
+	Level ReportsGetReportsDocumentOKBriefLevel `json:"level"`
+	// Found in the period and still open.
+	NewOpen int `json:"new_open"`
+	// Updates with public attack code.
+	NextSteps int `json:"next_steps"`
+	// Open findings with no known exploit.
+	NoExploit int `json:"no_exploit"`
+	// The note to management; empty when none.
+	Note       string `json:"note"`
+	OpenBefore int    `json:"open_before"`
+	OpenNow    int    `json:"open_now"`
+	// Of exploited, past the date CISA asks for the fix.
+	Overdue int `json:"overdue"`
+	// Of plan_steps, on computers.
+	PlanComputers int `json:"plan_computers"`
+	// Updates that cover the exploited findings.
+	PlanSteps int `json:"plan_steps"`
+	// Of new_open, published in the period; absent when it could not be counted.
+	Published OptInt `json:"published"`
+	// The exploited findings left after each part of the plan; only what an update is known to fix leaves.
+	Steps []ReportsGetReportsDocumentOKBriefStepsItem `json:"steps"`
+	// Vedette can't check them yet, a hidden marker included.
+	Unchecked int `json:"unchecked"`
+	// Critical alerts nobody closed and admin pages open to the Internet.
+	Unexplained []ReportsGetReportsDocumentOKBriefUnexplainedItem `json:"unexplained"`
+	// Updates seen in the period: one per device, product and release.
+	Updates int `json:"updates"`
+	// The one that closed the most findings.
+	UpdatesTop NilReportsGetReportsDocumentOKBriefUpdatesTop `json:"updates_top"`
+}
+
+// GetAtRisk returns the value of AtRisk.
+func (s *ReportsGetReportsDocumentOKBrief) GetAtRisk() int {
+	return s.AtRisk
+}
+
+// GetAtRiskOther returns the value of AtRiskOther.
+func (s *ReportsGetReportsDocumentOKBrief) GetAtRiskOther() int {
+	return s.AtRiskOther
+}
+
+// GetChecked returns the value of Checked.
+func (s *ReportsGetReportsDocumentOKBrief) GetChecked() int {
+	return s.Checked
+}
+
+// GetDecisions returns the value of Decisions.
+func (s *ReportsGetReportsDocumentOKBrief) GetDecisions() []ReportsGetReportsDocumentOKBriefDecisionsItem {
+	return s.Decisions
+}
+
+// GetDevices returns the value of Devices.
+func (s *ReportsGetReportsDocumentOKBrief) GetDevices() int {
+	return s.Devices
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsDocumentOKBrief) GetExploited() int {
+	return s.Exploited
+}
+
+// GetKeptSince returns the value of KeptSince.
+func (s *ReportsGetReportsDocumentOKBrief) GetKeptSince() OptDateTime {
+	return s.KeptSince
+}
+
+// GetLevel returns the value of Level.
+func (s *ReportsGetReportsDocumentOKBrief) GetLevel() ReportsGetReportsDocumentOKBriefLevel {
+	return s.Level
+}
+
+// GetNewOpen returns the value of NewOpen.
+func (s *ReportsGetReportsDocumentOKBrief) GetNewOpen() int {
+	return s.NewOpen
+}
+
+// GetNextSteps returns the value of NextSteps.
+func (s *ReportsGetReportsDocumentOKBrief) GetNextSteps() int {
+	return s.NextSteps
+}
+
+// GetNoExploit returns the value of NoExploit.
+func (s *ReportsGetReportsDocumentOKBrief) GetNoExploit() int {
+	return s.NoExploit
+}
+
+// GetNote returns the value of Note.
+func (s *ReportsGetReportsDocumentOKBrief) GetNote() string {
+	return s.Note
+}
+
+// GetOpenBefore returns the value of OpenBefore.
+func (s *ReportsGetReportsDocumentOKBrief) GetOpenBefore() int {
+	return s.OpenBefore
+}
+
+// GetOpenNow returns the value of OpenNow.
+func (s *ReportsGetReportsDocumentOKBrief) GetOpenNow() int {
+	return s.OpenNow
+}
+
+// GetOverdue returns the value of Overdue.
+func (s *ReportsGetReportsDocumentOKBrief) GetOverdue() int {
+	return s.Overdue
+}
+
+// GetPlanComputers returns the value of PlanComputers.
+func (s *ReportsGetReportsDocumentOKBrief) GetPlanComputers() int {
+	return s.PlanComputers
+}
+
+// GetPlanSteps returns the value of PlanSteps.
+func (s *ReportsGetReportsDocumentOKBrief) GetPlanSteps() int {
+	return s.PlanSteps
+}
+
+// GetPublished returns the value of Published.
+func (s *ReportsGetReportsDocumentOKBrief) GetPublished() OptInt {
+	return s.Published
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsDocumentOKBrief) GetSteps() []ReportsGetReportsDocumentOKBriefStepsItem {
+	return s.Steps
+}
+
+// GetUnchecked returns the value of Unchecked.
+func (s *ReportsGetReportsDocumentOKBrief) GetUnchecked() int {
+	return s.Unchecked
+}
+
+// GetUnexplained returns the value of Unexplained.
+func (s *ReportsGetReportsDocumentOKBrief) GetUnexplained() []ReportsGetReportsDocumentOKBriefUnexplainedItem {
+	return s.Unexplained
+}
+
+// GetUpdates returns the value of Updates.
+func (s *ReportsGetReportsDocumentOKBrief) GetUpdates() int {
+	return s.Updates
+}
+
+// GetUpdatesTop returns the value of UpdatesTop.
+func (s *ReportsGetReportsDocumentOKBrief) GetUpdatesTop() NilReportsGetReportsDocumentOKBriefUpdatesTop {
+	return s.UpdatesTop
+}
+
+// SetAtRisk sets the value of AtRisk.
+func (s *ReportsGetReportsDocumentOKBrief) SetAtRisk(val int) {
+	s.AtRisk = val
+}
+
+// SetAtRiskOther sets the value of AtRiskOther.
+func (s *ReportsGetReportsDocumentOKBrief) SetAtRiskOther(val int) {
+	s.AtRiskOther = val
+}
+
+// SetChecked sets the value of Checked.
+func (s *ReportsGetReportsDocumentOKBrief) SetChecked(val int) {
+	s.Checked = val
+}
+
+// SetDecisions sets the value of Decisions.
+func (s *ReportsGetReportsDocumentOKBrief) SetDecisions(val []ReportsGetReportsDocumentOKBriefDecisionsItem) {
+	s.Decisions = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *ReportsGetReportsDocumentOKBrief) SetDevices(val int) {
+	s.Devices = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsDocumentOKBrief) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetKeptSince sets the value of KeptSince.
+func (s *ReportsGetReportsDocumentOKBrief) SetKeptSince(val OptDateTime) {
+	s.KeptSince = val
+}
+
+// SetLevel sets the value of Level.
+func (s *ReportsGetReportsDocumentOKBrief) SetLevel(val ReportsGetReportsDocumentOKBriefLevel) {
+	s.Level = val
+}
+
+// SetNewOpen sets the value of NewOpen.
+func (s *ReportsGetReportsDocumentOKBrief) SetNewOpen(val int) {
+	s.NewOpen = val
+}
+
+// SetNextSteps sets the value of NextSteps.
+func (s *ReportsGetReportsDocumentOKBrief) SetNextSteps(val int) {
+	s.NextSteps = val
+}
+
+// SetNoExploit sets the value of NoExploit.
+func (s *ReportsGetReportsDocumentOKBrief) SetNoExploit(val int) {
+	s.NoExploit = val
+}
+
+// SetNote sets the value of Note.
+func (s *ReportsGetReportsDocumentOKBrief) SetNote(val string) {
+	s.Note = val
+}
+
+// SetOpenBefore sets the value of OpenBefore.
+func (s *ReportsGetReportsDocumentOKBrief) SetOpenBefore(val int) {
+	s.OpenBefore = val
+}
+
+// SetOpenNow sets the value of OpenNow.
+func (s *ReportsGetReportsDocumentOKBrief) SetOpenNow(val int) {
+	s.OpenNow = val
+}
+
+// SetOverdue sets the value of Overdue.
+func (s *ReportsGetReportsDocumentOKBrief) SetOverdue(val int) {
+	s.Overdue = val
+}
+
+// SetPlanComputers sets the value of PlanComputers.
+func (s *ReportsGetReportsDocumentOKBrief) SetPlanComputers(val int) {
+	s.PlanComputers = val
+}
+
+// SetPlanSteps sets the value of PlanSteps.
+func (s *ReportsGetReportsDocumentOKBrief) SetPlanSteps(val int) {
+	s.PlanSteps = val
+}
+
+// SetPublished sets the value of Published.
+func (s *ReportsGetReportsDocumentOKBrief) SetPublished(val OptInt) {
+	s.Published = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsDocumentOKBrief) SetSteps(val []ReportsGetReportsDocumentOKBriefStepsItem) {
+	s.Steps = val
+}
+
+// SetUnchecked sets the value of Unchecked.
+func (s *ReportsGetReportsDocumentOKBrief) SetUnchecked(val int) {
+	s.Unchecked = val
+}
+
+// SetUnexplained sets the value of Unexplained.
+func (s *ReportsGetReportsDocumentOKBrief) SetUnexplained(val []ReportsGetReportsDocumentOKBriefUnexplainedItem) {
+	s.Unexplained = val
+}
+
+// SetUpdates sets the value of Updates.
+func (s *ReportsGetReportsDocumentOKBrief) SetUpdates(val int) {
+	s.Updates = val
+}
+
+// SetUpdatesTop sets the value of UpdatesTop.
+func (s *ReportsGetReportsDocumentOKBrief) SetUpdatesTop(val NilReportsGetReportsDocumentOKBriefUpdatesTop) {
+	s.UpdatesTop = val
+}
+
+// One thing only management can settle, chosen by fixed rules.
+type ReportsGetReportsDocumentOKBriefDecisionsItem struct {
+	DeviceCount int                                                        `json:"device_count"`
+	Devices     []ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem `json:"devices"`
+	EndOfLife   OptBool                                                    `json:"end_of_life"`
+	// Exploited findings behind it.
+	Findings int       `json:"findings"`
+	From     OptString `json:"from"`
+	// A person left it out: never in a sent report.
+	Hidden OptBool `json:"hidden"`
+	// Stable while the same device is behind it: what ReportDraft.hidden names.
+	Key string `json:"key"`
+	// Maintenance: agree a time to update network devices and servers; replace: replace the device or
+	// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
+	// cannot be checked.
+	Kind    ReportsGetReportsDocumentOKBriefDecisionsItemKind `json:"kind"`
+	Product OptString                                         `json:"product"`
+	// Of findings, used in ransomware attacks.
+	Ransomware int `json:"ransomware"`
+	// What the update is for on each of devices, in the same order; empty for coverage.
+	Systems []string `json:"systems"`
+	// Replace: the release named for it, on another release line than from.
+	To OptString `json:"to"`
+	// Of findings, with no fixed release known.
+	Unfixed int `json:"unfixed"`
+	// Coverage: the devices that have the agent.
+	WithAgent OptInt `json:"with_agent"`
+}
+
+// GetDeviceCount returns the value of DeviceCount.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetDeviceCount() int {
+	return s.DeviceCount
+}
+
+// GetDevices returns the value of Devices.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetDevices() []ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem {
+	return s.Devices
+}
+
+// GetEndOfLife returns the value of EndOfLife.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetEndOfLife() OptBool {
+	return s.EndOfLife
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFrom returns the value of From.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetFrom() OptString {
+	return s.From
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetHidden() OptBool {
+	return s.Hidden
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetKind() ReportsGetReportsDocumentOKBriefDecisionsItemKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetProduct() OptString {
+	return s.Product
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetRansomware() int {
+	return s.Ransomware
+}
+
+// GetSystems returns the value of Systems.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetSystems() []string {
+	return s.Systems
+}
+
+// GetTo returns the value of To.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetTo() OptString {
+	return s.To
+}
+
+// GetUnfixed returns the value of Unfixed.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetUnfixed() int {
+	return s.Unfixed
+}
+
+// GetWithAgent returns the value of WithAgent.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) GetWithAgent() OptInt {
+	return s.WithAgent
+}
+
+// SetDeviceCount sets the value of DeviceCount.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetDeviceCount(val int) {
+	s.DeviceCount = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetDevices(val []ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetEndOfLife sets the value of EndOfLife.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetEndOfLife(val OptBool) {
+	s.EndOfLife = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFrom sets the value of From.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetFrom(val OptString) {
+	s.From = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetHidden(val OptBool) {
+	s.Hidden = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetKind(val ReportsGetReportsDocumentOKBriefDecisionsItemKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetProduct(val OptString) {
+	s.Product = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetRansomware(val int) {
+	s.Ransomware = val
+}
+
+// SetSystems sets the value of Systems.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetSystems(val []string) {
+	s.Systems = val
+}
+
+// SetTo sets the value of To.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetTo(val OptString) {
+	s.To = val
+}
+
+// SetUnfixed sets the value of Unfixed.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetUnfixed(val int) {
+	s.Unfixed = val
+}
+
+// SetWithAgent sets the value of WithAgent.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItem) SetWithAgent(val OptInt) {
+	s.WithAgent = val
+}
+
+type ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
+// Maintenance: agree a time to update network devices and servers; replace: replace the device or
+// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
+// cannot be checked.
+type ReportsGetReportsDocumentOKBriefDecisionsItemKind string
+
+const (
+	ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance ReportsGetReportsDocumentOKBriefDecisionsItemKind = "maintenance"
+	ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace     ReportsGetReportsDocumentOKBriefDecisionsItemKind = "replace"
+	ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid        ReportsGetReportsDocumentOKBriefDecisionsItemKind = "paid"
+	ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage    ReportsGetReportsDocumentOKBriefDecisionsItemKind = "coverage"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKBriefDecisionsItemKind values.
+func (ReportsGetReportsDocumentOKBriefDecisionsItemKind) AllValues() []ReportsGetReportsDocumentOKBriefDecisionsItemKind {
+	return []ReportsGetReportsDocumentOKBriefDecisionsItemKind{
+		ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance,
+		ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace,
+		ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid,
+		ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKBriefDecisionsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefDecisionsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKBriefDecisionsItemKind(data) {
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindMaintenance
+		return nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindReplace
+		return nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindPaid
+		return nil
+	case ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage:
+		*s = ReportsGetReportsDocumentOKBriefDecisionsItemKindCoverage
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
+// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
+type ReportsGetReportsDocumentOKBriefLevel string
+
+const (
+	ReportsGetReportsDocumentOKBriefLevelAct     ReportsGetReportsDocumentOKBriefLevel = "act"
+	ReportsGetReportsDocumentOKBriefLevelPlan    ReportsGetReportsDocumentOKBriefLevel = "plan"
+	ReportsGetReportsDocumentOKBriefLevelClear   ReportsGetReportsDocumentOKBriefLevel = "clear"
+	ReportsGetReportsDocumentOKBriefLevelUnknown ReportsGetReportsDocumentOKBriefLevel = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKBriefLevel values.
+func (ReportsGetReportsDocumentOKBriefLevel) AllValues() []ReportsGetReportsDocumentOKBriefLevel {
+	return []ReportsGetReportsDocumentOKBriefLevel{
+		ReportsGetReportsDocumentOKBriefLevelAct,
+		ReportsGetReportsDocumentOKBriefLevelPlan,
+		ReportsGetReportsDocumentOKBriefLevelClear,
+		ReportsGetReportsDocumentOKBriefLevelUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKBriefLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKBriefLevelAct:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefLevelPlan:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefLevelClear:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefLevelUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefLevel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKBriefLevel(data) {
+	case ReportsGetReportsDocumentOKBriefLevelAct:
+		*s = ReportsGetReportsDocumentOKBriefLevelAct
+		return nil
+	case ReportsGetReportsDocumentOKBriefLevelPlan:
+		*s = ReportsGetReportsDocumentOKBriefLevelPlan
+		return nil
+	case ReportsGetReportsDocumentOKBriefLevelClear:
+		*s = ReportsGetReportsDocumentOKBriefLevelClear
+		return nil
+	case ReportsGetReportsDocumentOKBriefLevelUnknown:
+		*s = ReportsGetReportsDocumentOKBriefLevelUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKBriefStepsItem struct {
+	Device NilReportsGetReportsDocumentOKBriefStepsItemDevice `json:"device"`
+	Kind   ReportsGetReportsDocumentOKBriefStepsItemKind      `json:"kind"`
+	Left   int                                                `json:"left"`
+	// Device: what is updated on it.
+	System OptString `json:"system"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) GetDevice() NilReportsGetReportsDocumentOKBriefStepsItemDevice {
+	return s.Device
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) GetKind() ReportsGetReportsDocumentOKBriefStepsItemKind {
+	return s.Kind
+}
+
+// GetLeft returns the value of Left.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) GetLeft() int {
+	return s.Left
+}
+
+// GetSystem returns the value of System.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) GetSystem() OptString {
+	return s.System
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) SetDevice(val NilReportsGetReportsDocumentOKBriefStepsItemDevice) {
+	s.Device = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) SetKind(val ReportsGetReportsDocumentOKBriefStepsItemKind) {
+	s.Kind = val
+}
+
+// SetLeft sets the value of Left.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) SetLeft(val int) {
+	s.Left = val
+}
+
+// SetSystem sets the value of System.
+func (s *ReportsGetReportsDocumentOKBriefStepsItem) SetSystem(val OptString) {
+	s.System = val
+}
+
+type ReportsGetReportsDocumentOKBriefStepsItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKBriefStepsItemKind string
+
+const (
+	ReportsGetReportsDocumentOKBriefStepsItemKindNow       ReportsGetReportsDocumentOKBriefStepsItemKind = "now"
+	ReportsGetReportsDocumentOKBriefStepsItemKindComputers ReportsGetReportsDocumentOKBriefStepsItemKind = "computers"
+	ReportsGetReportsDocumentOKBriefStepsItemKindDevice    ReportsGetReportsDocumentOKBriefStepsItemKind = "device"
+	ReportsGetReportsDocumentOKBriefStepsItemKindOthers    ReportsGetReportsDocumentOKBriefStepsItemKind = "others"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKBriefStepsItemKind values.
+func (ReportsGetReportsDocumentOKBriefStepsItemKind) AllValues() []ReportsGetReportsDocumentOKBriefStepsItemKind {
+	return []ReportsGetReportsDocumentOKBriefStepsItemKind{
+		ReportsGetReportsDocumentOKBriefStepsItemKindNow,
+		ReportsGetReportsDocumentOKBriefStepsItemKindComputers,
+		ReportsGetReportsDocumentOKBriefStepsItemKindDevice,
+		ReportsGetReportsDocumentOKBriefStepsItemKindOthers,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKBriefStepsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKBriefStepsItemKindNow:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindComputers:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindDevice:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindOthers:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefStepsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKBriefStepsItemKind(data) {
+	case ReportsGetReportsDocumentOKBriefStepsItemKindNow:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindNow
+		return nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindComputers:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindComputers
+		return nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindDevice:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindDevice
+		return nil
+	case ReportsGetReportsDocumentOKBriefStepsItemKindOthers:
+		*s = ReportsGetReportsDocumentOKBriefStepsItemKindOthers
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKBriefUnexplainedItem struct {
+	// The newest time, or the last scan of an address; empty when never.
+	At     string                                                   `json:"at"`
+	Device NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice `json:"device"`
+	Hits   int                                                      `json:"hits"`
+	Kind   ReportsGetReportsDocumentOKBriefUnexplainedItemKind      `json:"kind"`
+	// Exposed: the public address.
+	Target OptString `json:"target"`
+	Title  string    `json:"title"`
+}
+
+// GetAt returns the value of At.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetAt() string {
+	return s.At
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetDevice() NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice {
+	return s.Device
+}
+
+// GetHits returns the value of Hits.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetHits() int {
+	return s.Hits
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetKind() ReportsGetReportsDocumentOKBriefUnexplainedItemKind {
+	return s.Kind
+}
+
+// GetTarget returns the value of Target.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetTarget() OptString {
+	return s.Target
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) GetTitle() string {
+	return s.Title
+}
+
+// SetAt sets the value of At.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetAt(val string) {
+	s.At = val
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetDevice(val NilReportsGetReportsDocumentOKBriefUnexplainedItemDevice) {
+	s.Device = val
+}
+
+// SetHits sets the value of Hits.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetHits(val int) {
+	s.Hits = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetKind(val ReportsGetReportsDocumentOKBriefUnexplainedItemKind) {
+	s.Kind = val
+}
+
+// SetTarget sets the value of Target.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetTarget(val OptString) {
+	s.Target = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsDocumentOKBriefUnexplainedItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKBriefUnexplainedItemKind string
+
+const (
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap          ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "bad_address"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "log_anomaly"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "unknown_device"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion     ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "intrusion"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed       ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "exposed"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKBriefUnexplainedItemKind values.
+func (ReportsGetReportsDocumentOKBriefUnexplainedItemKind) AllValues() []ReportsGetReportsDocumentOKBriefUnexplainedItemKind {
+	return []ReportsGetReportsDocumentOKBriefUnexplainedItemKind{
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKBriefUnexplainedItemKind(data) {
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindIntrusion
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindExposed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKBriefUpdatesTop struct {
+	Device   ReportsGetReportsDocumentOKBriefUpdatesTopDevice `json:"device"`
+	Findings int                                              `json:"findings"`
+	Product  string                                           `json:"product"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) GetDevice() ReportsGetReportsDocumentOKBriefUpdatesTopDevice {
+	return s.Device
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) GetFindings() int {
+	return s.Findings
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) GetProduct() string {
+	return s.Product
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) SetDevice(val ReportsGetReportsDocumentOKBriefUpdatesTopDevice) {
+	s.Device = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTop) SetProduct(val string) {
+	s.Product = val
+}
+
+type ReportsGetReportsDocumentOKBriefUpdatesTopDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKBriefUpdatesTopDevice) SetName(val string) {
+	s.Name = val
 }
 
 type ReportsGetReportsDocumentOKCoverage struct {
@@ -281876,6 +283640,9 @@ func (s *ReportsGetReportsDocumentOKCoverageSourcesItemID) UnmarshalText(data []
 
 type ReportsGetReportsDocumentOKDetections struct {
 	ByKind []ReportsGetReportsDocumentOKDetectionsByKindItem `json:"by_kind"`
+	// The critical and high alerts, one row per kind and device; absent when none and in reports sent
+	// before it existed.
+	Groups []ReportsGetReportsDocumentOKDetectionsGroupsItem `json:"groups"`
 	// False when detection is off.
 	ModuleOn bool                                           `json:"module_on"`
 	Top      []ReportsGetReportsDocumentOKDetectionsTopItem `json:"top"`
@@ -281884,6 +283651,11 @@ type ReportsGetReportsDocumentOKDetections struct {
 // GetByKind returns the value of ByKind.
 func (s *ReportsGetReportsDocumentOKDetections) GetByKind() []ReportsGetReportsDocumentOKDetectionsByKindItem {
 	return s.ByKind
+}
+
+// GetGroups returns the value of Groups.
+func (s *ReportsGetReportsDocumentOKDetections) GetGroups() []ReportsGetReportsDocumentOKDetectionsGroupsItem {
+	return s.Groups
 }
 
 // GetModuleOn returns the value of ModuleOn.
@@ -281899,6 +283671,11 @@ func (s *ReportsGetReportsDocumentOKDetections) GetTop() []ReportsGetReportsDocu
 // SetByKind sets the value of ByKind.
 func (s *ReportsGetReportsDocumentOKDetections) SetByKind(val []ReportsGetReportsDocumentOKDetectionsByKindItem) {
 	s.ByKind = val
+}
+
+// SetGroups sets the value of Groups.
+func (s *ReportsGetReportsDocumentOKDetections) SetGroups(val []ReportsGetReportsDocumentOKDetectionsGroupsItem) {
+	s.Groups = val
 }
 
 // SetModuleOn sets the value of ModuleOn.
@@ -282003,6 +283780,273 @@ func (s *ReportsGetReportsDocumentOKDetectionsByKindItemKind) UnmarshalText(data
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindIntrusion:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindIntrusion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKDetectionsGroupsItem struct {
+	Device  NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice `json:"device"`
+	FirstAt time.Time                                                `json:"first_at"`
+	// How often it happened.
+	Hits      int                                                 `json:"hits"`
+	Incidents int                                                 `json:"incidents"`
+	Kind      ReportsGetReportsDocumentOKDetectionsGroupsItemKind `json:"kind"`
+	LastAt    time.Time                                           `json:"last_at"`
+	// Of incidents, not closed.
+	Open     int                                                     `json:"open"`
+	Severity ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity `json:"severity"`
+	// The newest alert's.
+	Title string `json:"title"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetDevice() NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice {
+	return s.Device
+}
+
+// GetFirstAt returns the value of FirstAt.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetFirstAt() time.Time {
+	return s.FirstAt
+}
+
+// GetHits returns the value of Hits.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetHits() int {
+	return s.Hits
+}
+
+// GetIncidents returns the value of Incidents.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetIncidents() int {
+	return s.Incidents
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetKind() ReportsGetReportsDocumentOKDetectionsGroupsItemKind {
+	return s.Kind
+}
+
+// GetLastAt returns the value of LastAt.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetLastAt() time.Time {
+	return s.LastAt
+}
+
+// GetOpen returns the value of Open.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetOpen() int {
+	return s.Open
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetSeverity() ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) GetTitle() string {
+	return s.Title
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetDevice(val NilReportsGetReportsDocumentOKDetectionsGroupsItemDevice) {
+	s.Device = val
+}
+
+// SetFirstAt sets the value of FirstAt.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetFirstAt(val time.Time) {
+	s.FirstAt = val
+}
+
+// SetHits sets the value of Hits.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetHits(val int) {
+	s.Hits = val
+}
+
+// SetIncidents sets the value of Incidents.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetIncidents(val int) {
+	s.Incidents = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetKind(val ReportsGetReportsDocumentOKDetectionsGroupsItemKind) {
+	s.Kind = val
+}
+
+// SetLastAt sets the value of LastAt.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetLastAt(val time.Time) {
+	s.LastAt = val
+}
+
+// SetOpen sets the value of Open.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetOpen(val int) {
+	s.Open = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetSeverity(val ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsDocumentOKDetectionsGroupsItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKDetectionsGroupsItemKind string
+
+const (
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap          ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "bad_address"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "log_anomaly"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "unknown_device"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion     ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "intrusion"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKDetectionsGroupsItemKind values.
+func (ReportsGetReportsDocumentOKDetectionsGroupsItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsGroupsItemKind {
+	return []ReportsGetReportsDocumentOKDetectionsGroupsItemKind{
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKDetectionsGroupsItemKind(data) {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindIntrusion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity string
+
+const (
+	ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity = "critical"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh     ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity = "high"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium   ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity = "medium"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow      ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity = "low"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo     ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity = "info"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity values.
+func (ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) AllValues() []ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity {
+	return []ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity{
+		ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKDetectionsGroupsItemSeverity(data) {
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityCritical
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityHigh
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityMedium
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityLow
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemSeverityInfo
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -282279,7 +284323,10 @@ type ReportsGetReportsDocumentOKExposureTargetsItem struct {
 	// Open ports, then those closed in the period.
 	Services []ReportsGetReportsDocumentOKExposureTargetsItemServicesItem `json:"services"`
 	TargetID string                                                       `json:"target_id"`
-	Value    string                                                       `json:"value"`
+	// The open issues of critical and high severity by name; absent when none and in reports sent before
+	// it existed.
+	TopIssues []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem `json:"top_issues"`
+	Value     string                                                        `json:"value"`
 }
 
 // GetIssues returns the value of Issues.
@@ -282315,6 +284362,11 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) GetServices() []Reports
 // GetTargetID returns the value of TargetID.
 func (s *ReportsGetReportsDocumentOKExposureTargetsItem) GetTargetID() string {
 	return s.TargetID
+}
+
+// GetTopIssues returns the value of TopIssues.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItem) GetTopIssues() []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem {
+	return s.TopIssues
 }
 
 // GetValue returns the value of Value.
@@ -282355,6 +284407,11 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItem) SetServices(val []Repor
 // SetTargetID sets the value of TargetID.
 func (s *ReportsGetReportsDocumentOKExposureTargetsItem) SetTargetID(val string) {
 	s.TargetID = val
+}
+
+// SetTopIssues sets the value of TopIssues.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItem) SetTopIssues(val []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) {
+	s.TopIssues = val
 }
 
 // SetValue sets the value of Value.
@@ -282799,6 +284856,145 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProto) Unmars
 		return nil
 	case ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProtoUDP:
 		*s = ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProtoUDP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem struct {
+	Engine   ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
+	Severity ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
+	Title    string                                                              `json:"title"`
+}
+
+// GetEngine returns the value of Engine.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetEngine() ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine {
+	return s.Engine
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetSeverity() ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) GetTitle() string {
+	return s.Title
+}
+
+// SetEngine sets the value of Engine.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) SetEngine(val ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) {
+	s.Engine = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) SetSeverity(val ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine string
+
+const (
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine = "surface"
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei  ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine = "nuclei"
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap     ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine = "zap"
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine = "openvas"
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch   ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine = "match"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine values.
+func (ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) AllValues() []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine {
+	return []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine{
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface,
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei,
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap,
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas,
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngine(data) {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineSurface
+		return nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineNuclei
+		return nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineZap
+		return nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineOpenvas
+		return nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemEngineMatch
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity string
+
+const (
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity = "critical"
+	ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh     ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity = "high"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity values.
+func (ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) AllValues() []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity {
+	return []ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity{
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical,
+		ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverity(data) {
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityCritical
+		return nil
+	case ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh:
+		*s = ReportsGetReportsDocumentOKExposureTargetsItemTopIssuesItemSeverityHigh
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -287724,6 +289920,1056 @@ func (s *ReportsGetReportsDocumentOKPeriodKind) UnmarshalText(data []byte) error
 	}
 }
 
+// The work plan (the Still open switch); absent in reports sent before it existed.
+type ReportsGetReportsDocumentOKPlan struct {
+	Exploited int `json:"exploited"`
+	// The updates that cover every exploited finding, by device, in the order of Home.
+	First []ReportsGetReportsDocumentOKPlanFirstItem `json:"first"`
+	// Every open finding those updates cover.
+	FirstFindings int `json:"first_findings"`
+	// Updates not listed.
+	FirstMore  int `json:"first_more"`
+	FirstSteps int `json:"first_steps"`
+	// The updates with public attack code or a critical flaw on an edge device.
+	Next      []ReportsGetReportsDocumentOKPlanNextItem `json:"next"`
+	NextMore  int                                       `json:"next_more"`
+	NextNoFix int                                       `json:"next_no_fix"`
+	NextSteps int                                       `json:"next_steps"`
+	Open      int                                       `json:"open"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlan) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFirst returns the value of First.
+func (s *ReportsGetReportsDocumentOKPlan) GetFirst() []ReportsGetReportsDocumentOKPlanFirstItem {
+	return s.First
+}
+
+// GetFirstFindings returns the value of FirstFindings.
+func (s *ReportsGetReportsDocumentOKPlan) GetFirstFindings() int {
+	return s.FirstFindings
+}
+
+// GetFirstMore returns the value of FirstMore.
+func (s *ReportsGetReportsDocumentOKPlan) GetFirstMore() int {
+	return s.FirstMore
+}
+
+// GetFirstSteps returns the value of FirstSteps.
+func (s *ReportsGetReportsDocumentOKPlan) GetFirstSteps() int {
+	return s.FirstSteps
+}
+
+// GetNext returns the value of Next.
+func (s *ReportsGetReportsDocumentOKPlan) GetNext() []ReportsGetReportsDocumentOKPlanNextItem {
+	return s.Next
+}
+
+// GetNextMore returns the value of NextMore.
+func (s *ReportsGetReportsDocumentOKPlan) GetNextMore() int {
+	return s.NextMore
+}
+
+// GetNextNoFix returns the value of NextNoFix.
+func (s *ReportsGetReportsDocumentOKPlan) GetNextNoFix() int {
+	return s.NextNoFix
+}
+
+// GetNextSteps returns the value of NextSteps.
+func (s *ReportsGetReportsDocumentOKPlan) GetNextSteps() int {
+	return s.NextSteps
+}
+
+// GetOpen returns the value of Open.
+func (s *ReportsGetReportsDocumentOKPlan) GetOpen() int {
+	return s.Open
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlan) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFirst sets the value of First.
+func (s *ReportsGetReportsDocumentOKPlan) SetFirst(val []ReportsGetReportsDocumentOKPlanFirstItem) {
+	s.First = val
+}
+
+// SetFirstFindings sets the value of FirstFindings.
+func (s *ReportsGetReportsDocumentOKPlan) SetFirstFindings(val int) {
+	s.FirstFindings = val
+}
+
+// SetFirstMore sets the value of FirstMore.
+func (s *ReportsGetReportsDocumentOKPlan) SetFirstMore(val int) {
+	s.FirstMore = val
+}
+
+// SetFirstSteps sets the value of FirstSteps.
+func (s *ReportsGetReportsDocumentOKPlan) SetFirstSteps(val int) {
+	s.FirstSteps = val
+}
+
+// SetNext sets the value of Next.
+func (s *ReportsGetReportsDocumentOKPlan) SetNext(val []ReportsGetReportsDocumentOKPlanNextItem) {
+	s.Next = val
+}
+
+// SetNextMore sets the value of NextMore.
+func (s *ReportsGetReportsDocumentOKPlan) SetNextMore(val int) {
+	s.NextMore = val
+}
+
+// SetNextNoFix sets the value of NextNoFix.
+func (s *ReportsGetReportsDocumentOKPlan) SetNextNoFix(val int) {
+	s.NextNoFix = val
+}
+
+// SetNextSteps sets the value of NextSteps.
+func (s *ReportsGetReportsDocumentOKPlan) SetNextSteps(val int) {
+	s.NextSteps = val
+}
+
+// SetOpen sets the value of Open.
+func (s *ReportsGetReportsDocumentOKPlan) SetOpen(val int) {
+	s.Open = val
+}
+
+type ReportsGetReportsDocumentOKPlanFirstItem struct {
+	Device ReportsGetReportsDocumentOKPlanFirstItemDevice      `json:"device"`
+	Steps  []ReportsGetReportsDocumentOKPlanFirstItemStepsItem `json:"steps"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) GetDevice() ReportsGetReportsDocumentOKPlanFirstItemDevice {
+	return s.Device
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) GetSteps() []ReportsGetReportsDocumentOKPlanFirstItemStepsItem {
+	return s.Steps
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) SetDevice(val ReportsGetReportsDocumentOKPlanFirstItemDevice) {
+	s.Device = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsDocumentOKPlanFirstItem) SetSteps(val []ReportsGetReportsDocumentOKPlanFirstItemStepsItem) {
+	s.Steps = val
+}
+
+type ReportsGetReportsDocumentOKPlanFirstItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKPlanFirstItemStepsItem struct {
+	// The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none.
+	Due       string                                               `json:"due"`
+	Exploited int                                                  `json:"exploited"`
+	FindingID string                                               `json:"finding_id"`
+	Findings  int                                                  `json:"findings"`
+	Fix       ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix `json:"fix"`
+	// The update is on another release line: the device may not run it.
+	LineChange bool   `json:"line_change"`
+	Product    string `json:"product"`
+	// The open statuses: the urgency layers 1 to 5 in order.
+	Status ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus `json:"status"`
+	// Exploited findings the update is not known to fix.
+	Unproven int    `json:"unproven"`
+	Version  string `json:"version"`
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetDue() string {
+	return s.Due
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetFix() ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix {
+	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetProduct() string {
+	return s.Product
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetStatus() ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus {
+	return s.Status
+}
+
+// GetUnproven returns the value of Unproven.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetUnproven() int {
+	return s.Unproven
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) GetVersion() string {
+	return s.Version
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetDue(val string) {
+	s.Due = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetFix(val ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) {
+	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetStatus(val ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) {
+	s.Status = val
+}
+
+// SetUnproven sets the value of Unproven.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetUnproven(val int) {
+	s.Unproven = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                   `json:"key"`
+	Kind ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetChannel() OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetKind() ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetChannel(val OptReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetKind(val ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic    ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel = "public"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu       ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel values.
+func (ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) AllValues() []ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel {
+	return []ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel{
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannel(data) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind string
+
+const (
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate        ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "update"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate  ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "distro_update"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate      ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "os_update"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "feature_update"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart       ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "restart"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet       ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife     ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown       ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind values.
+func (ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) AllValues() []ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind {
+	return []ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind{
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKind(data) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The open statuses: the urgency layers 1 to 5 in order.
+type ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus string
+
+const (
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack       ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus = "under_attack"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited         ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus = "exploited"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit     ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus = "public_exploit"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge      ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus = "critical_edge"
+	ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus = "update_recommended"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus values.
+func (ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) AllValues() []ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus {
+	return []ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus{
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge,
+		ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatus(data) {
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusExploited
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsDocumentOKPlanFirstItemStepsItemStatusUpdateRecommended
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKPlanNextItem struct {
+	Device ReportsGetReportsDocumentOKPlanNextItemDevice      `json:"device"`
+	Steps  []ReportsGetReportsDocumentOKPlanNextItemStepsItem `json:"steps"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) GetDevice() ReportsGetReportsDocumentOKPlanNextItemDevice {
+	return s.Device
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) GetSteps() []ReportsGetReportsDocumentOKPlanNextItemStepsItem {
+	return s.Steps
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) SetDevice(val ReportsGetReportsDocumentOKPlanNextItemDevice) {
+	s.Device = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsDocumentOKPlanNextItem) SetSteps(val []ReportsGetReportsDocumentOKPlanNextItemStepsItem) {
+	s.Steps = val
+}
+
+type ReportsGetReportsDocumentOKPlanNextItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKPlanNextItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKPlanNextItemStepsItem struct {
+	// The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none.
+	Due       string                                              `json:"due"`
+	Exploited int                                                 `json:"exploited"`
+	FindingID string                                              `json:"finding_id"`
+	Findings  int                                                 `json:"findings"`
+	Fix       ReportsGetReportsDocumentOKPlanNextItemStepsItemFix `json:"fix"`
+	// The update is on another release line: the device may not run it.
+	LineChange bool   `json:"line_change"`
+	Product    string `json:"product"`
+	// The open statuses: the urgency layers 1 to 5 in order.
+	Status ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus `json:"status"`
+	// Exploited findings the update is not known to fix.
+	Unproven int    `json:"unproven"`
+	Version  string `json:"version"`
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetDue() string {
+	return s.Due
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetFix() ReportsGetReportsDocumentOKPlanNextItemStepsItemFix {
+	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetProduct() string {
+	return s.Product
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetStatus() ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus {
+	return s.Status
+}
+
+// GetUnproven returns the value of Unproven.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetUnproven() int {
+	return s.Unproven
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) GetVersion() string {
+	return s.Version
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetDue(val string) {
+	s.Due = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetFix(val ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) {
+	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetStatus(val ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) {
+	s.Status = val
+}
+
+// SetUnproven sets the value of Unproven.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetUnproven(val int) {
+	s.Unproven = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type ReportsGetReportsDocumentOKPlanNextItemStepsItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                  `json:"key"`
+	Kind ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetChannel() OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetKind() ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetChannel(val OptReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetKind(val ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic    ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel = "public"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu       ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel values.
+func (ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) AllValues() []ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel {
+	return []ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel{
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannel(data) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind string
+
+const (
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate        ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "update"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate  ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "distro_update"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate      ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "os_update"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "feature_update"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart       ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "restart"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet       ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife     ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown       ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind values.
+func (ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) AllValues() []ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind {
+	return []ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind{
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKind(data) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The open statuses: the urgency layers 1 to 5 in order.
+type ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus string
+
+const (
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack       ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus = "under_attack"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited         ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus = "exploited"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit     ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus = "public_exploit"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge      ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus = "critical_edge"
+	ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus = "update_recommended"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus values.
+func (ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) AllValues() []ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus {
+	return []ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus{
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge,
+		ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKPlanNextItemStepsItemStatus(data) {
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusExploited
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsDocumentOKPlanNextItemStepsItemStatusUpdateRecommended
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ReportsGetReportsDocumentOKSummary struct {
 	// The three things to do first: Home's Fix first (one device's update of one software line each), in
 	// Home's order, for the devices the report covers.
@@ -288801,6 +292047,34 @@ func (s *ReportsGetReportsDocumentOKSummaryOpenByStatusItemStatus) UnmarshalText
 	}
 }
 
+// What a person changes in the next report before it goes.
+type ReportsGetReportsDraftOK struct {
+	// The keys of the decisions left out of the report until they are shown again.
+	Hidden []string `json:"hidden"`
+	// A note to management on the next report; cleared once a report carrying it was sent.
+	Note string `json:"note"`
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ReportsGetReportsDraftOK) GetHidden() []string {
+	return s.Hidden
+}
+
+// GetNote returns the value of Note.
+func (s *ReportsGetReportsDraftOK) GetNote() string {
+	return s.Note
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ReportsGetReportsDraftOK) SetHidden(val []string) {
+	s.Hidden = val
+}
+
+// SetNote sets the value of Note.
+func (s *ReportsGetReportsDraftOK) SetNote(val string) {
+	s.Note = val
+}
+
 type ReportsGetReportsHistoryIDOK struct {
 	DefinitionID string `json:"definition_id"`
 	// Exactly what was sent.
@@ -288929,7 +292203,9 @@ func (s *ReportsGetReportsHistoryIDOK) SetTrigger(val ReportsGetReportsHistoryID
 
 // Exactly what was sent.
 type ReportsGetReportsHistoryIDOKDocument struct {
-	AiSummary    NilReportsGetReportsHistoryIDOKDocumentAiSummary  `json:"ai_summary"`
+	AiSummary NilReportsGetReportsHistoryIDOKDocumentAiSummary `json:"ai_summary"`
+	// The management page (the Summary switch); absent in reports sent before it existed.
+	Brief        OptReportsGetReportsHistoryIDOKDocumentBrief      `json:"brief"`
 	Coverage     OptReportsGetReportsHistoryIDOKDocumentCoverage   `json:"coverage"`
 	DefinitionID string                                            `json:"definition_id"`
 	Detections   OptReportsGetReportsHistoryIDOKDocumentDetections `json:"detections"`
@@ -288941,8 +292217,10 @@ type ReportsGetReportsHistoryIDOKDocument struct {
 	// The options the document was made with.
 	Options ReportsGetReportsHistoryIDOKDocumentOptions `json:"options"`
 	// The organisation name when the report was made, so a sent report keeps it.
-	Org     string                                         `json:"org"`
-	Period  ReportsGetReportsHistoryIDOKDocumentPeriod     `json:"period"`
+	Org    string                                     `json:"org"`
+	Period ReportsGetReportsHistoryIDOKDocumentPeriod `json:"period"`
+	// The work plan (the Still open switch); absent in reports sent before it existed.
+	Plan    OptReportsGetReportsHistoryIDOKDocumentPlan    `json:"plan"`
 	Summary OptReportsGetReportsHistoryIDOKDocumentSummary `json:"summary"`
 	Title   string                                         `json:"title"`
 }
@@ -288950,6 +292228,11 @@ type ReportsGetReportsHistoryIDOKDocument struct {
 // GetAiSummary returns the value of AiSummary.
 func (s *ReportsGetReportsHistoryIDOKDocument) GetAiSummary() NilReportsGetReportsHistoryIDOKDocumentAiSummary {
 	return s.AiSummary
+}
+
+// GetBrief returns the value of Brief.
+func (s *ReportsGetReportsHistoryIDOKDocument) GetBrief() OptReportsGetReportsHistoryIDOKDocumentBrief {
+	return s.Brief
 }
 
 // GetCoverage returns the value of Coverage.
@@ -289007,6 +292290,11 @@ func (s *ReportsGetReportsHistoryIDOKDocument) GetPeriod() ReportsGetReportsHist
 	return s.Period
 }
 
+// GetPlan returns the value of Plan.
+func (s *ReportsGetReportsHistoryIDOKDocument) GetPlan() OptReportsGetReportsHistoryIDOKDocumentPlan {
+	return s.Plan
+}
+
 // GetSummary returns the value of Summary.
 func (s *ReportsGetReportsHistoryIDOKDocument) GetSummary() OptReportsGetReportsHistoryIDOKDocumentSummary {
 	return s.Summary
@@ -289020,6 +292308,11 @@ func (s *ReportsGetReportsHistoryIDOKDocument) GetTitle() string {
 // SetAiSummary sets the value of AiSummary.
 func (s *ReportsGetReportsHistoryIDOKDocument) SetAiSummary(val NilReportsGetReportsHistoryIDOKDocumentAiSummary) {
 	s.AiSummary = val
+}
+
+// SetBrief sets the value of Brief.
+func (s *ReportsGetReportsHistoryIDOKDocument) SetBrief(val OptReportsGetReportsHistoryIDOKDocumentBrief) {
+	s.Brief = val
 }
 
 // SetCoverage sets the value of Coverage.
@@ -289075,6 +292368,11 @@ func (s *ReportsGetReportsHistoryIDOKDocument) SetOrg(val string) {
 // SetPeriod sets the value of Period.
 func (s *ReportsGetReportsHistoryIDOKDocument) SetPeriod(val ReportsGetReportsHistoryIDOKDocumentPeriod) {
 	s.Period = val
+}
+
+// SetPlan sets the value of Plan.
+func (s *ReportsGetReportsHistoryIDOKDocument) SetPlan(val OptReportsGetReportsHistoryIDOKDocumentPlan) {
+	s.Plan = val
 }
 
 // SetSummary sets the value of Summary.
@@ -289169,6 +292467,998 @@ func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) SetInput(val float
 // SetOutput sets the value of Output.
 func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) SetOutput(val float64) {
 	s.Output = val
+}
+
+// The management page (the Summary switch); absent in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentBrief struct {
+	// Of devices, those with an exploited finding.
+	AtRisk int `json:"at_risk"`
+	// Devices not added and public addresses with one.
+	AtRiskOther int                                                      `json:"at_risk_other"`
+	Checked     int                                                      `json:"checked"`
+	Decisions   []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem `json:"decisions"`
+	// The devices the Devices page counts.
+	Devices int `json:"devices"`
+	// Open findings under attack or exploited.
+	Exploited int `json:"exploited"`
+	// When this box began keeping findings, only when that is inside the period.
+	KeptSince OptDateTime `json:"kept_since"`
+	// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
+	// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
+	Level ReportsGetReportsHistoryIDOKDocumentBriefLevel `json:"level"`
+	// Found in the period and still open.
+	NewOpen int `json:"new_open"`
+	// Updates with public attack code.
+	NextSteps int `json:"next_steps"`
+	// Open findings with no known exploit.
+	NoExploit int `json:"no_exploit"`
+	// The note to management; empty when none.
+	Note       string `json:"note"`
+	OpenBefore int    `json:"open_before"`
+	OpenNow    int    `json:"open_now"`
+	// Of exploited, past the date CISA asks for the fix.
+	Overdue int `json:"overdue"`
+	// Of plan_steps, on computers.
+	PlanComputers int `json:"plan_computers"`
+	// Updates that cover the exploited findings.
+	PlanSteps int `json:"plan_steps"`
+	// Of new_open, published in the period; absent when it could not be counted.
+	Published OptInt `json:"published"`
+	// The exploited findings left after each part of the plan; only what an update is known to fix leaves.
+	Steps []ReportsGetReportsHistoryIDOKDocumentBriefStepsItem `json:"steps"`
+	// Vedette can't check them yet, a hidden marker included.
+	Unchecked int `json:"unchecked"`
+	// Critical alerts nobody closed and admin pages open to the Internet.
+	Unexplained []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem `json:"unexplained"`
+	// Updates seen in the period: one per device, product and release.
+	Updates int `json:"updates"`
+	// The one that closed the most findings.
+	UpdatesTop NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop `json:"updates_top"`
+}
+
+// GetAtRisk returns the value of AtRisk.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetAtRisk() int {
+	return s.AtRisk
+}
+
+// GetAtRiskOther returns the value of AtRiskOther.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetAtRiskOther() int {
+	return s.AtRiskOther
+}
+
+// GetChecked returns the value of Checked.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetChecked() int {
+	return s.Checked
+}
+
+// GetDecisions returns the value of Decisions.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetDecisions() []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem {
+	return s.Decisions
+}
+
+// GetDevices returns the value of Devices.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetDevices() int {
+	return s.Devices
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetExploited() int {
+	return s.Exploited
+}
+
+// GetKeptSince returns the value of KeptSince.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetKeptSince() OptDateTime {
+	return s.KeptSince
+}
+
+// GetLevel returns the value of Level.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetLevel() ReportsGetReportsHistoryIDOKDocumentBriefLevel {
+	return s.Level
+}
+
+// GetNewOpen returns the value of NewOpen.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetNewOpen() int {
+	return s.NewOpen
+}
+
+// GetNextSteps returns the value of NextSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetNextSteps() int {
+	return s.NextSteps
+}
+
+// GetNoExploit returns the value of NoExploit.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetNoExploit() int {
+	return s.NoExploit
+}
+
+// GetNote returns the value of Note.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetNote() string {
+	return s.Note
+}
+
+// GetOpenBefore returns the value of OpenBefore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetOpenBefore() int {
+	return s.OpenBefore
+}
+
+// GetOpenNow returns the value of OpenNow.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetOpenNow() int {
+	return s.OpenNow
+}
+
+// GetOverdue returns the value of Overdue.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetOverdue() int {
+	return s.Overdue
+}
+
+// GetPlanComputers returns the value of PlanComputers.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetPlanComputers() int {
+	return s.PlanComputers
+}
+
+// GetPlanSteps returns the value of PlanSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetPlanSteps() int {
+	return s.PlanSteps
+}
+
+// GetPublished returns the value of Published.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetPublished() OptInt {
+	return s.Published
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetSteps() []ReportsGetReportsHistoryIDOKDocumentBriefStepsItem {
+	return s.Steps
+}
+
+// GetUnchecked returns the value of Unchecked.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUnchecked() int {
+	return s.Unchecked
+}
+
+// GetUnexplained returns the value of Unexplained.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUnexplained() []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem {
+	return s.Unexplained
+}
+
+// GetUpdates returns the value of Updates.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUpdates() int {
+	return s.Updates
+}
+
+// GetUpdatesTop returns the value of UpdatesTop.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) GetUpdatesTop() NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop {
+	return s.UpdatesTop
+}
+
+// SetAtRisk sets the value of AtRisk.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetAtRisk(val int) {
+	s.AtRisk = val
+}
+
+// SetAtRiskOther sets the value of AtRiskOther.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetAtRiskOther(val int) {
+	s.AtRiskOther = val
+}
+
+// SetChecked sets the value of Checked.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetChecked(val int) {
+	s.Checked = val
+}
+
+// SetDecisions sets the value of Decisions.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetDecisions(val []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) {
+	s.Decisions = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetDevices(val int) {
+	s.Devices = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetKeptSince sets the value of KeptSince.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetKeptSince(val OptDateTime) {
+	s.KeptSince = val
+}
+
+// SetLevel sets the value of Level.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetLevel(val ReportsGetReportsHistoryIDOKDocumentBriefLevel) {
+	s.Level = val
+}
+
+// SetNewOpen sets the value of NewOpen.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetNewOpen(val int) {
+	s.NewOpen = val
+}
+
+// SetNextSteps sets the value of NextSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetNextSteps(val int) {
+	s.NextSteps = val
+}
+
+// SetNoExploit sets the value of NoExploit.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetNoExploit(val int) {
+	s.NoExploit = val
+}
+
+// SetNote sets the value of Note.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetNote(val string) {
+	s.Note = val
+}
+
+// SetOpenBefore sets the value of OpenBefore.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetOpenBefore(val int) {
+	s.OpenBefore = val
+}
+
+// SetOpenNow sets the value of OpenNow.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetOpenNow(val int) {
+	s.OpenNow = val
+}
+
+// SetOverdue sets the value of Overdue.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetOverdue(val int) {
+	s.Overdue = val
+}
+
+// SetPlanComputers sets the value of PlanComputers.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetPlanComputers(val int) {
+	s.PlanComputers = val
+}
+
+// SetPlanSteps sets the value of PlanSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetPlanSteps(val int) {
+	s.PlanSteps = val
+}
+
+// SetPublished sets the value of Published.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetPublished(val OptInt) {
+	s.Published = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetSteps(val []ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) {
+	s.Steps = val
+}
+
+// SetUnchecked sets the value of Unchecked.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUnchecked(val int) {
+	s.Unchecked = val
+}
+
+// SetUnexplained sets the value of Unexplained.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUnexplained(val []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) {
+	s.Unexplained = val
+}
+
+// SetUpdates sets the value of Updates.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUpdates(val int) {
+	s.Updates = val
+}
+
+// SetUpdatesTop sets the value of UpdatesTop.
+func (s *ReportsGetReportsHistoryIDOKDocumentBrief) SetUpdatesTop(val NilReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) {
+	s.UpdatesTop = val
+}
+
+// One thing only management can settle, chosen by fixed rules.
+type ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem struct {
+	DeviceCount int                                                                 `json:"device_count"`
+	Devices     []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem `json:"devices"`
+	EndOfLife   OptBool                                                             `json:"end_of_life"`
+	// Exploited findings behind it.
+	Findings int       `json:"findings"`
+	From     OptString `json:"from"`
+	// A person left it out: never in a sent report.
+	Hidden OptBool `json:"hidden"`
+	// Stable while the same device is behind it: what ReportDraft.hidden names.
+	Key string `json:"key"`
+	// Maintenance: agree a time to update network devices and servers; replace: replace the device or
+	// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
+	// cannot be checked.
+	Kind    ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind `json:"kind"`
+	Product OptString                                                  `json:"product"`
+	// Of findings, used in ransomware attacks.
+	Ransomware int `json:"ransomware"`
+	// What the update is for on each of devices, in the same order; empty for coverage.
+	Systems []string `json:"systems"`
+	// Replace: the release named for it, on another release line than from.
+	To OptString `json:"to"`
+	// Of findings, with no fixed release known.
+	Unfixed int `json:"unfixed"`
+	// Coverage: the devices that have the agent.
+	WithAgent OptInt `json:"with_agent"`
+}
+
+// GetDeviceCount returns the value of DeviceCount.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetDeviceCount() int {
+	return s.DeviceCount
+}
+
+// GetDevices returns the value of Devices.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetDevices() []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem {
+	return s.Devices
+}
+
+// GetEndOfLife returns the value of EndOfLife.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetEndOfLife() OptBool {
+	return s.EndOfLife
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFrom returns the value of From.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetFrom() OptString {
+	return s.From
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetHidden() OptBool {
+	return s.Hidden
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetKind() ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetProduct() OptString {
+	return s.Product
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetRansomware() int {
+	return s.Ransomware
+}
+
+// GetSystems returns the value of Systems.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetSystems() []string {
+	return s.Systems
+}
+
+// GetTo returns the value of To.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetTo() OptString {
+	return s.To
+}
+
+// GetUnfixed returns the value of Unfixed.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetUnfixed() int {
+	return s.Unfixed
+}
+
+// GetWithAgent returns the value of WithAgent.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) GetWithAgent() OptInt {
+	return s.WithAgent
+}
+
+// SetDeviceCount sets the value of DeviceCount.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetDeviceCount(val int) {
+	s.DeviceCount = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetDevices(val []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetEndOfLife sets the value of EndOfLife.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetEndOfLife(val OptBool) {
+	s.EndOfLife = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFrom sets the value of From.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetFrom(val OptString) {
+	s.From = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetHidden(val OptBool) {
+	s.Hidden = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetKind(val ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetProduct(val OptString) {
+	s.Product = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetRansomware(val int) {
+	s.Ransomware = val
+}
+
+// SetSystems sets the value of Systems.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetSystems(val []string) {
+	s.Systems = val
+}
+
+// SetTo sets the value of To.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetTo(val OptString) {
+	s.To = val
+}
+
+// SetUnfixed sets the value of Unfixed.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetUnfixed(val int) {
+	s.Unfixed = val
+}
+
+// SetWithAgent sets the value of WithAgent.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItem) SetWithAgent(val OptInt) {
+	s.WithAgent = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
+// Maintenance: agree a time to update network devices and servers; replace: replace the device or
+// isolate it; paid: extended support is a subscription; coverage: let the agent on the devices that
+// cannot be checked.
+type ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "maintenance"
+	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace     ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "replace"
+	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid        ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "paid"
+	ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage    ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind = "coverage"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind values.
+func (ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind {
+	return []ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind{
+		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance,
+		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace,
+		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid,
+		ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindMaintenance
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindReplace
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindPaid
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefDecisionsItemKindCoverage
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Act: a device runs software attackers are known to exploit; plan: nothing exploited, an update or an
+// alert should not wait; clear: nothing urgent; unknown: no device could be checked.
+type ReportsGetReportsHistoryIDOKDocumentBriefLevel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentBriefLevelAct     ReportsGetReportsHistoryIDOKDocumentBriefLevel = "act"
+	ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan    ReportsGetReportsHistoryIDOKDocumentBriefLevel = "plan"
+	ReportsGetReportsHistoryIDOKDocumentBriefLevelClear   ReportsGetReportsHistoryIDOKDocumentBriefLevel = "clear"
+	ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown ReportsGetReportsHistoryIDOKDocumentBriefLevel = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentBriefLevel values.
+func (ReportsGetReportsHistoryIDOKDocumentBriefLevel) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefLevel {
+	return []ReportsGetReportsHistoryIDOKDocumentBriefLevel{
+		ReportsGetReportsHistoryIDOKDocumentBriefLevelAct,
+		ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan,
+		ReportsGetReportsHistoryIDOKDocumentBriefLevelClear,
+		ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelAct:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelClear:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefLevel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentBriefLevel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelAct:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelAct
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelPlan
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelClear:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelClear
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefLevelUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefStepsItem struct {
+	Device NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice `json:"device"`
+	Kind   ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind      `json:"kind"`
+	Left   int                                                         `json:"left"`
+	// Device: what is updated on it.
+	System OptString `json:"system"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) GetDevice() NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice {
+	return s.Device
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) GetKind() ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind {
+	return s.Kind
+}
+
+// GetLeft returns the value of Left.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) GetLeft() int {
+	return s.Left
+}
+
+// GetSystem returns the value of System.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) GetSystem() OptString {
+	return s.System
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) SetDevice(val NilReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) {
+	s.Device = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) SetKind(val ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) {
+	s.Kind = val
+}
+
+// SetLeft sets the value of Left.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) SetLeft(val int) {
+	s.Left = val
+}
+
+// SetSystem sets the value of System.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItem) SetSystem(val OptString) {
+	s.System = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow       ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind = "now"
+	ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind = "computers"
+	ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice    ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind = "device"
+	ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers    ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind = "others"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind values.
+func (ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind {
+	return []ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind{
+		ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow,
+		ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers,
+		ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice,
+		ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindNow
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindComputers
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindDevice
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefStepsItemKindOthers
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem struct {
+	// The newest time, or the last scan of an address; empty when never.
+	At     string                                                            `json:"at"`
+	Device NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice `json:"device"`
+	Hits   int                                                               `json:"hits"`
+	Kind   ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind      `json:"kind"`
+	// Exposed: the public address.
+	Target OptString `json:"target"`
+	Title  string    `json:"title"`
+}
+
+// GetAt returns the value of At.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetAt() string {
+	return s.At
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetDevice() NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice {
+	return s.Device
+}
+
+// GetHits returns the value of Hits.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetHits() int {
+	return s.Hits
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetKind() ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind {
+	return s.Kind
+}
+
+// GetTarget returns the value of Target.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetTarget() OptString {
+	return s.Target
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) GetTitle() string {
+	return s.Title
+}
+
+// SetAt sets the value of At.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetAt(val string) {
+	s.At = val
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetDevice(val NilReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) {
+	s.Device = val
+}
+
+// SetHits sets the value of Hits.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetHits(val int) {
+	s.Hits = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetKind(val ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) {
+	s.Kind = val
+}
+
+// SetTarget sets the value of Target.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetTarget(val OptString) {
+	s.Target = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap          ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "bad_address"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "log_anomaly"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "unknown_device"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion     ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "intrusion"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed       ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "exposed"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind values.
+func (ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind {
+	return []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind{
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindIntrusion
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindExposed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop struct {
+	Device   ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice `json:"device"`
+	Findings int                                                       `json:"findings"`
+	Product  string                                                    `json:"product"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) GetDevice() ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice {
+	return s.Device
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) GetFindings() int {
+	return s.Findings
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) GetProduct() string {
+	return s.Product
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) SetDevice(val ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) {
+	s.Device = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTop) SetProduct(val string) {
+	s.Product = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentBriefUpdatesTopDevice) SetName(val string) {
+	s.Name = val
 }
 
 type ReportsGetReportsHistoryIDOKDocumentCoverage struct {
@@ -289411,6 +293701,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) UnmarshalTex
 
 type ReportsGetReportsHistoryIDOKDocumentDetections struct {
 	ByKind []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItem `json:"by_kind"`
+	// The critical and high alerts, one row per kind and device; absent when none and in reports sent
+	// before it existed.
+	Groups []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem `json:"groups"`
 	// False when detection is off.
 	ModuleOn bool                                                    `json:"module_on"`
 	Top      []ReportsGetReportsHistoryIDOKDocumentDetectionsTopItem `json:"top"`
@@ -289419,6 +293712,11 @@ type ReportsGetReportsHistoryIDOKDocumentDetections struct {
 // GetByKind returns the value of ByKind.
 func (s *ReportsGetReportsHistoryIDOKDocumentDetections) GetByKind() []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItem {
 	return s.ByKind
+}
+
+// GetGroups returns the value of Groups.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetections) GetGroups() []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem {
+	return s.Groups
 }
 
 // GetModuleOn returns the value of ModuleOn.
@@ -289434,6 +293732,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetections) GetTop() []ReportsGetRe
 // SetByKind sets the value of ByKind.
 func (s *ReportsGetReportsHistoryIDOKDocumentDetections) SetByKind(val []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItem) {
 	s.ByKind = val
+}
+
+// SetGroups sets the value of Groups.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetections) SetGroups(val []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) {
+	s.Groups = val
 }
 
 // SetModuleOn sets the value of ModuleOn.
@@ -289538,6 +293841,273 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) Unmarshal
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindIntrusion:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindIntrusion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem struct {
+	Device  NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice `json:"device"`
+	FirstAt time.Time                                                         `json:"first_at"`
+	// How often it happened.
+	Hits      int                                                          `json:"hits"`
+	Incidents int                                                          `json:"incidents"`
+	Kind      ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind `json:"kind"`
+	LastAt    time.Time                                                    `json:"last_at"`
+	// Of incidents, not closed.
+	Open     int                                                              `json:"open"`
+	Severity ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity `json:"severity"`
+	// The newest alert's.
+	Title string `json:"title"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetDevice() NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice {
+	return s.Device
+}
+
+// GetFirstAt returns the value of FirstAt.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetFirstAt() time.Time {
+	return s.FirstAt
+}
+
+// GetHits returns the value of Hits.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetHits() int {
+	return s.Hits
+}
+
+// GetIncidents returns the value of Incidents.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetIncidents() int {
+	return s.Incidents
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetKind() ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind {
+	return s.Kind
+}
+
+// GetLastAt returns the value of LastAt.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetLastAt() time.Time {
+	return s.LastAt
+}
+
+// GetOpen returns the value of Open.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetOpen() int {
+	return s.Open
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetSeverity() ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) GetTitle() string {
+	return s.Title
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetDevice(val NilReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) {
+	s.Device = val
+}
+
+// SetFirstAt sets the value of FirstAt.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetFirstAt(val time.Time) {
+	s.FirstAt = val
+}
+
+// SetHits sets the value of Hits.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetHits(val int) {
+	s.Hits = val
+}
+
+// SetIncidents sets the value of Incidents.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetIncidents(val int) {
+	s.Incidents = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetKind(val ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) {
+	s.Kind = val
+}
+
+// SetLastAt sets the value of LastAt.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetLastAt(val time.Time) {
+	s.LastAt = val
+}
+
+// SetOpen sets the value of Open.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetOpen(val int) {
+	s.Open = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetSeverity(val ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "bad_address"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "log_anomaly"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "unknown_device"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion     ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "intrusion"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind values.
+func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind {
+	return []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind{
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindIntrusion
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity = "critical"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh     ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity = "high"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium   ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity = "medium"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow      ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity = "low"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo     ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity = "info"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity values.
+func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity {
+	return []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity{
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverity(data) {
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityCritical
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityHigh
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityMedium
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityLow
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemSeverityInfo
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -289814,7 +294384,10 @@ type ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem struct {
 	// Open ports, then those closed in the period.
 	Services []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItem `json:"services"`
 	TargetID string                                                                `json:"target_id"`
-	Value    string                                                                `json:"value"`
+	// The open issues of critical and high severity by name; absent when none and in reports sent before
+	// it existed.
+	TopIssues []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem `json:"top_issues"`
+	Value     string                                                                 `json:"value"`
 }
 
 // GetIssues returns the value of Issues.
@@ -289850,6 +294423,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) GetServices() 
 // GetTargetID returns the value of TargetID.
 func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) GetTargetID() string {
 	return s.TargetID
+}
+
+// GetTopIssues returns the value of TopIssues.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) GetTopIssues() []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem {
+	return s.TopIssues
 }
 
 // GetValue returns the value of Value.
@@ -289890,6 +294468,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) SetServices(va
 // SetTargetID sets the value of TargetID.
 func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) SetTargetID(val string) {
 	s.TargetID = val
+}
+
+// SetTopIssues sets the value of TopIssues.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItem) SetTopIssues(val []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) {
+	s.TopIssues = val
 }
 
 // SetValue sets the value of Value.
@@ -290334,6 +294917,145 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProt
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProtoUDP:
 		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProtoUDP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem struct {
+	Engine   ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine   `json:"engine"`
+	Severity ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity `json:"severity"`
+	Title    string                                                                       `json:"title"`
+}
+
+// GetEngine returns the value of Engine.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) GetEngine() ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine {
+	return s.Engine
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) GetSeverity() ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) GetTitle() string {
+	return s.Title
+}
+
+// SetEngine sets the value of Engine.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) SetEngine(val ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) {
+	s.Engine = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) SetSeverity(val ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine = "surface"
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei  ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine = "nuclei"
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap     ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine = "zap"
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine = "openvas"
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch   ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine = "match"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine values.
+func (ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) AllValues() []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine {
+	return []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine{
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface,
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei,
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap,
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas,
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngine(data) {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineSurface
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineNuclei
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineZap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineOpenvas
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemEngineMatch
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity = "critical"
+	ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh     ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity = "high"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity values.
+func (ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) AllValues() []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity {
+	return []ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity{
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical,
+		ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverity(data) {
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityCritical
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh:
+		*s = ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemTopIssuesItemSeverityHigh
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -295253,6 +299975,1056 @@ func (s *ReportsGetReportsHistoryIDOKDocumentPeriodKind) UnmarshalText(data []by
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentPeriodKindCalendarMonth:
 		*s = ReportsGetReportsHistoryIDOKDocumentPeriodKindCalendarMonth
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The work plan (the Still open switch); absent in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentPlan struct {
+	Exploited int `json:"exploited"`
+	// The updates that cover every exploited finding, by device, in the order of Home.
+	First []ReportsGetReportsHistoryIDOKDocumentPlanFirstItem `json:"first"`
+	// Every open finding those updates cover.
+	FirstFindings int `json:"first_findings"`
+	// Updates not listed.
+	FirstMore  int `json:"first_more"`
+	FirstSteps int `json:"first_steps"`
+	// The updates with public attack code or a critical flaw on an edge device.
+	Next      []ReportsGetReportsHistoryIDOKDocumentPlanNextItem `json:"next"`
+	NextMore  int                                                `json:"next_more"`
+	NextNoFix int                                                `json:"next_no_fix"`
+	NextSteps int                                                `json:"next_steps"`
+	Open      int                                                `json:"open"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFirst returns the value of First.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetFirst() []ReportsGetReportsHistoryIDOKDocumentPlanFirstItem {
+	return s.First
+}
+
+// GetFirstFindings returns the value of FirstFindings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetFirstFindings() int {
+	return s.FirstFindings
+}
+
+// GetFirstMore returns the value of FirstMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetFirstMore() int {
+	return s.FirstMore
+}
+
+// GetFirstSteps returns the value of FirstSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetFirstSteps() int {
+	return s.FirstSteps
+}
+
+// GetNext returns the value of Next.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetNext() []ReportsGetReportsHistoryIDOKDocumentPlanNextItem {
+	return s.Next
+}
+
+// GetNextMore returns the value of NextMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetNextMore() int {
+	return s.NextMore
+}
+
+// GetNextNoFix returns the value of NextNoFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetNextNoFix() int {
+	return s.NextNoFix
+}
+
+// GetNextSteps returns the value of NextSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetNextSteps() int {
+	return s.NextSteps
+}
+
+// GetOpen returns the value of Open.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) GetOpen() int {
+	return s.Open
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFirst sets the value of First.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetFirst(val []ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) {
+	s.First = val
+}
+
+// SetFirstFindings sets the value of FirstFindings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetFirstFindings(val int) {
+	s.FirstFindings = val
+}
+
+// SetFirstMore sets the value of FirstMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetFirstMore(val int) {
+	s.FirstMore = val
+}
+
+// SetFirstSteps sets the value of FirstSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetFirstSteps(val int) {
+	s.FirstSteps = val
+}
+
+// SetNext sets the value of Next.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetNext(val []ReportsGetReportsHistoryIDOKDocumentPlanNextItem) {
+	s.Next = val
+}
+
+// SetNextMore sets the value of NextMore.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetNextMore(val int) {
+	s.NextMore = val
+}
+
+// SetNextNoFix sets the value of NextNoFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetNextNoFix(val int) {
+	s.NextNoFix = val
+}
+
+// SetNextSteps sets the value of NextSteps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetNextSteps(val int) {
+	s.NextSteps = val
+}
+
+// SetOpen sets the value of Open.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlan) SetOpen(val int) {
+	s.Open = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItem struct {
+	Device ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice      `json:"device"`
+	Steps  []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem `json:"steps"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) GetDevice() ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice {
+	return s.Device
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) GetSteps() []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem {
+	return s.Steps
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) SetDevice(val ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) {
+	s.Device = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItem) SetSteps(val []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) {
+	s.Steps = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem struct {
+	// The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none.
+	Due       string                                                        `json:"due"`
+	Exploited int                                                           `json:"exploited"`
+	FindingID string                                                        `json:"finding_id"`
+	Findings  int                                                           `json:"findings"`
+	Fix       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix `json:"fix"`
+	// The update is on another release line: the device may not run it.
+	LineChange bool   `json:"line_change"`
+	Product    string `json:"product"`
+	// The open statuses: the urgency layers 1 to 5 in order.
+	Status ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus `json:"status"`
+	// Exploited findings the update is not known to fix.
+	Unproven int    `json:"unproven"`
+	Version  string `json:"version"`
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetDue() string {
+	return s.Due
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetFix() ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix {
+	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetProduct() string {
+	return s.Product
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetStatus() ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus {
+	return s.Status
+}
+
+// GetUnproven returns the value of Unproven.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetUnproven() int {
+	return s.Unproven
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) GetVersion() string {
+	return s.Version
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetDue(val string) {
+	s.Due = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetFix(val ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) {
+	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetStatus(val ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) {
+	s.Status = val
+}
+
+// SetUnproven sets the value of Unproven.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetUnproven(val int) {
+	s.Unproven = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                            `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetKind() ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind{
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The open statuses: the urgency layers 1 to 5 in order.
+type ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack       ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus = "under_attack"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited         ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus = "exploited"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit     ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus = "public_exploit"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge      ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus = "critical_edge"
+	ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus = "update_recommended"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus{
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge,
+		ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatus(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusExploited
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanFirstItemStepsItemStatusUpdateRecommended
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItem struct {
+	Device ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice      `json:"device"`
+	Steps  []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem `json:"steps"`
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) GetDevice() ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice {
+	return s.Device
+}
+
+// GetSteps returns the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) GetSteps() []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem {
+	return s.Steps
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) SetDevice(val ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) {
+	s.Device = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItem) SetSteps(val []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) {
+	s.Steps = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem struct {
+	// The oldest date CISA asks for the fix (YYYY-MM-DD); empty when none.
+	Due       string                                                       `json:"due"`
+	Exploited int                                                          `json:"exploited"`
+	FindingID string                                                       `json:"finding_id"`
+	Findings  int                                                          `json:"findings"`
+	Fix       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix `json:"fix"`
+	// The update is on another release line: the device may not run it.
+	LineChange bool   `json:"line_change"`
+	Product    string `json:"product"`
+	// The open statuses: the urgency layers 1 to 5 in order.
+	Status ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus `json:"status"`
+	// Exploited findings the update is not known to fix.
+	Unproven int    `json:"unproven"`
+	Version  string `json:"version"`
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetDue() string {
+	return s.Due
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFindings returns the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetFix() ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix {
+	return s.Fix
+}
+
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetLineChange() bool {
+	return s.LineChange
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetProduct() string {
+	return s.Product
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetStatus() ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus {
+	return s.Status
+}
+
+// GetUnproven returns the value of Unproven.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetUnproven() int {
+	return s.Unproven
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) GetVersion() string {
+	return s.Version
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetDue(val string) {
+	s.Due = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetFix(val ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) {
+	s.Fix = val
+}
+
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetLineChange(val bool) {
+	s.LineChange = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetStatus(val ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) {
+	s.Status = val
+}
+
+// SetUnproven sets the value of Unproven.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetUnproven(val int) {
+	s.Unproven = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                           `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetKind() ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind{
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The open statuses: the urgency layers 1 to 5 in order.
+type ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack       ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus = "under_attack"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited         ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus = "exploited"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit     ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus = "public_exploit"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge      ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus = "critical_edge"
+	ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus = "update_recommended"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus values.
+func (ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) AllValues() []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus {
+	return []ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus{
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge,
+		ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatus(data) {
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusExploited
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended:
+		*s = ReportsGetReportsHistoryIDOKDocumentPlanNextItemStepsItemStatusUpdateRecommended
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -301525,14 +307297,21 @@ func (s *ReportsPostReportsSendOKTrigger) UnmarshalText(data []byte) error {
 
 // The one report: a single template with section switches, its period, recipients and schedule.
 type ReportsPutReportsDefinitionOK struct {
-	ID         string                               `json:"id"`
-	Name       string                               `json:"name"`
-	Options    ReportsPutReportsDefinitionOKOptions `json:"options"`
-	Recipients []string                             `json:"recipients"`
+	// Those of recipients who get the management page alone; the others get the full report.
+	BriefRecipients []string                             `json:"brief_recipients"`
+	ID              string                               `json:"id"`
+	Name            string                               `json:"name"`
+	Options         ReportsPutReportsDefinitionOKOptions `json:"options"`
+	Recipients      []string                             `json:"recipients"`
 	// The owner key of its schedule in the shared schedules (GET/PUT /schedules/{owner_key}), reports.def:.
 	ScheduleKey string    `json:"schedule_key"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	UpdatedBy   string    `json:"updated_by"`
+}
+
+// GetBriefRecipients returns the value of BriefRecipients.
+func (s *ReportsPutReportsDefinitionOK) GetBriefRecipients() []string {
+	return s.BriefRecipients
 }
 
 // GetID returns the value of ID.
@@ -301568,6 +307347,11 @@ func (s *ReportsPutReportsDefinitionOK) GetUpdatedAt() time.Time {
 // GetUpdatedBy returns the value of UpdatedBy.
 func (s *ReportsPutReportsDefinitionOK) GetUpdatedBy() string {
 	return s.UpdatedBy
+}
+
+// SetBriefRecipients sets the value of BriefRecipients.
+func (s *ReportsPutReportsDefinitionOK) SetBriefRecipients(val []string) {
+	s.BriefRecipients = val
 }
 
 // SetID sets the value of ID.
@@ -301852,9 +307636,16 @@ func (s *ReportsPutReportsDefinitionOKOptionsSections) SetSummary(val bool) {
 }
 
 type ReportsPutReportsDefinitionReq struct {
-	Name       string                                `json:"name"`
-	Options    ReportsPutReportsDefinitionReqOptions `json:"options"`
-	Recipients []string                              `json:"recipients"`
+	// Absent = nobody: every recipient gets the full report.
+	BriefRecipients []string                              `json:"brief_recipients"`
+	Name            string                                `json:"name"`
+	Options         ReportsPutReportsDefinitionReqOptions `json:"options"`
+	Recipients      []string                              `json:"recipients"`
+}
+
+// GetBriefRecipients returns the value of BriefRecipients.
+func (s *ReportsPutReportsDefinitionReq) GetBriefRecipients() []string {
+	return s.BriefRecipients
 }
 
 // GetName returns the value of Name.
@@ -301870,6 +307661,11 @@ func (s *ReportsPutReportsDefinitionReq) GetOptions() ReportsPutReportsDefinitio
 // GetRecipients returns the value of Recipients.
 func (s *ReportsPutReportsDefinitionReq) GetRecipients() []string {
 	return s.Recipients
+}
+
+// SetBriefRecipients sets the value of BriefRecipients.
+func (s *ReportsPutReportsDefinitionReq) SetBriefRecipients(val []string) {
+	s.BriefRecipients = val
 }
 
 // SetName sets the value of Name.
@@ -302131,6 +307927,62 @@ func (s *ReportsPutReportsDefinitionReqOptionsSections) SetOpen(val bool) {
 // SetSummary sets the value of Summary.
 func (s *ReportsPutReportsDefinitionReqOptionsSections) SetSummary(val bool) {
 	s.Summary = val
+}
+
+// What a person changes in the next report before it goes.
+type ReportsPutReportsDraftOK struct {
+	// The keys of the decisions left out of the report until they are shown again.
+	Hidden []string `json:"hidden"`
+	// A note to management on the next report; cleared once a report carrying it was sent.
+	Note string `json:"note"`
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ReportsPutReportsDraftOK) GetHidden() []string {
+	return s.Hidden
+}
+
+// GetNote returns the value of Note.
+func (s *ReportsPutReportsDraftOK) GetNote() string {
+	return s.Note
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ReportsPutReportsDraftOK) SetHidden(val []string) {
+	s.Hidden = val
+}
+
+// SetNote sets the value of Note.
+func (s *ReportsPutReportsDraftOK) SetNote(val string) {
+	s.Note = val
+}
+
+// What a person changes in the next report before it goes.
+type ReportsPutReportsDraftReq struct {
+	// The keys of the decisions left out of the report until they are shown again.
+	Hidden []string `json:"hidden"`
+	// A note to management on the next report; cleared once a report carrying it was sent.
+	Note string `json:"note"`
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ReportsPutReportsDraftReq) GetHidden() []string {
+	return s.Hidden
+}
+
+// GetNote returns the value of Note.
+func (s *ReportsPutReportsDraftReq) GetNote() string {
+	return s.Note
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ReportsPutReportsDraftReq) SetHidden(val []string) {
+	s.Hidden = val
+}
+
+// SetNote sets the value of Note.
+func (s *ReportsPutReportsDraftReq) SetNote(val string) {
+	s.Note = val
 }
 
 type ReportsPutReportsPdplOrgOK struct {

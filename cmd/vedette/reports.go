@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
+	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -49,8 +52,7 @@ func reportsService(d deps) *reports.Service {
 			return string(v.Rule.Freq)
 		}
 	}
-	mailer := &reportsMailer{svc: newNotify(&d)}
-	cfg.Mail = mailer
+	cfg.Mail = &reportsMailer{svc: newNotify(&d)}
 	if d.Reg != nil { // a nil *modreg.Registry inside the interface would not compare equal to nil
 		cfg.Modules = d.Reg
 	}
@@ -58,7 +60,6 @@ func reportsService(d deps) *reports.Service {
 	if err != nil { // only a missing dependency: a programming error in serve
 		panic("vedette: " + err.Error())
 	}
-	mailer.document = svc.Document
 	if d.Schedules != nil {
 		if err := d.Schedules.Register(svc.ScheduleOwner()); err != nil {
 			panic("vedette: " + err.Error()) // the owner is a constant of the package: registered once per database
@@ -97,6 +98,8 @@ func (a reportsInventory) Devices(ctx context.Context) ([]reports.Device, error)
 		r := reports.Device{ID: d.ID, Name: deviceLabel(d), IP: d.IP, Kind: d.Kind, Approved: d.Approved, Brief: d.State == inventory.DeviceSeen, Fragile: d.Fragile, Box: d.IsBox}
 		if ck, ok := checks[d.ID]; ok && ck.State == findings.CheckCannotCheck && !ck.Muted {
 			r.CannotCheck = true
+		} else if ok {
+			r.CheckMuted, r.Checked = ck.State == findings.CheckCannotCheck, ck.State == findings.CheckChecked
 		}
 		if d.OS != nil {
 			r.OS = d.OS.Value
@@ -196,6 +199,8 @@ func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID strin
 		b := it.Block
 		st := reports.FirstStep{DeviceID: it.Device.ID, LineChange: b.LineChange,
 			Fix: reports.Fix{Key: b.Fix.Key, Kind: b.Fix.Kind, Product: b.Fix.Product, Version: b.Fix.Version, Ref: b.Fix.Ref, URL: b.Fix.URL, Channel: b.Fix.Channel}}
+		st.Computer = devicetypes.ActsAs(it.Device.Kind) == "pc"
+		st.Infra = !st.Computer && infraStep(b.Fix.Key, b.Fix.Kind, it.Device.Kind)
 		if b.Software != nil {
 			st.Product = b.Software.Name
 			if b.Software.Version != nil {
@@ -203,7 +208,15 @@ func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID strin
 			}
 		}
 		for _, f := range b.Findings {
-			sf := reports.StepFinding{ID: f.ID}
+			sf := reports.StepFinding{ID: f.ID, Ransomware: f.Ransomware}
+			if f.Published != nil {
+				sf.Published = *f.Published
+			}
+			for _, r := range f.Urgency.Reasons {
+				if r.Due != nil && (sf.Due == "" || *r.Due < sf.Due) {
+					sf.Due = *r.Due
+				}
+			}
 			if r := f.RestFix; r != nil {
 				sf.Rest = &reports.Fix{Key: r.Key, Kind: r.Kind, Product: r.Product, Version: r.Version, Ref: r.Ref, URL: r.URL, Channel: r.Channel}
 			}
@@ -212,6 +225,16 @@ func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID strin
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// infraStep says whether a step updates something other people work through: the system of a network device, a hypervisor or storage
+// (the class of its product), or the operating system of a server.
+func infraStep(fixKey, fixKind, deviceKind string) bool {
+	switch findings.ClassOf(findings.Finding{FixKey: fixKey}) {
+	case productid.ClassFirewall, productid.ClassVPN, productid.ClassRouter, productid.ClassNetwork, productid.ClassNAS, productid.ClassHypervisor:
+		return true
+	}
+	return devicetypes.ActsAs(deviceKind) == "server" && (fixKind == "os_update" || fixKind == "feature_update")
 }
 
 // listedFix is the fix the Findings lists name for an open finding: its step's release (By device's and Home's one update of the
@@ -496,10 +519,15 @@ func (a reportsExposure) Targets(ctx context.Context, from, to time.Time) ([]rep
 				t.Issues = append(t.Issues, reports.ExposureIssues{Engine: k.engine, Severity: k.severity})
 			}
 			t.Issues[i].Open++
+			if is.Severity == "critical" || is.Severity == "high" {
+				t.TopIssues = append(t.TopIssues, reports.ExposureIssue{Engine: k.engine, Severity: is.Severity, Title: clipRunesN(is.Title, 200)})
+			}
 			if in(is.FirstSeen) {
 				t.Issues[i].New++
 			}
 		}
+		slices.SortStableFunc(t.TopIssues, func(a, b reports.ExposureIssue) int { return cmp.Compare(a.Severity, b.Severity) }) // critical before high
+		t.TopIssues = t.TopIssues[:min(len(t.TopIssues), 5)]
 		out = append(out, t)
 	}
 	return out, nil
@@ -510,10 +538,10 @@ func (a reportsExposure) Targets(ctx context.Context, from, to time.Time) ([]rep
 type reportsDetections struct{ d *deps }
 
 // Period counts the incidents of notify with activity in the period, every kind whole, and names the top few by severity.
-func (a reportsDetections) Period(ctx context.Context, from, to time.Time, top int) ([]reports.DetectionCount, []reports.Detection, error) {
+func (a reportsDetections) Period(ctx context.Context, from, to time.Time, top int) ([]reports.DetectionCount, []reports.Detection, []reports.DetectionGroup, error) {
 	p, err := newNotify(a.d).IncidentsIn(ctx, from, to, top)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var counts []reports.DetectionCount
 	for _, k := range p.Kinds {
@@ -523,25 +551,25 @@ func (a reportsDetections) Period(ctx context.Context, from, to time.Time, top i
 	for _, x := range p.Top {
 		tops = append(tops, reports.Detection{Kind: string(x.Kind), Title: x.Title, Severity: string(x.Severity), DeviceID: x.DeviceID, DeviceName: x.DeviceName, Devices: x.Devices, At: x.LastSeen})
 	}
-	return counts, tops, nil
+	var groups []reports.DetectionGroup
+	for _, g := range p.Groups {
+		groups = append(groups, reports.DetectionGroup{Kind: string(g.Kind), Title: g.Title, Severity: string(g.Severity), DeviceID: g.DeviceID, DeviceName: g.DeviceName,
+			Incidents: g.Incidents, Open: g.Open, Hits: g.Hits, FirstAt: g.FirstSeen, LastAt: g.LastSeen})
+	}
+	return counts, tops, groups, nil
 }
 
-// reportsMailer mails a report through notify's email channel: the report itself (its sections as HTML with a plain-text alternative,
-// reportMailDoc) and, when the document cannot be read, the digest the reports module wrote. reports.Mail does not carry the document
-// it was made from, so the document is made again here with the same definition, inside the same send (the period and the figures
-// are those of the stored one unless a finding changed in between).
-type reportsMailer struct {
-	svc      *notify.Service
-	document func(ctx context.Context) (reports.Document, error)
-}
+// reportsMailer mails a report through notify's email channel: the document the send keeps, its sections as HTML with a plain-text
+// alternative (reportMailDoc), or its management page alone (reportManagementDoc). The digest is the text of a mail without a document.
+type reportsMailer struct{ svc *notify.Service }
 
 func (m *reportsMailer) Ready(ctx context.Context) (bool, string) { return m.svc.EmailReady(ctx) }
 
 func (m *reportsMailer) Send(ctx context.Context, to []string, r reports.Mail) error {
 	mail := notify.ReportMail{Title: r.Title, What: r.What, Action: r.Action, Items: r.Items, Path: r.Path}
-	if m.document != nil {
-		if doc, err := m.document(ctx); err == nil {
-			mail.Doc = reportMailDoc(doc)
+	if r.Document != nil {
+		if mail.Doc = reportMailDoc(*r.Document); r.Management {
+			mail.Doc = reportManagementDoc(*r.Document)
 		}
 	}
 	return m.svc.SendReport(ctx, to, mail)

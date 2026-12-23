@@ -6,8 +6,7 @@ import { QueryState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { fmtDateTime } from '@/lib/format'
 import { useSentReport } from './api'
-import { Paper, SectionIndex } from './ReportTab'
-import { SecurityReport } from './SecurityReport'
+import { ReportView } from './ReportTab'
 
 /** One sent report, exactly as it went out (the stored document, not today's figures), with Print. */
 export default function SentPage() {
@@ -25,10 +24,7 @@ export default function SentPage() {
               actions={<Button variant="primary" onClick={() => window.print()}><Printer aria-hidden />{t('print.button')}</Button>} />
             {r.status === 'failed' ? <Notice tone="warn" role="status" title={t('history.page.failed', { error: r.error ?? '' })} /> : null}
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[10.5rem_minmax(0,60rem)] xl:gap-12">
-            <SectionIndex doc={r.document} />
-            <Paper><SecurityReport doc={r.document} /></Paper>
-          </div>
+          <ReportView doc={r.document} />
         </>
       )}
     </QueryState>

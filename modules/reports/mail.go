@@ -205,8 +205,27 @@ func digest(d Document, sentID string) Mail {
 	period := fmt.Sprintf("%s to %s", orgtime.Short(from, loc), orgtime.Day(to.Add(-time.Millisecond), loc))
 	m.Title = fmt.Sprintf("%s, %s", d.Title, period)
 	var what, items []string
+	if b := d.Brief; b != nil {
+		m.Title = fmt.Sprintf("%s: %s (%s)", d.Title, b.Headline(), period)
+		if l := b.Lead(); l != "" {
+			what = append(what, l)
+		}
+		what = append(what, b.GrowthLine(loc))
+		if b.Note != "" {
+			what = append(what, "Note: "+clip(b.Note, maxNote))
+		}
+		for _, x := range b.Decisions {
+			ask, why := x.Words()
+			items = append(items, "Decision needed: "+ask+" "+why)
+		}
+		for _, u := range b.Unexplained {
+			items = append(items, "Unexplained: "+u.Line(loc))
+		}
+	}
 	if s := d.Summary; s != nil {
-		m.Title = fmt.Sprintf("%s: %s open, %s handled (%s)", d.Title, textfmt.GroupDigits(s.OpenNow), textfmt.GroupDigits(s.Handled), period)
+		if d.Brief == nil {
+			m.Title = fmt.Sprintf("%s: %s open, %s handled (%s)", d.Title, textfmt.GroupDigits(s.OpenNow), textfmt.GroupDigits(s.Handled), period)
+		}
 		what = append(what, FlowLine(*s))
 		var parts []string
 		for _, c := range s.OpenByStatus {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -124,12 +125,15 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 	}
 	sec := def.Options.Sections
 	var err error
+	if in.keptSince, err = s.cfg.DB.ModuleSince(ctx, "findings"); err != nil {
+		s.cfg.Log.WarnContext(ctx, "reports: when findings began could not be read", "error", err)
+	}
 	if sec.Summary || sec.Handled || sec.Open || sec.New {
 		ctx := s.cfg.Views.Read(ctx) // one read of the findings for the document: its rows and their reasons
 		if in.findings, err = s.cfg.Views.Views(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading findings: %w", err)
 		}
-		if sec.Summary {
+		if sec.Summary || sec.Open {
 			// Home's "Fix first" for what the report lists as open (its devices, open at the period's end, buildDocument's rows):
 			// "Do these first" is Home's advice, in Home's order, the steps it leaves out making room for the next ones
 			from, to := periodOf(def.Options.Period, whole, now, loc)
@@ -139,7 +143,7 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 					covered[f.Device.ID], open[f.ID] = true, true
 				}
 			}
-			if in.first, err = s.cfg.Views.First(ctx, MaxFirst, func(id string) bool { return covered[id] }, func(id string) bool { return open[id] }); err != nil {
+			if in.first, err = s.cfg.Views.First(ctx, maxSteps, func(id string) bool { return covered[id] }, func(id string) bool { return open[id] }); err != nil {
 				return Document{}, fmt.Errorf("reports: reading the fixes to do first: %w", err)
 			}
 		}
@@ -151,7 +155,12 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 			return rs
 		}
 	}
-	if sec.Coverage || sec.Detections {
+	if sec.Summary {
+		if in.draft, err = s.Draft(ctx); err != nil {
+			return Document{}, err
+		}
+	}
+	if sec.Summary || sec.Coverage || sec.Detections {
 		if in.devices, err = s.cfg.Inventory.Devices(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading devices: %w", err)
 		}
@@ -176,7 +185,7 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 		}
 		in.detections.on = s.cfg.Detections != nil && s.on("notify") && watch
 		if in.detections.on {
-			if in.detections.counts, in.detections.top, err = s.cfg.Detections.Period(ctx, from, to, maxTop*2); err != nil {
+			if in.detections.counts, in.detections.top, in.detections.groups, err = s.cfg.Detections.Period(ctx, from, to, maxTop*2); err != nil {
 				return Document{}, fmt.Errorf("reports: reading incidents: %w", err)
 			}
 		}
@@ -199,6 +208,7 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 const (
 	errNotReady = "The email channel is not ready, so nothing was sent. Check Settings, Alert channels, then send again."
 	errBuild    = "The report could not be made, so nothing was sent. Try again in a few minutes."
+	errSendPart = "The mail server took the report for some recipients only. Check the email settings under Alert channels, then send again."
 	errSendFail = "The mail server did not accept the message. Check the email settings under Alert channels, then send again."
 )
 
@@ -242,6 +252,10 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	now := s.clock()
 	id := store.NewID("rep")
 	status, errText := "sent", ""
+	draft, err := s.Draft(ctx)
+	if err != nil {
+		return SentItem{}, err
+	}
 	doc, berr := s.document(ctx, def)
 	switch {
 	case berr != nil:
@@ -255,9 +269,15 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	default:
 		if ok, _ := s.cfg.Mail.Ready(ctx); !ok {
 			status, errText = "failed", errNotReady
-		} else if err := s.cfg.Mail.Send(ctx, to, digest(doc, id)); err != nil {
-			s.cfg.Log.WarnContext(ctx, "reports: the report could not be sent", "error", err)
-			status, errText = "failed", errSendFail
+		} else {
+			doc = asSent(doc)
+			if went, err := s.mail(ctx, def, doc, id); err != nil {
+				s.cfg.Log.WarnContext(ctx, "reports: the report could not be sent", "error", err)
+				status, errText = "failed", errSendFail
+				if went {
+					errText = errSendPart
+				}
+			}
 		}
 	}
 	item := SentItem{ID: id, DefinitionID: def.ID, Title: doc.Title, SentAt: ts(now), Period: SentPeriod{From: doc.Period.From, To: doc.Period.To},
@@ -282,6 +302,11 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 			item.ID, item.DefinitionID, item.SentAt, item.Title, item.Period.From, item.Period.To, trigger, string(rec), status, item.Error, item.SentBy, string(raw)); err != nil {
 			return err
 		}
+		if status == "sent" && doc.Brief != nil && doc.Brief.Note != "" { // the note was for this report; one written since stays
+			if _, err := tx.ExecContext(wctx, `UPDATE rep_definition SET draft_note = ? WHERE id = ? AND draft_at = ?`, "", def.ID, draft.at); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(wctx, `DELETE FROM rep_history WHERE id NOT IN (SELECT id FROM rep_history ORDER BY ts DESC, id DESC LIMIT ?)`, MaxHistory); err != nil {
 			return err
 		}
@@ -291,6 +316,33 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 		return SentItem{}, fmt.Errorf("reports: recording the send: %w", err)
 	}
 	return item, nil
+}
+
+// mail sends the full report to the recipients who get it and the management page to the others; went says whether one of the two went
+// out before the error.
+func (s *Service) mail(ctx context.Context, def Definition, doc Document, id string) (went bool, err error) {
+	var full, brief []string
+	for _, e := range def.Recipients {
+		if doc.Brief != nil && slices.Contains(def.BriefRecipients, e) {
+			brief = append(brief, e)
+		} else {
+			full = append(full, e)
+		}
+	}
+	m := digest(doc, id)
+	m.Document = &doc
+	if len(full) > 0 {
+		if err := s.cfg.Mail.Send(ctx, full, m); err != nil {
+			return false, err
+		}
+	}
+	if len(brief) > 0 {
+		m.Management = true
+		if err := s.cfg.Mail.Send(ctx, brief, m); err != nil {
+			return len(full) > 0, err
+		}
+	}
+	return true, nil
 }
 
 const sentCols = `id, definition_id, ts, title, period_from, period_to, trigger, recipients, status, error, sent_by`

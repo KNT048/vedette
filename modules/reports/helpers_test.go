@@ -127,10 +127,11 @@ func (f *fakeExposure) Targets(_ context.Context, from, to time.Time) ([]Exposur
 type fakeDetections struct {
 	counts []DetectionCount
 	top    []Detection
+	groups []DetectionGroup
 }
 
-func (f *fakeDetections) Period(context.Context, time.Time, time.Time, int) ([]DetectionCount, []Detection, error) {
-	return f.counts, f.top, nil
+func (f *fakeDetections) Period(context.Context, time.Time, time.Time, int) ([]DetectionCount, []Detection, []DetectionGroup, error) {
+	return f.counts, f.top, f.groups, nil
 }
 
 type fakeFeeds struct{ hs []FeedHealth }

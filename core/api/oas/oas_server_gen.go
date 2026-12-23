@@ -2633,6 +2633,12 @@ type Handler interface {
 	//
 	// GET /reports/document
 	ReportsGetReportsDocument(ctx context.Context) (*ReportsGetReportsDocumentOK, error)
+	// ReportsGetReportsDraft implements reports_get_reports_draft operation.
+	//
+	// What a person changed in the next report: the note to management and the decisions left out.
+	//
+	// GET /reports/draft
+	ReportsGetReportsDraft(ctx context.Context) (*ReportsGetReportsDraftOK, error)
 	// ReportsGetReportsHistory implements reports_get_reports_history operation.
 	//
 	// Reports sent, newest first.
@@ -2675,6 +2681,12 @@ type Handler interface {
 	//
 	// PUT /reports/definition
 	ReportsPutReportsDefinition(ctx context.Context, req *ReportsPutReportsDefinitionReq) (*ReportsPutReportsDefinitionOK, error)
+	// ReportsPutReportsDraft implements reports_put_reports_draft operation.
+	//
+	// Save the note to management and the decisions left out of the next report.
+	//
+	// PUT /reports/draft
+	ReportsPutReportsDraft(ctx context.Context, req *ReportsPutReportsDraftReq) (*ReportsPutReportsDraftOK, error)
 	// ReportsPutReportsPdplOrg implements reports_put_reports_pdpl_org operation.
 	//
 	// Save organization details for the assessment report (each field validated).

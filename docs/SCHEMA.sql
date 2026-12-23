@@ -2763,7 +2763,7 @@ CREATE TABLE rep_definition (
     updated_at  TEXT NOT NULL,
     updated_by  TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 254),
     send_due_at TEXT,
-    send_by     TEXT CHECK (send_by IS NULL OR length(send_by) BETWEEN 1 AND 254),
+    send_by     TEXT CHECK (send_by IS NULL OR length(send_by) BETWEEN 1 AND 254), brief_recipients TEXT NOT NULL DEFAULT '[]', draft_note TEXT NOT NULL DEFAULT '', draft_at TEXT NOT NULL DEFAULT '', draft_hidden TEXT NOT NULL DEFAULT '[]',
     CHECK (send_by IS NULL OR send_due_at IS NOT NULL)
 );
 

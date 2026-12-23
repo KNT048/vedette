@@ -385,6 +385,16 @@
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .print-report .report-block { break-inside: avoid; }
+  /* the management page is a sheet of its own, the work plan the next, the evidence after it */
+  .print-report .report-page { break-before: page; }
+  /* it holds one sheet with three decisions, two events and the chart: tighter than on screen, nothing smaller */
+  .print-report article:has(.report-sheet) { gap: 20px; }
+  .print-report article:has(.report-sheet) > header { padding-bottom: 10px; }
+  .print-report .report-sheet { gap: 14px; }
+  .print-report .report-sheet .report-block ul { gap: 6px; }
+  .print-report .report-sheet .report-block { gap: 8px; }
+  .print-report .report-sheet ol > li { padding-block: 7px; }
+  .print-report .report-sheet section > div { padding-block: 10px; gap: 6px; }
   .print-report h3, .print-report h4 { break-after: avoid; }
   .print-report tr { break-inside: avoid; }
   .print-report a { text-decoration: none; }

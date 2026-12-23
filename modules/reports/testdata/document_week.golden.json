@@ -26,6 +26,189 @@
       },
       "charts": true
     },
+    "brief": {
+      "level": "act",
+      "devices": 4,
+      "at_risk": 2,
+      "at_risk_other": 1,
+      "exploited": 3,
+      "overdue": 0,
+      "checked": 1,
+      "unchecked": 1,
+      "updates": 1,
+      "updates_top": {
+        "product": "WinRAR",
+        "device": {
+          "id": "a-ws",
+          "name": "ws-accounting-07",
+          "added": true
+        },
+        "findings": 2
+      },
+      "plan_steps": 3,
+      "plan_computers": 0,
+      "next_steps": 0,
+      "decisions": [
+        {
+          "key": "coverage",
+          "kind": "coverage",
+          "devices": [
+            {
+              "id": "a-cam",
+              "name": "cam-lobby",
+              "added": true
+            }
+          ],
+          "systems": [],
+          "device_count": 1,
+          "findings": 0,
+          "ransomware": 0,
+          "unfixed": 0,
+          "with_agent": 2
+        }
+      ],
+      "steps": [
+        {
+          "kind": "now",
+          "device": null,
+          "left": 3
+        },
+        {
+          "kind": "device",
+          "device": {
+            "id": "a-web",
+            "name": "web-01",
+            "added": true
+          },
+          "system": "Apache HTTP Server",
+          "left": 2
+        },
+        {
+          "kind": "device",
+          "device": {
+            "id": "a-ws",
+            "name": "ws-accounting-07",
+            "added": true
+          },
+          "system": "Microsoft Outlook",
+          "left": 1
+        },
+        {
+          "kind": "device",
+          "device": {
+            "id": "a-lap",
+            "name": "laptop-sales-12",
+            "added": false
+          },
+          "system": "7-Zip",
+          "left": 0
+        }
+      ],
+      "unexplained": [],
+      "open_before": 4,
+      "open_now": 4,
+      "new_open": 2,
+      "published": 0,
+      "no_exploit": 1,
+      "note": ""
+    },
+    "plan": {
+      "first_steps": 3,
+      "first_findings": 3,
+      "exploited": 3,
+      "open": 4,
+      "first": [
+        {
+          "device": {
+            "id": "a-web",
+            "name": "web-01",
+            "added": true
+          },
+          "steps": [
+            {
+              "finding_id": "f-apache",
+              "status": "under_attack",
+              "product": "Apache HTTP Server",
+              "version": "2.4.49",
+              "fix": {
+                "key": "Apache HTTP Server|update|2.4.51",
+                "kind": "update",
+                "product": "Apache HTTP Server",
+                "version": "2.4.51",
+                "ref": null,
+                "url": null
+              },
+              "exploited": 1,
+              "findings": 1,
+              "due": "",
+              "unproven": 0,
+              "line_change": false
+            }
+          ]
+        },
+        {
+          "device": {
+            "id": "a-ws",
+            "name": "ws-accounting-07",
+            "added": true
+          },
+          "steps": [
+            {
+              "finding_id": "f-outlook",
+              "status": "exploited",
+              "product": "Microsoft Outlook",
+              "version": "16.0.1",
+              "fix": {
+                "key": "Microsoft Outlook|update|16.0.2",
+                "kind": "update",
+                "product": "Microsoft Outlook",
+                "version": "16.0.2",
+                "ref": null,
+                "url": null
+              },
+              "exploited": 1,
+              "findings": 1,
+              "due": "",
+              "unproven": 0,
+              "line_change": false
+            }
+          ]
+        },
+        {
+          "device": {
+            "id": "a-lap",
+            "name": "laptop-sales-12",
+            "added": false
+          },
+          "steps": [
+            {
+              "finding_id": "f-7zip",
+              "status": "exploited",
+              "product": "7-Zip",
+              "version": "24.07",
+              "fix": {
+                "key": "7-Zip|update|24.09",
+                "kind": "update",
+                "product": "7-Zip",
+                "version": "24.09",
+                "ref": null,
+                "url": null
+              },
+              "exploited": 1,
+              "findings": 1,
+              "due": "",
+              "unproven": 0,
+              "line_change": false
+            }
+          ]
+        }
+      ],
+      "first_more": 0,
+      "next_steps": 0,
+      "next_no_fix": 0,
+      "next": [],
+      "next_more": 0
+    },
     "summary": {
       "open_by_status": [
         {
@@ -668,10 +851,11 @@
     "ai_summary": null
   },
   "mail": {
-    "Title": "Security report: 4 open, 2 handled (5 Nov to 11 Nov 2026)",
-    "What": "Open at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
+    "Title": "Security report: Action needed: 3 devices run software that attackers are known to exploit (5 Nov to 11 Nov 2026)",
+    "What": "3 updates cover it. 1 decision is needed from you.\nOpen flaws stayed at 4. Of the 2 found in this period, 0 were published in it; the rest are older flaws that Vedette has now found. 1 of the 4 have no known exploit and can follow the normal update cycle.\nOpen at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4.\nActive attack: 1, Exploited: 2, No known exploit: 1.\nDetections: 3 incidents.",
     "Action": "Active attack: CVE-2021-41773 in Apache HTTP Server on web-01: update to 2.4.51",
     "Items": [
+      "Decision needed: Agree that company PCs and servers get the Vedette agent. 2 devices have it. This report cannot say whether the 1 device Vedette can't check are safe.",
       "Then: Exploited: CVE-2023-23397 in Microsoft Outlook on ws-accounting-07: update to 16.0.2",
       "Then: Exploited: CVE-2025-0411 in 7-Zip on laptop-sales-12: update to 24.09",
       "Handled: CVE-2023-38831, WinRAR on ws-accounting-07: Patched by Vedette: version moved 6.24 → 7.23 (9 Nov 2026)",

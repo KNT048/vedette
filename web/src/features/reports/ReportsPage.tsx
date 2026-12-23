@@ -30,7 +30,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader title={t('common:shell.reports')} summary={line ? <div className="min-h-5.5">{def.data ? <NextSend def={def.data} /> : null}</div> : null} stories={['S-REP-1', 'S-REP-2']}
-        actions={on && live ? <ReportActions recipients={def.data?.recipients} /> : on && tab === 'report' && doc.isPending ? <span aria-hidden className="h-9" /> : null} />
+        actions={on && live ? <ReportActions def={def.data} /> : on && tab === 'report' && doc.isPending ? <span aria-hidden className="h-9" /> : null} />
       <RequireModule module="reports">
         <PageTabs label={t('page.tabs')} tabs={[
           { id: 'report', label: t('page.report'), panel: <ReportTab /> },

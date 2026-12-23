@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { server } from '@/test/server'
 import { assetsStore, aiRunsStore, auditStore, modulesStore, sessionStore } from '@/mocks/stores'
+import { asSentBefore } from './document'
 import { regimeOf } from './pdpl'
 import type { ReportDefinition, ReportDocument } from './types'
 
@@ -14,6 +15,13 @@ const enabled = (el: HTMLElement) => waitFor(() => expect(el).toBeEnabled())
 const api = (path: string, init?: RequestInit) => fetch(`${location.origin}/api/v1${path}`, { headers: { 'Content-Type': 'application/json' }, ...init })
 const DIACRITICS = /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i
 const report = () => screen.findByRole('article', { name: 'Security report' })
+/** The document as a release before the management page made it: its sections are Summary, Still open and New, as in History. */
+async function before() {
+  sessionStore.set({ userId: 'u-admin' })
+  const doc = asSentBefore(await (await api('/reports/document')).json() as ReportDocument)
+  server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
+  return doc
+}
 async function define(change: (d: ReportDefinition) => ReportDefinition) {
   sessionStore.set({ userId: 'u-admin' })
   const d = await (await api('/reports/definition')).json() as ReportDefinition
@@ -22,7 +30,80 @@ async function define(change: (d: ReportDefinition) => ReportDefinition) {
 }
 
 describe('reports: the security report (S-REP-1)', () => {
-  it('seven sections in order with an index of names; handled findings grouped by what happened, saying who and how; English only; no a11y violations', async () => {
+  it('the management page opens the report: the verdict, the figures, the decisions with their reasons, what is unexplained; then the work plan and the evidence', async () => {
+    renderApp('/reports')
+    const doc = await report()
+    expect(within(doc).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Action needed: 4 devices run software that attackers are known to exploit', 'Work plan', 'Closed this period', 'External exposure', 'Detections', 'Coverage'])
+    const index = screen.getByRole('navigation', { name: 'Report sections' })
+    expect(within(index).getAllByRole('link').map((a) => a.textContent)).toEqual(['For management', 'Work plan', 'Closed this period', 'External exposure', 'Detections', 'Coverage'])
+    const kpi = within(doc).getByLabelText('Key figures')
+    expect(within(kpi).getByText('Devices at risk now').nextElementSibling).toHaveTextContent(/^3\s*of 8$/) // the laptop nobody added is said apart
+    expect(kpi).toHaveTextContent('4 flaws with known attacks, and 1 device not added or public address')
+    const ask = within(doc).getByRole('region', { name: 'Decisions needed from you' })
+    expect(within(ask).getAllByRole('listitem')).toHaveLength(2)
+    expect(ask).toHaveTextContent('Approve a maintenance window for Fortinet FortiOS (edge-firewall) and QNAP Photo Station (nas-files-01).They carry 2 flaws with known attacks, 1 used in ransomware attacks.')
+    expect(within(doc).getByRole('region', { name: 'Still unexplained' })).toHaveTextContent(/Exploit attempt for CVE-2021-41773 against web-01.*Nobody has closed this alert\./)
+    const plan = within(doc).getByRole('table', { name: 'Work plan' })
+    expect(within(plan).getByRole('link', { name: 'Update Apache HTTP Server 2.4.49 → 2.4.51' })).toHaveAttribute('href', '/findings/f-101')
+    expect(within(doc).getByRole('table', { name: 'Serious alerts' })).toHaveTextContent('A device touched the SSH trap')
+    expect(within(doc).queryByText('Open now')).toBeNull() // the total is not the headline
+    await expectNoA11yViolations()
+  })
+
+  it('Management page: what is chosen is all that shows and prints, with nothing to edit', async () => {
+    renderApp('/reports')
+    await report()
+    await userEvent.click(screen.getByRole('button', { name: 'Management page' }))
+    const doc = await report()
+    expect(within(doc).getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    expect(within(doc).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Report sections' })).toBeNull()
+  })
+
+  it('an operator leaves a decision out, puts it back and writes a note; a viewer can do neither', async () => {
+    const { unmount } = renderApp('/reports', { role: 'operator' })
+    let ask = within(await report()).getByRole('region', { name: 'Decisions needed from you' })
+    await userEvent.click(await within(ask).findByRole('button', { name: /^Leave out: Agree that company PCs/ }))
+    const back = await screen.findByRole('button', { name: /^Put back: Agree that company PCs/ })
+    ask = within(await report()).getByRole('region', { name: 'Decisions needed from you' })
+    expect(ask.querySelectorAll('ol > li')).toHaveLength(1)
+    expect(within(await report()).getByText(/1 decision is needed from you\./)).toBeInTheDocument()
+    await userEvent.click(back)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Put back/ })).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Add a note' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Note to management' })
+    await userEvent.type(within(dlg).getByLabelText('Note'), 'The switch is ordered.')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    expect(await within(await report()).findByText('The switch is ordered.')).toBeInTheDocument()
+    expect(auditStore.get().some((a) => a.action === 'report.draft')).toBe(true)
+    unmount()
+    renderApp('/reports', { role: 'viewer' })
+    await report()
+    expect(screen.queryByRole('button', { name: /^Leave out|note$/ })).toBeNull()
+    expect((await api('/reports/draft', { method: 'PUT', body: JSON.stringify({ note: '', hidden: [] }) })).status).toBe(403)
+  })
+
+  it('Settings: a recipient gets the management page alone; Send now says who gets what; turning the page off sends everyone the full report', async () => {
+    renderApp('/reports?tab=settings', { role: 'admin' })
+    const gets = await screen.findByRole('combobox', { name: 'What director@acme.example gets' })
+    await enabled(gets)
+    await userEvent.selectOptions(gets, 'Management page')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await (await api('/reports/definition')).json() as ReportDefinition).brief_recipients).toEqual(['director@acme.example']))
+    await userEvent.click(screen.getByRole('tab', { name: 'Report' }))
+    const send = await screen.findByRole('button', { name: 'Send now' })
+    await enabled(send)
+    await userEvent.click(send)
+    const dlg = await screen.findByRole('dialog', { name: 'Send the report now?' })
+    expect(within(dlg).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['director@acme.example · Management page', 'it@acme.example · Full report'])
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Settings' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Management page' }))
+    expect(screen.getByRole('combobox', { name: 'What director@acme.example gets' })).toHaveValue('full')
+  })
+
+  it('a report sent before the management page: seven sections in order with an index of names; handled findings grouped by what happened, saying who and how; English only; no a11y violations', async () => {
+    await before()
     renderApp('/reports')
     expect(await screen.findByText('Not sent automatically')).toBeInTheDocument() // the header: when the report goes out
     const doc = await report()
@@ -45,6 +126,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('the summary: each figure once, the statuses, and the three things to do first with their CVE and severity once', async () => {
+    await before()
     renderApp('/reports')
     const doc = await report()
     const kpi = within(doc).getByLabelText('Key figures')
@@ -70,8 +152,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('do these first is Home\'s step; when it is not known to fix the CVE it comes first for, the row and a note say what that CVE needs, and a release on another line says so', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const doc0 = await before()
     const step = { key: 'juniper junos os|update|23.2r2-s7.7', kind: 'update' as const, product: 'Juniper Junos OS', version: '23.2R2-S7.7', ref: null, url: null }
     const first = [{ ...doc0.summary!.first[0]!, cve: 'CVE-2020-1631', product: 'Juniper Junos OS', fix: step, version: '15.1R7.9', line_change: true,
       cause_fix: { ...step, key: 'juniper junos os|update|15.1r7-s11', version: '15.1R7-S11' } }, ...doc0.summary!.first.slice(1)]
@@ -88,8 +169,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('still open: one row per device step; the CVEs the step is not known to fix are tagged with what they need and said once on the row', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const doc0 = await before()
     const tpl = doc0.open!.groups[0]!.items[0]!
     const step = { key: 'juniper junos os|update|23.2r2-s7.7', kind: 'update' as const, product: 'Juniper Junos OS', version: '23.2R2-S7.7', ref: null, url: null }
     const train = { ...step, key: 'juniper junos os|update|15.1r7-s11', version: '15.1R7-S11' }
@@ -111,8 +191,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const doc0 = await before()
     const doc = { ...doc0, summary: { ...doc0.summary!, open_before: 0, kept_since: '2026-12-16T04:29:59.000Z' } }
     server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
     renderApp('/reports')
@@ -128,6 +207,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('coverage: a feed no device needs says so, after the others, and is never read as out of date or never updated', async () => {
+    await before()
     renderApp('/reports')
     const cov = within(await report()).getByRole('region', { name: 'Coverage' })
     const feeds = within(cov).getByText('Vulnerability data').nextElementSibling as HTMLElement
@@ -139,8 +219,7 @@ describe('reports: the security report (S-REP-1)', () => {
   })
 
   it('a long period: each list shows its ten largest groups and says how many more, with thousands separators', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const doc0 = await before()
     const tpl = doc0.open!.groups[0]!.items[0]!
     const many = Array.from({ length: 1500 }, (_, i) => ({ ...tpl, finding_id: `f-many-${i}`, cve: `CVE-2026-${10000 + i}`, fix: { ...tpl.fix, key: `fix-${i % 40}`, product: `Product ${i % 40}` } }))
     const handledTpl = doc0.handled!.devices[0]!.items[0]!
@@ -267,7 +346,7 @@ describe('reports: the security report (S-REP-1)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByText('Click Add to put this address on the list, or clear the field.')).toBeInTheDocument()
     await userEvent.clear(email)
-    for (const s of ['Summary', 'Closed this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage']) await userEvent.click(screen.getByRole('checkbox', { name: s }))
+    for (const s of ['Management page', 'Closed this period', 'Work plan', 'What changed in the total', 'External exposure', 'Detections', 'Coverage']) await userEvent.click(screen.getByRole('checkbox', { name: s }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Turn on at least one section.')
   })

@@ -9,11 +9,14 @@ import { useSchedule } from '@/components/schedule/api'
 import { fmtInZone } from '@/components/schedule/ScheduleFields'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
+import { Segmented } from '@/components/ui/segmented'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useReportDocument, useSendReport } from './api'
+import { useDraft, useReportDocument, useSaveDraft, useSendReport } from './api'
+import type { BriefEditor } from './ManagementPage'
+import { NoteButton } from './NoteButton'
 import { ActionError } from './parts'
-import { SecurityReport, sectionId, sectionsOf, type SectionKey } from './SecurityReport'
+import { SecurityReport, sectionId, sectionsOf, sectionTitle, type SectionKey } from './SecurityReport'
 import type { ReportDefinition, ReportDocument } from './types'
 
 /** Nothing to report: no finding open, new or handled, and nothing seen from outside or detected. */
@@ -31,6 +34,7 @@ export function Paper({ children, className }: { children: React.ReactNode; clas
 export default function ReportTab() {
   const { t } = useTranslation('reports')
   const doc = useReportDocument()
+  const editor = useEditor()
   return (
     <QueryState query={doc}>
       {(d) => emptyReport(d) ? (
@@ -38,12 +42,36 @@ export default function ReportTab() {
           {t('report.empty.body')}
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[10.5rem_minmax(0,60rem)] xl:gap-12">
-          <SectionIndex doc={d} />
-          <Paper><SecurityReport doc={d} /></Paper>
-        </div>
+        <ReportView doc={d} editor={editor} />
       )}
     </QueryState>
+  )
+}
+
+/** What an operator may still change in the next report: the note, and the decisions left out. */
+function useEditor(): BriefEditor | undefined {
+  const operator = useCan('operator')
+  const draft = useDraft(operator).data
+  const save = useSaveDraft()
+  if (!operator || !draft) return undefined
+  return { busy: save.isPending, note: <NoteButton draft={draft} />,
+    leaveOut: (k) => save.mutate({ ...draft, hidden: [...draft.hidden, k] }), putBack: (k) => save.mutate({ ...draft, hidden: draft.hidden.filter((x) => x !== k) }) }
+}
+
+/** A report with its index, whole or its management page alone: what is chosen is what prints, and what those recipients get. */
+export function ReportView({ doc, editor }: { doc: ReportDocument; editor?: BriefEditor }) {
+  const { t } = useTranslation('reports')
+  const [view, setView] = useState<'full' | 'management'>('full')
+  const management = view === 'management' && !!doc.brief
+  const more = sectionsOf(doc).length > 1
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[10.5rem_minmax(0,60rem)] xl:gap-12">
+      {management ? <span aria-hidden className="no-print hidden xl:block" /> : <SectionIndex doc={doc} />}
+      <div className="grid min-w-0 content-start gap-6">
+        {doc.brief && more ? <Segmented className="no-print" label={t('brief.view.label')} value={view} onChange={setView} options={[{ value: 'full', label: t('brief.view.full') }, { value: 'management', label: t('brief.view.management') }]} /> : null}
+        <Paper><SecurityReport doc={doc} management={management} editor={management ? undefined : editor} /></Paper>
+      </div>
+    </div>
   )
 }
 
@@ -74,7 +102,7 @@ export function SectionIndex({ doc }: { doc: ReportDocument }) {
                 onClick={(e) => { e.preventDefault(); document.getElementById(sectionId(i.key))?.scrollIntoView({ block: 'start', behavior: 'smooth' }); setCurrent(i.key) }}
                 className={cn('-ml-px flex items-baseline justify-between gap-2 border-l-2 py-1 pr-1 pl-3 text-meta no-underline transition-colors duration-(--motion-fast)',
                   current === i.key ? 'border-accent-vivid font-medium text-ink' : 'border-transparent text-muted hover:text-ink')}>
-                <span>{t(`sr.section.${i.key}`)}</span>
+                <span>{sectionTitle(i.key, doc, t)}</span>
               </a>
             </li>
           ))}
@@ -104,17 +132,17 @@ export function NextSend({ def }: { def: ReportDefinition }) {
 }
 
 /** The report's two actions: print it (or save it as a PDF), and send it now to its recipients. */
-export function ReportActions({ recipients }: { recipients: string[] | undefined }) {
+export function ReportActions({ def }: { def: ReportDefinition | undefined }) {
   const { t } = useTranslation('reports')
   return (
     <>
       <Button onClick={() => window.print()}><Printer aria-hidden />{t('print.button')}</Button>
-      {recipients ? <SendNow recipients={recipients} /> : null}
+      {def ? <SendNow recipients={def.recipients} brief={def.brief_recipients} /> : null}
     </>
   )
 }
 
-function SendNow({ recipients }: { recipients: string[] }) {
+function SendNow({ recipients, brief }: { recipients: string[]; brief: string[] }) {
   const { t } = useTranslation('reports')
   const operator = useCan('operator')
   const send = useSendReport()
@@ -133,7 +161,7 @@ function SendNow({ recipients }: { recipients: string[] }) {
       <Button variant="primary" onClick={() => { send.reset(); setResult(null); setOpen(true) }} disabled={!operator} title={needRole}><Send aria-hidden />{t('report.send.button')}</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={t('report.send.title')} description={t('report.send.body', { count: recipients.length })}>
-          <ul className="ml-5 list-disc text-sm">{recipients.map((e) => <li key={e}>{e}</li>)}</ul>
+          <ul className="ml-5 list-disc text-sm">{recipients.map((e) => <li key={e}>{e}{brief.length ? <span className="text-faint"> · {t(brief.includes(e) ? 'report.send.brief' : 'report.send.full')}</span> : null}</li>)}</ul>
           <BusyNote id="report-send-wait" busy={send.isPending}>{t('common:busy.sending')}</BusyNote>
           <ActionError error={send.error} />
           <DialogFooter result={result}>

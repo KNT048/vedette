@@ -864,11 +864,13 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup, n int, keep, 
 		if err != nil {
 			return nil, err
 		}
+		of := make(map[string]int, len(cards)) // a reader that asks for every step (the report) must not walk every card for each
+		for i, c := range cards {
+			of[c.Device.ID] = i
+		}
 		for _, a := range batch {
-			for _, c := range cards {
-				if c.Device.ID != a.k.asset {
-					continue
-				}
+			if i, ok := of[a.k.asset]; ok {
+				c := cards[i]
 				for _, b := range c.Blocks {
 					sw := ""
 					if b.Software != nil {

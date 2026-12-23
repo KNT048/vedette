@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState, useSyncExternalStore, type ComponentProps } from 'react'
-import { QueryClientContext } from '@tanstack/react-query'
+import { notifyManager, QueryClientContext } from '@tanstack/react-query'
 import { Switch as SwitchPrimitive } from 'radix-ui'
 import { LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +13,8 @@ const SETTLE_MS = 8000
  *  switch judges what the box kept only once those reads are over. 0 outside a query client (a component test). */
 function useReading(): number {
   const client = useContext(QueryClientContext)
-  const subscribe = useCallback((cb: () => void) => (client ? client.getQueryCache().subscribe(cb) : () => {}), [client])
+  // batched, as useIsFetching does: a query made while another part renders must not update this one in the middle of it
+  const subscribe = useCallback((cb: () => void) => (client ? client.getQueryCache().subscribe(notifyManager.batchCalls(cb)) : () => {}), [client])
   return useSyncExternalStore(subscribe, () => (client ? client.isFetching() : 0))
 }
 

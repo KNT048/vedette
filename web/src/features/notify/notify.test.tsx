@@ -92,7 +92,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('Open holds new and acknowledged, Resolved the closed ones (?tab=); the kind filter narrows; the summary links to the lists', async () => {
     renderApp('/incidents')
     // the line under the title links each count that narrows the list; a 0 is not said
-    expect(await screen.findByRole('link', { name: '2 high or critical' })).toHaveAttribute('href', '/incidents?tab=open&severity=urgent')
+    expect(await screen.findByRole('link', { name: '2 new, high or critical' })).toHaveAttribute('href', '/incidents?tab=open&severity=urgent')
     expect(screen.queryByRole('link', { name: /not sent/ })).toBeNull()
     await screen.findByRole('table', { name: 'Incidents' })
     // All kinds leaves new devices out by default; their own filter lists them, and an acknowledged one stays in Open
@@ -160,11 +160,11 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(incidents.find((i) => i.id === 'in-8')?.status).toBe('acknowledged') // the new device, left out after it was selected
   })
 
-  it('?severity=urgent narrows Open to high and critical and the chip clears it', async () => {
+  it('?severity=urgent narrows Open to the new high and critical ones and the chip clears it', async () => {
     renderApp('/incidents?tab=open&severity=urgent')
     await screen.findByRole('table', { name: 'Incidents' })
     expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(3)
-    await userEvent.click(screen.getByRole('button', { name: 'Showing high and critical only' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Showing new high and critical only' }))
     expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(4)
   })
 
@@ -597,7 +597,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
     // The nav badge counts the open high and critical incidents (GET /findings/overview)
-    expect(await mainNavLink(/^Incidents \d+ high or critical$/)).toBeInTheDocument()
+    expect(await mainNavLink(/^Incidents \d+ new, high or critical$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 4 incidents on this page' }))
     const bar = screen.getByRole('region', { name: 'Selected incidents' })
     expect(within(bar).getByText('4 incidents selected')).toBeInTheDocument()

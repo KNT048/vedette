@@ -339,6 +339,7 @@
   "POST /notify/channels/{type}/test": "notify",
   "POST /notify/email-signin": "notify",
   "POST /notify/email-signin/{id}": "notify",
+  "POST /notify/history/seen": "notify",
   "POST /notify/history/{id}/resend": "notify",
   "POST /notify/incidents/status": "notify",
   "POST /notify/notices/{id}/send": "notify",

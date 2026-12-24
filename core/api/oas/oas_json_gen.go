@@ -234208,15 +234208,25 @@ func (s *FindingsGetFindingsOverviewOKAlerts) encodeFields(e *jx.Encoder) {
 		e.Int(s.Failed)
 	}
 	{
+		e.FieldStart("last_failed_at")
+		s.LastFailedAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("seen")
+		e.Int(s.Seen)
+	}
+	{
 		e.FieldStart("sent")
 		e.Int(s.Sent)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKAlerts = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKAlerts = [5]string{
 	0: "days",
 	1: "failed",
-	2: "sent",
+	2: "last_failed_at",
+	3: "seen",
+	4: "sent",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKAlerts from json.
@@ -234252,8 +234262,30 @@ func (s *FindingsGetFindingsOverviewOKAlerts) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"failed\"")
 			}
-		case "sent":
+		case "last_failed_at":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.LastFailedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_failed_at\"")
+			}
+		case "seen":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Seen = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen\"")
+			}
+		case "sent":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Sent = int(v)
@@ -234274,7 +234306,7 @@ func (s *FindingsGetFindingsOverviewOKAlerts) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -409788,12 +409820,17 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) encodeFields(e *jx.E
 		e.FieldStart("ok")
 		e.Bool(s.Ok)
 	}
+	{
+		e.FieldStart("seen")
+		e.Bool(s.Seen)
+	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyChannelsOKChannelsItemLastDelivery = [3]string{
+var jsonFieldsNameOfNotifyGetNotifyChannelsOKChannelsItemLastDelivery = [4]string{
 	0: "at",
 	1: "delayed",
 	2: "ok",
+	3: "seen",
 }
 
 // Decode decodes NotifyGetNotifyChannelsOKChannelsItemLastDelivery from json.
@@ -409841,6 +409878,18 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) Decode(d *jx.Decoder
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
+		case "seen":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Seen = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -409851,7 +409900,7 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) Decode(d *jx.Decoder
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -410813,19 +410862,24 @@ func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) encodeFields(e *jx.Encoder
 		e.Bool(s.Ok)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyFindingsIDNoticesOKSendsItem = [7]string{
+var jsonFieldsNameOfNotifyGetNotifyFindingsIDNoticesOKSendsItem = [8]string{
 	0: "at",
 	1: "channel",
 	2: "delayed",
 	3: "error",
 	4: "id",
 	5: "ok",
-	6: "to",
+	6: "seen_at",
+	7: "to",
 }
 
 // Decode decodes NotifyGetNotifyFindingsIDNoticesOKSendsItem from json.
@@ -410905,8 +410959,18 @@ func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "to":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -410927,7 +410991,7 @@ func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01110111,
+		0b11110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -411217,6 +411281,14 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Resent)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("seen_by")
+		s.SeenBy.Encode(e)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
@@ -411226,7 +411298,7 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyHistoryOKItemsItem = [11]string{
+var jsonFieldsNameOfNotifyGetNotifyHistoryOKItemsItem = [13]string{
 	0:  "at",
 	1:  "channel",
 	2:  "delayed",
@@ -411236,8 +411308,10 @@ var jsonFieldsNameOfNotifyGetNotifyHistoryOKItemsItem = [11]string{
 	6:  "link",
 	7:  "ok",
 	8:  "resent",
-	9:  "to",
-	10: "what",
+	9:  "seen_at",
+	10: "seen_by",
+	11: "to",
+	12: "what",
 }
 
 // Decode decodes NotifyGetNotifyHistoryOKItemsItem from json.
@@ -411351,8 +411425,28 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"resent\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "seen_by":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.SeenBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_by\"")
+			}
+		case "to":
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -411364,7 +411458,7 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"to\"")
 			}
 		case "what":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.What = string(v)
@@ -411386,7 +411480,7 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11110111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -413008,19 +413102,24 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) encodeFields(e *jx.Encod
 		e.Bool(s.Ok)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyIncidentsIDOKIncidentSendsItem = [7]string{
+var jsonFieldsNameOfNotifyGetNotifyIncidentsIDOKIncidentSendsItem = [8]string{
 	0: "at",
 	1: "channel",
 	2: "delayed",
 	3: "error",
 	4: "id",
 	5: "ok",
-	6: "to",
+	6: "seen_at",
+	7: "to",
 }
 
 // Decode decodes NotifyGetNotifyIncidentsIDOKIncidentSendsItem from json.
@@ -413100,8 +413199,18 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) Decode(d *jx.Decoder) er
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "to":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -413122,7 +413231,7 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) Decode(d *jx.Decoder) er
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01110111,
+		0b11110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -414419,19 +414528,24 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) encodeFields(e *jx.En
 		e.Bool(s.Ok)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyIncidentsOKIncidentsItemSendsItem = [7]string{
+var jsonFieldsNameOfNotifyGetNotifyIncidentsOKIncidentsItemSendsItem = [8]string{
 	0: "at",
 	1: "channel",
 	2: "delayed",
 	3: "error",
 	4: "id",
 	5: "ok",
-	6: "to",
+	6: "seen_at",
+	7: "to",
 }
 
 // Decode decodes NotifyGetNotifyIncidentsOKIncidentsItemSendsItem from json.
@@ -414511,8 +414625,18 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) Decode(d *jx.Decoder)
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "to":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -414533,7 +414657,7 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) Decode(d *jx.Decoder)
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01110111,
+		0b11110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -417175,19 +417299,24 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) encodeFields(e *jx.Enc
 		e.Bool(s.Ok)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
 }
 
-var jsonFieldsNameOfNotifyPatchNotifyIncidentsIDOKIncidentSendsItem = [7]string{
+var jsonFieldsNameOfNotifyPatchNotifyIncidentsIDOKIncidentSendsItem = [8]string{
 	0: "at",
 	1: "channel",
 	2: "delayed",
 	3: "error",
 	4: "id",
 	5: "ok",
-	6: "to",
+	6: "seen_at",
+	7: "to",
 }
 
 // Decode decodes NotifyPatchNotifyIncidentsIDOKIncidentSendsItem from json.
@@ -417267,8 +417396,18 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "to":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -417289,7 +417428,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) Decode(d *jx.Decoder) 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01110111,
+		0b11110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -418968,6 +419107,14 @@ func (s *NotifyPostNotifyHistoryIDResendOK) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Resent)
 	}
 	{
+		e.FieldStart("seen_at")
+		s.SeenAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("seen_by")
+		s.SeenBy.Encode(e)
+	}
+	{
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
@@ -418977,7 +419124,7 @@ func (s *NotifyPostNotifyHistoryIDResendOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyPostNotifyHistoryIDResendOK = [11]string{
+var jsonFieldsNameOfNotifyPostNotifyHistoryIDResendOK = [13]string{
 	0:  "at",
 	1:  "channel",
 	2:  "delayed",
@@ -418987,8 +419134,10 @@ var jsonFieldsNameOfNotifyPostNotifyHistoryIDResendOK = [11]string{
 	6:  "link",
 	7:  "ok",
 	8:  "resent",
-	9:  "to",
-	10: "what",
+	9:  "seen_at",
+	10: "seen_by",
+	11: "to",
+	12: "what",
 }
 
 // Decode decodes NotifyPostNotifyHistoryIDResendOK from json.
@@ -419102,8 +419251,28 @@ func (s *NotifyPostNotifyHistoryIDResendOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"resent\"")
 			}
-		case "to":
+		case "seen_at":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.SeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_at\"")
+			}
+		case "seen_by":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.SeenBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen_by\"")
+			}
+		case "to":
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.To = string(v)
@@ -419115,7 +419284,7 @@ func (s *NotifyPostNotifyHistoryIDResendOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"to\"")
 			}
 		case "what":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.What = string(v)
@@ -419137,7 +419306,7 @@ func (s *NotifyPostNotifyHistoryIDResendOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11110111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -419269,6 +419438,257 @@ func (s NotifyPostNotifyHistoryIDResendOKKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NotifyPostNotifyHistoryIDResendOKKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *NotifyPostNotifyHistorySeenOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NotifyPostNotifyHistorySeenOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("ids")
+		e.ArrStart()
+		for _, elem := range s.Ids {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfNotifyPostNotifyHistorySeenOK = [1]string{
+	0: "ids",
+}
+
+// Decode decodes NotifyPostNotifyHistorySeenOK from json.
+func (s *NotifyPostNotifyHistorySeenOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyPostNotifyHistorySeenOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "ids":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Ids = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Ids = append(s.Ids, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ids\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NotifyPostNotifyHistorySeenOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNotifyPostNotifyHistorySeenOK) {
+					name = jsonFieldsNameOfNotifyPostNotifyHistorySeenOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NotifyPostNotifyHistorySeenOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyPostNotifyHistorySeenOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *NotifyPostNotifyHistorySeenReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NotifyPostNotifyHistorySeenReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.Ids != nil {
+			e.FieldStart("ids")
+			e.ArrStart()
+			for _, elem := range s.Ids {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		e.FieldStart("seen")
+		e.Bool(s.Seen)
+	}
+	{
+		if s.Until.Set {
+			e.FieldStart("until")
+			s.Until.Encode(e, json.EncodeDateTime)
+		}
+	}
+}
+
+var jsonFieldsNameOfNotifyPostNotifyHistorySeenReq = [3]string{
+	0: "ids",
+	1: "seen",
+	2: "until",
+}
+
+// Decode decodes NotifyPostNotifyHistorySeenReq from json.
+func (s *NotifyPostNotifyHistorySeenReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyPostNotifyHistorySeenReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "ids":
+			if err := func() error {
+				s.Ids = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Ids = append(s.Ids, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ids\"")
+			}
+		case "seen":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Seen = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen\"")
+			}
+		case "until":
+			if err := func() error {
+				s.Until.Reset()
+				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"until\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NotifyPostNotifyHistorySeenReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000010,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNotifyPostNotifyHistorySeenReq) {
+					name = jsonFieldsNameOfNotifyPostNotifyHistorySeenReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NotifyPostNotifyHistorySeenReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyPostNotifyHistorySeenReq) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -422085,12 +422505,17 @@ func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) encodeFields(e *jx.Encoder) 
 		e.FieldStart("ok")
 		e.Bool(s.Ok)
 	}
+	{
+		e.FieldStart("seen")
+		e.Bool(s.Seen)
+	}
 }
 
-var jsonFieldsNameOfNotifyPutNotifyChannelsTypeOKLastDelivery = [3]string{
+var jsonFieldsNameOfNotifyPutNotifyChannelsTypeOKLastDelivery = [4]string{
 	0: "at",
 	1: "delayed",
 	2: "ok",
+	3: "seen",
 }
 
 // Decode decodes NotifyPutNotifyChannelsTypeOKLastDelivery from json.
@@ -422138,6 +422563,18 @@ func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
 			}
+		case "seen":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Seen = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"seen\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -422148,7 +422585,7 @@ func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) Decode(d *jx.Decoder) error 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -243,7 +243,7 @@ func scanSends(rows *sql.Rows) ([]SendView, error) {
 		var v SendView
 		var ch string
 		var e sql.NullString
-		if err := rows.Scan(&v.ID, &ch, &v.To, &v.At, &v.OK, &e, &v.Delayed); err != nil {
+		if err := rows.Scan(&v.ID, &ch, &v.To, &v.At, &v.OK, &e, &v.Delayed, &v.SeenAt); err != nil {
 			return nil, fmt.Errorf("notify: read sends: %w", err)
 		}
 		v.Channel, v.Error = channel.Type(ch), e.String
@@ -274,7 +274,7 @@ func fillIncident(ctx context.Context, q dbtx, i *Incident) error {
 	if err := fillDevices(ctx, q, i); err != nil {
 		return err
 	}
-	srows, err := q.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed FROM notify_send WHERE kind = 'incident' AND ref_id = ? ORDER BY at, rowid`, i.ID)
+	srows, err := q.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id = ? ORDER BY at, rowid`, i.ID)
 	if err != nil {
 		return fmt.Errorf("notify: read incident sends: %w", err)
 	}
@@ -527,7 +527,7 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	if err := errors.Join(drows.Err(), drows.Close()); err != nil {
 		return nil, fmt.Errorf("notify: read incident devices: %w", err)
 	}
-	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, incidentsLimit)
+	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident sends: %w", err)
 	}
@@ -535,7 +535,7 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 		var ref, ch string
 		var v SendView
 		var e sql.NullString
-		if err := srows.Scan(&ref, &v.ID, &ch, &v.To, &v.At, &v.OK, &e, &v.Delayed); err != nil {
+		if err := srows.Scan(&ref, &v.ID, &ch, &v.To, &v.At, &v.OK, &e, &v.Delayed, &v.SeenAt); err != nil {
 			_ = srows.Close()
 			return nil, fmt.Errorf("notify: read incident sends: %w", err)
 		}
@@ -720,7 +720,7 @@ func (s *Service) HandleIncident(ctx context.Context, actor, id string, status I
 func (s *Service) History(ctx context.Context) (HistoryView, error) {
 	db := s.cfg.DB.Reader()
 	v := HistoryView{Items: []HistoryItem{}, NotSent: []UnsentNotice{}}
-	rows, err := db.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed, kind, what, link, resend_of IS NOT NULL FROM notify_send ORDER BY at DESC, rowid DESC LIMIT ?`, historyLimit)
+	rows, err := db.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed, kind, what, link, resend_of IS NOT NULL, seen_at, seen_by FROM notify_send ORDER BY at DESC, rowid DESC LIMIT ?`, historyLimit)
 	if err != nil {
 		return v, fmt.Errorf("notify: read history: %w", err)
 	}
@@ -729,7 +729,7 @@ func (s *Service) History(ctx context.Context) (HistoryView, error) {
 		var h HistoryItem
 		var ch string
 		var e sql.NullString
-		if err := rows.Scan(&h.ID, &ch, &h.To, &h.At, &h.OK, &e, &h.Delayed, &h.Kind, &h.What, &h.Link, &h.Resent); err != nil {
+		if err := rows.Scan(&h.ID, &ch, &h.To, &h.At, &h.OK, &e, &h.Delayed, &h.Kind, &h.What, &h.Link, &h.Resent, &h.SeenAt, &h.SeenBy); err != nil {
 			return v, fmt.Errorf("notify: read history: %w", err)
 		}
 		h.Channel, h.Error = channel.Type(ch), e.String
@@ -752,25 +752,10 @@ func (s *Service) History(ctx context.Context) (HistoryView, error) {
 	return v, nil
 }
 
-// SentSince counts the alert messages (kinds incident and vuln: an approval request and the daily summary, ref_id sum-, are not
-// alerts) sent since a time (Home's "alerts sent", #825): sent = attempts that arrived; failed = attempts that did not arrive, are not
-// waiting to be sent again (a "Delayed" row resends by itself), and were not resent with success later to the same channel for the
-// same item (kind, ref_id). One range on notify_send_at_ix; the resend check is a lookup on notify_send_ref_ix.
-func (s *Service) SentSince(ctx context.Context, since time.Time) (sent, failed int, err error) {
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(sum(s.ok = 1), 0),
-  ifnull(sum(s.ok = 0 AND s.delayed = 0 AND NOT EXISTS (SELECT 1 FROM notify_send r
-    WHERE r.kind = s.kind AND r.ref_id = s.ref_id AND r.channel = s.channel AND r.ok = 1 AND r.at >= s.at)), 0)
-FROM notify_send s WHERE s.at >= ? AND s.kind IN ('incident', 'vuln') AND substr(s.ref_id, 1, 4) <> 'sum-'`, store.FormatTS(since)).Scan(&sent, &failed)
-	if err != nil {
-		return 0, 0, fmt.Errorf("notify: count sent messages: %w", err)
-	}
-	return sent, failed, nil
-}
-
 // OpenIncidents counts the open incidents (new or acknowledged, the Incidents page's Open tab) and, of them, the urgent ones (high or
-// critical, its "?severity=urgent" filter): the shell's nav badge and Home (#825). One read on notify_incident_status_ix.
+// critical and still new: an acknowledged one is in someone's hands and raises no red number; its "?severity=urgent" filter): the shell's nav badge and Home (#825). One read on notify_incident_status_ix.
 func (s *Service) OpenIncidents(ctx context.Context) (open, urgent int, err error) {
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(severity IN ('high', 'critical')), 0) FROM notify_incident WHERE status IN ('new', 'acknowledged')`).
+	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(status = 'new' AND severity IN ('high', 'critical')), 0) FROM notify_incident WHERE status IN ('new', 'acknowledged')`).
 		Scan(&open, &urgent)
 	if err != nil {
 		return 0, 0, fmt.Errorf("notify: count open incidents: %w", err)
@@ -868,7 +853,7 @@ func (s *Service) Resend(ctx context.Context, actor, id string) (HistoryItem, er
 
 // FindingNotices lists who was told about a finding, oldest first (GET /notify/findings/{id}/notices).
 func (s *Service) FindingNotices(ctx context.Context, findingID string) ([]SendView, error) {
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT s.id, s.channel, s."to", s.at, s.ok, s.error, s.delayed FROM notify_send s
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT s.id, s.channel, s."to", s.at, s.ok, s.error, s.delayed, s.seen_at FROM notify_send s
 		WHERE s.id IN (SELECT sn.send_id FROM notify_send_notice sn JOIN notify_notice_finding nf ON nf.notice_id = sn.notice_id WHERE nf.finding_id = ?)
 		ORDER BY s.at, s.rowid`, findingID)
 	if err != nil {

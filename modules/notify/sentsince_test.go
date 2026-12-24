@@ -39,17 +39,17 @@ func TestSentSinceCountsAlertsArrivedAndFailedNotDelayedNotResent(t *testing.T) 
 		}
 		return nil
 	})
-	sent, failed, err := e.svc.SentSince(e.ctx(), time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC))
+	sent, failed, _, _, err := e.svc.SentSince(e.ctx(), time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC))
 	if err != nil || sent != 4 || failed != 2 {
 		t.Fatalf("SentSince = %d sent, %d failed, %v; want 4, 2", sent, failed, err)
 	}
-	if sent, failed, err = e.svc.SentSince(e.ctx(), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)); err != nil || sent != 0 || failed != 0 {
+	if sent, failed, _, _, err = e.svc.SentSince(e.ctx(), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)); err != nil || sent != 0 || failed != 0 {
 		t.Fatalf("SentSince of an empty window = %d, %d, %v", sent, failed, err)
 	}
 }
 
-// OpenIncidents (#825, the shell's nav badge and Home): the incidents of the Open tab (new, acknowledged) and, of them, the high and
-// critical ones; resolved incidents do not count.
+// OpenIncidents (#825, the shell's nav badge and Home): the incidents of the Open tab (new, acknowledged) and, of them, the new high and
+// critical ones (an acknowledged one is in someone's hands); resolved incidents do not count.
 func TestOpenIncidentsCountsOpenAndUrgent(t *testing.T) {
 	e := newEnv(t)
 	if open, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 0 || urgent != 0 {
@@ -71,8 +71,8 @@ func TestOpenIncidentsCountsOpenAndUrgent(t *testing.T) {
 		}
 		return nil
 	})
-	if open, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 4 || urgent != 2 {
-		t.Fatalf("OpenIncidents = %d open, %d urgent, %v; want 4, 2", open, urgent, err)
+	if open, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 4 || urgent != 1 {
+		t.Fatalf("OpenIncidents = %d open, %d urgent, %v; want 4, 1", open, urgent, err)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestIncidentsListsEveryOpenOneBeforeTheLimit(t *testing.T) {
 			}
 		}
 	}
-	if len(list) != notify.IncidentsLimitForTest || listed != 1 || open != 1 || urgent != 1 {
+	if len(list) != notify.IncidentsLimitForTest || listed != 1 || open != 1 || urgent != 0 {
 		t.Fatalf("listed %d rows, %d open; OpenIncidents %d open, %d urgent", len(list), listed, open, urgent)
 	}
 }

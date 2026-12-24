@@ -20,19 +20,19 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { INCIDENTS_KEY, useChannels, useIncidents } from './api'
 import { MAX_BULK_INCIDENTS } from './contract'
-import { needsFix } from './shared'
 import { IncidentStatusChip } from './shared'
 import { useNewChannel } from './NewChannel'
 import { useAllKindsHidden } from './allKinds'
-import { BulkDialog, DeliveryLine, isGroup, severityRank, toCases, useCaseTitle, useKindLabel, type Case } from './incidentParts'
+import { BulkDialog, DeliveryLine, isGroup, severityRank, toCases, useCaseTitle, useKindLabel, type Case, unsent } from './incidentParts'
 import { IncidentDrawer } from './IncidentDrawer'
 import { INCIDENT_KINDS, type Incident, type IncidentKind } from './types'
 
 type BulkStatus = 'acknowledged' | 'resolved'
-/** The two lists: Open = new + acknowledged, Resolved. `?severity=urgent` (high and critical) and `?sent=no` narrow Open; the
+/** The two lists: Open = new + acknowledged, Resolved. `?severity=urgent` (new, high or critical) and `?sent=no` narrow Open; the
  *  summary under the title links there. */
 type Tab = 'open' | 'resolved'
-const urgent = (i: Incident) => i.severity === 'high' || i.severity === 'critical'
+/** High or critical and nobody took it yet: what the menu's number and Home's red note count. */
+const urgent = (i: Incident) => i.status === 'new' && (i.severity === 'high' || i.severity === 'critical')
 
 /** Tells the page which rows the table shows now (page, sort, filter), so the select-all banner never speaks of another page. */
 function PageWatch({ ids, onChange }: { ids: string[]; onChange: (key: string) => void }) {
@@ -75,7 +75,7 @@ function Content() {
   const inAll = all.filter((a) => !hidden.has(a.kind))
   const openRows = inAll.filter((a) => a.status !== 'resolved')
   const fresh = inAll.filter((a) => a.status === 'new').length
-  const inTab = (x: Tab) => all.filter((a) => (x === 'open' ? a.status !== 'resolved' && (!onlyUrgent || urgent(a)) && (!onlyUnsent || needsFix(a.not_sent)) : a.status === 'resolved'))
+  const inTab = (x: Tab) => all.filter((a) => (x === 'open' ? a.status !== 'resolved' && (!onlyUrgent || urgent(a)) && (!onlyUnsent || unsent(a)) : a.status === 'resolved'))
   const tabRows = inTab(tab)
   const rows = tabRows.filter((a) => (kind === 'all' ? !hidden.has(a.kind) : a.kind === kind))
   const cases = toCases(rows)
@@ -136,7 +136,7 @@ function Content() {
     ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`), count: kindCount(k) })).filter((o) => o.count > 0 || o.value === kind),
   ]
   const urgentOpen = openRows.filter(urgent).length
-  const unsentOpen = openRows.filter((a) => needsFix(a.not_sent)).length
+  const unsentOpen = openRows.filter((a) => unsent(a)).length
   // nothing open and no filter: one calm empty state says it once (no header line, no zero chips, no count line, no table)
   const calm = tab === 'open' && !filtersOn && rows.length === 0
   const summary = !q.data || calm ? null : (

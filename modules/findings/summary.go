@@ -21,7 +21,7 @@ const NotifyModule = "notify"
 // "to review"; a nil Alerts or Incidents, or notify off, answers null for it.
 type HomeSources struct {
 	Devices   func(ctx context.Context) (total, pending int, err error)
-	Alerts    func(ctx context.Context, since time.Time) (sent, failed int, err error)
+	Alerts    func(ctx context.Context, since time.Time) (sent, failed, seen int, lastFailed string, err error)
 	Incidents func(ctx context.Context) (open, urgent int, err error)
 }
 
@@ -37,7 +37,10 @@ func (h *FindingHandlers) SetHome(src HomeSources) {
 type SummaryAlerts struct {
 	Sent   int `json:"sent"`
 	Failed int `json:"failed"`
-	Days   int `json:"days"`
+	// Seen: the ones that did not arrive and a person marked as seen; Failed does not hold them. LastFailedAt: the newest of Failed.
+	Seen         int     `json:"seen"`
+	LastFailedAt *string `json:"last_failed_at"`
+	Days         int     `json:"days"`
 }
 
 // SummaryIncidents is notify's open incidents (new or acknowledged) and, of them, the high and critical ones.

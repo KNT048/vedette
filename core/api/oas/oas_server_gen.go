@@ -2551,6 +2551,13 @@ type Handler interface {
 	//
 	// POST /notify/history/{id}/resend
 	NotifyPostNotifyHistoryIDResend(ctx context.Context, params NotifyPostNotifyHistoryIDResendParams) (*NotifyPostNotifyHistoryIDResendOK, error)
+	// NotifyPostNotifyHistorySeen implements notify_post_notify_history_seen operation.
+	//
+	// Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as
+	// failed on Home and in the top bar (INV-37).
+	//
+	// POST /notify/history/seen
+	NotifyPostNotifyHistorySeen(ctx context.Context, req *NotifyPostNotifyHistorySeenReq) (*NotifyPostNotifyHistorySeenOK, error)
 	// NotifyPostNotifyIncidentsStatus implements notify_post_notify_incidents_status operation.
 	//
 	// Acknowledge or resolve up to 500 incidents with one note; one audit row per changed incident, all or

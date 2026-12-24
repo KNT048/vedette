@@ -216,7 +216,7 @@ func lastDeliveries(ctx context.Context, q dbtx) (map[channel.Type]*Delivery, er
 		values[i], args[i] = "(?)", string(t)
 	}
 	rows, err := q.QueryContext(ctx, `WITH c(channel) AS (VALUES `+strings.Join(values, ", ")+`)
-SELECT s.channel, s.at, s.ok, s.delayed FROM c JOIN notify_send s ON s.rowid =
+SELECT s.channel, s.at, s.ok, s.delayed, s.seen_at IS NOT NULL FROM c JOIN notify_send s ON s.rowid =
   (SELECT x.rowid FROM notify_send x WHERE x.channel = c.channel ORDER BY x.at DESC, x.rowid DESC LIMIT 1)`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read last deliveries: %w", err)
@@ -226,7 +226,7 @@ SELECT s.channel, s.at, s.ok, s.delayed FROM c JOIN notify_send s ON s.rowid =
 	for rows.Next() {
 		var ch string
 		d := &Delivery{}
-		if err := rows.Scan(&ch, &d.At, &d.OK, &d.Delayed); err != nil {
+		if err := rows.Scan(&ch, &d.At, &d.OK, &d.Delayed, &d.Seen); err != nil {
 			return nil, fmt.Errorf("notify: read last deliveries: %w", err)
 		}
 		out[channel.Type(ch)] = d

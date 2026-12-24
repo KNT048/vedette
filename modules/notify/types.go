@@ -57,6 +57,7 @@ type Delivery struct {
 	At      string `json:"at"`
 	OK      bool   `json:"ok"`
 	Delayed bool   `json:"delayed"`
+	Seen    bool   `json:"seen"` // it failed, and a person marked it as seen (MarkSeen)
 }
 
 // ChannelInput is the body of PUT /notify/channels/{type}. An empty secret, AppToken or BotToken keeps the saved one.
@@ -103,6 +104,8 @@ type SendView struct {
 	Error   string       `json:"error,omitempty"`
 	// Delayed: the provider asked to slow down and the message waits in the queue; it is sent again by itself.
 	Delayed bool `json:"delayed"`
+	// SeenAt: when a person said they know this message did not arrive (MarkSeen); null when nobody did.
+	SeenAt *string `json:"seen_at"`
 }
 
 // HistoryItem is a SendView with what it was about.
@@ -113,6 +116,8 @@ type HistoryItem struct {
 	Link string `json:"link"`
 	// Resent: a person sent this message again from the History (Send again); its words are those of the message it copies.
 	Resent bool `json:"resent"`
+	// SeenBy: who set SeenAt.
+	SeenBy *string `json:"seen_by"`
 }
 
 // HistoryView is the answer of GET /notify/history. Suppressed counts the new vulnerabilities that

@@ -26,7 +26,7 @@ export function SecretInput({ value, className, revealed, onRevealedChange, onCh
       <Input {...props} value={value} onChange={(e) => { if (!e.target.value) set(false); onChange?.(e) }} type={shown ? 'text' : 'password'} spellCheck={false} autoCorrect="off" autoCapitalize="off"
         className={cn(value !== '' && 'pr-9', shown && 'font-mono')} />
       {value !== '' ? (
-        <button type="button" aria-label={t(shown ? 'form.hideSecret' : 'form.showSecret')} aria-pressed={shown} aria-controls={props.id} disabled={props.disabled}
+        <button type="button" aria-label={t(shown ? 'form.hideSecret' : 'form.showSecret')} aria-controls={props.id} disabled={props.disabled}
           onMouseDown={(e) => e.preventDefault()} onClick={() => set(!shown)}
           className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-md text-faint hover:text-ink">
           {shown ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}

@@ -14,6 +14,7 @@ import { ErrorState, SkeletonRows } from '@/components/common/States'
 import { TextLink } from '@/components/common/TextLink'
 import { HandledLine, SeverityChip, StatusBadge, UrgencyMarker } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
+import { copyText } from '@/components/ui/input'
 import { errorText } from '@/lib/errorText'
 import { fmtDate } from '@/lib/format'
 import { useCan } from '@/lib/session'
@@ -56,7 +57,7 @@ export function FindingDrawer({ id, onClose }: { id: string; onClose: () => void
 function HeaderActions({ id, cve }: { id: string; cve: string }) {
   const { t } = useTranslation('findings')
   const [copied, setCopied] = useState(false)
-  const copy = () => { void navigator.clipboard?.writeText(cve).then(() => setCopied(true), () => {}) }
+  const copy = () => { void copyText(cve).then((ok) => { if (ok) setCopied(true); else toast.error(t('common:form.copyFailed')) }) }
   const icon = 'grid size-8 shrink-0 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink'
   return (
     <>

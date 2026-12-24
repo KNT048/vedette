@@ -244,3 +244,35 @@ func TestDropsAndThreatMatchingAreNotJudgedRightAfterAStart(t *testing.T) {
 		t.Fatalf("threat matching: %v", got)
 	}
 }
+
+// A gap in the history (the box was off) does not make a chatty source one that is waited on for three days.
+func TestAGapDoesNotHideASteadySource(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	fw := e.add("FW", "192.168.10.1")
+	e.age(fw.ID, 30*24*time.Hour)
+	e.hourly(fw.ID, 48)
+	e.advance(10 * time.Hour) // off
+	e.hourly(fw.ID, 1)
+	e.advance(2 * time.Hour)
+	e.hourly(fw.ID, 3)
+	e.listening(30 * 24 * time.Hour)
+	e.advance(2 * time.Hour)
+	if got := found(t, e.svc.checkSources); got["logs.source_silent "+fw.ID] != health.High {
+		t.Fatalf("silent after a gap: %v", got)
+	}
+}
+
+// A source added today that sent every hour since is already a steady one.
+func TestANewSourceThatSendsAllTheTimeIsSteady(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	fw := e.add("FW", "192.168.10.1")
+	e.age(fw.ID, 20*time.Hour)
+	e.hourly(fw.ID, 13)
+	e.listening(30 * 24 * time.Hour)
+	e.advance(2 * time.Hour)
+	if got := found(t, e.svc.checkSources); got["logs.source_silent "+fw.ID] != health.High {
+		t.Fatalf("a new source gone silent: %v", got)
+	}
+}

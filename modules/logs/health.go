@@ -17,10 +17,12 @@ const (
 	// silentWindow is the history a source is judged steady by, before its last line: lines in at least steadyHours of them.
 	silentWindow = 48
 	steadyHours  = 44 // 90% of silentWindow, rounded up
-	silentFW     = time.Hour
-	silentOther  = 4 * time.Hour
-	silentAny    = 72 * time.Hour
-	neverAfter   = 24 * time.Hour
+	// newSteadyHours in a row make a source that is not yet silentWindow old a steady one.
+	newSteadyHours = 12
+	silentFW       = time.Hour
+	silentOther    = 4 * time.Hour
+	silentAny      = 72 * time.Hour
+	neverAfter     = 24 * time.Hour
 	// warmup is the longest the listener has to be up before a silence counts: a box that was off has heard nobody.
 	warmup = 4 * time.Hour
 	// bucketKeep is how long the 5-minute counters stay: the 48 hours before the last line of a source silent for up to 72.
@@ -172,20 +174,41 @@ func (s *Service) checkSources(ctx context.Context) ([]health.Problem, bool, err
 	return out, true, nil
 }
 
-// steady says whether the source had lines in at least steadyHours of the silentWindow hours up to its last line. A source younger
-// than that window is not judged steady.
+// steady says whether the source was one that sends all day. An older source: lines in at least steadyHours of some
+// silentWindow hours that ended no more than silentAny before its last line, so that a gap (the box was off, the link was
+// down) does not make a chatty source one that is waited on for days. A source younger than the window: lines in each of the
+// newSteadyHours hours up to its last line.
 func (s *Service) steady(ctx context.Context, r sourceRow, last time.Time) (bool, error) {
-	if last.Sub(r.CreatedAt) < silentWindow*time.Hour {
-		return false, nil
-	}
 	const perHour = 3600 / bucketSeconds
 	to := last.Unix() / bucketSeconds / perHour
-	var n int
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT count(DISTINCT bucket / ?) FROM logs_source_buckets WHERE source_id = ? AND bucket >= ? AND bucket < ?`,
-		perHour, r.ID, (to-silentWindow+1)*perHour, (to+1)*perHour).Scan(&n); err != nil {
+	from := to - int64(silentAny/time.Hour) - silentWindow + 1
+	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT DISTINCT bucket / ? FROM logs_source_buckets WHERE source_id = ? AND bucket >= ? AND bucket < ? ORDER BY 1`,
+		perHour, r.ID, from*perHour, (to+1)*perHour)
+	if err != nil {
 		return false, fmt.Errorf("logs: reading the hours of a source: %w", err)
 	}
-	return n >= steadyHours, nil
+	defer func() { _ = rows.Close() }()
+	var hours []int64
+	for rows.Next() {
+		var h int64
+		if err := rows.Scan(&h); err != nil {
+			return false, fmt.Errorf("logs: reading the hours of a source: %w", err)
+		}
+		hours = append(hours, h)
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("logs: reading the hours of a source: %w", err)
+	}
+	if last.Sub(r.CreatedAt) < silentWindow*time.Hour {
+		n := len(hours)
+		return n >= newSteadyHours && hours[n-1]-hours[n-newSteadyHours] == newSteadyHours-1, nil
+	}
+	for i := steadyHours - 1; i < len(hours); i++ {
+		if hours[i]-hours[i-steadyHours+1] < silentWindow {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // sourceEnded tells a deleted source from one that sends again.

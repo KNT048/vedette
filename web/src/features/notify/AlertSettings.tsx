@@ -15,7 +15,7 @@ import { useSaveRules, useSaveTriggers } from './api'
 import type { ChannelsResponse, Quiet } from './types'
 import { errorText } from '@/lib/errorText'
 
-type Settings = Pick<ChannelsResponse, 'quiet' | 'triggers' | 'vulnerability_trigger'>
+type Settings = Pick<ChannelsResponse, 'quiet' | 'triggers' | 'vulnerability_trigger' | 'system_problems'>
 const sameQuiet = (a: Quiet, b: Quiet) => a.enabled === b.enabled && a.from === b.from && a.to === b.to && a.allow_critical === b.allow_critical
 
 /** The core/schedule owner key of the daily summary (notify ScheduleOwner): its switch and time. */
@@ -24,7 +24,7 @@ export const SUMMARY_SCHEDULE = 'notify.summary'
 /** Settings › Alert channels, under the channels: what sends an alert (the triggers), quiet hours and the daily summary, as settings
  *  groups. The triggers and quiet hours are one form with one save bar, which sticks to the bottom while either changed; the daily
  *  summary's schedule saves in its own dialog. The ids are the anchors the fix links of a held alert open. */
-export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigger }: Settings) {
+export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigger, system_problems }: Settings) {
   const { t } = useTranslation('notify')
   const isAdmin = useCan('admin')
   const saveRules = useSaveRules()
@@ -59,7 +59,7 @@ export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigge
         {/* /settings/channels#triggers (NotSentFix of an alert its trigger held back) lands here */}
         <SettingsGroup id="triggers" title={t('triggers.title')} description={t('triggers.description')} info={t('triggers.descriptionInfo')}
           aside={<Button type="button" size="sm" variant="ghost" className="-ml-2" disabled={!isAdmin || sameTriggers(draft, defaults)} onClick={() => setDraft(defaults)}>{t('triggers.reset')}</Button>}>
-          <AlertTriggers init={triggers} vuln={vulnerability_trigger} draft={draft} onChange={setDraft} />
+          <AlertTriggers init={triggers} vuln={vulnerability_trigger} problems={system_problems} draft={draft} onChange={setDraft} />
         </SettingsGroup>
         {/* /settings/channels#quiet-hours (NotSentFix of a held incident) lands here */}
         <SettingsGroup id="quiet-hours" title={t('rules.quiet.title')} description={t('rules.quiet.description')} info={t('rules.quiet.descriptionInfo')}>

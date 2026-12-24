@@ -277,3 +277,8 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 
 ## Modifying: `findings.finding.mitigation_check` (a mitigation not seen, or due for review: `mitigationCheck`, INV-21m)
 - **findings** publishes it once per sighting after a mark and once per review day (findings M-3c); the notice is told only while `FindingInfo.Mitigated` (`cmd/vedette/notifyfindings.go`) says the finding is still mitigated. Changing the notice id (`-<day>`, `-<review day>`) changes how often a person is told.
+
+## Modifying: the alerts about Vedette's own problems (`system.go`, `direct.go`, `healthchecks.go`)
+- Depends on `core/health` (`Sink`, `Alert`, `Check`, the catalogue). core/health calls it from one goroutine; `cmd/vedette` wires `HealthSink()` and `HealthChecks()`.
+- A system message may name several incidents: every read that goes from a send or a queued notice to an incident also reads `notify_system_notice` (`fillIncident`, `withNotSent`, `markUnsent`, `dropStale`).
+- `web/src/features/notify`: kind `system` (label, filter, case title, acknowledge words), the trigger row with its level list (`system_problems`).

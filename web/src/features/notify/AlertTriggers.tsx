@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ListRow, RowList } from '@/components/common/ListParts'
+import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
+import { Collapse } from '@/components/ui/collapse'
 import { Label, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCan } from '@/lib/session'
-import type { AlertTrigger, AlertTriggerView, RouteSeverity, VulnerabilityTriggerView } from './types'
+import type { AlertTrigger, AlertTriggerView, RouteSeverity, SystemProblem, VulnerabilityTriggerView } from './types'
 
 const MINS: RouteSeverity[] = ['critical', 'high', 'medium', 'low']
 
@@ -17,7 +19,7 @@ export const sameTriggers = (a: TriggersDraft, b: TriggersDraft) => a.vuln === b
  *  message is left out, so a busy network does not bury the alerts a person must act on. The vulnerability trigger is on or off only:
  *  a finding alerts only when it is exploited, and that is always Critical, so a lowest severity would change nothing. The draft is
  *  the page's (one save bar for the alert settings). */
-export function AlertTriggers({ init, vuln: vulnInit, draft, onChange }: { init: AlertTriggerView[]; vuln: VulnerabilityTriggerView; draft: TriggersDraft; onChange: (d: TriggersDraft) => void }) {
+export function AlertTriggers({ init, vuln: vulnInit, problems, draft, onChange }: { init: AlertTriggerView[]; vuln: VulnerabilityTriggerView; problems: SystemProblem[]; draft: TriggersDraft; onChange: (d: TriggersDraft) => void }) {
   const { t } = useTranslation('notify')
   const isAdmin = useCan('admin')
   const set = (id: AlertTrigger['id'], v: Partial<AlertTrigger>) => onChange({ ...draft, rows: draft.rows.map((r) => (r.id === id ? { ...r, ...v } : r)) })
@@ -45,10 +47,36 @@ export function AlertTriggers({ init, vuln: vulnInit, draft, onChange }: { init:
                 {MINS.map((m) => <option key={m} value={m}>{t(`triggers.min.${m}`)}</option>)}
               </Select>
               {onOff(sw, r.on, (v) => set(r.id, { on: v }))}
-            </>} />
+            </>}>
+            {r.id === 'system' ? <SystemLevels problems={problems} rule={r} /> : null}
+          </ListRow>
         )
         return i === 0 ? [row, vulnRow] : [row] // the order of the box's list: decoy touched, then the vulnerability trigger
       })}
     </RowList>
+  )
+}
+
+/** What the trigger "Vedette's own problems" holds at each level, and whether the rule as drafted sends it. The words are the box's
+ *  catalogue, so they are the titles the alerts carry. */
+function SystemLevels({ problems, rule }: { problems: SystemProblem[]; rule: AlertTrigger }) {
+  const { t } = useTranslation('notify')
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="grid gap-2 text-sm">
+      <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls="system-levels">{t('triggers.levels.show')}</ExpandToggle>
+      <Collapse id="system-levels" open={open} role="group" aria-label={t('triggers.levels.list')} className="grid gap-3">
+        {MINS.map((level, rank) => (
+          <div key={level} className="grid gap-0.5">
+            <p className="text-meta font-medium text-ink">{t(`common:severity.${level}`)}: <span className="font-normal text-muted">{t(rule.on && rank <= MINS.indexOf(rule.min) ? 'triggers.levels.sends' : 'triggers.levels.page')}</span></p>
+            <ul className="grid gap-0.5 text-meta text-muted">
+              {problems.filter((p) => p.level === level).map((p) => (
+                <li key={`${p.title}-${p.when ?? ''}`}>{p.when ? t('triggers.levels.when', { title: p.title, when: p.when }) : p.title}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Collapse>
+    </div>
   )
 }

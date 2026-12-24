@@ -581,6 +581,14 @@ var emailSecretName = map[string]string{channel.AuthPassword: "Enter the passwor
 // SaveChannel stores the configuration of one channel (PUT /notify/channels/{type}, PRE-3, INV-1, INV-7, INV-8).
 // An empty Secret, AppToken or BotToken keeps the saved one. Errors are *apierr.Error.
 func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type, in ChannelInput) (Channel, error) {
+	c, err := s.saveChannel(ctx, actor, t, in)
+	if err == nil {
+		s.alertSettingsChanged()
+	}
+	return c, err
+}
+
+func (s *Service) saveChannel(ctx context.Context, actor string, t channel.Type, in ChannelInput) (Channel, error) {
 	if !in.MinSeverity.Valid() || in.MinSeverity == Info {
 		return Channel{}, badRequest("bad_severity", "Choose a minimum severity: Critical, High, Medium or Low.")
 	}

@@ -87,7 +87,8 @@ type Config struct {
 // Service is the notify module: channel settings, delivery, incidents and history. Create it once with
 // New and share it between the handlers, the jobs, the event subscriptions and the code mailer.
 type Service struct {
-	cfg Config
+	settingsSaved atomic.Pointer[func()] // OnAlertSettings
+	cfg           Config
 
 	mu        sync.Mutex
 	senders   map[channel.Type]cachedSender

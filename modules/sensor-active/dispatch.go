@@ -245,6 +245,14 @@ func (d *Dispatcher) signal() {
 	d.wake = make(chan struct{})
 }
 
+// Heard reports whether a scan worker has reported since the start: an install without a host has one only when somebody
+// started it.
+func (d *Dispatcher) Heard() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.haveBeat
+}
+
 // fresh reports whether the worker's last heartbeat is recent. The caller holds mu.
 func (d *Dispatcher) fresh(now time.Time) bool {
 	return d.haveBeat && now.Sub(d.beatAt) <= heartbeatTimeout

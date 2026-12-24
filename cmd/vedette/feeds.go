@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -13,7 +11,6 @@ import (
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	idsmodule "github.com/knt048/vedette/modules/ids"
-	"github.com/knt048/vedette/modules/notify"
 )
 
 var (

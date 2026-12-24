@@ -25,6 +25,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/health/capture"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/pdftext"
@@ -70,6 +71,8 @@ func main() {
 }
 
 type options struct {
+	lines           *capture.Capture // nil in tests that call serve themselves
+	linesLogger     *slog.Logger
 	db, key, listen string
 	tlsCert, tlsKey string
 	hosts           string
@@ -161,8 +164,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if err := syslogPortClash(o); err != nil {
 		return err
 	}
-	log := slog.New(slog.NewJSONHandler(stderr, nil))
-	return serve(ctx, log, o)
+	// Warnings and errors are also kept, folded, for the system log (core/health/capture).
+	base := slog.NewJSONHandler(stderr, nil)
+	o.lines, o.linesLogger = capture.New(), slog.New(base)
+	return serve(ctx, slog.New(o.lines.Wrap(base)), o)
 }
 
 // syslogPortClash refuses a -syslog-port whose plain port or TLS port (the plain port + 1) is one the process
@@ -463,6 +468,12 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 		return err
 	}
 	stopGuards = startGuards(ctx, reg, log, d, wired)
+	stopHealth, err := startHealth(ctx, &d, healthParts{sched: sched, warner: warner, renew: renew, appliance: o.hostSocket != "", sensorLink: o.sensorListen != "",
+		lines: o.lines, linesLogger: o.linesLogger})
+	if err != nil {
+		return fmt.Errorf("system log: %w", err)
+	}
+	defer stopHealth() // runs before the services and the database close
 	perMinute := publicPerMinute(o.hostSocket)
 	log.InfoContext(ctx, "per-address limit of public requests without a session", "per_minute", perMinute, "on", perMinute > 0)
 	api, err := server.New(server.Config{
@@ -472,6 +483,7 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 		Log:             log,
 		BodyLimits:      bodyLimits(wired),
 		PublicPerMinute: perMinute,
+		Refused:         audit.NewRefusals(db, aud, log),
 	})
 	if err != nil {
 		return err

@@ -1867,7 +1867,7 @@ CREATE TABLE notify_send (
     message TEXT    NOT NULL CHECK (json_valid(message) AND length(message) <= 16384),
     -- Who the message went to when it went to one person (an approver's address): a resend goes to the same person, not to the alert list.
     recipient TEXT  CHECK (recipient IS NULL OR length(recipient) BETWEEN 1 AND 254)
-, delayed INTEGER NOT NULL DEFAULT 0 CHECK (delayed IN (0, 1)), resend_of TEXT, seen_at TEXT, seen_by TEXT);
+, delayed INTEGER NOT NULL DEFAULT 0 CHECK (delayed IN (0, 1)), resend_of TEXT, seen_at TEXT, seen_by TEXT, signin_refused INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE notify_send_notice (
     send_id   TEXT NOT NULL REFERENCES notify_send (id) ON DELETE CASCADE,
@@ -1969,6 +1969,22 @@ CREATE TABLE notify_summary (
 CREATE INDEX notify_summary_due_ix ON notify_summary (due_at);
 
 CREATE INDEX notify_send_channel_at_ix ON notify_send (channel, at);
+
+CREATE TABLE notify_system (
+    incident_id TEXT NOT NULL PRIMARY KEY CHECK (length(incident_id) BETWEEN 1 AND 96),
+    episode_id  TEXT NOT NULL UNIQUE CHECK (length(episode_id) BETWEEN 1 AND 128),
+    code        TEXT NOT NULL CHECK (length(code) BETWEEN 1 AND 80),
+    object_id   TEXT NOT NULL CHECK (length(object_id) <= 400)
+);
+
+CREATE TABLE notify_system_notice (
+    notice_id   TEXT NOT NULL CHECK (length(notice_id) BETWEEN 1 AND 128),
+    incident_id TEXT NOT NULL CHECK (length(incident_id) BETWEEN 1 AND 96),
+    level       TEXT NOT NULL CHECK (level IN ('critical', 'high', 'medium', 'low', 'over')),
+    PRIMARY KEY (notice_id, incident_id)
+);
+
+CREATE INDEX notify_system_notice_incident_ix ON notify_system_notice (incident_id);
 
 -- module sensor-passive
 

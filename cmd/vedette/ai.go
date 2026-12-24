@@ -23,7 +23,6 @@ import (
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
 	"github.com/knt048/vedette/modules/mitigation"
-	"github.com/knt048/vedette/modules/notify"
 )
 
 // newAI builds the ai service once, in buildServices (deps.AI): the handlers and the mitigation door share one router and one

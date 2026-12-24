@@ -189,6 +189,14 @@ func triggerWords(t Trigger) string {
 // minimum of critical, high, medium or low; vuln, when not nil, turns the vulnerability trigger on or off (it is never in `in`); a trigger
 // left out keeps its rule. The audit entry names each change, old and new.
 func (s *Service) SaveTriggers(ctx context.Context, actor string, in []Trigger, vuln *VulnTrigger) (TriggersView, error) {
+	v, err := s.saveTriggers(ctx, actor, in, vuln)
+	if err == nil {
+		s.alertSettingsChanged()
+	}
+	return v, err
+}
+
+func (s *Service) saveTriggers(ctx context.Context, actor string, in []Trigger, vuln *VulnTrigger) (TriggersView, error) {
 	seen := map[string]bool{}
 	for _, t := range in {
 		if _, ok := triggerNames[t.ID]; !ok || t.ID == TriggerVuln {

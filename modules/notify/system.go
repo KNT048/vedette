@@ -23,6 +23,15 @@ import (
 // the box detects on the network.
 const IncidentSystem IncidentKind = "system"
 
+// OnAlertSettings calls f after a channel or an alert trigger is saved: what could not be sent may go now.
+func (s *Service) OnAlertSettings(f func()) { s.settingsSaved.Store(&f) }
+
+func (s *Service) alertSettingsChanged() {
+	if f := s.settingsSaved.Load(); f != nil {
+		(*f)()
+	}
+}
+
 // HealthSink is notify as core/health tells alerts to it. It is a type of its own because Service.Resend is the History
 // page's "Send again".
 func (s *Service) HealthSink() health.Sink { return systemSink{s} }

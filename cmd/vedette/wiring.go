@@ -1866,7 +1866,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
 	makers := &findingsMakers{st: fs.Store(), on: feed.on}
 	cfg.Makers = makers.answer
-	if d.Findings, err = findings.NewService(cfg); err != nil {
+	if d.Findings, err = findings.NewService(cfg); err != nil { //nolint:contextcheck // it follows every commit for as long as the service lives, not this call
 		return err
 	}
 	d.FindingsFeeds = &feed

@@ -337,7 +337,7 @@ func TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain(t *testing.T) {
 		return func(v Vuln) bool { return v.Vendor != "" && rowOf(v, d) >= 0 }
 	}
 	refix := func(d string) func(v *Vuln) { return func(v *Vuln) { v.Distro[rowOf(*v, d)].Fixed = "999.0-1" } }
-	any := func(Vuln) bool { return true }
+	every := func(Vuln) bool { return true }
 	unnamed := func(v Vuln) bool { return v.CVE == "CVE-2026-9990011" }
 	heldBy := map[string][]string{} // by CVE, the devices with a finding or a question of it
 	for _, id := range all {
@@ -370,11 +370,11 @@ func TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain(t *testing.T) {
 		{"Debian's fixed releases of exploited CVEs", debian, edit(listedWith("debian"), refix("debian"))},
 		{"Debian's feed is on, and holds these packages", debian, func() {
 			loading, kept := map[string]bool{"debian": true}, map[string][]string{"debian": {"openssl"}}
-			edit(any, func(v *Vuln) { v.DistroLoading, v.DistroKept = loading, kept })()
+			edit(every, func(v *Vuln) { v.DistroLoading, v.DistroKept = loading, kept })()
 		}},
 		{"Ubuntu's files were read", ubuntu, func() {
 			fresh := map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04"}, ContentAt: t0}}
-			edit(any, func(v *Vuln) { v.DistroFresh = fresh })()
+			edit(every, func(v *Vuln) { v.DistroFresh = fresh })()
 		}},
 		{"a CVE only Debian's packages name", debian, func() {
 			w.feeds.vulns = append(slices.Clone(w.feeds.vulns), Vuln{CVE: "CVE-2026-9990011", NVDAnswered: true, Published: t0,

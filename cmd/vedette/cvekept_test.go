@@ -267,7 +267,7 @@ func TestCVEKept_AnAnswerOlderThanAWriteIsNotKept(t *testing.T) {
 		t.Errorf("after another reader moved on: kept %v, want %s alone", got, a)
 	}
 	// a renewal during which a CVE is written leaves that one to the next reader
-	if err := c.renew(ctx, st, now.Add(time.Minute), func(_ context.Context, cves []string) (map[string]string, error) {
+	if err := c.renew(ctx, st, now.Add(time.Minute), func(context.Context, []string) (map[string]string, error) {
 		write(a)
 		return map[string]string{a: "old"}, nil
 	}); err != nil {

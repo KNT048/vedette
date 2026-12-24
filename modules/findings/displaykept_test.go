@@ -241,7 +241,7 @@ func TestDisplayPart_RenewalServesTheOldPartMeanwhile(t *testing.T) {
 	}
 	now = now.Add(displayRenew)
 	p, err := s.part(context.WithValue(t.Context(), renewCtx{}, true), v, k, func(ctx context.Context) (*displayPart, error) {
-		if p, err := s.part(t.Context(), v, k, stepOf("the reader's own")); stepName(p) != "old" || err != nil {
+		if p, err := s.part(t.Context(), v, k, stepOf("the reader's own")); stepName(p) != "old" || err != nil { //nolint:contextcheck // another reader, not the renewal
 			t.Errorf("a reader during the renewal: %q %v, want the old part at once", stepName(p), err)
 		}
 		return stepOf("new")(ctx)
@@ -263,13 +263,12 @@ func TestDisplayKept_AChangeRetiresWhatItConcerns(t *testing.T) {
 			e.t.Fatal(err)
 		}
 	}
-	reading := func(e *env) string { // an AI reading of the covered CVE
+	reading := func(e *env) { // an AI reading of the covered CVE
 		st := LineStatement{Key: strings.Repeat("a", 64), CVE: cveCovered, Product: "quillfeather|mail", Line: "115", RecordHash: strings.Repeat("b", 64),
 			PageHash: strings.Repeat("c", 64), Status: StatementUnsure, Model: "m", Profile: "p", AskedBy: SystemUser, AskedAt: t0, SeenAt: t0}
 		if err := e.db.Write(e.t.Context(), func(tx *sql.Tx) error { return storeStatement(e.t.Context(), tx, st) }); err != nil {
 			e.t.Fatal(err)
 		}
-		return st.Key
 	}
 	items := func(ds ...string) (out []partKey) {
 		for _, d := range ds {
@@ -284,7 +283,7 @@ func TestDisplayKept_AChangeRetiresWhatItConcerns(t *testing.T) {
 		return out
 	}
 	of := func(ds ...string) []partKey { return append(items(ds...), steps(ds...)...) }
-	named := func(e *env, publisher, name string) identityRow {
+	named := func(publisher, name string) identityRow {
 		return identityRow{Publisher: publisher, Name: name, Kind: "ai", Choice: ChoiceNone, Model: "m", By: SystemUser, At: t0}
 	}
 	must := func(e *env, err error) {
@@ -340,13 +339,13 @@ VALUES (?, ?, 'quillfeather|mail', '115', '115.9.0', ?, 'structured', 'unsure', 
 		// the possible CVEs read the device's lines (the release its update names); the steps of one fix read nothing of it
 		{"any identity changed", nil, func(e *env, _ *followedFeeds) { e.svc.idCache.drop() }, items("pc-01", "pc-02")},
 		{"the name of their software identified", nil, func(e *env, _ *followedFeeds) {
-			must(e, e.svc.storeIdentities(e.t.Context(), []identityRow{named(e, "quillfeather", "mail")}))
+			must(e, e.svc.storeIdentities(e.t.Context(), []identityRow{named("quillfeather", "mail")}))
 		}, items("pc-01", "pc-02")},
 		{"the name of software neither runs identified", nil, func(e *env, _ *followedFeeds) {
-			must(e, e.svc.storeIdentities(e.t.Context(), []identityRow{named(e, "quillfeather", "calendar")}))
+			must(e, e.svc.storeIdentities(e.t.Context(), []identityRow{named("quillfeather", "calendar")}))
 		}, nil},
 		{"an answer about their software tagged", nil, func(e *env, _ *followedFeeds) {
-			must(e, e.svc.tagIdentities(e.t.Context(), []identityRow{named(e, "quillfeather", "mail")}))
+			must(e, e.svc.tagIdentities(e.t.Context(), []identityRow{named("quillfeather", "mail")}))
 		}, nil},
 		{"their product linked", nil, func(e *env, _ *followedFeeds) {
 			must(e, e.svc.storeFirst(e.t.Context(), []firstRow{{key: firstKey{productKey(quillAt("", "")), "115"}, outcome: FirstLinked, vendor: "quillfeather", name: "mail", at: t0}}))
@@ -849,7 +848,7 @@ func TestDisplayKept_TheShownAnswerIsAlwaysTheComputedOne(t *testing.T) {
 	for seed := range uint64(4) {
 		t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 			t.Parallel()
-			rnd := rand.New(rand.NewPCG(seed, 7))
+			rnd := rand.New(rand.NewPCG(seed, 7)) //nolint:gosec // a seeded sequence of test cases
 			devices := []string{"pc-01", "pc-02", "pc-03", "pc-04"}
 			cves := []string{cveAnchor, cveCovered, cveKEV, cveSignalled, cveLaterFix, cveUnsupported, cveThroughTarget, cveNoEnd, cveEveryVersion, cveListedAbove}
 			e, f := keptWorld(t, devices, cves...)

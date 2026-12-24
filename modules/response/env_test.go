@@ -93,7 +93,9 @@ func (f *fakeNotifier) requests() []response.ApprovalMessage {
 	return slices.Clone(f.asked)
 }
 
-func (f *fakeNotifier) Channels(context.Context) ([]response.NotifyChannel, error) { return f.chs, f.chErr }
+func (f *fakeNotifier) Channels(context.Context) ([]response.NotifyChannel, error) {
+	return f.chs, f.chErr
+}
 func (f *fakeNotifier) Message(_ context.Context, id, title, text string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

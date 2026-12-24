@@ -178,3 +178,7 @@ S-CORE-1, 2, 3, 4, 5, 6, 7. Terms of use at first setup and restore; one binary;
 
 ## Mismatches / open questions
 - Turning a module off does not turn off its dependencies (the mock does the same); a decision is needed on whether a cascade is wanted.
+
+## System log (`health.go`, `os_autocheck.go`)
+
+`HealthChecks` reports the disk against the space kept free, stored keys that cannot be opened, the host service, a failed update (and one not undone), a withdrawn release or a security fix, waiting system updates, an ended or long unchecked operating system, a failed or late scheduled backup, a restore that could not be undone and network settings that did not come back. `OSCheckTick` runs `os.check` once a day while update checks are on, so an old answer is not shown as up to date.

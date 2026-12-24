@@ -138,7 +138,11 @@ func coreJobs(d deps) []jobs.Job {
 	}
 	if d.Authority != nil {
 		js = append(js, jobs.Job{Module: "core", Name: "sensor-cert-renew", Every: renewEvery, Run: func(ctx context.Context) error {
-			return d.Authority.Renew(ctx, d.SensorCreds)
+			err := d.Authority.Renew(ctx, d.SensorCreds)
+			if ctx.Err() == nil {
+				sensorRenewals.note(err)
+			}
+			return err
 		}})
 	}
 	return js

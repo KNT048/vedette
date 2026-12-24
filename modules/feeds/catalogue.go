@@ -399,7 +399,7 @@ AND (nvd_status = 'Rejected' OR NOT EXISTS (SELECT 1 FROM feeds_cve_old o WHERE 
 		now.UTC().AddDate(0, 0, -epssHistKeep).Format(time.DateOnly)); err != nil {
 		return fmt.Errorf("feeds: prune EPSS history: %w", err)
 	}
-	return pruneLines(ctx, tx)
+	return nil
 }
 
 // Range is one affected-versions row of the catalogue.

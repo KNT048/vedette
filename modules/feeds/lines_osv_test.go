@@ -305,7 +305,7 @@ func TestOSVGoPull(t *testing.T) {
 	if f := e.feed(osvGoFeedID); f.Status != "ok" {
 		t.Fatalf("%+v", f)
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 3 {
+	if n := catalogueCovers(t, e.db); n != 3 {
 		t.Fatalf("covers %d, want the 3 catalogue CVEs", n)
 	}
 	rows, covers, _, err := NewStore(e.db).LineData(t.Context(), []string{"CVE-2026-92284"}, e.clock())
@@ -322,12 +322,13 @@ func TestOSVGoPull(t *testing.T) {
 	if note := e.shown(osvGoFeedID).Error; note == nil || !strings.Contains(*note, "Reviewed affected ranges of 3 catalogue CVEs") {
 		t.Errorf("held note %v", note)
 	}
-	catalogue("CVE-2026-52845") // entered the catalogue since: the archive did not change
+	stored := rowsOf(t, e.db, "feeds_line_cve")
+	catalogue("CVE-2026-52845") // entered the catalogue since: its statement is stored already
 	e.setNow(e.clock().Add(25 * time.Hour))
 	if err := e.svc.Fetch(t.Context(), osvGoFeedID); err != nil {
 		t.Fatal(err)
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 4 || o.count("/Go/all.zip") != 2 {
+	if n := catalogueCovers(t, e.db); n != 4 || rowsOf(t, e.db, "feeds_line_cve") != stored || o.count("/Go/all.zip") != 2 {
 		t.Errorf("after a 304: covers %d, requests %d", n, o.count("/Go/all.zip"))
 	}
 	if h := o.all(); len(h) != 2 || h[1].header.Get("If-None-Match") != `"g1"` {
@@ -341,7 +342,7 @@ func TestOSVGoPull(t *testing.T) {
 	if err := e.svc.Fetch(t.Context(), osvGoFeedID); err != nil {
 		t.Fatal(err)
 	}
-	if note := e.shown(osvGoFeedID).Error; o.count("/Go/all.zip") != 2 || rowsOf(t, e.db, "feeds_line_cve") != 4 || note == nil ||
+	if note := e.shown(osvGoFeedID).Error; o.count("/Go/all.zip") != 2 || rowsOf(t, e.db, "feeds_line_cve") != stored || note == nil ||
 		!strings.Contains(*note, "Not updated: no device runs Caddy now.") {
 		t.Errorf("no Caddy device: %d requests, note %v", o.count("/Go/all.zip"), *note)
 	}

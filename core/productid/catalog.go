@@ -86,6 +86,8 @@ type Product struct {
 	Scheme string
 	Trains Trains
 	Class  Class
+	// LinesOf is the id of the product on whose release lines this one ships (ASP.NET Core on .NET's); "" for its own only.
+	LinesOf string
 	// VersionMap rewrites a version as a source reports it into the vendor's own notation before its release line is read
 	// (Canonical): Java on Windows reports "8.0.4910.10" for Java 8 Update 491 ("1.8.0_491"). Data, never per-product code.
 	VersionMap []VersionMap
@@ -138,6 +140,7 @@ type fileEntry struct {
 	Record        []string      `json:"record"`
 	KEVShared     []string      `json:"kev_shared"`
 	VersionMap    []fileMap     `json:"version_map"`
+	LinesOf       string        `json:"release_lines_of"`
 }
 
 // fileMap is one row of a product's version_map: an expression over the whole reported version and its rewrite ("$1" groups).
@@ -281,6 +284,11 @@ func load(fsys fs.FS, curated, kev []byte) (*catalogue, error) {
 			}
 		}
 	}
+	for _, e := range c.entries {
+		if e.p.LinesOf != "" && (!ids[e.p.LinesOf] || e.p.LinesOf == e.p.ID) {
+			return nil, fmt.Errorf("%w: %q: release_lines_of %q is not another product", errData, e.p.ID, e.p.LinesOf)
+		}
+	}
 	if err := c.addCurated(curated, kev); err != nil {
 		return nil, fmt.Errorf("%w: curated.json: %w", errData, err)
 	}
@@ -306,7 +314,7 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		return nil, fmt.Errorf("scheme %q is not a core/versionscheme scheme", fe.Scheme)
 	}
 	p := Product{ID: fe.ID, Display: fe.Display, Vendor: fe.Vendor, Product: fe.Product, Key: Key(fe.Vendor, fe.Product), Also: fe.Also,
-		Scheme: fe.Scheme, Trains: fe.Trains, Class: fe.Class, VersionPrefix: fe.VersionPrefix}
+		Scheme: fe.Scheme, Trains: fe.Trains, Class: fe.Class, VersionPrefix: fe.VersionPrefix, LinesOf: fe.LinesOf}
 	for _, w := range fe.VersionPrefix {
 		if !versionPrefixRE.MatchString(w) {
 			return nil, fmt.Errorf("version_prefix %q must be lower-case letters, then a space or a hyphen", w)

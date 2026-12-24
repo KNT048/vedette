@@ -2,7 +2,9 @@ package feeds
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -110,6 +112,79 @@ func TestReleaseLinesPull(t *testing.T) {
 	}
 	if n := rowsOf(t, e.db, "feeds_release_line"); n != 1 {
 		t.Errorf("switched off: %d rows, want them kept", n)
+	}
+}
+
+// A line's end is stored only where the source says nobody maintains it: the later of its end of life and its end of extended support;
+// a line given twice keeps the later end, and is maintained when either says so.
+func TestEOLReleaseLines_Ends(t *testing.T) {
+	t.Parallel()
+	var f eolFile
+	if err := json.Unmarshal([]byte(`{"result":[{"name":"acme","identifiers":[{"type":"cpe","id":"cpe:2.3:a:acme:widget"}],"releases":[
+{"name":"1","releaseDate":"2019-01-01","isMaintained":false,"eolFrom":"2021-01-01"},
+{"name":"2","releaseDate":"2020-01-01","isMaintained":false,"eolFrom":"2022-01-01","eoesFrom":"2024-01-01"},
+{"name":"3","releaseDate":"2021-01-01","isMaintained":true,"eolFrom":"2023-01-01","eoesFrom":"2027-01-01"},
+{"name":"4","releaseDate":"2022-01-01","eolFrom":"2023-01-01"},
+{"name":"5","releaseDate":"2023-01-01","isMaintained":false,"eolFrom":null},
+{"name":"6","releaseDate":"2024-01-01","isMaintained":false,"eolFrom":"2025-01-01"},
+{"name":"6","releaseDate":"2024-02-01","isMaintained":false,"eolFrom":"2026-01-01"},
+{"name":"7","releaseDate":"2024-01-01","isMaintained":false,"eolFrom":"2025-01-01"},
+{"name":"7","releaseDate":"2024-02-01","isMaintained":true}]}]}`), &f); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, l := range eolReleaseLines(f) {
+		got[l.Line] = l.EOL
+	}
+	want := map[string]string{"1": "2021-01-01", "2": "2024-01-01", "3": "", "4": "", "5": "", "6": "2026-01-01", "7": ""}
+	if !maps.Equal(got, want) {
+		t.Errorf("ends %v, want %v", got, want)
+	}
+}
+
+// A box whose release lines were stored before the end day existed asks one pull at its start: the release days did not change, and
+// the rows are written again for their ends alone.
+func TestReleaseLinesPull_StoredWithoutEndsAsksOneRead(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(eolFeedID)
+	e.setURL(eolFeedID, o.url("/eol/products/full"))
+	o.body("/eol/products/full", `"w1"`, `{"result":[{"name":"nodejs","releases":[{"name":"22","releaseDate":"2024-04-24","isEol":false,"eolFrom":"2027-04-30"}]},
+{"name":"acme","identifiers":[{"type":"cpe","id":"cpe:2.3:a:acme:widget"}],"releases":[{"name":"1","releaseDate":"2019-01-01","isEol":true,"isMaintained":false,"eolFrom":"2021-01-01"}]}]}`)
+	if err := e.svc.Fetch(t.Context(), eolFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.feed(eolFeedID); got.Status != "ok" || rowsOf(t, e.db, "feeds_release_line") != 1 {
+		t.Fatalf("first pull: %+v %v", got, orEmpty(got.Error))
+	}
+	owed := func() bool {
+		e.svc.reqMu.Lock()
+		e.svc.requests = nil
+		e.svc.reqMu.Unlock()
+		e.svc.askLineEnds(t.Context())
+		_, asked := e.svc.requestFor(eolFeedID)
+		return asked
+	}
+	if owed() {
+		t.Error("rows stored with their ends ask for no read")
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_release_line SET eol = NULL`)
+		return err
+	})
+	if !owed() {
+		t.Fatal("rows without ends ask for no read")
+	}
+	if err := e.runPull(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewStore(e.db).ReleaseLines(t.Context(), []ProductKey{{Vendor: "acme", Product: "widget"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls := got[ProductKey{Vendor: "acme", Product: "widget"}]
+	if len(ls) != 1 || ls[0].EOL.Format(time.DateOnly) != "2021-01-01" || owed() {
+		t.Errorf("after the read: %+v", ls)
 	}
 }
 

@@ -110,7 +110,7 @@ func (w Window) keptSQL() string {
 	return `SELECT cve FROM feeds_kev UNION ` + listedFactsSQL() + ` UNION ` + w.keptSignalsSQL(nil)
 }
 
-// listedFactsSQL is the CVEs a signed facts file of a line source that keeps its CVEs names (keepsCVEs: the makers' advisories),
+// listedFactsSQL is the CVEs a signed facts file of a line source that keeps its CVEs names (keepingSources: the makers' advisories),
 // while that feed is on: kept like an exploited list's, whatever their age, and asked for by ID (publicListedSQL).
 func listedFactsSQL() string {
 	return `SELECT l.cve FROM feeds_line_cve l JOIN feeds_source fs ON fs.id = l.source_id AND fs.enabled = 1 WHERE l.source_id IN (` + keepingSourcesSQL() + `)`

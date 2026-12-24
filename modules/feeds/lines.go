@@ -38,9 +38,10 @@ const (
 	nodeLineNotice = "MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines."
 	eolNotice      = "MIT, endoflife.date. Facts only: release lines, their first release and support dates; never a CVE verdict on its own."
 
-	// lineStaleAfter is how far past its interval a line source may be before its conventions say nothing (LineCover.Stale): an
-	// explicit row stays valid, "not listed means not affected" needs a fresh statement.
-	lineStaleAfter = 24 * time.Hour
+	// lineFreshAge is how old a line source's last good pull may be before its conventions say nothing (LineCover.Stale): an explicit
+	// row stays valid, "not listed means not affected" needs a fresh statement. A distribution's age (DistroFreshAge): an outage of
+	// hours or a few days changes nothing.
+	lineFreshAge = DistroFreshAge
 )
 
 // Conventions of line-sources.json: what a listed row states (Listed) and what a line the source does not list means (Absent).
@@ -497,7 +498,10 @@ type eolFile struct {
 			ReleaseDate string  `json:"releaseDate"`
 			IsEol       bool    `json:"isEol"`
 			EolFrom     *string `json:"eolFrom"`
-			Latest      *struct {
+			// EoesFrom is the end of extended (paid) support, after EolFrom; IsMaintained says someone still maintains the line.
+			EoesFrom     *string `json:"eoesFrom"`
+			IsMaintained *bool   `json:"isMaintained"`
+			Latest       *struct {
 				Date string `json:"date"`
 			} `json:"latest"`
 		} `json:"releases"`
@@ -508,7 +512,7 @@ type eolFile struct {
 // per release line its release day and end of security support (assessed_until and eol: the day the vendor stops assessing the line),
 // and the day of its latest release. A line that is past its end with no day given, or has no release day, is not stored: its
 // support is unknown. From the same file, releases is the first release day of every release line of every product it names by a
-// CPE (eolReleaseLines), whatever the catalogue names; the stats count the support lines only.
+// CPE, with the day its maintenance ended (eolReleaseLines), whatever the catalogue names; the stats count the support lines only.
 func parseEOL(body []byte, names map[string]string) (support []lineSupport, releases []releaseLine, st Stats, err error) {
 	var f eolFile
 	if err := json.Unmarshal(body, &f); err != nil || len(f.Result) == 0 {
@@ -603,8 +607,9 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 	return p, nil
 }
 
-// applyLines replaces what a line source states with stmts, keeping only the catalogue's CVEs (INV-34). A statement that did not
-// change keeps the day it was first stated, so an unchanged index changes nothing for findings. changed: the CVEs whose rows changed.
+// applyLines replaces what a line source states with stmts, every one, whether or not the catalogue holds the CVE: a CVE that
+// enters the catalogue later finds its statement, whenever the source was last pulled. A statement that did not change keeps the day
+// it was first stated, so an unchanged index changes nothing for findings. changed: the catalogue's CVEs whose rows changed.
 func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string, stmts []lineStatement) (changed []string, err error) {
 	old, days, err := lineSigs(ctx, tx, sourceID)
 	if err != nil {
@@ -630,15 +635,9 @@ func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string,
 				comps = string(b)
 			}
 		}
-		// a source whose facts list keeps its CVEs (keepsCVEs) stores every statement: the window keeps the CVE and its records are
-		// asked for by ID; any other source's statement of a CVE the catalogue does not hold is dropped
-		res, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds, components)
-SELECT ?, ?, ?, ?, ?, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM feeds_cve WHERE cve = ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps, keepsCVEs(sourceID), st.CVE)
-		if err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds, components)
+VALUES (?, ?, ?, ?, ?, ?, ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps); err != nil {
 			return nil, fmt.Errorf("feeds: write line rows: %w", err)
-		}
-		if n, _ := res.RowsAffected(); n == 0 { // not a catalogue CVE
-			continue
 		}
 		for _, r := range st.Rows {
 			var plat any
@@ -668,7 +667,29 @@ explicit, platforms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, sourceID, st.Produc
 			set[id[strings.Index(id, "|CVE-")+1:]] = true
 		}
 	}
-	return slices.Sorted(maps.Keys(set)), nil
+	return inCatalogue(ctx, tx, slices.Sorted(maps.Keys(set)))
+}
+
+// inCatalogue keeps the CVEs of cves the catalogue holds, in their order: a statement of any other CVE changes nothing a match reads.
+func inCatalogue(ctx context.Context, tx *sql.Tx, cves []string) ([]string, error) {
+	list, err := json.Marshal(cves)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: changed line rows: %w", err)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT j.value FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = j.value) ORDER BY j.value`, string(list))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: changed line rows: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return nil, fmt.Errorf("feeds: changed line rows: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 // lineSigs is, per product|cve a line source states, its ref, builds, parts and rows as one text, and the day it was stated.
@@ -871,7 +892,7 @@ func (s *Store) LineData(ctx context.Context, cves []string, now time.Time) ([]L
 			continue
 		}
 		on[r.ID] = true
-		stale[r.ID] = r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) > interval(r.IntervalHours)+lineStaleAfter
+		stale[r.ID] = r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) >= lineFreshAge
 	}
 	list, _ := json.Marshal(cves)
 	rdr := s.db.Reader()
@@ -986,15 +1007,15 @@ func LineProducts() []string {
 	return slices.Compact(out)
 }
 
-// LineCVEs is the CVEs a line source that is on states rows for, of the given catalogue product keys: the match set compares them
-// even before NVD or the CVE record name the product with a range.
+// LineCVEs is the catalogue's CVEs a line source that is on states rows for, of the given catalogue product keys: the match set
+// compares them even before NVD or the CVE record name the product with a range.
 func (s *Store) LineCVEs(ctx context.Context, products []string) ([]string, error) {
 	if len(products) == 0 {
 		return nil, nil
 	}
 	ps, _ := json.Marshal(products)
 	q, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT c.cve FROM feeds_line_cve c JOIN feeds_source s ON s.id = c.source_id AND s.enabled = 1
-WHERE c.product IN (SELECT value FROM json_each(?)) ORDER BY c.cve`, string(ps))
+WHERE c.product IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM feeds_cve v WHERE v.cve = c.cve) ORDER BY c.cve`, string(ps))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: line CVEs: %w", err)
 	}
@@ -1045,7 +1066,8 @@ WHERE c.source_id IN (SELECT value FROM json_each(?))`, string(list))
 // lineHeld is the held note of a line source: how many catalogue CVEs it speaks about, for which products.
 func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 	var n, lines int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*), (SELECT count(*) FROM feeds_line_status WHERE source_id = ?) FROM feeds_line_cve WHERE source_id = ?`, id, id).Scan(&n, &lines); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*), coalesce(sum((SELECT count(*) FROM feeds_line_status s WHERE s.source_id = c.source_id AND s.product = c.product
+AND s.cve = c.cve)), 0) FROM feeds_line_cve c WHERE c.source_id = ? AND EXISTS (SELECT 1 FROM feeds_cve v WHERE v.cve = c.cve)`, id).Scan(&n, &lines); err != nil {
 		return "", err
 	}
 	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedRanges {
@@ -1068,16 +1090,10 @@ func supportHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 		"one fact of a not-affected proof. Never a CVE verdict on its own.", grouped(n), grouped(dated)), nil
 }
 
-// keepsCVEs says the line source's signed facts file is a public list whose CVEs the reporting window keeps like an exploited list's
-// (a by-name source: the makers' advisories, INV-34, INV-64): the same file reaches every box, so asking NVD and the CVE Program for
-// its CVEs by ID tells nothing about the devices, and a box whose catalogue does not hold such a CVE yet gets it.
-func keepsCVEs(id string) bool {
-	cat, err := lineCat()
-	return err == nil && cat.sources[id].ByName
-}
-
-// keepingSources is the ids of the line sources keepsCVEs holds (by name), sorted; ids are line-sources.json's feed ids, checked
-// against the built-in feeds ([a-z0-9-]).
+// keepingSources is the ids of the line sources whose signed facts file is a public list whose CVEs the reporting window keeps like an
+// exploited list's (the by-name sources: the makers' advisories, INV-34, INV-64), sorted. The same file reaches every box, so asking
+// NVD and the CVE Program for its CVEs by ID tells nothing about the devices, and a box whose catalogue does not hold such a CVE yet
+// gets it. The ids are line-sources.json's feed ids, checked against the built-in feeds ([a-z0-9-]).
 func keepingSources() []string {
 	cat, err := lineCat()
 	if err != nil {
@@ -1105,17 +1121,3 @@ func keepingSourcesSQL() string {
 
 // feedIDRE is a built-in feed's id as it may stand in a query.
 var feedIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-
-// pruneLines drops the line statements of CVEs the catalogue no longer keeps (INV-34), but those of a source whose facts list keeps
-// its CVEs (keepsCVEs): its own next pull replaces them, and the window keeps their CVEs until it drops them.
-func pruneLines(ctx context.Context, tx *sql.Tx) error {
-	keep, err := json.Marshal(append([]string{}, keepingSources()...))
-	if err != nil {
-		return fmt.Errorf("feeds: prune line rows: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE cve NOT IN (SELECT cve FROM feeds_cve)
- AND source_id NOT IN (SELECT value FROM json_each(?))`, string(keep)); err != nil {
-		return fmt.Errorf("feeds: prune line rows: %w", err)
-	}
-	return nil
-}

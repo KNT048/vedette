@@ -744,6 +744,7 @@ VALUES ('CVE-2026-93051', 'nvd', 'a', ?, ?, ?, '', '', '', '4.0')`, rk.Vendor, r
 	exec(`DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-93050'`)
 	step("the record's last range of those names gone", true, false)
 	exec(`DELETE FROM feeds_cve WHERE cve = 'CVE-2026-93003'`)
+	exec(`INSERT INTO feeds_cve (cve, published, nvd_status, updated_at) VALUES ('CVE-2026-93040', '2026-10-14T00:00:00.000Z', 'Analyzed', '2026-11-01T00:00:00.000Z')`) // a line source's CVE is compared once the catalogue holds it
 	step("a CVE gone with its rows", true, false)
 	exec(`INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref) VALUES ('nodejs-security-wg', 'node.js|node.js', 'CVE-2026-93040', ?, '')`,
 		time.Now().Format(time.DateOnly))

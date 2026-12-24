@@ -1158,7 +1158,8 @@ distribution (`statedOnly`: alpine-osv; redhat-osv, alma-osv and redhat-vex) for
   published dates, `HaveSince`, `Catalogue`, `MatchStamp`, `MatchChanges`: the CVEs each committed write changed in the tables a match
   entry is built from, the products whose release lines it changed (`MatchChange.Products`, normalised product names: an entry
   whose rows name one is built again), and a count of the changes of what is read anew for every match set (`MatchChange.PerSet`: the
-  scores, the line sources' words and whether they are stale), `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
+  scores, the line sources' words and whether they are stale, the makers' identity index, the reporting window's setting),
+  `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
   `notifyfindings.go`: `UrgencyReader`), logs (`logsioc.go`: indicator lookups), ai and mcp-server (`Brief`, indicator lookups, the
   hot table), reports (`reports.go`: `KevVulns`, feed staleness), `core/winrel` (Windows releases), `scripts/release` (signal seed).
 

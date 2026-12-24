@@ -119,8 +119,9 @@ VALUES (?, 'cna', '', 'acme', 'routeros', '', '1.0', '', '', '2.0', 'unaffected'
 	if !reflect.DeepEqual(distro, wantDistro) {
 		t.Errorf("ListedDistro %+v, want %+v", distro, wantDistro)
 	}
-	none, err := feed.readVulnsOf(ctx, []string{})
-	if err != nil || len(none) != 0 {
-		t.Fatalf("a read of no CVEs: %d entries, %v, want none", len(none), err)
+	for _, cves := range [][]string{{}, {"CVE-2026-92999"}} { // none, and one on no list
+		if none, err := feed.readVulnsOf(ctx, cves); err != nil || len(none) != 0 {
+			t.Fatalf("a read of %v: %d entries, %v, want none", cves, len(none), err)
+		}
 	}
 }

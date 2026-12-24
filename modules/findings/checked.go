@@ -351,7 +351,11 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 				// a reading the shared feed gave is marked so (Evidence.Community): the lists say "From the community", never "your AI"
 				ev := Evidence{Summary: aiReadNote(q, *by), CheckedAt: now, Community: by.IsCommunity()}
 				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIRead, ev); ok {
-					d.Fix = by.fix(*q.Detail.Check) // the fix the quote names, never one the AI only proposed
+					// the fix the quote names, never one the AI only proposed; with none, FixOf's own where it is the release the vendor lists
+					listed, ok := listedFix(a, lines[q.SoftwareID].sw, v)
+					if fx := by.fix(*q.Detail.Check); fx.Kind != FixUnknown || !ok || d.Fix != listed {
+						d.Fix = fx
+					}
 					dets[k] = d
 					if by.IsCommunity() {
 						shared = append(shared, checkUnit{key: q.CheckKey, cve: q.CVE, id: *q.Detail.Check, q: q, devs: []string{a.ID}})

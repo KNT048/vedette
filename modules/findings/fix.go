@@ -24,6 +24,7 @@ import (
 //   - otherwise the nearest release outside every range of the CVE that applies to the line (update);
 //   - an exploited entry that states its product end of life (Vuln.endOfLife), on a line its key or its own unbounded rows name: no
 //     fix will come, replace the product (end_of_life);
+//   - no range names a fix and the vendor's one-way list of its releases' fixes does, on the line's own release line (update; listedFix);
 //   - no range that applies has an end: no fix yet (none_yet);
 //   - anything else (the ranges do not say, the version cannot be read): unknown.
 //
@@ -85,6 +86,9 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	// with no bound): no fix will come (INV-4n)
 	if _, eol := v.endOfLife(); eol && (keyedTo(s, v) || eolUnbounded(in, v, nil)) {
 		return Fix{Kind: FixEndOfLife}
+	}
+	if f, ok := listedFix(a, s, v); ok { // no range names a fix, and the vendor's list of what each release fixes does
+		return f
 	}
 	if noEnd(in, v, key) {
 		return Fix{Kind: FixNoneYet}

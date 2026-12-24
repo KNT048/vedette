@@ -829,7 +829,7 @@ func (st LineStatement) asCheck(id CheckID) Check {
 	}
 	if held != "" {
 		c.Confidence, c.held = ConfidenceLikely, true
-		c.Reason = oneLine("Vedette did not take this by itself: "+st.heldWhy()+". "+st.Reason, 600)
+		c.Reason = st.heldReason()
 		return c
 	}
 	if st.declinedBy != "" {

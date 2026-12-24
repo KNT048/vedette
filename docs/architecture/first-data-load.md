@@ -60,7 +60,8 @@ source is named in the device's check (`missing_data`) until it ends a pull or a
 check, while the fact that the data loaded once stays.
 
 A release that changes the CVE record reader (`recordReader`) makes the box read every stored record again once, from the copies it
-keeps (usually no download: only records without a usable copy make it read the whole list again; about 130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls). It is not a first load:
+keeps (usually no download: only records without a usable copy make it read the whole list again; about 130,000 records, under 2 minutes on 2 CPU threads, split across
+pulls; only the records that come out otherwise are written). It is not a first load:
 nothing waits for it, and matching goes on with the rows stored so far. Keep it whole (feeds INV-68): ranges an older reader stored
 can be wrong, and guessing which records a new rule changes leaves some of them wrong.
 

@@ -201,3 +201,68 @@ func TestResolve_OriginOfTheReadingCompared(t *testing.T) {
 		t.Errorf("origin %q, fix %+v, want NVD's and an update to 6.0.21", d.RangeOrigin, d.Fix)
 	}
 }
+
+// Microsoft's list names the release that fixes the CVE on the version's channel: the fix of a finding no range names a fix for. It
+// names none for a version at or past that release, for a channel it does not list, or for a distribution's package, and a range that
+// names a fix comes first.
+func TestFixOf_DotnetListedRelease(t *testing.T) {
+	t.Parallel()
+	v := Vuln{CVE: "CVE-2026-58649", Published: dotnetDay, NVDAnswered: true, LineCovers: []LineCover{dotnetCover(t, dotnetDay)},
+		Lines:    []LineRow{dotnetFixed(t, "8.0", "8.0.31"), dotnetFixed(t, "10.0", "10.0.12")},
+		Affected: []Affected{{CPE: "cpe:2.3:a:microsoft:.net:11.0.0:preview1:*:*:*:*:*:*"}}}
+	fixOf := func(v Vuln, s Software) Fix {
+		return FixOf(Asset{ID: "app", Name: "app-01", OS: "Windows Server 2022", Software: []Software{s}}, s, v)
+	}
+	for ver, want := range map[string]Fix{
+		"10.0.1":  {Kind: FixUpdate, Version: "10.0.12"},
+		"8.0.19":  {Kind: FixUpdate, Version: "8.0.31"},
+		"10.0.12": {Kind: FixUnknown},
+		"9.0.3":   {Kind: FixUnknown},
+	} {
+		if got := fixOf(v, dotnetSW(ver)); got != want {
+			t.Errorf("%s: %+v, want %+v", ver, got, want)
+		}
+	}
+	ranged := v
+	ranged.Affected = []Affected{dotnetNVD("10.0.0", "10.0.11")}
+	if got := fixOf(ranged, dotnetSW("10.0.1")); got.Version != "10.0.11" {
+		t.Errorf("a range that names a fix: %+v, want its release", got)
+	}
+	pkg := dotnetSW("10.0.1")
+	pkg.Packaged, pkg.PkgVersion, pkg.PkgSource = true, "10.0.1-0ubuntu1", "dotnet10"
+	a := Asset{ID: "app", Name: "app-01", OS: "Ubuntu 24.04", Software: []Software{pkg}}
+	if f, ok := listedFix(a, pkg, v); ok {
+		t.Errorf("a distribution's package: %+v, want no upstream release", f)
+	}
+}
+
+// A finding the AI's reading opens names no fix of its own when the quote's bounds are not this product's; the vendor's list of what
+// each release fixes gives it one.
+func TestLineReading_TheListedReleaseIsTheFix(t *testing.T) {
+	t.Parallel()
+	const cve, quote = "CVE-2026-58649", "microsoft net100runtime: affected from 10.0.0 before 10.0.111, 10.0.400 [cna]"
+	e := newEnv(t)
+	e.inv.assets = map[string]AssetView{"app": {ID: "app", Hostname: ptr("app-01"), IP: "192.0.2.10", Kind: "server", Approved: true}}
+	e.inv.match = map[string]Asset{"app": {ID: "app", Name: "app-01", OS: "Windows Server 2022", Software: []Software{dotnetSW("10.0.1")}}}
+	e.feeds.vulns = []Vuln{{CVE: cve, Published: dotnetDay, NVDAnswered: true, Origin: RangeNVD, LineCovers: []LineCover{dotnetCover(t, dotnetDay)},
+		Lines:    []LineRow{dotnetFixed(t, "10.0", "10.0.12")},
+		Affected: []Affected{{CPE: "cpe:2.3:a:microsoft:.net:11.0.0:preview1:*:*:*:*:*:*"}}}}
+	e.feeds.unlisted = map[string]bool{cve: true}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.SetChecker(&fakeChecker{budget: ReadBudget{Auto: true}, pages: map[string][]FetchedPage{},
+		verdicts: map[string]ProposeVerdict{cve + "|10.0.1": {Status: StatementAffected, Line: "10.0", InferredFrom: "microsoft net100runtime", Quote: quote,
+			Reason: "Microsoft lists the runtime as affected from 10.0.0."}},
+		records: map[string]CVERecordText{cve: {Description: "Origin validation error in .NET.", Rows: []RecordRow{{Vendor: "microsoft", Product: "net100runtime", Text: quote}}}}})
+	runCheck(t, e)
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cve + `' AND range_origin = 'ai_read' AND state = 'open'`); n != 1 {
+		t.Fatalf("%d findings the AI's reading opened, want 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cve + `' AND fix_kind = 'update' AND fix_version = '10.0.12'`); n != 1 {
+		t.Error("the finding does not name 10.0.12, the release Microsoft's list says fixes it")
+	}
+}

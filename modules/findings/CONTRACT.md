@@ -352,7 +352,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-7 One match pass.** Reconcile reads every device and asks feeds once for the match set (`Feeds.MatchSet`). A CVE that matches
   with version evidence is a finding whatever its urgency. Every finding whose CVE is in the set and that the pass no longer detects
   goes away the way the data says. A pass that changes nothing writes nothing; a device whose inputs did not move is not matched
-  again (`matchstamp.go`): what a distribution's data says is an input of the devices that run its packages alone, and an EPSS score of
+  again (`matchstamp.go`): what a distribution's data says is an input of the devices that run its packages or name it as their system (for a CVE limited
+  to some platforms, of every device), and an EPSS score of
   those with a finding or question of the CVE (`TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain`). Findings tells feeds
   which CVEs to keep (`PinnedCVEs`).
   The match after one device's change (`OnMatchChanged`) and the pass decide a (device, CVE) the same way: one matcher on the same
@@ -639,7 +640,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   covers the version, as a reviewed database's. Its convention rows (`explicit` false) hold as every convention does (fresh, not older
   than the CVE, no NVD row covering the version, never a proof) and, with line-sources.json `convention_needs_ranges`
   (`LineCover.NeedsRanges`), only where an NVD or record row names the product (`productRows`): a CVE no one else assessed is not decided
-  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`.
+  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`. The release it names is also the fix
+  of a finding something else opened on the line when no range names one, the AI's reading included (`listedFix`; never an upstream
+  release for a distribution's package). `TestFixOf_DotnetListedRelease`, `TestLineReading_TheListedReleaseIsTheFix`.
   A raise-only source (line-sources.json `raise_only`, `LineCover.RaiseOnly`) opens findings and never closes or downgrades one: its
   affected rows are read as any affected row, with the fix release they name (the brief and the fix step use it), and every fixed,
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE
@@ -929,7 +932,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); an exploited CVE proposed not affected is confirmed one by one only (the bulk confirm of Review AI answers refuses it, and an
   exploited list that cannot be read confirms nothing). A **held answer** (`heldanswer.go`) is a proposal too: the AI answered
   "affected" or "not affected", the box found its quote in the CVE record (as digested) or on the vendor's own page, and no rule let it
-  decide the version (`verdictFor` is ""); it carries why Vedette did not take it by itself, is read from the stored reading (no AI
+  decide the version (`verdictFor` is ""); it says that Vedette could not check it and gives the AI's reason (never what the
+  quote lacks: `TestHeld_TheReasonHoldsBesideEveryQuote`), is read from the stored reading (no AI
   call), opens, holds and closes nothing, never speaks for another line and is never deferred (P-13), nor researched because it is one
   (`researchItems`). It stays unsure when the quote was not found, the page is a third party's or the page or passage is about another
   CVE, the later-line check refused it, the record has its own row of the product on the line, the quote places the version the other
@@ -2433,7 +2437,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   step of each of its fix blocks (displaykept.go, `displayTx`). A change retires the parts that read what changed, and no others: the
   device's findings and questions, the checks and readings of its CVEs (the database tells of every commit, `partTables`), its rows as
   the matcher reads them (inventory's events, an identity of one of its software names, a Windows release learned), whether a person
-  ignored it, and what Feeds says about the CVEs the part asked for (`readsCVEs`, `FollowedFeeds`). A new box writes a page of a pull
+  ignored it, and what Feeds says about the CVEs the part asked for (`readsCVEs`, `FollowedFeeds`). A change of what every answer reads
+  retires every part: the Feeds module or a feed switched, the CNA list, the scores, the line sources' words, release lines, the
+  identity index, the reporting window, or which distributions' data is on or loading. A new box writes a page of a pull
   every few seconds for hours: it costs the pages nothing unless it names a CVE they show, and a match costs them the part of its device.
   A read is told of every change from before its transaction begins, so it is never served, and never leaves, a part of another state
   than its own (`TestDisplayKept_TheShownAnswerIsAlwaysTheComputedOne`, `TestDisplayKept_AnOlderTransactionKeepsNothing`). A part is kept

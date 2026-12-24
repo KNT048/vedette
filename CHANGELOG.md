@@ -45,7 +45,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ### Fixed
 - A new box stays fast while its vulnerability data loads: pages no longer wait for the sources that write for hours after the installation, a device with many programs is no longer matched again and again while the AI names them (saving could fail meanwhile because the database was busy), and only the devices a change concerns are matched again.
+- Matching a device and showing its findings read only the catalogue rows they need: about a quarter of a second less each time on a small box, and the pages are ready sooner after a change of a device.
 - After an update that reads the stored CVE records again, only the records that now read differently are written and matched again, and the re-read takes about 40 % less time.
+- The database's write-ahead log file no longer stays at its largest size, which was hundreds of MB on a new box: it goes back to 64 MB once its content is in the database.
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 - Copy buttons work on plain http and say when the browser refuses.
@@ -55,6 +57,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An old CVE is no longer asked about on a release line that came out long after it (Java 21, .NET 10, SQL Server 2022, Tomcat 11).
 - An update no longer claims to cover CVEs published after it: .NET 6 showed 81 CVEs as covered by 6.0.35.
 - What vendors state about a CVE is kept even when the box learns of the CVE later.
+- A finding your AI opened names the release that fixes it when the vendor's own release list does (.NET).
 
 ## [1.2.4] - 2026-12-23
 

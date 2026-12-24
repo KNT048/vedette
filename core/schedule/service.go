@@ -54,12 +54,20 @@ var (
 )
 
 // SkipError is an owner's refusal to start: Reason says why, for the person ("Scanning is off").
-type SkipError struct{ Reason string }
+type SkipError struct {
+	Reason string
+	// Fault says something is broken (the worker is gone, a key is refused), not that a person chose it (a module or a feature
+	// is off): skips of this kind in a row are counted and become a problem.
+	Fault bool
+}
 
 func (e *SkipError) Error() string { return "schedule: skipped: " + e.Reason }
 
 // Skip returns the error an owner's Start gives when it does not start this time.
 func Skip(reason string) error { return &SkipError{Reason: reason} }
+
+// Fault is Skip for something that is broken.
+func Fault(reason string) error { return &SkipError{Reason: reason, Fault: true} }
 
 // HoldError is an owner's refusal that is expected to pass (a check is running, the scanner is not ready): the due time is not used
 // up, it stays due and the owner is asked again at the next tick, and the reason shows meanwhile.

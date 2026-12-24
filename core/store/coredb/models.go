@@ -14,6 +14,9 @@ type CoreAudit struct {
 	Action   string
 	Target   string
 	Detail   *string
+	Ip       *string
+	Via      *string
+	Session  *string
 }
 
 type CoreChainAnchor struct {
@@ -93,6 +96,45 @@ type CoreEventLog struct {
 	Data     string
 }
 
+type CoreHealthEpisode struct {
+	ID         string
+	Code       string
+	ObjectID   string
+	Object     string
+	CheckName  string
+	Level      string
+	Detail     string
+	Link       string
+	Devices    string
+	FirstSeen  string
+	OpenedAt   *string
+	EndedAt    *string
+	EndReason  *string
+	IncidentID *string
+	SendState  *string
+	ClosedAt   *string
+	Tries      int64
+	NextTryAt  *string
+	UpdatedAt  string
+}
+
+type CoreHealthLine struct {
+	ID      string
+	Module  string
+	Level   string
+	Message string
+	Error   string
+	Count   int64
+	FirstAt string
+	LastAt  string
+}
+
+type CoreHealthState struct {
+	Key       string
+	Value     string
+	UpdatedAt string
+}
+
 type CoreJobRun struct {
 	ID         string
 	Module     string
@@ -121,31 +163,34 @@ type CoreOrg struct {
 }
 
 type CoreRun struct {
-	ID           string
-	Module       string
-	Kind         string
-	Lane         string
-	Title        string
-	Trigger      string
-	TriggerNote  *string
-	RequestedBy  string
-	ScheduleID   *string
-	SubjectKind  *string
-	SubjectID    *string
-	SubjectLabel *string
-	ParentID     *string
-	Status       string
-	WaitingFor   *string
-	StopReason   *string
-	Error        *string
-	Total        int64
-	Done         int64
-	QueuedAt     string
-	StartedAt    *string
-	EndedAt      *string
-	UpdatedAt    string
-	Priority     int64
-	Slot         *int64
+	ID            string
+	Module        string
+	Kind          string
+	Lane          string
+	Title         string
+	Trigger       string
+	TriggerNote   *string
+	RequestedBy   string
+	ScheduleID    *string
+	SubjectKind   *string
+	SubjectID     *string
+	SubjectLabel  *string
+	ParentID      *string
+	Status        string
+	WaitingFor    *string
+	StopReason    *string
+	Error         *string
+	Total         int64
+	Done          int64
+	QueuedAt      string
+	StartedAt     *string
+	EndedAt       *string
+	UpdatedAt     string
+	Priority      int64
+	Slot          *int64
+	OriginIp      *string
+	OriginVia     *string
+	OriginSession *string
 }
 
 type CoreRunItem struct {
@@ -203,6 +248,9 @@ type CoreSchedule struct {
 	LastSkipAt     *string
 	UpdatedBy      string
 	UpdatedAt      string
+	SkipFault      int64
+	FaultStreak    int64
+	FaultSince     *string
 }
 
 type CoreSecret struct {

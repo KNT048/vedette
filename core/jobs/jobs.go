@@ -38,11 +38,24 @@ type Job struct {
 	Name   string                          // unique within the module, for example "pull-kev"
 	Every  time.Duration                   // delay between the end of one run and the start of the next
 	Run    func(ctx context.Context) error // ctx is cancelled when the module is turned off (unless Housekeeping) or the scheduler stops
+	// Limit is how long one run may take before it counts as stuck; zero means DefaultLimit. The run is not cancelled: Running
+	// reports it, and the health checks tell it.
+	Limit time.Duration
 	// Housekeeping runs the job while its module is off too (SYS-5 exception). Only for a job that deletes
 	// data past the retention the customer set or the product states (CONTRACT and GUI), or over a documented storage cap (logs);
 	// it may write the audit row of that deletion. It never opens a port or a route, never calls out, and its Run must
 	// not need the module on.
 	Housekeeping bool
+}
+
+// DefaultLimit is the limit of a job that sets none.
+const DefaultLimit = time.Hour
+
+// Running is a run in progress.
+type Running struct {
+	Module, Job string
+	Since       time.Time
+	Limit       time.Duration
 }
 
 // Status is how a run ended.
@@ -100,6 +113,7 @@ type job struct {
 
 	mu     sync.Mutex
 	cancel context.CancelFunc // of the run in progress; nil when idle
+	since  time.Time          // when that run started
 }
 
 // New returns a scheduler. gate decides which modules are on and must not be nil; clock may be nil
@@ -224,6 +238,25 @@ func (s *Scheduler) Wake(module, name string) {
 	}
 }
 
+// Running returns the runs in progress, in no order.
+func (s *Scheduler) Running() []Running {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Running
+	for _, jb := range s.jobs {
+		jb.mu.Lock()
+		if jb.cancel != nil && !jb.since.IsZero() {
+			limit := jb.Limit
+			if limit <= 0 {
+				limit = DefaultLimit
+			}
+			out = append(out, Running{Module: jb.Module, Job: jb.Name, Since: jb.since, Limit: limit})
+		}
+		jb.mu.Unlock()
+	}
+	return out
+}
+
 // loop runs one job: run when the module is on (or always, for housekeeping), then wait Every (or a wake-up), forever.
 func (s *Scheduler) loop(ctx context.Context, jb *job) {
 	timer := time.NewTimer(0)
@@ -267,10 +300,13 @@ func (s *Scheduler) runOnce(parent context.Context, jb *job) {
 		cancel()
 	}
 	started := s.now()
+	jb.mu.Lock()
+	jb.since = started
+	jb.mu.Unlock()
 	err := s.call(ctx, jb)
 	cancelled := ctx.Err() != nil && err != nil // a run that finished its work counts as ok even if the cancel came late
 	jb.mu.Lock()
-	jb.cancel = nil
+	jb.cancel, jb.since = nil, time.Time{}
 	jb.mu.Unlock()
 	cancel()
 

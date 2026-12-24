@@ -121,15 +121,27 @@ type ListAuditAfterParams struct {
 	Limit int64
 }
 
-func (q *Queries) ListAuditAfter(ctx context.Context, arg ListAuditAfterParams) ([]CoreAudit, error) {
+type ListAuditAfterRow struct {
+	Seq      int64
+	ID       string
+	PrevHash string
+	Hash     string
+	Ts       string
+	User     string
+	Action   string
+	Target   string
+	Detail   *string
+}
+
+func (q *Queries) ListAuditAfter(ctx context.Context, arg ListAuditAfterParams) ([]ListAuditAfterRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAuditAfter, arg.Seq, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CoreAudit
+	var items []ListAuditAfterRow
 	for rows.Next() {
-		var i CoreAudit
+		var i ListAuditAfterRow
 		if err := rows.Scan(
 			&i.Seq,
 			&i.ID,

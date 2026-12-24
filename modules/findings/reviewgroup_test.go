@@ -263,7 +263,7 @@ func TestReviewGroups_EveryKindOfRowAddsUp(t *testing.T) {
 	if n := got.Possible + got.OlderBuild + got.VersionWaiting + got.SupportEnded; n != badge+len(c.VersionWaiting)+len(c.SupportEnded) {
 		t.Errorf("badge %+v, want %d rows and %d items", got, badge, len(c.VersionWaiting)+len(c.SupportEnded))
 	}
-	home, err := e.fh.overviewIn(t.Context(), HomeSources{}, false, e.svc.now())
+	home, err := e.fh.overviewIn(t.Context(), HomeSources{}, e.svc.now())
 	if err != nil {
 		t.Fatal(err)
 	}

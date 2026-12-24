@@ -318,13 +318,13 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     expect(await screen.findByRole('dialog', undefined, T)).toHaveTextContent('FortiClient EMS')
   })
 
-  it('a device that cannot be checked and has CVEs to review: never "No open findings"; the not-checked state and the review link', async () => {
+  it('a device that cannot be checked and has CVEs nothing decided: never "No open findings"; the not-checked state and the link to them', async () => {
     const nvr = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.check?.state === 'cannot_check' && d.risk?.code === 'possible')!
     renderApp(`/devices/${nvr.id}`, { role: 'operator' })
     const card = await screen.findByTestId('check-card', undefined, T)
     expect(document.getElementById('device-findings')).toContainElement(card)
     expect(screen.queryByText('No open findings')).toBeNull()
-    expect(screen.getByRole('link', { name: /needs? review/ })).toHaveAttribute('href', expect.stringContaining('tab=possible'))
+    expect(screen.getByRole('link', { name: '4 are not decided yet, not counted as open' })).toHaveAttribute('href', expect.stringContaining('tab=possible'))
   })
 
   it('a firmware the page shows with its version: the card never says the version is missing; Pick its product opens the form with that version filled in', async () => {

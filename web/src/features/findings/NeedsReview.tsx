@@ -20,6 +20,7 @@ import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTab
 import { ExpandToggle, ListToolbar } from '@/components/common/ListParts'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Drawer, DrawerSection } from '@/components/common/Drawer'
+import { CveList } from '@/components/common/status'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { Collapse } from '@/components/ui/collapse'
 import { TextLink } from '@/components/common/TextLink'
@@ -235,9 +236,6 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
   )
 }
 
-/** CVE IDs in a sentence, each a link to its page. */
-const CveLinks = ({ cves }: { cves: string[] }) => cves.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)
-
 /** The items under Needs you that are not CVE rows, the skipped ones shown on request. First the programs out of support, one item per
  *  program and release line over every device. Then one item per software line with no version: what to add, how many CVEs Vedette
  *  cannot check without it and the exploited ones that affect every version, never its CVEs one by one. Its one action sets the version
@@ -261,7 +259,7 @@ function Prompts({ ended, lines, devices, needle }: { ended: Ended[]; lines: Wai
             <span className="min-w-0 py-1">
               <span className="font-medium">{devices ? t('nr.version.lineOn', { software: sw, device: w.device.name }) : t('nr.version.line', { software: sw })}</span>{' '}
               {w.every_version.length ? <>{t('nr.version.cvesEvery', { count: w.count, n: fmt(w.count) })}{' '}
-                <CveLinks cves={w.every_version} />.</>
+                {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
                 : t('nr.version.cves', { count: w.count, n: fmt(w.count) })}
             </span>
             <span className="flex flex-wrap items-center gap-3">
@@ -320,7 +318,7 @@ function EndedRow({ e, devices, needle }: { e: Ended; devices: boolean; needle: 
           {t(e.skipped ? 'nr.version.unskip' : 'nr.version.skip')}
         </Button>
       </div>
-      {cves.length ? <p className="pb-1 pl-4 text-meta text-muted"><CveLinks cves={cves} /></p> : null}
+      <CveList all items={cves.map((cve) => ({ cve }))} label={t('nr.ended.undecidedOf', { software })} className="pb-1 pl-4" />
       {devices && open ? (
         <ul className="grid gap-1 pb-1 pl-4 text-meta text-muted">
           {e.devices.map((d) => (
@@ -395,7 +393,7 @@ function WindowsRevisionLine({ w, devices, onType }: { w: WaitingLine; devices: 
         <span className="font-medium">{devices ? t('nr.windows.lineOn', { software: sw, device: w.device.name, build: w.build }) : t('nr.windows.line', { software: sw, build: w.build })}</span>{' '}
         {w.releases.length > 1 ? <>{t('nr.windows.either', { client: w.releases[0], server: w.releases[1] })}{' '}</> : null}
         {w.every_version.length ? <>{t('nr.windows.cvesExploited', { count: w.count, n: fmt(w.count) })}{' '}
-          <CveLinks cves={w.every_version} />.</>
+          {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
           : t('nr.windows.cves', { count: w.count, n: fmt(w.count) })}
       </span>
       <span className="flex flex-wrap items-center gap-3">

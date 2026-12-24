@@ -1806,6 +1806,7 @@
       "skipOf": "Skip the end of support of {{software}}",
       "unskipOf": "Stop skipping the end of support of {{software}}",
       "unskipOn": "Stop skipping the end of support of {{software}} on {{device}}",
+      "undecidedOf": "Undecided CVEs of {{software}}",
       "undecided_one": "{{n}} CVE undecided",
       "undecided_other": "{{n}} CVEs undecided"
     },

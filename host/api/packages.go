@@ -5,12 +5,14 @@ package api
 // 404 unknown_command; core then reports no packages for the box (the device page says so).
 
 // Package is one installed package as dpkg lists it. Version is the full Debian version (epoch and revision kept);
-// Source is the source package (dpkg prints the package's own name when it has no Source field).
+// Source is the source package (dpkg prints the package's own name when it has no Source field), SourceVersion its version when it
+// differs from Version (added later; an older host sends none).
 type Package struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	Arch    string `json:"arch"`
-	Source  string `json:"source"`
+	Name          string `json:"name"`
+	Version       string `json:"version"`
+	Arch          string `json:"arch"`
+	Source        string `json:"source"`
+	SourceVersion string `json:"source_version,omitempty"`
 	// Who built it (added later; an older host sends none of them): the domain of its Maintainer's address (never the name or the
 	// address), the host of its Homepage, and the Origin label and host of the apt archive whose list holds this version ("" when
 	// none does, or archives of different Origins do).

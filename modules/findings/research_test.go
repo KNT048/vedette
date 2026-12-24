@@ -191,26 +191,26 @@ func TestReview_BulkConfirmExcludesExploitedUnlessNamed(t *testing.T) {
 		t.Fatalf("review %+v: want the exploited 82002", rev)
 	}
 	id := rev.Items[0].ID
-	got, err := e.svc.ConfirmReview(t.Context(), []string{id, "q-unknown"}, nil, "ana@example.com")
+	got, err := e.svc.ConfirmReview(t.Context(), []string{id, "q-unknown"}, nil, "ana@example.com", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Confirmed != 0 || len(got.Skipped) != 2 || got.Skipped[0].Reason != "exploited" || got.Skipped[1].Reason != "not_waiting" {
 		t.Fatalf("without naming it: %+v", got)
 	}
-	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-99999"}, "ana@example.com"); err != nil || got.Confirmed != 0 {
+	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-99999"}, "ana@example.com", false); err != nil || got.Confirmed != 0 {
 		t.Fatalf("naming another CVE: %+v %v", got, err)
 	}
-	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-82002"}, "ana@example.com"); err != nil || got.Confirmed != 1 {
+	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-82002"}, "ana@example.com", false); err != nil || got.Confirmed != 1 {
 		t.Fatalf("naming it: %+v %v", got, err)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_question WHERE id = '` + id + `' AND answer = 'not_affected'`); n != 1 {
 		t.Error("the confirmed answer did not answer the question")
 	}
-	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-82002"}, "ana@example.com"); err != nil || got.Confirmed != 0 || got.Skipped[0].Reason != "not_waiting" {
+	if got, err = e.svc.ConfirmReview(t.Context(), []string{id}, []string{"CVE-2026-82002"}, "ana@example.com", false); err != nil || got.Confirmed != 0 || got.Skipped[0].Reason != "not_waiting" {
 		t.Errorf("confirming twice: %+v %v", got, err)
 	}
-	if _, err := e.svc.ConfirmReview(t.Context(), nil, nil, "ana@example.com"); err == nil {
+	if _, err := e.svc.ConfirmReview(t.Context(), nil, nil, "ana@example.com", false); err == nil {
 		t.Error("an empty confirmation was accepted")
 	}
 }
@@ -228,7 +228,7 @@ func TestReview_BulkConfirmOfANotExploitedAnswer(t *testing.T) {
 	if low, _ := e.svc.Review(t.Context(), ReviewFilter{Confidence: "low"}, Page{Limit: PageMax}); low.Total != 0 {
 		t.Error("the confidence filter kept a high-confidence answer")
 	}
-	if got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com"); err != nil || got.Confirmed != 1 {
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com", false); err != nil || got.Confirmed != 1 {
 		t.Fatalf("confirm: %+v %v", got, err)
 	}
 }
@@ -277,7 +277,7 @@ func TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected(t *testing.T) 
 	if rev.Total != 1 || rev.Items[0].CVE != cveQuill || rev.Items[0].Finding == nil || rev.Items[0].Check == nil || rev.Items[0].Check.Verdict != VerdictNotAffected {
 		t.Fatalf("review %+v: want the not-affected answer beside the open finding", rev)
 	}
-	got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com")
+	got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com", false)
 	if err != nil || got.Confirmed != 1 {
 		t.Fatalf("confirm %+v %v", got, err)
 	}
@@ -421,14 +421,14 @@ func TestReview_ExploitedIsReadInsideTheConfirmation(t *testing.T) {
 		}
 		return nil
 	}
-	got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com")
+	got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Confirmed != 0 || len(got.Skipped) != 1 || got.Skipped[0].Reason != "exploited" {
 		t.Fatalf("a CVE exploited by the time of the write: %+v", got)
 	}
-	if got, err = e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, []string{cveQuill}, "ana@example.com"); err != nil || got.Confirmed != 1 {
+	if got, err = e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, []string{cveQuill}, "ana@example.com", false); err != nil || got.Confirmed != 1 {
 		t.Fatalf("named: %+v %v", got, err)
 	}
 }

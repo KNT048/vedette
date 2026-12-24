@@ -26,8 +26,8 @@ import (
 )
 
 // Distribution backport data. Ubuntu and Debian fix their packages without changing the upstream version, so a
-// patched OpenSSH stays inside NVD's affected range. Four built-in feeds say, for the CVEs of the CISA list and for the catalogue's
-// CVEs the matcher reads (the tier CVEs: tierCVEs) in the source packages and releases the devices run (DistroWant), which source
+// patched OpenSSH stays inside NVD's affected range. Four built-in feeds say, for the CVEs of the CISA list and, in the source
+// packages and releases the devices run (DistroWant), for every CVE they list, which source
 // package of which release is fixed in which distribution version, not affected, affected with no fix yet, or still being triaged;
 // findings judges a package the distribution built by these rows:
 //   - ubuntu-osv: Canonical's osv-all.tar.xz, every Ubuntu release in one file; a "fixed" event is the first fixed version, of a
@@ -91,13 +91,14 @@ const (
 	distroMaxRowsPerCVE = 20_000
 
 	// The bounds of OSV.dev's Alpine all.zip, a few times what it held on 2026-11-17. The archive is
-	// read whole into memory (a zip's directory is at its end): 9,244,018 bytes, 10,859 files, a central directory of 0.9 MB. Only the
-	// records of KEV CVEs are unpacked: the largest 26,945 bytes, all of them 582,845 bytes (any record: 44,917 bytes).
+	// read whole into memory (a zip's directory is at its end): 9,244,018 bytes, 10,859 files, a central directory of 0.9 MB. With a
+	// device's package known every record is unpacked, one at a time: 49,670,430 bytes in 12,240 files on 2026-12-24, the largest
+	// 51,140 bytes.
 	alpineMaxBytes    = 32 << 20
 	alpineMaxFiles    = 50_000
 	alpineMaxDir      = 8 << 20 // the central directory, read from the end record before the zip reader parses it
 	alpineMaxEntry    = 1 << 20
-	alpineMaxUnpacked = 64 << 20
+	alpineMaxUnpacked = 192 << 20
 	// alpineMaxRelease is the longest fixed release kept (feeds_distro_fix.fixed_version CHECK).
 	alpineMaxRelease = 100
 )
@@ -165,24 +166,23 @@ const (
 var DistroReasons = []string{DistroReasonPostponed, DistroReasonIgnored, DistroReasonMinor, DistroReasonUnimportant, DistroReasonEndOfLife,
 	DistroReasonNegligible}
 
-// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of a tier CVE (the catalogue's last 12 months, and
-// every CVE a finding pins whatever its age) only
-// the rows of a source package some device runs, in a release some device runs, since the parse of every package of every tier CVE
-// held 434,162 rows (418k of them kernel flavours no device runs) and 366 MB of peak RSS for Ubuntu's file on 2026-11-15 (KEV only:
-// 2,131 rows, 159 MB), and the not-affected statements of every release of Ubuntu's VEX file for the devices' packages 561,161 rows.
+// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of any other CVE only the rows of a source package
+// some device runs, in a release some device runs, since the parse of every package of every catalogue CVE held 434,162 rows (418k
+// of them kernel flavours no device runs) and 366 MB of peak RSS for Ubuntu's file on 2026-11-15 (KEV only: 2,131 rows, 159 MB),
+// and the not-affected statements of every release of Ubuntu's VEX file for the devices' packages 561,161 rows. Which CVEs the
+// catalogue holds does not count: a CVE that enters it later already has its rows.
 type DistroWant struct {
 	KEV      map[string]bool // CVEs whose every row is kept
-	Tier     map[string]bool // CVEs whose rows of Packages in Releases are kept
-	Packages map[string]bool // source packages as the security data names them (findings.DevicePackages)
-	// Releases are the releases the devices run as the security data names them ("26.04", "12"); nil keeps the tier rows of every
-	// release (Alpine: a package may come from another branch's repository, so every branch's row is read).
+	Packages map[string]bool // source packages as the security data names them (findings.DevicePackages); none: KEV's rows alone
+	// Releases are the releases the devices run as the security data names them ("26.04", "12"); nil keeps the packages' rows of
+	// every release (Alpine: a package may come from another branch's repository, so every branch's row is read).
 	Releases map[string]bool
-	// EveryRelease keeps a tier CVE's rows of the devices' packages in every release, not only the devices' (ubuntu-osv,
+	// EveryRelease keeps the rows of the devices' packages in every release, not only the devices' (ubuntu-osv,
 	// debian-tracker): findings reads every release the data lists for a CVE and package to tell a device's release published after
 	// the distribution fixed the CVE in each of them (findings' releasedAfterFix). Only the devices' packages are kept (no kernel
 	// flavour no device runs).
 	EveryRelease bool
-	// Since also keeps a tier CVE's rows of the devices' packages in every release at or after it (ubuntu-vex: Since is the oldest
+	// Since also keeps the rows of the devices' packages in every release at or after it (ubuntu-vex: Since is the oldest
 	// release a device runs), so a release newer than the device's that only Ubuntu's VEX file states "not affected" is still seen as
 	// listed; the older releases' "not affected" statements are the bulk of that file and are not kept. Their "affected" and "under
 	// investigation" words are kept in every release (Unfixed): the VEX file is the only one that names a triage apart from "needed"
@@ -191,19 +191,19 @@ type DistroWant struct {
 }
 
 // Unfixed says whether a row stating the CVE affected with no fix yet, or being triaged, is kept: every row Row keeps, and with Since
-// set a tier CVE's row of a device's package in any release, older than Since too (DistroWant.Since).
+// set a row of a device's package in any release, older than Since too (DistroWant.Since).
 func (w DistroWant) Unfixed(cve, release, pkg string) bool {
-	return w.Row(cve, release, pkg) || w.Since != "" && w.Tier[cve] && w.Packages[pkg]
+	return w.Row(cve, release, pkg) || w.Since != "" && w.Packages[pkg]
 }
 
 // CVE says whether some row of the CVE may be kept: its entry is read.
-func (w DistroWant) CVE(c string) bool { return w.KEV[c] || w.Tier[c] }
+func (w DistroWant) CVE(c string) bool { return w.KEV[c] || len(w.Packages) > 0 }
 
-// Row says whether the row of the CVE for the source package of the release is kept: every row of a CVE of the CISA list, and of a
-// tier CVE the rows of a package some device runs in a release some device runs (every release with EveryRelease, and those at or
-// after Since). Every status is kept (fixed, not affected, open): the matcher reads them all.
+// Row says whether the row of the CVE for the source package of the release is kept: every row of a CVE of the CISA list, and of
+// any other CVE the rows of a package some device runs in a release some device runs (every release with EveryRelease, and those
+// at or after Since). Every status is kept (fixed, not affected, open): the matcher reads them all.
 func (w DistroWant) Row(cve, release, pkg string) bool {
-	return w.KEV[cve] || w.Tier[cve] && w.Packages[pkg] &&
+	return w.KEV[cve] || w.Packages[pkg] &&
 		(w.Releases == nil || w.Releases[release] || w.EveryRelease || w.Since != "" && releaseOrder(release, w.Since) >= 0)
 }
 

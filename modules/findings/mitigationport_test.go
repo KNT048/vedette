@@ -278,7 +278,7 @@ func TestMitigation_AMarkTakesTheLinesPorts(t *testing.T) {
 	e.device(lineAt("nmap", t0.Add(-time.Hour), seenOn(80, t0.Add(-time.Hour)), seenOn(443, t0.Add(-2*time.Hour))))
 	id := e.seed()
 	e.advance(time.Minute)
-	if _, err := e.svc.MitigateQuestions(t.Context(), "a-1", "s-1", "", "web interface limited to the management network", time.Time{}, "anna@example.com"); err != nil {
+	if _, err := e.svc.MitigateQuestions(t.Context(), "a-1", "s-1", nil, "web interface limited to the management network", time.Time{}, "anna@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	f := e.load(id)

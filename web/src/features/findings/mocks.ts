@@ -444,10 +444,10 @@ export const handlers = [
   http.post(`${API}/findings/version-skip`, async ({ request }) => {
     const denied = guard('operator')
     if (denied) return denied
-    const b = (await request.json()) as { device: string; software: string; skip: boolean }
-    const k = `${b.device}|${b.software}`
-    versionSkips.set([...versionSkips.get().filter((x) => x !== k), ...(b.skip ? [k] : [])])
-    audit(b.skip ? 'findings.version_skipped' : 'findings.version_unskipped', b.device, '')
+    const b = (await request.json()) as { lines: { device: string; software: string }[]; skip: boolean }
+    const keys = b.lines.map((l) => `${l.device}|${l.software}`)
+    versionSkips.set([...versionSkips.get().filter((x) => !keys.includes(x)), ...(b.skip ? keys : [])])
+    for (const l of b.lines) audit(b.skip ? 'findings.version_skipped' : 'findings.version_unskipped', l.device, '')
     return HttpResponse.json({ skipped: b.skip })
   }),
   http.post(`${API}/findings/handle`, async ({ request }) => {

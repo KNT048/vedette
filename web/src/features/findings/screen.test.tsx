@@ -318,7 +318,7 @@ describe('Findings: Closed, Ignored devices and the old links', () => {
     expect(q('tab=fix')).toBe('tab=open&group=fix')
     expect(q('tab=review')).toBeNull()
     expect(q('tab=proposals')).toBe('tab=review&show=ai')
-    expect(q('tab=possible')).toBe('tab=review&show=undecided')
+    expect(q('tab=possible')).toBe('tab=review')
     expect(q('tab=handled&device=a-1')).toBe('tab=closed&device=a-1&show=handled')
     expect(q('tab=ignored')).toBe('tab=closed&show=ignored')
     expect(q('tab=accepted')).toBe('tab=closed&show=handled&resolution=accepted')

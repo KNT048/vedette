@@ -157,6 +157,7 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 		s.cfg.Log.WarnContext(ctx, "findings: reading possible findings for the research failed", "error", err)
 		return nil
 	}
+	items = s.researchItems(ctx, items)
 	all := slices.Clone(items)
 	s.check.mu.Lock()
 	recent := func(k string) bool { at, ok := s.check.unread[k]; return ok && now.Sub(at) < 24*time.Hour }

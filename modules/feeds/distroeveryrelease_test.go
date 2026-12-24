@@ -13,7 +13,7 @@ import (
 // package to tell a release published after every fix. Another package's rows and a CVE outside the tier are still never kept.
 func TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages(t *testing.T) {
 	t.Parallel()
-	base := DistroWant{Tier: map[string]bool{"CVE-2016-70001": true}, Packages: map[string]bool{"acme-widget": true},
+	base := DistroWant{Packages: map[string]bool{"acme-widget": true},
 		Releases: map[string]bool{"26.04": true}}
 	every, since := base, base
 	every.EveryRelease = true
@@ -30,7 +30,7 @@ func TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages(t *testing.T) {
 		{"22.04", "acme-widget", "CVE-2016-70001", false, true, false},
 		{"26.10", "acme-widget", "CVE-2016-70001", false, true, true},
 		{"22.04", "acme-gadget", "CVE-2016-70001", false, false, false},
-		{"22.04", "acme-widget", "CVE-2016-70002", false, false, false},
+		{"22.04", "acme-widget", "CVE-2016-70002", false, true, false}, // any CVE of the package, whatever the catalogue holds
 	} {
 		if got := base.Row(c.cve, c.release, c.pkg); got != c.plain {
 			t.Errorf("devices' releases only: %s %s %s = %v", c.cve, c.release, c.pkg, got)
@@ -54,7 +54,7 @@ func TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages(t *testing.T) {
 	doc := `{"acme-widget": {"CVE-2016-70001": {"releases": {
    "bullseye": {"status": "resolved", "fixed_version": "2.0.1-1+deb11u1"},
    "bookworm": {"status": "resolved", "fixed_version": "2.1.0-1+deb12u2"}}}}}`
-	want := DistroWant{Tier: map[string]bool{"CVE-2016-70001": true}, Packages: map[string]bool{"acme-widget": true},
+	want := DistroWant{Packages: map[string]bool{"acme-widget": true},
 		Releases: map[string]bool{"13": true}, EveryRelease: true}
 	res, err := ParseDebianTracker(strings.NewReader(doc), want)
 	if err != nil {
@@ -87,7 +87,7 @@ func TestParseUbuntuVEXKeepsEveryReleasesUnfixedWord(t *testing.T) {
 		stmt("not_affected", "noble") + `,` + stmt("not_affected", "resolute") + `,` +
 		`{"status":"affected","products":[{"@id":"pkg:deb/ubuntu/acme-gadget@1.0-1?arch=source&distro=jammy"}]}]}`
 	data := xzTar(t, [2]string{"vex/cve/2016/CVE-2016-70001.json", doc})
-	want := DistroWant{Tier: map[string]bool{"CVE-2016-70001": true}, Packages: map[string]bool{"acme-widget": true},
+	want := DistroWant{Packages: map[string]bool{"acme-widget": true},
 		Releases: map[string]bool{"26.04": true}, Since: "26.04"}
 	res, err := ParseUbuntuVEX(bytes.NewReader(data), want)
 	if err != nil {

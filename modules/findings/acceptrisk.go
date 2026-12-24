@@ -34,17 +34,17 @@ type AcceptResult struct {
 // AcceptRiskQuestions accepts the risk of one device (software "") or of one software line of it until a day, on the person's word, in
 // one transaction: every open question there is answered "affected" and the finding of each CVE it asks about is recorded and handled
 // as accepted until the day, and so is every open finding of the scope, confirmed or suspected. "Vedette cannot check this device" is not a
-// question about a CVE and is left. With question set the scope is that one question (one CVE row behind a software line): only its
-// CVEs are accepted, no other finding. The acceptance ends by itself after the day (the findings open again); a CVE that matches later
+// question about a CVE and is left. With questions set the scope is those of them that are still open (the CVE rows a person saw): only
+// their CVEs are accepted, no other finding. The acceptance ends by itself after the day (the findings open again); a CVE that matches later
 // is a new question. One summary audit row, next to the history row of each finding. The note says why and is required.
-func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, question, note string, until time.Time, user string) (AcceptResult, error) {
+func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software string, questions []string, note string, until time.Time, user string) (AcceptResult, error) {
 	if err := validUntil(until, s.now()); err != nil {
 		return AcceptResult{}, err
 	}
-	return s.affectedAndHandled(ctx, device, software, question, ResolutionAccepted, note, until, user)
+	return s.affectedAndHandled(ctx, device, software, questions, ResolutionAccepted, note, until, user)
 }
 
-// MitigateQuestions marks one software line of a device or one question (one CVE row of a line) mitigated (never a whole device:
+// MitigateQuestions marks one software line of a device or some of its questions (its CVE rows) mitigated (never a whole device:
 // ErrMitigateScope), on
 // the person's word, in one transaction, the way AcceptRiskQuestions accepts the risk: every open question of the scope is answered
 // "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a device or
@@ -52,8 +52,8 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 // MitigationReviewDays ahead). A mitigation is not a close: the findings stay detected, a network reading that still reaches the flaw
 // marks them "mitigation not seen", and the review day reminds; nothing reopens or closes them by itself (M-3). One summary audit row
 // (findings.mitigated_in_bulk) next to the history row of each finding.
-func (s *Service) MitigateQuestions(ctx context.Context, device, software, question, note string, review time.Time, user string) (AcceptResult, error) {
-	if software == "" && question == "" {
+func (s *Service) MitigateQuestions(ctx context.Context, device, software string, questions []string, note string, review time.Time, user string) (AcceptResult, error) {
+	if software == "" && len(questions) == 0 {
 		return AcceptResult{}, ErrMitigateScope
 	}
 	if review.IsZero() {
@@ -62,14 +62,15 @@ func (s *Service) MitigateQuestions(ctx context.Context, device, software, quest
 	if err := validReview(review, s.now()); err != nil {
 		return AcceptResult{}, err
 	}
-	out, err := s.affectedAndHandled(ctx, device, software, question, ResolutionMitigated, note, review, user)
+	out, err := s.affectedAndHandled(ctx, device, software, questions, ResolutionMitigated, note, review, user)
 	out.Review = dayOf(review)
 	return out, err
 }
 
 // affectedAndHandled answers every open question of a scope "affected" on the person's word and handles the findings they ask about,
-// with the open findings of a device or line scope, as res (accepted until the day, or mitigated with the day as its review day).
-func (s *Service) affectedAndHandled(ctx context.Context, device, software, question string, res Resolution, note string, day time.Time, user string) (AcceptResult, error) {
+// with the open findings of a device or line scope, as res (accepted until the day, or mitigated with the day as its review day). With
+// questions the scope is those of them that are still open there, and no finding beside the ones they ask about.
+func (s *Service) affectedAndHandled(ctx context.Context, device, software string, questions []string, res Resolution, note string, day time.Time, user string) (AcceptResult, error) {
 	var out AcceptResult
 	if err := ValidUser(user); err != nil {
 		return out, err
@@ -97,8 +98,8 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 		}
 		//nolint:gosec // G202: eqOrAll adds a fixed condition; the values stay bound parameters
 		rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question
-			WHERE answer IS NULL AND kind <> ?1 AND asset_id = ?2 AND `+eqOrAll("software_id", "?3", software)+` AND `+eqOrAll("id", "?4", question)+` ORDER BY asked_at, id`,
-			string(QuestionNothingToCheck), device, software, question)
+			WHERE answer IS NULL AND kind <> ?1 AND asset_id = ?2 AND `+eqOrAll("software_id", "?3", software)+` AND `+oneOfOrAll("id", "?4", questions)+` ORDER BY asked_at, id`,
+			string(QuestionNothingToCheck), device, software, idList(questions))
 		if err != nil {
 			return fmt.Errorf("findings: reading the questions to accept: %w", err)
 		}
@@ -141,7 +142,7 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 			}
 			out.Questions++
 		}
-		if question == "" { // the open findings of the same scope, confirmed or suspected, get the same acceptance
+		if len(questions) == 0 { // the open findings of the same scope, confirmed or suspected, get the same acceptance
 			where, args := `asset_id = ? AND state = ?`, []any{device, string(StateOpen)}
 			if software != "" {
 				where, args = where+` AND ifnull(software_id, '') = ?`, append(args, software)
@@ -184,8 +185,8 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 			what += " (software line " + software + ")"
 			target = software
 		}
-		if question != "" {
-			what += " (question " + question + ")"
+		if len(questions) > 0 {
+			what += fmt.Sprintf(" (%d named questions)", len(questions))
 		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: action, Target: target, Detail: what + ": " + note})
 	})

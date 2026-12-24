@@ -260,7 +260,7 @@ func TestOracleLinesPull(t *testing.T) {
 	if f := e.feed(oracleLineFeedID); f.Status != "ok" {
 		t.Fatalf("%+v", f)
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 4 {
+	if n := catalogueCovers(t, e.db); n != 4 {
 		t.Fatalf("covers %d, want the 4 catalogue CVEs", n)
 	}
 	var day string

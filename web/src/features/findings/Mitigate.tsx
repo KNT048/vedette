@@ -16,7 +16,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { Tag } from '@/components/common/Tag'
 import { fmtAgo, fmtDate, fmtDateTime } from '@/lib/format'
 import { dayAfter, defaultReview, untilBounds, untilOk } from './accept'
-import { useDeviceCards, useMitigateQuestions, type MarkPort } from './api'
+import { useMitigateQuestions, type MarkPort } from './api'
 
 const PRESETS = ['30', '90', '180'] as const
 
@@ -38,10 +38,10 @@ export function ReviewOn({ id, value, onChange, error }: { id: string; value: st
   )
 }
 
-/** Mark one CVE row (`question`), a software line (`line`) or a whole device mitigated. `what` names it in the title; `count` is how many
- *  CVEs it records. An admin's action, as answering affected. */
-export function MitigateDialog({ device, line, question, what, count, onClose }: {
-  device: { id: string; name: string }; line?: { id: string } | null; question?: string; what: string; count: number; onClose: () => void
+/** Mark the CVE rows the person sees (`questions`) of a software line (`line`) mitigated. `what` names it in the title; `count` is how
+ *  many CVEs it records. An admin's action, as answering affected. */
+export function MitigateDialog({ device, line, questions, what, count, onClose }: {
+  device: { id: string; name: string }; line?: { id: string } | null; questions: string[]; what: string; count: number; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
   const id = useId()
@@ -50,9 +50,6 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   // what marking did, said here with Done (the questions left the list under the dialog)
   const { result, show, clear } = useDialogResult()
   const close = () => { clear(); onClose() }
-  // a line's open findings take the same measure: how many, from the box's own list of the device's open findings
-  const card = useDeviceCards({ device: device.id }, { offset: 0, limit: 1 }, !question && !!line).data?.items[0]
-  const open = !question && line && card ? card.blocks.filter((b) => b.software?.id === line.id).reduce((n, b) => n + b.findings.length, 0) : 0
   const [note, setNote] = useState('')
   const [review, setReview] = useState(defaultReview)
   const [noteError, setNoteError] = useState<string | undefined>()
@@ -68,7 +65,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
     if (badNote) document.getElementById(`${id}-note`)?.focus()
     else if (badReview) document.getElementById(`${id}-review`)?.focus()
     if (badNote || badReview) return
-    mitigate.mutate({ device: device.id, software: line?.id, question, note: n, review }, {
+    mitigate.mutate({ device: device.id, software: line?.id, questions, note: n, review }, {
       // what came of it, from the box's answer: how many findings, on which device, the review day it stored, then what the match did
       // a refusal (the measure, the day, nothing open any more) is said above the buttons: DialogFooter reads the mutation
       onSuccess: (r) => {
@@ -80,7 +77,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) close() }}>
-      <DialogContent dirty={!result && note !== ''} title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${open ? ` ${t('mitigate.openToo', { count: open })}` : ''}`} info={t('mitigate.bodyInfo')}>
+      <DialogContent dirty={!result && note !== ''} title={t('mitigate.title', { what, device: device.name })} description={t('mitigate.body', { count })} info={t('mitigate.bodyInfo')}>
         <form onSubmit={send} noValidate className="grid gap-4">
           <Field htmlFor={`${id}-note`} label={t('mitigate.measure')} hint={t('mitigate.measureHint')} error={noteError}>
             <Textarea id={`${id}-note`} value={note} maxLength={500} placeholder={t('mitigate.measurePlaceholder')}

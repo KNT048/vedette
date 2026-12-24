@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/store"
 )
@@ -14,82 +15,70 @@ func execSQL(t *testing.T, db *store.DB, q string) {
 	write(t, db, func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q); return err })
 }
 
-// The plan waits for a distribution only while a feed it reads has never completed a pull: a pull that completed is loaded even if it
-// stored no row, a feed the plan does not read (ubuntu-vex) never holds the distribution back, and a feed that keeps failing without
-// ever succeeding is given up, so the plan says "Check <distro>'s security updates" instead of leaving its devices unchecked.
-func TestDistroPlanLoading(t *testing.T) {
+// A distribution feed that never completed a pull is waited for during its window from the source's creation, however many pulls
+// failed: 48 hours for the fixed and affected rows, 3 hours for Ubuntu's statements, and only while the CISA list it waits for is on
+// the box or can still come. DistroLoading, DistroFirstLoad, DistroOn and the readiness answer read the same rule.
+func TestDistroFirstLoadOneRule(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	set := func(id, set string) {
 		t.Helper()
 		execSQL(t, e.db, `UPDATE feeds_source SET `+set+` WHERE id = '`+id+`'`)
 	}
-	loading := func() map[string]bool {
+	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
+		set(id, `enabled = 1, failures = 40, status = 'error'`)
+	}
+	read := func(after time.Duration) (loading, on map[string]bool, first map[string]DistroLoad) {
 		t.Helper()
-		l, err := e.svc.st.DistroPlanLoading(t.Context())
+		now := e.clock().Add(after)
+		loading, err := e.svc.st.DistroLoading(t.Context(), now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return l
+		if on, err = e.svc.st.DistroOn(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+		if first, err = e.svc.st.DistroFirstLoad(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+		return loading, on, first
 	}
-	const ok = `last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`
-	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
-		set(id, `enabled = 1`)
+	all := map[string]bool{DistroAlpine: true, DistroDebian: true, DistroUbuntu: true, DistroRHEL: true}
+	loading, on, first := read(time.Hour)
+	if !maps.Equal(loading, all) || !maps.Equal(on, map[string]bool{DistroDebian: true, DistroUbuntu: true, DistroRHEL: true}) ||
+		first[DistroUbuntu] != (DistroLoad{Fixed: true, Statements: true}) {
+		t.Fatalf("within both windows: loading %v on %v first %v", loading, on, first)
 	}
-	// never pulled: every distribution the plan reads is loading
-	if got := loading(); !maps.Equal(got, map[string]bool{DistroAlpine: true, DistroDebian: true, DistroUbuntu: true, DistroRHEL: true}) {
-		t.Fatalf("never pulled: %v", got)
+	loading, on, first = read(4 * time.Hour)
+	if !maps.Equal(loading, all) || !on[DistroUbuntu] || first[DistroUbuntu] != (DistroLoad{Fixed: true}) {
+		t.Fatalf("after the statements' window: loading %v on %v first %v", loading, on, first)
 	}
-	// a pull that completed and stored zero rows: loaded, for good
-	set(alpineOSVFeedID, ok)
-	if rowsOf(t, e.db, "feeds_distro_fix") != 0 || loading()[DistroAlpine] {
-		t.Fatalf("zero-row successful pull is still loading: %v", loading())
+	if loading, on, first = read(DistroFirstLoadWindow + time.Minute); len(loading)+len(on)+len(first) != 0 {
+		t.Fatalf("after the window: loading %v on %v first %v", loading, on, first)
 	}
-	// ubuntu-osv loaded, ubuntu-vex failing and never succeeded: Ubuntu is not held back by a feed the plan does not read
-	set(ubuntuOSVFeedID, ok)
-	set(ubuntuVEXFeedID, `failures = 3, status = 'error'`)
-	if loading()[DistroUbuntu] {
-		t.Fatalf("ubuntu-vex holds Ubuntu back: %v", loading())
+	// rows or a completed pull end the wait and keep the distribution on, long after the window
+	set(ubuntuOSVFeedID, `last_success = '2026-11-05T11:00:00.000Z', status = 'ok'`)
+	if loading, on, _ = read(30 * 24 * time.Hour); !maps.Equal(on, map[string]bool{DistroUbuntu: true}) || len(loading) != 0 {
+		t.Fatalf("loaded once: loading %v on %v", loading, on)
 	}
-	// debian-tracker failing and never succeeded: loading while the failures are few, given up after DistroGiveUpFailures
-	set(debianTrackerFeedID, `failures = 2, status = 'error'`)
-	if !loading()[DistroDebian] {
-		t.Fatalf("a feed that failed twice is given up: %v", loading())
+	// a feed that is off, or one that waits on a CISA list that cannot come, is not waited for
+	set(debianTrackerFeedID, `enabled = 0`)
+	if loading, _, _ = read(time.Hour); loading[DistroDebian] {
+		t.Fatalf("a feed that is off is loading: %v", loading)
 	}
-	set(debianTrackerFeedID, `failures = 6, status = 'error'`)
-	if loading()[DistroDebian] {
-		t.Fatalf("a feed that failed %d times in a row is still waited for: %v", DistroGiveUpFailures, loading())
-	}
-	// a feed that is off is not loading
-	set(debianTrackerFeedID, `failures = 0, status = 'never', enabled = 0`)
-	if loading()[DistroDebian] {
-		t.Fatalf("a feed that is off is loading: %v", loading())
-	}
-	// a feed that waits for the CISA list records nothing: it is loading only while that list can still come
 	set(debianTrackerFeedID, `enabled = 1`)
-	if !loading()[DistroDebian] {
-		t.Fatalf("waiting for a CISA list still coming: %v", loading())
-	}
 	set(kevFeedID, `enabled = 0`)
-	if loading()[DistroDebian] {
-		t.Fatalf("the CISA list is off, the distribution waits for good: %v", loading())
+	if loading, _, first = read(time.Hour); len(loading)+len(first) != 0 {
+		t.Fatalf("the CISA list is off: loading %v first %v", loading, first)
 	}
 	set(kevFeedID, `enabled = 1, failures = 6, status = 'error'`)
-	if loading()[DistroDebian] {
-		t.Fatalf("the CISA list is blocked, the distribution waits for good: %v", loading())
-	}
-	// the platform question's reading follows the same rule
-	if l, err := e.svc.st.DistroLoading(t.Context()); err != nil || l[DistroDebian] {
-		t.Fatalf("platform loading with the CISA list blocked: %v %v", l, err)
-	}
-	set(kevFeedID, `failures = 0, status = 'never'`)
-	if l, err := e.svc.st.DistroLoading(t.Context()); err != nil || !l[DistroDebian] {
-		t.Fatalf("platform loading while the first pulls can come: %v %v", l, err)
+	if loading, _, _ = read(time.Hour); len(loading) != 0 {
+		t.Fatalf("the CISA list is blocked: %v", loading)
 	}
 }
 
-// A distribution's data decides its own packages while one of its feeds is on and loaded (a completed pull) or loading; a feed that is off,
-// or given up after failing with no pull ever completed, leaves its packages to NVD's ranges. Alpine keeps the platform list's rule.
+// A distribution's data decides its own packages while one of its feeds is on and loaded (a completed pull) or waited for; a feed that is off,
+// or never loaded past its window, leaves its packages to NVD's ranges. Alpine keeps the platform list's rule.
 func TestDistroOn(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -97,9 +86,10 @@ func TestDistroOn(t *testing.T) {
 		t.Helper()
 		execSQL(t, e.db, `UPDATE feeds_source SET `+set+` WHERE id = '`+id+`'`)
 	}
+	age := time.Duration(0) // how long after the sources' creation
 	on := func() map[string]bool {
 		t.Helper()
-		l, err := e.svc.st.DistroOn(t.Context())
+		l, err := e.svc.st.DistroOn(t.Context(), e.clock().Add(age))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,8 +107,8 @@ func TestDistroOn(t *testing.T) {
 		t.Fatalf("Ubuntu loaded, Alpine left to its own rule: %v", got)
 	}
 	set(debianTrackerFeedID, `enabled = 1, last_success = NULL, status = 'error', failures = 6`)
-	if got := on(); got[DistroDebian] {
-		t.Fatalf("a Debian feed given up is on: %v", got)
+	if got := on(); !got[DistroDebian] {
+		t.Fatalf("a Debian feed failing within its window is off: %v", got)
 	}
 	// RHEL decides its packages while one of its two feeds is on and loaded or loading (its silence is a question, not NVD's ranges)
 	set(almaOSVFeedID, `enabled = 1`) // never pulled: loading
@@ -126,6 +116,10 @@ func TestDistroOn(t *testing.T) {
 		t.Fatalf("alma-osv loading: %v", got)
 	}
 	set(almaOSVFeedID, `enabled = 1, last_success = NULL, status = 'error', failures = 6`)
+	age = DistroFirstLoadWindow + time.Minute
+	if got := on(); got[DistroDebian] || got[DistroRHEL] {
+		t.Fatalf("a feed never loaded past its window is on: %v", got)
+	}
 	set(redhatOSVFeedID, `enabled = 1, last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`)
 	if got := on(); !got[DistroRHEL] {
 		t.Fatalf("redhat-osv loaded, alma-osv given up: %v", got)
@@ -135,8 +129,10 @@ func TestDistroOn(t *testing.T) {
 		t.Fatalf("redhat-osv off, alma-osv given up: %v", got)
 	}
 	// Red Hat's VEX documents never pulled are not waited for (their first load comes in parts; redhat-osv has the fixed builds)
+	age = 0
+	set(almaOSVFeedID, `enabled = 0`)
 	set(redhatVEXFeedID, `enabled = 1`)
-	if l, err := e.svc.st.DistroLoading(t.Context()); err != nil || l[DistroRHEL] {
+	if l, err := e.svc.st.DistroLoading(t.Context(), e.clock()); err != nil || l[DistroRHEL] {
 		t.Fatalf("redhat-vex never pulled: loading %v %v", l, err)
 	}
 	// Red Hat's VEX documents give fixed builds too: on and loaded, they decide the family's packages alone
@@ -158,7 +154,7 @@ func TestDistroOnNeedsAFeedThatSaysAffected(t *testing.T) {
 	}
 	on := func() map[string]bool {
 		t.Helper()
-		l, err := e.svc.st.DistroOn(t.Context())
+		l, err := e.svc.st.DistroOn(t.Context(), e.clock())
 		if err != nil {
 			t.Fatal(err)
 		}

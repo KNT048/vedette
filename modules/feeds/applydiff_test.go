@@ -89,7 +89,7 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '', 0
 func applyReleaseLinesReplacing(ctx context.Context, tx *sql.Tx, sourceID string, rows []releaseLine) (changed bool, err error) {
 	sig := func() (string, error) {
 		var s sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT group_concat(vendor || '|' || product || '|' || line || '|' || released, ';') FROM (SELECT * FROM feeds_release_line
+		err := tx.QueryRowContext(ctx, `SELECT group_concat(vendor || '|' || product || '|' || line || '|' || released || '|' || ifnull(eol, ''), ';') FROM (SELECT * FROM feeds_release_line
 WHERE source_id = ? ORDER BY vendor, product, line)`, sourceID).Scan(&s)
 		return s.String, err
 	}
@@ -100,14 +100,15 @@ WHERE source_id = ? ORDER BY vendor, product, line)`, sourceID).Scan(&s)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_release_line WHERE source_id = ?`, sourceID); err != nil {
 		return false, err
 	}
-	st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = min(released, excluded.released)`)
+	st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released, eol) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = min(released, excluded.released),
+eol = CASE WHEN eol IS NULL OR excluded.eol IS NULL THEN NULL ELSE max(eol, excluded.eol) END`)
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = st.Close() }()
 	for _, r := range rows {
-		if _, err := st.ExecContext(ctx, r.Vendor, r.Product, r.Line, sourceID, r.Released); err != nil {
+		if _, err := st.ExecContext(ctx, r.Vendor, r.Product, r.Line, sourceID, r.Released, nullStr(r.EOL)); err != nil {
 			return false, err
 		}
 	}
@@ -595,13 +596,13 @@ func TestApplyReleaseLines_SameResultAsReplacingEveryRow(t *testing.T) {
 	t.Parallel()
 	_, ref := newStore(t)
 	_, cur := newStore(t)
-	const dump = `SELECT quote(vendor) || '|' || quote(product) || '|' || quote(line) || '|' || quote(source_id) || '|' || quote(released) FROM feeds_release_line
-ORDER BY vendor, product, line, source_id, released`
+	const dump = `SELECT quote(vendor) || '|' || quote(product) || '|' || quote(line) || '|' || quote(source_id) || '|' || quote(released) || '|' || quote(eol) FROM feeds_release_line
+ORDER BY vendor, product, line, source_id, released, eol`
 	r := rand.New(rand.NewPCG(7, 2026)) //nolint:gosec // seeded test data, the same every run
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
 	gen := func() releaseLine {
 		return releaseLine{Vendor: pick("acme", "globex"), Product: pick("widget", "gadget"), Line: pick("1", "1.5", "2", "10"),
-			Released: pick("2023-12-31", "2024-01-01", "2024-06-30", "2025-02-11")}
+			Released: pick("2023-12-31", "2024-01-01", "2024-06-30", "2025-02-11"), EOL: pick("", "2025-12-31", "2026-06-30")}
 	}
 	last := map[string][]releaseLine{}
 	apply := func(name, src string, rows []releaseLine) int {
@@ -610,15 +611,21 @@ ORDER BY vendor, product, line, source_id, released`
 			func(tx *sql.Tx) (bool, error) { return applyReleaseLinesReplacing(t.Context(), tx, src, rows) },
 			func(tx *sql.Tx) (bool, error) { return applyReleaseLines(t.Context(), tx, src, rows) })
 	}
-	first := []releaseLine{{"acme", "widget", "1", "2024-01-01"}, {"acme", "widget", "2", "2024-06-30"}, {"acme", "widget", "1", "2023-12-31"}}
+	first := []releaseLine{{"acme", "widget", "1", "2024-01-01", ""}, {"acme", "widget", "2", "2024-06-30", ""}, {"acme", "widget", "1", "2023-12-31", ""}}
 	if n := apply("first fill", eolFeedID, first); n != 2 {
 		t.Fatalf("first fill: %d rows written", n)
 	}
 	if n := apply("identical, the duplicate in the other order", eolFeedID, []releaseLine{first[2], first[1], first[0]}); n != 0 {
 		t.Fatalf("identical pull: %d rows written", n)
 	}
-	if n := apply("one day changes", eolFeedID, []releaseLine{first[2], {"acme", "widget", "2", "2024-07-01"}}); n != 1 {
+	if n := apply("one day changes", eolFeedID, []releaseLine{first[2], {"acme", "widget", "2", "2024-07-01", ""}}); n != 1 {
 		t.Fatalf("one change: %d rows written", n)
+	}
+	if n := apply("only the end changes", eolFeedID, []releaseLine{first[2], {"acme", "widget", "2", "2024-07-01", "2026-06-30"}}); n != 1 {
+		t.Fatalf("an end day: %d rows written", n)
+	}
+	if n := apply("maintained again", eolFeedID, []releaseLine{first[2], {"acme", "widget", "2", "2024-07-01", ""}}); n != 1 {
+		t.Fatalf("an end day withdrawn: %d rows written", n)
 	}
 	for step := range 150 {
 		src := pick(eolFeedID, eolFeedID, ubuntuOSVFeedID)
@@ -634,7 +641,8 @@ ORDER BY vendor, product, line, source_id, released`
 			i := r.IntN(len(rows))
 			rows = slices.Delete(rows, i, i+1)
 		case len(rows) > 0 && n == 3:
-			rows[r.IntN(len(rows))].Released = gen().Released
+			i := r.IntN(len(rows))
+			rows[i].Released, rows[i].EOL = gen().Released, gen().EOL
 		default:
 			rows = slices.Insert(rows, r.IntN(len(rows)+1), gen())
 		}

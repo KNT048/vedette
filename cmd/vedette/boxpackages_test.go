@@ -57,6 +57,7 @@ func TestBoxPackagesSayWhoBuiltThem(t *testing.T) {
 					Archive: "Acme Repo", RepoHost: "repo.example.com"},
 				{Name: "acme-base", Version: "1.0-1ubuntu1", Arch: "amd64", Source: "acme-base", MaintainerDomain: "lists.ubuntu.com", Archive: "Ubuntu", RepoHost: "archive.ubuntu.com"},
 				{Name: "acme-local", Version: "0.1", Arch: "all", Source: "acme-local"},
+				{Name: "acme-tool", Version: "2:1.0-3", Arch: "all", Source: "acme-suite", SourceVersion: "2.5-3"},
 			}}, nil
 		}
 	})
@@ -67,11 +68,15 @@ func TestBoxPackagesSayWhoBuiltThem(t *testing.T) {
 	got := map[string]observe.PkgMeta{}
 	for _, it := range items {
 		got[it.Product] = it.Meta
+		if it.Product == "acme-tool" && (it.PkgVersion != "2:1.0-3" || it.PkgSource != "acme-suite") {
+			t.Errorf("acme-tool keeps the binary's version and the source's name: %+v", it)
+		}
 	}
 	want := map[string]observe.PkgMeta{
 		"acme-widget": {Origin: observe.OriginVendor, Archive: "Acme Repo", Repo: "repo.example.com", Maint: "example.com", Home: "www.example.com"},
 		"acme-base":   {Origin: observe.OriginDistribution, Archive: "Ubuntu", Repo: "archive.ubuntu.com", Maint: "lists.ubuntu.com"},
 		"acme-local":  {},
+		"acme-tool":   {SourceVersion: "2.5-3"}, // numbered apart from its source
 	}
 	for p, w := range want {
 		if got[p] != w {

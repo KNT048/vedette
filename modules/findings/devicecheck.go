@@ -60,7 +60,8 @@ type DeviceCheck struct {
 	CheckedAt *string `json:"checked_at"`
 	Late      bool    `json:"late"`
 	Muted     bool    `json:"muted"`
-	// MissingData names the vulnerability sources (feed ids) behind the state: the ones a waiting_data device still waits for, or the
+	// MissingData names the vulnerability sources (feed ids) behind the state (a checked device: also the distribution feeds some of its
+	// packages wait for): the ones a waiting_data device still waits for, or the
 	// ones a checked device was checked without because the box gave up on them. A new device that waits for the older CVEs of its
 	// software (olderwait.go) is waiting_data naming olderCVEs. Empty otherwise.
 	MissingData []string `json:"missing_data"`
@@ -329,6 +330,10 @@ func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]D
 			dataReady = ok
 		}
 	}
+	distroWaiting, err := distroWaitingFeeds(ctx, s.cfg.DB.Reader(), only)
+	if err != nil {
+		return nil, err
+	}
 	now, passes := s.now(), int(s.passes.Load())
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
@@ -341,6 +346,9 @@ func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]D
 			}
 		case CheckChecked:
 			c.MissingData = dataGaveUp
+			if d := distroWaiting[id]; len(d) > 0 { // some of its packages wait for their distribution's data (coverage.go)
+				c.MissingData = slices.Compact(slices.Sorted(slices.Values(slices.Concat(dataGaveUp, d))))
+			}
 		}
 		if c.MissingData == nil {
 			c.MissingData = []string{}
@@ -357,6 +365,32 @@ func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]D
 		out[id] = c
 	}
 	return out, nil
+}
+
+// distroWaitingFeeds are, per device of only (every one when nil), the distribution feeds its stored pairs wait for
+// (CoverageDistroLoading, whose detail names them).
+func distroWaitingFeeds(ctx context.Context, q querier, only []string) (map[string][]string, error) {
+	list, err := json.Marshal(nonNilStrings(only))
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the data devices wait for: %w", err)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT asset_id, detail FROM fnd_verdict
+		WHERE cause = ?1 AND (?2 IS NULL OR asset_id IN (SELECT value FROM json_each(?3)))`, CoverageDistroLoading, nullIfNil(only), string(list))
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the data devices wait for: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]string{}
+	for rows.Next() {
+		var id, feeds string
+		if err := rows.Scan(&id, &feeds); err != nil {
+			return nil, fmt.Errorf("findings: reading the data devices wait for: %w", err)
+		}
+		if feeds != "" {
+			out[id] = append(out[id], strings.Split(feeds, ",")...)
+		}
+	}
+	return out, rows.Err()
 }
 
 // MuteCheck hides (muted) or shows again the "can't check" marker of a device, and its count on Home. It is a light mute: matching

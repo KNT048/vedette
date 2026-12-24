@@ -2,11 +2,13 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/findings"
 )
 
@@ -207,6 +209,55 @@ func TestWithReleases_LinesDoNotDependOnTheBatch(t *testing.T) {
 			if !reflect.DeepEqual(got[v.CVE], want) {
 				t.Errorf("batch %v: %s carries %+v, want %+v", cvesOf(batch), v.CVE, got[v.CVE], want)
 			}
+		}
+	}
+}
+
+// A product the catalogue names by two NVD names of one maker, or ships on another's release lines, takes those lines: its rows carry
+// them under their own name and under the dated one, which a device may run. A sibling of another maker never does, and a line
+// change of the dated name builds the entry again.
+func TestWithReleases_SiblingNamesShareReleaseLines(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released, eol) VALUES
+('microsoft', '.net', '6.0', 'endoflife-date', '2021-11-08', '2024-11-12'), ('oracle', 'virtualbox', '7.0', 'endoflife-date', '2022-10-10', NULL),
+('oracle', 'jre', '21', 'endoflife-date', '2023-09-19', NULL)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// NVD writes ASP.NET Core two ways: the spelling the catalogue does not hold comes first in the batch and takes nothing from the other
+	cpes := []string{"cpe:2.3:a:microsoft:aspnetcore:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:.net_core:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:asp.net_core:*:*:*:*:*:*:*:*",
+		"cpe:2.3:a:oracle:vm_virtualbox:*:*:*:*:*:*:*:*", "cpe:2.3:a:azul:zulu:*:*:*:*:*:*:*:*"}
+	var vs []findings.Vuln
+	for i, c := range cpes {
+		vs = append(vs, findings.Vuln{CVE: fmt.Sprintf("CVE-2026-10090%d", i), Affected: []findings.Affected{{CPE: c}}})
+	}
+	if err := (findingsFeeds{st: fs.Store()}).withReleases(ctx, vs); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"aspnetcore", "net"}, {"netcore", "net"}, {"aspnetcore", "net"}, {"vmvirtualbox", "virtualbox"}, nil}
+	for i, v := range vs {
+		var got []string
+		for _, r := range v.Releases {
+			got = append(got, productid.Norm(r.Product.Product))
+		}
+		if !slices.Equal(got, want[i]) {
+			t.Errorf("%s: lines of %v, want %v", cpes[i], got, want[i])
+		}
+	}
+	if len(vs[1].Releases) > 0 && vs[1].Releases[0].Lines[0].EOL.IsZero() {
+		t.Errorf("the end day is not carried: %+v", vs[1].Releases[0].Lines)
+	}
+	for _, i := range []int{0, 2} {
+		if got := releaseProducts(&vs[i]); !slices.Contains(got, productid.Norm(".net")) {
+			t.Errorf("a change of .NET's lines does not build the entry of %s again: %v", cpes[i], got)
 		}
 	}
 }

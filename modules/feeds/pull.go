@@ -122,9 +122,13 @@ func (s *Service) runTurns(ctx context.Context, heavy bool, run *laneRun) error 
 	if err := s.watchKEV(ctx, kevPulled); err != nil && ctx.Err() == nil { // After the pulls, so a box that was off pulls before it judges
 		s.Log.ErrorContext(ctx, "the stale watch of the CISA list failed", "error", err)
 	}
+	if err := s.watchSources(ctx); err != nil && ctx.Err() == nil {
+		s.Log.ErrorContext(ctx, "the stale watch of the sources failed", "error", err)
+	}
 	if err := s.reconcileDevices(ctx); err != nil && ctx.Err() == nil {
 		s.Log.ErrorContext(ctx, "adding the devices of \"I have it\" failed", "error", err)
 	}
+	s.countOwed(ctx)
 	return nil
 }
 
@@ -161,7 +165,7 @@ type pullPlan struct {
 
 	distro     []DistroFix     // the distribution feeds (distroFeeds): the feed's rows, replaced whole
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
-	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
+	distroKeep []string        // the packages and releases the rows were kept for (distroKeep); nil: redhat-vex, kept by no package
 	hasDistro  bool
 	vexMem     *vexMemory  // redhat-vex: what the box read of each document, written with the rows
 	vexList    *vexListing // redhat-vex: the list the pull read, kept in memory once the rows are written
@@ -557,6 +561,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if perr == nil && p.hasLines && p.out.OK { // a project feed's release that would close too much (guard.go)
 		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.lines)
 	}
+	s.noteAnswer(src.ID, perr)
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it
 		p = pullPlan{out: outcome{Err: userError(perr, src.URL), Copies: p.out.Copies}}             // what each copy of the CISA list said is kept
@@ -757,6 +762,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 		// The data could not be stored: leave a trace on the feed (error text, back-off) in a small transaction
 		// that touches nothing else, so Settings shows it and the job does not hit the source on every tick.
 		s.Log.ErrorContext(ctx, "storing a pull failed", "feed", src.ID, "error", err)
+		s.refused.Store(src.ID, true) // the source answered: the full back-off, not another download within half an hour
 		p = pullPlan{out: outcome{Err: errStoreFailed, Started: started, Finished: s.now()}}
 		if err2 := write(p); err2 != nil {
 			return sourceRow{}, 0, nil, fmt.Errorf("feeds: recording the failure of a pull: %w", errors.Join(err, err2))

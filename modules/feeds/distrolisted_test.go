@@ -638,9 +638,9 @@ func TestDistroFresh_WhatEveryFreshFeedLists(t *testing.T) {
 	if _, ok := fresh()[DistroUbuntu]; ok {
 		t.Fatalf("ubuntu-vex off")
 	}
-	set(ubuntuVEXFeedID, `enabled = 1, failures = ?`, DistroGiveUpFailures)
-	if _, ok := fresh()[DistroUbuntu]; ok {
-		t.Fatalf("ubuntu-vex given up")
+	set(ubuntuVEXFeedID, `enabled = 1, failures = 40`) // failing since its good pull an hour ago: age alone counts
+	if _, ok := fresh()[DistroUbuntu]; !ok {
+		t.Fatalf("ubuntu-vex failing with data an hour old is not fresh")
 	}
 	set(debianTrackerFeedID, `last_success = NULL`)
 	if _, ok := fresh()[DistroDebian]; ok {

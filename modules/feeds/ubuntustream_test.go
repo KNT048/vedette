@@ -77,7 +77,7 @@ func TestParseUbuntuOSV_KeepsEachUbuntuProStreamUnderItsOwnKey(t *testing.T) {
 	}
 	// a CVE of the catalogue's window keeps a stream's rows for the devices' packages of its name, in every release (EveryRelease), as
 	// it keeps the release's own: the FIPS builds of openssl are kept for a device that runs openssl, the kernels no device runs are not
-	tier := DistroWant{Tier: map[string]bool{"CVE-2026-72001": true}, Packages: map[string]bool{"openssl": true}, Releases: map[string]bool{"22.04": true}, EveryRelease: true}
+	tier := DistroWant{Packages: map[string]bool{"openssl": true}, Releases: map[string]bool{"22.04": true}, EveryRelease: true}
 	if res, err = ParseUbuntuOSV(bytes.NewReader(data), tier); err != nil {
 		t.Fatal(err)
 	}
@@ -156,6 +156,9 @@ func TestDistroCVEs_AStreamsRowsReachOnlyItsKey(t *testing.T) {
 			{Distro: DistroUbuntu, Release: "22.04", Package: "openssl", CVE: "CVE-2026-72010", Status: DistroFixed, Fixed: "3.0.2-0ubuntu1.18"},
 			{Distro: DistroUbuntu, Release: "22.04", Package: "openssl:fips-updates", CVE: "CVE-2026-72011", Status: DistroFixed, Fixed: "3.0.2-0ubuntu1.12+fips1"},
 		}); err != nil {
+			return err
+		}
+		if err := catalogued(t, tx, "CVE-2026-72010", "CVE-2026-72011", "CVE-2026-72012", "CVE-2026-72013"); err != nil {
 			return err
 		}
 		_, _, err := applyDistro(t.Context(), tx, ubuntuVEXFeedID, []DistroFix{

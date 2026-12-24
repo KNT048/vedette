@@ -430,9 +430,9 @@ func osvRef(ids []string) string {
 }
 
 // osvMemory is what the box read at the last good pull of the archive: its address and validators, the signature of the modules
-// line-sources.json names, and every statement of those modules, the catalogue's CVEs or not. A 304 answers for the same archive, so
-// the statements are applied again: a CVE that entered the catalogue since is stored then. Kept in memory only: after a restart, a new
-// address or another list of modules the archive is read whole again (no validators are sent).
+// line-sources.json names, and every statement of those modules. A 304 answers for the same archive, so its statements are applied
+// again. Kept in memory only: after a restart, a new address or another list of modules the archive is read whole again (no
+// validators are sent).
 type osvMemory struct {
 	url, etag, lastModified, sig string
 	stmts                        []lineStatement
@@ -520,7 +520,7 @@ func (s *Service) buildOSVLines(ctx context.Context, src sourceRow, p pullPlan) 
 	if err != nil {
 		return p, err
 	}
-	if resp.NotModified { // the archive read last time: its statements again, for the catalogue as it is now
+	if resp.NotModified { // the archive read last time: its statements again
 		p.out = outcome{OK: true, NotModified: true, ETag: req.ETag, LastModif: req.LastModified}
 		p.lines, p.hasLines = mem.stmts, true
 		return p, nil

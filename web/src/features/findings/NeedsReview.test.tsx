@@ -1,14 +1,15 @@
-// CVEs the distribution has not assessed yet: one count line per (distribution, release) in Waiting for data, the exploited ones as rows
-// above it, the line's header and the default chip leaving the group out.
+// Needs review shows the server's groups: CVEs a distribution has not assessed yet (one count line per distribution and release in
+// Waiting, the exploited ones as rows above it), lines with no version, programs out of support, AI answers of both verdicts, the CVEs
+// checked again after an update, and bulk answers that name the rows shown.
 import { describe, expect, it } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 import { DeviceFindingsLine } from './DevicePanel'
-import { reviewRows } from './api'
+import { needsPerson } from './api'
 import { severityOf } from './NeedsReview'
 import { possibleCounts } from './possibleMocks'
 import type { PossibleCounts, PossibleRow } from './types'
@@ -17,7 +18,7 @@ const T = { timeout: 8000 }
 const device = { id: 'a-web01', name: 'WEB-01', ip: '192.0.2.20', kind: 'server', added: true, ignored: false } as PossibleRow['device']
 const row = (cve: string, over: Partial<PossibleRow> = {}): PossibleRow => ({
   id: `q-${cve}`, cve, kind: 'no_range_data', device, software: { id: 'sw-kernel', name: 'Kernel', version: '7.0.0' }, severity: { band: 'critical', score: 9.8, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' },
-  exploited: false, state: 'possible', undecided: { reason: 'distro_triage' }, line: null, fixes: [], check: null, checkable: false, bulk: false,
+  exploited: false, group: 'waiting', state: 'possible', undecided: { reason: 'distro_triage' }, line: null, fixes: [], check: null, checkable: false, bulk: false,
   cause: 'distro_silent', held: null, older_build: null, distro_pending: true, distro: { distribution: 'Ubuntu', release: '26.04' }, deferred: null, ...over,
 })
 const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): PossibleCounts['distro_waiting'][number] => {
@@ -28,15 +29,24 @@ const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): P
   }
   return { rows: g.count - g.exploited, exploited_rows: g.exploited, ...g }
 }
-const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting'], counts: Partial<PossibleCounts> = {}) => server.use(
-  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups, version_waiting: [], ...counts } })),
-  http.get('*/api/v1/findings/review', () => HttpResponse.json({ items: [], total: 0 })),
+const groupsOf = (items: PossibleRow[], groups: PossibleCounts['distro_waiting'], lines: number) => {
+  const out = { you: lines, confirm: 0, checking: 0, waiting: groups.filter((g) => g.rows > 0).length, undecided: 0, update: 0 }
+  for (const r of items) {
+    const onLine = r.distro_pending && r.undecided.reason === 'distro_triage' && !r.exploited && groups.some((g) => g.distribution === r.distro?.distribution && g.release === r.distro?.release)
+    if (r.group && !onLine) out[r.group]++
+  }
+  return out
+}
+const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting'], counts: Partial<PossibleCounts> = {}, answers: PossibleRow[] = []) => server.use(
+  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups, version_waiting: [], support_ended: [],
+    groups: groupsOf([...items.filter((r) => r.group !== 'confirm'), ...answers], groups, (counts.version_waiting?.filter((w) => !w.skipped).length ?? 0) + (counts.support_ended?.filter((e) => !e.skipped).length ?? 0)), ...counts } })),
+  http.get('*/api/v1/findings/review', () => HttpResponse.json({ items: answers, total: answers.length, exploited: 0 })),
 )
 const waitingRows = [row('CVE-2026-9001'), row('CVE-2026-9002'), row('CVE-2026-9003', { exploited: true })]
 const chip = (name: RegExp) => within(screen.getByRole('radiogroup', { name: 'State' })).getByRole('radio', { name })
 
 describe('CVEs the distribution has not assessed', () => {
-  it('Waiting for data: one count line per distribution and release, its packages by count after one click, the exploited CVE as a row above it', async () => {
+  it('Waiting: one count line per distribution and release, its packages by count after one click, the exploited CVE as a row above it', async () => {
     serve(waitingRows, [ubuntu()])
     renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
@@ -71,37 +81,24 @@ describe('CVEs the distribution has not assessed', () => {
   it('a group of waiting rows only takes their worst severity; a mixed one takes the severity of the rows that are not waiting', () => {
     const low = { band: 'low', score: 3.1, version: '3.1', vector: 'v' } as const
     expect(severityOf([{ r: row('CVE-1', { severity: low }), state: 'waiting' }, { r: row('CVE-2'), state: 'waiting' }])).toBe('critical')
-    expect(severityOf([{ r: row('CVE-1', { severity: low }), state: 'you' }, { r: row('CVE-2'), state: 'waiting' }])).toBe('low')
+    expect(severityOf([{ r: row('CVE-1', { severity: low }), state: 'you' }, { r: row('CVE-2'), state: 'undecided' }])).toBe('low')
   })
 
-  it('with only the count line in Waiting, the default chip is not Waiting: Nothing needs you, with the count line', async () => {
+  it('with only the count line, the tab opens on Waiting and hides the empty groups', async () => {
     serve([row('CVE-2026-9001'), row('CVE-2026-9002')], [ubuntu({ count: 2, exploited: 0, device_count: 1 })])
     renderApp('/devices/a-web01?tab=possible')
     const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
-    expect(await within(s).findByText('Nothing needs you', {}, T)).toBeInTheDocument()
-    expect(within(s).getByTestId('distro-waiting-line')).toHaveTextContent('Ubuntu has not assessed 2 CVEs for 26.04 yet.')
-    expect(within(s).queryByRole('radio', { name: /^Waiting for data/ })).toBeNull()
+    expect(await within(s).findByTestId('distro-waiting-line', {}, T)).toHaveTextContent('Ubuntu has not assessed 2 CVEs for 26.04 yet.')
+    expect(within(s).queryByRole('radio', { name: /^Needs you/ })).toBeNull()
   })
 
-  it('Needs review: the default chip is Needs you, and Waiting does not count the group', async () => {
-    serve([row('CVE-2026-9001'), row('CVE-2026-9004', { cause: 'version_needed', distro_pending: false, undecided: { reason: 'no_version' } })], [ubuntu({ count: 1, exploited: 0, device_count: 1 })])
+  it('the chips are the server\'s counts, in order, the empty ones hidden; the tab counts what needs a person', async () => {
+    serve([row('CVE-2026-9001', { group: 'you', cause: 'needs_person', distro_pending: false, undecided: { reason: 'no_ranges' } })], [],
+      { groups: { you: 2, confirm: 0, checking: 3, waiting: 0, undecided: 7, update: 0 } })
     renderApp('/findings?tab=review')
     await waitFor(() => expect(chip(/^Needs you/)).toHaveAttribute('aria-checked', 'true'), T)
-    // the count line is one row of Waiting, so the chips add up to the tab's badge
-    expect(chip(/^Waiting for data/)).toHaveTextContent(/1$/)
-  })
-
-  it('the chips add up to the badge: two devices sharing triage CVEs and one exploited CVE on both', async () => {
-    const other = { ...device, id: 'a-web02', name: 'WEB-02' }
-    const rows = [row('CVE-2026-9001'), row('CVE-2026-9001', { id: 'q2', device: other }), row('CVE-2026-9003', { exploited: true }), row('CVE-2026-9003', { id: 'q4', device: other, exploited: true })]
-    const group = ubuntu({ count: 2, exploited: 1, device_count: 2, rows: 2, exploited_rows: 2 })
-    const counts = { possible: 0, older_build: 0, deferred: 0, distro_pending: 4 }
-    serve(rows, [group], counts)
-    renderApp('/findings?tab=review')
-    await waitFor(() => expect(chip(/^Waiting for data/)).toHaveAttribute('aria-checked', 'true'), T)
-    // two exploited rows, one count line
-    expect(chip(/^Waiting for data/)).toHaveTextContent(/3$/)
-    expect(reviewRows({ ...possibleCounts(), ...counts, distro_waiting: [group], version_waiting: [] })).toBe(3)
+    expect(within(screen.getByRole('radiogroup', { name: 'State' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Needs you 2', 'AI is reading 3', 'No answer yet 7'])
+    expect(needsPerson({ ...possibleCounts(), groups: { you: 2, confirm: 5, checking: 3, waiting: 9, undecided: 7, update: 4 } })).toBe(7)
   })
 
   it('a triage row whose distribution was not recorded yet stays a row: no count line stands for it', async () => {
@@ -138,13 +135,6 @@ describe('CVEs the distribution has not assessed', () => {
     expect(screen.getByRole('link', { name: '603 CVEs waiting on Ubuntu 26.04' })).toBeInTheDocument()
   })
 
-  it('the Needs review badge counts items, not CVEs: three devices sharing triage CVEs, an exploited one among them', () => {
-    // 3 devices x 600 shared triage CVEs and 1 exploited CVE on all three: 603 CVEs by the group, 1803 items by distro_pending
-    const g = ubuntu({ count: 601, exploited: 1, device_count: 3, rows: 1800, exploited_rows: 3 })
-    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 1803 + 7, distro_waiting: [g], version_waiting: [] }
-    // 10 + 1 + 2, the 3 exploited rows, the 7 other waiting items, one count line
-    expect(reviewRows(c)).toBe(10 + 1 + 2 + 3 + 7 + 1)
-  })
 })
 
 describe('a line with no version', () => {
@@ -180,7 +170,6 @@ describe('a line with no version', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Show 1 skipped' }, T))
     expect(screen.getByRole('button', { name: 'Stop skipping the version of FortiGate on FW-01' })).toBeInTheDocument()
     expect(chip(/^Needs you/)).not.toHaveTextContent(/1$/)
-    expect(reviewRows({ ...possibleCounts(), version_waiting: [{ ...fortigate, skipped: true }] })).toBe(reviewRows({ ...possibleCounts(), version_waiting: [] }))
   })
 
   it('the device\'s findings line says how many lines need their version', () => {
@@ -202,9 +191,161 @@ describe('a line with no version', () => {
     await userEvent.click(within(item).getByRole('button', { name: 'Type the full Windows build of PC-02' }))
     expect(await screen.findByRole('dialog', {}, T)).toBeInTheDocument()
   })
+})
 
-  it('the Needs review badge counts each line once', () => {
-    const base = { ...possibleCounts(), version_waiting: [] }
-    expect(reviewRows({ ...base, version_waiting: [fortigate, { ...fortigate, software: { id: 'sw-2', name: 'FortiClient EMS', version: null } }] }) - reviewRows(base)).toBe(2)
+describe('a device with nothing open and CVEs nothing has decided', () => {
+  it('says both, with the way to them, never that nothing waits', async () => {
+    serve([row('CVE-2026-9001', { group: 'undecided', distro_pending: false, distro: null, undecided: { reason: 'no_ranges' } })], [])
+    renderApp('/devices/a-srvfile?tab=findings')
+    expect(await screen.findByRole('link', { name: '1 is not decided yet, not counted as open' }, T)).toHaveAttribute('href', expect.stringContaining('tab=possible'))
+    expect(screen.getByText('No open findings on this device.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing waits to be fixed on this device.')).toBeNull()
+  })
+})
+
+describe('a program out of support', () => {
+  const sw = { id: 'sw-dotnet', name: '.NET', version: '6.0.1' }
+  const other = { ...device, id: 'a-web02', name: 'WEB-02' }
+  const dotnet: PossibleCounts['support_ended'][number] = {
+    software: '.NET', line: '6.0', ended: '2024-11-12', cve: null, cves: Array.from({ length: 89 }, (_, i) => `CVE-2026-${7289 - i}`), skipped: false,
+    devices: [{ device, software: sw, count: 89, skipped: false }, { device: other, software: sw, count: 40, skipped: false }],
+  }
+
+  it('is one item under Needs you over its devices, and Skip sends all its lines at once', async () => {
+    let sent: unknown
+    serve([], [], { support_ended: [dotnet] })
+    server.use(http.post('*/api/v1/findings/version-skip', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ skipped: true }) }))
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('support-ended', {}, T)
+    expect(item).toHaveTextContent('Out of support: move to a supported release. The vendor no longer says whether new CVEs affect these programs.')
+    expect(item).toHaveTextContent(/\.NET 6\.0ended .*2024.*89 CVEs undecided/)
+    expect(within(item).queryByRole('link', { name: 'WEB-02' })).toBeNull()
+    const toggle = within(item).getByRole('button', { name: 'Show the 2 devices with .NET 6.0' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(within(item).getByRole('link', { name: 'WEB-02' })).toHaveAttribute('href', '/devices/a-web02?tab=possible')
+    await userEvent.click(within(item).getByRole('button', { name: 'Skip the end of support of .NET 6.0' }))
+    await waitFor(() => expect(sent).toEqual({ lines: [{ device: 'a-web01', software: 'sw-dotnet' }, { device: 'a-web02', software: 'sw-dotnet' }], skip: true }))
+  })
+
+  it('its undecided CVEs open behind their number, and a search by one of them names it without a click', async () => {
+    serve([], [], { support_ended: [dotnet, { ...dotnet, software: 'Quill', line: '2', cves: ['CVE-2025-1000'] }] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('support-ended', {}, T)
+    expect(within(item).queryByRole('link', { name: /^CVE-/ })).toBeNull()
+    await userEvent.click(within(item).getByRole('button', { name: 'Show the 89 undecided CVEs of .NET 6.0' }))
+    expect(within(item).getAllByRole('link', { name: /^CVE-/ })).toHaveLength(89)
+    expect(within(item).getByRole('link', { name: 'CVE-2026-7201' })).toHaveAttribute('href', '/cve/CVE-2026-7201')
+    await userEvent.type(screen.getByLabelText('CVE, device or software'), 'cve-2026-7250')
+    await waitFor(() => expect(screen.getByTestId('support-ended')).not.toHaveTextContent('Quill'))
+    expect(within(screen.getByTestId('support-ended')).getAllByRole('link', { name: /^CVE-/ }).map((a) => a.textContent)).toEqual(['CVE-2026-7250'])
+  })
+
+  it('on more devices than one request takes, Skip sends them in several', async () => {
+    const sent: number[] = []
+    serve([], [], { support_ended: [{ ...dotnet, devices: Array.from({ length: 1001 }, (_, i) => ({ device: { ...device, id: `a-${i}`, name: `PC-${i}` }, software: { ...sw, id: `s-${i}` }, count: 89, skipped: false })) }] })
+    server.use(http.post('*/api/v1/findings/version-skip', async ({ request }) => { sent.push((await request.json() as { lines: unknown[] }).lines.length); return HttpResponse.json({ skipped: true }) }))
+    renderApp('/findings?tab=review')
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip the end of support of .NET 6.0' }, T))
+    await waitFor(() => expect(sent).toEqual([500, 500, 1]))
+  })
+
+  it('several are one list that explains itself once; a name that holds its line does not say it twice, one device is named', async () => {
+    const app = { ...dotnet, software: 'Microsoft.NETCore.App 6.0.25 (x64)', line: '6', devices: [{ device: other, software: sw, count: 81, skipped: false }] }
+    serve([], [], { support_ended: [dotnet, app] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('support-ended', {}, T)
+    expect(within(item).getAllByText('Out of support: move to a supported release.')).toHaveLength(1)
+    expect(within(item).getByText('Microsoft.NETCore.App 6.0.25 (x64)')).toBeInTheDocument()
+    expect(within(item).getByRole('link', { name: 'WEB-02' })).toBeInTheDocument()
+  })
+
+  it('is said on the program\'s card in By fix and on its row of the Software tab', async () => {
+    const wp = { id: 's-web01-wp', name: 'WordPress website', version: '7.1.x' }
+    const ended = { ...dotnet, software: 'WordPress', line: '7.1', devices: [{ device, software: wp, count: 89, skipped: false }] }
+    serve([], [], { support_ended: [ended] })
+    renderApp('/findings?status=all')
+    const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
+    await userEvent.click(await within(table).findByRole('button', { name: /Update WordPress/ }, T))
+    expect(await screen.findByTestId('fix-support-ended', {}, T)).toHaveTextContent(/^Support for WordPress 7\.1 ended on .+: install this update, then move to a supported release\.$/)
+    cleanup()
+    renderApp('/devices/a-web01?tab=software')
+    expect((await screen.findAllByText(/^Support ended on .+: move to a supported release$/, {}, T)).length).toBeGreaterThan(0)
+  })
+
+  it('says it from the CVE record when no date is known, and keeps a skipped one behind Show', async () => {
+    serve([], [], { support_ended: [{ ...dotnet, ended: null, cve: 'CVE-2026-1', line: '', skipped: true }] })
+    renderApp('/findings?tab=review')
+    await userEvent.click(await screen.findByRole('button', { name: 'Show 1 skipped' }, T))
+    expect(screen.getByTestId('support-ended')).toHaveTextContent('.NETunsupported, says CVE-2026-1')
+    expect(screen.getByRole('button', { name: 'Stop skipping the end of support of .NET' })).toBeInTheDocument()
+  })
+})
+
+describe('CVEs checked again after an update', () => {
+  const later = row('CVE-2026-9100', {
+    group: 'update', distro_pending: false, distro: null, cause: null, undecided: { reason: 'no_ranges' },
+    deferred: { kind: 'update', version: '7.1.5', raised: false, fix_key: 'k', anchor: 'f1', anchor_cve: 'CVE-2026-1' } as PossibleRow['deferred'],
+  })
+
+  it('are in no group: one line under the list opens them with their update and a link to By fix', async () => {
+    serve([later], [])
+    renderApp('/findings?tab=review')
+    const toggle = await screen.findByRole('button', { name: '1 more CVE is checked again after updates that are already due' }, T)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    const box = screen.getByTestId('checked-again')
+    expect(box).toHaveTextContent('1 CVE. Kernel already needs an update to 7.1.5; Vedette checks again after it.')
+    expect(within(box).getByRole('link', { name: 'See the updates in By fix' })).toHaveAttribute('href', '/findings?tab=open')
+  })
+
+  it('open by themselves from the link in By fix', async () => {
+    serve([later], [])
+    renderApp('/findings?tab=review#covered')
+    expect(await screen.findByRole('button', { name: /checked again after updates/, expanded: true }, T)).toBeInTheDocument()
+  })
+})
+
+describe('answers for several CVEs', () => {
+  const open = (cve: string, over: Partial<PossibleRow> = {}) => row(cve, { group: 'undecided', distro_pending: false, distro: null, cause: 'vendor_silent', undecided: { reason: 'no_ranges' }, ...over })
+
+  it('name the questions the person sees: the picked group and the search, nothing folded or elsewhere', async () => {
+    let sent: { questions?: string[] } | undefined
+    serve([open('CVE-2026-9201'), open('CVE-2026-9202'), open('CVE-2026-9301'), open('CVE-2026-9203', { group: 'waiting' })], [])
+    server.use(http.post('*/api/v1/findings/questions/ignore', async ({ request }) => { sent = await request.json() as { questions?: string[] }; return HttpResponse.json({ answered: 2 }) }))
+    renderApp('/devices/a-web01?tab=possible')
+    const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
+    await userEvent.click(await within(s).findByRole('radio', { name: /^No answer yet/ }, T))
+    await userEvent.type(within(s).getByRole('searchbox'), '-92')
+    await userEvent.click((await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!)
+    await userEvent.click(within(s).getByRole('button', { name: 'More answers for Kernel 7.0.0 on WEB-01' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'All 2 not affected…' }))
+    const d = await screen.findByRole('dialog', {}, T)
+    await userEvent.type(within(d).getByRole('textbox'), 'checked by hand')
+    await userEvent.click(within(d).getByRole('button', { name: 'Not affected' }))
+    await waitFor(() => expect(sent?.questions).toEqual(['q-CVE-2026-9201', 'q-CVE-2026-9202']))
+  })
+
+  it('AI answers: one button per verdict on a line, the dialog with the quotes and why Vedette did not take them', async () => {
+    let sent: unknown
+    const answer = (cve: string, verdict: 'affected' | 'not_affected', exploited = false) => open(cve, {
+      group: 'confirm', state: 'proposal', exploited,
+      check: { key: 'k', decided_by: 'ai', verdict, confidence: 'likely', reason: `Why not taken ${cve}`, quote: `Quote ${cve}`, sources: [], model: 'm', checked_by: 'x', checked_at: '2026-01-01T00:00:00Z', rejected: false, reading: null },
+    })
+    serve([], [], {}, [answer('CVE-2026-9401', 'affected', true), answer('CVE-2026-9402', 'not_affected')])
+    server.use(http.post('*/api/v1/findings/review/confirm', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ confirmed: 1, findings: 1, skipped: [] }) }))
+    renderApp('/devices/a-web01?tab=possible')
+    const s = await screen.findByRole('region', { name: 'Maybe affected' }, T)
+    await userEvent.click((await within(s).findByText('Kernel 7.0.0', {}, T)).closest('button')!)
+    expect(within(s).getByRole('button', { name: 'Accept 1 as not affected: Kernel 7.0.0 on WEB-01' })).toBeInTheDocument()
+    await userEvent.click(within(s).getByRole('button', { name: 'Accept 1 as affected: Kernel 7.0.0 on WEB-01' }))
+    const d = await screen.findByRole('dialog', {}, T)
+    expect(d).toHaveTextContent('Accept 1 AI answer as affected?')
+    expect(d).toHaveTextContent('Quote CVE-2026-9401')
+    expect(d).toHaveTextContent('Why not taken CVE-2026-9401')
+    // an exploited CVE recorded as affected hides nothing: no extra tick
+    expect(within(d).queryByRole('checkbox')).toBeNull()
+    await userEvent.click(within(d).getByRole('button', { name: 'Accept 1' }))
+    await waitFor(() => expect(sent).toEqual({ ids: ['q-CVE-2026-9401'] }))
   })
 })

@@ -91,15 +91,15 @@ func groupSpeaks(in swInfo, v Vuln) bool {
 	return false
 }
 
-// groupWaits is distroWaits of a row that stands for a group: the data of one of its binaries is not on the box yet (nothing opens or
+// groupWaits is distroWaitsOn of a row that stands for a group: the data of one of its binaries is not on the box yet (nothing opens or
 // closes from the others' alone).
-func groupWaits(in swInfo, v Vuln) (string, bool) {
+func groupWaits(in swInfo, v Vuln) (string, []string, bool) {
 	for _, n := range in.pkgNames() {
-		if why, wait := distroWaits(in.withPkg(n), v); wait {
-			return why, true
+		if why, feeds, wait := distroWaitsOn(in.withPkg(n), v); wait {
+			return why, feeds, true
 		}
 	}
-	return "", false
+	return "", nil, false
 }
 
 // silenceRank orders the causes of a group's silence, the one that says most of why its data decides nothing first: a binary being

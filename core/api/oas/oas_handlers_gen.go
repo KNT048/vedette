@@ -29307,12 +29307,12 @@ func (s *Server) handleFindingsGetFindingsPublicReviewRequest(args [0]string, ar
 
 // handleFindingsGetFindingsReviewRequest handles findings_get_findings_review operation.
 //
-// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
-// themselves and wait for a person (ignored devices left out), exploited first, with how the AI
-// researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review
-// read whole) is answered from a kept answer computed in the background: stale while a newer one is
-// computed; on a box that never computed it, 503 findings_preparing with error.done and error.total
-// (lists ready). Any other list state is computed on the request.
+// Review AI answers: the AI's answers for possible CVEs, affected and not affected, which open and
+// close nothing by themselves and wait for a person (ignored devices left out), exploited first, with
+// how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided
+// and Review read whole) is answered from a kept answer computed in the background: stale while a
+// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
+// error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/review
 func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29391,7 +29391,7 @@ func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsReviewOperation,
-			OperationSummary: "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
+			OperationSummary: "Review AI answers: the AI's answers for possible CVEs, affected and not affected, which open and close nothing by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_review",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -32435,10 +32435,11 @@ func (s *Server) handleFindingsPostFindingsRematchRequest(args [0]string, argsEs
 
 // handleFindingsPostFindingsReviewConfirmRequest handles findings_post_findings_review_confirm operation.
 //
-// Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is
-// answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when
-// include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit
-// findings.proposal_confirmed.
+// Confirm AI answers at once, at most 500, in one transaction: not affected answers the question not
+// affected (Handled, reopenable); affected records the finding, as confirming one proposal does, and
+// needs an admin (an operator's request leaves those rows waiting: skipped needs_admin). A not
+// affected row whose CVE is exploited is confirmed only when include_exploited names its CVE; an
+// exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed.
 //
 // POST /findings/review/confirm
 func (s *Server) handleFindingsPostFindingsReviewConfirmRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32522,7 +32523,7 @@ func (s *Server) handleFindingsPostFindingsReviewConfirmRequest(args [0]string, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsReviewConfirmOperation,
-			OperationSummary: "Confirm AI \"not affected\" answers at once, at most 500, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed",
+			OperationSummary: "Confirm AI answers at once, at most 500, in one transaction: not affected answers the question not affected (Handled, reopenable); affected records the finding, as confirming one proposal does, and needs an admin (an operator's request leaves those rows waiting: skipped needs_admin). A not affected row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed",
 			OperationID:      "findings_post_findings_review_confirm",
 			Body:             request,
 			RawBody:          rawBody,
@@ -32579,9 +32580,10 @@ func (s *Server) handleFindingsPostFindingsReviewConfirmRequest(args [0]string, 
 
 // handleFindingsPostFindingsVersionSkipRequest handles findings_post_findings_version_skip operation.
 //
-// Skip (skip true) or bring back the version prompt of one software line of a device (software empty:
-// its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt
-// back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped /
+// Skip (skip true) or bring back the prompt of software lines: the version a line waits for, or the
+// move of a program out of support (support_ended). Matching is untouched; an exploited CVE that
+// reaches a line later brings its prompt back. 409 not_applicable when a line has neither prompt;
+// nothing is written then. One audit row per line: findings.version_skipped /
 // findings.version_unskipped.
 //
 // POST /findings/version-skip
@@ -32666,7 +32668,7 @@ func (s *Server) handleFindingsPostFindingsVersionSkipRequest(args [0]string, ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsVersionSkipOperation,
-			OperationSummary: "Skip (skip true) or bring back the version prompt of one software line of a device (software empty: its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped / findings.version_unskipped",
+			OperationSummary: "Skip (skip true) or bring back the prompt of software lines: the version a line waits for, or the move of a program out of support (support_ended). Matching is untouched; an exploited CVE that reaches a line later brings its prompt back. 409 not_applicable when a line has neither prompt; nothing is written then. One audit row per line: findings.version_skipped / findings.version_unskipped",
 			OperationID:      "findings_post_findings_version_skip",
 			Body:             request,
 			RawBody:          rawBody,

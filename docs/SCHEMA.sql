@@ -719,7 +719,7 @@ CREATE TABLE feeds_release_line (
     product   TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 200),
     line      TEXT NOT NULL CHECK (length(line) BETWEEN 1 AND 40),
     source_id TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
-    released  TEXT NOT NULL CHECK (released GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    released  TEXT NOT NULL CHECK (released GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'), eol TEXT,
     PRIMARY KEY (vendor, product, line, source_id)
 ) WITHOUT ROWID;
 

@@ -47,46 +47,49 @@ const drawerOf = async (root: HTMLElement, cve: string) => {
 }
 
 describe('Possible findings under Needs review', () => {
-  it('each CVE is in exactly one of four states, counted on its chip; the tab counts the rows it lists, the open total unchanged', async () => {
+  it('each CVE is in exactly one group, counted on its chip; the tab counts what needs a person, the open total unchanged', async () => {
     const c = possibleCounts()
     expect(c.possible - reviewCount()).toBeGreaterThan(30)
     expect(c.deferred + c.distro_pending + c.older_build).toBeGreaterThan(0) // rows waiting for data the possible count leaves out
-    renderApp('/findings?tab=review&show=undecided')
-    // an old "Maybe affected" (now Maybe affected) link opens the first state with something in it: Needs you
+    renderApp('/findings?tab=review')
+    // with no group asked for, the tab opens on Needs you
     await waitFor(() => expect(stateChip(/^Needs you/)).toHaveAttribute('aria-checked', 'true'), T)
-    await waitFor(() => expect(countOf(stateChip(/^AI suggestions/))).toBe(reviewCount()), T)
-    const chips = ['Needs you', 'AI suggestions', 'AI is checking', 'Waiting for data'].map((c) => countOf(stateChip(new RegExp(`^${c}`))))
+    await waitFor(() => expect(countOf(stateChip(/^AI answers/))).toBe(c.groups.confirm), T)
+    const chips = ['Needs you', 'AI answers', 'AI is reading', 'Waiting', 'No answer yet'].map((c) => countOf(stateChip(new RegExp(`^${c}`))))
     for (const c of chips) expect(c).toBeGreaterThan(0)
-    // every CVE of the list is in one state: the four counts add up to the rows the box lists, once each
+    // every CVE of the list is in one group, or checked again after an update: the counts add up to the rows the box lists, once each
     const listed = new Set<string>()
     for (let offset = 0; ; offset += 100) {
-      const page = await (await fetch(`${location.origin}/api/v1/findings/possible?offset=${offset}&limit=100`)).json() as { items: { id: string; cve: string; state: string; check: { verdict: string } | null }[]; total: number }
-      for (const r of page.items) if (!(r.state === 'proposal' && r.check?.verdict === 'not_affected')) listed.add(`${r.id}|${r.cve}`)
+      const page = await (await fetch(`${location.origin}/api/v1/findings/possible?offset=${offset}&limit=100`)).json() as { items: { id: string; cve: string; group: string | null }[]; total: number }
+      for (const r of page.items) if (r.group && r.group !== 'update') listed.add(`${r.id}|${r.cve}`)
       if (offset + 100 >= page.total) break
     }
     const rows = chips.reduce((a, b) => a + b, 0)
-    // a line with no version is one item of Needs you, never its CVEs one by one: none of them is a listed row
+    // a line with no version and a program out of support are one item of Needs you each, never their CVEs one by one: none is a listed row
     expect(c.version_waiting.length).toBeGreaterThan(0)
-    expect(rows).toBe(listed.size + reviewCount() + c.version_waiting.length)
-    // the tab's count is the rows it lists: the four states together and the public targets' CVEs not proved, never fewer
+    expect(c.support_ended).toEqual([expect.objectContaining({ software: '.NET Runtime', line: '6' })])
+    expect(c.support_ended[0]!.cves).toHaveLength(4)
+    expect(rows).toBe(listed.size + c.version_waiting.length + c.support_ended.length)
+    // the tab's count is what needs a person, and the public targets' CVEs not proved
     const unproved = records.get().filter((r) => r.state === 'open' && isWeak(r.id)).length
-    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${rows + unproved}`) }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${c.groups.you + c.groups.confirm + unproved}`) }, T)).toBeInTheDocument()
     const open = records.get().filter((r) => r.state === 'open').length - unproved
     await userEvent.click(screen.getByRole('tab', { name: 'Open' }))
     expect(await screen.findByRole('radio', { name: new RegExp(`^All ${open}$`) }, T)).toBeInTheDocument()
   })
 
-  it('a device page counts on its Needs review tab the rows the tab lists, those waiting for data too', async () => {
+  it('a device page counts on its Needs review tab what needs a person there', async () => {
     renderApp('/devices/a-web01?tab=possible')
     const s = await section()
     const chips = await waitFor(() => {
       const all = within(within(s).getByRole('radiogroup', { name: 'State' })).getAllByRole('radio')
-      if (!all.some((c) => /^Waiting for data/.test(c.textContent ?? ''))) throw new Error('chips')
+      if (!all.some((c) => /^Waiting/.test(c.textContent ?? ''))) throw new Error('chips')
       return all.map(countOf)
     }, T)
-    const rows = chips.reduce((a, b) => a + b, 0)
-    expect(rows).toBeGreaterThan(possibleCounts('a-web01').possible) // its covered CVEs wait for data in the list
-    expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${rows}`) }, T)).toBeInTheDocument()
+    const g = possibleCounts('a-web01').groups
+    expect(chips.reduce((a, b) => a + b, 0)).toBe(g.you + g.confirm + g.checking + g.waiting + g.undecided)
+    const tab = screen.getByRole('tab', { name: /^Needs review/ })
+    expect(Number(/(\d+)/.exec(tab.textContent ?? '')?.[1])).toBe(g.you + g.confirm)
   })
 
   it('a device is one closed row with its states, Check with AI and Accept N suggestions; it opens onto its lines, a line onto its CVEs', async () => {
@@ -94,20 +97,20 @@ describe('Possible findings under Needs review', () => {
     const s = await review()
     const rows = await within(s).findAllByTestId('device-row', {}, T)
     const pc = rows.find((r) => within(r).queryByRole('link', { name: 'PC-ACCOUNTS-01' }))!
-    expect(within(pc).getByRole('button', { name: /^Accept \d+ suggestions?$/ })).toBeInTheDocument()
-    expect(pc.querySelector('[title*="AI suggestions"]')).not.toBeNull() // the bar of its states says them on hover
+    expect(within(pc).getByRole('button', { name: /^Accept \d+ as not affected/ })).toBeInTheDocument()
+    expect(pc.querySelector('[title*="AI answers"]')).not.toBeNull() // the bar of its states says them on hover
     expect(cveRows(pc)).toHaveLength(0)
     await openAll(pc)
     expect(cveRows(pc).length).toBeGreaterThan(0)
   })
 
   it('every CVE says its reason in a few words, and its drawer in one sentence: a third party, an unsure reading, a page that cannot be read', async () => {
-    renderApp('/findings?tab=review&show=waiting')
+    renderApp('/findings?tab=review&show=undecided')
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240108')).toBeDefined(), T)
-    expect(rowOf(s, 'CVE-2026-240108')).toHaveTextContent('The vendor states nothing more yet')
+    expect(rowOf(s, 'CVE-2026-240108')).toHaveTextContent('The vendor states nothing more')
     const notes = cveRows(s).map((r) => r.textContent ?? '').join('\n')
-    for (const why of ["couldn't tell", "The vendor's page could not be read", 'Waiting for NVD']) expect(notes).toContain(why)
+    for (const why of ["couldn't tell", "The vendor's page could not be read"]) expect(notes).toContain(why)
     const d = await drawerOf(s, 'CVE-2026-240108')
     expect(d).toHaveTextContent('Third-party page: blog.example.net')
     expect(within(d).getByTestId('possible-cause')).toHaveTextContent('No page from the vendor states more than the CVE record for this release line.')
@@ -115,7 +118,7 @@ describe('Possible findings under Needs review', () => {
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(possibleCounts().possible)
   })
 
-  it('a CVE the automatic AI reading leaves for now is "AI is checking": until when in the row, and why in its drawer', async () => {
+  it('a CVE the automatic AI reading leaves for now is "AI is reading": until when in the row, and why in its drawer', async () => {
     renderApp('/findings?tab=review&show=checking')
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240104')).toHaveTextContent(/Reads it again after /), T)
@@ -143,26 +146,26 @@ describe('Possible findings under Needs review', () => {
     expect(cveRows(rt).length).toBeGreaterThan(8)
   })
 
-  it('CVEs reported only for an older build wait for data, each saying in its drawer what was tested, when, and what runs', async () => {
+  it('CVEs reported only for an older build say so in their row, each saying in its drawer what was tested, when, and what runs', async () => {
     const c = possibleCounts()
     expect(c.older_build).toBe(5)
     expect(Object.values(c.causes).reduce((a, b) => a + b, 0)).toBe(c.possible)
-    renderApp('/findings?tab=review&show=waiting')
+    renderApp('/findings?tab=review&show=checking') // the AI has yet to read the vendor's page for them
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2025-900103')).toHaveTextContent('Older-build only: tested on 4.0.3, 5.9.1'), T)
-    // still possible: answered like any other row
-    expect(within(rowOf(s, 'CVE-2025-900103')!).getByRole('button', { name: /^Mark CVE-2025-900103 on SRV-ACCOUNTS as…/ })).toBeInTheDocument()
     const d = await drawerOf(s, 'CVE-2025-900103')
+    // still possible: its drawer answers it like any other row
+    expect(within(d).getByRole('button', { name: /^Mark CVE-2025-900103 on SRV-ACCOUNTS as…/ })).toBeInTheDocument()
     expect(within(d).getByTestId('possible-older-build')).toHaveTextContent('A third party tested 4.0.3, 5.9.1 (reported 2025); this device runs 6.4.2.')
   })
 
-  it('CVEs waiting for the distribution wait for data, each with the distribution\'s own reason in its drawer', async () => {
+  it('CVEs a distribution says nothing about have no answer yet, each with the distribution\'s own reason in its drawer', async () => {
     const c = possibleCounts()
     expect([c.distro_pending, c.distro_pending_exploited]).toEqual([3, 1])
     expect(c.causes.distro_silent).toBe(0)
-    renderApp('/findings?tab=review&show=waiting')
+    renderApp('/findings?tab=review&show=you') // exploited, and nothing under way: a person looks
     const s = await suggestions()
-    await waitFor(() => expect(rowOf(s, 'CVE-2023-900203')).toHaveTextContent('Waiting on distro'), T)
+    await waitFor(() => expect(rowOf(s, 'CVE-2023-900203')).toHaveTextContent('Ubuntu has no word on this package'), T)
     const d = await drawerOf(s, 'CVE-2023-900203')
     expect(d).toHaveTextContent('The distribution lists this CVE for curl in other releases only, not the one this device runs.')
   })
@@ -180,7 +183,7 @@ describe('Possible findings under Needs review', () => {
   it('the device page: an AI proposal is accepted or rejected in its row; the settled CVEs keep "Affected" with the vendor\'s evidence', async () => {
     renderApp('/devices/a-rt02?tab=possible')
     const s = await section()
-    await onState(s, /^Needs you/)
+    await onState(s, /^AI answers/)
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240101')).toBeDefined(), T)
     expect(within(rowOf(s, 'CVE-2026-240101')!).getByRole('button', { name: 'Accept: CVE-2026-240101 affects RT-BACKUP' })).toBeInTheDocument()
     // one line per CVE: its reason in a few words, the rest in its drawer
@@ -200,7 +203,7 @@ describe('Possible findings under Needs review', () => {
     renderApp('/devices/a-nas01?tab=possible', { role: 'operator' })
     const s = await section()
     // CVE-2026-118204 waits for the AI: nothing to do in its row; its drawer still offers the answers
-    await onState(s, /^AI is checking/)
+    await onState(s, /^AI is reading/)
     await waitFor(() => expect(rowOf(s, 'CVE-2026-118204')).toBeDefined(), T)
     await userEvent.click(within(s).getByRole('button', { name: 'Open CVE-2026-118204' }))
     const d = await screen.findByRole('dialog', { name: 'CVE-2026-118204' }, T)
@@ -210,17 +213,18 @@ describe('Possible findings under Needs review', () => {
     expect(screen.getByRole('menuitem', { name: 'Not affected…' })).not.toHaveAttribute('data-disabled')
   })
 
-  it('the device page: CVEs waiting for the distribution wait for data, one short line each', async () => {
+  it('the device page: a distribution is named as waited for only when it works on the CVE', async () => {
     renderApp('/devices/a-web01?tab=possible')
     const s = await section()
-    await onState(s, /^Waiting for data/)
-    await waitFor(() => expect(saying(s, 'Waiting on distro')).toHaveLength(3), T)
+    await onState(s, /^Waiting/)
+    await waitFor(() => expect(saying(s, 'Ubuntu has not listed this CVE yet')).toHaveLength(2), T)
+    expect(saying(s, 'has no word')).toHaveLength(0)
   })
 
-  it('the device page: CVEs of both kinds are counted on the chips; older-build ones wait for data', async () => {
+  it('the device page: CVEs of both kinds are counted on the chips; older-build ones say so in their row', async () => {
     renderApp('/devices/a-srvacc?tab=possible')
     const s = await section()
-    await onState(s, /^Waiting for data/)
+    await onState(s, /^AI is reading/)
     await waitFor(() => expect(saying(s, 'Older-build only')).toHaveLength(4), T)
   })
 
@@ -228,8 +232,8 @@ describe('Possible findings under Needs review', () => {
     renderApp('/devices/a-nvr01?tab=possible')
     const s = await section()
     // the first state with something in it is chosen by itself
-    expect(await within(s).findByRole('radio', { name: /^Waiting for data \d+$/, checked: true }, T)).toBeInTheDocument()
-    await onState(s, /^Waiting for data/)
+    expect(await within(s).findByRole('radio', { name: /^AI is reading \d+$/, checked: true }, T)).toBeInTheDocument()
+    await onState(s, /^AI is reading/)
     expect(saying(s, 'Older-build only')).toHaveLength(1)
     // the check is started once, from the device header
     expect(await screen.findByRole('button', { name: /^Check with AI/ }, T)).toBeInTheDocument()

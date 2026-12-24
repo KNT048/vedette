@@ -154,7 +154,7 @@ func quietOff(err error) error {
 	if errors.Is(err, ErrAlertOff) {
 		return nil
 	}
-	return fmt.Errorf("feeds: send the alert about the CISA list: %w", err)
+	return fmt.Errorf("feeds: send an alert: %w", err)
 }
 
 // stamp is a time in an alert, in the organization's time zone like every time Vedette writes (orgtime), with the zone named: an

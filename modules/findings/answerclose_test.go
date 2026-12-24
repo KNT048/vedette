@@ -63,7 +63,7 @@ func TestHeld_APersonsNotAffectedAnswerClosesIt(t *testing.T) {
 		{"the AI's proposal taken", func(t *testing.T, e *env) { answerAs(t, e, cveOldSSL, AnsweredProposal) }, false},
 		{"another pair's question", func(t *testing.T, e *env) { answerAs(t, e, cveOtherSSL, "") }, false},
 		{"the line's questions ignored", func(t *testing.T, e *env) {
-			if _, err := e.svc.IgnoreQuestions(t.Context(), "a-1", "s-rssl", "", "qa@example.com"); err != nil {
+			if _, err := e.svc.IgnoreQuestions(t.Context(), "a-1", "s-rssl", nil, "", "qa@example.com"); err != nil {
 				t.Fatal(err)
 			}
 		}, false},

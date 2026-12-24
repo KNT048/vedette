@@ -160,7 +160,8 @@ export function useCheckEnded(check: DeviceCheckValue) {
 
 /** The vulnerability sources a state names (DeviceCheck.missing_data), in words: "the CISA exploited list, NVD records". */
 export function dataSources(t: (k: string, o?: Record<string, unknown>) => string, ids: readonly string[]): string {
-  return ids.map((id) => t(`check.dataSource.${id}`, { defaultValue: t('check.dataSource.other') })).join(', ')
+  // two files of one distribution have one name, said once
+  return [...new Set(ids.map((id) => t(`check.dataSource.${id}`, { defaultValue: t('check.dataSource.other') })))].join(', ')
 }
 
 /** "checked 3 minutes ago" for the page's summary line, the exact time on hover; nothing until the device was checked clean or with findings. */

@@ -550,7 +550,7 @@ func cveLine(cve string, id CheckID) string { return cve + "\x1f" + id.Product +
 func lineCount(items []PossibleItem, units []checkUnit) (total, done int) {
 	answered := map[string]bool{}
 	for _, it := range items {
-		if it.Question.CheckKey == "" || it.Question.Detail.Check == nil || !checkable(it.Question) || it.Deferred != nil {
+		if it.Question.CheckKey == "" || it.Question.Detail.Check == nil || !checkable(it.Question) || it.Deferred != nil || it.SupportEnded != nil {
 			continue // a deferred row is not researched (checkUnits)
 		}
 		k := cveLine(it.CVE, *it.Question.Detail.Check)
@@ -753,7 +753,7 @@ func (s *Service) StartPossibleCheck(ctx context.Context, device, actor string) 
 	if err != nil {
 		return CheckRun{}, err
 	}
-	units := s.unitsToCheck(ctx, items)
+	units := s.unitsToCheck(ctx, s.researchItems(ctx, items))
 	if len(units) == 0 {
 		return CheckRun{}, ErrNothingToCheck
 	}
@@ -816,7 +816,7 @@ func checkUnits(items []PossibleItem, scores map[string]CVSS) []checkUnit {
 	exploited := map[string]bool{}
 	open := map[string]bool{} // check keys with a row that is not deferred
 	for _, it := range items {
-		if it.Deferred == nil {
+		if it.Deferred == nil && it.SupportEnded == nil {
 			open[it.Question.CheckKey] = true
 		}
 	}
@@ -1536,7 +1536,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		st.QuoteFound = st.Quote != "" && quoteChecked(ans.QuoteCheck)
 		if st.Status == StatementAffected && v.InferredFrom != "" && ownRowOnLine(rec, id.Product, st.StatedLine) {
 			st.Status = StatementUnsure // the record has a row of this product on the line: its own row, not another product's, decides
-			st.Reason = oneLine("The record has a row of this product on line "+st.StatedLine+", so another product's line decides nothing: "+st.Reason, 600)
+			st.Reason = oneLine(ownRowOfRecord+st.StatedLine+", so another product's line decides nothing: "+st.Reason, 600)
 		}
 		// the basis is the box's, never the model's: stated only when the quote the box found names this product itself with a release
 		// or line that covers the installed version, every release it names paired with the product's own name; anything else (another
@@ -1571,7 +1571,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 				st.Reason = ev.sentence(id.Product)
 			case why != "" && (st.Status == StatementNotAffected || st.Status == StatementFixed):
 				st.Status = StatementUnsure
-				st.Reason = oneLine("Not proposed as not affected: "+why+". "+st.Reason, 600)
+				st.Reason = oneLine(notProposed+why+". "+st.Reason, 600)
 			}
 			st.Key = st.identity()
 		}
@@ -1586,6 +1586,13 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		r := lineResearchOf(ans)
 		r.Detail.ReleasedAfterFix = later
 		r.Detail.Claims = researchClaims(cve, id.Product, rec, ans, now) // page facts for the shared feed, beside the verdict
+		// what a held answer's guards read later (heldanswer.go): the record's own row on the line speaks, not the AI
+		r.Detail.Guarded = true
+		for _, line := range []string{id.Line, st.StatedLine} {
+			if (line == id.Line || dottedPrefix(line, id.Version)) && recordSpeaksOfLine(rec, id.Product, line, edition(l.units[0].q)) {
+				r.Detail.OwnRow = true
+			}
+		}
 		st.Research = &r
 		res.readings = append(res.readings, st)
 		if paidStop { // the paid answer is kept; the rest of the run waits for the stop
@@ -1867,12 +1874,12 @@ func readingOfAnswer(cve string, id CheckID, v ProposeVerdict, pages []FetchedPa
 			st.Reason = oneLine("An inference from "+from+inferredNoLine+v.Reason, 600)
 		}
 	}
-	if cited.url != "" && st.Status != StatementUnsure && !aboutCVE(cited.text, cve, refs) {
+	if cited.url != "" && v.Status != StatementUnsure && !aboutCVE(cited.text, cve, refs) {
 		st.Status = StatementUnsure
-		st.Reason = "The page the AI read names neither " + cve + " nor an advisory the CVE record references, so it decides nothing for this CVE."
-	} else if cited.url != "" && st.Status != StatementUnsure && !cveTextOf(pages[v.Source-1], cve).holds(quote) {
+		st.Reason = pageNotAboutCVE + cve + " nor an advisory the CVE record references, so it decides nothing for this CVE."
+	} else if cited.url != "" && v.Status != StatementUnsure && !cveTextOf(pages[v.Source-1], cve).holds(quote) {
 		st.Status = StatementUnsure
-		st.Reason = "The page the AI read is about several CVEs and the quote is in what it says of another one, so it decides nothing for " + cve + "."
+		st.Reason = pageOfSeveralCVEs + " and the quote is in what it says of another one, so it decides nothing for " + cve + "."
 	}
 	st.Key = st.identity()
 	return st

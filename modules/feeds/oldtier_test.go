@@ -339,34 +339,6 @@ func TestOldTier_RollbackCascadeOwesAFill(t *testing.T) {
 	}
 }
 
-// The distribution feeds keep their rows for every catalogue CVE: one the window sets aside included, whether every age is reported or not.
-func TestOldTier_DistroKeepsEveryCatalogueCVE(t *testing.T) {
-	t.Parallel()
-	for _, everyAge := range []bool{false, true} {
-		e := newEnv(t)
-		storeOld(t, e.db, oldNow, acmeOnly, oldRecord("CVE-2023-7001", oldNow.AddDate(-3, 0, 0), "acme", "box"))
-		write(t, e.db, func(tx *sql.Tx) error { return saveWindow(t.Context(), tx, everyAge, "t", oldNow) })
-		var w Window
-		write(t, e.db, func(tx *sql.Tx) (err error) { w, err = windowOf(t.Context(), tx, oldNow); return })
-		rows, err := e.db.Reader().QueryContext(t.Context(), w.readSQL())
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []string
-		for rows.Next() {
-			var c string
-			if err := rows.Scan(&c); err != nil {
-				t.Fatal(err)
-			}
-			got = append(got, c)
-		}
-		_ = rows.Close()
-		if !strings.Contains(strings.Join(got, " "), "CVE-2023-7001") {
-			t.Fatalf("every age %v: the tier's CVE is not in the distribution tier: %v", everyAge, got)
-		}
-	}
-}
-
 // No automatic path asks a source for an older CVE of the tier by its ID (INV-34): the fill reads whole lists, the daily update reads
 // the changes. A tier CVE that has no NVD record and no CVE record is the case a by-ID pass would pick up, as it does for a CVE a public
 // list names; here the origin fails the test on any path it does not declare, and the requests are counted besides.

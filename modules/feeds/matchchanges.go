@@ -163,7 +163,7 @@ func (j *matchJournal) readStale(ctx context.Context) bool {
 	}
 	now, stale := time.Now(), ""
 	for _, r := range srcs {
-		if r.Builtin && r.Enabled && lineFeed(r.ID) && (r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) > interval(r.IntervalHours)+lineStaleAfter) {
+		if r.Builtin && r.Enabled && lineFeed(r.ID) && lineStale(r, now) {
 			stale += r.ID + ","
 		}
 	}

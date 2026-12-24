@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -26,7 +27,8 @@ import (
 //     by AI from the page's host, which a person can reject in one click;
 //   - not affected (past the stated fix on the same line, or the line named as not affected): never settles anything, whatever the page;
 //     it is a proposal a person confirms or rejects in the review queue, and a finding an earlier reading opened stays open meanwhile;
-//   - anything else decides nothing and the CVE stays possible, with its cause.
+//   - anything else decides nothing and the CVE stays possible, with its cause; an "affected" or "not affected" with a found quote of
+//     the record or the vendor's page that no rule let decide is a proposal a person accepts or rejects (heldanswer.go).
 //
 // A fix release becomes the finding's fix only when the quote names it.
 
@@ -75,6 +77,11 @@ type LineStatement struct {
 	// healed: the stored row says unsure and heal reads it as affected. Such a reading never opened a finding before, so it never stands
 	// as the older answer a finding rests on (lineReading.held), and readingsFor asks the record's own rows first.
 	healed bool
+	// declinedBy and declinedAt are a person's rejection that covers this held answer (declined), and withheld that something else
+	// keeps it from a person (readingsFor, readingFor); read time only.
+	declinedBy string
+	declinedAt time.Time
+	withheld   bool
 }
 
 func statementKey(cve, product, line, record, page string) string {
@@ -272,6 +279,11 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 	says := [][]string{lineSays(sts, cve, id)}
 	for i := range sts {
 		view[i] = &sts[i]
+		if by := declined(sts, i); by != nil && by != &sts[i] && sts[i].heldVerdict(id) != "" {
+			c := sts[i]
+			c.declinedBy, c.declinedAt = by.RejectedBy, by.RejectedAt
+			view[i] = &c
+		}
 		if by := refusal(sts, says, i); by != nil && by != &sts[i] {
 			c := sts[i]
 			c.RejectedBy, c.RejectedAt = by.RejectedBy, by.RejectedAt
@@ -317,6 +329,11 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 				r.held = st
 				break
 			}
+		}
+		if r.held != nil && a.heldVerdict(id) == VerdictAffected {
+			c := *a // the finding an older reading opened already says it: nothing to propose
+			c.withheld = true
+			r.applied = &c
 		}
 	}
 	return r
@@ -802,15 +819,21 @@ func versionAtMost(id CheckID, x string) (atMost, ok bool) {
 // asCheck is the reading as the lists show a check of a possible CVE: decided by the AI, the verdict it gives this version (unsure when
 // it decides nothing here, or when a "not affected" comes from a page that is not the vendor's), the quote and its page.
 func (st LineStatement) asCheck(id CheckID) Check {
-	verdict := st.verdictFor(id)
-	if verdict == "" {
-		verdict = VerdictUnsure
-	}
+	held := st.heldVerdict(id) // an answer no rule could use: a proposal a person accepts or rejects
+	verdict := cmp.Or(held, st.verdictFor(id), VerdictUnsure)
 	c := Check{Key: st.Key, CVE: st.CVE, ID: id, DecidedBy: DecidedAI, Verdict: verdict, Reason: cleanOr(st.Reason, "The AI read the vendor's statement."),
 		Quote: st.Quote, Model: st.Model, Profile: st.Profile, ActivityID: st.Activity, CheckedBy: st.AskedBy, CheckedAt: st.AskedAt,
 		RejectedBy: st.RejectedBy, RejectedAt: st.RejectedAt, Sources: []CheckSource{}, Reading: &st}
 	if st.URL != "" {
 		c.Sources = []CheckSource{{URL: st.URL, Status: "ok", Cited: st.QuoteFound}}
+	}
+	if held != "" {
+		c.Confidence, c.held = ConfidenceLikely, true
+		c.Reason = oneLine("Vedette did not take this by itself: "+st.heldWhy()+". "+st.Reason, 600)
+		return c
+	}
+	if st.declinedBy != "" {
+		c.RejectedBy, c.RejectedAt = st.declinedBy, st.declinedAt
 	}
 	switch {
 	case verdict == VerdictNotAffected && st.Research != nil && st.Research.Detail.ReleasedAfterFix != nil:
@@ -846,6 +869,11 @@ func readingsFor(ctx context.Context, q querier, qs []Question) (map[string]line
 		if a := r.applied; a != nil && a.healed && x.ownRowsOnLine(a.StatedLine) { // as a new reading: the product's own row decides (ownRowOnLine)
 			c := *a
 			c.Status = StatementUnsure
+			r.applied = &c
+		}
+		if a := r.applied; a != nil && x.withholds(a) {
+			c := *a
+			c.withheld = true
 			r.applied = &c
 		}
 		if r.applied != nil || r.rejected != nil || r.withdrawn != nil {

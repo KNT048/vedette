@@ -1,8 +1,7 @@
 // Findings (S-MIT-1, S-TIER-1): one screen for what to fix, what needs a person's word and what was done, in three tabs.
 // Open: every open finding in one list, by fix (default) or by device (the header's view switch), urgency sections, filter chips with
-// their counts, a CVE row opening the finding's drawer. Needs review: the CVEs Vedette could not decide, its badge the rows it
-// lists (reviewRows): the AI's "not affected" suggestions to accept or reject, the maybe-affected CVEs (waiting for data among them), and
-// the public targets' exploited CVEs whose evidence does not prove the flaw. Closed: every closed finding (by whom and how), its
+// their counts, a CVE row opening the finding's drawer. Needs review: the CVEs Vedette could not decide, its badge what of
+// them needs a person (needsPerson) with the public targets' exploited CVEs whose evidence does not prove the flaw. Closed: every closed finding (by whom and how), its
 // resolution a filter chip, and the devices a person chose to ignore as the last chip, each with its way back (Reopen, Ask again,
 // Restore). The open findings with no known exploit are the earlier "recommended updates" (`/plan` opens them here). Older links (the six tabs of before, `?cve=`, `?by=fix`) are
 // rewritten to this state on load.
@@ -16,7 +15,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { CLOSING_RESOLUTIONS, FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useStatusLabel } from '@/components/common/status'
 import { useStillLoading } from '@/features/feeds/DataReadiness'
-import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, reviewRows } from './api'
+import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, needsPerson } from './api'
 import { FindingDrawer } from './FindingDrawer'
 import { HandledTab } from './HandledTab'
 import { IgnoredTab } from './IgnoredTab'
@@ -42,7 +41,7 @@ export function newQuery(p: URLSearchParams): URLSearchParams | null {
   switch (tab) {
     case 'device': put('tab', 'open'); put('group', 'device'); break
     case 'fix': put('tab', 'open'); if (!p.get('device')) put('group', 'fix'); break
-    case 'input': case 'possible': put('tab', 'review'); put('show', 'undecided'); break
+    case 'input': case 'possible': put('tab', 'review'); put('show', null); break
     case 'proposals': put('tab', 'review'); put('show', 'ai'); break
     case 'handled': put('tab', 'closed'); put('show', 'handled'); break
     case 'ignored': put('tab', 'closed'); put('show', 'ignored'); break
@@ -94,8 +93,8 @@ function Screen() {
   const stillLoading = useStillLoading() === true
   const fixes = useFixCards({}, { offset: 0, limit: 1 }).data?.total
   const possible = usePossibleCounts(undefined).data
-  // the badge counts the rows the tab lists (the AI's suggestions are among the possible CVEs), and the public targets' CVEs not proved
-  const needs = !possible || !overview ? undefined : reviewRows(possible) + overview.public_review
+  // the badge counts what needs a person: its items of the tab's first two groups, and the public targets' CVEs not proved
+  const needs = !possible || !overview ? undefined : needsPerson(possible) + overview.public_review
   // what was closed, and apart from it the mitigations: still affected, never counted as closed
   const handled = useHandledList({ resolution: CLOSING_RESOLUTIONS.join(',') }, { offset: 0, limit: 1 }).data?.total
   const mitigatedN = useHandledList({ resolution: 'mitigated' }, { offset: 0, limit: 1 }).data?.total

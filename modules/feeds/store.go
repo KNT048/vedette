@@ -152,7 +152,10 @@ func (r sourceRow) state() State {
 	return s
 }
 
-const sourceCols = `id, builtin, name, kind, format, url, default_url, enabled, COALESCE((SELECT MAX(1, (every_minutes + 59) / 60) FROM core_schedule WHERE owner_key = 'feeds.source:' || feeds_source.id AND freq = 'interval'), 24),
+// intervalSQL is the hours between two pulls of the row of feeds_source read: its schedule's.
+const intervalSQL = `COALESCE((SELECT MAX(1, (every_minutes + 59) / 60) FROM core_schedule WHERE owner_key = 'feeds.source:' || feeds_source.id AND freq = 'interval'), 24)`
+
+const sourceCols = `id, builtin, name, kind, format, url, default_url, enabled, ` + intervalSQL + `,
 auth_type, auth_header_name,
 auth_username, secret_id, secret_last4, parser, license, created_at, last_fetch, last_success, failures, records, status,
 error, etag, last_modified, catalog_version, rev, answered_by, mirror_etag, mirror_last_modified`

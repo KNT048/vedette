@@ -14,6 +14,9 @@ const (
 	BackoffBase = 5 * time.Minute
 	// BackoffMax caps the retry delay (never longer than the feed's own interval).
 	BackoffMax = 6 * time.Hour
+	// BackoffNoAnswerMax caps it after a failure in which the source gave no answer (netback.go): a network that comes back is
+	// used within this long.
+	BackoffNoAnswerMax = 30 * time.Minute
 	// MaxDataAge is INV-9: data should be at most 60 minutes old beyond the
 	// moment its pull was due.
 	MaxDataAge = 60 * time.Minute
@@ -24,6 +27,7 @@ type State struct {
 	LastSuccess time.Time // zero when never
 	LastAttempt time.Time // zero when never
 	Failures    int       // consecutive failures since the last success
+	Unanswered  bool      // the last failure was not an answer of the source (netback.go)
 }
 
 // Record returns the state after a pull finished at now (err == nil is success,
@@ -65,12 +69,16 @@ func interval(hours int) time.Duration {
 	return time.Duration(hours) * time.Hour
 }
 
-// RetryAt is when a feed that failed is tried again: the last attempt plus the back-off, which never exceeds the feed's interval.
+// RetryAt is when a feed that failed is tried again: the last attempt plus the back-off, which never exceeds the feed's interval, nor
+// BackoffNoAnswerMax while the source gave no answer.
 func (s State) RetryAt(intervalHours int) time.Time {
 	iv := interval(intervalHours)
 	b := Backoff(s.Failures)
 	if b > iv {
 		b = iv
+	}
+	if s.Unanswered {
+		b = min(b, BackoffNoAnswerMax)
 	}
 	return s.LastAttempt.Add(b)
 }

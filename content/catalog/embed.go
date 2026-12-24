@@ -64,6 +64,12 @@ var Notations []byte
 //go:embed end-of-life.json
 var EndOfLife []byte
 
+// ReleaseLists is release-lists.json: the vendors whose own records list the last affected release of each release line, each with
+// the page that states the practice, read by findings (releaselists.go).
+//
+//go:embed release-lists.json
+var ReleaseLists []byte
+
 // ModelAliases is model-aliases.json: the short names NVD's CPE dictionary titles give a device's firmware ("iLO 4" for
 // integrated_lights-out_4), made by scripts/modelaliases, read by core/productid (MatchModelOf).
 //

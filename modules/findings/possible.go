@@ -44,6 +44,9 @@ type PossibleItem struct {
 	// Deferred says an update its line already needs covers it (markDeferred): grouped under that fix, counted apart and left out of
 	// the automatic research; nil otherwise.
 	Deferred *Deferred
+	// SupportEnded says its program is on a release line out of support: the program is one item (PossibleCounts.SupportEnded), the
+	// CVE never one of its own, counted nowhere as one and left out of the automatic research; nil otherwise.
+	SupportEnded *SupportEndedLine
 	// VersionWaiting says the CVE waits for the version of a line that has none (versionWaitingQuestion): the line is one item
 	// (PossibleCounts.VersionWaiting), never a possible CVE of its own, counted nowhere as one.
 	VersionWaiting bool
@@ -62,11 +65,11 @@ func distroPendingQuestion(q Question) bool {
 	return q.Answer == "" && u != nil && slices.Contains(distroSilentReasons, u.Reason)
 }
 
-// Checkable says the item can be checked now: its evidence has a check identity and no check of that evidence is stored (none, or
+// Checkable says the item can be checked now (one of a program out of support never: its item says what to do): its evidence has a check identity and no check of that evidence is stored (none, or
 // only one made on older evidence of the CVE record, which applies until a new check replaces it, or one that stored only that no page
 // could be read, from before the AI read the record when no page reads).
 func (it PossibleItem) Checkable() bool {
-	if it.Question.CheckKey == "" {
+	if it.Question.CheckKey == "" || it.SupportEnded != nil {
 		return false
 	}
 	if it.Check != nil && it.Check.Reading != nil {
@@ -309,8 +312,12 @@ func questionCVEs(qs []Question) []string {
 // those waiting for the distribution and those an update their line needs covers, each group apart, the AI proposals waiting, the ones a check can still look at, and the ones the
 // box settled from an advisory.
 type PossibleCounts struct {
-	Possible   int `json:"possible"`
-	OlderBuild int `json:"older_build"` // reported only for an older build (OlderBuild), not in Possible
+	// Groups is what Needs review lists in each of its groups (reviewgroup.go); SupportEnded the programs out of support, one entry each:
+	// their CVEs are in no count below
+	Groups       ReviewGroups     `json:"groups"`
+	SupportEnded []SupportEndedJS `json:"support_ended"`
+	Possible     int              `json:"possible"`
+	OlderBuild   int              `json:"older_build"` // reported only for an older build (OlderBuild), not in Possible
 	// DistroPending: waiting for the distribution's word on its own package (DistroPending), not in Possible or its causes;
 	// DistroPendingExploited how many of them are on an exploited list
 	DistroPending          int `json:"distro_pending"`
@@ -483,12 +490,12 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
-	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}}
+	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}, SupportEnded: []SupportEndedJS{}}
 	for _, k := range PossibleCauses {
 		c.Causes[k] = 0
 	}
 	for _, it := range items {
-		if it.VersionWaiting { // one item per line, apart (versionWaiting)
+		if it.VersionWaiting || it.SupportEnded != nil { // one item per line or program, apart (versionWaiting, supportEnded)
 			continue
 		}
 		switch it.State {
@@ -528,18 +535,23 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 // possibleByDevice is how many possible CVEs (not settled) each device has, those reported only for an older build apart: the device
 // badge's counts when nothing open is more urgent. Those waiting for the distribution are not counted (the badge leaves them out), nor
 // those an update their line needs covers (the device has that open finding, which the badge shows), nor those waiting for their line's
-// version: waiting counts those lines instead (one item to review each on the badge, DeviceStatusOf).
-func possibleByDevice(items []PossibleItem) (main, older, waiting map[string]int) {
+// version: waiting counts those lines instead (one item to review each on the badge, DeviceStatusOf), the skipped ones left out. The
+// programs out of support are counted by their entries (endedByDevice).
+func possibleByDevice(items []PossibleItem, skipped map[versionLine]bool) (main, older, waiting map[string]int) {
 	main, older, waiting = map[string]int{}, map[string]int{}, map[string]int{}
-	lines := map[[2]string]bool{}
+	lines := map[versionLine]bool{}
 	for _, it := range items {
 		switch {
 		case it.VersionWaiting:
-			if k := [2]string{it.Question.AssetID, it.Question.SoftwareID}; !lines[k] {
+			if k := (versionLine{it.Question.AssetID, it.Question.SoftwareID}); !lines[k] {
 				lines[k] = true
-				waiting[it.Question.AssetID]++
+				n := 1
+				if skipped[k] {
+					n = 0 // the device keeps its counts, with nothing of this line in them
+				}
+				waiting[k.device] += n
 			}
-		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil:
+		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil, it.SupportEnded != nil:
 		case it.OlderBuild != nil:
 			older[it.Question.AssetID]++
 		default:
@@ -565,6 +577,7 @@ type PossibleRowJS struct {
 	Software  *softwareRefJS `json:"software"`
 	Severity  *cveSeverityJS `json:"severity"`
 	Exploited bool           `json:"exploited"`
+	Group     *string        `json:"group"` // reviewGroup; null for a settled row
 	State     string         `json:"state"`
 	Undecided *Undecided     `json:"undecided"`
 	Line      *string        `json:"line"`
@@ -599,20 +612,19 @@ type PossibleDistroJS struct {
 
 // DeferredJS is contract.ts PossibleDeferred.
 type DeferredJS struct {
-	Anchor     string  `json:"anchor"`
-	AnchorKind string  `json:"anchor_kind"`
-	AnchorCVE  string  `json:"anchor_cve"`
-	FixKey     *string `json:"fix_key"`
-	Kind       FixKind `json:"kind"`
-	Version    *string `json:"version"`
-	Raised     bool    `json:"raised"`
+	Anchor    string  `json:"anchor"`
+	AnchorCVE string  `json:"anchor_cve"`
+	FixKey    *string `json:"fix_key"`
+	Kind      FixKind `json:"kind"`
+	Version   *string `json:"version"`
+	Raised    bool    `json:"raised"`
 }
 
 func deferredJS(d *Deferred) *DeferredJS {
 	if d == nil {
 		return nil
 	}
-	out := &DeferredJS{Anchor: d.Anchor, AnchorKind: d.AnchorKind, AnchorCVE: d.AnchorCVE, Kind: d.Fix.Kind, Raised: d.Raised}
+	out := &DeferredJS{Anchor: d.Anchor, AnchorCVE: d.AnchorCVE, Kind: d.Fix.Kind, Raised: d.Raised}
 	if d.FixKey != "" {
 		k := d.FixKey
 		out.FixKey = &k
@@ -713,11 +725,7 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		}
 		rs := s.ReadState(ctx)
 		s.markOlderBuilds(ctx, items, rs)
-		out.Counts = countPossible(items, rs)
-		if err := s.nameDistroDevices(ctx, &out.Counts); err != nil {
-			return err
-		}
-		if out.Counts.VersionWaiting, err = s.versionWaiting(ctx, items); err != nil {
+		if out.Counts, err = s.possibleCounts(ctx, f.Device, items, rs); err != nil {
 			return err
 		}
 		var assets, lines, cves []string
@@ -731,7 +739,8 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		q := strings.ToLower(strings.TrimSpace(f.Q))
 		var rows []PossibleRowJS
 		for _, it := range items {
-			if it.VersionWaiting || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
+			// a CVE of a program out of support is listed for its own ID alone: what the box knows of it, never an item to review
+			if it.VersionWaiting || it.SupportEnded != nil && !strings.EqualFold(q, it.CVE) || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
 				continue
 			}
 			r := possibleRow(it, ref, rs)
@@ -759,6 +768,9 @@ func possibleRow(it PossibleItem, ref refs, rs ReadState) PossibleRowJS {
 		DistroPending: it.DistroPending(), Deferred: deferredJS(it.Deferred)}
 	if r.Fixes == nil {
 		r.Fixes = []string{}
+	}
+	if g := reviewGroup(it, rs); g != "" {
+		r.Group = &g
 	}
 	if d := q.Detail.Distro; d != nil {
 		r.Distro = &PossibleDistroJS{Distribution: d.Distribution, Release: d.Release}

@@ -544,6 +544,7 @@ func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
 	v.Releases, v.FixBounds, v.VendorLists, v.Described = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists), slices.Clip(v.Described)
+	v.Ends = slices.Clip(v.Ends)
 	v.StatedUnaffected = slices.Clip(v.StatedUnaffected)
 	return v
 }
@@ -1087,22 +1088,34 @@ func (a findingsFeeds) withDescribed(ctx context.Context, vulns []findings.Vuln)
 
 // withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
 // (findings lineAfterFix): the release lines of the products its rows name (feeds ReleaseLines: one slice per product, shared by
-// every entry that names it) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
+// every entry that names it; a product no source dates takes the lines of its sibling name of the same maker, under both names:
+// productid.ReleaseSiblings) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
 // none for a product a row of which is open, unreadable, a third party's or undated). An entry whose rows name no dated product gets
 // neither.
 func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) error {
-	asked := map[string]feeds.ProductKey{} // by productid.NormKey
+	asked := map[string]feeds.ProductKey{} // by productid.NormKey: the rows' products and their siblings
+	siblings := map[string][]string{}      // by NormKey, the NormKeys whose lines a product takes when it has none
 	named := make([][]string, len(vulns))  // per entry, the products its rows name
+	ask := func(v, p string) string {
+		k := productid.NormKey(v, p)
+		if _, seen := asked[k]; !seen {
+			asked[k] = feeds.ProductKey{Vendor: v, Product: p}
+		}
+		return k
+	}
 	for i := range vulns {
-		vulns[i].Releases, vulns[i].FixBounds = nil, nil // a copy of a cached entry shares its slices
+		vulns[i].Releases, vulns[i].FixBounds, vulns[i].Ends = nil, nil, nil // a copy of a cached entry shares its slices
 		for _, af := range vulns[i].Affected {
 			v, p, ok := cpeNames(af.CPE)
 			if !ok {
 				continue
 			}
-			k := productid.NormKey(v, p)
-			if _, seen := asked[k]; !seen {
-				asked[k] = feeds.ProductKey{Vendor: v, Product: p}
+			k := ask(v, p)
+			if _, seen := siblings[k]; !seen {
+				siblings[k] = nil
+				for _, s := range productid.ReleaseSiblings(v, p) {
+					siblings[k] = append(siblings[k], ask(v, s))
+				}
 			}
 			if !slices.Contains(named[i], k) {
 				named[i] = append(named[i], k)
@@ -1123,15 +1136,35 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 	for k, ls := range lines {
 		rl := make([]findings.ReleaseLine, len(ls))
 		for i, l := range ls {
-			rl[i] = findings.ReleaseLine{Line: l.Line, Released: l.Released}
+			rl[i] = findings.ReleaseLine{Line: l.Line, Released: l.Released, EOL: l.EOL}
 		}
 		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
 	}
+	// what each named product gets: its own lines, else its first dated sibling's under its own name and the sibling's (the release a
+	// device runs is matched under either)
+	gets := map[string][]string{}
+	for k, others := range siblings {
+		if _, ok := byKey[k]; ok {
+			gets[k] = []string{k}
+			continue
+		}
+		for _, s := range others {
+			if pr, ok := byKey[s]; ok {
+				byKey[k] = findings.ProductReleases{Product: findings.ProductRef{Vendor: asked[k].Vendor, Product: asked[k].Product}, Lines: pr.Lines}
+				gets[k] = []string{k, s}
+				break
+			}
+		}
+	}
 	var dated []string
 	for i := range vulns {
+		var has []string
 		for _, k := range named[i] {
-			if pr, ok := byKey[k]; ok {
-				vulns[i].Releases = append(vulns[i].Releases, pr)
+			for _, g := range gets[k] {
+				if !slices.Contains(has, g) {
+					has = append(has, g)
+					vulns[i].Releases = append(vulns[i].Releases, byKey[g])
+				}
 			}
 		}
 		if len(vulns[i].Releases) > 0 {
@@ -1146,6 +1179,33 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		for _, b := range bounds[vulns[i].CVE] {
 			vulns[i].FixBounds = append(vulns[i].FixBounds, findings.FixBound{Product: findings.ProductRef{Vendor: b.Vendor, Product: b.Product}, At: b.At, Origin: b.Origin,
 				Fixes: b.Fixes})
+		}
+	}
+	return a.withEnds(ctx, vulns)
+}
+
+// withEnds adds to each entry of vulns with a release line released after it was published the ends every row of it states per
+// product (feeds ProductEnds), which findings reads before it rules out a later line with no fix named.
+func (a findingsFeeds) withEnds(ctx context.Context, vulns []findings.Vuln) error {
+	var later []string
+	for _, v := range vulns {
+		if !v.Published.IsZero() && slices.ContainsFunc(v.Releases, func(p findings.ProductReleases) bool {
+			return slices.ContainsFunc(p.Lines, func(l findings.ReleaseLine) bool { return l.Released.After(v.Published) })
+		}) {
+			later = append(later, v.CVE)
+		}
+	}
+	if len(later) == 0 {
+		return nil
+	}
+	ends, err := a.st.ProductEnds(ctx, later)
+	if err != nil {
+		return err
+	}
+	for i := range vulns {
+		for _, e := range ends[vulns[i].CVE] {
+			vulns[i].Ends = append(vulns[i].Ends, findings.ProductEnds{Product: findings.ProductRef{Vendor: e.Vendor, Product: e.Product},
+				Open: e.Open, Before: e.Before, UpTo: e.UpTo})
 		}
 	}
 	return nil
@@ -1423,13 +1483,13 @@ type distroState struct {
 func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	var d distroState
 	var err error
-	if d.loading, err = a.st.DistroLoading(ctx); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
+	if d.loading, err = a.st.DistroLoading(ctx, time.Now()); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
 		return d, err
 	}
-	if d.on, err = a.st.DistroOn(ctx); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
+	if d.on, err = a.st.DistroOn(ctx, time.Now()); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
 		return d, err
 	}
-	if d.kept, err = a.st.DistroKept(ctx, time.Now()); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
+	if d.kept, err = a.st.DistroKept(ctx); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
 		return d, err
 	}
 	if d.fresh, err = a.distroFresh(ctx); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
@@ -2343,7 +2403,7 @@ func alpineWake(d deps) func(ctx context.Context, data any) error {
 		if !ok {
 			return nil
 		}
-		loading, err := st.DistroLoading(ctx)
+		loading, err := st.DistroLoading(ctx, time.Now())
 		if err != nil || !loading[feeds.DistroAlpine] && !loading[feeds.DistroRHEL] {
 			return err
 		}

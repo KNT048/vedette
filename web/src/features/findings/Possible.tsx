@@ -395,10 +395,10 @@ function AnswerDialogs({ r, answering, onClose }: { r: PossibleRow; answering: A
   const words = { cve: r.cve, device: r.device.name }
   const device = { id: r.device.id, name: r.device.name }
   if (answering.kind === 'accept') {
-    return <AcceptRiskDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
+    return <AcceptRiskDialog device={r.device} line={r.software} questions={[r.id]} what={r.cve} count={1} onClose={onClose} />
   }
   if (answering.kind === 'mitigate') {
-    return <MitigateDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
+    return <MitigateDialog device={r.device} line={r.software} questions={[r.id]} what={r.cve} count={1} onClose={onClose} />
   }
   const a = answering.kind
   // "not affected" leaves the list and no finding records it: the toast can take it back (it is also listed under Answered)
@@ -683,8 +683,8 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
   )
 }
 
-/** Not affected for all (one step): every open question of a software line, or of the whole device. */
-function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; onClose: () => void }) {
+/** Not affected for all (one step): the questions the person sees, of a software line or of the whole device. */
+function IgnoreDialog({ device, line, questions, count, onClose }: { device: DeviceRef; line: { id: string; name: string } | null; questions: string[]; count: number; onClose: () => void }) {
   const { t } = useTranslation('findings')
   const ignore = useIgnoreQuestions()
   const say = useOutcomeWords()
@@ -693,12 +693,12 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
     <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} info={t('possible.bulk.bodyInfo', words)} submit={t('possible.bulk.submit')}
       done={(res: WithOutcome<{ answered: number }>) => outcomeDone(say, res.outcome, { said: line ? t('possible.bulk.lineDone', words) : t('possible.bulk.deviceDone', words), device: { id: device.id, name: device.name }, own: { answered: res.answered } })} onClose={onClose}
       fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true }]}
-      onSend={(v) => ignore.mutateAsync({ device: device.id, software: line?.id, note: v.note! })} />
+      onSend={(v) => ignore.mutateAsync({ device: device.id, software: line?.id, questions, note: v.note! })} />
   )
 }
 
 /** Not affected for all and Accept the risk of all, for a line or a device, in one menu (what most people never need). */
-export function BulkMenu({ device, line, count, text }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; text?: string }) {
+export function BulkMenu({ device, line, questions, count, text }: { device: DeviceRef; line: { id: string; name: string } | null; questions: string[]; count: number; text?: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [doing, setDoing] = useState<'ignore' | 'mitigate' | 'accept' | null>(null)
@@ -716,9 +716,9 @@ export function BulkMenu({ device, line, count, text }: { device: DeviceRef; lin
           <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setDoing('accept')}>{t('possible.bulk.accept', { count })}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {doing === 'ignore' ? <IgnoreDialog device={device} line={line} count={count} onClose={() => setDoing(null)} /> : null}
-      {doing === 'mitigate' && line ? <MitigateDialog device={device} line={line} what={line.name} count={count} onClose={() => setDoing(null)} /> : null}
-      {doing === 'accept' ? <AcceptRiskDialog device={device} line={line} what={line?.name ?? t('possible.bulk.everything')} count={count} onClose={() => setDoing(null)} /> : null}
+      {doing === 'ignore' ? <IgnoreDialog device={device} line={line} questions={questions} count={count} onClose={() => setDoing(null)} /> : null}
+      {doing === 'mitigate' && line ? <MitigateDialog device={device} line={line} questions={questions} what={line.name} count={count} onClose={() => setDoing(null)} /> : null}
+      {doing === 'accept' ? <AcceptRiskDialog device={device} line={line} questions={questions} what={line?.name ?? t('possible.bulk.everything')} count={count} onClose={() => setDoing(null)} /> : null}
     </>
   )
 }
@@ -733,6 +733,7 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
   const [mitigating, setMitigating] = useState(false)
   const name = nameOf(l.software, t('possible.theSoftware'))
   const need = inputOf(l)
+  const questions = [...new Set(l.rows.map((r) => r.id))]
   const exploited = exploitedOf(l.rows)
   const proposals = proposalsOf(l.rows)
   const deviceRow = useDeviceRow()
@@ -758,19 +759,19 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
           <Button size="sm" disabled={!roles.admin} title={roles.needAdmin} aria-label={t('mitigate.lineOf', { software: name, device: l.device.name })}
             onClick={() => setMitigating(true)}>{t('mitigate.menu')}</Button>
         ) : null}
-        {l.software && bulk ? <BulkMenu device={l.device} line={{ id: l.software.id, name }} count={l.rows.length} /> : null}
+        {l.software && bulk ? <BulkMenu device={l.device} line={{ id: l.software.id, name }} questions={questions} count={l.rows.length} /> : null}
       </>}>
       <Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />
       {input ? <LineInputDialog l={l} input={input} onClose={() => setInput(null)} /> : null}
-      {mitigating && l.software ? <MitigateDialog device={l.device} line={{ id: l.software.id }} what={name} count={l.rows.length} onClose={() => setMitigating(false)} /> : null}
+      {mitigating && l.software ? <MitigateDialog device={l.device} line={{ id: l.software.id }} questions={questions} what={name} count={l.rows.length} onClose={() => setMitigating(false)} /> : null}
     </ListRow>
   )
 }
 
 // ---- the lists
 
-/** Where the CVEs Vedette could not decide are listed. */
-export const NOT_DECIDED = '/findings?tab=review&show=waiting'
+/** Where the CVEs checked again after an update are listed, opened. */
+export const NOT_DECIDED = '/findings?tab=review#covered'
 
 /** Scrolls the section into view when the page was opened at #possible (a device badge, Home), once its rows are there. */
 export function useScrollHere(ready: boolean) {
@@ -883,8 +884,8 @@ export function usePossibleCheckWatch() {
 // ---- settled and answered
 
 /** The rows of a possible list, those reported only for an older build and those waiting for the distribution, each listed apart. */
-/** An AI "not affected" answer waits in Needs review's AI suggestions, not among the other states: one status, one place. */
-export const inReview = (r: PossibleRow) => r.state === 'proposal' && r.check?.verdict === 'not_affected'
+/** An AI answer a person accepts or rejects waits in Needs review's AI answers (read from the review list): one status, one place. */
+export const inReview = (r: PossibleRow) => r.group === 'confirm'
 
 /** The words of a covered line: what its update is (or that there is none on its release line), and that Vedette looks again after it.
  *  Never says the update fixes these CVEs: they are not checked, so undecided. */

@@ -1,7 +1,7 @@
 // docs/UI.md §2 (#842): pinned entries, collapsible groups remembered per user, single-entry groups as plain items, the icon rail,
 // badges from GET /findings/overview.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import axe from 'axe-core'
@@ -26,8 +26,7 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     expect(nav.queryByRole('link', { name: named('Recommended updates'), hidden: true })).toBeNull()
     expect(nav.getByRole('link', { name: named('Incidents') }).closest('[role=group]')).toBeNull() // pinned, in no group
     const assets = await nav.findByRole('button', { name: 'Assets, holds this page' })
-    expect(assets).toHaveAttribute('aria-expanded', 'true') // holds /devices: open, and its header does nothing
-    expect(assets).toHaveAttribute('aria-disabled', 'true')
+    expect(assets).toHaveAttribute('aria-expanded', 'true') // holds /devices
     expect(region(assets)).not.toHaveAttribute('hidden')
     const detect = nav.getByRole('button', { name: 'Detect' })
     expect(detect).toHaveAttribute('aria-expanded', 'false')
@@ -74,18 +73,69 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     expect(again.getByRole('button', { name: 'Assets' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('a group opened by its page stays open when the person moves on, until they close it; opening another group closes none', async () => {
+  it('one group is open at a time; going to a page outside the groups leaves the menu as it is', async () => {
     const u = userEvent.setup()
     renderApp('/devices')
     const nav = within(await mainNav())
-    await nav.findByRole('button', { name: 'Assets, holds this page' })
-    await u.click(nav.getByRole('button', { name: 'Detect' }))
+    const assets = await nav.findByRole('button', { name: 'Assets, holds this page' })
+    const detect = nav.getByRole('button', { name: 'Detect' })
+    await u.click(detect)
+    expect(detect).toHaveAttribute('aria-expanded', 'true')
+    expect(assets).toHaveAttribute('aria-expanded', 'false') // closed over the page shown: its header says so
+    expect(assets).toHaveClass('nav-current')
     await u.click(nav.getByRole('link', { name: named('Home') }))
-    const assets = await nav.findByRole('button', { name: 'Assets' })
-    expect(assets).toHaveAttribute('aria-expanded', 'true') // the entries under the pointer did not slide away
-    expect(nav.getByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => expect(assets).toHaveAccessibleName('Assets'))
+    expect(detect).toHaveAttribute('aria-expanded', 'true')
+    expect(assets).not.toHaveClass('nav-current')
+  })
+
+  it('the group of the page shown closes like any other, and stays closed while the person moves inside it', async () => {
+    const u = userEvent.setup()
+    renderApp('/devices')
+    const nav = within(await mainNav())
+    const assets = await nav.findByRole('button', { name: 'Assets, holds this page' })
     await u.click(assets)
     expect(assets).toHaveAttribute('aria-expanded', 'false')
+    await u.click(await screen.findByRole('link', { name: 'SRV-AD' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /SRV-AD/ }, { timeout: 8000 })).toBeInTheDocument()
+    expect(assets).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('arriving in another group by a link of a page opens that group', async () => {
+    const u = userEvent.setup()
+    renderApp('/')
+    const nav = within(await mainNav())
+    await u.click(await nav.findByRole('button', { name: 'Detect' }))
+    await u.keyboard('{Control>}k{/Control}')
+    await u.keyboard('devices{Enter}')
+    expect(await nav.findByRole('button', { name: 'Assets, holds this page' })).toHaveAttribute('aria-expanded', 'true')
+    expect(nav.getByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('several groups saved by an earlier version: the last one opened is open', async () => {
+    localStorage.setItem('vedette.nav.u-admin', JSON.stringify({ rail: false, open: ['assets', 'detect'] }))
+    renderApp('/')
+    const nav = within(await mainNav())
+    expect(await nav.findByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'true')
+    expect(nav.getByRole('button', { name: 'Assets' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('the second press of a double click on a header never opens the entry that moved under the pointer', async () => {
+    renderApp('/')
+    const nav = within(await mainNav())
+    fireEvent.click(await nav.findByRole('button', { name: 'Assets' }), { detail: 1 })
+    fireEvent.click(nav.getByRole('link', { name: named('Devices') }), { detail: 2 })
+    expect(screen.queryByRole('heading', { level: 1, name: 'Devices' })).toBeNull()
+    expect(nav.getByRole('link', { name: named('Devices') })).not.toHaveAttribute('aria-current')
+  })
+
+  it('the logo leads Home', async () => {
+    const u = userEvent.setup()
+    renderApp('/devices')
+    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    await u.click(screen.getAllByRole('link', { name: /^Vedette .*home page$/ })[0]!)
+    const nav = within(await mainNav())
+    await waitFor(() => expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page'))
   })
 
   it('a group with one visible entry is that plain entry, a group with none is not drawn (default v1 box: Preview modules off)', async () => {

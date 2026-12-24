@@ -258,7 +258,7 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'core:settings.modules', file: 'features/core/ModulesSection.tsx', key: 'settings.modules' },
   { entry: 'core:settings.users', file: 'features/core/UsersSection.tsx', key: 'settings.users' },
   { entry: 'core:settings.connections', file: 'features/core/ConnectionsSection.tsx', key: 'settings.connections' },
-  { entry: 'core:settings.audit', file: 'features/core/AuditSection.tsx', key: 'settings.audit' },
+  { entry: 'core:settings.log', file: 'features/core/SystemLogSection.tsx', key: 'settings.log' },
   { entry: 'core:settings.updates', file: 'features/core/UpdatesSection.tsx', key: 'settings.updates' },
   { entry: 'core:settings.network', file: 'features/core/NetworkSection.tsx', key: 'settings.network' },
   { entry: 'core:settings.privacy', file: 'features/core/PrivacySection.tsx', key: 'settings.privacy' },

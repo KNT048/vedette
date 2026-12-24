@@ -229,3 +229,11 @@ export function AccountMoved() {
   const l = useLocation()
   return <Navigate to={{ pathname: '/account', search: l.search, hash: l.hash }} replace />
 }
+
+/** `/settings/audit` → the audit tab of the System log. */
+export function AuditMoved() {
+  const l = useLocation()
+  const p = new URLSearchParams(l.search)
+  p.set('tab', 'audit')
+  return <Navigate to={{ pathname: '/settings/log', search: `?${p}`, hash: l.hash }} replace />
+}

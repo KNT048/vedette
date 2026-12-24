@@ -588,7 +588,7 @@ describe('core: Settings frame and roles', () => {
     renderApp('/settings')
     expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-    for (const n of ['General', 'Modules', 'Users', 'Connections', 'Audit log', 'Updates', 'Privacy', 'MCP server', 'Data and backups', 'System health']) expect(within(nav).getByRole('link', { name: n })).toBeInTheDocument()
+    for (const n of ['General', 'Modules', 'Users', 'Connections', 'System log', 'Updates', 'Privacy', 'MCP server', 'Data and backups', 'System health']) expect(within(nav).getByRole('link', { name: n })).toBeInTheDocument()
     // five labelled groups
     expect(within(nav).getAllByRole('group').map((g) => g.getAttribute('aria-labelledby'))).toEqual(['settings-group-organization', 'settings-group-detection', 'settings-group-alerts', 'settings-group-integrations', 'settings-group-system'])
     await expectNoA11yViolations()
@@ -1475,7 +1475,9 @@ describe('core: audit log (S-CORE-3)', () => {
     ])
     renderApp('/settings/audit')
     expect(await screen.findByText('2 log lines match the filters', { exact: false })).toBeInTheDocument()
-    const header = screen.getByRole('heading', { level: 1, name: 'Audit log' }).closest('header')!
+    // the audit log is a tab of the System log: the page has one title
+    const header = screen.getByRole('heading', { level: 1, name: 'System log' }).closest('header')!
+    expect(screen.getByRole('tab', { name: 'Audit log' })).toHaveAttribute('aria-selected', 'true')
     expect(within(header).queryByRole('button', { name: 'Export CSV' })).toBeNull() // in the list's toolbar, next to the count
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument()
     await u.selectOptions(screen.getByLabelText('Kind of action'), 'user')

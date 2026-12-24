@@ -44,7 +44,6 @@
     "desc": {
       "general": "Organization name, time zone and the terms of use.",
       "users": "Who can sign in, their roles and single sign-on.",
-      "audit": "Every change: who made it and when.",
       "scanning": "What the box scans, when, and how gently.",
       "feeds": "Where threat data comes from and how fresh it is.",
       "declared-software": "Software you tell Vedette you run.",
@@ -60,12 +59,12 @@
       "updates": "Vedette and operating system updates.",
       "data": "Backups, restore, export and deleting data.",
       "privacy": "Everything that leaves this box, and your switches for it.",
-      "modules": "Turn parts of Vedette on or off."
+      "modules": "Turn parts of Vedette on or off.",
+      "log": "What stopped working, and who changed what."
     },
     "keywords": {
       "general": "org organisation company name timezone time zone clock terms licence",
       "users": "people accounts roles admin operator viewer password reset two-step 2fa sso oidc single sign-on invite",
-      "audit": "log history changes who export",
       "scanning": "scanning scan policy safety nmap nuclei discovery ranges scan window speed exclusions fragile runs engines snmp schedule",
       "feeds": "feeds kev cisa vulncheck epss nvd sources freshness exploited",
       "declared-software": "inventory manual products versions",
@@ -81,8 +80,10 @@
       "updates": "upgrade version release patch os apt reboot rollback bundle offline",
       "data": "backup restore export logs download delete purge decryption key sample",
       "privacy": "telemetry data flows community sharing leaves",
-      "modules": "features enable disable turn on off"
-    }
+      "modules": "features enable disable turn on off",
+      "log": "system log problems errors alerts failed checks audit history changes who export technical lines"
+    },
+    "log": "System log"
   },
   "system": {
     "meta": {
@@ -161,7 +162,9 @@
     "modules": {
       "name": "Modules",
       "on": "{{on}} of {{total}} on"
-    }
+    },
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more"
   },
   "general": {
     "meta": "Your organization's name and clock.",
@@ -434,7 +437,8 @@
       "sensor-ca": "Sensor CA",
       "sensor-cert": "Sensor certificates",
       "box-ca": "Box CA",
-      "box-key": "Box keys"
+      "box-key": "Box keys",
+      "health": "System log"
     },
     "action": {
       "auth": {
@@ -872,7 +876,10 @@
       "notify.zalo_unlink": "Zalo approver link no longer counts",
       "notify.telegram_link_code": "Send a Telegram approver their confirm link",
       "notify.telegram_unlink": "Telegram approver link no longer counts",
-      "response.identity_link_refused": "Confirm link opened by another account (refused)"
+      "response.identity_link_refused": "Confirm link opened by another account (refused)",
+      "health": {
+        "export": "Export the system log"
+      }
     }
   },
   "updates": {
@@ -2892,6 +2899,108 @@
       "desc": "Set up this machine's network and the sensor with its own tools.",
       "descInfo": "Prepare the SPAN card on this machine yourself (promiscuous, no address), start the sensor with compose.sensors.yaml, then choose the card under Sensors. The address, extra IP and time server of the machine are set with its own tools.",
       "descNoSpanInfo": "Start the sensor with compose.sensors.yaml, then choose the card it listens on under Sensors. The address, extra IP and time server of the machine are set with its own tools."
+    }
+  },
+  "log": {
+    "meta": {
+      "ran": "Checks last ran {{ago}}.",
+      "never": "The checks have not run yet.",
+      "loading": "Reading the log…"
+    },
+    "tabs": {
+      "problems": "Problems",
+      "audit": "Audit log",
+      "lines": "Technical lines"
+    },
+    "now": {
+      "title": "Open now",
+      "none": "Nothing is wrong.",
+      "notRun": "Nothing is listed until the checks have run."
+    },
+    "since": "since {{ago}}",
+    "open": "Open",
+    "incident": "Incident",
+    "devices": "Devices:",
+    "details": "What \"{{title}}\" means",
+    "openObject": "Open what \"{{title}}\" is about",
+    "openIncident": "Open the incident of \"{{title}}\"",
+    "sent": {
+      "failed": "No channel has this alert",
+      "withheld": "Your alert settings do not send it"
+    },
+    "level": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "area": {
+      "box": "The box",
+      "backup": "Backups",
+      "updates": "Updates and certificates",
+      "threat_data": "Threat data",
+      "sensors": "Sensors",
+      "logs": "Logs",
+      "traps": "Traps",
+      "scanning": "Scanning",
+      "exposure": "Internet exposure",
+      "agents": "Agents",
+      "notifications": "Alerts and reports",
+      "ai": "AI",
+      "response": "Response",
+      "accounts": "Accounts"
+    },
+    "history": {
+      "title": "History",
+      "count_one": "{{n}} ended problem",
+      "count_other": "{{n}} ended problems",
+      "empty": "No problem has ended yet.",
+      "emptyFiltered": "Nothing matches the filters."
+    },
+    "filter": {
+      "label": "Filter the history",
+      "text": "Search text",
+      "level": "Level",
+      "anyLevel": "Every level",
+      "area": "Area",
+      "anyArea": "Every area",
+      "from": "From",
+      "to": "To",
+      "anyDay": "Any day"
+    },
+    "col": {
+      "from": "From",
+      "until": "Until",
+      "level": "Level",
+      "what": "What happened",
+      "end": "How it ended"
+    },
+    "end": {
+      "recovered": "Fixed",
+      "turned_off": "Turned off",
+      "removed": "Removed",
+      "replaced": "Replaced",
+      "restored": "Ended by a restore"
+    },
+    "export": "Export CSV",
+    "lines": {
+      "meta": "Warnings and errors the box wrote, the same message counted once.",
+      "info": "For finding a fault. Lines of the sensors, the system helper and the traps are not here. Kept 30 days, at most 2,000 messages; they are not part of any export.",
+      "filter": "Filter the technical lines",
+      "count_one": "{{n}} message",
+      "count_other": "{{n}} messages",
+      "empty": "No warning or error yet.",
+      "emptyFiltered": "No line matches the filters.",
+      "level": {
+        "ERROR": "Error",
+        "WARN": "Warning"
+      },
+      "col": {
+        "last": "Last seen",
+        "module": "Module",
+        "message": "Message",
+        "count": "Times"
+      }
     }
   }
 }

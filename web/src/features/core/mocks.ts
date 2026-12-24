@@ -32,6 +32,17 @@ const adminOf = (u: User): AdminUser => ({ id: u.id, name: u.name, email: u.emai
 
 const ssoOnly = () => fail(409, 'sso_user', 'This account signs in through SSO. Its password, two-step sign-in and role come from the identity provider.')
 /** The one-time setup code: the real box prints it into the log at start-up while there is no admin yet; the mock uses a fixed code. */
+/** The problems of the mock system log, newest first with the open one at the top; times are relative to now. */
+function healthSample() {
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+  const base = { detail: '', link: '', devices: [] as { id: string; name: string }[], alert: true, incident_id: null as string | null, sent: null as 'delivered' | null, ended_at: null as string | null, end_reason: null as 'recovered' | null }
+  return [
+    { ...base, id: 'h1', code: 'logs.source_silent', area: 'logs' as const, level: 'high' as const, title: 'A log source went silent', meaning: 'What happens on it is not seen.', action: 'Check the device is on and still sends its logs to this box.', object: 'FW-HQ', link: '/settings/system', since: ago(3), sent: 'delivered' as const, incident_id: 'in-1' },
+    { ...base, id: 'h2', code: 'backup.failed', area: 'backup' as const, level: 'high' as const, title: 'The backup failed', meaning: 'What changed since the last good backup would be lost with the box.', action: 'Check the backup destination and its free space, then run the backup again.', object: 'Nightly backup', since: ago(75), ended_at: ago(51), end_reason: 'recovered' as const },
+    { ...base, id: 'h3', code: 'sensor.offline', area: 'sensors' as const, level: 'critical' as const, title: 'A sensor is not working', meaning: 'Devices and traffic on its network are not seen.', action: 'Check the sensor machine is on and connected, then restart it.', object: 'Sensor branch', since: ago(200), ended_at: ago(199), end_reason: 'recovered' as const },
+  ]
+}
+
 export const MOCK_SETUP_CODE = 'setup-code-demo'
 const tempPassword = () => `${hex(3)}-${hex(3)}-${hex(3)}-${hex(2)}`
 
@@ -618,6 +629,33 @@ function auditNames(rows: AuditRow[]): Record<string, string> {
 const csvCell = (v: string) => { const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 
 const auditHandlers = [
+  // The system log: one problem open, two ended
+  http.get(`${API}/core/health/problems`, ({ request }) => {
+    const denied = guard('viewer')
+    if (denied) return denied
+    const p = new URL(request.url).searchParams
+    const all = healthSample().filter((x) => (!p.get('state') || (p.get('state') === 'open') === !x.ended_at)
+      && (!p.get('level') || x.level === p.get('level')) && (!p.get('area') || x.area === p.get('area'))
+      && (!p.get('q') || `${x.object} ${x.detail}`.toLowerCase().includes(p.get('q')!.toLowerCase())))
+    const skip = Number(p.get('offset') ?? 0) || 0
+    const limit = Number(p.get('limit') ?? 50) || 50
+    return HttpResponse.json({ items: all.slice(skip, skip + limit), total: all.length, open: { critical: 0, high: 1, medium: 0, low: 0 }, checked_at: new Date(Date.now() - 60_000).toISOString() })
+  }),
+  http.get(`${API}/core/health/problems/export`, () => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const csv = ['opened,ended,end_reason,level,area,code,title,object,detail,devices', ...healthSample().map((x) => [x.since, x.ended_at ?? '', x.end_reason ?? '', x.level, x.area, x.code, x.title, x.object, x.detail, ''].map(csvCell).join(','))].join('\r\n')
+    return new HttpResponse(`\ufeff${csv}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-system-log.csv' } })
+  }),
+  http.get(`${API}/core/health/lines`, ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const p = new URL(request.url).searchParams
+    const at = new Date(Date.now() - 3_600_000).toISOString()
+    const items = [{ id: 'l1', module: 'feeds', level: 'WARN', message: 'feed pull failed', error: 'context deadline exceeded', count: 3, first_at: at, last_at: at }]
+      .filter((l) => (!p.get('level') || l.level === p.get('level')) && (!p.get('q') || `${l.message} ${l.error}`.includes(p.get('q')!)))
+    return HttpResponse.json({ items, total: items.length })
+  }),
   http.get(`${API}/core/audit`, ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied

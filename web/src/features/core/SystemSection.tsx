@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,13 +15,17 @@ import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { scopeOf } from '@/lib/v1'
-import { useBoxStatus, useOsState, useRematch, useSpanStatus, useUpdates } from './api'
+import { useBoxStatus, useHealthProblems, useOsState, useRematch, useSpanStatus, useUpdates } from './api'
+import { healthRowOf, levelTone } from './health'
+import type { HealthProblem } from './types'
 import { fmtBytes } from './util'
 
 // System health: one row per thing that keeps the box working (its software, its operating system, the backups, the threat data,
 // the matching, the network sensor, the disk), each with its state as a dot and words, the one fact that explains it and a link to
 // where it is fixed. Disk, backup and matching come from the box's status, which every role reads; a row whose module is off is
 // left out. The order: what breaks protection first.
+// What counts as wrong is what the System log holds open: once the checks run, a row is amber or red only for one of its
+// problems, so the two pages never disagree; a problem no row stands for gets a row of its own.
 
 type Row = { id: string; name: string; tone: StateTone; state: string; detail?: ReactNode; to?: string; extra?: ReactNode; /** the exact time behind a relative one, on hover */ title?: string; /** one button beside the row's link */ action?: ReactNode }
 
@@ -150,6 +155,28 @@ function useRows(): { rows: Row[]; loading: boolean } {
   return { rows, loading: updates.isPending || mods.isPending }
 }
 
+const MORE_ROWS = 6
+
+/** The rows with the open problems of the System log laid over them. `problems` comes most serious first. */
+function withProblems(rows: Row[], problems: HealthProblem[], t: TFunction<'core'>): Row[] {
+  const byRow = new Map<string, HealthProblem[]>()
+  const alone: HealthProblem[] = []
+  for (const p of problems) {
+    const id = healthRowOf(p.code)
+    if (id && rows.some((r) => r.id === id)) byRow.set(id, [...(byRow.get(id) ?? []), p])
+    else alone.push(p)
+  }
+  const out = rows.map((r): Row => {
+    const [worst, ...more] = byRow.get(r.id) ?? []
+    if (!worst) return r.tone === 'warn' || r.tone === 'danger' ? { ...r, tone: 'off' } : r
+    return { ...r, tone: levelTone(worst.level), state: worst.title, title: undefined, to: '/settings/log',
+      detail: [worst.object, more.length ? t('system.more', { count: more.length }) : null].filter(Boolean).join(' · ') || r.detail }
+  })
+  for (const p of alone.slice(0, MORE_ROWS)) out.push({ id: `problem-${p.id}`, name: t(`log.area.${p.area}`), tone: levelTone(p.level), state: p.title, detail: p.object || undefined, to: '/settings/log' })
+  if (alone.length > MORE_ROWS) out.push({ id: 'more', name: t('settings.log'), tone: 'warn', state: t('system.more', { count: alone.length - MORE_ROWS }), to: '/settings/log' })
+  return out
+}
+
 /** One thing the box relies on: the dot and its state, its name, the fact that explains it and the way to it. */
 function HealthRow({ r }: { r: Row }) {
   const { t } = useTranslation('core')
@@ -178,14 +205,21 @@ function HealthRow({ r }: { r: Row }) {
 
 export default function SystemSection() {
   const { t } = useTranslation('core')
-  const { rows, loading } = useRows()
-  const attention = rows.filter((r) => r.tone === 'warn' || r.tone === 'danger').length
+  const { rows: facts, loading } = useRows()
+  const health = useHealthProblems({ state: 'open' }, { offset: 0, limit: 200 })
+  const checked = !!health.data?.checked_at // before the first pass, and when the log cannot be read, the rows speak for themselves
+  const rows = checked ? withProblems(facts, health.data!.items.filter((p) => p.alert), t) : facts
+  const open = health.data?.open
+  const attention = checked && open ? open.critical + open.high + open.medium + open.low : rows.filter((r) => r.tone === 'warn' || r.tone === 'danger').length
   const order: Record<StateTone, number> = { danger: 0, warn: 1, accent: 2, ok: 3, off: 4 }
   // What needs a person first; the rest in the fixed order above
   const sorted = [...rows].sort((a, b) => Math.min(order[a.tone], 2) - Math.min(order[b.tone], 2))
   return (
     <>
-      <PageHeader title={t('settings.system')} meta={loading ? t('system.meta.loading') : attention ? t('system.meta.attention', { count: attention }) : t('system.meta.ok')} stories={['S-CORE-1', 'S-CORE-2']} />
+      <PageHeader title={t('settings.system')} meta={loading ? t('system.meta.loading') : <>
+        {attention ? t('system.meta.attention', { count: attention }) : t('system.meta.ok')}{' '}
+        {health.data?.checked_at ? <Link className="link" to="/settings/log">{t('log.meta.ran', { ago: fmtAgo(health.data.checked_at) })}</Link> : null}
+      </>} stories={['S-CORE-1', 'S-CORE-2']} />
       {loading && !rows.length ? <SkeletonRows rows={6} columns={2} /> : (
         <ul aria-label={t('settings.system')} className="grid divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-surface">
           {sorted.map((r) => <HealthRow key={r.id} r={r} />)}

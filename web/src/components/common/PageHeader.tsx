@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, type ReactNode, type Ref } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { CircleAlert, CircleMinus, Info, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { InfoTip } from './InfoTip'
@@ -16,15 +16,30 @@ import { CardLevel } from './Card'
  *  (a Rename button that opens a dialog: a title is never edited in place). The "Sample data" label is the shell's, not the page's.
  *  An action sits next to what it acts on (a list's toolbar, a section's `actions`); `actions` is for the page as a whole (Export,
  *  the view switch). A rare or destructive one on the whole page goes to `PageEnd`. */
+/** Around a page shown as a tab of another page: its header keeps the summary line and the ⓘ, the title is the outer page's. */
+const Embedded = createContext(false)
+export const EmbeddedHeader = Embedded.Provider
+
 export function PageHeader({ title, meta, summary, lead, info, actions, stories, breadcrumbs, titleAction }: {
   title: ReactNode; meta?: ReactNode; summary?: ReactNode; lead?: ReactNode; info?: ReactNode; actions?: ReactNode; stories?: string[]; breadcrumbs?: Crumb[]; titleAction?: ReactNode
 }) {
   const mod = useContext(PageModule) // A preview or leaving module's page says so under its title (#818, #819)
   const line = summary ?? meta
   const Icon = useContext(PageIcon) // the menu's own sign for this page, so the title is found at a glance
+  const embedded = useContext(Embedded)
   // A detail page (breadcrumbs, a lead line) puts its actions on the title's first line, so the primary one sits beside the title
   // whatever the lines under it; a list page keeps them level with its summary line.
   const detail = !!breadcrumbs?.length || !!lead
+  if (embedded) {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-1 text-meta text-muted">
+        {line ? <div>{line}</div> : null}
+        {info ? <InfoTip topic={typeof title === 'string' ? title : undefined}>{info}</InfoTip> : null}
+        {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {stories ? <StoryTag ids={stories} /> : null}
+      </div>
+    )
+  }
   return (
     <header className="mb-6 grid gap-1">
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}

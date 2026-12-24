@@ -5,6 +5,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Vedette reports its own problems: what worked and has stopped (a silent log source, a failed backup, update or scan, a full disk, a sensor, trap, agent or channel in trouble, and more) is listed in Settings, System log, with since when and what to do, and told through your alert channels from the level you choose. It says when it works again. The same problem is told once.
+- The audit log records the address and the way each action came in, and refused requests. It is now a tab of System log, beside the warnings and errors of the box.
+- Vedette looks for operating system updates once a day while update checks are on, and retries a scheduled report that reached nobody.
 - The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 - Alerts that did not arrive can be marked as seen, in the status at the top right or in Delivery history: the warning leaves Home and the top bar, the message stays listed with who marked it, and a new failure warns again.

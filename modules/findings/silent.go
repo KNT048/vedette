@@ -50,7 +50,7 @@ const (
 // silentCauses is the closed list of causes of a related pair with no outcome: the ones above, the classes the coverage named before
 // them, the distribution's "affected, no fix yet" (decided) and the reporting window (counted apart).
 var silentCauses = map[string]bool{
-	CoverageOutsideWindow: true, CoverageOtherRecordUnread: true, CoverageOtherDistroSilent: true, CoverageDistroNoFix: true,
+	CoverageOutsideWindow: true, CoverageOtherRecordUnread: true, CoverageOtherDistroSilent: true, CoverageDistroNoFix: true, CoverageDistroLoading: true,
 	SilentGuess: true, SilentReadingUntrusted: true, SilentListIncomplete: true, SilentOtherRelease: true, SilentOtherHardware: true,
 	SilentOtherProduct: true, SilentEveryVersion: true, SilentVendorElsewhere: true, SilentVersionMissing: true,
 	SilentWindowsRevision: true, SilentNotComparable: true, SilentExactVersion: true, SilentPlatformUnknown: true, SilentNoProof: true,

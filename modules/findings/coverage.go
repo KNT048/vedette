@@ -70,6 +70,10 @@ const (
 	CoverageOtherDropped = "other_dropped"
 )
 
+// CoverageDistroLoading is the cause of a pair that waits for the distribution's security data (distroWaits): undecided, never
+// decided. Its detail names the feeds waited for, comma separated (DeviceCheck.MissingData).
+const CoverageDistroLoading = "distro_loading"
+
 // CoverageOutsideWindow is the cause of a related pair whose CVE is outside the reporting window on a line that holds no finding of it
 // (M-15): read for a sure finding only, so it raises no question and no finding, and its pair is stored with this cause and counted
 // apart (deviceCover.outside), neither decided nor undecided.
@@ -579,10 +583,19 @@ func unproved(st pairState) string {
 // row only the distribution's data reaches, is not tied to a product by them.
 func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
 	dm.relatedRow = make([]bool, len(dm.sws))
-	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
-	proofs := map[string]string{}      // lineKey -> the source of the proof of "not affected"
-	ruledOut := map[string]string{}    // lineKey -> the source of the rows that name another product (no proof)
-	said := map[string]bool{}          // lineKey -> a person's answer about the line's system settles it (outSaid)
+	related := map[string]string{}   // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
+	proofs := map[string]string{}    // lineKey -> the source of the proof of "not affected"
+	ruledOut := map[string]string{}  // lineKey -> the source of the rows that name another product (no proof)
+	said := map[string]bool{}        // lineKey -> a person's answer about the line's system settles it (outSaid)
+	waiting := map[string][]string{} // lineKey -> the feeds of the distribution's data a row of it waits for (distroWaits)
+	wait := func(key string, i int, v Vuln) bool {
+		_, feeds, ok := distroWaitsOn(dm.infos[i], v)
+		if ok {
+			waiting[key] = slices.Compact(slices.Sorted(slices.Values(append(waiting[key], feeds...))))
+		}
+		return ok
+	}
+	hotWait := map[string]bool{}       // lineKey of waiting -> some exploitation signal names the CVE
 	var shadows map[string]*pairShadow // lineKey -> what the closing gate reads from the steps that decided it (Match.gate); nil when off
 	linked := map[string]bool{}        // stored line id -> the line has a related pair
 	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
@@ -631,6 +644,10 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					k++
 				}
 			case outRuledOut:
+				if o.waits && wait(key, o.row, v) {
+					hotWait[key] = v.exploited()
+					continue
+				}
 				if _, ok := ruledOut[key]; !ok {
 					ruledOut[key] = v.rangeOrigin()
 				}
@@ -681,6 +698,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					related[key], hot[key] = CoverageOutsideWindow, v.exploited()
 				}
 				continue
+			}
+			if key := lineKey(v.CVE, line); wait(key, i, v) {
+				hotWait[key] = v.exploited()
 			}
 			switch in := dm.infos[i]; {
 			case rel == relReader:
@@ -762,6 +782,8 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			state[key] = pairState{by: CoverageDistroNoFix, affected: true, noFix: noFix[key].reason, kernel: noFix[key].kernel}
 		case said[key]: // a person's answer about the line's system (inventory INV-60): a person's word, as an answered question
 			state[key] = pairState{by: RangePerson}
+		case waiting[key] != nil: // the distribution's word is not on the box: undecided, whatever another reading made of the line
+			state[key] = pairState{cause: CoverageDistroLoading, detail: strings.Join(waiting[key], ","), exploited: hotWait[key]}
 		case proofs[key] != "":
 			state[key] = shadows[key].on(dm, pairState{by: proofs[key]})
 		case ruledOut[key] != "":
@@ -954,6 +976,8 @@ type rowOut struct {
 	// fromMatch: a rule of what the match no longer opens ruled out a reading that matched (quieted): another reading's proof of the
 	// line does not close it (gateStepsOf)
 	fromMatch bool
+	// waits: the distribution's data for the row's package is not on the box (distroWaits): nothing was decided
+	waits bool
 }
 
 // causeInputsOf is what the possible CVEs of questions qs are read from in the coverage of a pass, as the lists read them.

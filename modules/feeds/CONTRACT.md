@@ -43,11 +43,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the three Red Hat family feeds), with no first fill, and never when the inventory cannot
   be read (`TestAlpinePullOnlyWhileADeviceStatesAlpine`, `TestRHELPullOnlyWhileADeviceStatesRHEL`).
 - **INV-22a** A distribution feed keeps, for every CVE of the CISA list, the distribution's stated word fixed, not affected, "affected, no
-  fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for the
-  catalogue's CVEs the match pass reads (the tier CVEs: every CVE of the catalogue, an older CVE the old tier keeps for the devices' software included (INV-34), `tierCVEs`,
-  `TestDistroTierCVEsAreTheCVEsTheMatcherReads`, and every CVE a finding pins whatever its age, `Deps.Pins`, which findings reads on
-  that finding's line, findings M-15; a failure to read the pins fails the pull, which keeps its rows,
-  `TestDistroPullKeepsTheRowsOfAPinnedOldCVE`) the same words for the source packages and releases the devices run (`DistroWant`,
+  fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for
+  every other CVE the file lists, whether the catalogue holds it or not (a CVE that enters it later already has its rows,
+  `TestDistroPullKeepsTheRowsOfEveryCVE`), the same words for the source packages and releases the devices run (`DistroWant`,
   `DistroLister`: Alpine every branch; RHEL the binary rpm packages, case kept, of the devices' major releases); ubuntu-osv and debian-tracker keep those packages' rows of every release
   (`DistroWant.EveryRelease`) and ubuntu-vex of the devices' releases and every newer one (`DistroWant.Since`), with its affected and under-investigation words of every release (`DistroWant.Unfixed`, `TestParseUbuntuVEXKeepsEveryReleasesUnfixedWord`), so findings sees every
   release the data lists for a CVE and package (findings INV-14r, `TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages`). ubuntu-vex reads its statements through one table of OpenVEX statuses (`vexStatuses`; another
@@ -65,16 +63,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestParseUbuntuVEX_KeepsEachStreamPocketApart`, `TestUbuntuStreamPackage`, `TestDistroCVEs_AStreamsRowsReachOnlyItsKey`. A
   statement naming another CVE than its file's is
   rejected, as is a Debian release status other than resolved, open and undetermined (counted in the source's stats). Triage rows live
-  in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull, which writes only the rows that differ from the stored ones (a row stored as stated is not written again; `TestApplyDistro_SameResultAsReplacingEveryRow`, `TestApplyDistro_WritesOnlyTheRowsThatChanged`). While nvd-recent is not loaded the tier CVEs
-  are what the catalogue holds now (never fewer than the match pass reads), no packages are recorded, and the Feeds page says the feed
-  is partly loaded until the pull after the load (`distroWindowWaits`). A row is only ever a stated token: silence is never read as
+  in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull, which writes only the rows that differ from the stored ones (a row stored as stated is not written again; `TestApplyDistro_SameResultAsReplacingEveryRow`, `TestApplyDistro_WritesOnlyTheRowsThatChanged`). A row is only ever a stated token: silence is never read as
   "not affected". Every CVE a feed that is on states anything about for a device's package, whatever the status (fixed, not affected,
-  open, being triaged), reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
+  open, being triaged) and the catalogue holds reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
   the distribution lists for the package is a pair all the same. Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
   distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv,
-  redhat-osv, alma-osv or redhat-vex; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). Its silence decides only
+  redhat-osv, alma-osv or redhat-vex; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or still waited for). A feed that never completed a pull and holds no row is waited for 48 hours from
+  its source's creation (`DistroFirstLoadWindow`; ubuntu-vex 3 hours), however many pulls failed, and only while the CISA list is on the
+  box or can still come: `DistroFirstLoad`, `DistroLoading`, `DistroOn` and the readiness answer read this one rule
+  (`TestDistroFirstLoadOneRule`). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
-  for Ubuntu, debian-tracker for Debian) is on, has failed fewer than `DistroGiveUpFailures` pulls in a row and had a good pull less than
+  for Ubuntu, debian-tracker for Debian) is on and had a good pull, however many failed since, less than
   `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now. Such a file is read whole at each pull that
   parses it, beside the rows it keeps, for what it lists (`DistroResult.Listed`): for each release, every CVE an entry names for it in
   any package (source or binary), stream or pocket (Ubuntu Pro, FIPS, ESM) and status, and the CVE of an entry the reader cannot read in
@@ -127,11 +126,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `KevDistroFixesOf`, `DistroFixesOf`) and the re-match of a distribution feed turned on or off (`distroCVEs`) read the same CVEs as the
   entries themselves (`KevVulns`, `KevAffected`: the CISA list and VulnCheck KEV, `exploitedCVEsSQL`): an entry without its
   distribution's rows leaves the distribution's own package with no pair (`TestDistroFixes_ReadForEveryExploitedListTheMatcherReads`).
-- **INV-22b** A distribution pull depends on the catalogue's window and the inventory: a feed whose last good pull kept no tier row
-  while both are there now (`distroPartial`: the first pulls of a new box come before the window loads) shows as an error on the Feeds
-  page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check
-  after 6 hours (`distroBehind`). A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
-  (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenTheWindowAppears`.
+- **INV-22b** A distribution pull depends on the inventory. The packages and releases it kept rows for are stored with them
+  (`distro_packages`, always a list opened by `distroKeptAll`; the mark alone: kept for no package). A feed whose last good pull
+  kept rows for no package while packages are known now (`distroPartial`: the first pulls of a new box come before any package is
+  known) shows as an error on the Feeds page and is pulled again at the next check, not a day later; a device's new package or
+  release pulls it again at the next check after 6 hours (`distroBehind`). A list without the mark, or NULL, was stored by a release
+  that kept the catalogue's CVEs alone: one full unconditional pull reads the file again at the next check
+  (`TestDistroPullReadsAnOlderReleasesRowsAgainOnce`). `DistroKept` follows what was stored, not the feed's health: a failing feed
+  keeps its list. A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
+  (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenPackagesAppear`.
 - **INV-22c** Red Hat's VEX documents (`redhat-vex`, `redhatvex.go`) are read document by document, never chosen by the devices: the
   documents of the CVEs every box with the same public data keeps (`vexWanted`: every CVE of the CISA list and VulnCheck KEV, and the
   catalogue's CVEs kept for a public reason, a public list or signal or a publication since the window's start as INV-37 reads them,
@@ -161,7 +164,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestRedHatVEXPull_UnderInvestigationIsATriageRow`, `TestMigration0019_TriageRowsMayBeRedHats`. Every binary package's rows of a document read
   are kept, not only the devices' packages: a device's new package then needs no document read again (about 25 rows a document; about
   65,000 for the 2,900 documents a test box keeps, 2026-12-14). Its rows are kept for no package, so it takes no part in `DistroKept`,
-  `distroPartial` or `distroWindowWaits`, and its first load holds back no finding nor keeps a question waiting (`DistroFirstLoad`,
+  `distroPartial`, and its first load holds back no finding nor keeps a question waiting (`DistroFirstLoad`,
   `DistroLoading`: the load comes in parts over several checks, and Red Hat's fixed builds come with redhat-osv); it is a feed of fixed
   and affected rows for `DistroOn`. Every pull until one has read every document due (`vexMemory.Loaded`) is part of the first load:
   its changed rows rematch as a baseline (`RangesUpdatedEvent.First`), as the first pull's do, so no part of the first load sends an
@@ -325,7 +328,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   unless NVD answered 429 within the last 15 minutes (`historyOwed`).
 - **INV-45** `GET /feeds/readiness` is ready once the data load the devices wait for is done (`DataLoadState`: one exploited list,
   nvd-kev, nvd-recent's first load and cve-org's records by ID, each loaded or given up; VulnCheck KEV is not waited for once the CISA
-  list loaded), the distribution feeds some device needs are settled by a good pull (or given up after `DistroGiveUpFailures`), and
+  list loaded), the distribution feeds some device needs are settled by a good pull (or no longer waited for: INV-22a's first-load window), and
   every other vulnerability feed that is on has finished one pull, good or not. A distribution feed no device needs is not waited for.
   The first time is stored once (`core_setting` `feeds.first_load_done_at`; `ready_at` is the later of it and `feeds_data_loaded.at`)
   and the answer stays ready after it. A source `DataLoadState` gave up on, or one turned on after the first load, is listed as a

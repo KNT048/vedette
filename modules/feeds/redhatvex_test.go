@@ -445,7 +445,7 @@ func TestRedHatVEXPull(t *testing.T) {
 		!slices.Contains(rows["CVE-2026-28386"], DistroFix{Distro: DistroRHEL, Release: "9", Package: "openssl-libs", CVE: "CVE-2026-28386", Status: DistroNotAffected}) {
 		t.Fatalf("findings reads %v %v", rows, err)
 	}
-	if on, err := e.svc.st.DistroOn(t.Context()); err != nil || !on[DistroRHEL] {
+	if on, err := e.svc.st.DistroOn(t.Context(), e.clock()); err != nil || !on[DistroRHEL] {
 		t.Fatalf("on %v %v", on, err)
 	}
 	mem, err := vexMemoryOf(t.Context(), e.db.Reader())
@@ -1092,7 +1092,7 @@ func vexNamedEnv(t *testing.T) (*env, *origin, map[string]string) {
 // DistroFresh answers for the Red Hat family from what the feed remembers of its documents: the CVEs held at their current copy
 // (Docs), those whose document names some release of Red Hat Enterprise Linux (NamesAny), and per release those that name it (Listed);
 // the content time is the latest change among the documents held (the list's newest row is later still). A document whose newer copy
-// the box could not read is not held. The feed not fresh (old pull, off, given up) or the memory of another address gives no entry.
+// the box could not read is not held. The feed not fresh (old pull, off) or the memory of another address gives no entry.
 func TestDistroFresh_RedHatFamily(t *testing.T) {
 	t.Parallel()
 	e, o, listed := vexNamedEnv(t)
@@ -1151,9 +1151,8 @@ func TestDistroFresh_RedHatFamily(t *testing.T) {
 	if got, err = st.DistroFresh(ctx, e.clock().Add(DistroFreshAge)); err != nil || got[DistroRHEL].Releases != nil {
 		t.Errorf("a stale pull: %+v %v", got[DistroRHEL], err)
 	}
-	// off, or given up
-	for _, q := range []string{`UPDATE feeds_source SET enabled = 0 WHERE id = 'redhat-vex'`,
-		fmt.Sprintf(`UPDATE feeds_source SET enabled = 1, failures = %d WHERE id = 'redhat-vex'`, DistroGiveUpFailures)} {
+	// off (failures do not count: age alone says whether it is fresh)
+	for _, q := range []string{`UPDATE feeds_source SET enabled = 0 WHERE id = 'redhat-vex'`} {
 		write(t, e.db, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q); return err })
 		if got, err = st.DistroFresh(ctx, e.clock()); err != nil || got[DistroRHEL].Releases != nil {
 			t.Errorf("%s: %+v %v", q, got[DistroRHEL], err)

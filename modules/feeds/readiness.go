@@ -217,8 +217,8 @@ type Readiness struct {
 // state reads too: this page never says "ready" while a device still shows "waiting for data", nor "loading" once the box stopped
 // waiting for a source it gave up on. Such a source, like one turned on after the first load, is listed with the background loads
 // until it ends a pull. A distribution feed some device needs settles with its first good pull: findings without the distribution's
-// word would be wrong, not just incomplete. (A distribution feed given up after DistroGiveUpFailures failures settles too: findings
-// then fall back to NVD's ranges.) Every other vulnerability feed that is on settles once one of its pulls finished, good or not: a
+// word would be wrong, not just incomplete. One no longer waited for (distroPending: its window passed, or the CISA list cannot
+// come) settles too: findings then fall back as with the feed off. Every other vulnerability feed that is on settles once one of its pulls finished, good or not: a
 // failure is skipped and tried again on its schedule. The first time all are settled is recorded, and from then on the answer stays
 // ready.
 func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
@@ -236,6 +236,10 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		return Readiness{}, err
 	}
 	at, err := s.firstLoadAt(ctx)
+	if err != nil {
+		return Readiness{}, err
+	}
+	pending, err := s.st.distroPending(ctx, now)
 	if err != nil {
 		return Readiness{}, err
 	}
@@ -262,8 +266,10 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 			if settled && r.LastSuccess == nil { // not waited for (given up, or turned on after the first load) and still missing: it loads on
 				out.Background = append(out.Background, item())
 			}
-		case mustLoad[r.ID] || distroFeeds[r.ID]:
-			settled = r.LastSuccess != nil || distroFeeds[r.ID] && r.Failures >= DistroGiveUpFailures
+		case distroFeeds[r.ID]:
+			settled = r.LastSuccess != nil || !pending[r.ID]
+		case mustLoad[r.ID]:
+			settled = r.LastSuccess != nil
 		default:
 			settled = r.LastFetch != nil
 		}

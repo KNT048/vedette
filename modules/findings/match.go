@@ -1359,7 +1359,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		return
 	}
 	if out != outNone {
-		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate, fromMatch: fromMatch})
+		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate, fromMatch: fromMatch, waits: m.waits})
 	}
 	if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
 		// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does

@@ -823,41 +823,65 @@ func ownPackage(in swInfo) (d *distroData, pkg string, ok bool) {
 	return d, pkg, ver != "" && d.own(pkg, ver, false)
 }
 
-// distroWaits says why a package the distribution built has no word of its security data on the box yet, ok false when it has: the
-// distribution's first download is still to come (Vuln.DistroFirstLoad: Ubuntu's fixed rows can be in while its "not affected"
-// statements are not; bounded by feeds' DistroFirstLoadWindow), or, for a CVE that is not a CISA list entry, the rows the feeds keep were
-// kept for other packages or releases than this one and the feed's next pull brings them (Vuln.DistroKept; feeds keep the CISA list's
-// rows whatever the packages). Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's
-// upstream ranges or from part of its data, and none is proved gone.
+// distroWaits says why a package the distribution built has no word of its security data on the box yet, ok false when it has
+// (distroWaitsOn).
 func distroWaits(in swInfo, v Vuln) (string, bool) {
+	why, _, ok := distroWaitsOn(in, v)
+	return why, ok
+}
+
+// distroFixedFeeds are, per distribution, the feeds of its fixed and affected rows; distroStatementsFeed is Ubuntu's feed of "not
+// affected" statements. A wait names them (DeviceCheck.MissingData).
+var distroFixedFeeds = map[string][]string{"ubuntu": {"ubuntu-osv"}, "debian": {"debian-tracker"}, "alpine": {"alpine-osv"}, "rhel": {"redhat-osv", "alma-osv"}}
+
+const distroStatementsFeed = "ubuntu-vex"
+
+// distroWaitsOn is distroWaits with the ids of the feeds waited for. The data is missing when the distribution's first download is
+// still to come (Vuln.DistroFirstLoad: Ubuntu's fixed rows can be in while its "not affected" statements are not; bounded by feeds'
+// DistroFirstLoadWindow), or, for a CVE that is not a CISA list entry, the rows the feeds keep were kept for other packages or
+// releases than this one and the feed's next pull brings them (Vuln.DistroKept; feeds keep the CISA list's rows whatever the
+// packages). Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's upstream ranges or
+// from part of its data, and none is proved gone.
+func distroWaitsOn(in swInfo, v Vuln) (string, []string, bool) {
 	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
 		return groupWaits(in, v)
 	}
 	d := in.pkgDistro
 	src := strings.TrimSpace(in.pkgSrc)
 	if d == nil || !in.packaged || src == "" || d.release(in.pkgVer) == "" { // the rows the data names, as feeds keeps them (pkgOf)
-		return "", false
+		return "", nil, false
 	}
 	if !d.fixedOnly && !distroDecides(in, v) { // Ubuntu, Debian: a build of the distribution's own, its feeds on
-		return "", false
+		return "", nil, false
 	}
 	// a CISA list entry waits for the fixed rows only: a late "not affected" statement may close it, but it is never held back for one
 	if l := v.DistroFirstLoad[d.id]; l.Fixed || l.Statements && !cisaListed(v) {
-		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), true
+		var feeds []string
+		if l.Fixed {
+			feeds = append(feeds, distroFixedFeeds[d.id]...)
+		}
+		if l.Statements {
+			feeds = append(feeds, distroStatementsFeed)
+		}
+		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), feeds, true
 	}
 	kept, ok := v.DistroKept[d.id]
 	if !ok || cisaListed(v) {
-		return "", false
+		return "", nil, false
+	}
+	feeds := distroFixedFeeds[d.id]
+	if d.id == "ubuntu" {
+		feeds = append(slices.Clip(feeds), distroStatementsFeed)
 	}
 	if _, has := slices.BinarySearch(kept, d.source(src)); !has {
-		return fmt.Sprintf("%s's security data for this package comes with the next download (the stored rows were kept for the packages known before)", d.name), true
+		return fmt.Sprintf("%s's security data for this package comes with the next download (the stored rows were kept for the packages known before)", d.name), feeds, true
 	}
 	if rel := in.pkgRel; rel != "" && !d.anyRelease && hasReleaseMarks(kept) {
 		if _, has := slices.BinarySearch(kept, "@"+rel); !has {
-			return fmt.Sprintf("%s's security data for %s %s comes with the next download", d.name, d.name, rel), true
+			return fmt.Sprintf("%s's security data for %s %s comes with the next download", d.name, d.name, rel), feeds, true
 		}
 	}
-	return "", false
+	return "", nil, false
 }
 
 // cisaListed says whether v is an entry of the CISA list, whose distribution rows feeds keep whatever the devices' packages.

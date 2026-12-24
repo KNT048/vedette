@@ -165,6 +165,7 @@ func TestReadiness_TheFirstLoadMarkSeesADeviceAddedJustNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.svc.Inventory = &distroInv{got: map[string]map[string]bool{DistroUbuntu: {"sudo": true}}}
+	e.loadKEV()
 	sqlDo(t, e.db, `UPDATE feeds_source SET last_fetch = ?1, last_success = ?1 WHERE id = 'cisa-kev'`, store.FormatTS(e.clock()))
 	r, err := e.svc.Readiness(t.Context())
 	if err != nil {

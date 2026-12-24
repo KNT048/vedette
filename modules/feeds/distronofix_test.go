@@ -30,6 +30,10 @@ func TestDistroCVEs_EveryStatedStatusReachesTheMatchPass(t *testing.T) {
 		}); err != nil {
 			return err
 		}
+		if err := catalogued(t, tx, "CVE-2026-90001", "CVE-2026-90002", "CVE-2026-90003", "CVE-2026-90004", "CVE-2026-90005", "CVE-2026-90006",
+			"CVE-2026-90010", "CVE-2026-90011", "CVE-2026-90012"); err != nil {
+			return err
+		}
 		if _, _, err := applyDistro(t.Context(), tx, ubuntuVEXFeedID, []DistroFix{row("CVE-2026-90005", DistroTriage, "", ""),
 			{Distro: DistroUbuntu, Release: "26.04", Package: "acme-gadget", CVE: "CVE-2026-90012", Status: DistroTriage}}); err != nil {
 			return err
@@ -94,4 +98,16 @@ func TestParseUbuntuOSV_NegligibleIsTheReasonOfAPackageWithNoFix(t *testing.T) {
 	if !slices.Contains(DistroReasons, DistroReasonNegligible) {
 		t.Fatal("negligible is not a reason the store keeps")
 	}
+}
+
+// catalogued puts cves in the catalogue: the reach reads the distributions' rows of catalogue CVEs alone.
+func catalogued(t *testing.T, tx *sql.Tx, cves ...string) error {
+	t.Helper()
+	for _, c := range cves {
+		if _, err := tx.ExecContext(t.Context(), `INSERT OR IGNORE INTO feeds_cve (cve, published, modified, nvd_status, updated_at) VALUES (?1, ?2, ?2, 'Analyzed', ?2)`,
+			c, "2026-01-02T00:00:00.000Z"); err != nil {
+			return err
+		}
+	}
+	return nil
 }

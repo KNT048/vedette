@@ -161,7 +161,7 @@ type pullPlan struct {
 
 	distro     []DistroFix     // the distribution feeds (distroFeeds): the feed's rows, replaced whole
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
-	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
+	distroKeep []string        // the packages and releases the rows were kept for (distroKeep); nil: redhat-vex, kept by no package
 	hasDistro  bool
 	vexMem     *vexMemory  // redhat-vex: what the box read of each document, written with the rows
 	vexList    *vexListing // redhat-vex: the list the pull read, kept in memory once the rows are written

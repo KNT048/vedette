@@ -1425,13 +1425,13 @@ type distroState struct {
 func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	var d distroState
 	var err error
-	if d.loading, err = a.st.DistroLoading(ctx); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
+	if d.loading, err = a.st.DistroLoading(ctx, time.Now()); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
 		return d, err
 	}
-	if d.on, err = a.st.DistroOn(ctx); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
+	if d.on, err = a.st.DistroOn(ctx, time.Now()); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
 		return d, err
 	}
-	if d.kept, err = a.st.DistroKept(ctx, time.Now()); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
+	if d.kept, err = a.st.DistroKept(ctx); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
 		return d, err
 	}
 	if d.fresh, err = a.distroFresh(ctx); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
@@ -2333,7 +2333,7 @@ func alpineWake(d deps) func(ctx context.Context, data any) error {
 		if !ok {
 			return nil
 		}
-		loading, err := st.DistroLoading(ctx)
+		loading, err := st.DistroLoading(ctx, time.Now())
 		if err != nil || !loading[feeds.DistroAlpine] && !loading[feeds.DistroRHEL] {
 			return err
 		}

@@ -244,7 +244,7 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 		return c, nil
 	}
 	pctx, partial := notePartial(ctx)
-	o, err := h.computeOverview(pctx, src, notifyOn, now)
+	o, err := h.computeOverview(pctx, src, now)
 	h.mu.Lock()
 	if err == nil && partial.Load() && h.failures < partialTries {
 		if c.val == nil { // nothing kept before: this request's answer, kept for nobody
@@ -428,18 +428,18 @@ func (h *FindingHandlers) saveKept(ctx context.Context, c overviewCache) {
 	}
 }
 
-func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
+func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, now time.Time) (*Overview, error) {
 	ctx = withPublic(ctx, h.kept.publicSource()) // one read of the public issues for the whole answer
 	var out *Overview
 	err := h.svc.displayTx(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = h.overviewIn(ctx, src, notifyOn, now)
+		out, err = h.overviewIn(ctx, src, now)
 		return err
 	})
 	return out, err
 }
 
-func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
+func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now time.Time) (*Overview, error) {
 	s := h.svc
 	o := &Overview{First: []FirstItem{}, GeneratedAt: store.FormatTS(now)}
 	ignored, err := s.ignoredDevices(ctx)

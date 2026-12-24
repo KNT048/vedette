@@ -74,7 +74,7 @@ func (s *Service) MarkSeen(ctx context.Context, actor string, ids []string, unti
 	changed := []string{}
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		changed = changed[:0]
-		rows, err := tx.QueryContext(ctx, `UPDATE notify_send SET `+set+` WHERE id IN (SELECT s.id FROM notify_send s `+by+` WHERE `+where+`) RETURNING id`, append(setArgs, args...)...)
+		rows, err := tx.QueryContext(ctx, `UPDATE notify_send SET `+set+` WHERE id IN (SELECT s.id FROM notify_send s `+by+` WHERE `+where+`) RETURNING id`, append(setArgs, args...)...) //nolint:gosec // G202: the parts are constants above and one ? per id, every value is bound
 		if err != nil {
 			return fmt.Errorf("notify: mark messages as seen: %w", err)
 		}

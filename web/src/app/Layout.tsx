@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Menu, PanelLeft } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { RevokedBanner } from '@/features/core/UpdateSignals'
 import { TwoStepAsk } from '@/features/core/TwoStepPrompt'
 import { PageModule } from '@/lib/v1'
@@ -11,7 +11,6 @@ import { OutcomeFollower } from '@/components/common/OutcomeFollower'
 import { Slot } from '@/components/common/Slot'
 import { SampleDataNote } from '@/components/common/SampleDataNote'
 import { useDeepLinkTarget } from '@/components/common/DependencyLink'
-import { Tooltip } from '@/components/ui/tooltip'
 import { Dialog, DialogTrigger, DrawerContent } from '@/components/ui/dialog'
 import { shellNamespaces } from './feature'
 import { PipelineStatus } from './PipelineStatus'
@@ -62,7 +61,6 @@ export function Layout({ loading = false }: { loading?: boolean }) {
   useDeepLinkTarget() // docs/UI.md §0: a deep link's #field is focused once its page has drawn it
   const closeByLink = () => { byLink.current = true; setOpen(false) }
   const item = navItemOf(loc.pathname)
-  const collapse = nav.rail ? t('layout.expand') : t('layout.collapse')
   return (
     <div className={cn('min-h-dvh lg:grid', nav.rail ? 'lg:grid-cols-[60px_minmax(0,1fr)]' : 'lg:grid-cols-[228px_minmax(0,1fr)]')}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2">{t('layout.skip')}</a>
@@ -73,12 +71,9 @@ export function Layout({ loading = false }: { loading?: boolean }) {
       <div className="flex min-w-0 flex-col">
         {/* The menu button is the Dialog's trigger, so Esc and ✕ give focus back to it (WCAG 2.4.3); a link gives it to #main. */}
         <Dialog open={open} onOpenChange={(v) => { if (v) byLink.current = false; setOpen(v) }}>
-          <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-rule bg-topbar px-3 backdrop-blur-md backdrop-saturate-150 sm:gap-2.5 lg:pr-5">
+          <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-rule bg-topbar px-3 backdrop-blur-md backdrop-saturate-150 sm:gap-2.5 lg:px-5">
             <DialogTrigger asChild><button type="button" className={cn(iconButton, 'lg:hidden')} aria-label={t('layout.openMenu')}><Menu /></button></DialogTrigger>
             <HomeLink className="shrink-0 lg:hidden"><Logo variant="mark" className="h-5" /></HomeLink>
-            <Tooltip content={collapse} side="bottom" describe={false}>
-              <button type="button" className={cn(iconButton, 'hidden lg:grid')} aria-label={collapse} onClick={() => nav.setRail(!nav.rail)}><PanelLeft /></button>
-            </Tooltip>
             <Place />
             <ShellSearch />
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">

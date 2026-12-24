@@ -119,12 +119,12 @@ Decisions from #842. Patterns: collapsible sections ([Atlassian navigation](http
 groups ([Primer NavList](https://primer.style/product/components/nav-list/)), icon rail and drawer ([Material rail](https://m3.material.io/components/navigation-rail/overview),
 [drawer](https://m3.material.io/components/navigation-drawer/overview)), a quiet dense sidebar ([Linear redesign](https://linear.app/now/how-we-redesigned-the-linear-ui)).
 
-- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Incidents** (decided
+- **Order**: logo and org, with "Collapse menu" at the right end of their row; the always-visible block **Home**, **Findings**, **Incidents** (decided
   2026-11-16: "the alert arrives" is a core user journey, and Wiz and CrowdStrike keep Issues and Detections top-level); then the
   groups **Assets** (Devices, External exposure, Vulnerability scans), **Intrusion detection** (Internal traps, Logs),
   **Assistant and reports** (AI assistant, Reports, Lookup); at the foot the `shell.status` slot, **Settings** (one entry,
   decided 2026-11-16: its sections stay in its own menu, as Linear and GitHub do), the user menu (with the running
-  version) and "Collapse menu". Each entry names its place (`group`: `pinned` or a group) where its feature declares it
+  version). Each entry names its place (`group`: `pinned` or a group) where its feature declares it
   (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the badges.
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
@@ -151,7 +151,7 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
   user. Each count is drawn at the end of its entry (crimson when `hot`), a dot in the rail. An error stops the polling. No per-item hook and no list fetch in the shell. A closed group shows only the **urgent** total
   of its items; its accessible name starts with the visible text and then lists the parts ("Assets 15 waiting: Devices 15 to review"; no
   `aria-label` that would hide the visible label, WCAG 2.5.3). No summary (findings off, error): no badges.
-- **Rail**: from `lg`, "Collapse menu" at the foot shrinks 240 px to 56 px (then "Expand menu"; the name always equals the tooltip); groups flatten into icons,
+- **Rail**: from `lg`, "Collapse menu" beside the logo shrinks 240 px to 56 px (then "Expand menu", under the logo; one element, so it keeps the focus; the name always equals the tooltip); groups flatten into icons,
   each group a `role=group` with its own `aria-label` (not a `ul`: page tests query their page's one list), split by a rule. Every nav icon is unique (Internal traps moves from
   `ShieldAlert` to `Radar`). Each icon has a `Tooltip` (**build** `components/ui/tooltip.tsx`, Radix, in `radix-ui`) with the
   label, the badge words and "Preview" when it is one; the link keeps its label as `sr-only` text and the tooltip

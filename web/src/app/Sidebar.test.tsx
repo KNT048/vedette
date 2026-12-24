@@ -241,7 +241,8 @@ describe('icon rail', () => {
     const u = userEvent.setup()
     const first = renderApp('/')
     await u.click(await screen.findByRole('button', { name: 'Collapse menu' }))
-    expect(screen.getByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand menu' })).toHaveFocus() // pressed again by the same key
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Expand menu' })).toBeNull() // it belongs to the menu
     const nav = within(await mainNav())
     expect(nav.queryByRole('button', { name: 'Assets' })).toBeNull() // groups flatten
     expect(nav.getByRole('group', { name: 'Assets' })).toBeInTheDocument()

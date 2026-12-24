@@ -112,6 +112,18 @@ function Page() {
   )
 }
 
+it('a press on a message over an open dialog leaves the dialog open; a press elsewhere closes it', async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  const Page = () => { const [open, setOpen] = useState(true); return <><div data-sonner-toaster><button type="button">Hide message</button></div><p>Page</p><Dialog open={open} onOpenChange={setOpen}><DialogContent title="Edit">x</DialogContent></Dialog></> }
+  render(<Page />)
+  await screen.findByRole('dialog')
+  await new Promise((r) => setTimeout(r, 0)) // Radix listens for a press outside from the next task on
+  await user.click(screen.getByText('Hide message'))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  await user.click(screen.getByText('Page'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
 describe('unsaved typing', () => {
   async function opened() {
     const router = createMemoryRouter([{ path: '/before', element: <p>Before</p> }, { path: '/notes', element: <Page /> }, { path: '/other', element: <p>Other</p> }], { initialEntries: ['/before', '/notes'], initialIndex: 1 })

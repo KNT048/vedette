@@ -648,6 +648,7 @@ export const handlers = [
     if (!b.ids?.length === !b.until || (b.until && !b.seen)) return fail(400, 'invalid', 'Name the messages, or the time up to which every failed one is seen.')
     const ids = history().filter((h) => !h.ok && !h.delayed && !!h.seen_at !== b.seen && (b.ids ? b.ids.includes(h.id) : h.kind !== 'approval' && h.at <= b.until!)).map((h) => h.id)
     for (const id of ids) { if (b.seen) seenMarks.set(id, { seen_at: nowIso(), seen_by: currentUser()?.email ?? 'admin@acme.example' }); else seenMarks.delete(id) }
+    if (ids.length) audit(b.seen ? 'notify.failed_seen' : 'notify.failed_unseen', `Messages that did not arrive: ${ids.length}`, '')
     return HttpResponse.json({ ids })
   }),
 

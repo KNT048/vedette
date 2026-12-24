@@ -7,8 +7,11 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ### Added
 - The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
+- Alerts that did not arrive can be marked as seen, in the status at the top right or in Delivery history: the warning leaves Home and the top bar, the message stays listed with who marked it, and a new failure warns again.
 
 ### Changed
+- An incident someone acknowledged no longer counts in the red numbers of the menu and Home; those count new high and critical incidents.
+- The notice of a used-up AI budget can be skipped until the budget renews. The 80 % warning and the used-up notice are skipped separately.
 - The menu opens one group at a time and answers at once; each group has its icon, the waiting counts are shown as numbers, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.
 - The small moves (a page settling in, a menu, a part that opens) are shown on every computer; one that asks for less motion still gets panels that fade instead of sliding.
 - The message that says what came of an action is shown at the top right instead of over the bottom of the page, a little see-through, and its ✕ takes it away at once.

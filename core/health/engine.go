@@ -71,8 +71,7 @@ type Engine struct {
 	lastPass time.Time
 	lastBeat time.Time
 	lastTidy time.Time
-	missed   map[string]int  // episode id -> passes in a row without its problem
-	unknown  map[string]bool // checks that could not read in this pass
+	missed   map[string]int // episode id -> passes in a row without its problem
 	starts   []time.Time
 
 	ran       atomic.Int64 // unix nanoseconds of the last finished pass, for readers

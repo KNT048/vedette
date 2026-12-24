@@ -320,8 +320,8 @@ func (s *Service) noteSiem(reason string) {
 	s.healthMu.Lock()
 	defer s.healthMu.Unlock()
 	s.siem.tried = true
-	switch {
-	case reason == "":
+	switch reason {
+	case "":
 		s.siem.since, s.siem.reason = time.Time{}, ""
 	default:
 		if s.siem.since.IsZero() {

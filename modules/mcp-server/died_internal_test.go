@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/netip"
 	"testing"
@@ -18,7 +17,7 @@ func TestADeadListenerIsOpenedAgain(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	s := &Service{log: slog.New(slog.NewTextHandler(io.Discard, nil)), mods: onSwitch{}, listen: netip.MustParseAddrPort("127.0.0.1:0"), retry: time.Hour}
+	s := &Service{log: slog.New(slog.DiscardHandler), mods: onSwitch{}, listen: netip.MustParseAddrPort("127.0.0.1:0"), retry: time.Hour}
 	s.Follow(ctx, func(func(string, bool)) {})
 	defer s.Stop(ctx)
 	wait := func(want bool) error {

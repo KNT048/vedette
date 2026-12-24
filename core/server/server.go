@@ -289,11 +289,12 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(op.Path, approvalPath) {
 		origin.Via = audit.ViaApproval
 	}
-	r = r.WithContext(audit.WithOrigin(r.Context(), origin))
+	// ctx, not r, carries what is added below: every context of this request stays one derived from r.Context().
+	ctx := audit.WithOrigin(r.Context(), origin)
 	mod := ModuleOf(op)
 	if op.MinRole == routes.Public {
 		if a.pub != nil && pubCounted(route.OperationID()) {
-			if _, err := a.cfg.Auth.Authenticate(r); err != nil { // a signed-in page (it polls GET /setup) is never counted
+			if _, err := a.cfg.Auth.Authenticate(r.WithContext(ctx)); err != nil { // a signed-in page (it polls GET /setup) is never counted
 				if ok, wait := a.pub.allow(r); !ok {
 					apierr.Write(w, pubLimited(wait))
 					return
@@ -306,7 +307,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// Authenticate first: an off module must not tell an anonymous client that its routes exist.
-		p, aerr := a.authenticate(r)
+		p, aerr := a.authenticate(r.WithContext(ctx))
 		if aerr != nil {
 			apierr.Write(w, aerr)
 			return
@@ -319,15 +320,15 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		if p.SSO {
 			origin.Via = audit.ViaSSO
 		}
-		r = r.WithContext(audit.WithOrigin(r.Context(), origin))
+		ctx = audit.WithOrigin(ctx, origin)
 		if a.cfg.Refused != nil && !slices.Contains(safeMethods, r.Method) {
 			// Every way a write is refused (role, password change, CSRF, the handler's own rule) answers 403.
 			status := &statusWriter{ResponseWriter: w}
 			w = status
-			ctx, user, opID := r.Context(), p.Email, route.OperationID()
+			told, user, opID := ctx, p.Email, route.OperationID()
 			defer func() {
 				if status.code == http.StatusForbidden {
-					a.cfg.Refused.Refused(ctx, user, opID)
+					a.cfg.Refused.Refused(told, user, opID)
 				}
 			}()
 		}
@@ -340,7 +341,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !slices.Contains(safeMethods, r.Method) {
-			if err := a.cfg.Auth.CheckCSRF(r, p); err != nil {
+			if err := a.cfg.Auth.CheckCSRF(r.WithContext(ctx), p); err != nil {
 				if e, ok := apierr.As(err); ok {
 					apierr.Write(w, e)
 				} else {
@@ -349,7 +350,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		r = r.WithContext(WithPrincipal(r.Context(), p))
+		ctx = WithPrincipal(ctx, p)
 	}
 	var body *startedBody
 	if r.Body != nil && r.Body != http.NoBody {
@@ -357,7 +358,8 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		r.Body = body
 	}
 	tw := &typedWriter{ResponseWriter: w}
-	a.oas.ServeHTTP(tw, r.WithContext(withExchange(r.Context(), tw, r)))
+	r = r.WithContext(ctx)
+	a.oas.ServeHTTP(tw, r.WithContext(withExchange(ctx, tw, r)))
 	if body != nil {
 		body.drain()
 	}

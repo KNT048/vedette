@@ -15,19 +15,18 @@ import (
 	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
-	"github.com/knt048/vedette/modules/core"
 )
 
 var at = time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 
 func originDB(t *testing.T) (*store.DB, *audit.Log) {
 	t.Helper()
-	return storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}), audit.New(func() time.Time { return at })
+	return storetest.NewMigrated(t, "core", "../../modules/core/migrations/sqlite"), audit.New(func() time.Time { return at })
 }
 
-func add(t *testing.T, ctx context.Context, db *store.DB, l *audit.Log, user, action string) {
+func add(ctx context.Context, t *testing.T, db *store.DB, l *audit.Log, user, action string) {
 	t.Helper()
-	err := db.Write(t.Context(), func(tx *sql.Tx) error {
+	err := db.Write(ctx, func(tx *sql.Tx) error {
 		return l.Append(ctx, tx, audit.Entry{User: user, Action: action, Target: "x"})
 	})
 	if err != nil {
@@ -35,9 +34,9 @@ func add(t *testing.T, ctx context.Context, db *store.DB, l *audit.Log, user, ac
 	}
 }
 
-func from(t *testing.T, ip string, via audit.Via) context.Context {
+func from(t *testing.T, ip string) context.Context {
 	t.Helper()
-	return audit.WithOrigin(t.Context(), audit.Origin{IP: netip.MustParseAddr(ip), Via: via, Session: "ses-1"})
+	return audit.WithOrigin(t.Context(), audit.Origin{IP: netip.MustParseAddr(ip), Via: audit.ViaWeb, Session: "ses-1"})
 }
 
 func column(t *testing.T, db *store.DB, q string) string {
@@ -84,8 +83,8 @@ func TestOldRowsVerifyAndAStrippedAddressDoesNot(t *testing.T) {
 	if err := db.Write(t.Context(), func(tx *sql.Tx) error { return chainhead.Advance(t.Context(), tx, "core_audit", hash, at) }); err != nil {
 		t.Fatal(err)
 	}
-	add(t, from(t, "192.0.2.5", audit.ViaWeb), db, l, "ann@acme.example", "auth.login")
-	add(t, t.Context(), db, l, "system", "audit.pruned")
+	add(from(t, "192.0.2.5"), t, db, l, "ann@acme.example", "auth.login")
+	add(t.Context(), t, db, l, "system", "audit.pruned")
 	if res := verify(t, db); !res.OK || res.Count != 3 {
 		t.Fatalf("verify = %+v", res)
 	}
@@ -104,7 +103,7 @@ func TestRefusalsAreFolded(t *testing.T) {
 	db, l := originDB(t)
 	r := audit.NewRefusals(db, l, nil)
 	for range 250 {
-		r.Refused(from(t, "192.0.2.5", audit.ViaWeb), "ann@acme.example", "core_post_core_data_purge")
+		r.Refused(from(t, "192.0.2.5"), "ann@acme.example", "core_post_core_data_purge")
 	}
 	if got := column(t, db, `SELECT group_concat(COALESCE(detail, '-'), ',') FROM core_audit`); got != "-,10 times this hour,100 times this hour" {
 		t.Fatalf("lines = %q", got)
@@ -139,9 +138,9 @@ func TestChecks(t *testing.T) {
 	}
 	// An ordinary day: a few mistyped passwords, a first sign-in, SSO refusals, an empty log at start.
 	for range 4 {
-		add(t, from(t, "192.0.2.9", audit.ViaWeb), db, l, "ann@acme.example", "auth.login_failed")
+		add(from(t, "192.0.2.9"), t, db, l, "ann@acme.example", "auth.login_failed")
 	}
-	add(t, from(t, "192.0.2.9", audit.ViaWeb), db, l, "ann@acme.example", "auth.login")
+	add(from(t, "192.0.2.9"), t, db, l, "ann@acme.example", "auth.login")
 	job := w.Job()
 	if err := job.Run(t.Context()); err != nil {
 		t.Fatal(err)
@@ -152,9 +151,9 @@ func TestChecks(t *testing.T) {
 		}
 	}
 	for range audit.FailuresLimit {
-		add(t, from(t, "192.0.2.66", audit.ViaWeb), db, l, "unknown", "auth.login_failed")
+		add(from(t, "192.0.2.66"), t, db, l, "unknown", "auth.login_failed")
 	}
-	add(t, from(t, "192.0.2.10", audit.ViaWeb), db, l, "ann@acme.example", "auth.login")
+	add(from(t, "192.0.2.10"), t, db, l, "ann@acme.example", "auth.login")
 	if p := run(t, w, "core/signin_failures"); len(p) != 1 || p[0].ObjectID != "192.0.2.66" {
 		t.Fatalf("failures = %v", p)
 	}

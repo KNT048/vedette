@@ -206,7 +206,6 @@ func TestScheduledBackupOnAnOlderHelperSaysToUpdateAndAlertsOnce(t *testing.T) {
 		}
 		return hh.h().BackupCreate(ctx, args, requestID, actor)
 	}
-	var ids []string
 	for range 2 {
 		id, err := e.fire(t)
 		if err != nil {
@@ -216,7 +215,6 @@ func TestScheduledBackupOnAnOlderHelperSaysToUpdateAndAlertsOnce(t *testing.T) {
 		if r.Status != corerun.Failed || r.Error == nil || !strings.Contains(*r.Error, "older than Vedette") || !strings.Contains(*r.Error, "Update Vedette") {
 			t.Fatalf("run on an older helper %+v", r)
 		}
-		ids = append(ids, id)
 	}
 	if d := e.snapshotDirs(); len(d) != 0 {
 		t.Errorf("snapshot directories left: %v", d)

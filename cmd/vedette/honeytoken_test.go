@@ -313,7 +313,7 @@ func TestATripThatCannotBeRecordedIsTriedAgain(t *testing.T) {
 			}
 			return nil
 		}, 0)
-		time.Sleep(time.Hour) // the bubble's clock
+		<-time.After(time.Hour) // the bubble's clock
 		synctest.Wait()
 		if tries != 3 || len(waiting) != 0 {
 			t.Fatalf("%d attempts, %d still waiting", tries, len(waiting))

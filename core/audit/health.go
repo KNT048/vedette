@@ -22,6 +22,7 @@ const (
 	CodeNewAddress health.Code = "signin.new_address"
 )
 
+// When the log is verified and the sign-ins of it are reported.
 const (
 	// VerifyEvery is how often the chain is verified; the job also runs at every start.
 	VerifyEvery = 24 * time.Hour

@@ -11,14 +11,13 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/store/storetest"
-	"github.com/knt048/vedette/modules/core"
 )
 
 // A row of guesses stays one report until six hours pass without a failure, counts what was turned away while blocked, and
 // counts an IPv6 /64 as one address.
 func TestFailedSignInsAreOneReportWhileTheyGoOn(t *testing.T) {
 	t.Parallel()
-	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
+	db := storetest.NewMigrated(t, "core", "../../modules/core/migrations/sqlite")
 	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 	w := audit.NewWatch(db, func() time.Time { return now })
 	var refused map[string][]time.Time

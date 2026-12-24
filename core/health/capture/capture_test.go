@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -13,16 +12,15 @@ import (
 	"github.com/knt048/vedette/core/health/capture"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
-	"github.com/knt048/vedette/modules/core"
 )
 
 var t0 = time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 
 func setup(t *testing.T) (*store.DB, *capture.Capture, *slog.Logger) {
 	t.Helper()
-	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
+	db := storetest.NewMigrated(t, "core", "../../../modules/core/migrations/sqlite")
 	c := capture.New()
-	return db, c, slog.New(c.Wrap(slog.NewJSONHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	return db, c, slog.New(c.Wrap(slog.DiscardHandler))
 }
 
 type line struct {
@@ -63,7 +61,7 @@ func TestLinesAreFolded(t *testing.T) {
 		log.With("module", "feeds").Warn("pull failed", "error", fmt.Errorf("try %d", i))
 	}
 	for port := range 4 {
-		log.Error(fmt.Sprintf("TLS handshake error from 192.0.2.1:%d", 5000+port))
+		log.Error(fmt.Sprintf("TLS handshake error from 192.0.2.1:%d", 5000+port)) //nolint:sloglint // lines that differ in a number are what is tested
 	}
 	flush(t, c, db, t0)
 	log.With("module", "feeds").Warn("pull failed", "error", errors.New("again"))
@@ -78,7 +76,7 @@ func TestLinesAreFolded(t *testing.T) {
 func TestSecretsAreNeverStored(t *testing.T) {
 	t.Parallel()
 	db, c, log := setup(t)
-	canaries := map[string]string{
+	canaries := map[string]string{ //nolint:gosec // G101: made-up values that must not be stored
 		"email":     "canary.person@acme.example",
 		"query":     "QUERYCANARY",
 		"userinfo":  "USERCANARY",
@@ -97,7 +95,7 @@ func TestSecretsAreNeverStored(t *testing.T) {
 -----END PRIVATE KEY----- link https://box.example/response/approve/%s`,
 		canaries["userinfo"], canaries["webhook"], canaries["query"], canaries["email"], canaries["bearer"], canaries["password"], canaries["community"],
 		canaries["mcp"], canaries["apikey"], canaries["key"], canaries["approve"])
-	log.Error(text, "error", errors.New(text))
+	log.Error(text, "error", errors.New(text)) //nolint:sloglint // a secret inside the message is what is tested
 	log.With("error", text).Warn("with attrs")
 	flush(t, c, db, t0)
 	got := fmt.Sprint(lines(t, db))

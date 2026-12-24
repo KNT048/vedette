@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +23,7 @@ func (r *refusals) Refused(ctx context.Context, user, op string) {
 
 func TestARefusedWriteIsRecordedWithItsOrigin(t *testing.T) {
 	t.Parallel()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	users := servertest.StandardUsers()
 	viewer := users["viewer"]
 	viewer.SessionID, viewer.SSO = "ses-1", true
@@ -42,7 +41,7 @@ func TestARefusedWriteIsRecordedWithItsOrigin(t *testing.T) {
 		r := httptest.NewRequestWithContext(t.Context(), method, server.Prefix+path, nil)
 		r.RemoteAddr = "[::ffff:192.0.2.7]:4000"
 		if user != "" {
-			r.AddCookie(&http.Cookie{Name: servertest.CookieName, Value: user})
+			r.AddCookie(&http.Cookie{Name: servertest.CookieName, Value: user}) //nolint:gosec // a request cookie: the browser sends only name and value
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

@@ -90,15 +90,16 @@ func (e *Engine) look(ctx context.Context, w *watchdog) {
 	}
 	// Tried at every look until a channel has it.
 	if err := e.direct(ctx, "checks.stalled", e.cfg.Clock()); err != nil {
-		e.sendFailed(ctx, "could not send that the checks stopped", err)
+		e.sendFailed(ctx, "the checks stopped", err)
 		return
 	}
 	w.told = true
 }
 
-func (e *Engine) sendFailed(ctx context.Context, what string, err error) {
+// sendFailed logs a direct alert that no channel took; one that only waits to be tried again is no news.
+func (e *Engine) sendFailed(ctx context.Context, about string, err error) {
 	if !errors.Is(err, ErrDirectWaiting) {
-		e.cfg.Log.ErrorContext(ctx, "health: "+what, "error", err)
+		e.cfg.Log.ErrorContext(ctx, "health: could not send a direct alert", "about", about, "error", err)
 	}
 }
 
@@ -122,7 +123,7 @@ func (e *Engine) watchStorage(ctx context.Context, now time.Time, err error) {
 		return
 	}
 	if err := e.direct(ctx, "storage.failing", now); err != nil {
-		e.sendFailed(ctx, "could not send that data is not saved", err)
+		e.sendFailed(ctx, "data is not saved", err)
 		return
 	}
 	e.brokenTold = true

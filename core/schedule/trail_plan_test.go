@@ -8,7 +8,6 @@ import (
 
 	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/store/storetest"
-	"github.com/knt048/vedette/modules/core"
 )
 
 type explain struct {
@@ -42,7 +41,7 @@ func (e explain) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 // The trail of a kind is read at every pass of the system log: it stops at the newest rows, it does not sort them all.
 func TestTrailReadsTheNewestRunsWithoutSorting(t *testing.T) {
 	t.Parallel()
-	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
+	db := storetest.NewMigrated(t, "core", "../../modules/core/migrations/sqlite")
 	for _, subject := range []string{"", "t1"} {
 		e := explain{db.Reader(), &strings.Builder{}}
 		if _, err := schedule.Trail(t.Context(), e, "exposure", "scan", subject); err != nil {

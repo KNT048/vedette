@@ -27,7 +27,7 @@ func TestAccountIncidentsAreForAdministratorsOnly(t *testing.T) {
 	as := func(role routes.Role) context.Context {
 		return server.WithPrincipal(t.Context(), server.Principal{Email: "p@acme.example", Role: role})
 	}
-	read := func(ctx context.Context) (listed bool, detail error, open int, counted int) {
+	read := func(ctx context.Context) (listed bool, open, counted int, detail error) {
 		t.Helper()
 		list, err := e.svc.Incidents(ctx)
 		if err != nil {
@@ -45,9 +45,9 @@ func TestAccountIncidentsAreForAdministratorsOnly(t *testing.T) {
 		for _, k := range kinds {
 			counted += k.Incidents
 		}
-		return listed, detail, open, counted
+		return listed, open, counted, detail
 	}
-	if listed, detail, open, counted := read(as(routes.Admin)); !listed || detail != nil || open != 2 || counted != 2 {
+	if listed, open, counted, detail := read(as(routes.Admin)); !listed || detail != nil || open != 2 || counted != 2 {
 		t.Fatalf("administrator: %v, %v, %d open, %d counted", listed, detail, open, counted)
 	}
 	for _, role := range []routes.Role{routes.Viewer, routes.Operator, ""} {
@@ -55,7 +55,7 @@ func TestAccountIncidentsAreForAdministratorsOnly(t *testing.T) {
 		if role != "" {
 			ctx = as(role)
 		}
-		if listed, detail, open, counted := read(ctx); listed || detail == nil || open != 1 || counted != 1 {
+		if listed, open, counted, detail := read(ctx); listed || detail == nil || open != 1 || counted != 1 {
 			t.Fatalf("%q: %v, %v, %d open, %d counted", role, listed, detail, open, counted)
 		}
 		if _, err := e.svc.HandleIncident(ctx, "p@acme.example", signin, notify.StatusResolved, ""); err == nil {

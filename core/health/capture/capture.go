@@ -20,6 +20,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
+// How often the technical lines are stored and how much of them is kept.
 const (
 	// Every is how often the fold is stored.
 	Every = time.Minute

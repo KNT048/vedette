@@ -23,7 +23,7 @@ func healthSQL(t *testing.T, db *store.DB, q string, args ...any) {
 }
 
 // healthRun inserts a finished run.
-func healthRun(t *testing.T, db *store.DB, id, module, kind, trigger, status, msg, subject string, at time.Time) {
+func healthRun(t *testing.T, db *store.DB, id, kind, trigger, status, msg, subject string, at time.Time) {
 	t.Helper()
 	var sk, sid, em any
 	if subject != "" {
@@ -34,7 +34,7 @@ func healthRun(t *testing.T, db *store.DB, id, module, kind, trigger, status, ms
 	}
 	ts := store.FormatTS(at)
 	healthSQL(t, db, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, subject_kind, subject_id, status, error, queued_at, ended_at, updated_at)
-		VALUES (?, ?, ?, 'x', 'x', ?, 'system', ?, ?, ?, ?, ?, ?, ?)`, id, module, kind, trigger, sk, sid, status, em, ts, ts, ts)
+		VALUES (?, 'sensor-active', ?, 'x', 'x', ?, 'system', ?, ?, ?, ?, ?, ?, ?)`, id, kind, trigger, sk, sid, status, em, ts, ts, ts)
 }
 
 // healthFound runs the named check and returns "code object" of each problem that is known.
@@ -88,7 +88,7 @@ func TestHealthSweep(t *testing.T) {
 		VALUES ('sch-h', 'sensor-active', 'inventory.sweep', 1, 'interval', 60, 'org', 'none', 'system', '2026-01-01T00:00:00.000Z', 0)
 		ON CONFLICT (owner_key) DO UPDATE SET enabled = 1, fault_streak = excluded.fault_streak`)
 	found := func(id string, n int, day int) {
-		healthRun(t, db, id, "sensor-active", "lan_sweep", "schedule", "done", "", "", at.AddDate(0, 0, day))
+		healthRun(t, db, id, "lan_sweep", "schedule", "done", "", "", at.AddDate(0, 0, day))
 		for i := range n {
 			healthSQL(t, db, `INSERT INTO core_run_item (run_id, seq, subject_kind, label, outcome) VALUES (?, ?, 'host', 'h', 'found')`, id, i+1)
 		}
@@ -112,12 +112,12 @@ func TestHealthDeviceRuns(t *testing.T) {
 	db, checks := e.db, e.svc.HealthChecks()
 	at := time.Date(2026, 11, 1, 22, 0, 0, 0, time.UTC)
 	for i, dev := range []string{"a-web", "a-web", "a-web"} {
-		healthRun(t, db, "c"+dev+string(rune('0'+i)), "sensor-active", "device_check", "event", "failed", "nmap failed", dev, at.Add(time.Duration(i)*time.Hour))
-		healthRun(t, db, "n"+string(rune('0'+i)), "sensor-active", "snmp_read", "schedule", "failed", "No device answered over SNMP: printer", "", at.Add(time.Duration(i)*time.Hour))
+		healthRun(t, db, "c"+dev+string(rune('0'+i)), "device_check", "event", "failed", "nmap failed", dev, at.Add(time.Duration(i)*time.Hour))
+		healthRun(t, db, "n"+string(rune('0'+i)), "snmp_read", "schedule", "failed", "No device answered over SNMP: printer", "", at.Add(time.Duration(i)*time.Hour))
 	}
 	healthIs(t, checks, "sensor-active/scans")
-	healthRun(t, db, "d1", "sensor-active", "device_check", "event", "failed", "nmap failed", "a-printer", at.Add(4*time.Hour))
-	healthRun(t, db, "d2", "sensor-active", "device_check", "event", "failed", "nmap failed", "a-far", at.Add(5*time.Hour))
+	healthRun(t, db, "d1", "device_check", "event", "failed", "nmap failed", "a-printer", at.Add(4*time.Hour))
+	healthRun(t, db, "d2", "device_check", "event", "failed", "nmap failed", "a-far", at.Add(5*time.Hour))
 	healthIs(t, checks, "sensor-active/scans", "scan.failed device_check")
 }
 

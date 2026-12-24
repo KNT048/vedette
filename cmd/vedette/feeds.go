@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/knt048/vedette/modules/notify"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	idsmodule "github.com/knt048/vedette/modules/ids"
+	"github.com/knt048/vedette/modules/notify"
 )
 
 var (

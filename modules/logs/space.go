@@ -300,11 +300,6 @@ func exactGB(n int64) string {
 	return strconv.FormatFloat(float64(n)/1e9, 'f', -1, 64) + " GB"
 }
 
-// roundGB writes bytes as decimal gigabytes to one decimal ("5 GB", "12.5 GB"), for people.
-func roundGB(n int64) string {
-	return strconv.FormatFloat(math.Round(float64(n)/1e8)/10, 'f', -1, 64) + " GB"
-}
-
 // SpaceCut is the last time the purge deleted lines for space (SourcesView.SpaceCut).
 type SpaceCut struct {
 	By string    `json:"by"`

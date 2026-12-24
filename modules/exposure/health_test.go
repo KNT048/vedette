@@ -157,9 +157,11 @@ func TestSwitchingOffSaysWhenTheScanGoesOn(t *testing.T) {
 // A scan that cannot read the names of earlier scans reaches fewer names, and says so.
 type renamingRunner struct{ e *env }
 
-func (r renamingRunner) Scan(context.Context, ScanTarget) (Content, error) {
-	r.e.exec(`ALTER TABLE exp_host RENAME COLUMN source_was TO source`)
-	return Content{}, nil
+func (r renamingRunner) Scan(ctx context.Context, _ ScanTarget) (Content, error) {
+	return Content{}, r.e.db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `ALTER TABLE exp_host RENAME COLUMN source_was TO source`)
+		return err
+	})
 }
 
 func TestUnreadKnownNamesAreSaid(t *testing.T) {

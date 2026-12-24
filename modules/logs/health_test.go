@@ -154,7 +154,7 @@ func TestANewSourceThatNeverSent(t *testing.T) {
 
 func TestAPortThatCannotBeOpenedIsReported(t *testing.T) {
 	t.Parallel()
-	taken, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	taken, err := (&net.ListenConfig{}).ListenPacket(t.Context(), "udp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,9 @@ func TestAPortThatCannotBeOpenedIsReported(t *testing.T) {
 	s.listening.Store(srv)
 	got := found(t, s.checkListener)
 	cancel()
-	<-done
+	if err := <-done; err != nil {
+		t.Log(err) // the end of a cancelled run
+	}
 	if _, ok := got["logs.listener_down udp"]; !ok || len(got) != 1 {
 		t.Fatalf("%v, want the UDP port", got)
 	}

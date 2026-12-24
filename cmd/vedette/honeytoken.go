@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/server"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/honeypot"
 )
 
@@ -59,7 +60,7 @@ func honeyTokenHandler(log *slog.Logger, svc *honeypot.Service, lim *server.Addr
 		o := honeypot.URLTokenOpen{ID: id, Src: peer, UserAgent: r.UserAgent(), Proxied: self, RepeatOK: func() bool { return lim.Allow(r) }}
 		o.RepeatOK = sync.OnceValue(o.RepeatOK) // a retry does not spend the address's limit again
 		// A retry outlives the request.
-		recordTrip(context.WithoutCancel(r.Context()), log, waiting, o, svc.OpenURLToken, 0)
+		recordTrip(store.Detach(r.Context()), log, waiting, o, svc.OpenURLToken, 0)
 	})
 }
 

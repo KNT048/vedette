@@ -43,6 +43,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ### Fixed
 - A new box stays fast while its vulnerability data loads: pages no longer wait for the sources that write for hours after the installation, a device with many programs is no longer matched again and again while the AI names them (saving could fail meanwhile because the database was busy), and only the devices a change concerns are matched again.
 - Matching a device and showing its findings read only what can concern the device: about a quarter of a second less each time on a small box, a PC with hundreds of programs is matched up to 3 times faster and a change saved on it no longer waits for its match, and the pages are ready sooner after a change of a device.
+- Findings opens at once again, also right after a restart: the list it opens on (the most urgent status with something in it) is kept ready like the rest of the page.
 - After an update that reads the stored CVE records again, only the records that now read differently are written and matched again, and the re-read takes about 40 % less time.
 - The database's write-ahead log file no longer stays at its largest size, which was hundreds of MB on a new box: it goes back to 64 MB once its content is in the database.
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.

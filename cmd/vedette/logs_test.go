@@ -357,4 +357,3 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 		t.Fatal("a hit with the feeds module off")
 	}
 }
-

@@ -578,10 +578,15 @@ func (s *Store) DistroLoading(ctx context.Context, now time.Time) (map[string]bo
 
 // DistroKept is, per distribution ("ubuntu", "debian", "alpine", "rhel"), what the stored rows of CVEs on no CISA list entry were kept for:
 // the source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu, RHEL) only
-// what both kept. It follows what was stored, not the feed's health: a feed that fails since keeps its list. A feed that is off or
+// what both kept. It follows what was stored, not the feed's health: a feed that fails since keeps its list, unless the other feed of
+// its distribution went on without it (keptBehind): one broken source never holds back what the other states. A feed that is off or
 // has no good pull adds nothing. findings waits for the next pull of a package the list does not hold instead of deciding without its
 // rows (distroWaits); the rows of the CISA list's CVEs are kept whatever the packages.
 func (s *Store) DistroKept(ctx context.Context) (map[string][]string, error) {
+	behind, err := s.keptBehind(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.id, s.distro_packages, EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id
 AND d.cve NOT IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')) FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1
 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex') AND s.last_success IS NOT NULL`)
@@ -596,6 +601,9 @@ AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-o
 		var others bool
 		if err := rows.Scan(&id, &raw, &others); err != nil {
 			return nil, fmt.Errorf("feeds: distro kept: %w", err)
+		}
+		if behind[id] {
+			continue
 		}
 		kept := []string{}
 		switch {
@@ -615,6 +623,40 @@ AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-o
 			kept = slices.DeleteFunc(kept, func(k string) bool { _, has := slices.BinarySearch(prev, k); return !has })
 		}
 		out[d] = kept
+	}
+	return out, rows.Err()
+}
+
+// keptBehind lists the distribution feeds that fail while another feed of their distribution had a good pull more than
+// distroStatementsWindow after theirs: an outage of both changes nothing. Never ubuntu-osv: only its rows name Ubuntu's fixed versions.
+func (s *Store) keptBehind(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, last_success, failures FROM feeds_source WHERE enabled = 1 AND builtin = 1
+AND id IN ('alma-osv', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex') AND last_success IS NOT NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: distro kept: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	failing, newest := map[string]time.Time{}, map[string]time.Time{}
+	for rows.Next() {
+		var id, at string
+		var failures int
+		if err := rows.Scan(&id, &at, &failures); err != nil {
+			return nil, fmt.Errorf("feeds: distro kept: %w", err)
+		}
+		t, err := parseTS(at)
+		if err != nil {
+			continue // the CHECK keeps this from happening
+		}
+		if d := distroOfFeed[id]; t.After(newest[d]) {
+			newest[d] = t
+		}
+		if failures > 0 && id != ubuntuOSVFeedID {
+			failing[id] = t
+		}
+	}
+	out := map[string]bool{}
+	for id, t := range failing {
+		out[id] = newest[distroOfFeed[id]].Sub(t) > distroStatementsWindow
 	}
 	return out, rows.Err()
 }
@@ -707,6 +749,12 @@ FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv
 // Grype refuses to scan with a vulnerability database built more than five days ago (max-allowed-built-age, 120 h).
 const DistroFreshAge = 5 * 24 * time.Hour
 
+// freshAge is DistroFreshAge for a source with this schedule: one an admin has pulled less often than that has a day past its interval,
+// so its data is not given up before its turn.
+func freshAge(intervalHours int) time.Duration {
+	return max(DistroFreshAge, interval(intervalHours)+24*time.Hour)
+}
+
 // distroRowFeeds are, per distribution whose silence may decide its own build (findings INV-14), the feeds that state its rows: the
 // fixed and affected rows (ubuntu-osv, debian-tracker) and Ubuntu's statements, the only feed that names a triage apart from "needed"
 // (ubuntu-vex: without it every needs-triage row would read as no row at all).
@@ -727,7 +775,7 @@ type FreshDistro struct {
 // RHELFreshReleases are the releases of the Red Hat family DistroFresh answers for (FreshDistro.Releases of DistroRHEL).
 var RHELFreshReleases = []string{"8", "9"}
 
-// DistroFresh is, per distribution of distroRowFeeds every feed of which is on and had a good pull less than DistroFreshAge before
+// DistroFresh is, per distribution of distroRowFeeds every feed of which is on and had a good pull less than its freshAge before
 // now, however many pulls failed since, what those feeds' files list (feeds_distro_listed, as
 // the last pull that parsed each file stored it: a pull answered "not modified" keeps it): the releases every one of the files lists
 // (Ubuntu's 24.10 that only ubuntu-osv lists is not one), the oldest of the files' content times, and for each such release the CVEs
@@ -739,8 +787,9 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]Fres
 		enabled bool
 		success sql.NullString
 		url     string
+		hours   int
 	}
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, last_success, url FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?, ?)`,
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, enabled, last_success, url, `+intervalSQL+` FROM feeds_source WHERE builtin = 1 AND id IN (?, ?, ?, ?)`,
 		ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, redhatVEXFeedID)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro fresh: %w", err)
@@ -749,7 +798,7 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]Fres
 	for rows.Next() {
 		var id string
 		var f feedState
-		if err := rows.Scan(&id, &f.enabled, &f.success, &f.url); err != nil {
+		if err := rows.Scan(&id, &f.enabled, &f.success, &f.url, &f.hours); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("feeds: distro fresh: %w", err)
 		}
@@ -764,7 +813,7 @@ func (s *Store) DistroFresh(ctx context.Context, now time.Time) (map[string]Fres
 			return false
 		}
 		t, err := parseTS(f.success.String)
-		return err == nil && now.Sub(t) < DistroFreshAge
+		return err == nil && now.Sub(t) < freshAge(f.hours)
 	}
 	out := map[string]FreshDistro{}
 next:
@@ -914,11 +963,12 @@ func (s *Store) listedRows(ctx context.Context, id, d string) (map[string]listed
 }
 
 // DistroFreshStamp changes whenever DistroFresh may answer otherwise, but for the clock: with any pull, failure, on/off or change of a
-// feed of distroRowFeeds (its last fetch, failures, last good pull and revision). The wiring keeps DistroFresh's answer per stamp.
+// feed of distroRowFeeds (its last fetch, failures, last good pull, revision and interval). The wiring keeps DistroFresh's answer per
+// stamp.
 func (s *Store) DistroFreshStamp(ctx context.Context) (string, error) {
 	var stamp sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT group_concat(id || '=' || enabled || '/' || failures || '/' || COALESCE(last_fetch, '') || '/' ||
-COALESCE(last_success, '') || '/' || rev, ',') FROM (SELECT * FROM feeds_source WHERE id IN (?, ?, ?, ?) ORDER BY id)`, ubuntuOSVFeedID, ubuntuVEXFeedID,
+COALESCE(last_success, '') || '/' || rev || '/' || `+intervalSQL+`, ',') FROM (SELECT * FROM feeds_source WHERE id IN (?, ?, ?, ?) ORDER BY id) feeds_source`, ubuntuOSVFeedID, ubuntuVEXFeedID,
 		debianTrackerFeedID, redhatVEXFeedID).Scan(&stamp)
 	if err != nil {
 		return "", fmt.Errorf("feeds: distro fresh stamp: %w", err)

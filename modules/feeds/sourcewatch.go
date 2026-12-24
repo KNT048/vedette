@@ -14,8 +14,8 @@ import (
 
 // A source that decides findings and stops updating is never silent. The admins get one notice (high) naming every such source that a
 // device needs and that is in trouble, with its stored error, and one "up to date again" once each of them has pulled. A source is in
-// trouble when its pulls failed sourceFailures times in a row and its last good pull is sourceFailedAge old, or when that pull is
-// sourceSilentAge old whatever the failures (a pull killed half-way or paused records none) and the box has run sourceSettle. While a
+// trouble when its pulls failed sourceFailures times in a row and its last good pull is sourceFailedAge old, or when that pull is as
+// old as freshAge whatever the failures (a pull killed half-way or paused records none) and the box has run sourceSettle. While a
 // notice is open, a source that joins is named in a new notice only sourceRepeat after the last one. The CISA list is not among them:
 // it has its own alert (kevwatch.go). The state is one setting, recorded before the notice is queued, as kevwatch.go records its own.
 
@@ -23,8 +23,6 @@ const (
 	// sourceFailures and sourceFailedAge: a source whose pulls keep failing.
 	sourceFailures  = 6
 	sourceFailedAge = 48 * time.Hour
-	// sourceSilentAge is how long without a good pull is trouble with no failure counted: a distribution's data is not trusted past it.
-	sourceSilentAge = DistroFreshAge
 	// sourceSettle is how long the box has run before age alone counts: a box that was off pulls before it judges.
 	sourceSettle = 6 * time.Hour
 	// sourceRepeat is the least time between two notices.
@@ -118,7 +116,7 @@ func (s *Service) watchSources(ctx context.Context) error {
 			named[r.ID] = r
 		}
 		age := now.Sub(since)
-		if r.Failures >= sourceFailures && age >= sourceFailedAge || age >= sourceSilentAge && running >= sourceSettle {
+		if r.Failures >= sourceFailures && age >= sourceFailedAge || age >= freshAge(r.IntervalHours) && running >= sourceSettle {
 			trouble = append(trouble, r)
 		}
 	}

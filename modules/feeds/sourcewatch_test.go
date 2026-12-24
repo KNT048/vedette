@@ -110,8 +110,8 @@ func TestSourceWatch_SilentSourceOffAndClock(t *testing.T) {
 	a := &alerts{off: true}
 	e.svc.Alert = a.send
 	e.watch(0) // never loaded: waited for from here
-	e.svc.started = e.clock().Add(sourceSilentAge)
-	e.watch(sourceSilentAge + time.Hour)
+	e.svc.started = e.clock().Add(DistroFreshAge)
+	e.watch(DistroFreshAge + time.Hour)
 	a.off = false
 	if len(a.list()) != 0 {
 		t.Fatalf("the box has just started: %v", a.list())
@@ -138,6 +138,27 @@ func TestSourceWatch_SilentSourceOffAndClock(t *testing.T) {
 	}
 }
 
+// A source an admin has pulled once a week is not in trouble before its turn.
+func TestSourceWatch_AWeeklySourceBeforeItsTurn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.only(cveOrgFeedID)
+	e.every(cveOrgFeedID, 168)
+	a := &alerts{}
+	e.svc.Alert = a.send
+	e.svc.started = e.clock().Add(-24 * time.Hour)
+	e.pulled(cveOrgFeedID, 0)
+	e.watch(0)
+	e.watch(7*24*time.Hour + time.Hour)
+	if len(a.list()) != 0 {
+		t.Fatalf("its turn has just come: %v %v", a.list(), a.text)
+	}
+	e.watch(24 * time.Hour)
+	if len(a.list()) != 1 {
+		t.Fatalf("a day past its turn: %v", a.list())
+	}
+}
+
 // A distribution no device runs is not needed, and its silence is not told.
 func TestSourceWatch_ADistributionNoDeviceRuns(t *testing.T) {
 	t.Parallel()
@@ -147,7 +168,7 @@ func TestSourceWatch_ADistributionNoDeviceRuns(t *testing.T) {
 	e.svc.Alert = a.send
 	e.svc.started = e.clock().Add(-24 * time.Hour)
 	e.watch(0)
-	e.watch(sourceSilentAge + time.Hour)
+	e.watch(DistroFreshAge + time.Hour)
 	if len(a.list()) != 0 {
 		t.Fatalf("%v %v", a.list(), a.text)
 	}

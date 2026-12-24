@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -78,5 +79,31 @@ func TestDueNow_NoAnswerIsRetriedSoon(t *testing.T) {
 	}
 	if s := (State{LastAttempt: last, Failures: 2, Unanswered: true}); s.RetryAt(24).Sub(last) != 10*time.Minute {
 		t.Error("an early back-off is not raised to the cap")
+	}
+}
+
+// A pull whose result could not be stored was answered: the full back-off, not the same download again every half hour.
+func TestDueNow_AFailedStoreKeepsTheFullBackOff(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only()
+	o.serve("/c2.csv", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("dst_ip\n185.220.101.47\n")) })
+	_, b, _ := e.do("POST", "/feeds/custom", "admin", strings.Replace(customBody, `https://threat-share.example.net/c2.csv`, o.url("/c2.csv"), 1))
+	id, _ := at(b, "id").(string)
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `CREATE TRIGGER feeds_test_break BEFORE INSERT ON feeds_ioc BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+		return err
+	})
+	e.fetch(id)
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET failures = 12 WHERE id = ?`, id)
+		return err
+	})
+	r := e.feed(id)
+	if r.Status != "error" || r.LastFetch == nil {
+		t.Fatalf("%+v", r)
+	}
+	if _, next := e.svc.feedState(t.Context(), r, e.clock(), nil); next == nil || next.Sub(*r.LastFetch) != BackoffMax {
+		t.Errorf("next try %v after %v, want %v later", next, r.LastFetch, BackoffMax)
 	}
 }

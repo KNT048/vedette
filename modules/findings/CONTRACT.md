@@ -1825,8 +1825,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   limit: a build left from an older release, without its release's mark and of a package the new release no longer ships, whose old
   release states the CVE affected with no fix yet, is ruled out like any build of the release (the measured cases were the new
   release's own builds, which Ubuntu states not affected). Three facts must hold, else the silence decides nothing: the distribution's
-  data is fresh, every feed of it that states rows on and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
-  ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
+  data is fresh, every feed of it that states rows on and pulled within five days, or a day past its interval when an admin has it
+  pulled less often (feeds' `DistroFresh`: ubuntu-osv and ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
   change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
   CVE was published at least `DistroTriageGrace` (14 days) before the oldest of those files' content (`DistroFresh.ContentAt`: the
   file's Last-Modified, else the start of its download, never later than the newest date a decoded entry of Ubuntu's files was last

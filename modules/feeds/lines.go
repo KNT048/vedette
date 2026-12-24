@@ -37,11 +37,6 @@ const (
 
 	nodeLineNotice = "MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines."
 	eolNotice      = "MIT, endoflife.date. Facts only: release lines, their first release and support dates; never a CVE verdict on its own."
-
-	// lineFreshAge is how old a line source's last good pull may be before its conventions say nothing (LineCover.Stale): an explicit
-	// row stays valid, "not listed means not affected" needs a fresh statement. A distribution's age (DistroFreshAge): an outage of
-	// hours or a few days changes nothing.
-	lineFreshAge = DistroFreshAge
 )
 
 // Conventions of line-sources.json: what a listed row states (Listed) and what a line the source does not list means (Absent).
@@ -892,7 +887,7 @@ func (s *Store) LineData(ctx context.Context, cves []string, now time.Time) ([]L
 			continue
 		}
 		on[r.ID] = true
-		stale[r.ID] = r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) >= lineFreshAge
+		stale[r.ID] = r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) >= freshAge(r.IntervalHours)
 	}
 	list, _ := json.Marshal(cves)
 	rdr := s.db.Reader()

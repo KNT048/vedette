@@ -761,6 +761,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 		// The data could not be stored: leave a trace on the feed (error text, back-off) in a small transaction
 		// that touches nothing else, so Settings shows it and the job does not hit the source on every tick.
 		s.Log.ErrorContext(ctx, "storing a pull failed", "feed", src.ID, "error", err)
+		s.refused.Store(src.ID, true) // the source answered: the full back-off, not another download within half an hour
 		p = pullPlan{out: outcome{Err: errStoreFailed, Started: started, Finished: s.now()}}
 		if err2 := write(p); err2 != nil {
 			return sourceRow{}, 0, nil, fmt.Errorf("feeds: recording the failure of a pull: %w", errors.Join(err, err2))

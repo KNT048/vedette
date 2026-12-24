@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // DistroKept: per distribution, what its feeds' stored rows were kept for; Ubuntu's two feeds only what both kept. It follows what
@@ -51,6 +53,43 @@ func TestDistroKept(t *testing.T) {
 	}
 	if got, err = e.svc.st.DistroKept(t.Context()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
 		t.Fatalf("with ubuntu-vex off: %v %v", got, err)
+	}
+}
+
+// One broken source never holds back what the other states: a feed that fails while the other feed of its distribution went on more than
+// distroStatementsWindow past it no longer narrows the list. An outage of both keeps both lists, and a failing ubuntu-osv always
+// narrows: only its rows name Ubuntu's fixed versions.
+func TestDistroKept_ABrokenFeedDoesNotHoldBackTheOther(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(ubuntuOSVFeedID, ubuntuVEXFeedID)
+	const hour = time.Hour
+	for _, c := range []struct {
+		name                     string
+		osvFailures, vexFailures int
+		osvAge, vexAge           time.Duration
+		want                     []string
+	}{
+		{"both pull", 0, 0, hour, 20 * hour, []string{"openssh"}},
+		{"the statements fail", 0, 4, hour, 20 * hour, []string{"openssh", "sudo"}},
+		{"the statements fail since a moment", 0, 4, hour, 4 * hour, []string{"openssh"}},
+		{"an outage of both", 9, 9, 49 * hour, 50 * hour, []string{"openssh"}},
+		{"the fixes fail", 9, 0, 49 * hour, hour, []string{"openssh"}},
+	} {
+		for _, f := range []struct {
+			id, kept string
+			failures int
+			age      time.Duration
+		}{{ubuntuOSVFeedID, `["*","sudo","openssh"]`, c.osvFailures, c.osvAge}, {ubuntuVEXFeedID, `["*","openssh","zlib"]`, c.vexFailures, c.vexAge}} {
+			write(t, e.db, func(tx *sql.Tx) error {
+				_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET distro_packages = ?, failures = ?, last_success = ? WHERE id = ?`,
+					f.kept, f.failures, store.FormatTS(e.clock().Add(-f.age)), f.id)
+				return err
+			})
+		}
+		if got, err := e.svc.st.DistroKept(t.Context()); err != nil || !slices.Equal(got[DistroUbuntu], c.want) {
+			t.Errorf("%s: %v %v, want %v", c.name, got[DistroUbuntu], err, c.want)
+		}
 	}
 }
 

@@ -190,6 +190,13 @@ func TestLineSourcesPull(t *testing.T) {
 	if len(covers) != 1 || !covers[0].Stale {
 		t.Errorf("stale covers %+v", covers)
 	}
+	e.every(nodeLineFeedID, 168) // pulled once a week: fresh until a day past its turn
+	if _, c, _, _ := st.LineData(t.Context(), []string{"CVE-2026-105483"}, e.clock().Add(DistroFreshAge+25*time.Hour)); len(c) != 1 || c[0].Stale {
+		t.Errorf("a weekly source before its turn: %+v", c)
+	}
+	if _, c, _, _ := st.LineData(t.Context(), []string{"CVE-2026-105483"}, e.clock().Add(8*24*time.Hour)); len(c) != 1 || !c[0].Stale {
+		t.Errorf("a weekly source past its turn: %+v", c)
+	}
 	if c, b := e.put(nodeLineFeedID, `{"enabled":false}`); c != 200 {
 		t.Fatalf("%d %v", c, b)
 	}

@@ -74,7 +74,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`TestDistroFirstLoadOneRule`). Its silence decides only
   while its data is fresh (`DistroFresh`, findings INV-14): every feed of the distribution that states rows (ubuntu-osv and ubuntu-vex
   for Ubuntu, debian-tracker for Debian) is on and had a good pull, however many failed since, less than
-  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours) before now. Such a file is read whole at each pull that
+  `DistroFreshAge` (five days, as Grype's `max-allowed-built-age` of 120 hours; a feed an admin has pulled less often: a day past its
+  interval, `freshAge`) before now. Such a file is read whole at each pull that
   parses it, beside the rows it keeps, for what it lists (`DistroResult.Listed`): for each release, every CVE an entry names for it in
   any package (source or binary), stream or pocket (Ubuntu Pro, FIPS, ESM) and status, and the CVE of an entry the reader cannot read in
   every release (`DistroListedEvery`, "*"): an empty entry, a value whose JSON escape or percent-encoding does not read, an entry the
@@ -133,7 +134,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   release pulls it again at the next check after 6 hours (`distroBehind`). A list without the mark, or NULL, was stored by a release
   that kept the catalogue's CVEs alone: one full unconditional pull reads the file again at the next check
   (`TestDistroPullReadsAnOlderReleasesRowsAgainOnce`). `DistroKept` follows what was stored, not the feed's health: a failing feed
-  keeps its list. A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
+  keeps its list, unless the other feed of its distribution had a good pull more than 3 h after its last one (never ubuntu-osv, whose
+  rows name the fixed versions): one broken source does not hold back what the other states
+  (`TestDistroKept_ABrokenFeedDoesNotHoldBackTheOther`). A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
   (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenPackagesAppear`.
 - **INV-22c** Red Hat's VEX documents (`redhat-vex`, `redhatvex.go`) are read document by document, never chosen by the devices: the
   documents of the CVEs every box with the same public data keeps (`vexWanted`: every CVE of the CISA list and VulnCheck KEV, and the
@@ -395,7 +398,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-70** The other sources that decide findings tell the admins too (`sourcewatch.go`): nvd-kev, nvd-recent, cve-org,
   windows-releases, vulncheck-kev, every distribution feed and every line source, each while it is on and needed by a device (the
   readiness panel's needs), never the CISA list (INV-29). A source is in trouble at 6 failures in a row with no good pull for 48 h, or
-  with no good pull for 5 days, whatever its failures, once the box has run 6 h. One notice (high) names every such source with its
+  with no good pull for 5 days (a source an admin has pulled less often: a day past its interval, `freshAge`), whatever its failures,
+  once the box has run 6 h. One notice (high) names every such source with its
   stored error, one "up to date again" follows when each has pulled; a source that joins an open notice is named in a new one only a
   day after the last. State: the setting `feeds.source_watch`, recorded before the notice is queued; a time ahead of the clock is taken
   as now; nothing is recorded while notify is off. `TestSourceWatch_*` (`..._EveryVulnerabilitySourceIsDecided` puts each new source in
@@ -902,7 +906,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   upper bound any row of any origin states, and whether some row has none or cannot be read (`TestProductEnds_EveryOriginCounts`): an
   exact version with an update and a bound in the vendor's notation that names a release and says no more are ends of that release, and
   a record row about another product of the maker the entry names by CPE does not count (`TestProductEndsOf_WhatARowSaysOfTheProduct`). `LineData` gives findings the
-  rows, covers and support of the sources that are on; a cover is `Stale` when its source's last good pull is five days old (`DistroFreshAge`).
+  rows, covers and support of the sources that are on; a cover is `Stale` when its source's last good pull is five days old (`freshAge`: a day past the
+  interval of a source pulled less often).
   Oracle's CSAF feed (`oracle-cpu-csaf`, every 6 hours) is its RSS and each document it lists, asked of the feed's own host with the
   validators the document last gave (a 304 is not read again while the box runs): of the catalogue's products (a CPE line-sources.json
   names, else the product tree branch it names; another edition such as the Performance Pack is not the product) one row per release

@@ -1151,6 +1151,20 @@ func TestDistroFresh_RedHatFamily(t *testing.T) {
 	if got, err = st.DistroFresh(ctx, e.clock().Add(DistroFreshAge)); err != nil || got[DistroRHEL].Releases != nil {
 		t.Errorf("a stale pull: %+v %v", got[DistroRHEL], err)
 	}
+	// pulled once a week: fresh until a day past its turn
+	if stamp, err = st.DistroFreshStamp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.every(redhatVEXFeedID, 168)
+	if s2, _ := st.DistroFreshStamp(ctx); s2 == stamp {
+		t.Error("the stamp does not follow the schedule")
+	}
+	if got, err = st.DistroFresh(ctx, e.clock().Add(DistroFreshAge)); err != nil || len(got[DistroRHEL].Releases) == 0 {
+		t.Errorf("a weekly source before its turn: %+v %v", got[DistroRHEL], err)
+	}
+	if got, err = st.DistroFresh(ctx, e.clock().Add(8*24*time.Hour)); err != nil || got[DistroRHEL].Releases != nil {
+		t.Errorf("a weekly source past its turn: %+v %v", got[DistroRHEL], err)
+	}
 	// off (failures do not count: age alone says whether it is fresh)
 	for _, q := range []string{`UPDATE feeds_source SET enabled = 0 WHERE id = 'redhat-vex'`} {
 		write(t, e.db, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q); return err })

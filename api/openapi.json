@@ -12970,7 +12970,8 @@
                                   "turned_off",
                                   "removed",
                                   "replaced",
-                                  "restored"
+                                  "restored",
+                                  "quiet"
                                 ]
                               },
                               {

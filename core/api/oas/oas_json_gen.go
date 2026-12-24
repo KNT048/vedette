@@ -37579,6 +37579,8 @@ func (s *CoreGetCoreHealthProblemsOKItemsItemEndReason) Decode(d *jx.Decoder) er
 		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced
 	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
 		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet
 	default:
 		*s = CoreGetCoreHealthProblemsOKItemsItemEndReason(v)
 	}

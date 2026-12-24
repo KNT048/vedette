@@ -18420,6 +18420,7 @@ const (
 	CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved   CoreGetCoreHealthProblemsOKItemsItemEndReason = "removed"
 	CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced  CoreGetCoreHealthProblemsOKItemsItemEndReason = "replaced"
 	CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored  CoreGetCoreHealthProblemsOKItemsItemEndReason = "restored"
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet     CoreGetCoreHealthProblemsOKItemsItemEndReason = "quiet"
 )
 
 // AllValues returns all CoreGetCoreHealthProblemsOKItemsItemEndReason values.
@@ -18430,6 +18431,7 @@ func (CoreGetCoreHealthProblemsOKItemsItemEndReason) AllValues() []CoreGetCoreHe
 		CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved,
 		CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced,
 		CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored,
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet,
 	}
 }
 
@@ -18445,6 +18447,8 @@ func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) MarshalText() ([]byte, er
 	case CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced:
 		return []byte(s), nil
 	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -18468,6 +18472,9 @@ func (s *CoreGetCoreHealthProblemsOKItemsItemEndReason) UnmarshalText(data []byt
 		return nil
 	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
 		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

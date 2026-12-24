@@ -150,7 +150,7 @@ export const HealthProblem = z.object({
   object: z.string().describe('The name of what is wrong; empty when it is the box itself'), detail: z.string(),
   link: z.string().describe('A path inside Vedette to the object; empty when there is none'), devices: z.array(z.object({ id: z.string(), name: z.string() })),
   since: ts.describe('When the problem was first seen'), ended_at: ts.nullable(),
-  end_reason: z.enum(['recovered', 'turned_off', 'removed', 'replaced', 'restored']).nullable(),
+  end_reason: z.enum(['recovered', 'turned_off', 'removed', 'replaced', 'restored', 'quiet']).nullable(),
   alert: z.boolean().describe('false: written in the log only, nobody is told'),
   incident_id: z.string().nullable().describe('The incident that told it; null when none was made'),
   sent: z.enum(['delivered', 'pending', 'failed', 'withheld']).nullable().describe('How far the message of an open problem got; failed: no channel has it; null when ended or not sent'),

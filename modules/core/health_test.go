@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/knt048/vedette/core/health"
-	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/schedule"
+	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/core"
 )

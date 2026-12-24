@@ -3004,7 +3004,8 @@
       "turned_off": "Turned off",
       "removed": "Removed",
       "replaced": "Replaced",
-      "restored": "Ended by a restore"
+      "restored": "Ended by a restore",
+      "quiet": "Not seen again"
     },
     "export": "Export CSV",
     "lines": {

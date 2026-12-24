@@ -3,7 +3,9 @@ package audit
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +25,8 @@ const (
 const (
 	// VerifyEvery is how often the chain is verified; the job also runs at every start.
 	VerifyEvery = 24 * time.Hour
+	// FailuresQuiet is how long an address has to stay without a failure before the report of it closes.
+	FailuresQuiet = 6 * time.Hour
 	// FailuresWithin and FailuresLimit: that many failed sign-ins from one address in that time are reported.
 	FailuresWithin = 10 * time.Minute
 	FailuresLimit  = 10
@@ -34,6 +38,9 @@ const (
 type Watch struct {
 	db  *store.DB
 	now func() time.Time
+
+	// Refused are the sign-ins turned away without a line in the audit log since a time, by address; nil for none.
+	Refused func(since time.Time) map[string][]time.Time
 
 	mu     sync.Mutex
 	broken string // why the last verification failed; "" when it held or none has finished
@@ -76,7 +83,9 @@ func (w *Watch) verify(ctx context.Context) error {
 func (w *Watch) HealthChecks() []health.Check {
 	return []health.Check{
 		{Name: "core/audit_chain", Area: health.AreaBox, Module: "core", Codes: []health.Code{CodeBroken}, Run: w.chain},
-		{Name: "core/signin_failures", Area: health.AreaAccounts, Module: "core", Codes: []health.Code{CodeFailures}, Run: w.failures},
+		{Name: "core/signin_failures", Area: health.AreaAccounts, Module: "core", Codes: []health.Code{CodeFailures}, Run: w.failures,
+			// The end of a row of guesses is not a recovery: nothing is told.
+			Ended: func(context.Context, health.Code, string) (health.EndReason, error) { return health.EndQuiet, nil }},
 		{Name: "core/signin_new_address", Area: health.AreaAccounts, Module: "core", Codes: []health.Code{CodeNewAddress}, Run: w.newAddresses},
 	}
 }
@@ -93,31 +102,80 @@ func (w *Watch) chain(context.Context) ([]health.Problem, bool, error) {
 	return []health.Problem{{Code: CodeBroken, Object: "Audit log", Detail: w.broken, Link: "/settings/audit"}}, true, nil
 }
 
-// failures reads the failed sign-ins of the last FailuresWithin, by the address they came from. SSO refusals are not guesses.
+// failureSource is what an address counts as: an IPv6 host has its whole /64 to send from.
+func failureSource(ip string) string {
+	a, err := netip.ParseAddr(strings.TrimSuffix(ip, "/64"))
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, err := a.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
+}
+
+// failures reads the failed sign-ins of the last FailuresQuiet, by where they came from: those of the audit log and those
+// turned away while blocked. SSO refusals are not guesses. A source with FailuresLimit of them within FailuresWithin now is
+// reported; one that only failed lately is left as it is, so a pause neither closes the report nor makes a new one.
 func (w *Watch) failures(ctx context.Context) ([]health.Problem, bool, error) {
-	rows, err := w.db.Reader().QueryContext(ctx, `SELECT ip, COUNT(*) FROM core_audit
+	now := w.now()
+	since := now.Add(-FailuresQuiet)
+	rows, err := w.db.Reader().QueryContext(ctx, `SELECT ip, ts FROM core_audit
 		WHERE ts >= ? AND ip IS NOT NULL AND action IN ('auth.login_failed', 'auth.reauth_failed', 'auth.stepup_failed')
-		AND COALESCE(detail, '') NOT LIKE 'SSO:%'
-		GROUP BY ip HAVING COUNT(*) >= ?`, store.FormatTS(w.now().Add(-FailuresWithin)), FailuresLimit)
+		AND COALESCE(detail, '') NOT LIKE 'SSO:%'`, store.FormatTS(since))
 	if err != nil {
 		return nil, false, fmt.Errorf("audit: failed sign-ins: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []health.Problem
+	recent := map[string]int{} // source → failures within FailuresWithin; present: it failed within FailuresQuiet
+	count := func(ip string, at time.Time) {
+		n := 0
+		if !at.Before(now.Add(-FailuresWithin)) {
+			n = 1
+		}
+		recent[failureSource(ip)] += n
+	}
 	for rows.Next() {
-		var ip string
-		var n int
-		if err := rows.Scan(&ip, &n); err != nil {
+		var ip, ts string
+		if err := rows.Scan(&ip, &ts); err != nil {
 			return nil, false, fmt.Errorf("audit: failed sign-ins: %w", err)
 		}
-		detail := fmt.Sprintf("%d failed sign-ins in the last %d minutes.", n, int(FailuresWithin.Minutes()))
-		if a, err := netip.ParseAddr(ip); err == nil && ContainerGateway(a) {
-			detail += " The address is the container gateway, so the machine behind it is not known."
+		at, err := time.Parse(time.RFC3339Nano, ts)
+		if err != nil {
+			return nil, false, fmt.Errorf("audit: failed sign-ins: %w", err)
 		}
-		out = append(out, health.Problem{Code: CodeFailures, ObjectID: ip, Object: ip, Detail: detail, Link: "/settings/audit?audit.ip=" + ip})
+		count(ip, at)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, false, fmt.Errorf("audit: failed sign-ins: %w", err)
+	}
+	if w.Refused != nil {
+		refused := w.Refused(since)
+		for ip, ats := range refused {
+			// An IPv6 attempt is refused under its address or, at the higher limit, under its /64: both count for the /64.
+			for _, at := range ats {
+				count(ip, at)
+			}
+		}
+	}
+	var out []health.Problem
+	for _, source := range slices.Sorted(maps.Keys(recent)) {
+		n := recent[source]
+		p := health.Problem{Code: CodeFailures, ObjectID: source, Object: source, Link: "/settings/audit"}
+		if n < FailuresLimit {
+			p.Unknown = true
+			out = append(out, p)
+			continue
+		}
+		p.Detail = fmt.Sprintf("%d failed sign-ins in the last %d minutes.", n, int(FailuresWithin.Minutes()))
+		if a, err := netip.ParseAddr(source); err == nil {
+			p.Link += "?audit.ip=" + source
+			if ContainerGateway(a) {
+				p.Detail += " The address is the container gateway, so the machine behind it is not known."
+			}
+		}
+		out = append(out, p)
 	}
 	return out, true, nil
 }

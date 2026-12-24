@@ -140,6 +140,9 @@ func newHealth(ctx context.Context, d *deps, p healthParts) (*health.Engine, err
 // the services and the database close.
 func startHealth(ctx context.Context, d *deps, p healthParts) (stop func(), err error) {
 	p.audit = audit.NewWatch(d.DB, nil)
+	if d.Auth != nil {
+		p.audit.Refused = d.Auth.RefusedSignIns
+	}
 	e, err := newHealth(ctx, d, p)
 	if err != nil {
 		return nil, err

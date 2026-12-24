@@ -11244,6 +11244,8 @@ func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) Validate() error {
 		return nil
 	case "restored":
 		return nil
+	case "quiet":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

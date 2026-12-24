@@ -450,6 +450,7 @@ var endWords = map[health.EndReason]string{
 	health.EndTurnedOff: "Closed by Vedette: it was turned off.",
 	health.EndRemoved:   "Closed by Vedette: it was removed.",
 	health.EndReplaced:  "Closed by Vedette: it was replaced.",
+	health.EndQuiet:     "Closed by Vedette: it has not happened again.",
 	health.EndRestored:  "Closed by Vedette: a backup was restored.",
 }
 

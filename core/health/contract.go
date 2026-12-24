@@ -137,10 +137,11 @@ const (
 	EndTurnedOff EndReason = "turned_off" // the module or the feature was turned off
 	EndRemoved   EndReason = "removed"    // the object was deleted
 	EndReplaced  EndReason = "replaced"   // another object took its place
+	EndQuiet     EndReason = "quiet"      // nothing more of it happened: nothing is told
 	EndRestored  EndReason = "restored"   // a restore brought back a database from another time
 )
 
-var endReasons = []EndReason{EndRecovered, EndTurnedOff, EndRemoved, EndReplaced, EndRestored}
+var endReasons = []EndReason{EndRecovered, EndTurnedOff, EndRemoved, EndReplaced, EndRestored, EndQuiet}
 
 // Valid reports whether r is one of the reasons.
 func (r EndReason) Valid() bool { return slices.Contains(endReasons, r) }

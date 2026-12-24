@@ -56,6 +56,38 @@ type limiter struct {
 	now  func() time.Time
 	m    map[string]*failures // clients: evictable
 	acct map[string]*failures // accounts: never evicted
+	// refused are the times of the attempts turned away while blocked, by client address or /64: they reach no password work and
+	// no audit line, and are what tells a guess that goes on (RefusedSignIns).
+	refused map[string][]time.Time
+}
+
+const (
+	refusedKeep      = 6 * time.Hour // how long a refused attempt is remembered
+	refusedPerAddr   = 100
+	refusedAddresses = 1000
+)
+
+// noteRefused records one refused attempt of the limiter key ip, when it is an address. mu is held.
+func (l *limiter) noteRefused(ip string, now time.Time) {
+	if _, err := netip.ParseAddr(strings.TrimSuffix(ip, netKeySuffix)); err != nil {
+		return // an account's own counter, a device cookie
+	}
+	if l.refused == nil {
+		l.refused = map[string][]time.Time{}
+	}
+	at, known := l.refused[ip]
+	if !known && len(l.refused) >= refusedAddresses {
+		for k, v := range l.refused {
+			if now.Sub(v[len(v)-1]) > refusedKeep {
+				delete(l.refused, k)
+			}
+		}
+		if len(l.refused) >= refusedAddresses {
+			return
+		}
+	}
+	at = append(at, now)
+	l.refused[ip] = at[max(0, len(at)-refusedPerAddr):]
 }
 
 func newLimiter(now func() time.Time) *limiter {
@@ -115,6 +147,7 @@ func (l *limiter) begin(ip, email string) (attempt, *apierr.Error) {
 	a := attempt{l: l, ip: ip, email: email}
 	if f := l.mapFor(ip)[limiterKey(ip, email)]; f != nil {
 		if now := l.now(); now.Before(f.blockedUntil) {
+			l.noteRefused(ip, now)
 			return a, rateLimited(f.blockedUntil.Sub(now))
 		}
 		a.prevBlock = f.blockedUntil
@@ -319,4 +352,23 @@ func (s *Service) beginGuess(ip netip.Addr, name, what string) (refund func(), e
 		return nil, retold(e, what)
 	}
 	return func() { refundAll(as) }, nil
+}
+
+// RefusedSignIns are the sign-ins turned away since since because their address was blocked, by address (a /64 written
+// with that suffix): since the start of the box, the latest 100 of each.
+func (s *Service) RefusedSignIns(since time.Time) map[string][]time.Time {
+	l := s.limit
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := map[string][]time.Time{}
+	for ip, at := range l.refused {
+		i := 0
+		for i < len(at) && at[i].Before(since) {
+			i++
+		}
+		if i < len(at) {
+			out[ip] = slices.Clone(at[i:])
+		}
+	}
+	return out
 }

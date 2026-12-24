@@ -135,7 +135,7 @@ func TestWindowsPatchWaiting_Items(t *testing.T) {
 	if c.Possible != 2 {
 		t.Errorf("possible %d, want the other line's CVE and the answered one (it left the wait)", c.Possible)
 	}
-	main, _, waiting := possibleByDevice(items)
+	main, _, waiting := possibleByDevice(items, nil)
 	if main["d-1"] != 2 || waiting["d-1"] != 2 {
 		t.Errorf("device counts main %d waiting %d, want 2 possible and 2 waiting lines", main["d-1"], waiting["d-1"])
 	}

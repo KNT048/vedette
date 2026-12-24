@@ -13,11 +13,13 @@ import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select, Textarea } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Switch } from '@/components/ui/switch'
 import { ListRow } from '@/components/common/ListParts'
 import { ApiError } from '@/lib/api'
 import { fmtAgo, fmtRelative } from '@/lib/format'
 import { CONNECTION_KINDS, hostPort, usesUsername } from '@/lib/connections'
+import { ConnectionUses } from './ConnectionUses'
 import { useConnections, useRemoveConnection, useSaveConnection, useTestConnection } from './api'
 import { CONNECTOR_AUTH } from './contract'
 import type { Connector, ConnectorInput, ConnectorKind } from './types'
@@ -140,6 +142,7 @@ export default function ConnectionsSection() {
       {del ? (
         <Dialog open onOpenChange={(o) => { if (!o) setDel(null) }}>
           <DialogContent title={t('connections.deleteTitle', { name: del.name })} description={t('connections.deleteBody')} info={t('connections.deleteInfo')}>
+            <ConnectionUses id={del.id} onLeave={() => setDel(null)} />
             {remove.error ? <Notice tone="danger" role="alert" className="mb-0" title={errorText(remove.error)} /> : null}
             <DialogFooter>
               <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
@@ -197,6 +200,9 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
   }
   const needsUser = usesUsername(kind, auth)
   const isKey = auth === 'ssh-key'
+  // what differs from the dialog as it opened; a new connection counts only what was typed, not a choice from a list
+  const typed = JSON.stringify(conn ? [name, kind, target, auth, username, authHeader, secret, allow, enabled, forget] : [name, target, username, authHeader, secret, allow])
+  const [opened] = useState(typed)
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const n: typeof errs = {}
@@ -218,7 +224,7 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
   const desc = (k: FieldKey, hint: string) => (errs[k] ? `${FIELD_IDS[k]}-error` : hint)
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent wide title={title} description={t('connections.dialogBody')} info={t('connections.writeNote')}>
+      <DialogContent wide dirty={typed !== opened} title={title} description={t('connections.dialogBody')} info={t('connections.writeNote')}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={title}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('connections.f.name')} htmlFor="cn-name" error={errs.name}><Input id="cn-name" value={name} maxLength={40} autoComplete="off" onChange={(e) => { setName(e.target.value); clear('name') }} aria-invalid={bad('name')} aria-describedby={errs.name ? 'cn-name-error' : undefined} /></Field>
@@ -233,7 +239,7 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
                 {isKey
                   // A key has line breaks that a one-line field would strip, and Go would then find no PEM block.
                   ? <Textarea id="cn-secret" className="font-mono text-caption" rows={5} autoComplete="off" spellCheck={false} value={secret} placeholder={keep ? t('connections.f.keyKeep') : ''} onChange={(e) => { setSecret(e.target.value); clear('secret') }} aria-invalid={bad('secret')} aria-describedby={desc('secret', 'cn-secret-hint')} />
-                  : <Input id="cn-secret" type="password" autoComplete="off" value={secret} placeholder={keep ? `••••${conn!.auth.last4}` : ''} onChange={(e) => { setSecret(e.target.value); clear('secret') }} aria-invalid={bad('secret')} aria-describedby={desc('secret', 'cn-secret-hint')} />}
+                  : <SecretInput id="cn-secret" autoComplete="new-password" value={secret} placeholder={keep ? `••••${conn!.auth.last4}` : ''} onChange={(e) => { setSecret(e.target.value); clear('secret') }} aria-invalid={bad('secret')} aria-describedby={desc('secret', 'cn-secret-hint')} />}
               </Field>
             ) : null}
             <Field label={t('connections.f.allow')} htmlFor="cn-allow" hint={t(`connections.f.allowHint_${kind}`, { example: ALLOW_EXAMPLE[kind].includes('\n') ? ALLOW_EXAMPLE[kind].split('\n').map((x) => `"${x}"`).join(', ') : ALLOW_EXAMPLE[kind] })} error={errs.allow} className="sm:col-span-2"><Textarea id="cn-allow" className="font-mono text-meta" value={allow} onChange={(e) => { setAllow(e.target.value); clear('allow') }} aria-invalid={bad('allow')} aria-describedby={desc('allow', 'cn-allow-hint')} /></Field>

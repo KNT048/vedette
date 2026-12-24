@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // Count test of the Node.js line source over its public index cut to facts (testdata/lines/node-index.json: 24 entries of
@@ -147,7 +149,7 @@ func TestLineSourcesPull(t *testing.T) {
 			t.Fatalf("%s: %+v", id, f)
 		}
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 3 {
+	if n := catalogueCovers(t, e.db); n != 3 {
 		t.Fatalf("covers %d, want the 3 catalogue CVEs", n)
 	}
 	st := NewStore(e.db)
@@ -180,8 +182,11 @@ func TestLineSourcesPull(t *testing.T) {
 	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT group_concat(stated_at) FROM feeds_line_cve`).Scan(&after); err != nil || after != before {
 		t.Errorf("stated days %q, then %q", before, after)
 	}
-	// stale after its interval and a day: covers say so; switched off: nothing is read
-	_, covers, _, _ = st.LineData(t.Context(), []string{"CVE-2026-105483"}, e.clock().Add(50*time.Hour))
+	// a few days without a pull change nothing; five days are stale: covers say so; switched off: nothing is read
+	if _, c, _, _ := st.LineData(t.Context(), []string{"CVE-2026-105483"}, e.clock().Add(72*time.Hour)); len(c) != 1 || c[0].Stale {
+		t.Errorf("three days: %+v", c)
+	}
+	_, covers, _, _ = st.LineData(t.Context(), []string{"CVE-2026-105483"}, e.clock().Add(DistroFreshAge+25*time.Hour))
 	if len(covers) != 1 || !covers[0].Stale {
 		t.Errorf("stale covers %+v", covers)
 	}
@@ -338,5 +343,47 @@ func TestLineSources_PartsFailClosed(t *testing.T) {
 		if _, err := parseLineSources(file(bad)); err == nil {
 			t.Errorf("%s: read", name)
 		}
+	}
+}
+
+// catalogueCovers is how many stored line statements are of CVEs the catalogue holds: the ones a match reads.
+func catalogueCovers(t *testing.T, db *store.DB) int {
+	t.Helper()
+	var n int
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM feeds_line_cve WHERE cve IN (SELECT cve FROM feeds_cve)`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Every statement is stored, whether or not the catalogue holds its CVE: the CVE that enters the catalogue later finds it with no
+// further pull of the source. Until then the match set and the Feeds page do not count it, and nothing says it changed.
+func TestLineStatements_KeptForACVETheCatalogueGainsLater(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	ctx := t.Context()
+	stmts := []lineStatement{{CVE: "CVE-2026-100901", Product: "acme|widget", Rows: []lineRow{{Line: "2", Status: "affected", Fixed: "2.1", Explicit: true}}}}
+	var changed []string
+	write(t, db, func(tx *sql.Tx) (err error) {
+		changed, err = applyLines(ctx, tx, envStart, nodeLineFeedID, stmts)
+		return err
+	})
+	compared := func() []string {
+		t.Helper()
+		got, err := s.LineCVEs(ctx, []string{"acme|widget"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if len(changed) != 0 || len(compared()) != 0 || rowsOf(t, db, "feeds_line_status") != 1 {
+		t.Fatalf("changed %v, compared %v", changed, compared())
+	}
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve (cve, published, nvd_status, updated_at) VALUES ('CVE-2026-100901', '2026-10-14T00:00:00.000Z', 'Analyzed', '2026-11-01T00:00:00.000Z')`)
+		return err
+	})
+	if got := compared(); !slices.Equal(got, []string{"CVE-2026-100901"}) {
+		t.Errorf("compared %v", got)
 	}
 }

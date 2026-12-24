@@ -59,7 +59,7 @@ var heldFrom = map[string][]string{
 	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
-	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
+	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // their counts are of the catalogue's CVEs, which these write
 	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	openjdkFeedID:       {openjdkFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	bulletinsFeedID:     {bulletinsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},

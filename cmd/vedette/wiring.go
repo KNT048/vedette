@@ -1089,12 +1089,21 @@ func (a findingsFeeds) withDescribed(ctx context.Context, vulns []findings.Vuln)
 
 // withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
 // (findings lineAfterFix): the release lines of the products its rows name (feeds ReleaseLines: one slice per product, shared by
-// every entry that names it) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
+// every entry that names it; a product no source dates takes the lines of its sibling name of the same maker, under both names:
+// productid.ReleaseSiblings) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
 // none for a product a row of which is open, unreadable, a third party's or undated). An entry whose rows name no dated product gets
 // neither.
 func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) error {
-	asked := map[string]feeds.ProductKey{} // by productid.NormKey
+	asked := map[string]feeds.ProductKey{} // by productid.NormKey: the rows' products and their siblings
+	siblings := map[string][]string{}      // by NormKey, the NormKeys whose lines a product takes when it has none
 	named := make([][]string, len(vulns))  // per entry, the products its rows name
+	ask := func(v, p string) string {
+		k := productid.NormKey(v, p)
+		if _, seen := asked[k]; !seen {
+			asked[k] = feeds.ProductKey{Vendor: v, Product: p}
+		}
+		return k
+	}
 	for i := range vulns {
 		vulns[i].Releases, vulns[i].FixBounds = nil, nil // a copy of a cached entry shares its slices
 		for _, af := range vulns[i].Affected {
@@ -1102,9 +1111,12 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 			if !ok {
 				continue
 			}
-			k := productid.NormKey(v, p)
-			if _, seen := asked[k]; !seen {
-				asked[k] = feeds.ProductKey{Vendor: v, Product: p}
+			k := ask(v, p)
+			if _, seen := siblings[k]; !seen {
+				siblings[k] = nil
+				for _, s := range productid.ReleaseSiblings(v, p) {
+					siblings[k] = append(siblings[k], ask(v, s))
+				}
 			}
 			if !slices.Contains(named[i], k) {
 				named[i] = append(named[i], k)
@@ -1129,11 +1141,31 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		}
 		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
 	}
+	// what each named product gets: its own lines, else its first dated sibling's under its own name and the sibling's (the release a
+	// device runs is matched under either)
+	gets := map[string][]string{}
+	for k, others := range siblings {
+		if _, ok := byKey[k]; ok {
+			gets[k] = []string{k}
+			continue
+		}
+		for _, s := range others {
+			if pr, ok := byKey[s]; ok {
+				byKey[k] = findings.ProductReleases{Product: findings.ProductRef{Vendor: asked[k].Vendor, Product: asked[k].Product}, Lines: pr.Lines}
+				gets[k] = []string{k, s}
+				break
+			}
+		}
+	}
 	var dated []string
 	for i := range vulns {
+		var has []string
 		for _, k := range named[i] {
-			if pr, ok := byKey[k]; ok {
-				vulns[i].Releases = append(vulns[i].Releases, pr)
+			for _, g := range gets[k] {
+				if !slices.Contains(has, g) {
+					has = append(has, g)
+					vulns[i].Releases = append(vulns[i].Releases, byKey[g])
+				}
 			}
 		}
 		if len(vulns[i].Releases) > 0 {

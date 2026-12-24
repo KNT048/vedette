@@ -175,7 +175,7 @@ func TestDotnetPull(t *testing.T) {
 	if f := e.feed(dotnetFeedID); f.Status != "ok" {
 		t.Fatalf("%+v", f)
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 6 { // three catalogue CVEs, two products
+	if n := catalogueCovers(t, e.db); n != 6 { // three catalogue CVEs, two products
 		t.Fatalf("covers %d, want 6", n)
 	}
 	if o.count("/dotnet/release-metadata/5.0/releases.json") != 0 {
@@ -208,7 +208,7 @@ func TestDotnetPull(t *testing.T) {
 	if f := e.feed(dotnetFeedID); f.Status == "ok" || o.count("/dotnet/release-metadata/9.0/releases.json") != 2 {
 		t.Errorf("a channel that failed: %+v", f)
 	}
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 7 { // the six of the source and the row of another
+	if n := catalogueCovers(t, e.db); n != 7 { // the six of the source and the row of another
 		t.Errorf("after a failed pull: %d covers", n)
 	}
 }

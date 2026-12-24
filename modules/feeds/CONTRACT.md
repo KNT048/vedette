@@ -272,7 +272,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-8** One pull at a time per feed; "fetch now" on a feed that is off is 409 `feed_disabled`. A pull's result is one
   transaction (an indicator list goes in batches of 2,000 rows so the single writer is not held); a feed edited, switched off or
   deleted while it pulls has its result dropped (`rev`). A failed pull records the error and backs off (5 minutes, doubling, never
-  past the feed's interval) without stopping the job.
+  past the feed's interval) without stopping the job. A built-in feed whose last failure was not an answer of its source (no HTTP
+  answer: `NoAnswerError` of `Fetch`, a time-out, a body cut on the way) or came before this process is tried again within 30 minutes
+  (`netback.go`, remembered in memory); an HTTP status or a body Vedette cannot use keeps the long back-off; NVD's own waits, a
+  source's download floor and the setup gate still hold (`TestFetch_NoAnswerIsTyped`, `TestDueNow_NoAnswerIsRetriedSoon`).
 - **INV-9** A feed that is on and reachable is never more than 60 minutes past its interval (`IsStale`); the UI always shows when
   the data was fetched.
 - **INV-44** Two pull jobs (`lanes.go`): `pull-heavy` runs nvd-kev, cve-org, nvd-recent and nvd-fix-history in that order (cve-org's
@@ -389,6 +392,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `answered_by` names the copy. One failing copy is a note on a good pull.
 - **INV-29** When both CISA copies fail at two consecutive checks, one critical alert goes out through notify, and one "up to date
   again" message when it recovers.
+- **INV-70** The other sources that decide findings tell the admins too (`sourcewatch.go`): nvd-kev, nvd-recent, cve-org,
+  windows-releases, vulncheck-kev, every distribution feed and every line source, each while it is on and needed by a device (the
+  readiness panel's needs), never the CISA list (INV-29). A source is in trouble at 6 failures in a row with no good pull for 48 h, or
+  with no good pull for 5 days, whatever its failures, once the box has run 6 h. One notice (high) names every such source with its
+  stored error, one "up to date again" follows when each has pulled; a source that joins an open notice is named in a new one only a
+  day after the last. State: the setting `feeds.source_watch`, recorded before the notice is queued; a time ahead of the clock is taken
+  as now; nothing is recorded while notify is off. `TestSourceWatch_*` (`..._EveryVulnerabilitySourceIsDecided` puts each new source in
+  one list or the other).
 
 **Catalogue**
 - **INV-34** The reporting window (`window.go`). A CVE is inside it while it was published within 365 days, or has an exploited-list
@@ -865,15 +876,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   release line its vulnerable range names: from the start it gives, up to the release its patched range gives for that line; limited to
   the platforms the entry names). An entry whose ranges do not read, name one line twice or disagree is dropped whole and counted, never
   stored in part; a CVE several entries list is read from all of them, and dropped whole when one of them is not read or two state
-  one line differently. Only catalogue CVEs are kept (INV-34; the catalogue's pruning drops the rest), and a statement that did not change keeps
+  one line differently. Every statement is stored, whether or not the catalogue holds its CVE, so a CVE that enters it later finds its
+  statement; the match reads and the Feeds page counts only the catalogue's (`TestLineStatements_KeptForACVETheCatalogueGainsLater`), and a statement that did not change keeps
   its day, so an unchanged index changes nothing for findings. endoflife.date (`endoflife-date`) fills `feeds_line_support` (release day,
   end of security support, latest release) of the products the file names, and is never a CVE verdict on its own. From the same file
   (no request of its own) it fills `feeds_release_line`: for every product the file names by a CPE of an application or an operating
-  system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day; a CPE two
+  system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day, and `eol`, the day
+  nobody maintains it any more (only when the source says it is not maintained: the later of its end of life and end of extended
+  support; a box that stored its lines before the column asks one pull at start, `TestReleaseLinesPull_StoredWithoutEndsAsksOneRead`); a CPE two
   products name (a core and its community package, a product and its fork: numbered differently) is ambiguous and gives none. Replaced
   whole with the support by each successful pull, which writes only the rows that differ (`TestApplyReleaseLines_SameResultAsReplacingEveryRow`, `TestApplySupport_SameResultAsReplacingEveryRow`), kept while the feed is off. `ReleaseLines` gives findings the lines of the products
   asked for while the feed is on (matched by normalised names, `productid.NormKey`, so what a product gets never depends on its spelling
-  or on the other products asked with it, `TestWithReleases_LinesDoNotDependOnTheBatch`), and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
+  or on the other products asked with it, `TestWithReleases_LinesDoNotDependOnTheBatch`; a product no line dates takes those of its
+  sibling name of the same CPE vendor in the catalogue or of the product it ships on, `release_lines_of`: `productid.ReleaseSiblings`,
+  `TestWithReleases_SiblingNamesShareReleaseLines`), and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
   sources (each row counts with its own source's: NVD's `modified`, or the record's `record_at`, the time the box's copy of the record
   was current; a fix NVD's change history dates is dated by that day when it is earlier, INV-43), an upper bound of when the last fix
   read was stated. A product has no bound when any of its rows (every source and
@@ -883,7 +899,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   no `record_at`, a record waiting for its next read). An NVD record without a last modification is rejected at the parse. The two are
   the facts of findings' release line first released after the fix (`TestReleaseLinesPull`, `TestParseEOL_ReleaseLinesOfProductsNamedByCPE`,
   `TestFixBounds_LatestSourceOfAnyFixRead`, `TestFixBounds_NoBoundWhenARowIsUnsure`). `LineData` gives findings the
-  rows, covers and support of the sources that are on; a cover is `Stale` when its source is more than a day past its interval.
+  rows, covers and support of the sources that are on; a cover is `Stale` when its source's last good pull is five days old (`DistroFreshAge`).
   Oracle's CSAF feed (`oracle-cpu-csaf`, every 6 hours) is its RSS and each document it lists, asked of the feed's own host with the
   validators the document last gave (a 304 is not read again while the box runs): of the catalogue's products (a CPE line-sources.json
   names, else the product tree branch it names; another edition such as the Performance Pack is not the product) one row per release

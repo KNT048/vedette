@@ -337,7 +337,12 @@ func (f Fetcher) Fetch(ctx context.Context, req Request) (*Response, error) {
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return nil, fmt.Errorf("feeds: fetch %s: %w", host, err)
+		err = fmt.Errorf("feeds: fetch %s: %w", host, err)
+		// a redirect the guard refused is an answer; an address it does not dial was never asked
+		if errors.Is(err, ErrRedirect) || errors.Is(err, ErrBlockedAddress) || errors.Is(err, ErrBoxAddrsUnknown) {
+			return nil, err
+		}
+		return nil, &NoAnswerError{err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 

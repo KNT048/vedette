@@ -2,11 +2,13 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/findings"
 )
 
@@ -208,5 +210,51 @@ func TestWithReleases_LinesDoNotDependOnTheBatch(t *testing.T) {
 				t.Errorf("batch %v: %s carries %+v, want %+v", cvesOf(batch), v.CVE, got[v.CVE], want)
 			}
 		}
+	}
+}
+
+// A product the catalogue names by two NVD names of one maker, or ships on another's release lines, takes those lines: its rows carry
+// them under their own name and under the dated one, which a device may run. A sibling of another maker never does, and a line
+// change of the dated name builds the entry again.
+func TestWithReleases_SiblingNamesShareReleaseLines(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released, eol) VALUES
+('microsoft', '.net', '6.0', 'endoflife-date', '2021-11-08', '2024-11-12'), ('oracle', 'virtualbox', '7.0', 'endoflife-date', '2022-10-10', NULL),
+('oracle', 'jre', '21', 'endoflife-date', '2023-09-19', NULL)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpes := []string{"cpe:2.3:a:microsoft:.net_core:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:asp.net_core:*:*:*:*:*:*:*:*",
+		"cpe:2.3:a:oracle:vm_virtualbox:*:*:*:*:*:*:*:*", "cpe:2.3:a:azul:zulu:*:*:*:*:*:*:*:*"}
+	var vs []findings.Vuln
+	for i, c := range cpes {
+		vs = append(vs, findings.Vuln{CVE: fmt.Sprintf("CVE-2026-10090%d", i), Affected: []findings.Affected{{CPE: c}}})
+	}
+	if err := (findingsFeeds{st: fs.Store()}).withReleases(ctx, vs); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{".net_core", ".net"}, {"asp.net_core", ".net"}, {"vm_virtualbox", "virtualbox"}, nil}
+	for i, v := range vs {
+		var got []string
+		for _, r := range v.Releases {
+			got = append(got, r.Product.Product)
+		}
+		if !slices.Equal(got, want[i]) {
+			t.Errorf("%s: lines of %v, want %v", cpes[i], got, want[i])
+		}
+	}
+	if len(vs[0].Releases) > 0 && vs[0].Releases[0].Lines[0].EOL.IsZero() {
+		t.Errorf("the end day is not carried: %+v", vs[0].Releases[0].Lines)
+	}
+	if got := releaseProducts(&vs[1]); !slices.Contains(got, productid.Norm(".net")) {
+		t.Errorf("a change of .NET's lines does not build ASP.NET Core's entry again: %v", got)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,8 +21,10 @@ import (
 
 // The Findings page's first lists (By device, By fix, Not decided and Review AI answers, their first page with no filter, and the
 // counts beside them, keptDefaults) answer from kept answers, as Home does (overview.go): a person opening the page never waits for
-// a computation once the box has one. Every other list state (a search, a filter, a device's or a CVE's page, another page) is
-// computed on the request, as it always was (a few hundred milliseconds since the lists read only the entries they show).
+// a computation once the box has one. The page opens on the most urgent status with something in it, a list no default can name: such a
+// list (By fix's first page, narrowed by statuses alone) is kept like a default from the first time it is asked for, the last
+// keptOpened of them. Every other list state (a search, a severity, a device's or a CVE's page, another page) is computed on the
+// request, as it always was (a few hundred milliseconds since the lists read only the entries they show).
 //   - Each kept answer is in memory and in fnd_reads_kept (across a restart), and is computed again in the background after every
 //     change of the findings (Service.changed: a match pass, a person's action), every pull that moved the feeds (FeedsMoved) and
 //     every change of a device the lists show (DevicesChanged), whether or not anyone looks; the writes and device changes once they
@@ -33,7 +37,7 @@ import (
 //   - A failed computation is tried again after a growing wait; after keptFailures in a row a request gets the error, as Home does.
 //   - Only a box that never kept one of these answers (its first start, or a kept body of another build's shape) answers 503
 //     findings_preparing for it, with how many are ready, while it is computed; the page says the findings are being prepared in its
-//     content area, never blocking the rest of the app.
+//     content area, never blocking the rest of the app. The first answer of a list a person opened is waited for instead.
 // The answers are the same functions' answers on the request path (ByDevice, ByFix, Possible, Review): only when they are computed
 // changes.
 
@@ -45,6 +49,9 @@ const (
 	keptBackoffMax  = 5 * time.Minute
 	keptRetry       = 2 // seconds: Retry-After of findings_preparing
 	keptPreparingID = "findings_preparing"
+
+	keptOpened    = 3                  // the lists people opened that stay kept beside the defaults, the last asked for
+	keptOpenedFor = 7 * 24 * time.Hour // how long one nobody asks for stays
 )
 
 // ErrPreparing is the answer of a kept list the box never computed yet: done of total kept lists are ready.
@@ -54,14 +61,16 @@ func (e ErrPreparing) Error() string {
 	return fmt.Sprintf("findings: the findings are being prepared (%d of %d lists ready)", e.Done, e.Total)
 }
 
-// keptOp is one list: its name in the key, the shape of its answer and how to compute it from the key's arguments.
+// keptOp is one list: its name in the key, the shape of its answer and how to compute it from the key's arguments. opens says which of
+// its states a page opens on beside the defaults (kept from the first time one is asked for); nil: none.
 type keptOp struct {
 	name, shape string
 	compute     func(ctx context.Context, s *Service, args []byte) (any, error)
+	opens       func(args []byte) bool
 }
 
-func keptOpOf[A, R any](name string, f func(ctx context.Context, s *Service, a A) (R, error)) *keptOp {
-	return &keptOp{name: name, shape: shapeOf(reflect.TypeFor[R]()), compute: func(ctx context.Context, s *Service, raw []byte) (any, error) {
+func keptOpOf[A, R any](name string, opens func(args []byte) bool, f func(ctx context.Context, s *Service, a A) (R, error)) *keptOp {
+	return &keptOp{name: name, shape: shapeOf(reflect.TypeFor[R]()), opens: opens, compute: func(ctx context.Context, s *Service, raw []byte) (any, error) {
 		var a A
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, err
@@ -87,20 +96,34 @@ type (
 )
 
 var (
-	keptDevices = keptOpOf("devices", func(ctx context.Context, s *Service, a listArgs) (DeviceCards, error) {
+	keptDevices = keptOpOf("devices", nil, func(ctx context.Context, s *Service, a listArgs) (DeviceCards, error) {
 		return s.ByDevice(ctx, a.F, a.P)
 	})
-	keptFixes    = keptOpOf("fixes", func(ctx context.Context, s *Service, a listArgs) (FixCards, error) { return s.ByFix(ctx, a.F, a.P) })
-	keptPossible = keptOpOf("possible", func(ctx context.Context, s *Service, a possibleArgs) (PossibleList, error) {
+	keptFixes = keptOpOf("fixes", opensOn, func(ctx context.Context, s *Service, a listArgs) (FixCards, error) {
+		return s.ByFix(ctx, a.F, a.P)
+	})
+	keptPossible = keptOpOf("possible", nil, func(ctx context.Context, s *Service, a possibleArgs) (PossibleList, error) {
 		return s.Possible(ctx, a.F, a.P)
 	})
-	keptReview = keptOpOf("review", func(ctx context.Context, s *Service, a reviewArgs) (ReviewList, error) {
+	keptReview = keptOpOf("review", nil, func(ctx context.Context, s *Service, a reviewArgs) (ReviewList, error) {
 		return s.Review(ctx, a.F, a.P)
 	})
 )
 
-// keptDefault is one list state the Findings page asks for first (web/src/features/findings: ByDevice and ByFix's first page, the
-// possible counts and Review total beside them, Not decided and Review AI answers read whole, PAGE_MAX a request).
+// opensOn says args are a list a page opens on: a first page narrowed by statuses alone, written as this build writes it (a key another
+// build kept may not be).
+func opensOn(args []byte) bool {
+	var a listArgs
+	if json.Unmarshal(args, &a) != nil || a.P.Offset != 0 {
+		return false
+	}
+	same, err := json.Marshal(a)
+	a.F.Layers = nil
+	return err == nil && bytes.Equal(same, args) && reflect.DeepEqual(a.F, ListFilter{})
+}
+
+// keptDefault is one list state the Findings page asks for first (web/src/features/findings: ByDevice's first page, how many fixes there
+// are, the possible counts and Review total beside them, Not decided and Review AI answers read whole, PAGE_MAX a request).
 type keptDefault struct {
 	op   *keptOp
 	args any
@@ -110,7 +133,7 @@ var keptDefaults = []keptDefault{
 	{keptDevices, listArgs{P: Page{Limit: PageDefault}}},
 	{keptPossible, possibleArgs{P: Page{Limit: 1}}},
 	{keptReview, reviewArgs{P: Page{Limit: 1}}},
-	{keptFixes, listArgs{P: Page{Limit: PageDefault}}},
+	{keptFixes, listArgs{P: Page{Limit: 1}}},
 	{keptPossible, possibleArgs{P: Page{Limit: PageMax}}},
 	{keptReview, reviewArgs{P: Page{Limit: PageMax}}},
 }
@@ -134,6 +157,9 @@ type keptEntry struct {
 	seq   uint64    // the computation it came from: an older one never replaces it
 	saved bool      // fnd_reads_kept holds this body
 
+	opened bool      // no default: a list people opened (keptOp.opens)
+	asked  time.Time // when an opened one was last asked for
+
 	flight   *keptFlight // the computation running, if any
 	failures int         // failed computations in a row, the last error and when the next may start
 	lastErr  error
@@ -153,8 +179,8 @@ type keptReads struct {
 	svc *Service
 
 	mu      sync.Mutex
-	m       map[string]*keptEntry // the defaults, by key
-	order   []*keptEntry          // the defaults in keptDefaults' order
+	m       map[string]*keptEntry // the defaults and the lists people opened, by key
+	order   []*keptEntry          // the defaults in keptDefaults' order, then the opened ones; replaced, never changed in place
 	outside uint64                // FeedsMoved, DevicesChanged and PublicChanged calls
 	person  uint64                // changes made in a person's request
 	seq     uint64                // computations started
@@ -202,6 +228,59 @@ func newKeptReads(base context.Context, s *Service) *keptReads {
 
 func keptKey(op *keptOp, args []byte) string { return op.name + " " + string(args) }
 
+// entry is the kept answer of a list state, nil when it is not kept. A list a page opens on is kept from the first time it is asked for.
+func (k *keptReads) entry(ctx context.Context, op *keptOp, args []byte) *keptEntry {
+	key := keptKey(op, args)
+	opens := op.opens != nil && op.opens(args)
+	k.mu.Lock()
+	kept := opens || k.m[key] != nil
+	k.mu.Unlock()
+	if !kept {
+		return nil
+	}
+	k.start(ctx) // a previous run may have kept it
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	e := k.m[key]
+	if e == nil {
+		e = &keptEntry{op: op, key: key, args: args, opened: true}
+		k.addOpened(e)
+	}
+	if e.opened {
+		e.asked = k.svc.now()
+	}
+	return e
+}
+
+// addOpened keeps e, a list a person opened; of more than keptOpened the one asked for longest ago makes room. k.mu is held.
+func (k *keptReads) addOpened(e *keptEntry) {
+	var opened []*keptEntry
+	for _, o := range k.order {
+		if o.opened {
+			opened = append(opened, o)
+		}
+	}
+	if len(opened) >= keptOpened {
+		k.dropOpened(slices.MinFunc(opened, func(a, b *keptEntry) int { return a.asked.Compare(b.asked) }))
+	}
+	k.m[e.key], k.order = e, append(slices.Clone(k.order), e)
+}
+
+// dropOpened forgets e. k.mu is held.
+func (k *keptReads) dropOpened(e *keptEntry) {
+	delete(k.m, e.key)
+	k.order = slices.DeleteFunc(slices.Clone(k.order), func(o *keptEntry) bool { return o == e })
+}
+
+// openedOf is the entry of a list a person opened, from the key a previous run kept it under; nil for any other key.
+func openedOf(key string) *keptEntry {
+	name, args, _ := strings.Cut(key, " ")
+	if op := keptFixes; name == op.name && op.opens([]byte(args)) {
+		return &keptEntry{op: op, key: key, args: []byte(args), opened: true}
+	}
+	return nil
+}
+
 // start reads what a previous run kept (once), and makes the service's writes start passes from then on.
 func (k *keptReads) start(ctx context.Context) {
 	k.once.Do(func() {
@@ -223,16 +302,21 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	if err != nil {
 		return nil, false, err
 	}
-	e := k.m[keptKey(op, raw)]
-	if k.inline || e == nil {
+	computed := func() ([]byte, bool, error) {
 		v, err := op.compute(withPublic(ctx, k.publicSource()), k.svc, raw)
 		if err != nil {
 			return nil, false, err
 		}
-		body, err = json.Marshal(v)
+		body, err := json.Marshal(v)
 		return body, false, err
 	}
-	k.start(ctx)
+	if k.inline {
+		return computed()
+	}
+	e := k.entry(ctx, op, raw)
+	if e == nil {
+		return computed()
+	}
 	rs := k.svc.ReadState(ctx)
 	now := k.svc.now()
 	k.mu.Lock()
@@ -279,15 +363,31 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 			return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
 		}
 		return body, true, nil
+	case e.opened: // its first answer is waited for, as a list's that is not kept
+		f := k.flightLocked(ctx, e, cur)
+		k.mu.Unlock()
+		select {
+		case <-f.done:
+		case <-ctx.Done():
+			return nil, false, ctx.Err()
+		}
+		if f.err != nil {
+			return computed()
+		}
+		k.wake(ctx, false) // to keep it across a restart
+		return f.body, false, nil
 	}
 	// never kept: computed in the background, unless the last failure's wait is not over; after keptFailures in a row the error
 	failures, lastErr := e.failures, e.lastErr
 	if !time.Now().Before(e.retryAt) {
 		k.flightLocked(ctx, e, cur)
 	}
-	done := 0
+	done, total := 0, 0
 	for _, d := range k.order {
-		if d.body != nil {
+		if d.opened {
+			continue
+		}
+		if total++; d.body != nil {
 			done++
 		}
 	}
@@ -295,7 +395,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	if failures >= keptFailures {
 		return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
 	}
-	return nil, false, ErrPreparing{Done: done, Total: len(k.order)}
+	return nil, false, ErrPreparing{Done: done, Total: total}
 }
 
 // flightLocked is the computation of e under cur: the one running when it started under cur, else a new one. It runs apart from the
@@ -430,9 +530,18 @@ func (k *keptReads) refresher(base context.Context) {
 }
 
 // pass computes every kept answer that is due (never computed, computed under another state, or older than keptTTL), one after the
-// other, except one whose last failure's wait is not over, and writes the new ones to fnd_reads_kept.
+// other, except one whose last failure's wait is not over, and writes the new ones to fnd_reads_kept. A list nobody opened for
+// keptOpenedFor is kept no more.
 func (k *keptReads) pass(ctx context.Context) {
+	k.mu.Lock()
 	for _, e := range k.order {
+		if e.opened && k.svc.now().Sub(e.asked) > keptOpenedFor {
+			k.dropOpened(e)
+		}
+	}
+	order := k.order
+	k.mu.Unlock()
+	for _, e := range order {
 		if ctx.Err() != nil { // the service stopped
 			return
 		}
@@ -469,11 +578,18 @@ func (k *keptReads) load(ctx context.Context) {
 			return
 		}
 		e := k.m[key]
+		if e == nil {
+			e = openedOf(key)
+		}
 		at, terr := parseTS(gen)
 		if e == nil || shape != e.op.shape || terr != nil || !json.Valid([]byte(body)) || e.body != nil {
 			continue
 		}
 		e.body, e.state, e.at, e.saved = []byte(body), keptState{gen: staleGen}, at, true
+		if e.opened {
+			e.asked = at
+			k.addOpened(e)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		k.svc.cfg.Log.WarnContext(ctx, "findings: reading the kept lists failed", "error", err)

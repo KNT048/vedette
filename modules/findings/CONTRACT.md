@@ -53,8 +53,8 @@ still coming and where, never a fixed "saved, checks again". `Settle(ctx, device
 findings and questions (`snapshot`), runs the write, matches in the request the devices the write named (inventory's events, through
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
 goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box (a match takes the device's
-lock first, then a slot, so saves queued on one device never hold up another device's), waits at most `MatchWait` (1.5 s), and
-answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
+lock first, then a slot, so saves queued on one device never hold up another device's), waits at most `MatchWait` (1.5 s; not at all
+for a device whose last match ran longer), and answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
 lists and says it. No match runs inside the write: a device that changed while it was matched (read again inside the write, before
 anything is written) is read and matched again outside it, three tries in all (two in the hourly pass), and only the last one matches inside the write
 (`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. The products

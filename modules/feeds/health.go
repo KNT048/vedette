@@ -48,6 +48,10 @@ func (s *Service) sourceProblems(ctx context.Context) ([]health.Problem, bool, e
 		return nil, false, err
 	}
 	now := s.now()
+	watch, _, err := s.sourceWatch(ctx) // the sources its watch found silent, also those whose pulls record no failure
+	if err != nil {
+		return nil, false, err
+	}
 	var out []health.Problem
 	for _, r := range rows {
 		if !r.Enabled {
@@ -71,7 +75,9 @@ func (s *Service) sourceProblems(ctx context.Context) ([]health.Problem, bool, e
 			}
 			continue // the list has its own rule, never feed.failing
 		}
-		if r.Status != "error" {
+		named, silent := watch.Named[r.ID]
+		silent = silent && (r.Failures > 0 || r.LastSuccess == nil || !r.LastSuccess.After(named))
+		if r.Status != "error" && !silent {
 			continue
 		}
 		if r.SecretID != nil && r.Failures >= refusedPulls && r.Error != nil && keyRefused(*r.Error) {
@@ -83,9 +89,9 @@ func (s *Service) sourceProblems(ctx context.Context) ([]health.Problem, bool, e
 		if r.LastSuccess != nil {
 			good = *r.LastSuccess
 		}
-		if r.Failures >= failingPulls && now.Sub(good) >= failingAfter {
+		if silent || r.Failures >= failingPulls && now.Sub(good) >= failingAfter {
 			p.Code, p.Level = "feed.failing", health.Low
-			if r.Kind == KindVulnerabilities {
+			if r.Kind == KindVulnerabilities || watchedSource(r.ID) {
 				p.Level = health.High
 			}
 			out = append(out, p)

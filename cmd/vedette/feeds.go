@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"github.com/knt048/vedette/modules/notify"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,6 +77,20 @@ func feedsService(d deps) (*feeds.Service, error) {
 	if d.Wake != nil { // older CVEs came in from the CVE pack: every device is matched again now, not at the next hourly pass
 		wake := d.Wake
 		fd.OlderLoaded = func(context.Context) { wake("findings", "reconcile") }
+	}
+	// The one notice the feeds send themselves: a release held for an administrator to decide. The CISA list's and the other
+	// sources' silence is reported by the system log from the state their watches keep (modules/feeds/health.go), so their
+	// notices stop here: told twice otherwise. newNotify is read at send time (notify is built after feeds). Notify off:
+	// ErrAlertOff.
+	fd.Alert = func(ctx context.Context, id, title, text string, _ bool) error {
+		if !strings.HasPrefix(id, feeds.HeldNoticePrefix) {
+			return nil
+		}
+		err := newNotify(&d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: notify.High, Title: title, What: text, At: d.Clock()})
+		if errors.Is(err, notify.ErrModuleOff) {
+			return fmt.Errorf("%w: %w", feeds.ErrAlertOff, err)
+		}
+		return err
 	}
 	s, err := feeds.NewService(fd)
 	if err != nil {

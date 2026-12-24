@@ -111,3 +111,17 @@ func TestHealthInternet(t *testing.T) {
 	healthSQL(t, db, `UPDATE feeds_source SET enabled = 1, status = 'ok', last_success = ? WHERE id = 'ipsum'`, store.FormatTS(envStart.Add(time.Minute)))
 	healthIs(t, checks, "feeds/internet") // something came through since
 }
+
+// A source its watch found silent is failing even when its pulls record no failure (killed or paused half way), until it has
+// pulled again.
+func TestHealthSourceTheWatchFoundSilent(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	checks := e.svc.HealthChecks()
+	healthSQL(t, e.db, `UPDATE feeds_source SET enabled = 1, status = 'ok', failures = 0, last_success = ? WHERE id = 'nvd-kev'`, store.FormatTS(envStart.Add(-200*time.Hour)))
+	healthSQL(t, e.db, `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'system')`, sourceWatchKey,
+		`{"named":{"nvd-kev":"`+envStart.Add(-time.Hour).Format(time.RFC3339)+`"},"alerted":"`+envStart.Add(-time.Hour).Format(time.RFC3339)+`"}`, store.FormatTS(envStart))
+	healthIs(t, checks, "feeds/sources", "feed.failing nvd-kev")
+	healthSQL(t, e.db, `UPDATE feeds_source SET last_success = ? WHERE id = 'nvd-kev'`, store.FormatTS(envStart))
+	healthIs(t, checks, "feeds/sources")
+}

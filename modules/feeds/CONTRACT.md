@@ -403,7 +403,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   stored error, one "up to date again" follows when each has pulled; a source that joins an open notice is named in a new one only a
   day after the last. State: the setting `feeds.source_watch`, recorded before the notice is queued; a time ahead of the clock is taken
   as now; nothing is recorded while notify is off. `TestSourceWatch_*` (`..._EveryVulnerabilitySourceIsDecided` puts each new source in
-  one list or the other).
+  one list or the other). The box sends no notice of its own for this or for the CISA list (INV-29): `cmd/vedette` passes only a held release (ids `HeldNoticePrefix`) from `Deps.Alert` to notify, and the system log reports the sources the two watches keep (`health.go`: `feed.failing`, `threatdata.stale`), so each is told once.
 
 **Catalogue**
 - **INV-34** The reporting window (`window.go`). A CVE is inside it while it was published within 365 days, or has an exploited-list

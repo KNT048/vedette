@@ -15,6 +15,9 @@ import (
 	"github.com/knt048/vedette/core/feedguard"
 )
 
+// HeldNoticePrefix starts the id of the notice of a held release, so the wiring can tell it from the watches' notices.
+const HeldNoticePrefix = "feed-held-"
+
 // projectFeeds are the line sources whose file the Vedette project builds and signs every day in its feed repository (the OpenJDK,
 // bulletin and advisory facts). A new release of one that would take away the affected rows an abnormal share of the box's open
 // findings stand on is not applied by a scheduled pull (core/feedguard): the stored statements stay, the Feeds page shows why and
@@ -65,7 +68,7 @@ func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version
 	}
 	s.Log.WarnContext(ctx, "feeds: a feed release was held", "feed", src.ID, "version", version, "same_version", v.SameVersion,
 		"closing", v.Closing, "standing", v.Standing)
-	id := "feed-held-" + src.ID + "-" + version + "-" + sha[:min(12, len(sha))]
+	id := HeldNoticePrefix + src.ID + "-" + version + "-" + sha[:min(12, len(sha))]
 	if _, told := s.heldTold.LoadOrStore(id, true); !told && s.Alert != nil { // one notice per release (since the start)
 		if err := s.Alert(ctx, id, "A feed release was held", text, false); err != nil {
 			s.Log.InfoContext(ctx, "feeds: the notice of a held feed release was not sent", "error", err)

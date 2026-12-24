@@ -70,7 +70,14 @@ func (s *Service) targetProblems(ctx context.Context) ([]health.Problem, bool, e
 			continue // only the scans the box makes by itself: a person who scans sees the result
 		}
 		p := health.Problem{ObjectID: t.ID, Object: t.Value, Link: "/exposure/" + t.ID}
+		runs, err := schedule.Trail(ctx, q, ModuleID, RunKind, t.ID)
+		if err != nil {
+			return nil, false, err
+		}
 		if reason := t.blocked(now); reason != "" {
+			if len(runs) == 0 {
+				continue // never scanned: a target still being set up, not one that stopped working
+			}
 			p.Code = "exposure.blocked"
 			var ae *APIError
 			if errors.As(s.refusal(t, reason, now), &ae) {
@@ -78,10 +85,6 @@ func (s *Service) targetProblems(ctx context.Context) ([]health.Problem, bool, e
 			}
 			out = append(out, p)
 		} else {
-			runs, err := schedule.Trail(ctx, q, ModuleID, RunKind, t.ID)
-			if err != nil {
-				return nil, false, err
-			}
 			failed, partial := schedule.Unfinished(runs, nil)
 			for _, c := range []struct {
 				code health.Code

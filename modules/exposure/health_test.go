@@ -100,6 +100,17 @@ func TestHealthAutomaticScans(t *testing.T) {
 	healthIs(t, checks, "exposure/openvas")
 }
 
+// A target that was never scanned (its first scan not confirmed yet, as after adding it) did not stop working.
+func TestHealthATargetStillBeingSetUpIsNotBlocked(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.addVerifiedDomain().ID
+	if _, err := e.sched.Save(e.ctx(), ScheduleKey(id), schedule.Setting{Enabled: true, Rule: DefaultSchedule()}, "admin@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	healthIs(t, e.svc.HealthChecks(), "exposure/targets")
+}
+
 // stallRunner holds a scan until it is told to go on.
 type stallRunner struct{ began, release chan struct{} }
 

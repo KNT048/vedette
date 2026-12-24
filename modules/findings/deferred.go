@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sync/atomic"
+	"time"
 
 	"github.com/knt048/vedette/core/productid"
 )
@@ -33,6 +34,10 @@ import (
 //     possible CVEs states the line unsupported by its vendor: the record is tagged unsupported when assigned (Feeds.Unsupported) and
 //     one of its rows matches the installed product, edition and line strictly (lineCovered: never on "might"). The action is then to
 //     move to a supported release; the tagged CVE itself stays an ordinary possible row (it is the reason), researched as before.
+//
+// A program on a release line its maker no longer supports is marked here too (PossibleItem.SupportEnded, supportended.go): its
+// undecided CVEs are one item, not rows under an action, unless the anchor's fix is a release on a line still supported (fixLeaves):
+// then the update is the action and they are grouped under it as above. A line anchored by a record's tag only joins the same items.
 //
 // It is derived when the possible CVEs are read (possibleItemsOf), never stored: the question, its cause and every decision stay as
 // they are (a deferred CVE is never closed, never not affected and never goes through the closing gate). When the anchor closes (the
@@ -201,9 +206,9 @@ func (r *lineRefs) line(ctx context.Context, id, sw string) (Asset, Software, bo
 	return d.a, d.sws[i], true
 }
 
-// markDeferred sets Deferred on every item of a line with an anchor that is not exploited (deferrable, and no exploitation signal of
-// any age names its CVE: Feeds.Exploited) and that the line's action covers (updateTarget). A signal, catalogue or device that cannot
-// be read defers nothing: the CVEs are researched as before.
+// markDeferred sets, on every item that is not exploited (deferrable, and no exploitation signal of any age names its CVE:
+// Feeds.Exploited), SupportEnded when its line is out of support, else Deferred when its line has an anchor whose action covers it
+// (updateTarget). A signal, catalogue or device that cannot be read marks nothing: the CVEs are researched as before.
 func (s *Service) markDeferred(ctx context.Context, device string, items []PossibleItem) error {
 	if !slices.ContainsFunc(items, deferrable) {
 		return nil
@@ -213,17 +218,11 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 		return err
 	}
 	s.unsupportedAnchors(ctx, items, anchors)
-	if len(anchors) == 0 {
-		return nil
-	}
 	var cves []string
 	for _, it := range items {
-		if _, ok := anchors[[2]string{it.Question.AssetID, it.Question.SoftwareID}]; ok && deferrable(it) {
+		if deferrable(it) {
 			cves = append(cves, it.CVE)
 		}
-	}
-	if len(cves) == 0 {
-		return nil
 	}
 	signalled, err := s.cfg.Feeds.Exploited(ctx, uniqueIDs(cves))
 	if err != nil {
@@ -232,26 +231,37 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 		return nil
 	}
 	groups := map[[2]string][]int{} // the candidates of each line
-	var ranged []string             // the CVEs of the lines whose action is a release to install: their ranges decide what it covers
+	var wanted []string             // their CVEs: the ranges decide what an update covers, the release lines whether support ended
 	for i, it := range items {
-		k := [2]string{it.Question.AssetID, it.Question.SoftwareID}
-		a, ok := anchors[k]
-		if !ok || !deferrable(it) || signalled[it.CVE] || a.kind == AnchorUnsupported && a.cve == it.CVE {
+		if !deferrable(it) || signalled[it.CVE] {
 			continue
 		}
+		k := [2]string{it.Question.AssetID, it.Question.SoftwareID}
 		groups[k] = append(groups[k], i)
-		if versioned(a.fix) {
-			ranged = append(ranged, it.CVE)
-		}
+		wanted = append(wanted, it.CVE)
 	}
-	var refs *lineRefs
-	if len(ranged) > 0 {
-		if refs = s.lineRefs(ctx, uniqueIDs(ranged)); refs == nil {
-			return nil
-		}
+	if len(groups) == 0 {
+		return nil
 	}
+	refs := s.lineRefs(ctx, uniqueIDs(wanted))
+	if refs == nil {
+		return nil
+	}
+	now := s.now()
 	for k, is := range groups {
-		a := anchors[k]
+		a, anchored := anchors[k]
+		if end, ok := refs.ended(ctx, k, items, is, a, now); ok {
+			markEnded(items, is, end)
+			continue
+		}
+		if !anchored {
+			continue
+		}
+		if a.kind == AnchorUnsupported {
+			// the tagged CVE is the reason the item is there: it stays a row
+			markEnded(items, slices.DeleteFunc(slices.Clone(is), func(i int) bool { return items[i].CVE == a.cve }), SupportEndedLine{CVE: a.cve})
+			continue
+		}
 		d := Deferred{Anchor: a.id, AnchorKind: a.kind, AnchorCVE: a.cve, FixKey: a.fixKey, Fix: a.fix}
 		covered := map[string]bool{}
 		if versioned(a.fix) {
@@ -281,15 +291,63 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 	return nil
 }
 
+// markEnded sets SupportEnded on the items is of a line out of support, but those with an answer a person gave (a rejected AI answer
+// waits for theirs) and those that wait for the line's version.
+func markEnded(items []PossibleItem, is []int, end SupportEndedLine) {
+	for _, i := range is {
+		if it := &items[i]; !it.VersionWaiting && (it.Check == nil || it.Check.RejectedBy == "") {
+			e := end
+			it.SupportEnded = &e
+		}
+	}
+}
+
+// ended is the release line of the software line k when the maker's release dates say its support is over (makersBuild, supportLineOf) and
+// the anchor's fix does not move to a supported line (fixLeaves). The dates are those the CVEs of its items is carry; the device is
+// read only when one of them names an ended line.
+func (r *lineRefs) ended(ctx context.Context, k [2]string, items []PossibleItem, is []int, a anchor, now time.Time) (SupportEndedLine, bool) {
+	var rs []ProductReleases
+	seen, over := map[ProductRef]bool{}, false
+	for _, i := range is {
+		for _, pr := range r.vulns[items[i].CVE].Releases {
+			if seen[pr.Product] {
+				continue
+			}
+			seen[pr.Product] = true
+			rs = append(rs, pr)
+			over = over || slices.ContainsFunc(pr.Lines, func(l ReleaseLine) bool { return endedAt(l, now) })
+		}
+	}
+	if !over || k[1] == "" {
+		return SupportEndedLine{}, false
+	}
+	dev, sw, ok := r.line(ctx, k[0], k[1])
+	if !ok {
+		return SupportEndedLine{}, false
+	}
+	inst, ok := makersBuild(dev, sw)
+	if !ok {
+		return SupportEndedLine{}, false
+	}
+	l, ok := supportLineOf(rs, inst.product, inst.names, inst.ver)
+	if !ok || !endedAt(l, now) || fixLeaves(a, inst, rs, l, now) {
+		return SupportEndedLine{}, false
+	}
+	return SupportEndedLine{Line: l.Line, Ended: l.EOL.UTC().Format(time.DateOnly)}, true
+}
+
 // versioned says the fix is a release of the software to install: the target whose cover of each grouped CVE is judged (updateTarget).
 // Another fix (a distribution's package, a system build, a move with no release named, no fix) names no release the CVE's upstream
 // ranges compare with: the group says "not checked one by one", never that the fix covers it.
 func versioned(f Fix) bool { return f.Kind == FixUpdate && f.Version != "" }
 
 // updateTarget is the release a line's update group advises, and the CVEs of vs it covers: the lowest release at or above the anchor's
-// fix, among the fix and the exclusive ends of the CVEs' ranges, that leaves every stated range of every CVE (the rule planReleases
-// applies to a block); when none leaves them all, the lowest that leaves the most. A CVE the target does not leave is not covered and
-// is not deferred, so the group never says an update covers a CVE it does not. It reads only the catalogue and the device, never the AI.
+// fix, among the fix and the exclusive ends of the CVEs' ranges on the fix's release line, that covers every CVE (the rule
+// planReleases applies to a block); when none covers them all, the lowest that covers the most. A release covers a CVE when no stated
+// range holds it and it is at or past the end of one, or past a release it lists (past); a CVE that states nothing is covered. A
+// release older than everything a CVE lists says nothing about it, and a range that ends on a later release line never moves the
+// target there. A CVE the target does not cover is not deferred, so the group never says an update covers a CVE it does not. It reads
+// only the catalogue and the device, never the AI.
 func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, map[string]bool) {
 	line, keys := swInfoOn(s, a), rowKeys(s)
 	stated := make([][]fixedEntry, len(vs))
@@ -301,14 +359,25 @@ func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, 
 				continue // no version ("-"): says nothing about a release. Every version ("*" with no bound) holds every release
 			}
 			stated[i] = append(stated[i], e)
-			if e.r.EndExcl != "" {
-				cands[clean(e.r.EndExcl)] = true
+		}
+		// a CVE everything of which starts above the fix says nothing the update has to leave: its ends are no target
+		if slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return !startsAbove(product, e, fix) }) {
+			for _, e := range stated[i] {
+				if e.r.EndExcl != "" {
+					cands[clean(e.r.EndExcl)] = true
+				}
 			}
 		}
 	}
+	var rs []ProductReleases
+	for _, v := range vs {
+		rs = append(rs, v.Releases...)
+	}
+	named := releaseNamer(s, rs)
+	fixLine := named(fix)
 	var list []string
 	for x := range cands {
-		if c, ok := compareFix(FixUpdate, product, x, fix); x == fix || ok && c > 0 {
+		if c, ok := compareFix(FixUpdate, product, x, fix); x == fix || ok && c > 0 && (fixLine == "" || named(x) == fixLine) {
 			list = append(list, x)
 		}
 	}
@@ -319,7 +388,8 @@ func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, 
 	for _, x := range list {
 		got := map[string]bool{}
 		for i, v := range vs {
-			if !slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return holds(line, product, e, x) }) {
+			if len(stated[i]) == 0 || !slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return holds(line, product, e, x) }) &&
+				slices.ContainsFunc(stated[i], func(e fixedEntry) bool { return past(product, e, x) }) {
 				got[v.CVE] = true
 			}
 		}
@@ -331,6 +401,35 @@ func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, 
 		}
 	}
 	return best, cover
+}
+
+// past says release x is at or past what a stated row says of the line: the end of its range, or the one release it lists.
+func past(product string, e fixedEntry, x string) bool {
+	bound := cmp.Or(e.r.EndExcl, e.r.EndIncl)
+	if e.r.IsZero() {
+		bound, _ = e.c.Version.Literal()
+	}
+	if bound == "" {
+		return false
+	}
+	c, ok := compareFix(FixUpdate, product, x, clean(bound))
+	return ok && c >= 0
+}
+
+// startsAbove says everything a stated row lists is later than release x.
+func startsAbove(product string, e fixedEntry, x string) bool {
+	from, least := e.r.StartIncl, 0
+	switch {
+	case e.r.StartExcl != "":
+		from, least = e.r.StartExcl, -1
+	case e.r.IsZero():
+		from, _ = e.c.Version.Literal()
+	}
+	if from == "" {
+		return false
+	}
+	c, ok := compareFix(FixUpdate, product, clean(from), x)
+	return ok && c > least
 }
 
 // holds says a stated row of a CVE may still hold release x of the line: its range holds x or might (evalAffected is not No: a range

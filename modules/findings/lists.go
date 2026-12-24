@@ -1578,9 +1578,15 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	if err != nil {
 		return nil, err
 	}
-	main, older, waiting := possibleByDevice(items)
-	for k := range skipped {
-		waiting[k.device]--
+	main, older, waiting := possibleByDevice(items, skipped)
+	ended, err := s.supportEnded(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	for id, n := range endedByDevice(ended) {
+		if only == nil || only[id] {
+			get(id).SupportEnded += n
+		}
 	}
 	for id, n := range waiting {
 		if only == nil || only[id] {

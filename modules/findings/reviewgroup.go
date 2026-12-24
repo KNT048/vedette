@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"fmt"
 	"slices"
 )
 
@@ -41,6 +42,8 @@ func reviewGroup(it PossibleItem, rs ReadState) string {
 			return GroupWaiting
 		}
 		return silent
+	case it.Check != nil && it.Check.RejectedBy != "":
+		return GroupYou
 	}
 	switch PossibleCause(it, rs) {
 	case CauseVersionNeeded, CauseNeedsPerson:
@@ -48,7 +51,9 @@ func reviewGroup(it PossibleItem, rs ReadState) string {
 	case CausePendingNVD:
 		return GroupWaiting
 	case CauseNeedsReading, CauseAIBudget:
-		if rs.Ready && rs.Auto && (it.Held == nil || !it.Held.Until.IsZero()) { // held with no time: only a person's check reads it again
+		// only a question the AI is asked; held with no time, only a person's check reads it again
+		if rs.Ready && rs.Auto && it.Question.CheckKey != "" && it.Question.Detail.Check != nil && checkable(it.Question) &&
+			(it.Held == nil || !it.Held.Until.IsZero()) {
 			return GroupChecking
 		}
 	}
@@ -134,9 +139,17 @@ func (s *Service) possibleCounts(ctx context.Context, device string, items []Pos
 	if c.SupportEnded, err = s.supportEnded(ctx, items); err != nil {
 		return c, err
 	}
-	all, err := s.possibleItemsOf(ctx, device, true)
-	if err != nil {
-		return c, err
+	// the answers beside an open finding are in no item above: the items are read again only while a question of that kind is open
+	all := items
+	var beside bool
+	if err := s.rd(ctx).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM fnd_question WHERE answer IS NULL AND json_extract(detail, '$.review') = 1
+		AND `+eqOrAll("asset_id", "?1", device)+`)`, device).Scan(&beside); err != nil {
+		return c, fmt.Errorf("findings: reading the answers beside a finding: %w", err)
+	}
+	if beside {
+		if all, err = s.possibleItemsOf(ctx, device, true); err != nil {
+			return c, err
+		}
 	}
 	answers := 0
 	for _, it := range all {

@@ -65,11 +65,11 @@ func distroPendingQuestion(q Question) bool {
 	return q.Answer == "" && u != nil && slices.Contains(distroSilentReasons, u.Reason)
 }
 
-// Checkable says the item can be checked now: its evidence has a check identity and no check of that evidence is stored (none, or
+// Checkable says the item can be checked now (one of a program out of support never: its item says what to do): its evidence has a check identity and no check of that evidence is stored (none, or
 // only one made on older evidence of the CVE record, which applies until a new check replaces it, or one that stored only that no page
 // could be read, from before the AI read the record when no page reads).
 func (it PossibleItem) Checkable() bool {
-	if it.Question.CheckKey == "" {
+	if it.Question.CheckKey == "" || it.SupportEnded != nil {
 		return false
 	}
 	if it.Check != nil && it.Check.Reading != nil {
@@ -302,8 +302,8 @@ type PossibleCounts struct {
 	// their CVEs are in no count below
 	Groups       ReviewGroups     `json:"groups"`
 	SupportEnded []SupportEndedJS `json:"support_ended"`
-	Possible   int `json:"possible"`
-	OlderBuild int `json:"older_build"` // reported only for an older build (OlderBuild), not in Possible
+	Possible     int              `json:"possible"`
+	OlderBuild   int              `json:"older_build"` // reported only for an older build (OlderBuild), not in Possible
 	// DistroPending: waiting for the distribution's word on its own package (DistroPending), not in Possible or its causes;
 	// DistroPendingExploited how many of them are on an exploited list
 	DistroPending          int `json:"distro_pending"`
@@ -521,18 +521,23 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 // possibleByDevice is how many possible CVEs (not settled) each device has, those reported only for an older build apart: the device
 // badge's counts when nothing open is more urgent. Those waiting for the distribution are not counted (the badge leaves them out), nor
 // those an update their line needs covers (the device has that open finding, which the badge shows), nor those waiting for their line's
-// version: waiting counts those lines instead (one item to review each on the badge, DeviceStatusOf).
-func possibleByDevice(items []PossibleItem) (main, older, waiting map[string]int) {
+// version: waiting counts those lines instead (one item to review each on the badge, DeviceStatusOf), the skipped ones left out. The
+// programs out of support are counted by their entries (endedByDevice).
+func possibleByDevice(items []PossibleItem, skipped map[versionLine]bool) (main, older, waiting map[string]int) {
 	main, older, waiting = map[string]int{}, map[string]int{}, map[string]int{}
-	lines := map[[2]string]bool{}
+	lines := map[versionLine]bool{}
 	for _, it := range items {
 		switch {
 		case it.VersionWaiting:
-			if k := [2]string{it.Question.AssetID, it.Question.SoftwareID}; !lines[k] {
+			if k := (versionLine{it.Question.AssetID, it.Question.SoftwareID}); !lines[k] {
 				lines[k] = true
-				waiting[it.Question.AssetID]++
+				n := 1
+				if skipped[k] {
+					n = 0 // the device keeps its counts, with nothing of this line in them
+				}
+				waiting[k.device] += n
 			}
-		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil:
+		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil, it.SupportEnded != nil:
 		case it.OlderBuild != nil:
 			older[it.Question.AssetID]++
 		default:

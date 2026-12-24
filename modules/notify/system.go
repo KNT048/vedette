@@ -541,7 +541,7 @@ func (s *Service) Delivery(ctx context.Context, incidentID string) (health.Deliv
 	if err := db.QueryRowContext(ctx, `SELECT
 			EXISTS (SELECT 1 FROM notify_pending WHERE notice_id IN `+named+`),
 			EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND ok = 1 AND ref_id IN `+named+`),
-			EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND ok = 0 AND delayed = 0 AND ref_id IN `+named+`)`, //nolint:gosec // G202: a constant subquery
+			EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND ok = 0 AND delayed = 0 AND ref_id IN `+named+`)`,
 		inc.id, string(inc.severity)).Scan(&pending, &sent, &failed); err != nil {
 		return health.Delivery{}, fmt.Errorf("notify: read how far an alert got: %w", err)
 	}

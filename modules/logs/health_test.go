@@ -348,3 +348,19 @@ func TestAQuietBoxAsksTheSIEMOnce(t *testing.T) {
 		t.Fatalf("after it: %v", got)
 	}
 }
+
+// Lines deleted early lead to the retention settings, where the limit is lowered.
+func TestLinesDeletedEarlyLeadToRetention(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET disk_alerted_at = '2026-12-01T00:00:00.000Z' WHERE id = 1`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := e.svc.checkStorage(t.Context())
+	if err != nil || len(p) != 1 || p[0].Code != "logs.deleted_early" || p[0].Link != RetentionLink {
+		t.Fatalf("%+v, %v", p, err)
+	}
+}

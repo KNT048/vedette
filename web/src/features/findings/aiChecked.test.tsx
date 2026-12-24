@@ -16,8 +16,12 @@ describe('AI checked', () => {
   it('a finding confirmed from an AI proposal says so on its page, with the pages and the model', async () => {
     renderApp('/devices/a-srvacc?tab=possible')
     const section = await screen.findByRole('region', { name: 'Maybe affected' }, T)
-    for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) await userEvent.click(b) // the software line opens onto its CVEs
+    await userEvent.click(await within(section).findByRole('radio', { name: /^AI answers/ }, T))
+    for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) if (!b.hasAttribute('aria-haspopup')) await userEvent.click(b) // the software line opens onto its CVEs
     await userEvent.click(await within(section).findByRole('button', { name: 'Accept: CVE-2026-245501 affects SRV-ACCOUNTS' }, T))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Accept 1' }))
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Done' }, T))
     const id = await waitFor(() => { const r = records.get().find((x) => x.cve === 'CVE-2026-245501'); if (!r) throw new Error('no finding'); return r.id }, T)
     renderApp(`/findings/${id}?tab=evidence`)
     const badge = await screen.findByTestId('ai-checked', {}, T)

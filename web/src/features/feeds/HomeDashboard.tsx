@@ -24,7 +24,7 @@ import { api } from '@/lib/api'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useReviewTotal } from '@/features/findings/api'
+import { usePossibleCounts } from '@/features/findings/api'
 import { CauseNote, deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle } from '@/features/findings/parts'
 import { causeRestOf, useStepWords } from '@/features/findings/rest'
 import { NotAddedMark } from '@/features/findings/NotAdded'
@@ -327,13 +327,12 @@ function AfterThat({ o }: { o: Overview }) {
   )
 }
 
-/** What waits for a person: incidents, alerts that did not go out, questions, AI answers to review, CVEs to check, devices to add, held findings. */
+/** What waits for a person: incidents, alerts that did not go out, questions, what only a person settles, AI answers to accept, devices to add, held findings. */
 function Waiting({ o }: { o: Overview }) {
   const { t } = useTranslation('feeds')
   const admin = useCan('admin') // the history of sent messages is on an admin's page
-  const review = useReviewTotal().data
-  // the Maybe affected tab's headline: the not-affected answers Review lists are taken out; unknown until the review total is there
-  const unknown = review === undefined ? null : Math.max(0, o.possible.possible - review)
+  // the Needs review tab's own groups: what only a person settles, and the AI's answers
+  const groups = usePossibleCounts(undefined).data?.groups
   const held = o.held.reduce((n, h) => n + h.count, 0)
   const items: ReactNode[] = []
   if (o.incidents?.open) {
@@ -349,8 +348,8 @@ function Waiting({ o }: { o: Overview }) {
   if (o.input) items.push(<ActionItem key="input" icon={MessageCircleQuestion} count={o.input} to="/findings?tab=possible" note={<span className="font-normal text-faint">{t('home.wait.inputNote')}</span>}>{t('home.wait.input', { count: o.input })}</ActionItem>)
   // the public targets' exploited CVEs a scan found without proving them: in Needs review, counted apart from the open findings
   if (o.public_review) items.push(<ActionItem key="public" icon={Globe} count={o.public_review} to="/findings?tab=review">{t('home.wait.publicReview', { count: o.public_review })}</ActionItem>)
-  if (o.possible.proposals) items.push(<ActionItem key="review" icon={Bot} count={o.possible.proposals} to="/findings?tab=review&show=confirm">{t('home.wait.review', { count: o.possible.proposals })}</ActionItem>)
-  if (unknown) items.push(<ActionItem key="unknown" icon={SearchCheck} count={unknown} to="/findings?tab=possible">{t('home.wait.unknown', { count: unknown })}</ActionItem>)
+  if (groups?.you) items.push(<ActionItem key="you" icon={SearchCheck} count={groups.you} to="/findings?tab=review&show=you">{t('home.wait.you', { count: groups.you })}</ActionItem>)
+  if (groups?.confirm) items.push(<ActionItem key="review" icon={Bot} count={groups.confirm} to="/findings?tab=review&show=confirm">{t('home.wait.review', { count: groups.confirm })}</ActionItem>)
   if (o.devices.not_added) items.push(<ActionItem key="added" icon={ServerCog} count={o.devices.not_added} to="/devices?tab=review">{t('home.wait.notAdded', { count: o.devices.not_added })}</ActionItem>)
   // a mitigation a scan still reached, or whose review date came: still affected, a person decides (never counted as closed)
   const mit = o.mitigations

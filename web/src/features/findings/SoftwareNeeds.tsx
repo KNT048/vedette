@@ -1,8 +1,10 @@
 // The device's Software tab says, on each software row, what it needs: its open findings (count, most urgent status, the fix that
-// closes them) and its possible CVEs (the ones Vedette cannot decide), from the same answers as the device's Findings tab (GET
-// /findings/devices?device=<id>, GET /findings/possible?device=<id>); nothing on a clean row.
+// closes them), its possible CVEs (the ones Vedette cannot decide, those checked again after an update apart) and whether its release
+// line is out of support, from the same answers as the device's Findings tab (GET /findings/devices?device=<id>, GET
+// /findings/possible?device=<id>); nothing on a clean row.
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/status'
+import { fmtDate } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { useAllPossible, useDeviceCards } from './api'
@@ -11,8 +13,9 @@ import type { FixBlock, OpenStatus } from './types'
 
 const ONE = { offset: 0, limit: 1 }
 
-/** What one software line needs: its fix blocks (open findings) and its possible CVEs. */
-type Needs = { blocks: FixBlock[]; check: number }
+/** What one software line needs: its fix blocks (open findings), its possible CVEs and, out of support, the day that ended (null:
+ *  only the CVE record says it). */
+type Needs = { blocks: FixBlock[]; check: number; ended?: { day: string | null } }
 
 const layer = (s: OpenStatus) => OPEN_FINDING_STATUSES.indexOf(s)
 const worstOf = (blocks: FixBlock[]) => blocks.reduce<OpenStatus | null>((w, b) => (w === null || layer(b.status) < layer(w) ? b.status : w), null)
@@ -36,7 +39,8 @@ export function useSoftwareNeeds(assetId: string): Map<string, Needs> | 'off' | 
     if (card.device.id !== assetId) continue
     for (const b of card.blocks) if (b.software) entry(b.software.id).blocks.push(b)
   }
-  for (const r of possible.data.items) if (r.software) entry(r.software.id).check += 1
+  for (const r of possible.data.items) if (r.software && r.group && r.group !== 'update') entry(r.software.id).check += 1
+  for (const e of possible.data.counts.support_ended) for (const d of e.devices) if (d.device.id === assetId) entry(d.software.id).ended = { day: e.ended }
   return m
 }
 
@@ -49,7 +53,7 @@ export function needsByLine(needs: ReturnType<typeof useSoftwareNeeds>, lineOf: 
   for (const [id, n] of needs) {
     const line = lineOf.get(id) ?? id
     const e = m.get(line)
-    m.set(line, e ? { blocks: [...e.blocks, ...n.blocks], check: e.check + n.check } : n)
+    m.set(line, e ? { blocks: [...e.blocks, ...n.blocks], check: e.check + n.check, ended: e.ended ?? n.ended } : n)
   }
   return m
 }
@@ -62,7 +66,7 @@ export function needsRank(needs: ReturnType<typeof useSoftwareNeeds>, softwareId
   if (!n) return 0
   const worst = worstOf(n.blocks)
   if (worst !== null) return (OPEN_FINDING_STATUSES.length - layer(worst)) * 1_000_000 + Math.min(findingsOf(n.blocks), 999_999)
-  return Math.min(n.check, 999_999)
+  return Math.min(Math.max(n.check, n.ended ? 1 : 0), 999_999)
 }
 
 /** One software row's needs. */
@@ -88,6 +92,7 @@ export function SoftwareNeeds({ softwareId, needs }: { assetId: string; software
         </span>
       ) : null}
       {n.check > 0 ? <span className="text-muted">{t('needs.toCheck', { count: n.check })}</span> : null}
+      {n.ended ? <span>{n.ended.day ? t('needs.supportEnded', { day: fmtDate(n.ended.day) }) : t('needs.unsupported')}</span> : null}
     </div>
   )
 }

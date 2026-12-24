@@ -7,7 +7,6 @@ import { renderApp } from '@/test/render'
 import { cveRows, drawerOf, openAll, review, rowOf, suggestions } from './reviewKit'
 import { server } from '@/test/server'
 import { questions, records } from './modelMocks'
-import { reviewCount } from './possibleMocks'
 import { API } from '@/mocks/http'
 
 const T = { timeout: 8000 }
@@ -90,7 +89,7 @@ describe('AI suggestions', () => {
 
   it('"Accept all" leaves the exploited suggestions out unless the person ticks that they checked them', async () => {
     const s = await ready()
-    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ as not affected$/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
     const box = within(dlg).getByRole('checkbox')
     expect(box).not.toBeChecked()
@@ -106,16 +105,16 @@ describe('AI suggestions', () => {
     renderApp('/findings?tab=review&show=confirm', { role: 'viewer' })
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2026-250201')).toBeDefined(), T)
-    const all = screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ })
+    const all = screen.getByRole('button', { name: /^Accept all \d+ as not affected$/ })
     expect(all).toBeDisabled()
     expect(all).toHaveAttribute('title', 'Requires Operator role')
     const rows = await within(s).findAllByTestId('device-row', {}, T)
-    for (const b of rows.flatMap((r) => within(r).queryAllByRole('button', { name: /^Accept \d+ suggestions?$/ }))) expect(b).toBeDisabled()
+    for (const b of rows.flatMap((r) => within(r).queryAllByRole('button', { name: /^Accept \d+ as not affected/ }))) expect(b).toBeDisabled()
   })
 
   it('ticking "I checked the evidence myself" accepts the exploited ones too', async () => {
     await ready()
-    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ as not affected$/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
     const before = within(dlg).getByRole('button', { name: /^Accept \d+$/ }).textContent
     await userEvent.click(within(dlg).getByRole('checkbox'))
@@ -130,7 +129,7 @@ describe('AI suggestions', () => {
     const s = await review()
     const rows = await within(s).findAllByTestId('device-row', {}, T)
     const rt = rows.find((r) => within(r).queryByRole('link', { name: 'RT-BACKUP' }))!
-    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ suggestions?$/ }))
+    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ as not affected/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
     await userEvent.click(within(dlg).getByRole('checkbox'))
     await userEvent.click(within(dlg).getByRole('button', { name: /^Accept \d+$/ }))
@@ -142,14 +141,14 @@ describe('AI suggestions', () => {
     renderApp('/findings?tab=review&show=you')
     const s = await review()
     const rows = await within(s).findAllByTestId('device-row', {}, T)
-    for (const r of rows) expect(within(r).queryByRole('button', { name: /^Accept \d+ suggestions?$/ })).toBeNull()
-    const row = rows.find((r) => within(r).queryByRole('button', { name: /^See \d+ AI suggestions?$/ }))!
+    for (const r of rows) expect(within(r).queryByRole('button', { name: /^Accept \d+ as not affected/ })).toBeNull()
+    const row = rows.find((r) => within(r).queryByRole('button', { name: /^See \d+ AI answers?$/ }))!
     const name = within(row).getAllByRole('link')[0]!.textContent!
-    await userEvent.click(within(row).getByRole('button', { name: /^See \d+ AI suggestions?$/ }))
-    expect(await screen.findByRole('radio', { name: /^AI suggestions/, checked: true }, T)).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: /^See \d+ AI answers?$/ }))
+    expect(await screen.findByRole('radio', { name: /^AI answers/, checked: true }, T)).toBeInTheDocument()
     const now = (await within(s).findAllByTestId('device-row', {}, T)).find((r) => within(r).queryByRole('link', { name }))!
     // the device is open on the suggestions the button now accepts
-    expect(within(now).getByRole('button', { name: /^Accept \d+ suggestions?$/ })).toBeInTheDocument()
+    expect(within(now).getByRole('button', { name: /^Accept \d+ as not affected on / })).toBeInTheDocument()
     expect(within(now).getAllByRole('button', { name: /^Open CVE-/ }).length).toBeGreaterThan(0)
   })
 
@@ -158,7 +157,7 @@ describe('AI suggestions', () => {
     const s = await review()
     const rows = await within(s).findAllByTestId('device-row', {}, T)
     const rt = rows.find((r) => within(r).queryByRole('link', { name: 'RT-BACKUP' }))!
-    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ suggestions?$/ }))
+    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ as not affected/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
     const list = within(dlg).getByRole('list', { name: 'What you accept' })
     expect(within(list).getByText('CVE-2026-240102')).toBeInTheDocument()
@@ -216,7 +215,7 @@ describe('AI suggestions', () => {
 
 describe('Maybe affected, by state', () => {
   it('says what the AI tried, offers no button to research a CVE again, and shows no money', async () => {
-    renderApp('/findings?tab=review&show=waiting')
+    renderApp('/findings?tab=review&show=undecided')
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240109')).toBeDefined(), T)
     expect(rowOf(s, 'CVE-2026-240109')).toHaveTextContent(/couldn't tell/)
@@ -231,7 +230,7 @@ describe('Maybe affected, by state', () => {
     renderApp('/findings?tab=review&show=you')
     const s = await suggestions()
     expect(rowOf(s, 'CVE-2026-250201')).toBeUndefined()
-    await userEvent.click(screen.getByRole('radio', { name: /^Waiting for data/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^No answer yet/ }))
     await openAll(s)
     expect(rowOf(s, 'CVE-2026-250201')).toBeUndefined()
   })
@@ -305,14 +304,11 @@ describe('Findings the AI opened, in the lists', () => {
 })
 
 describe('Home', () => {
-  it('Needs review says the AI suggestions to review and the maybe-affected CVEs, each leading to its list', async () => {
+  it('Needs review says what only a person settles and the AI answers to accept, each leading to its group', async () => {
     renderApp('/')
     const waiting = await screen.findByRole('list', { name: 'Needs review' }, T)
-    const overview = await (await fetch(`${API}/findings/overview`)).json() as { possible: { possible: number; proposals: number; researched: number } }
-    // the AI figure is the proposals a person still has to confirm
-    expect(within(waiting).getByRole('link', { name: `${overview.possible.proposals} AI suggestions to review` })).toHaveAttribute('href', '/findings?tab=review&show=confirm')
-    // the unknown figure is the Maybe affected list's own headline
-    const unknown = overview.possible.possible - reviewCount()
-    expect(await within(waiting).findByRole('link', { name: `${unknown} maybe-affected CVEs` }, T)).toHaveAttribute('href', '/findings?tab=possible')
+    const { counts } = await (await fetch(`${API}/findings/possible?limit=1`)).json() as { counts: { groups: { you: number; confirm: number } } }
+    expect(await within(waiting).findByRole('link', { name: `${counts.groups.confirm} AI answers to accept` }, T)).toHaveAttribute('href', '/findings?tab=review&show=confirm')
+    expect(within(waiting).getByRole('link', { name: `${counts.groups.you} items only you can settle` })).toHaveAttribute('href', '/findings?tab=review&show=you')
   })
 })

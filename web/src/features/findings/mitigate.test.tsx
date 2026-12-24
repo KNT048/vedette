@@ -31,13 +31,11 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
     await onNeedsYou(s)
     await userEvent.click(await within(s).findByRole('button', { name: /^Mark the CVEs of OpenSSH.* on BN340 mitigated$/ }, T))
     const dlg = await screen.findByRole('dialog', { name: /^Mitigated: OpenSSH.* on BN340$/ }, T)
-    const openNow = records.get().filter((r) => r.asset_id === 'a-bn340' && r.software?.id === 's-bn340-ssh' && r.state === 'open').length
-    expect(await within(dlg).findByText(new RegExp(`It stays affected, not closed\\. Its ${openNow} open findings? gets? the same measure\\.`), {}, T)).toBeInTheDocument()
+    // the rows shown are marked, and no open finding the person did not look at
+    expect(dlg).toHaveTextContent('It stays affected, not closed.')
+    expect(dlg).not.toHaveTextContent('same measure')
     // the review day is set for the person: 90 days ahead, a preset away from 30 or 180
     expect(within(dlg).getByLabelText('Review on')).toHaveValue(fmtDate(in90()))
-    // the line's open OpenSSH findings take the same measure: the CVE asked about and those
-    const n = records.get().filter((r) => r.asset_id === 'a-bn340' && r.software?.id === 's-bn340-ssh' && r.state === 'open').length + 1
-    expect(n).toBeGreaterThan(1)
     // the measure is required, and the error says what to write
     await userEvent.click(within(dlg).getByRole('button', { name: 'Mark mitigated' }))
     expect(await within(dlg).findByText('Write the measure that blocks the attack (at least 3 characters).')).toBeInTheDocument()
@@ -45,7 +43,7 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
     await userEvent.type(within(dlg).getByLabelText('What blocks the attack (required)'), 'SSH turned off, managed from the console only')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Mark mitigated' }))
     // what came of it, from the box's answer, then what the match did: in the dialog, or in a toast once the line left the list under it
-    const said = `Marked mitigated: ${n} findings on BN340, still affected. Review on ${fmtDate(in90())}.`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const said = `Marked mitigated: 1 finding on BN340, still affected. Review on ${fmtDate(in90())}.`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     await waitFor(() => expect(screen.getByText(new RegExp(`^${said}`))).toBeInTheDocument(), T)
     const f = records.get().find((r) => r.asset_id === 'a-bn340' && r.cve === 'CVE-2026-123158')!
     expect(f).toMatchObject({ state: 'handled', resolution: 'mitigated', verified: 'person', note: 'SSH turned off, managed from the console only', review_at: in90(), mitigation_seen: null })

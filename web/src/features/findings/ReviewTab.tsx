@@ -1,4 +1,4 @@
-// The parts of an AI suggestion (S-MIT-1, S-AI-6), the AI's "not affected" answer about a CVE Vedette could not decide, for Needs
+// The parts of an AI answer (S-MIT-1, S-AI-6), "affected" or "not affected", about a CVE Vedette could not decide, for Needs
 // review's drawer: one evidence line (pages read, whether the box found the quote, tokens, model), "How it decided" (the steps and
 // pages), its facts (confidence, inferred, community, a line released after every fix) and the dialog that accepts one or many. Nothing
 // closes until a person accepts; an exploited CVE only with an extra tick. POST /findings/review/confirm.
@@ -79,7 +79,8 @@ export function HowItDecided({ row }: { row: PossibleRow }) {
   )
 }
 
-/** Confirm these answers: says how many, that an exploited CVE is named only on purpose, and what it records. */
+/** Confirm these answers, all of one verdict: says how many, what it records, and that an exploited CVE is accepted as not affected
+ *  only on purpose. */
 export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: PossibleRow[]; acknowledged: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation('findings')
   const confirm = useConfirmReview()
@@ -88,15 +89,19 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
   const { result, show, clear } = useDialogResult()
   const finish = () => { clear(); onDone() }
   const roles = useRoles() // the box refuses a confirmation from below Operator: the dialog never sends one
-  const exploited = rows.filter((r) => r.exploited)
-  // an exploited CVE is confirmed only with a person's extra tick: unticked, a confirmation of several leaves the exploited ones out
+  // "affected" records findings: an admin's action, as answering affected, and nothing is hidden by it, so no extra tick
+  const affected = rows.every((r) => r.check?.verdict === 'affected')
+  const may = affected ? roles.admin : roles.operator
+  const need = affected ? roles.needAdmin : roles.needOperator
+  const exploited = affected ? [] : rows.filter((r) => r.exploited)
+  // an exploited CVE is confirmed not affected only with a person's extra tick: unticked, a confirmation of several leaves the exploited ones out
   const [checked, setChecked] = useState(acknowledged)
-  const sending = checked ? rows : rows.filter((r) => !r.exploited)
+  const sending = checked || affected ? rows : rows.filter((r) => !r.exploited)
   const send = () => confirm.mutate(
     { ids: [...new Set(sending.map((r) => r.id))], ...(checked && exploited.length ? { include_exploited: [...new Set(exploited.map((r) => r.cve))] } : {}) },
     {
       onSuccess: (res) => {
-        const said = [t('review.done', { count: res.confirmed }), res.skipped.length ? t('review.skipped', { count: res.skipped.length }) : ''].filter(Boolean).join(' ')
+        const said = [affected ? t('review.doneAffected', { count: res.findings }) : t('review.done', { count: res.confirmed }), res.skipped.length ? t('review.skipped', { count: res.skipped.length }) : ''].filter(Boolean).join(' ')
         const devices = new Set(sending.map((r) => r.device.id))
         const one = devices.size === 1 ? sending[0]!.device : null
         const shown = say.result(res.outcome, { said, device: one ? { id: one.id, name: one.name } : null, own: { answered: res.confirmed } })
@@ -106,7 +111,7 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
   )
   return (
     <Dialog open onOpenChange={(o) => { if (!o) { if (result) finish(); else onClose() } }}>
-      <DialogContent title={t('review.dialogTitle', { count: rows.length })} description={t('review.dialogBody', { count: rows.length })}>
+      <DialogContent title={t(affected ? 'review.dialogTitleAffected' : 'review.dialogTitle', { count: rows.length })} description={t(affected ? 'review.dialogBodyAffected' : 'review.dialogBody', { count: rows.length })}>
         <AcceptList rows={rows} />
         {exploited.length && acknowledged ? <p className="text-sm text-muted">{t('review.dialogExploited', { count: exploited.length })}</p> : null}
         {exploited.length && !acknowledged ? (
@@ -120,7 +125,7 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
             <>
               <Button onClick={onClose}>{t('common:cancel')}</Button>
               {/* empty-guard: the dialog opens only for at least one answer; an exploited one alone waits for the tick */}
-              <Button variant="primary" disabled={!sending.length || !roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
+              <Button variant="primary" disabled={!sending.length || !may} title={need} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
             </>
           )}
         </DialogFooter>
@@ -129,18 +134,19 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
   )
 }
 
-/** Rows a confirmation lists before "and N more". */
+/** Rows a confirmation lists before "and N more" shows the rest. */
 const LISTED = 6
 
 /** What a confirmation accepts, named: each CVE with its software (and its device when there are several), exploited ones marked. */
 function AcceptList({ rows }: { rows: PossibleRow[] }) {
   const { t } = useTranslation('findings')
   const devices = new Set(rows.map((r) => r.device.id)).size
-  const listed = rows.slice(0, LISTED)
+  const [all, setAll] = useState(false)
+  const listed = all ? rows : rows.slice(0, LISTED)
   return (
     <div className="grid gap-1.5">
       <p className="text-meta font-medium text-muted">{t('review.dialogList')}</p>
-      <ul aria-label={t('review.dialogList')} className="divide-y divide-rule rounded-md border border-rule text-sm">
+      <ul aria-label={t('review.dialogList')} className="max-h-72 divide-y divide-rule overflow-y-auto rounded-md border border-rule text-sm">
         {listed.map((r) => (
           <li key={r.id} className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5">
             <span className="font-mono text-meta text-ink">{r.cve}</span>
@@ -148,10 +154,13 @@ function AcceptList({ rows }: { rows: PossibleRow[] }) {
               {[r.software ? [r.software.name, r.software.version].filter(Boolean).join(' ') : '', devices > 1 ? r.device.name : ''].filter(Boolean).join(' · ')}
             </span>
             {r.exploited ? <Tag tone="danger">{t('common:findingStatus.exploited')}</Tag> : null}
+            {/* what the answer rests on, and why Vedette did not take it by itself */}
+            {r.check?.quote ? <span className="w-full text-meta italic [overflow-wrap:anywhere]">“{r.check.quote}”</span> : null}
+            {r.check?.reason ? <span className="w-full text-meta text-muted">{r.check.reason}</span> : null}
           </li>
         ))}
       </ul>
-      {rows.length > LISTED ? <p className="text-meta text-muted">{t('review.dialogMore', { count: rows.length - LISTED })}</p> : null}
+      {rows.length > LISTED && !all ? <button type="button" className="justify-self-start text-meta link" aria-expanded={false} onClick={() => setAll(true)}>{t('review.dialogMore', { count: rows.length - LISTED })}</button> : null}
     </div>
   )
 }

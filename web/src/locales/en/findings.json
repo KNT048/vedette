@@ -368,7 +368,9 @@
     "findings_one": "1 open finding",
     "findings_other": "{{count}} open findings",
     "toCheck_one": "1 maybe-affected CVE",
-    "toCheck_other": "{{count}} maybe-affected CVEs"
+    "toCheck_other": "{{count}} maybe-affected CVEs",
+    "supportEnded": "Support ended on {{day}}: move to a supported release",
+    "unsupported": "No longer supported by its vendor: move to a supported release"
   },
   "notAdded": {
     "chip": "Not added",
@@ -594,7 +596,9 @@
     "causeRest": "its most urgent CVE is not known to be fixed by this update",
     "becauseRest": "Most urgent: {{cve}}, which this update is not known to fix",
     "older_one": "{{count}} of these is an older CVE, published before {{date}}",
-    "older_other": "{{count}} of these are older CVEs, published before {{date}}"
+    "older_other": "{{count}} of these are older CVEs, published before {{date}}",
+    "supportEnded": "Support for {{software}} ended on {{day}}: install this update, then move to a supported release.",
+    "unsupported": "{{software}} is no longer supported by its vendor: install this update, then move to a supported release."
   },
   "handle": {
     "title": "Close findings",
@@ -658,8 +662,6 @@
     "title": "Mitigated: {{what}} on {{device}}",
     "body_one": "Records {{count}} CVE as affecting it, with the measure that blocks the attack. It stays affected, not closed.",
     "body_other": "Records the {{count}} CVEs as affecting it, with the measure that blocks the attack. They stay affected, not closed.",
-    "openToo_one": "Its {{count}} open finding gets the same measure.",
-    "openToo_other": "Its {{count}} open findings get the same measure.",
     "bodyInfo": "For a device you cannot update yet and whose way in you blocked: the service turned off, the port closed, managed from the console only. Vedette tells you when a later scan still reaches the service, and reminds you on the review date. Nothing reopens or closes by itself.",
     "measure": "What blocks the attack (required)",
     "measureHint": "Say what you changed, so the next person can check it.",
@@ -794,7 +796,7 @@
       "version_needed": "Vedette needs the exact version, build, edition, system or package release.",
       "pending_nvd": "Vedette decides it by itself once NVD lists them.",
       "needs_person": "A person decides: accept or reject what your AI read, or answer it yourself.",
-      "distro_silent": "The distribution's security data has no word on this package for this CVE. Vedette decides it by itself once the distribution states it."
+      "distro_silent": "The distribution's security data has no word on this package for this CVE."
     },
     "reason": {
       "no_version": "Vedette does not know the version of {{software}}.",
@@ -975,18 +977,18 @@
       "lastFailed_other": "{{count}} not checked, asked again next time"
     },
     "covered": {
-      "caption": "Covered by an update",
-      "line_one": "{{count}} more CVE covered by an update. {{why}}",
-      "line_other": "{{count}} more CVEs covered by an update. {{why}}",
+      "caption": "Checked again after an update",
+      "line_one": "{{count}} CVE. {{why}}",
+      "line_other": "{{count}} CVEs. {{why}}",
       "to": "{{software}} already needs an update to {{version}}; Vedette checks again after it.",
       "toRaised": "{{software}} already needs an update to {{version}}, the lowest release that leaves all of them; Vedette checks again after it.",
       "update": "{{software}} already needs an update; Vedette checks again after it.",
       "noFix": "{{software}} has no fix on this release line yet; Vedette checks again when one is published.",
       "unsupported": "{{software}} has no fix on this release line: move to a supported release. Vedette checks again after the move.",
-      "toggleOf": "Show the CVEs of {{software}} on {{device}} covered by an update",
+      "toggleOf": "Show the CVEs of {{software}} on {{device}} checked again after an update",
       "captionOf": "CVEs covered by {{fix}}",
-      "more_one": "+ {{count}} CVE covered by an update",
-      "more_other": "+ {{count}} CVEs covered by an update"
+      "more_one": "+ {{count}} checked again after it",
+      "more_other": "+ {{count}} checked again after it"
     },
     "distroPending": {
       "toggle_one": "Waiting on distro: {{count}} CVE",
@@ -1280,7 +1282,8 @@
       "scheme_mismatch": "Version notation differs",
       "version_unreadable": "Version not comparable",
       "affected_stated": "A statement says affected",
-      "vendor_advisory": "Settled from advisory text only"
+      "vendor_advisory": "Settled from advisory text only",
+      "distro_loading": "Its distribution's security data has not arrived yet"
     },
     "next": "Counted from the next full check.",
     "unjudged": {
@@ -1499,8 +1502,10 @@
     "confirmSelected_one": "Accept {{count}}",
     "confirmSelected_other": "Accept {{count}}",
     "nothingToConfirm": "Select suggestions to accept. Exploited CVEs are left out unless you tick Include exploited.",
-    "dialogTitle_one": "Accept {{count}} AI suggestion?",
-    "dialogTitle_other": "Accept {{count}} AI suggestions?",
+    "dialogTitle_one": "Accept {{count}} AI answer as not affected?",
+    "dialogTitle_other": "Accept {{count}} AI answers as not affected?",
+    "dialogTitleAffected_one": "Accept {{count}} AI answer as affected?",
+    "dialogTitleAffected_other": "Accept {{count}} AI answers as affected?",
     "dialogBody_one": "Marks it not affected. It moves to Closed, where it can be asked again.",
     "dialogBody_other": "Marks all {{count}} not affected. They move to Closed, where each can be asked again.",
     "dialogList": "What you accept",
@@ -1512,8 +1517,8 @@
     "submit_other": "Accept {{count}}",
     "done_one": "Accepted {{count}} suggestion. It's under Closed.",
     "done_other": "Accepted {{count}} suggestions. They're under Closed.",
-    "skipped_one": "{{count}} wasn't accepted: it no longer waits, or it's exploited and wasn't included.",
-    "skipped_other": "{{count}} weren't accepted: they no longer wait, or they're exploited and weren't included.",
+    "skipped_one": "{{count}} wasn't accepted: it no longer waits, it's exploited and wasn't included, or it needs an admin.",
+    "skipped_other": "{{count}} weren't accepted: they no longer wait, they're exploited and weren't included, or they need an admin.",
     "empty": "No AI suggestions to review",
     "emptyBody": "When your AI checks a maybe-affected CVE and finds it doesn't affect a device, its suggestion waits here until you accept it.",
     "noAi": "Add an AI model and it will check the CVEs Vedette can't decide.",
@@ -1521,7 +1526,12 @@
     "communityBy_one": "Researched by one other Vedette box",
     "communityBy_other": "Researched by {{count}} other Vedette boxes",
     "communityVendor": "Quote on the vendor's own site",
-    "communityOther": "Quote on a site other than the vendor's"
+    "communityOther": "Quote on a site other than the vendor's",
+    "confirmAffectedOf": "Accept: {{cve}} affects {{device}}",
+    "dialogBodyAffected_one": "Records a finding: the device is affected.",
+    "dialogBodyAffected_other": "Records {{count}} findings: affected.",
+    "doneAffected_one": "Recorded {{count}} finding.",
+    "doneAffected_other": "Recorded {{count}} findings."
   },
   "open": {
     "onlySeverity": "Severity: {{band}}",
@@ -1675,27 +1685,32 @@
     "search": "CVE, device or software",
     "state": {
       "you": "Needs you",
-      "confirm": "AI suggestions",
-      "checking": "AI is checking",
-      "waiting": "Waiting for data"
+      "confirm": "AI answers",
+      "checking": "AI is reading",
+      "waiting": "Waiting",
+      "undecided": "No answer yet"
     },
     "stateHint": {
-      "you": "Only you can settle these: give a version, system or package release, or answer.",
-      "confirm": "Your AI suggests not affected. Nothing changes until you accept.",
-      "checking": "Your AI has yet to read the vendor's page for these. Nothing to do.",
-      "waiting": "Vedette decides these by itself once the vendor, NVD or the distribution says more."
+      "you": "Only you can settle these: give a version or an answer.",
+      "confirm": "Your AI answered. Nothing changes until you accept.",
+      "checking": "Your AI reads the vendor's page for these by itself. Nothing to do.",
+      "waiting": "The distribution or NVD has not finished with these. They update by themselves.",
+      "undecided": "No published source says whether your version is affected. Answer it if you know."
     },
     "why": {
       "confirm": "Your AI read {{host}}: not affected",
+      "confirm_affected": "Your AI read {{host}}: affected",
       "rejected": "You rejected what your AI read",
-      "proposal_affected": "Your AI read {{host}}: affected",
-      "proposal_other": "Your AI read {{host}}",
-      "distro": "Waiting on distro",
+      "distroTriage": "Waiting on {{distro}}",
+      "distroNotListed": "{{distro}} has not listed this CVE yet",
+      "distroNoData": "No security data for this distribution",
+      "distroSilent": "{{distro}} has no word on this package",
+      "yourDistro": "The distribution",
       "olderBuild": "Older-build only: tested on {{builds}}",
       "held": "Reads it again after {{when}}",
       "heldPerson": "Waits for you to check it",
       "needs_reading": "Waiting for your AI to read the vendor's page",
-      "needs_readingNoAi": "Needs an AI provider to read the vendor's page",
+      "needs_readingNoAi": "Add an AI provider and Vedette reads the maker's page",
       "ai_budget": "Waiting for this month's AI budget",
       "need_version": "Needs the exact version",
       "need_change_version": "Needs the version in the vendor's numbering",
@@ -1704,15 +1719,12 @@
       "need_package": "Needs the package release",
       "needs_person": "Exploited: only a person decides",
       "ai_unsure": "Your AI read {{host}} and couldn't tell",
-      "vendor_silent": "The vendor states nothing more yet",
+      "vendor_silent": "The vendor states nothing more",
       "page_unreadable": "The vendor's page could not be read",
       "identity_unproven": "Product not proven yet",
       "pending_nvd": "Waiting for NVD",
-      "distro_silent": "Waiting on distro",
-      "other": "Other reason",
-      "covered": "Covered by an update",
-      "coveredTo": "Covered by the update to {{version}}",
-      "coveredMove": "Needs a supported release"
+      "distro_silent": "The distribution has no word on this package",
+      "other": "Other reason"
     },
     "distro": {
       "toggle": "Show the devices and packages of {{distro}} {{release}}",
@@ -1746,12 +1758,10 @@
       "how_one": "Checks this device's {{count}} CVE: vendor advisories first, the AI only for the rest.",
       "how_other": "Checks this device's {{count}} CVEs: vendor advisories first, the AI only for the rest."
     },
-    "seeAnswers_one": "See {{count}} AI suggestion",
-    "seeAnswers_other": "See {{count}} AI suggestions",
-    "confirmN_one": "Accept {{count}} suggestion",
-    "confirmN_other": "Accept {{count}} suggestions",
-    "confirmAll_one": "Accept {{count}} suggestion",
-    "confirmAll_other": "Accept all {{count}} suggestions",
+    "seeAnswers_one": "See {{count}} AI answer",
+    "seeAnswers_other": "See {{count}} AI answers",
+    "confirmAll_one": "Accept {{count}} as not affected",
+    "confirmAll_other": "Accept all {{count}} as not affected",
     "openOf": "Open {{cve}}",
     "drawer": {
       "label": "CVE to review",
@@ -1761,16 +1771,44 @@
     "empty": {
       "all": "Nothing needs review",
       "you": "Nothing needs you",
-      "confirm": "No AI suggestions",
+      "confirm": "No AI answers",
       "checking": "Your AI has nothing left to read",
-      "waiting": "Nothing waits for data"
+      "waiting": "Nothing is waiting",
+      "undecided": "Nothing is left without an answer"
     },
     "answerAll_one": "Answer it",
     "answerAll_other": "Answer all {{count}}",
     "answerAllOn_one": "Answer the {{count}} CVE of {{device}}",
     "answerAllOn_other": "Answer all {{count}} CVEs of {{device}}",
     "confirm": "Accept",
-    "reject": "Reject"
+    "reject": "Reject",
+    "acceptAffected_one": "Accept {{count}} as affected",
+    "acceptAffected_other": "Accept {{count}} as affected",
+    "acceptNot_one": "Accept {{count}} as not affected",
+    "acceptNot_other": "Accept {{count}} as not affected",
+    "acceptAffectedOf_one": "Accept {{count}} as affected: {{software}} on {{device}}",
+    "acceptAffectedOf_other": "Accept {{count}} as affected: {{software}} on {{device}}",
+    "acceptNotOf_one": "Accept {{count}} as not affected: {{software}} on {{device}}",
+    "acceptNotOf_other": "Accept {{count}} as not affected: {{software}} on {{device}}",
+    "acceptNotOn_one": "Accept {{count}} as not affected on {{device}}",
+    "acceptNotOn_other": "Accept {{count}} as not affected on {{device}}",
+    "ended": {
+      "on": "{{software}}: support ended on {{day}}.",
+      "record": "{{software}}: its vendor no longer supports it ({{cve}}).",
+      "body_one": "Its vendor no longer says whether new CVEs affect it ({{n}} undecided). Move to a supported release.",
+      "body_other": "Its vendor no longer says whether new CVEs affect it ({{n}} undecided). Move to a supported release.",
+      "devicesOf_one": "Show the {{count}} device with {{software}}",
+      "devicesOf_other": "Show the {{count}} devices with {{software}}",
+      "skipOf": "Skip the end of support of {{software}}",
+      "unskipOf": "Stop skipping the end of support of {{software}}",
+      "unskipOn": "Stop skipping the end of support of {{software}} on {{device}}",
+      "undecided": "{{n}} undecided"
+    },
+    "update": {
+      "toggle_one": "{{n}} more CVE is checked again after updates that are already due",
+      "toggle_other": "{{n}} more CVEs are checked again after updates that are already due",
+      "byFix": "See the updates in By fix"
+    }
   },
   "external": {
     "off": "External exposure is off: public addresses are not checked.",

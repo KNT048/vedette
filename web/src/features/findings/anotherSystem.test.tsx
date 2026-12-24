@@ -19,7 +19,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 const device = { id: 'a-switch', name: 'core-switch', ip: '192.0.2.10', kind: 'switch', added: true, ignored: false } as PossibleRow['device']
 const row = (cve: string, over: Partial<PossibleRow> = {}): PossibleRow => ({
   id: `q-${cve}`, cve, kind: 'platform', device, software: { id: 'sw-ssh', name: 'OpenSSH', version: '6.9' }, severity: null, exploited: true,
-  state: 'possible', undecided: { reason: 'platform_unknown' }, line: null, fixes: [], check: null, checkable: false, bulk: false,
+  group: 'you', state: 'possible', undecided: { reason: 'platform_unknown' }, line: null, fixes: [], check: null, checkable: false, bulk: false,
   cause: 'version_needed', held: null, older_build: null, distro_pending: false, distro: null, deferred: null, ...over,
 })
 

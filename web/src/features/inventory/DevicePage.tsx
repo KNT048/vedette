@@ -48,7 +48,7 @@ import { useDeviceFindingsSummary, type DeviceFindingsSummary } from '@/features
 import { OpenList, type OpenState } from '@/features/findings/OpenList'
 import { FindingDrawer } from '@/features/findings/FindingDrawer'
 import { DevicePossible, usePossibleCheckWatch } from '@/features/findings/Possible'
-import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@/features/findings/api'
+import { needsPerson, useDeviceCards, useHandledList, usePossibleCounts } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import { clearsOf, useStepWords } from '@/features/findings/rest'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
@@ -663,9 +663,9 @@ function Body() {
   const admin = useCan('admin')
   const findingsOn = useModuleEnabled('findings') === true
   const summary = useDeviceFindingsSummary(id)
-  // the rows the Needs review tab lists (the same query the summary reads): its badge and the Findings tab's note say this number
+  // what of the Needs review tab needs a person (the same query the summary reads): its badge and the Findings tab's note say this number
   const possibleCounts = usePossibleCounts(id, findingsOn).data
-  const review = possibleCounts ? reviewRows(possibleCounts) : 0
+  const review = possibleCounts ? needsPerson(possibleCounts) : 0
   // the lines the box says wait for their version, the most exploited first: the check card names one of them
   const waitingLines = useMemo(() => (possibleCounts?.version_waiting ?? []).flatMap((w) => (w.software ? [w.software.id] : [])), [possibleCounts])
   const first = useFirstFix(id, findingsOn)

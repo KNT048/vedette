@@ -212,7 +212,9 @@ func (e *Engine) open(st state, w *changes, now time.Time, setup bool) (gap bool
 // restored notices a restore that the database records and ends what was open in the restored data.
 func (e *Engine) restored(ctx context.Context, st state, w *changes, now time.Time) (bool, error) {
 	var at sql.NullString
-	err := e.cfg.DB.Reader().QueryRowContext(ctx, `SELECT MAX(ts) FROM core_audit WHERE action = 'data.restore_done'`).Scan(&at)
+	// Only a restore recent enough to matter is looked for, so the read stays small however long the audit log is.
+	err := e.cfg.DB.Reader().QueryRowContext(ctx, `SELECT MAX(ts) FROM core_audit WHERE ts > ? AND action = 'data.restore_done'`,
+		store.FormatTS(now.Add(-settleFor))).Scan(&at)
 	if err != nil {
 		return false, fmt.Errorf("health: read the last restore: %w", err)
 	}
@@ -221,9 +223,6 @@ func (e *Engine) restored(ctx context.Context, st state, w *changes, now time.Ti
 		return false, nil
 	}
 	w.state[keyRestoreSeen] = at.String
-	if now.Sub(when) >= settleFor { // an old restore this engine never saw
-		return false, nil
-	}
 	w.settle(now)
 	e.starts = []time.Time{now}
 	return true, nil
@@ -394,7 +393,7 @@ func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results
 			e.change(w, r, entry, p, level, now)
 		}
 	}
-	return e.endAbsent(ctx, w, rows, said, ran, now)
+	return e.endAbsent(ctx, w, rows, said, ran, now, quiet)
 }
 
 // change keeps an open episode up to date: a rise in level is told again, other changes are only stored.
@@ -422,7 +421,7 @@ func (e *Engine) change(w *changes, r *episode, entry Entry, p Problem, level Le
 }
 
 // endAbsent ends the episodes whose check no longer speaks of them.
-func (e *Engine) endAbsent(ctx context.Context, w *changes, rows []*episode, said map[string]bool, ran map[string]found, now time.Time) error {
+func (e *Engine) endAbsent(ctx context.Context, w *changes, rows []*episode, said map[string]bool, ran map[string]found, now time.Time, quiet bool) error {
 	for _, r := range rows {
 		f, registered := ran[r.check]
 		switch {
@@ -447,6 +446,10 @@ func (e *Engine) endAbsent(ctx context.Context, w *changes, rows []*episode, sai
 		}
 		// A condition that does not end by itself waits for a person; without an alert nobody can close it, so it ages out.
 		if !entry.SelfEnds && r.closed.IsZero() && (r.incident != "" || now.Sub(r.opened) < 30*24*time.Hour) {
+			continue
+		}
+		if quiet { // what runs is still coming up after an update: silence is not yet a recovery
+			delete(e.missed, r.id)
 			continue
 		}
 		if e.missed[r.id]++; e.missed[r.id] < endAfter {

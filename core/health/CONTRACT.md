@@ -27,6 +27,9 @@ What worked and has turned bad is known: one episode per problem, told when a pe
 - HINV-12: only a recovery is told, and only to channels that got the problem.
 - HINV-13: the pass itself is watched from outside it; when the database cannot be written, alerts go by Sink.SendDirect.
 - HINV-14: a detail holds no secret; the technical lines are scrubbed, capped and bounded in age.
+- HINV-15: an episode ends after two passes without its problem, and not during the quiet of HINV-7.
+- HINV-16: a check that keeps what it knows in memory answers unknown until it can tell again after a start.
+- HINV-17: the problems of accounts are shown to administrators only.
 
 ## Tables (core module migrations)
 

@@ -17370,6 +17370,1236 @@ func (s *CoreGetCoreGeneralOKOsTimeZoneState) UnmarshalText(data []byte) error {
 	}
 }
 
+type CoreGetCoreHealthLinesLevel string
+
+const (
+	CoreGetCoreHealthLinesLevelWARN  CoreGetCoreHealthLinesLevel = "WARN"
+	CoreGetCoreHealthLinesLevelERROR CoreGetCoreHealthLinesLevel = "ERROR"
+)
+
+// AllValues returns all CoreGetCoreHealthLinesLevel values.
+func (CoreGetCoreHealthLinesLevel) AllValues() []CoreGetCoreHealthLinesLevel {
+	return []CoreGetCoreHealthLinesLevel{
+		CoreGetCoreHealthLinesLevelWARN,
+		CoreGetCoreHealthLinesLevelERROR,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthLinesLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthLinesLevelWARN:
+		return []byte(s), nil
+	case CoreGetCoreHealthLinesLevelERROR:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthLinesLevel) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthLinesLevel(data) {
+	case CoreGetCoreHealthLinesLevelWARN:
+		*s = CoreGetCoreHealthLinesLevelWARN
+		return nil
+	case CoreGetCoreHealthLinesLevelERROR:
+		*s = CoreGetCoreHealthLinesLevelERROR
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthLinesOK struct {
+	Items []CoreGetCoreHealthLinesOKItemsItem `json:"items"`
+	Total float64                             `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCoreHealthLinesOK) GetItems() []CoreGetCoreHealthLinesOKItemsItem {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *CoreGetCoreHealthLinesOK) GetTotal() float64 {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCoreHealthLinesOK) SetItems(val []CoreGetCoreHealthLinesOKItemsItem) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *CoreGetCoreHealthLinesOK) SetTotal(val float64) {
+	s.Total = val
+}
+
+type CoreGetCoreHealthLinesOKItemsItem struct {
+	Count   float64   `json:"count"`
+	Error   string    `json:"error"`
+	FirstAt time.Time `json:"first_at"`
+	ID      string    `json:"id"`
+	LastAt  time.Time `json:"last_at"`
+	Level   string    `json:"level"`
+	Message string    `json:"message"`
+	Module  string    `json:"module"`
+}
+
+// GetCount returns the value of Count.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetCount() float64 {
+	return s.Count
+}
+
+// GetError returns the value of Error.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetError() string {
+	return s.Error
+}
+
+// GetFirstAt returns the value of FirstAt.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetFirstAt() time.Time {
+	return s.FirstAt
+}
+
+// GetID returns the value of ID.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetLastAt returns the value of LastAt.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetLastAt() time.Time {
+	return s.LastAt
+}
+
+// GetLevel returns the value of Level.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetLevel() string {
+	return s.Level
+}
+
+// GetMessage returns the value of Message.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetMessage() string {
+	return s.Message
+}
+
+// GetModule returns the value of Module.
+func (s *CoreGetCoreHealthLinesOKItemsItem) GetModule() string {
+	return s.Module
+}
+
+// SetCount sets the value of Count.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetCount(val float64) {
+	s.Count = val
+}
+
+// SetError sets the value of Error.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetError(val string) {
+	s.Error = val
+}
+
+// SetFirstAt sets the value of FirstAt.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetFirstAt(val time.Time) {
+	s.FirstAt = val
+}
+
+// SetID sets the value of ID.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLastAt sets the value of LastAt.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetLastAt(val time.Time) {
+	s.LastAt = val
+}
+
+// SetLevel sets the value of Level.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetLevel(val string) {
+	s.Level = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetModule sets the value of Module.
+func (s *CoreGetCoreHealthLinesOKItemsItem) SetModule(val string) {
+	s.Module = val
+}
+
+type CoreGetCoreHealthProblemsArea string
+
+const (
+	CoreGetCoreHealthProblemsAreaBox           CoreGetCoreHealthProblemsArea = "box"
+	CoreGetCoreHealthProblemsAreaBackup        CoreGetCoreHealthProblemsArea = "backup"
+	CoreGetCoreHealthProblemsAreaUpdates       CoreGetCoreHealthProblemsArea = "updates"
+	CoreGetCoreHealthProblemsAreaThreatData    CoreGetCoreHealthProblemsArea = "threat_data"
+	CoreGetCoreHealthProblemsAreaSensors       CoreGetCoreHealthProblemsArea = "sensors"
+	CoreGetCoreHealthProblemsAreaLogs          CoreGetCoreHealthProblemsArea = "logs"
+	CoreGetCoreHealthProblemsAreaTraps         CoreGetCoreHealthProblemsArea = "traps"
+	CoreGetCoreHealthProblemsAreaScanning      CoreGetCoreHealthProblemsArea = "scanning"
+	CoreGetCoreHealthProblemsAreaExposure      CoreGetCoreHealthProblemsArea = "exposure"
+	CoreGetCoreHealthProblemsAreaAgents        CoreGetCoreHealthProblemsArea = "agents"
+	CoreGetCoreHealthProblemsAreaNotifications CoreGetCoreHealthProblemsArea = "notifications"
+	CoreGetCoreHealthProblemsAreaAi            CoreGetCoreHealthProblemsArea = "ai"
+	CoreGetCoreHealthProblemsAreaResponse      CoreGetCoreHealthProblemsArea = "response"
+	CoreGetCoreHealthProblemsAreaAccounts      CoreGetCoreHealthProblemsArea = "accounts"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsArea values.
+func (CoreGetCoreHealthProblemsArea) AllValues() []CoreGetCoreHealthProblemsArea {
+	return []CoreGetCoreHealthProblemsArea{
+		CoreGetCoreHealthProblemsAreaBox,
+		CoreGetCoreHealthProblemsAreaBackup,
+		CoreGetCoreHealthProblemsAreaUpdates,
+		CoreGetCoreHealthProblemsAreaThreatData,
+		CoreGetCoreHealthProblemsAreaSensors,
+		CoreGetCoreHealthProblemsAreaLogs,
+		CoreGetCoreHealthProblemsAreaTraps,
+		CoreGetCoreHealthProblemsAreaScanning,
+		CoreGetCoreHealthProblemsAreaExposure,
+		CoreGetCoreHealthProblemsAreaAgents,
+		CoreGetCoreHealthProblemsAreaNotifications,
+		CoreGetCoreHealthProblemsAreaAi,
+		CoreGetCoreHealthProblemsAreaResponse,
+		CoreGetCoreHealthProblemsAreaAccounts,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsArea) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsAreaBox:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaBackup:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaUpdates:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaThreatData:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaSensors:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaLogs:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaTraps:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaScanning:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaExposure:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaAgents:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaNotifications:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaAi:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaResponse:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsAreaAccounts:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsArea) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsArea(data) {
+	case CoreGetCoreHealthProblemsAreaBox:
+		*s = CoreGetCoreHealthProblemsAreaBox
+		return nil
+	case CoreGetCoreHealthProblemsAreaBackup:
+		*s = CoreGetCoreHealthProblemsAreaBackup
+		return nil
+	case CoreGetCoreHealthProblemsAreaUpdates:
+		*s = CoreGetCoreHealthProblemsAreaUpdates
+		return nil
+	case CoreGetCoreHealthProblemsAreaThreatData:
+		*s = CoreGetCoreHealthProblemsAreaThreatData
+		return nil
+	case CoreGetCoreHealthProblemsAreaSensors:
+		*s = CoreGetCoreHealthProblemsAreaSensors
+		return nil
+	case CoreGetCoreHealthProblemsAreaLogs:
+		*s = CoreGetCoreHealthProblemsAreaLogs
+		return nil
+	case CoreGetCoreHealthProblemsAreaTraps:
+		*s = CoreGetCoreHealthProblemsAreaTraps
+		return nil
+	case CoreGetCoreHealthProblemsAreaScanning:
+		*s = CoreGetCoreHealthProblemsAreaScanning
+		return nil
+	case CoreGetCoreHealthProblemsAreaExposure:
+		*s = CoreGetCoreHealthProblemsAreaExposure
+		return nil
+	case CoreGetCoreHealthProblemsAreaAgents:
+		*s = CoreGetCoreHealthProblemsAreaAgents
+		return nil
+	case CoreGetCoreHealthProblemsAreaNotifications:
+		*s = CoreGetCoreHealthProblemsAreaNotifications
+		return nil
+	case CoreGetCoreHealthProblemsAreaAi:
+		*s = CoreGetCoreHealthProblemsAreaAi
+		return nil
+	case CoreGetCoreHealthProblemsAreaResponse:
+		*s = CoreGetCoreHealthProblemsAreaResponse
+		return nil
+	case CoreGetCoreHealthProblemsAreaAccounts:
+		*s = CoreGetCoreHealthProblemsAreaAccounts
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsExportArea string
+
+const (
+	CoreGetCoreHealthProblemsExportAreaBox           CoreGetCoreHealthProblemsExportArea = "box"
+	CoreGetCoreHealthProblemsExportAreaBackup        CoreGetCoreHealthProblemsExportArea = "backup"
+	CoreGetCoreHealthProblemsExportAreaUpdates       CoreGetCoreHealthProblemsExportArea = "updates"
+	CoreGetCoreHealthProblemsExportAreaThreatData    CoreGetCoreHealthProblemsExportArea = "threat_data"
+	CoreGetCoreHealthProblemsExportAreaSensors       CoreGetCoreHealthProblemsExportArea = "sensors"
+	CoreGetCoreHealthProblemsExportAreaLogs          CoreGetCoreHealthProblemsExportArea = "logs"
+	CoreGetCoreHealthProblemsExportAreaTraps         CoreGetCoreHealthProblemsExportArea = "traps"
+	CoreGetCoreHealthProblemsExportAreaScanning      CoreGetCoreHealthProblemsExportArea = "scanning"
+	CoreGetCoreHealthProblemsExportAreaExposure      CoreGetCoreHealthProblemsExportArea = "exposure"
+	CoreGetCoreHealthProblemsExportAreaAgents        CoreGetCoreHealthProblemsExportArea = "agents"
+	CoreGetCoreHealthProblemsExportAreaNotifications CoreGetCoreHealthProblemsExportArea = "notifications"
+	CoreGetCoreHealthProblemsExportAreaAi            CoreGetCoreHealthProblemsExportArea = "ai"
+	CoreGetCoreHealthProblemsExportAreaResponse      CoreGetCoreHealthProblemsExportArea = "response"
+	CoreGetCoreHealthProblemsExportAreaAccounts      CoreGetCoreHealthProblemsExportArea = "accounts"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsExportArea values.
+func (CoreGetCoreHealthProblemsExportArea) AllValues() []CoreGetCoreHealthProblemsExportArea {
+	return []CoreGetCoreHealthProblemsExportArea{
+		CoreGetCoreHealthProblemsExportAreaBox,
+		CoreGetCoreHealthProblemsExportAreaBackup,
+		CoreGetCoreHealthProblemsExportAreaUpdates,
+		CoreGetCoreHealthProblemsExportAreaThreatData,
+		CoreGetCoreHealthProblemsExportAreaSensors,
+		CoreGetCoreHealthProblemsExportAreaLogs,
+		CoreGetCoreHealthProblemsExportAreaTraps,
+		CoreGetCoreHealthProblemsExportAreaScanning,
+		CoreGetCoreHealthProblemsExportAreaExposure,
+		CoreGetCoreHealthProblemsExportAreaAgents,
+		CoreGetCoreHealthProblemsExportAreaNotifications,
+		CoreGetCoreHealthProblemsExportAreaAi,
+		CoreGetCoreHealthProblemsExportAreaResponse,
+		CoreGetCoreHealthProblemsExportAreaAccounts,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsExportArea) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsExportAreaBox:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaBackup:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaUpdates:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaThreatData:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaSensors:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaLogs:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaTraps:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaScanning:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaExposure:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaAgents:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaNotifications:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaAi:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaResponse:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportAreaAccounts:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsExportArea) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsExportArea(data) {
+	case CoreGetCoreHealthProblemsExportAreaBox:
+		*s = CoreGetCoreHealthProblemsExportAreaBox
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaBackup:
+		*s = CoreGetCoreHealthProblemsExportAreaBackup
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaUpdates:
+		*s = CoreGetCoreHealthProblemsExportAreaUpdates
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaThreatData:
+		*s = CoreGetCoreHealthProblemsExportAreaThreatData
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaSensors:
+		*s = CoreGetCoreHealthProblemsExportAreaSensors
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaLogs:
+		*s = CoreGetCoreHealthProblemsExportAreaLogs
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaTraps:
+		*s = CoreGetCoreHealthProblemsExportAreaTraps
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaScanning:
+		*s = CoreGetCoreHealthProblemsExportAreaScanning
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaExposure:
+		*s = CoreGetCoreHealthProblemsExportAreaExposure
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaAgents:
+		*s = CoreGetCoreHealthProblemsExportAreaAgents
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaNotifications:
+		*s = CoreGetCoreHealthProblemsExportAreaNotifications
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaAi:
+		*s = CoreGetCoreHealthProblemsExportAreaAi
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaResponse:
+		*s = CoreGetCoreHealthProblemsExportAreaResponse
+		return nil
+	case CoreGetCoreHealthProblemsExportAreaAccounts:
+		*s = CoreGetCoreHealthProblemsExportAreaAccounts
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsExportLevel string
+
+const (
+	CoreGetCoreHealthProblemsExportLevelLow      CoreGetCoreHealthProblemsExportLevel = "low"
+	CoreGetCoreHealthProblemsExportLevelMedium   CoreGetCoreHealthProblemsExportLevel = "medium"
+	CoreGetCoreHealthProblemsExportLevelHigh     CoreGetCoreHealthProblemsExportLevel = "high"
+	CoreGetCoreHealthProblemsExportLevelCritical CoreGetCoreHealthProblemsExportLevel = "critical"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsExportLevel values.
+func (CoreGetCoreHealthProblemsExportLevel) AllValues() []CoreGetCoreHealthProblemsExportLevel {
+	return []CoreGetCoreHealthProblemsExportLevel{
+		CoreGetCoreHealthProblemsExportLevelLow,
+		CoreGetCoreHealthProblemsExportLevelMedium,
+		CoreGetCoreHealthProblemsExportLevelHigh,
+		CoreGetCoreHealthProblemsExportLevelCritical,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsExportLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsExportLevelLow:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportLevelMedium:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportLevelHigh:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportLevelCritical:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsExportLevel) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsExportLevel(data) {
+	case CoreGetCoreHealthProblemsExportLevelLow:
+		*s = CoreGetCoreHealthProblemsExportLevelLow
+		return nil
+	case CoreGetCoreHealthProblemsExportLevelMedium:
+		*s = CoreGetCoreHealthProblemsExportLevelMedium
+		return nil
+	case CoreGetCoreHealthProblemsExportLevelHigh:
+		*s = CoreGetCoreHealthProblemsExportLevelHigh
+		return nil
+	case CoreGetCoreHealthProblemsExportLevelCritical:
+		*s = CoreGetCoreHealthProblemsExportLevelCritical
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsExportOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s CoreGetCoreHealthProblemsExportOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// Default: both, the open ones first.
+type CoreGetCoreHealthProblemsExportState string
+
+const (
+	CoreGetCoreHealthProblemsExportStateOpen  CoreGetCoreHealthProblemsExportState = "open"
+	CoreGetCoreHealthProblemsExportStateEnded CoreGetCoreHealthProblemsExportState = "ended"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsExportState values.
+func (CoreGetCoreHealthProblemsExportState) AllValues() []CoreGetCoreHealthProblemsExportState {
+	return []CoreGetCoreHealthProblemsExportState{
+		CoreGetCoreHealthProblemsExportStateOpen,
+		CoreGetCoreHealthProblemsExportStateEnded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsExportState) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsExportStateOpen:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsExportStateEnded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsExportState) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsExportState(data) {
+	case CoreGetCoreHealthProblemsExportStateOpen:
+		*s = CoreGetCoreHealthProblemsExportStateOpen
+		return nil
+	case CoreGetCoreHealthProblemsExportStateEnded:
+		*s = CoreGetCoreHealthProblemsExportStateEnded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsLevel string
+
+const (
+	CoreGetCoreHealthProblemsLevelLow      CoreGetCoreHealthProblemsLevel = "low"
+	CoreGetCoreHealthProblemsLevelMedium   CoreGetCoreHealthProblemsLevel = "medium"
+	CoreGetCoreHealthProblemsLevelHigh     CoreGetCoreHealthProblemsLevel = "high"
+	CoreGetCoreHealthProblemsLevelCritical CoreGetCoreHealthProblemsLevel = "critical"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsLevel values.
+func (CoreGetCoreHealthProblemsLevel) AllValues() []CoreGetCoreHealthProblemsLevel {
+	return []CoreGetCoreHealthProblemsLevel{
+		CoreGetCoreHealthProblemsLevelLow,
+		CoreGetCoreHealthProblemsLevelMedium,
+		CoreGetCoreHealthProblemsLevelHigh,
+		CoreGetCoreHealthProblemsLevelCritical,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsLevelLow:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsLevelMedium:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsLevelHigh:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsLevelCritical:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsLevel) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsLevel(data) {
+	case CoreGetCoreHealthProblemsLevelLow:
+		*s = CoreGetCoreHealthProblemsLevelLow
+		return nil
+	case CoreGetCoreHealthProblemsLevelMedium:
+		*s = CoreGetCoreHealthProblemsLevelMedium
+		return nil
+	case CoreGetCoreHealthProblemsLevelHigh:
+		*s = CoreGetCoreHealthProblemsLevelHigh
+		return nil
+	case CoreGetCoreHealthProblemsLevelCritical:
+		*s = CoreGetCoreHealthProblemsLevelCritical
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsOK struct {
+	// When the checks last ran, to within a few minutes; null before the first pass.
+	CheckedAt NilDateTime                            `json:"checked_at"`
+	Items     []CoreGetCoreHealthProblemsOKItemsItem `json:"items"`
+	// Open problems a person should act on, whatever the filter.
+	Open  CoreGetCoreHealthProblemsOKOpen `json:"open"`
+	Total float64                         `json:"total"`
+}
+
+// GetCheckedAt returns the value of CheckedAt.
+func (s *CoreGetCoreHealthProblemsOK) GetCheckedAt() NilDateTime {
+	return s.CheckedAt
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCoreHealthProblemsOK) GetItems() []CoreGetCoreHealthProblemsOKItemsItem {
+	return s.Items
+}
+
+// GetOpen returns the value of Open.
+func (s *CoreGetCoreHealthProblemsOK) GetOpen() CoreGetCoreHealthProblemsOKOpen {
+	return s.Open
+}
+
+// GetTotal returns the value of Total.
+func (s *CoreGetCoreHealthProblemsOK) GetTotal() float64 {
+	return s.Total
+}
+
+// SetCheckedAt sets the value of CheckedAt.
+func (s *CoreGetCoreHealthProblemsOK) SetCheckedAt(val NilDateTime) {
+	s.CheckedAt = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCoreHealthProblemsOK) SetItems(val []CoreGetCoreHealthProblemsOKItemsItem) {
+	s.Items = val
+}
+
+// SetOpen sets the value of Open.
+func (s *CoreGetCoreHealthProblemsOK) SetOpen(val CoreGetCoreHealthProblemsOKOpen) {
+	s.Open = val
+}
+
+// SetTotal sets the value of Total.
+func (s *CoreGetCoreHealthProblemsOK) SetTotal(val float64) {
+	s.Total = val
+}
+
+type CoreGetCoreHealthProblemsOKItemsItem struct {
+	Action string `json:"action"`
+	// False: written in the log only, nobody is told.
+	Alert     bool                                              `json:"alert"`
+	Area      CoreGetCoreHealthProblemsOKItemsItemArea          `json:"area"`
+	Code      string                                            `json:"code"`
+	Detail    string                                            `json:"detail"`
+	Devices   []CoreGetCoreHealthProblemsOKItemsItemDevicesItem `json:"devices"`
+	EndReason NilCoreGetCoreHealthProblemsOKItemsItemEndReason  `json:"end_reason"`
+	EndedAt   NilDateTime                                       `json:"ended_at"`
+	ID        string                                            `json:"id"`
+	// The incident that told it; null when none was made.
+	IncidentID NilString                                 `json:"incident_id"`
+	Level      CoreGetCoreHealthProblemsOKItemsItemLevel `json:"level"`
+	// A path inside Vedette to the object; empty when there is none.
+	Link    string `json:"link"`
+	Meaning string `json:"meaning"`
+	// The name of what is wrong; empty when it is the box itself.
+	Object string `json:"object"`
+	// How far the message of an open problem got; failed: no channel has it; null when ended or not sent.
+	Sent NilCoreGetCoreHealthProblemsOKItemsItemSent `json:"sent"`
+	// When the problem was first seen.
+	Since time.Time `json:"since"`
+	Title string    `json:"title"`
+}
+
+// GetAction returns the value of Action.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetAction() string {
+	return s.Action
+}
+
+// GetAlert returns the value of Alert.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetAlert() bool {
+	return s.Alert
+}
+
+// GetArea returns the value of Area.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetArea() CoreGetCoreHealthProblemsOKItemsItemArea {
+	return s.Area
+}
+
+// GetCode returns the value of Code.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetCode() string {
+	return s.Code
+}
+
+// GetDetail returns the value of Detail.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetDetail() string {
+	return s.Detail
+}
+
+// GetDevices returns the value of Devices.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetDevices() []CoreGetCoreHealthProblemsOKItemsItemDevicesItem {
+	return s.Devices
+}
+
+// GetEndReason returns the value of EndReason.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetEndReason() NilCoreGetCoreHealthProblemsOKItemsItemEndReason {
+	return s.EndReason
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetEndedAt() NilDateTime {
+	return s.EndedAt
+}
+
+// GetID returns the value of ID.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetIncidentID returns the value of IncidentID.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetIncidentID() NilString {
+	return s.IncidentID
+}
+
+// GetLevel returns the value of Level.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetLevel() CoreGetCoreHealthProblemsOKItemsItemLevel {
+	return s.Level
+}
+
+// GetLink returns the value of Link.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetLink() string {
+	return s.Link
+}
+
+// GetMeaning returns the value of Meaning.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetMeaning() string {
+	return s.Meaning
+}
+
+// GetObject returns the value of Object.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetObject() string {
+	return s.Object
+}
+
+// GetSent returns the value of Sent.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetSent() NilCoreGetCoreHealthProblemsOKItemsItemSent {
+	return s.Sent
+}
+
+// GetSince returns the value of Since.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetSince() time.Time {
+	return s.Since
+}
+
+// GetTitle returns the value of Title.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) GetTitle() string {
+	return s.Title
+}
+
+// SetAction sets the value of Action.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetAction(val string) {
+	s.Action = val
+}
+
+// SetAlert sets the value of Alert.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetAlert(val bool) {
+	s.Alert = val
+}
+
+// SetArea sets the value of Area.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetArea(val CoreGetCoreHealthProblemsOKItemsItemArea) {
+	s.Area = val
+}
+
+// SetCode sets the value of Code.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetCode(val string) {
+	s.Code = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetDetail(val string) {
+	s.Detail = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetDevices(val []CoreGetCoreHealthProblemsOKItemsItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetEndReason sets the value of EndReason.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetEndReason(val NilCoreGetCoreHealthProblemsOKItemsItemEndReason) {
+	s.EndReason = val
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetEndedAt(val NilDateTime) {
+	s.EndedAt = val
+}
+
+// SetID sets the value of ID.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetIncidentID sets the value of IncidentID.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetIncidentID(val NilString) {
+	s.IncidentID = val
+}
+
+// SetLevel sets the value of Level.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetLevel(val CoreGetCoreHealthProblemsOKItemsItemLevel) {
+	s.Level = val
+}
+
+// SetLink sets the value of Link.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetLink(val string) {
+	s.Link = val
+}
+
+// SetMeaning sets the value of Meaning.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetMeaning(val string) {
+	s.Meaning = val
+}
+
+// SetObject sets the value of Object.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetObject(val string) {
+	s.Object = val
+}
+
+// SetSent sets the value of Sent.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetSent(val NilCoreGetCoreHealthProblemsOKItemsItemSent) {
+	s.Sent = val
+}
+
+// SetSince sets the value of Since.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetSince(val time.Time) {
+	s.Since = val
+}
+
+// SetTitle sets the value of Title.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+type CoreGetCoreHealthProblemsOKItemsItemArea string
+
+const (
+	CoreGetCoreHealthProblemsOKItemsItemAreaBox           CoreGetCoreHealthProblemsOKItemsItemArea = "box"
+	CoreGetCoreHealthProblemsOKItemsItemAreaBackup        CoreGetCoreHealthProblemsOKItemsItemArea = "backup"
+	CoreGetCoreHealthProblemsOKItemsItemAreaUpdates       CoreGetCoreHealthProblemsOKItemsItemArea = "updates"
+	CoreGetCoreHealthProblemsOKItemsItemAreaThreatData    CoreGetCoreHealthProblemsOKItemsItemArea = "threat_data"
+	CoreGetCoreHealthProblemsOKItemsItemAreaSensors       CoreGetCoreHealthProblemsOKItemsItemArea = "sensors"
+	CoreGetCoreHealthProblemsOKItemsItemAreaLogs          CoreGetCoreHealthProblemsOKItemsItemArea = "logs"
+	CoreGetCoreHealthProblemsOKItemsItemAreaTraps         CoreGetCoreHealthProblemsOKItemsItemArea = "traps"
+	CoreGetCoreHealthProblemsOKItemsItemAreaScanning      CoreGetCoreHealthProblemsOKItemsItemArea = "scanning"
+	CoreGetCoreHealthProblemsOKItemsItemAreaExposure      CoreGetCoreHealthProblemsOKItemsItemArea = "exposure"
+	CoreGetCoreHealthProblemsOKItemsItemAreaAgents        CoreGetCoreHealthProblemsOKItemsItemArea = "agents"
+	CoreGetCoreHealthProblemsOKItemsItemAreaNotifications CoreGetCoreHealthProblemsOKItemsItemArea = "notifications"
+	CoreGetCoreHealthProblemsOKItemsItemAreaAi            CoreGetCoreHealthProblemsOKItemsItemArea = "ai"
+	CoreGetCoreHealthProblemsOKItemsItemAreaResponse      CoreGetCoreHealthProblemsOKItemsItemArea = "response"
+	CoreGetCoreHealthProblemsOKItemsItemAreaAccounts      CoreGetCoreHealthProblemsOKItemsItemArea = "accounts"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsOKItemsItemArea values.
+func (CoreGetCoreHealthProblemsOKItemsItemArea) AllValues() []CoreGetCoreHealthProblemsOKItemsItemArea {
+	return []CoreGetCoreHealthProblemsOKItemsItemArea{
+		CoreGetCoreHealthProblemsOKItemsItemAreaBox,
+		CoreGetCoreHealthProblemsOKItemsItemAreaBackup,
+		CoreGetCoreHealthProblemsOKItemsItemAreaUpdates,
+		CoreGetCoreHealthProblemsOKItemsItemAreaThreatData,
+		CoreGetCoreHealthProblemsOKItemsItemAreaSensors,
+		CoreGetCoreHealthProblemsOKItemsItemAreaLogs,
+		CoreGetCoreHealthProblemsOKItemsItemAreaTraps,
+		CoreGetCoreHealthProblemsOKItemsItemAreaScanning,
+		CoreGetCoreHealthProblemsOKItemsItemAreaExposure,
+		CoreGetCoreHealthProblemsOKItemsItemAreaAgents,
+		CoreGetCoreHealthProblemsOKItemsItemAreaNotifications,
+		CoreGetCoreHealthProblemsOKItemsItemAreaAi,
+		CoreGetCoreHealthProblemsOKItemsItemAreaResponse,
+		CoreGetCoreHealthProblemsOKItemsItemAreaAccounts,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemArea) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBox:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBackup:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaUpdates:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaThreatData:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaSensors:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaLogs:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaTraps:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaScanning:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaExposure:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAgents:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaNotifications:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAi:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaResponse:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAccounts:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemArea) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsOKItemsItemArea(data) {
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBox:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaBox
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBackup:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaBackup
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaUpdates:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaUpdates
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaThreatData:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaThreatData
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaSensors:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaSensors
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaLogs:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaLogs
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaTraps:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaTraps
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaScanning:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaScanning
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaExposure:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaExposure
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAgents:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAgents
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaNotifications:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaNotifications
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAi:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAi
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaResponse:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaResponse
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAccounts:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAccounts
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsOKItemsItemDevicesItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
+type CoreGetCoreHealthProblemsOKItemsItemEndReason string
+
+const (
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered CoreGetCoreHealthProblemsOKItemsItemEndReason = "recovered"
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff CoreGetCoreHealthProblemsOKItemsItemEndReason = "turned_off"
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved   CoreGetCoreHealthProblemsOKItemsItemEndReason = "removed"
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced  CoreGetCoreHealthProblemsOKItemsItemEndReason = "replaced"
+	CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored  CoreGetCoreHealthProblemsOKItemsItemEndReason = "restored"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsOKItemsItemEndReason values.
+func (CoreGetCoreHealthProblemsOKItemsItemEndReason) AllValues() []CoreGetCoreHealthProblemsOKItemsItemEndReason {
+	return []CoreGetCoreHealthProblemsOKItemsItemEndReason{
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered,
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff,
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved,
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced,
+		CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemEndReason) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsOKItemsItemEndReason(data) {
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsOKItemsItemLevel string
+
+const (
+	CoreGetCoreHealthProblemsOKItemsItemLevelLow      CoreGetCoreHealthProblemsOKItemsItemLevel = "low"
+	CoreGetCoreHealthProblemsOKItemsItemLevelMedium   CoreGetCoreHealthProblemsOKItemsItemLevel = "medium"
+	CoreGetCoreHealthProblemsOKItemsItemLevelHigh     CoreGetCoreHealthProblemsOKItemsItemLevel = "high"
+	CoreGetCoreHealthProblemsOKItemsItemLevelCritical CoreGetCoreHealthProblemsOKItemsItemLevel = "critical"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsOKItemsItemLevel values.
+func (CoreGetCoreHealthProblemsOKItemsItemLevel) AllValues() []CoreGetCoreHealthProblemsOKItemsItemLevel {
+	return []CoreGetCoreHealthProblemsOKItemsItemLevel{
+		CoreGetCoreHealthProblemsOKItemsItemLevelLow,
+		CoreGetCoreHealthProblemsOKItemsItemLevelMedium,
+		CoreGetCoreHealthProblemsOKItemsItemLevelHigh,
+		CoreGetCoreHealthProblemsOKItemsItemLevelCritical,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsOKItemsItemLevelLow:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelMedium:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelHigh:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelCritical:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemLevel) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsOKItemsItemLevel(data) {
+	case CoreGetCoreHealthProblemsOKItemsItemLevelLow:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelLow
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelMedium:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelMedium
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelHigh:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelHigh
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemLevelCritical:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelCritical
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CoreGetCoreHealthProblemsOKItemsItemSent string
+
+const (
+	CoreGetCoreHealthProblemsOKItemsItemSentDelivered CoreGetCoreHealthProblemsOKItemsItemSent = "delivered"
+	CoreGetCoreHealthProblemsOKItemsItemSentPending   CoreGetCoreHealthProblemsOKItemsItemSent = "pending"
+	CoreGetCoreHealthProblemsOKItemsItemSentFailed    CoreGetCoreHealthProblemsOKItemsItemSent = "failed"
+	CoreGetCoreHealthProblemsOKItemsItemSentWithheld  CoreGetCoreHealthProblemsOKItemsItemSent = "withheld"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsOKItemsItemSent values.
+func (CoreGetCoreHealthProblemsOKItemsItemSent) AllValues() []CoreGetCoreHealthProblemsOKItemsItemSent {
+	return []CoreGetCoreHealthProblemsOKItemsItemSent{
+		CoreGetCoreHealthProblemsOKItemsItemSentDelivered,
+		CoreGetCoreHealthProblemsOKItemsItemSentPending,
+		CoreGetCoreHealthProblemsOKItemsItemSentFailed,
+		CoreGetCoreHealthProblemsOKItemsItemSentWithheld,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemSent) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsOKItemsItemSentDelivered:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentPending:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentFailed:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentWithheld:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemSent) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsOKItemsItemSent(data) {
+	case CoreGetCoreHealthProblemsOKItemsItemSentDelivered:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentDelivered
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentPending:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentPending
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentFailed:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentFailed
+		return nil
+	case CoreGetCoreHealthProblemsOKItemsItemSentWithheld:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentWithheld
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Open problems a person should act on, whatever the filter.
+type CoreGetCoreHealthProblemsOKOpen struct {
+	Critical float64 `json:"critical"`
+	High     float64 `json:"high"`
+	Low      float64 `json:"low"`
+	Medium   float64 `json:"medium"`
+}
+
+// GetCritical returns the value of Critical.
+func (s *CoreGetCoreHealthProblemsOKOpen) GetCritical() float64 {
+	return s.Critical
+}
+
+// GetHigh returns the value of High.
+func (s *CoreGetCoreHealthProblemsOKOpen) GetHigh() float64 {
+	return s.High
+}
+
+// GetLow returns the value of Low.
+func (s *CoreGetCoreHealthProblemsOKOpen) GetLow() float64 {
+	return s.Low
+}
+
+// GetMedium returns the value of Medium.
+func (s *CoreGetCoreHealthProblemsOKOpen) GetMedium() float64 {
+	return s.Medium
+}
+
+// SetCritical sets the value of Critical.
+func (s *CoreGetCoreHealthProblemsOKOpen) SetCritical(val float64) {
+	s.Critical = val
+}
+
+// SetHigh sets the value of High.
+func (s *CoreGetCoreHealthProblemsOKOpen) SetHigh(val float64) {
+	s.High = val
+}
+
+// SetLow sets the value of Low.
+func (s *CoreGetCoreHealthProblemsOKOpen) SetLow(val float64) {
+	s.Low = val
+}
+
+// SetMedium sets the value of Medium.
+func (s *CoreGetCoreHealthProblemsOKOpen) SetMedium(val float64) {
+	s.Medium = val
+}
+
+// Default: both, the open ones first.
+type CoreGetCoreHealthProblemsState string
+
+const (
+	CoreGetCoreHealthProblemsStateOpen  CoreGetCoreHealthProblemsState = "open"
+	CoreGetCoreHealthProblemsStateEnded CoreGetCoreHealthProblemsState = "ended"
+)
+
+// AllValues returns all CoreGetCoreHealthProblemsState values.
+func (CoreGetCoreHealthProblemsState) AllValues() []CoreGetCoreHealthProblemsState {
+	return []CoreGetCoreHealthProblemsState{
+		CoreGetCoreHealthProblemsStateOpen,
+		CoreGetCoreHealthProblemsStateEnded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreHealthProblemsState) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreHealthProblemsStateOpen:
+		return []byte(s), nil
+	case CoreGetCoreHealthProblemsStateEnded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreHealthProblemsState) UnmarshalText(data []byte) error {
+	switch CoreGetCoreHealthProblemsState(data) {
+	case CoreGetCoreHealthProblemsStateOpen:
+		*s = CoreGetCoreHealthProblemsStateOpen
+		return nil
+	case CoreGetCoreHealthProblemsStateEnded:
+		*s = CoreGetCoreHealthProblemsStateEnded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CoreGetCoreLogsExportOK struct {
 	Data io.Reader
 }
@@ -225853,6 +227083,96 @@ func (o NilCoreGetCoreDataRestoreRunOK) Or(d CoreGetCoreDataRestoreRunOK) CoreGe
 	return d
 }
 
+// NewNilCoreGetCoreHealthProblemsOKItemsItemEndReason returns new NilCoreGetCoreHealthProblemsOKItemsItemEndReason with value set to v.
+func NewNilCoreGetCoreHealthProblemsOKItemsItemEndReason(v CoreGetCoreHealthProblemsOKItemsItemEndReason) NilCoreGetCoreHealthProblemsOKItemsItemEndReason {
+	return NilCoreGetCoreHealthProblemsOKItemsItemEndReason{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreHealthProblemsOKItemsItemEndReason is nullable CoreGetCoreHealthProblemsOKItemsItemEndReason.
+type NilCoreGetCoreHealthProblemsOKItemsItemEndReason struct {
+	Value CoreGetCoreHealthProblemsOKItemsItemEndReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemEndReason) SetTo(v CoreGetCoreHealthProblemsOKItemsItemEndReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemEndReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemEndReason) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreHealthProblemsOKItemsItemEndReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemEndReason) Get() (v CoreGetCoreHealthProblemsOKItemsItemEndReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemEndReason) Or(d CoreGetCoreHealthProblemsOKItemsItemEndReason) CoreGetCoreHealthProblemsOKItemsItemEndReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreHealthProblemsOKItemsItemSent returns new NilCoreGetCoreHealthProblemsOKItemsItemSent with value set to v.
+func NewNilCoreGetCoreHealthProblemsOKItemsItemSent(v CoreGetCoreHealthProblemsOKItemsItemSent) NilCoreGetCoreHealthProblemsOKItemsItemSent {
+	return NilCoreGetCoreHealthProblemsOKItemsItemSent{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreHealthProblemsOKItemsItemSent is nullable CoreGetCoreHealthProblemsOKItemsItemSent.
+type NilCoreGetCoreHealthProblemsOKItemsItemSent struct {
+	Value CoreGetCoreHealthProblemsOKItemsItemSent
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemSent) SetTo(v CoreGetCoreHealthProblemsOKItemsItemSent) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemSent) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemSent) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreHealthProblemsOKItemsItemSent
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemSent) Get() (v CoreGetCoreHealthProblemsOKItemsItemSent, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemSent) Or(d CoreGetCoreHealthProblemsOKItemsItemSent) CoreGetCoreHealthProblemsOKItemsItemSent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCoreNetworkOKManagementDrift returns new NilCoreGetCoreNetworkOKManagementDrift with value set to v.
 func NewNilCoreGetCoreNetworkOKManagementDrift(v CoreGetCoreNetworkOKManagementDrift) NilCoreGetCoreNetworkOKManagementDrift {
 	return NilCoreGetCoreNetworkOKManagementDrift{
@@ -271065,6 +272385,328 @@ func (o OptCoreGetCoreAuditExportActor) Get() (v CoreGetCoreAuditExportActor, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCoreGetCoreAuditExportActor) Or(d CoreGetCoreAuditExportActor) CoreGetCoreAuditExportActor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthLinesLevel returns new OptCoreGetCoreHealthLinesLevel with value set to v.
+func NewOptCoreGetCoreHealthLinesLevel(v CoreGetCoreHealthLinesLevel) OptCoreGetCoreHealthLinesLevel {
+	return OptCoreGetCoreHealthLinesLevel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthLinesLevel is optional CoreGetCoreHealthLinesLevel.
+type OptCoreGetCoreHealthLinesLevel struct {
+	Value CoreGetCoreHealthLinesLevel
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthLinesLevel was set.
+func (o OptCoreGetCoreHealthLinesLevel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthLinesLevel) Reset() {
+	var v CoreGetCoreHealthLinesLevel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthLinesLevel) SetTo(v CoreGetCoreHealthLinesLevel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthLinesLevel) Get() (v CoreGetCoreHealthLinesLevel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthLinesLevel) Or(d CoreGetCoreHealthLinesLevel) CoreGetCoreHealthLinesLevel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsArea returns new OptCoreGetCoreHealthProblemsArea with value set to v.
+func NewOptCoreGetCoreHealthProblemsArea(v CoreGetCoreHealthProblemsArea) OptCoreGetCoreHealthProblemsArea {
+	return OptCoreGetCoreHealthProblemsArea{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsArea is optional CoreGetCoreHealthProblemsArea.
+type OptCoreGetCoreHealthProblemsArea struct {
+	Value CoreGetCoreHealthProblemsArea
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsArea was set.
+func (o OptCoreGetCoreHealthProblemsArea) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsArea) Reset() {
+	var v CoreGetCoreHealthProblemsArea
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsArea) SetTo(v CoreGetCoreHealthProblemsArea) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsArea) Get() (v CoreGetCoreHealthProblemsArea, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsArea) Or(d CoreGetCoreHealthProblemsArea) CoreGetCoreHealthProblemsArea {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsExportArea returns new OptCoreGetCoreHealthProblemsExportArea with value set to v.
+func NewOptCoreGetCoreHealthProblemsExportArea(v CoreGetCoreHealthProblemsExportArea) OptCoreGetCoreHealthProblemsExportArea {
+	return OptCoreGetCoreHealthProblemsExportArea{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsExportArea is optional CoreGetCoreHealthProblemsExportArea.
+type OptCoreGetCoreHealthProblemsExportArea struct {
+	Value CoreGetCoreHealthProblemsExportArea
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsExportArea was set.
+func (o OptCoreGetCoreHealthProblemsExportArea) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsExportArea) Reset() {
+	var v CoreGetCoreHealthProblemsExportArea
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsExportArea) SetTo(v CoreGetCoreHealthProblemsExportArea) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsExportArea) Get() (v CoreGetCoreHealthProblemsExportArea, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsExportArea) Or(d CoreGetCoreHealthProblemsExportArea) CoreGetCoreHealthProblemsExportArea {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsExportLevel returns new OptCoreGetCoreHealthProblemsExportLevel with value set to v.
+func NewOptCoreGetCoreHealthProblemsExportLevel(v CoreGetCoreHealthProblemsExportLevel) OptCoreGetCoreHealthProblemsExportLevel {
+	return OptCoreGetCoreHealthProblemsExportLevel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsExportLevel is optional CoreGetCoreHealthProblemsExportLevel.
+type OptCoreGetCoreHealthProblemsExportLevel struct {
+	Value CoreGetCoreHealthProblemsExportLevel
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsExportLevel was set.
+func (o OptCoreGetCoreHealthProblemsExportLevel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsExportLevel) Reset() {
+	var v CoreGetCoreHealthProblemsExportLevel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsExportLevel) SetTo(v CoreGetCoreHealthProblemsExportLevel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsExportLevel) Get() (v CoreGetCoreHealthProblemsExportLevel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsExportLevel) Or(d CoreGetCoreHealthProblemsExportLevel) CoreGetCoreHealthProblemsExportLevel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsExportState returns new OptCoreGetCoreHealthProblemsExportState with value set to v.
+func NewOptCoreGetCoreHealthProblemsExportState(v CoreGetCoreHealthProblemsExportState) OptCoreGetCoreHealthProblemsExportState {
+	return OptCoreGetCoreHealthProblemsExportState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsExportState is optional CoreGetCoreHealthProblemsExportState.
+type OptCoreGetCoreHealthProblemsExportState struct {
+	Value CoreGetCoreHealthProblemsExportState
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsExportState was set.
+func (o OptCoreGetCoreHealthProblemsExportState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsExportState) Reset() {
+	var v CoreGetCoreHealthProblemsExportState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsExportState) SetTo(v CoreGetCoreHealthProblemsExportState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsExportState) Get() (v CoreGetCoreHealthProblemsExportState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsExportState) Or(d CoreGetCoreHealthProblemsExportState) CoreGetCoreHealthProblemsExportState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsLevel returns new OptCoreGetCoreHealthProblemsLevel with value set to v.
+func NewOptCoreGetCoreHealthProblemsLevel(v CoreGetCoreHealthProblemsLevel) OptCoreGetCoreHealthProblemsLevel {
+	return OptCoreGetCoreHealthProblemsLevel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsLevel is optional CoreGetCoreHealthProblemsLevel.
+type OptCoreGetCoreHealthProblemsLevel struct {
+	Value CoreGetCoreHealthProblemsLevel
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsLevel was set.
+func (o OptCoreGetCoreHealthProblemsLevel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsLevel) Reset() {
+	var v CoreGetCoreHealthProblemsLevel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsLevel) SetTo(v CoreGetCoreHealthProblemsLevel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsLevel) Get() (v CoreGetCoreHealthProblemsLevel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsLevel) Or(d CoreGetCoreHealthProblemsLevel) CoreGetCoreHealthProblemsLevel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCoreGetCoreHealthProblemsState returns new OptCoreGetCoreHealthProblemsState with value set to v.
+func NewOptCoreGetCoreHealthProblemsState(v CoreGetCoreHealthProblemsState) OptCoreGetCoreHealthProblemsState {
+	return OptCoreGetCoreHealthProblemsState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCoreGetCoreHealthProblemsState is optional CoreGetCoreHealthProblemsState.
+type OptCoreGetCoreHealthProblemsState struct {
+	Value CoreGetCoreHealthProblemsState
+	Set   bool
+}
+
+// IsSet returns true if OptCoreGetCoreHealthProblemsState was set.
+func (o OptCoreGetCoreHealthProblemsState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCoreGetCoreHealthProblemsState) Reset() {
+	var v CoreGetCoreHealthProblemsState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCoreGetCoreHealthProblemsState) SetTo(v CoreGetCoreHealthProblemsState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCoreGetCoreHealthProblemsState) Get() (v CoreGetCoreHealthProblemsState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCoreGetCoreHealthProblemsState) Or(d CoreGetCoreHealthProblemsState) CoreGetCoreHealthProblemsState {
 	if v, ok := o.Get(); ok {
 		return v
 	}

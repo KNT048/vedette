@@ -434,6 +434,25 @@ type Handler interface {
 	//
 	// GET /core/general
 	CoreGetCoreGeneral(ctx context.Context) (*CoreGetCoreGeneralOK, error)
+	// CoreGetCoreHealthLines implements core_get_core_health_lines operation.
+	//
+	// Technical warnings and errors of the box, folded by message, latest first.
+	//
+	// GET /core/health/lines
+	CoreGetCoreHealthLines(ctx context.Context, params CoreGetCoreHealthLinesParams) (*CoreGetCoreHealthLinesOK, error)
+	// CoreGetCoreHealthProblems implements core_get_core_health_problems operation.
+	//
+	// The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems
+	// of accounts are left out for anyone but an administrator.
+	//
+	// GET /core/health/problems
+	CoreGetCoreHealthProblems(ctx context.Context, params CoreGetCoreHealthProblemsParams) (*CoreGetCoreHealthProblemsOK, error)
+	// CoreGetCoreHealthProblemsExport implements core_get_core_health_problems_export operation.
+	//
+	// Export the system log to CSV with the same filters; the download is audited.
+	//
+	// GET /core/health/problems/export
+	CoreGetCoreHealthProblemsExport(ctx context.Context, params CoreGetCoreHealthProblemsExportParams) (CoreGetCoreHealthProblemsExportOK, error)
 	// CoreGetCoreLogsExport implements core_get_core_logs_export operation.
 	//
 	// Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad

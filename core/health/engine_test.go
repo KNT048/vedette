@@ -279,6 +279,21 @@ func TestQuietAfterAnUpdateThenOneSummary(t *testing.T) {
 	}
 }
 
+// Right after an update a check may not yet see what it saw before: that is not a recovery.
+func TestNothingRecoversDuringTheQuiet(t *testing.T) {
+	b := ready(t)
+	b.problems = []health.Problem{sensor("a")}
+	b.minutes(12)
+	b.sink.took()
+	b.version, b.problems = "1.1.0", nil
+	b.start()
+	b.minutes(28)
+	want(t, "open", b.open(), "sensor.offline a critical")
+	want(t, "calls", b.sink.took(), "")
+	b.minutes(5)
+	want(t, "calls", b.sink.took(), "end recovered")
+}
+
 func TestAUpgradeFromABuildWithoutChecksIsQuietAndANewBoxIsNot(t *testing.T) {
 	old := newBox(t, true) // set up, and no version stored: an upgrade
 	old.problems = []health.Problem{sensor("a")}

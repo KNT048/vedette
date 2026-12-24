@@ -646,6 +646,34 @@ func (UnimplementedHandler) CoreGetCoreGeneral(ctx context.Context) (r *CoreGetC
 	return r, ht.ErrNotImplemented
 }
 
+// CoreGetCoreHealthLines implements core_get_core_health_lines operation.
+//
+// Technical warnings and errors of the box, folded by message, latest first.
+//
+// GET /core/health/lines
+func (UnimplementedHandler) CoreGetCoreHealthLines(ctx context.Context, params CoreGetCoreHealthLinesParams) (r *CoreGetCoreHealthLinesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CoreGetCoreHealthProblems implements core_get_core_health_problems operation.
+//
+// The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems
+// of accounts are left out for anyone but an administrator.
+//
+// GET /core/health/problems
+func (UnimplementedHandler) CoreGetCoreHealthProblems(ctx context.Context, params CoreGetCoreHealthProblemsParams) (r *CoreGetCoreHealthProblemsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CoreGetCoreHealthProblemsExport implements core_get_core_health_problems_export operation.
+//
+// Export the system log to CSV with the same filters; the download is audited.
+//
+// GET /core/health/problems/export
+func (UnimplementedHandler) CoreGetCoreHealthProblemsExport(ctx context.Context, params CoreGetCoreHealthProblemsExportParams) (r CoreGetCoreHealthProblemsExportOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CoreGetCoreLogsExport implements core_get_core_logs_export operation.
 //
 // Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad

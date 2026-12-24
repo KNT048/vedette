@@ -17,6 +17,8 @@ type Filter struct {
 	Level  Level
 	Area   Area
 	Object string // text in the object's name or the detail, case folded for ASCII
+	// NoAccounts leaves out the accounts area, which names people and addresses: for a reader who is not an administrator.
+	NoAccounts bool
 	// From and To keep the episodes that were open at some time in the range.
 	From, To time.Time
 }
@@ -48,10 +50,10 @@ func decodeDevices(s string) []Device {
 
 func (f Filter) args() []any {
 	codes := ""
-	if f.Area != "" {
-		codes = ",-," // an area with no condition matches nothing
+	if f.Area != "" || f.NoAccounts {
+		codes = ",-," // a selection with no condition matches nothing
 		for _, e := range catalogue {
-			if e.Area == f.Area {
+			if (f.Area == "" || e.Area == f.Area) && (!f.NoAccounts || e.Area != AreaAccounts) {
 				codes += string(e.Code) + ","
 			}
 		}
@@ -99,8 +101,8 @@ func List(ctx context.Context, db *store.DB, f Filter, offset, limit int) ([]Epi
 }
 
 // OpenCounts returns how many open alert conditions there are at each level: what needs a person now. Notes for the log
-// alone are left out.
-func OpenCounts(ctx context.Context, db *store.DB) (map[Level]int, error) {
+// alone are left out. noAccounts is Filter.NoAccounts.
+func OpenCounts(ctx context.Context, db *store.DB, noAccounts bool) (map[Level]int, error) {
 	rows, err := db.Reader().QueryContext(ctx, `SELECT code, level FROM core_health_episode WHERE opened_at IS NOT NULL AND ended_at IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("health: count open: %w", err)
@@ -112,7 +114,7 @@ func OpenCounts(ctx context.Context, db *store.DB) (map[Level]int, error) {
 		if err := rows.Scan(&code, &level); err != nil {
 			return nil, fmt.Errorf("health: count open: %w", err)
 		}
-		if e, ok := Lookup(Code(code)); !ok || e.Alert {
+		if e, ok := Lookup(Code(code)); !ok || e.Alert && (!noAccounts || e.Area != AreaAccounts) {
 			out[Level(level)]++
 		}
 	}

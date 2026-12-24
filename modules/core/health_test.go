@@ -56,6 +56,46 @@ func TestDiskIsJudgedAgainstTheSpaceKeptFree(t *testing.T) {
 	}
 }
 
+// Free space that hovers on a line does not swing between two levels, or between a problem and none.
+func TestDiskOnALineDoesNotSwing(t *testing.T) {
+	t.Parallel()
+	const gb = 1_000_000_000
+	var free int64
+	reg := health.NewRegistry()
+	for _, c := range core.HealthChecks(core.HealthConfig{Disk: func(string) (int64, int64, error) { return free, 1000 * gb, nil }}) {
+		if err := reg.Add(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var disk health.Check
+	for _, c := range reg.Checks() {
+		if c.Name == "core/disk" {
+			disk = c
+		}
+	}
+	// The floor of this disk is 20 GB: High below 10 GB, Critical below 5 GB.
+	for i, step := range []struct {
+		free int64
+		want health.Level
+	}{
+		{4 * gb, health.Critical}, {5*gb + gb/5, health.Critical}, {6 * gb, health.High}, {4 * gb, health.Critical},
+		{10*gb + gb/2, health.High}, {10*gb + gb/2, health.High}, {12 * gb, ""}, {10*gb + gb/2, ""},
+	} {
+		free = step.free
+		p, known, err := disk.Run(t.Context())
+		if err != nil || !known {
+			t.Fatal(known, err)
+		}
+		got := health.Level("")
+		if len(p) == 1 {
+			got = p[0].Level
+		}
+		if got != step.want {
+			t.Fatalf("step %d, %d free: %q, want %q", i, step.free, got, step.want)
+		}
+	}
+}
+
 func TestSecretsThatCannotBeOpenedAreOneProblem(t *testing.T) {
 	t.Parallel()
 	e := newOSEnv(t, osOpts{})

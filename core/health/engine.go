@@ -329,8 +329,11 @@ func parentsOf(rows []*episode, results []found) parents {
 	}
 	for _, f := range results {
 		for _, x := range f.problems {
-			if !x.Unknown {
+			switch {
+			case !x.Unknown:
 				note(x.Code, x.ObjectID)
+			case slices.ContainsFunc(rows, func(r *episode) bool { return r.check == f.check.Name && r.code == x.Code && r.objectID == x.ObjectID }):
+				note(x.Code, x.ObjectID) // what is open and cannot be judged still holds
 			}
 		}
 		if f.unknown { // what is open for a parent that cannot be read still holds
@@ -425,6 +428,9 @@ func (e *Engine) change(w *changes, r *episode, entry Entry, p Problem, level Le
 		if s.After > 0 && now.Sub(r.firstSeen) >= s.After && s.Level.Rank() > level.Rank() {
 			level = s.Level
 		}
+	}
+	if !r.closed.IsZero() && level.Rank() < r.level.Rank() {
+		level = r.level // closed by a person at this level: only a higher one is news
 	}
 	switch {
 	case level.Rank() > r.level.Rank() && !r.closed.IsZero():

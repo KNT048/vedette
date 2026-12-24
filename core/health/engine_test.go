@@ -649,6 +649,38 @@ func TestALevelThatRisesAfterAPersonClosedItIsANewAlert(t *testing.T) {
 	want(t, "open", b.open(), "disk.low  critical")
 }
 
+// A level that swings after a person closed the alert is not news again: only a level above the highest one told is.
+func TestAClosedAlertIsNotToldAgainWhenItsLevelSwings(t *testing.T) {
+	b := ready(t)
+	b.problems = []health.Problem{{Code: "disk.low", Level: health.Critical}}
+	b.minutes(12)
+	b.sink.delivery["*"] = health.Delivery{State: health.SendDelivered, Closed: true}
+	b.minutes(3)
+	delete(b.sink.delivery, "*")
+	b.sink.took()
+	for range 3 {
+		b.problems[0].Level = health.High
+		b.minutes(12)
+		b.problems[0].Level = health.Critical
+		b.minutes(3)
+	}
+	want(t, "calls", b.sink.took(), "")
+	if b.rows() != 1 {
+		t.Fatalf("rows = %d", b.rows())
+	}
+}
+
+// A parent that is open and cannot be judged at the moment still explains its symptoms.
+func TestAnOpenParentThatIsUnknownStillSilences(t *testing.T) {
+	b := ready(t)
+	feed := health.Problem{Code: "feed.failing", ObjectID: "epss", Level: health.Low}
+	b.problems = []health.Problem{{Code: "internet.down"}}
+	b.minutes(45)
+	b.problems = []health.Problem{{Code: "internet.down", Unknown: true}, feed}
+	b.minutes(45)
+	want(t, "open", b.open(), "internet.down  high")
+}
+
 // A check that cannot read because of a failure that is already told, or because its module is off, is not told as well.
 func TestACheckBehindABrokenParentIsNotAlsoUnknown(t *testing.T) {
 	for _, parent := range []string{"host.unreachable", "module.start_failed"} {

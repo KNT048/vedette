@@ -25,6 +25,7 @@ const (
 	diskFloorMin      = 5_000_000_000
 	diskFloorMax      = 20_000_000_000
 	diskCriticalUnder = 1_000_000_000
+	diskMargin        = 10 // percent past a line before a level goes down
 	// osStale is how old the check for operating system updates may be before it says nothing about what waits.
 	osStale = 48 * time.Hour
 )
@@ -53,7 +54,7 @@ func HealthChecks(cfg HealthConfig) []health.Check {
 		return health.Check{Name: "core/" + name, Area: area, Module: coreModule, Codes: codes, Run: run}
 	}
 	out := []health.Check{
-		check("disk", health.AreaBox, cfg.checkDisk, "disk.low"),
+		check("disk", health.AreaBox, cfg.diskCheck(), "disk.low"),
 		check("secrets", health.AreaBox, cfg.checkSecrets, "secret.lost"),
 	}
 	h := cfg.OS
@@ -78,21 +79,43 @@ func HealthChecks(cfg HealthConfig) []health.Check {
 	return out
 }
 
-func (c HealthConfig) checkDisk(context.Context) ([]health.Problem, bool, error) {
-	free, total, err := c.Disk(c.DataDir)
-	if err != nil || total <= 0 {
-		return nil, false, err
-	}
-	floor := min(max(total/diskFloorShare, diskFloorMin), diskFloorMax)
-	level := health.High
+// diskLevel is how short the free space is; "" when it is not. margin, in percent, widens both lines.
+func diskLevel(free, floor, margin int64) health.Level {
 	switch {
-	case free < floor/4 || free < diskCriticalUnder:
-		level = health.Critical
-	case free >= floor/2:
-		return nil, true, nil
+	case free < floor/4*margin/100 || free < diskCriticalUnder*margin/100:
+		return health.Critical
+	case free >= floor/2*margin/100:
+		return ""
 	}
-	return []health.Problem{{Code: "disk.low", Object: "Disk", Level: level, Link: "/settings/system",
-		Detail: fmt.Sprintf("%.1f GB of %.0f GB are free.", float64(free)/1e9, float64(total)/1e9)}}, true, nil
+	return health.High
+}
+
+// diskCheck reports a disk that is nearly full. To a lower level or to none it goes only diskMargin past the line, so that
+// free space that hovers on one does not swing.
+func (c HealthConfig) diskCheck() func(context.Context) ([]health.Problem, bool, error) {
+	var last health.Level // the engine runs one pass at a time
+	return func(context.Context) ([]health.Problem, bool, error) {
+		free, total, err := c.Disk(c.DataDir)
+		if err != nil || total <= 0 {
+			return nil, false, err
+		}
+		floor := min(max(total/diskFloorShare, diskFloorMin), diskFloorMax)
+		level := diskLevel(free, floor, 100)
+		if last != "" && (level == "" || level.Rank() < last.Rank()) {
+			if wide := diskLevel(free, floor, 100+diskMargin); wide != "" {
+				level = wide
+				if wide.Rank() > last.Rank() {
+					level = last
+				}
+			}
+		}
+		last = level
+		if level == "" {
+			return nil, true, nil
+		}
+		return []health.Problem{{Code: "disk.low", Object: "Disk", Level: level, Link: "/settings/system",
+			Detail: fmt.Sprintf("%.1f GB of %.0f GB are free.", float64(free)/1e9, float64(total)/1e9)}}, true, nil
+	}
 }
 
 // secretNames are the words for the purposes of stored secrets; a purpose not listed is shown by the part before its dot.

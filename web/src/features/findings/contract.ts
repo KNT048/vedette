@@ -133,6 +133,8 @@ export const FixedIn = z.object({
   distro_fixed: z.string().describe('Kind distro only: the version of the distribution\'s package that fixes the CVE on the device\'s release (Ubuntu security data, Debian Security Tracker, Alpine Linux security database); `version` is then the device\'s full package version. Empty when the distribution\'s data does not say'),
   distro_release: z.string().describe('The device\'s release with distro_fixed ("24.04", "12", "3.23"); empty otherwise'),
   distro_pro: z.boolean().describe('distro_fixed is in Ubuntu Pro (ESM) only'),
+  source_package: z.string().optional().describe('Kind distro with distro_fixed only: the source package the device\'s package was built from, when its version differs from `version` (the two are numbered apart); distro_fixed is then a version of the source package. Absent otherwise'),
+  source_version: z.string().optional().describe('With source_package: the installed version of the source package, the one compared with distro_fixed'),
   restart_into: z.string().optional().describe('Kind distro on a Linux kernel only: the installed kernel (package release, at or above distro_fixed) the device runs after a restart, so a restart alone fixes it; absent otherwise'),
   source: z.string().describe('Where the versions come from: "NVD affected versions", "CVE.org affected versions (from the CVE record\'s CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security Tracker" / "Alpine Linux security database"'),
 })

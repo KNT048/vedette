@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/knt048/vedette/core/cveset"
+	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
@@ -2436,7 +2437,7 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 	}
 	if why, wait := distroWaits(in, v); wait { // its data for this package is not on the box yet: nothing opens or closes until it is
 		note := fmt.Sprintf("%s runs %s %s from %s's packages. %s; Vedette decides %s for this package as soon as it is in.",
-			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), in.pkgDistro.name, why, v.CVE)
+			clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), in.pkgDistro.name, why, v.CVE)
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
 	}
 	if distroUnread(in) { // a package its distribution built, of a distribution whose data Vedette does not read: asked, never NVD's
@@ -2492,7 +2493,7 @@ func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Mat
 	m.Evidence.Agent, m.Evidence.Source = false, ""
 	m.Evidence.Summary = fmt.Sprintf("%s runs %s %s from %s %s's packages. %s states that it is still triaging %s for this package, while its "+
 		"data also lists its %s package as affected by %s, with no fixed release yet (%s). This is not confirmed until %s answers.",
-		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, d.name, v.CVE, clean(d.pkg), v.CVE,
+		clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), d.name, d.release, d.name, v.CVE, clean(d.pkg), v.CVE,
 		DistroSource(d.name), d.name)
 	return m, true
 }
@@ -2924,8 +2925,12 @@ type swInfo struct {
 	// release the machine runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
 	// false, its build is the upstream one); a person's entry or any other row never is one.
 	runningUpstream bool
-	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
+	// pkgVer and pkgSrc: the package release the distribution's data is compared with and the source package of a packaged row, ""
+	// otherwise. pkgVer is the installed package's full version, or its source package's when that differs (comparesSource).
 	pkgVer, pkgSrc string
+	// pkgBin: the installed package's version when pkgVer is its source's, "" otherwise. Who built the package is read from it
+	// (buildVer), and it is the version shown.
+	pkgBin string
 	// pkgAlso: on the Red Hat family, the binary package names of the other binaries of the source rpm the row stands for at its release
 	// (sourceNames: their rows are its parts, never matched on their own); nil elsewhere. Every rule that reads the row's package in
 	// the distribution's data reads them too (pkgNames).
@@ -3010,6 +3015,29 @@ func (in swInfo) build() Origin {
 	return Origin{Kind: OriginDistro, Distro: d.id, Release: d.rel(os)}
 }
 
+// comparesSource says distribution d's data is compared with the version sv of source package src instead of the installed
+// package's version bin: the source has a version of its own (sv), and the data lists src under its own name (d.source: a signed
+// kernel source is listed under the kernel's, whose numbering its binaries carry, not the signing source's). A binary rebuild of
+// that very source ("1.2-3+b1" of "1.2-3") stays its own: a fix may name the rebuild.
+func comparesSource(d *distroData, src, bin, sv string) bool {
+	if sv == "" || sv == bin || d.source(src) != src || !debver.Valid(sv) {
+		return false
+	}
+	rebuild, ok := strings.CutPrefix(bin, sv+"+b")
+	return !ok || rebuild == "" || strings.Trim(rebuild, "0123456789") != ""
+}
+
+// buildVer is the installed package's own version, which says who built it and for which release.
+func (in swInfo) buildVer() string { return cmp.Or(in.pkgBin, in.pkgVer) }
+
+// shownPkg is the installed package version as a sentence names it, with the source package's when the data compares that one.
+func (in swInfo) shownPkg() string {
+	if in.pkgBin == "" {
+		return clean(in.pkgVer)
+	}
+	return fmt.Sprintf("%s (source package %s %s)", clean(in.pkgBin), clean(in.pkgSrc), clean(in.pkgVer))
+}
+
 // distroBuild is the distribution whose data judges an agent's packaged row s on a device whose OS is osName: nil when the feeds supply
 // none for that OS. upstream is true for a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one
 // the device's package manager says another party's archive gave, whatever its version looks like): its upstream product, judged by
@@ -3064,8 +3092,11 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
+			if sv := s.Meta.SourceVersion; comparesSource(d, in.pkgSrc, in.pkgVer, sv) {
+				in.pkgBin, in.pkgVer = in.pkgVer, sv
+			}
 			if d == ubuntuData {
-				in.pkgStream = ubuntuFamilyOf(d.source(in.pkgSrc), in.pkgVer)
+				in.pkgStream = ubuntuFamilyOf(d.source(in.pkgSrc), in.buildVer())
 			}
 		}
 	}

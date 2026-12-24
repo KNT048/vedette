@@ -252,3 +252,47 @@ func TestAListWithTheSourcePackageKeepsItsLines(t *testing.T) {
 		t.Errorf("the same list again: %d software events, want none", n)
 	}
 }
+
+// A deb's source version is a fact of the line's release: the matcher's input carries the one any agent reading of the line at the
+// same package version and source states, also when a newer reading of another agent states none, and the stored text keeps it.
+func TestMatchInputKeepsTheSourceVersionOfTheLine(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	tool := func(sourceVersion string) observe.Software {
+		return observe.Software{Display: "acme-tool", Vendor: "acme-tool", Product: "acme-tool", Version: "1.0", Confidence: 0.95, Packaged: true,
+			PkgVersion: "2:1.0-3", PkgSource: "acme-suite", Meta: observe.PkgMeta{SourceVersion: sourceVersion}}
+	}
+	send := func(ip string, src observe.Source, sw observe.Software) {
+		t.Helper()
+		e.tick(time.Hour)
+		hint := observe.AssetHint{IP: netip.MustParseAddr(ip)}
+		sightedBy(t.Context(), t, e.svc, hint, src)
+		if err := e.svc.ReplaceSoftware(e.ctx(), hint, src, nil, []observe.Software{sw}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	versions := func(ip string) []string {
+		t.Helper()
+		md, ok, err := e.svc.MatchInput(e.ctx(), e.idOf(ip))
+		if err != nil || !ok {
+			t.Fatalf("match input: %v %v", ok, err)
+		}
+		var out []string
+		for _, s := range md.Software {
+			if s.Product == "acme-tool" {
+				out = append(out, s.Meta.SourceVersion)
+			}
+		}
+		return out
+	}
+	send("192.168.20.71", observe.Osquery, tool("2.5-3"))
+	send("192.168.20.71", observe.Wazuh, tool("")) // newer: the effective reading
+	if got := versions("192.168.20.71"); !slices.Equal(got, []string{"2.5-3"}) {
+		t.Errorf("one agent states it: %q", got)
+	}
+	send("192.168.20.72", observe.Osquery, tool("2.5-3"))
+	send("192.168.20.72", observe.Wazuh, tool("2.6-1"))
+	if got := versions("192.168.20.72"); !slices.Equal(got, []string{""}) && !slices.Equal(got, []string{"2.6-1"}) {
+		t.Errorf("two agents state two: %q", got)
+	}
+}

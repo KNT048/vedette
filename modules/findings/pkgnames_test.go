@@ -36,7 +36,7 @@ type pkgRead struct {
 //
 // A new reader is classified here with its counts, or the test fails.
 var pkgReaders = map[string]pkgRead{
-	"newSWInfo":          {kind: "set", pkgSrc: 3, src: 1},
+	"newSWInfo":          {kind: "set", pkgSrc: 4, src: 1},
 	"swInfoOn":           {kind: "set", pkgSrc: 1},
 	"pkgNames":           {kind: "names", pkgSrc: 3},
 	"withPkg":            {kind: "names", pkgSrc: 1},
@@ -71,6 +71,8 @@ var pkgReaders = map[string]pkgRead{
 	"distroUnlisted":     {kind: "other", pkgSrc: 1}, // a distribution whose data names the source: the Red Hat family's data asks (silenceAsks)
 	"builtRelease":       {kind: "other", pkgSrc: 2}, // never a distribution whose data asks (silenceAsks), the only one with grouped rows
 	"lineProduct":        {kind: "other", src: 1},    // the build a package's name names, read by the line verdicts for an upstream build only (a vendor's own .deb)
+	"shownPkg":           {kind: "other", pkgSrc: 1}, // a deb row's own source package: the Red Hat family's rows never carry a source version
+	"fixedInSoftware":    {kind: "other", pkgSrc: 1}, // the same
 	"distroNative":       {kind: "other", src: 2},    // an upstream build's row (upstreamBuild), never grouped
 	"metaQueryOf":        {kind: "other", src: 1},    // the identity from package metadata, not the distribution's data
 	"installedKernel":    {kind: "other", src: 3},    // Ubuntu's and Debian's kernel images

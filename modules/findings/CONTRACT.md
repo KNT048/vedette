@@ -1688,7 +1688,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   release than a fix that carries the release's update mark (`+deb13u1`, `1ubuntu1.2`: `releaseUpdate`; a vendor's "4.0.5-1" is not
   that release's build, `TestDistroNoFix_AnUnmarkedBuildOfALaterUpstreamIsNotTheDistributions`); nor does a build whose revision names another
   release than the device's, a package left after an upgrade (`+deb12u3`, `0ubuntu0.22.04.1`, `~24.04.1`: `otherReleaseBuild`);
-  `TestDistroPackageFindingScenarios`). An Alpine package release (`-rN`) counts within its branch only: only the device's own branch's
+  `TestDistroPackageFindingScenarios`). On Ubuntu and Debian the version compared with the data is the source package's when
+  dpkg states one of its own and the data lists the source under its own name (`comparesSource`; a signed kernel source is read under
+  the kernel's and keeps the binary's, as does a `+bN` rebuild of that very source). Who built the package, for which release, and
+  the version shown and matched on a finding stay the binary's (`buildVer`); the texts and `fixed_in` (`source_package`,
+  `source_version`) name both when they differ (`TestSourceVersion_TheDataComparesTheSourcesVersion`,
+  `TestSourceVersion_WhoBuiltItIsReadFromTheBinary`). An Alpine package release (`-rN`) counts within its branch only: only the device's own branch's
   fix of the same upstream release proves a package fixed; another branch's fixes on the package's own upstream release line
   (major.minor, `apkLine`) only show a release below them (an older upstream release than every one of them), never fixed; a fix on
   another line says nothing; otherwise NVD's upstream ranges decide, on an exploited CVE as on any other (`alpineFixBranch`,
@@ -1854,7 +1859,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   maintainers write their own addresses) change nothing (`TestVendorBuild_EachFactAloneKeepsTheLineAsItWas`). Ubuntu's unchanged build
   for one of its releases (`17.0.21.1+2-1~24.04.1`, `ubuntuBackport`) is its own: its fixes compare with it and its data's silence
   rules it out like any own build, a build of another release stays apart (`otherReleaseBuild`), and its "not affected" holds only with
-  a maintainer of Ubuntu's builders (`strictOwn`; `TestDistroVerdict_UbuntuNoChangeBackportIsUbuntusBuild`). A finding the
+  a maintainer of Ubuntu's builders (`strictOwn`; `TestDistroVerdict_UbuntuNoChangeBackportIsUbuntusBuild`), or when the package
+  manager says the distribution's archive holds it: that word makes any own-form build (a plain revision, a backport) strict
+  (`TestStrictOwn_TheArchivesWordForAnOwnFormBuild`). A finding the
   distribution's word opened (`range_origin` distro) on a line later read as another party's build is never closed by a statement about
   the upstream build: the gate holds it with `origin_other_build` (`TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream`).
   A version with the distribution's mark outside its own revision form

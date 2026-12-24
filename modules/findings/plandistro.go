@@ -57,8 +57,10 @@ type distroData struct {
 	// distribution's (Alpine's apk releases).
 	upstream func(pkg string, s Software) bool
 	// applies says a fixed release of the data is about the installed build, so the two compare (the same upstream release of a
-	// backport, a later one the distribution built, an own build below the fix, Debian's kernel moving inside its series).
-	applies func(pkg, release, installed, fixed string) bool
+	// backport, a later one the distribution built, an own build below the fix, Debian's kernel moving inside its series). build is
+	// the installed package's own version, which says who built it; installed is the version the data compares (its source's when
+	// that differs).
+	applies func(pkg, release, build, installed, fixed string) bool
 	// compare orders two releases; ok is false when either cannot be read.
 	compare func(a, b string) (int, bool)
 	// choose is the row of a CVE (among its rows of the package) that decides the installed release on the device's release (osName:
@@ -107,7 +109,7 @@ var (
 	alpineData = &distroData{id: DistroAlpine, name: "Alpine Linux", is: func(o string) bool { return linuxDistro(o) == DistroAlpine },
 		os: func(a Asset) string { return cmp.Or(a.ManualOS, a.AgentOS, a.SNMPOS, a.OS) }, rel: alpineBranch, anyRelease: true, fixedOnly: true,
 		pkgOf: apkPkgOf, release: func(v string) string { _, t := apkRelease(v); return t }, source: func(src string) string { return src },
-		own: func(string, string, bool) bool { return true }, applies: func(string, string, string, string) bool { return true }, compare: apkCompare,
+		own: func(string, string, bool) bool { return true }, applies: func(string, string, string, string, string) bool { return true }, compare: apkCompare,
 		choose: chooseAlpine}
 	distroAdapters = []*distroData{ubuntuData, debianData, alpineData, rhelData}
 )
@@ -140,14 +142,14 @@ func debReleaseOf(v string) string {
 // (otherReleaseBuild: Debian 12's libssl3 3.0.17-1~deb12u3 left on a box upgraded to Debian 13 is not below Debian 13's fix
 // 3.5.1-1+deb13u1, its own release's fix may be in it). Never a kernel's of another upstream release, which is another kernel series.
 // Comparing an earlier build only opens: it can never reach or pass the fix.
-func debApplies(distro string) func(pkg, release, installed, fixed string) bool {
+func debApplies(distro string) func(pkg, release, build, installed, fixed string) bool {
 	return debAppliesBy(distro, func(pkg, v string) bool { return ownBuild(distro, pkg, v, false) })
 }
 
 // debAppliesBy is debApplies with own as the rule of the distribution's own build (an Ubuntu Pro stream's build: ubuntuStreamData).
-func debAppliesBy(distro string, own func(pkg, v string) bool) func(pkg, release, installed, fixed string) bool {
-	return func(pkg, release, installed, fixed string) bool {
-		if !own(pkg, installed) {
+func debAppliesBy(distro string, own func(pkg, v string) bool) func(pkg, release, build, installed, fixed string) bool {
+	return func(pkg, release, build, installed, fixed string) bool {
+		if !own(pkg, build) {
 			return false
 		}
 		if debver.SameUpstream(installed, fixed) || debianKernelMoves(distro, pkg, installed, fixed) {
@@ -163,13 +165,13 @@ func debAppliesBy(distro string, own func(pkg, v string) bool) func(pkg, release
 		if c < 0 { // below the fix: of the same epoch only, another epoch is another numbering (a release read without its epoch)
 			_, ei := debUpstream(installed)
 			_, ef := debUpstream(fixed)
-			return ei == ef && !otherReleaseBuild(distro, release, installed)
+			return ei == ef && !otherReleaseBuild(distro, release, build)
 		}
 		// a later upstream than the fix: the release's own build of it carries the release's update mark when the fix does (an update
 		// of a stable release); a plain revision without it ("4.0.5-1" from a vendor's own repository beside Debian's fix
 		// "4.0.2-1+deb13u1" or Ubuntu's "3.12.1-1ubuntu1.2") may be another builder's package of the same source, so the fix says
 		// nothing about it: never "not affected" by the distribution's word
-		if c > 0 && releaseUpdate(distro, fixed) && !releaseUpdate(distro, installed) {
+		if c > 0 && releaseUpdate(distro, fixed) && !releaseUpdate(distro, build) {
 			return false
 		}
 		return c > 0 && laterUpstream(installed, fixed)

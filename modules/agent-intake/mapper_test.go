@@ -298,19 +298,24 @@ func TestMapPackagesKernelFollowsTheRunningKernel(t *testing.T) {
 	}
 }
 
-// Review L1 of #732: a binary built from another source release (its Source names another epoch or upstream) gives no full
-// version; a binNMU of the same release and the signed kernels keep it.
+// A binary whose source has another version (its Source names it) keeps its own full version and carries the source's beside it;
+// one whose source version is no Debian version and names another release gives no full version.
 func TestMapPackagesSourceOfAnotherRelease(t *testing.T) {
 	t.Parallel()
 	items, _ := mapPackages(map[string][]row{"deb_packages": {
 		{"name": "openssh-server", "version": "1:9.6p1-3ubuntu13.5", "source": "openssh (1:9.7p1-1)"},
 		{"name": "sudo", "version": "1.9.15p5-3ubuntu5+b1", "source": "sudo (1.9.15p5-3ubuntu5)"},
 		{"name": "linux-image-6.1.0-18-amd64", "version": "6.1.76-1", "source": "linux-signed-amd64 (6.1.76+1)"},
+		{"name": "acme-odd", "version": "1.0-1", "source": "acme (not a version)"},
 	}}, 10)
-	want := map[string]string{"OpenSSH": "", "Sudo": "1.9.15p5-3ubuntu5+b1", "Kernel": "6.1.76-1"}
+	want := map[string][2]string{"OpenSSH": {"1:9.6p1-3ubuntu13.5", "1:9.7p1-1"}, "Sudo": {"1.9.15p5-3ubuntu5+b1", "1.9.15p5-3ubuntu5"},
+		"Kernel": {"6.1.76-1", "6.1.76+1"}, "acme-odd": {"", ""}}
+	if len(items) != len(want) {
+		t.Fatalf("%d items: %+v", len(items), items)
+	}
 	for _, it := range items {
-		if it.PkgVersion != want[it.Product] {
-			t.Errorf("%s: %q, want %q", it.Product, it.PkgVersion, want[it.Product])
+		if got := [2]string{it.PkgVersion, it.Meta.SourceVersion}; got != want[it.Product] {
+			t.Errorf("%s: %q, want %q", it.Product, got, want[it.Product])
 		}
 	}
 }
@@ -588,6 +593,20 @@ func TestObservationsDropFirmwarePlaceholders(t *testing.T) {
 	} {
 		if v, m := got(c.vendor, c.model); v != c.wantV || m != c.wantM {
 			t.Errorf("%q / %q: vendor %q model %q, want %q %q", c.vendor, c.model, v, m, c.wantV, c.wantM)
+		}
+	}
+}
+
+// Binaries of one product are one row: the one built from the lowest source release gives it its version, and its source version
+// moves with it, whatever the binaries' own numbers say.
+func TestMapPackagesLowestSourceReleaseWins(t *testing.T) {
+	t.Parallel()
+	low := row{"name": "openssh-server", "version": "1:9.6p1-9", "source": "openssh (1:9.6p1-1ubuntu1)"}
+	high := row{"name": "openssh-client", "version": "1:9.6p1-1ubuntu2", "source": "openssh"}
+	for _, rows := range [][]row{{low, high}, {high, low}} {
+		items, _ := mapPackages(map[string][]row{"deb_packages": rows}, 10)
+		if len(items) != 1 || items[0].PkgVersion != "1:9.6p1-9" || items[0].Meta.SourceVersion != "1:9.6p1-1ubuntu1" {
+			t.Errorf("%+v", items)
 		}
 	}
 }

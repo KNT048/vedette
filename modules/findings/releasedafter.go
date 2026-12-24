@@ -53,7 +53,7 @@ func distroReleasedAfterFix(in swInfo, v Vuln, d *distroData, pkg, ver string, r
 	if d.fixedOnly || d.anyRelease || !v.DistroOn[d.id] || in.pkgOrigin != PkgOriginDistribution || in.pkgRel == "" || len(rows) == 0 {
 		return distroAnswer{}, false
 	}
-	if !d.own(pkg, ver, false) || otherReleaseBuild(d.id, in.pkgRel, ver) {
+	if build := d.release(in.buildVer()); !d.own(pkg, build, false) || otherReleaseBuild(d.id, in.pkgRel, build) {
 		return distroAnswer{}, false
 	}
 	day, ok := releaseDay(d.id, in.pkgRel)
@@ -131,5 +131,5 @@ func afterFixWords(in swInfo, v Vuln, d distroAnswer) string {
 		}
 	}
 	return fmt.Sprintf("%s %s was released%s, after %s was fixed (or not affected) in every %s release its data lists for the %s package (newest listed: %s; highest fixed release: %s). %s's data does not list %s for this CVE, and this device has %s, at or above every fix (%s; release dates from Debian's distro-info-data).",
-		d.name, d.release, when, v.CVE, d.name, clean(d.pkg), d.latest, clean(d.fixed), d.name, d.release, clean(in.pkgVer), DistroSource(d.name))
+		d.name, d.release, when, v.CVE, d.name, clean(d.pkg), d.latest, clean(d.fixed), d.name, d.release, in.shownPkg(), DistroSource(d.name))
 }

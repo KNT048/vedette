@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/knt048/vedette/core/debver"
 )
 
 // Who built an installed package (PkgMeta.Origin).
@@ -24,6 +26,7 @@ const (
 const (
 	maxMetaLabel = 64  // Archive and Vendor, runes
 	maxMetaHost  = 253 // Repo, Maint and Home: a DNS name
+	maxMetaVer   = 100 // SourceVersion, bytes (the inventory's bound on a package version)
 )
 
 // PkgMeta is what the package database records about who built one installed package: the agent's deb or rpm row, the package
@@ -48,6 +51,9 @@ type PkgMeta struct {
 	// SourcePackage is the source package an rpm row was built from, as its source rpm names it ("python3.9" for python3 and
 	// python3-libs, "rpm" for rpm-libs); "" for every other row and when not known. A package name, never a person's.
 	SourcePackage string
+	// SourceVersion is the version of the source package a deb row was built from, when it differs from the binary's (dpkg's
+	// ${source:Version}); "" for every other row and when not known. The distributions' security data names source versions.
+	SourceVersion string
 }
 
 // IsZero says whether m holds nothing.
@@ -63,7 +69,8 @@ var packageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/(),&~-]*$`)
 
 // Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the three values, a host that
-// is not a DNS name, a label with other characters or an address, a source package that is not a package name); Archive and Vendor
+// is not a DNS name, a label with other characters or an address, a source package that is not a package name, a source version that is
+// not a Debian version); Archive and Vendor
 // are cut to 64 characters. It never keeps an e-mail address or a name: Maint and Home are host names only.
 func (m PkgMeta) Clean() PkgMeta {
 	var out PkgMeta
@@ -75,6 +82,9 @@ func (m PkgMeta) Clean() PkgMeta {
 	out.Repo, out.Maint, out.Home = cleanHost(m.Repo), cleanHost(m.Maint), cleanHost(m.Home)
 	if packageNameRE.MatchString(m.SourcePackage) {
 		out.SourcePackage = m.SourcePackage
+	}
+	if len(m.SourceVersion) <= maxMetaVer && debver.Valid(m.SourceVersion) {
+		out.SourceVersion = m.SourceVersion
 	}
 	return out
 }

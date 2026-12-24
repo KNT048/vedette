@@ -182,14 +182,16 @@ func cutLast(s, sep string) (before, after string, found bool) {
 
 // joinMeta is the metadata of one row two packages give (binaries of one source at one release): the first's, with the second's origin
 // when the first knows none, and no origin when the two say different ones (one build is the distribution's, the other is not). The
-// row keeps a source package only when both name the same one: packages of two source rpms in one row are of no single source.
+// row keeps a source package only when both name the same one: packages of two source rpms in one row are of no single source. The
+// source version stays the first's: it belongs to the row's package release, which the caller moves with it.
 func joinMeta(kept, other observe.PkgMeta) observe.PkgMeta {
 	src := kept.SourcePackage
 	if other.SourcePackage != src {
 		src = ""
 	}
+	sourceVersion := kept.SourceVersion
 	who := kept
-	who.SourcePackage = ""
+	who.SourcePackage, who.SourceVersion = "", ""
 	switch {
 	case who.IsZero(): // the first says nothing of who built it
 		kept = other
@@ -198,7 +200,7 @@ func joinMeta(kept, other observe.PkgMeta) observe.PkgMeta {
 	case other.Origin != "" && other.Origin != kept.Origin:
 		kept.Origin = ""
 	}
-	kept.SourcePackage = src
+	kept.SourcePackage, kept.SourceVersion = src, sourceVersion
 	return kept
 }
 

@@ -2069,10 +2069,10 @@ func (UnimplementedHandler) FindingsGetFindingsDevicesIDFirstMatch(ctx context.C
 // FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
-// and Review read whole) is answered from a kept answer computed in the background: stale while a
-// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
-// error.total (lists ready). Any other list state is computed on the request.
+// the devices it applies to. The limit=1 count is answered from a kept answer computed in the
+// background, and so is the first page, narrowed by status or not, once it was asked for: stale while
+// a newer one is computed; on a box that never computed the count, 503 findings_preparing with
+// error.done and error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/fixes
 func (UnimplementedHandler) FindingsGetFindingsFixes(ctx context.Context, params FindingsGetFindingsFixesParams) (r *FindingsGetFindingsFixesOK, _ error) {

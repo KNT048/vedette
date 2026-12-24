@@ -155,7 +155,8 @@ func (s *Service) RunPending(ctx context.Context) error {
 		if err != nil {
 			errs = append(errs, err)
 		}
-		failed := err != nil || (item.Status == "failed" && (item.Error == nil || *item.Error != errSendPart))
+		// An item with an error is a mail that went and was not recorded: never send that one again.
+		failed := item.Status == "" && err != nil || item.Status == "failed" && (item.Error == nil || *item.Error != errSendPart)
 		if trigger != triggerSched || !failed || r.tries >= len(retryAfter) {
 			delete(s.retries, d.id)
 			continue

@@ -3,9 +3,11 @@ package reports
 import (
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
 )
@@ -33,7 +35,7 @@ func (e *env) notSent() int {
 	if err != nil || !known {
 		e.t.Fatal(known, err)
 	}
-	return len(got)
+	return len(slices.DeleteFunc(got, func(p health.Problem) bool { return p.Unknown }))
 }
 
 // A scheduled send that reaches nobody is tried again in the same history row, and reported once no try is left.
@@ -49,6 +51,10 @@ func TestAFailedScheduledSendIsTriedAgain(t *testing.T) {
 	mustNoErr(t, e.svc.RunPending(e.ctx())) // not yet
 	if e.notSent() != 0 {
 		t.Fatal("reported while a retry waits")
+	}
+	// What was told before stays open meanwhile: the check says it does not know.
+	if got, _, err := e.svc.HealthChecks()[0].Run(e.ctx()); err != nil || len(got) != 1 || !got[0].Unknown {
+		t.Fatalf("while a retry waits: %+v, %v", got, err)
 	}
 	for _, wait := range retryAfter {
 		e.clock.Advance(wait)
@@ -106,5 +112,29 @@ func TestASkippedScheduledReportIsReported(t *testing.T) {
 	}))
 	if e.notSent() != 1 {
 		t.Fatal("a skip for a fault is not reported")
+	}
+}
+
+// A mail that went out and could not be written to the history is not mailed again.
+func TestASentReportThatCannotBeRecordedIsNotMailedAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.seed()
+	e.saveRecipients("boss@acme.example")
+	e.scheduleOn()
+	mustNoErr(t, e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), `CREATE TRIGGER rep_history_full BEFORE INSERT ON rep_history BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+		return err
+	}))
+	e.markDue()
+	if err := e.svc.RunPending(e.ctx()); err == nil {
+		t.Fatal("the failed write is not said")
+	}
+	for _, wait := range retryAfter {
+		e.clock.Advance(wait)
+		mustNoErr(t, e.svc.RunPending(e.ctx()))
+	}
+	if n := e.mail.count(); n != 1 {
+		t.Fatalf("mails = %d", n)
 	}
 }

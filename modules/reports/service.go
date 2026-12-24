@@ -318,7 +318,10 @@ func (s *Service) send(ctx context.Context, trigger, by, id string) (SentItem, e
 		return s.auditTx(wctx, tx, actor, "report.send", def.ID, fmt.Sprintf("%s, %s, %d recipients", trigger, status, len(to)))
 	})
 	if err != nil {
-		return SentItem{}, fmt.Errorf("reports: recording the send: %w", err)
+		if status != "sent" && errText != errSendPart {
+			item = SentItem{}
+		} // else the mail went: the caller must not send it again
+		return item, fmt.Errorf("reports: recording the send: %w", err)
 	}
 	return item, nil
 }

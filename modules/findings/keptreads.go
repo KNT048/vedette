@@ -576,10 +576,11 @@ func (h *FindingHandlers) PublicChanged(ctx context.Context, urgent bool) {
 // kept answer is computed again in the background, at once.
 func (h *FindingHandlers) FeedsMoved(ctx context.Context) { h.kept.outsideChanged(ctx, true) }
 
-// DevicesChanged says a device the lists show changed outside the findings (inventory's events: added, approved, ignored, edited,
-// deleted): every kept answer is computed again once such changes are quiet.
-func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
-	h.svc.devGen.Add(1)
+// DevicesChanged says devices the lists show changed outside the findings (inventory's events: added, approved, ignored, edited,
+// deleted; no ids: any device): what is kept of them is computed again at the next read (displayKept), and every kept answer once such
+// changes are quiet.
+func (h *FindingHandlers) DevicesChanged(ctx context.Context, ids ...string) {
+	h.svc.display.changed(partChange{all: len(ids) == 0, devices: setOf(ids)})
 	h.watchWrites()
 	h.kept.outsideChanged(ctx, false)
 }

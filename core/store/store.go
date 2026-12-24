@@ -142,6 +142,7 @@ func openPool(abs string, writer, incremental bool) (*sql.DB, error) {
 	q.Add("_pragma", "synchronous(NORMAL)")
 	if writer {
 		q.Set("_txlock", "immediate") // BEGIN IMMEDIATE: take the write lock up front, no upgrade deadlocks
+		q.Add("_pragma", fmt.Sprintf("journal_size_limit(%d)", walKeepBytes))
 	} else {
 		q.Set("mode", "ro") // read-only at the file level: even PRAGMA query_only=0 cannot enable writes
 		q.Add("_pragma", "query_only(1)")
@@ -176,6 +177,11 @@ const (
 	readerMmapBytes = 256 << 20
 	readerIdleTime  = 5 * time.Minute
 )
+
+// walKeepBytes is how large the write-ahead log's file stays once its content is in the database file. A read that lasts while a feed
+// loads makes the log grow by all that is written meanwhile (hundreds of MB on a new box), and SQLite otherwise keeps the file at its
+// largest for good.
+const walKeepBytes = 64 << 20
 
 // ReaderIdleConns is how many connections the reader pool keeps open between reads. A read that finds them all busy opens a new
 // connection, which is closed again when it is returned: opening one applies the DSN pragmas and parses the whole schema, and its page

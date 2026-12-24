@@ -155,6 +155,9 @@ type Service struct {
 	needMu     sync.Mutex // guards needSeen and needAt: which distributions the devices run, as readiness last read them
 	needSeen   map[string]bool
 	needAt     time.Time
+	storedMu   sync.Mutex // guards stored: how many CVEs of nvd-recent's window are in, once storedOK (recentHave)
+	stored     int
+	storedOK   bool
 	idleMu     sync.Mutex
 	distroIdle map[string]bool // The distribution feeds the last check found no device for
 

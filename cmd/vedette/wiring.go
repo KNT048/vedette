@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -492,19 +493,20 @@ type vulnCache struct {
 	vulnsRead    uint64
 	// askedAt: when a person's read (a request a signed-in viewer made) last asked for the list or pinned entries (warmreads.go)
 	askedAt time.Time
-	// used: the pinned CVEs a read other than the warm-reads job's asked for since the job last read the entries again: only those
-	// are read again (refreshPinned), so the kept set follows what is read
-	used map[string]bool
 	// base ends the shared reads when the service stops (nil: they run to their end); read under mu
 	base context.Context
 	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
 	testRead, testWait func()
 	// pinned: the entries of a few CVEs (a reader of pinned CVEs alone: the release of a fix block, a CVE's page, the lines of possible
-	// CVEs), by CVE, as read under pinnedStamp (MatchStamp and PullStamp) at most pinnedTTL ago; a CVE read with no entry is kept as
-	// absent. The lists read the same few thousand CVEs at every call, and reading their ranges again took most of each answer.
-	pinnedStamp string
-	pinnedAt    time.Time
-	pinned      map[string]*findings.Vuln
+	// CVEs), by CVE, without the distributions' state (distro); nil: a CVE read with no entry. The lists read the same few thousand
+	// CVEs at every call, and reading their ranges again took most of each answer. It has a lock of its own.
+	pinned cveKept[*findings.Vuln]
+	// distro: the distributions' state as the pinned entries are given it at every read, as read under distroStamp (PullStamp) at
+	// distroAt; distroSays is distroState.says of it
+	distro      distroState
+	distroSays  string
+	distroStamp string
+	distroAt    time.Time
 	now         func() time.Time // the clock of pinnedTTL; nil: time.Now
 	// match: the entries every device's match set is put together from, under the current feeds state (matchkept.go); testBuilt and
 	// testAwait, in tests only (set before any read): called when a build of them starts and when a set waits for another's (the CVEs
@@ -547,8 +549,8 @@ func clipVuln(v findings.Vuln) findings.Vuln {
 	return v
 }
 
-// pinnedTTL bounds how long an entry read for pinned CVEs is kept when no pull moved the stamps: the line sources' support ends and
-// staleness are read against the clock.
+// pinnedTTL bounds how long an entry read for pinned CVEs is kept when no write concerns it (cveKept): the line sources' support ends
+// and staleness are read against the clock.
 const pinnedTTL = 10 * time.Minute
 
 // Exploited is feeds' reading of every exploitation signal of any age (findings.Feeds.Exploited): findings never groups such a CVE under
@@ -868,119 +870,98 @@ func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) 
 	return a.matchSet(ctx, scope)
 }
 
-// pinnedSet is MatchSet for a scope of pinned CVEs alone: the kept entries of the CVEs read under the current stamps, the others read
-// now (one MatchSet of them) and kept. Each entry is the one MatchSet gives for the same CVEs: a pinned read's entry never depends on the
-// other CVEs asked with it.
+// pinnedSet is MatchSet for a scope of pinned CVEs alone: the kept entries, the others read now (one MatchSet of them) and kept, each
+// with the distributions' state as it is now. Each entry is the one MatchSet gives for the same CVEs: a pinned read's entry never
+// depends on the other CVEs asked with it.
 func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings.Vuln, error) {
-	a.cache.noteAsk(ctx)
-	ms, err := a.st.MatchStamp(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ps, err := a.st.PullStamp(ctx)
-	if err != nil {
-		return nil, err
-	}
 	c := a.cache
-	now := time.Now()
-	if c.now != nil {
-		now = c.now()
+	c.noteAsk(ctx)
+	at, err := c.pinned.follow(ctx, a.st, c.clock())
+	if err != nil {
+		return nil, err
 	}
-	stamp := ms + "\x00" + ps
-	c.mu.Lock()
-	if c.pinned == nil || c.pinnedStamp != stamp || now.Sub(c.pinnedAt) >= pinnedTTL || now.Before(c.pinnedAt) {
-		c.pinned, c.pinnedStamp, c.pinnedAt = map[string]*findings.Vuln{}, stamp, now
+	ds, _, err := a.distroNow(ctx)
+	if err != nil {
+		return nil, err
 	}
-	view := make(map[string]*findings.Vuln, len(cves)) // this call's entries; nil: no entry
-	var miss []string
-	warm := ctx.Value(warmKey{}) != nil
-	if !warm && c.used == nil {
-		c.used = map[string]bool{}
-	}
-	for _, cve := range cves {
-		if _, done := view[cve]; done {
-			continue
-		}
-		if !warm {
-			c.used[cve] = true
-		}
-		v, ok := c.pinned[cve]
-		if !ok {
-			miss = append(miss, cve)
-		}
-		view[cve] = v // a miss is nil until read below
-	}
-	c.mu.Unlock()
+	view, miss := c.pinned.get(ctx, cves)
 	if len(miss) > 0 {
-		read, err := a.matchSet(ctx, findings.MatchScope{Pinned: miss})
+		read, err := a.pinnedEntries(ctx, miss)
 		if err != nil {
 			return nil, err
 		}
-		for i := range read {
-			if _, asked := view[read[i].CVE]; asked {
-				v := clipVuln(read[i])
-				view[read[i].CVE] = &v
-			}
+		if err := c.pinned.put(ctx, a.st, at, read); err != nil {
+			return nil, err
 		}
-		c.mu.Lock()
-		if c.pinnedStamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
-			for _, cve := range miss {
-				c.pinned[cve] = view[cve]
-			}
-		}
-		c.mu.Unlock()
+		maps.Copy(view, read)
 	}
 	out := make([]findings.Vuln, 0, len(view))
 	for _, v := range view {
 		if v != nil {
-			out = append(out, *v)
+			e := *v
+			ds.set(&e)
+			out = append(out, e)
 		}
 	}
 	slices.SortFunc(out, func(x, y findings.Vuln) int { return strings.Compare(x.CVE, y.CVE) })
 	return out, nil
 }
 
-// refreshPinned reads again the entries of the kept CVEs read since its last run (whatever stamp they were read under) and puts them in at once under
-// stamp, the stamps read before: a reader never finds them missing while they are read (the warm-reads job, before they expire or
-// once a stamp moved). Nothing is put in when a stamp moved during the read.
-func (a findingsFeeds) refreshPinned(ctx context.Context, stamp string, now time.Time) error {
-	c := a.cache
-	c.mu.Lock()
-	var cves []string
-	for cve := range c.pinned {
-		if c.used[cve] { // the CVEs read since the last renewal: the others leave the kept set
-			cves = append(cves, cve)
-		}
-	}
-	c.used = nil
-	c.mu.Unlock()
-	if len(cves) == 0 {
-		return nil
+// pinnedEntries is the entry of each of these CVEs, nil for one the catalogue holds nothing of: put together from the entries the
+// devices' match sets keep (keptPinned: a match just read the entries of the findings it opened), else read from the catalogue.
+func (a findingsFeeds) pinnedEntries(ctx context.Context, cves []string) (map[string]*findings.Vuln, error) {
+	out, cves, err := a.keptPinned(ctx, cves)
+	if err != nil || len(cves) == 0 {
+		return out, err
 	}
 	read, err := a.matchSet(ctx, findings.MatchScope{Pinned: cves})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	fresh := make(map[string]*findings.Vuln, len(cves))
 	for _, cve := range cves {
-		fresh[cve] = nil // kept as absent unless read
+		out[cve] = nil
 	}
 	for i := range read {
-		if _, asked := fresh[read[i].CVE]; asked {
+		if _, asked := out[read[i].CVE]; asked {
 			v := clipVuln(read[i])
-			fresh[read[i].CVE] = &v
+			out[v.CVE] = &v
 		}
 	}
-	if now, err := feedsStamps(ctx, a.st); err != nil || now != stamp {
-		return err
-	}
-	c.mu.Lock()
-	c.pinned, c.pinnedStamp, c.pinnedAt = fresh, stamp, now
-	c.mu.Unlock()
-	return nil
+	return out, nil
 }
 
-// feedsStamps is MatchStamp and PullStamp as the kept entries and records key on them.
+// distroNow is distroState as the kept pinned entries are given it, with what it says of the distributions' feeds in words
+// (distroState.says): read again once a write of the feeds moved PullStamp, and after distroFreshTTL (what the clock changes).
+func (a findingsFeeds) distroNow(ctx context.Context) (distroState, string, error) {
+	c := a.cache
+	if c == nil {
+		ds, err := a.distroState(ctx)
+		return ds, ds.says(), err
+	}
+	stamp, err := a.st.PullStamp(ctx) // before the data: what is kept under it is at least as new as it
+	if err != nil {
+		return distroState{}, "", err
+	}
+	now := c.clock()
+	c.mu.Lock()
+	if c.distroStamp == stamp && now.Sub(c.distroAt) < distroFreshTTL && !now.Before(c.distroAt) {
+		ds, says := c.distro, c.distroSays
+		c.mu.Unlock()
+		return ds, says, nil
+	}
+	c.mu.Unlock()
+	ds, err := a.distroState(ctx)
+	if err != nil {
+		return distroState{}, "", err
+	}
+	says := ds.says()
+	c.mu.Lock()
+	c.distro, c.distroSays, c.distroStamp, c.distroAt = ds, says, stamp, now
+	c.mu.Unlock()
+	return ds, says, nil
+}
+
+// feedsStamps is MatchStamp and PullStamp: they move with every write of the feeds' data.
 func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	ms, err := st.MatchStamp(ctx)
 	if err != nil {
@@ -993,18 +974,35 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	return ms + "\x00" + ps, nil
 }
 
-var _ findings.StampedFeeds = findingsFeeds{}
+var _ findings.FollowedFeeds = findingsFeeds{}
 
-// Stamp implements findings.StampedFeeds: PullStamp alone, which every write of the feeds' data moves (MatchStamp counts the exploited
-// list's catalogue rows, too much for every page).
-func (a findingsFeeds) Stamp(ctx context.Context) (string, error) {
+// Changed implements findings.FollowedFeeds from feeds' journal (feedsSince). A position is the journal's, with which distributions'
+// feeds are on or loading: whether a package's own distribution speaks for it decides how its ranges are read (findings distroDecides).
+func (a findingsFeeds) Changed(ctx context.Context, since string) (now string, all bool, cves []string, err error) {
 	if a.on != nil && !a.on() { // the module is off: it answers nothing, whatever its data
-		return "off", nil
+		return "off", since != "off", nil, nil
 	}
 	if a.cache != nil { // every page that shows findings asks: a person looking keeps the reads warm, also when the answer is a kept one
 		a.cache.noteAsk(ctx)
 	}
-	return a.st.PullStamp(ctx)
+	var at feedsAt
+	seq, rest, _ := strings.Cut(since, ";")
+	set, rest, _ := strings.Cut(rest, ";")
+	global, was, known := strings.Cut(rest, "\x00")
+	if known {
+		at.global = global
+		at.seq, _ = strconv.ParseUint(seq, 10, 64)
+		at.set, _ = strconv.ParseUint(set, 10, 64)
+	}
+	to, all, cves, err := feedsSince(ctx, a.st, at)
+	if err != nil {
+		return "", false, nil, err
+	}
+	_, says, err := a.distroNow(ctx)
+	if err != nil {
+		return "", false, nil, err
+	}
+	return fmt.Sprintf("%d;%d;%s\x00%s", to.seq, to.set, to.global, says), all || !known || says != was, cves, nil
 }
 
 // matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries): from the kept entries with a
@@ -1501,6 +1499,11 @@ func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	return d, err
 }
 
+// says is which distributions' feeds are on, loading or owe their first download, as one text.
+func (d distroState) says() string {
+	return fmt.Sprint(d.loading, d.on, d.first) // fmt writes a map by its sorted keys
+}
+
 // set puts d on v.
 func (d distroState) set(v *findings.Vuln) {
 	v.DistroLoading, v.DistroOn, v.DistroKept, v.DistroFirstLoad, v.DistroFresh = d.loading, d.on, d.kept, d.first, d.fresh
@@ -1923,7 +1926,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
 	makers := &findingsMakers{st: fs.Store(), on: feed.on}
 	cfg.Makers = makers.answer
-	if d.Findings, err = findings.NewService(cfg); err != nil {
+	if d.Findings, err = findings.NewService(cfg); err != nil { //nolint:contextcheck // it follows every commit for as long as the service lives, not this call
 		return err
 	}
 	d.FindingsFeeds = &feed
@@ -2047,7 +2050,14 @@ func subscribe(d deps) {
 	d.Bus.Subscribe(events.Subscriber{Name: "findings.kept-lists", Events: []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated,
 		inventory.EventAssetDeleted, inventory.EventAssetApproved, inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged},
 		ReconciledBy: events.AtStart, Handle: func(ctx context.Context, e events.Event) error {
-			return on("findings", func(ctx context.Context, _ any) error { d.FindingHandlers.DevicesChanged(ctx); return nil })(ctx, e.Data)
+			return on("findings", func(ctx context.Context, data any) error {
+				var ev inventory.AssetEvent
+				if err := eventInto(data, &ev); err != nil {
+					return err
+				}
+				d.FindingHandlers.DevicesChanged(ctx, ev.AssetID)
+				return nil
+			})(ctx, e.Data)
 		}})
 	// The public targets' issues are assets of the lists too: a scan that wrote them, a person's handling and an acceptance that ran
 	// out outside a scan, and a target's deletion count them again, and so does the module's being switched on or off.

@@ -127,8 +127,7 @@ type Service struct {
 	gen       atomic.Uint64                         // counts committed writes: GET /findings/overview computes a new answer when it moves (overview.go)
 	pub       atomic.Pointer[publicHolder]          // External exposure's public issues (FindingHandlers.SetPublic, WithPublic); nil: none
 	onChange  atomic.Pointer[func(context.Context)] // asks the overview for a new answer after each write (changed); nil until Home is served
-	devGen    atomic.Uint64                         // counts changes of devices the lists show (FindingHandlers.DevicesChanged): part of displayKey
-	display   displayKept                           // the whole-box derivations the display reads share (displaykept.go)
+	display   displayKept                           // each device's part of the derivations the display reads share (displaykept.go)
 	stamps    stamps                                // each device's match stamp of its last full match (matchstamp.go)
 	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
 	// auditPairs: each device the pass counts is also checked for related pairs without a state (deviceCover.unanswered). Set by the
@@ -148,6 +147,7 @@ type Service struct {
 	idCache    identityCache       // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState       // the one identification run at a time (aiidentity.go)
 	first      firstState          // the one first-match run at a time (firstmatch.go)
+	passed     passedOver          // the devices to match again for a product chosen while they were matched (aiidentity.go)
 	aiLines    aiLines             // the lines the identification or the first-match check asks the AI about now (aiidentity.go)
 	community  communityState      // the shared research feed core received, and the one pass that applies it (community.go)
 	sharedIDs  sharedIdentityState // the signed identity feed's identifications, in memory only (community_identity.go)
@@ -168,6 +168,7 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	}
 	svc := &Service{cfg: cfg, now: now}
 	svc.cfg.Inventory = aiInventory{Inventory: cfg.Inventory, s: svc} // every match reads the AI's identifications (aiidentity.go)
+	svc.watchParts()
 	return svc, nil
 }
 
@@ -721,10 +722,11 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 	matched := readings.match(haveBefore)
 	ph.mark("match")
 	var res UpsertResult
+	named := false // the products chosen for its lines moved meanwhile, and the match stands for the older ones (sameReading)
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		ph.mark("writer_wait")
 		defer ph.mark("write")
-		res = UpsertResult{}
+		res, named = UpsertResult{}, false
 		// A match read before a person ignored the device writes nothing; asked inside the write.
 		if ig, err := s.cfg.Inventory.IsIgnored(ctx, a.ID); err != nil {
 			return fmt.Errorf("findings: reading whether the device is ignored: %w", err)
@@ -743,7 +745,11 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 				return nil // deleted (or ignored) since the match was computed
 			}
 			fresh.winList, fresh.windowLines = a.winList, a.windowLines
-			if changed = !reflect.DeepEqual(fresh, a); changed && reread == rereadRetry {
+			// who rejected a product and whether a shared identification is gone say how a finding closes, not what matches: as they are now
+			a.rejectedBy, a.sharedGone = fresh.rejectedBy, fresh.sharedGone
+			var same bool
+			same, named = sameReading(a, fresh, before)
+			if changed = !same; changed && reread == rereadRetry {
 				return errDeviceMoved // before anything is written
 			}
 			if changed {
@@ -812,7 +818,40 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 	if err != nil {
 		return UpsertResult{}, err
 	}
+	if reread != readOnce {
+		s.passOver(a.ID, named)
+	}
 	return res, nil
+}
+
+// sameReading says the match of a, a device as it was read before, stands for fresh, the device as it reads now: nothing of it differs
+// but the products chosen for its lines (named: some do). A run of the identification stores a few names every few seconds, and a device
+// with hundreds of programs takes longer than that to match: it was matched again for every answer, at last inside the write. The match
+// is right for what it read, as one that ended a moment earlier would be, and the device is matched again for its new products (passOver).
+// Two things are a change of the device: a product a person said the line is not (their word counts at once: the match would open a
+// finding on it), and, on a line with a finding of fs (the device's) that rests on a chosen product, a product chosen meanwhile (it may
+// be what holds the finding, which would close and open again).
+func sameReading(a, fresh Asset, fs []Finding) (same, named bool) {
+	if len(a.Software) == len(fresh.Software) {
+		fresh.Software = slices.Clone(fresh.Software)
+		for i := range fresh.Software {
+			was, now := a.Software[i].AIProduct, fresh.Software[i].AIProduct
+			if was != nil && was.meta != "" || now != nil && now.meta != "" || reflect.DeepEqual(was, now) {
+				continue // what the package's own metadata names, or nothing new
+			}
+			if was != nil && fresh.rejectedBy[nameKey{was.Publisher, was.Name}][productid.NormKey(was.Vendor, was.Product)] != "" {
+				continue
+			}
+			if now != nil && slices.ContainsFunc(fs, func(f Finding) bool {
+				return f.SoftwareID == fresh.Software[i].ID && f.Evidence != nil && f.Evidence.Identity != nil && weakMethod(f.Evidence.Identity.Method)
+			}) {
+				continue
+			}
+			fresh.Software[i].AIProduct, named = was, true
+		}
+	}
+	same = reflect.DeepEqual(fresh, a)
+	return same, same && named
 }
 
 // haveScope drops the matches that "I have this" on Home does not cover (INV-11). On the one device "I have this"

@@ -57,7 +57,15 @@ lock first, then a slot, so saves queued on one device never hold up another dev
 answers the difference; a result that comes later is read by the web's shell on any page (`OutcomeFollower`), which refreshes the
 lists and says it. No match runs inside the write: a device that changed while it was matched (read again inside the write, before
 anything is written) is read and matched again outside it, three tries in all (two in the hourly pass), and only the last one matches inside the write
-(`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
+(`rereadMode`, `matchTries`); findings that changed meanwhile only assemble the result again from the same readings. The products
+chosen for its lines (by the identification, the first-match check or the shared feed) moving meanwhile are no such change
+(`sameReading`): a run stores a few names every few seconds, and a device with hundreds of programs takes longer than that to match. The
+match stands for what it read, and the device is matched again once no run is under way (`passOver`, `matchPassedOver`). Two things have it
+matched again at once: a product a person said the software is not ("Not this product" counts for the match under way too), and a product
+chosen for a line with a finding that rests on a chosen one, so that finding never closes and opens. A pass, which reads every device
+first, reads one again that was matched by itself since (`matchLedger.endedSince`), so its older reading never undoes a newer match.
+`TestMatch_ANameIdentifiedMeanwhileIsNoChangeOfTheDevice`, `TestMatch_ADevicePassedOverIsMatchedAgain`,
+`TestMatch_APersonsNotThisProductIsAChangeOfTheDeviceBeingMatched`, `TestReconcile_APassNeverPutsAnOlderReadingOverANewerMatch`. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
 saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
 ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
 running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
@@ -344,7 +352,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-7 One match pass.** Reconcile reads every device and asks feeds once for the match set (`Feeds.MatchSet`). A CVE that matches
   with version evidence is a finding whatever its urgency. Every finding whose CVE is in the set and that the pass no longer detects
   goes away the way the data says. A pass that changes nothing writes nothing; a device whose inputs did not move is not matched
-  again (`matchstamp.go`). Findings tells feeds which CVEs to keep (`PinnedCVEs`).
+  again (`matchstamp.go`): what a distribution's data says is an input of the devices that run its packages alone, and an EPSS score of
+  those with a finding or question of the CVE (`TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain`). Findings tells feeds
+  which CVEs to keep (`PinnedCVEs`).
   The match after one device's change (`OnMatchChanged`) and the pass decide a (device, CVE) the same way: one matcher on the same
   inputs. Feeds hands every CVE with every row of it, whichever devices or findings reached it (an entry never depends on the scope a
   match asks with; a CVE record's list is complete by its author's rows, not another publisher's, and another publisher's row that does not state
@@ -361,7 +371,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `store.WatchRows`): only those entries are built again and the exploited lists' part takes their new entries; a change of what every
   entry reads (the CNA list, release lines, a feed switched, the CNA list's freshness, or a write the hook could not name) builds every
   entry again. What the clock changes (the distributions' state, the reporting window, the line sources' freshness) and EPSS (its
-  daily pull writes every row) are read again for every set, so a kept entry is never older than the data. What a scope reaches (the
+  daily pull writes every row) are read again for every set, so a kept entry is never older than the data. A page of a pull does not
+  stop an entry that is being built of another CVE: the next state takes it. The entries of pinned CVEs and the CVEs' records, which the
+  pages read, follow the same journal, per CVE (`cveKept` in `cmd/vedette`; `TestWiringKeptAnswersFollowEveryWrite`). What a scope reaches (the
   CVEs its products' ranges, a vendor's own rows of them and its packages' distribution rows name) is kept the same way, per the
   products and packages it reads: a newer state reads again only whether the changed CVEs are reached (feeds `RangeCVEsOf`,
   `DistroCVEsOf`); the line sources' CVEs are read for every set. `TestWiringKeptMatchSetIsTheCataloguesSet`,
@@ -2417,13 +2429,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
   ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure
   to report (`TestKeptLists_TheServiceStoppingEndsTheBackground`, `TestOverview_TheServiceStoppingEndsTheBackground`).
-- **INV-74** Every read that shows findings shares two derivations of the whole box while nothing changed: the possible CVEs and the step of
-  each fix block (displaykept.go, `displayTx`). A kept value belongs to one state: the findings' writes, the devices' changes, the
-  feeds' stamp, the learned Windows releases and the ignored devices; any of them moving retires it, and a person's saved change moves
-  the state before its answer goes out. It is computed from a read that saw that state, kept only when nothing was left out
-  (`TestDisplayKept_AnIncompleteAnswerIsNotKept`), and never older than 10 minutes. What depends on the clock or on this process's
-  memory (due, held, unread) is set on every read. A read that decides what is written (`FixFindings`, `ConfirmReview`, a check's or
-  the research worker's choice) always computes (`TestDisplayKept_DecidingReadsCompute`).
+- **INV-74** Every read that shows findings puts two derivations together from kept parts, one part a device: its possible CVEs, and the
+  step of each of its fix blocks (displaykept.go, `displayTx`). A change retires the parts that read what changed, and no others: the
+  device's findings and questions, the checks and readings of its CVEs (the database tells of every commit, `partTables`), its rows as
+  the matcher reads them (inventory's events, an identity of one of its software names, a Windows release learned), whether a person
+  ignored it, and what Feeds says about the CVEs the part asked for (`readsCVEs`, `FollowedFeeds`). A new box writes a page of a pull
+  every few seconds for hours: it costs the pages nothing unless it names a CVE they show, and a match costs them the part of its device.
+  A read is told of every change from before its transaction begins, so it is never served, and never leaves, a part of another state
+  than its own (`TestDisplayKept_TheShownAnswerIsAlwaysTheComputedOne`, `TestDisplayKept_AnOlderTransactionKeepsNothing`). A part is kept
+  only when nothing was left out (`TestDisplayKept_AnIncompleteAnswerIsNotKept`) and serves for 10 minutes at most. What depends on the
+  clock or on this process's memory (due, held, unread) is set on every read. A read that decides what is written (`FixFindings`,
+  `ConfirmReview`, a check's or the research worker's choice) always computes (`TestDisplayKept_DecidingReadsCompute`).
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

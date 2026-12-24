@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -213,31 +215,53 @@ func TestWarmReads_ReadsAfterAPullAndBeforeExpiryWhileSomeoneLooks(t *testing.T)
 	if reads.Load() != base+1 {
 		t.Fatalf("once the stamps stood still: %d reads, want 1", reads.Load()-base)
 	}
-	pin(person, "CVE-2026-91001") // read again; CVE-2026-91004 is not
-	feed.cache.mu.Lock()
-	at := feed.cache.pinnedAt
-	feed.cache.mu.Unlock()
+	entries := func() (born time.Time, cves []string) {
+		feed.cache.pinned.mu.Lock()
+		defer feed.cache.pinned.mu.Unlock()
+		for cve, v := range feed.cache.pinned.m {
+			if v != nil {
+				cves = append(cves, cve)
+			}
+		}
+		slices.Sort(cves)
+		return feed.cache.pinned.born, cves
+	}
+	at, cves := entries()
+	if want := []string{"CVE-2026-91001", "CVE-2026-91004"}; !slices.Equal(cves, want) {
+		t.Fatalf("after pulls that wrote other CVEs %v are kept, want %v still", cves, want)
+	}
 	now = at.Add(pinnedTTL - warmAhead) // before the entries expire
 	run()
-	feed.cache.mu.Lock()
-	v, kept := feed.cache.pinned["CVE-2026-91001"]
-	_, unread := feed.cache.pinned["CVE-2026-91004"]
-	renewed := feed.cache.pinnedAt
-	feed.cache.mu.Unlock()
-	if !kept || v == nil || !renewed.Equal(now) {
-		t.Fatalf("before expiry: kept %v entry %v renewed at %v, want the entry read again at %v", kept, v != nil, renewed, now)
+	if at, cves = entries(); !at.Equal(now) || len(cves) != 2 {
+		t.Fatalf("before expiry: %v kept since %v, want both read again at %v", cves, at, now)
 	}
-	if unread {
-		t.Fatal("an entry nobody read since the last renewal is still kept")
-	}
-	now = renewed.Add(pinnedTTL) // expired, nobody read in between: left to the next person's read
-	pin(person)
+	pin(person, "CVE-2026-91001") // read again; CVE-2026-91004 is not
+	now = at.Add(pinnedTTL - warmAhead)
 	run()
-	feed.cache.mu.Lock()
-	again := feed.cache.pinnedAt
-	feed.cache.mu.Unlock()
-	if !again.Equal(renewed) {
+	if at, cves = entries(); !at.Equal(now) || !slices.Equal(cves, []string{"CVE-2026-91001"}) {
+		t.Fatalf("at the next renewal: %v kept since %v, want the entry read since the last one, read again at %v", cves, at, now)
+	}
+	now = at.Add(pinnedTTL) // expired: left to the next person's read
+	feed.cache.noteAsk(person)
+	run()
+	if again, _ := entries(); !again.Equal(at) {
 		t.Fatalf("expired entries were renewed at %v", again)
+	}
+}
+
+// A new box's pulls write for hours: what the pages share is computed at every check all the same, never only once they stop.
+func TestWarmReads_ThePagesPartsAreKeptWhileAPullWrites(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	w, kept := &readWarmer{}, 0
+	for i := range 4 {
+		seedListed(t, s, fmt.Sprintf("CVE-2026-9105%d", i)) // the pull's next page: the stamps moved since the last check
+		if err := w.run(t.Context(), *s.d.FindingsFeeds, nil, nil, func(context.Context) error { kept++; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if kept != i+1 {
+			t.Fatalf("after %d checks the pages' parts were computed %d times", i+1, kept)
+		}
 	}
 }
 
@@ -270,7 +294,7 @@ func TestWarmReads_FreshBoxBeforeAnyPullIsNotAnError(t *testing.T) {
 	}
 }
 
-// A person who reads only kept answers still counts as looking: every such read asks for the feeds' stamp.
+// A person who reads only kept answers still counts as looking: every such read asks what changed in the feeds.
 func TestWarmReads_AKeptAnswerCountsAsSomeoneLooking(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -280,11 +304,11 @@ func TestWarmReads_AKeptAnswerCountsAsSomeoneLooking(t *testing.T) {
 		defer feed.cache.mu.Unlock()
 		return !feed.cache.askedAt.IsZero()
 	}
-	if stamp, err := feed.Stamp(t.Context()); err != nil || stamp == "" || asked() {
+	if at, _, _, err := feed.Changed(t.Context(), ""); err != nil || at == "" || asked() {
 		t.Fatalf("a job's read: %v, counted as a person %v", err, asked())
 	}
 	person := server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Viewer})
-	if _, err := feed.Stamp(person); err != nil || !asked() {
+	if _, _, _, err := feed.Changed(person, ""); err != nil || !asked() {
 		t.Fatalf("a person's read: %v, counted %v", err, asked())
 	}
 }

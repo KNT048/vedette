@@ -801,6 +801,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	// device that cannot be read stays in it: a pass without its counts (it has none yet after a start) is of part of the inventory.
 	covered := make(map[string]bool, len(ids))
 	assets := make([]Asset, 0, len(ids))
+	readAt := time.Now() // no device was read before
 	for _, id := range ids {
 		live[id] = true
 		if err := ctx.Err(); err != nil {
@@ -858,9 +859,9 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 	}
 	matched := make(map[string]bool, len(assets))
-	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
+	// writeDevice matches device a, read at at or later, and adds what it changed; it says what the match left for the coverage.
 	// read: what a device that changed since the pass read it does (rereadMode).
-	writeDevice := func(a Asset, read rereadMode) (passCount, error) {
+	writeDevice := func(a Asset, at time.Time, read rereadMode) (passCount, error) {
 		// under the device's lock, as every match of it (outcome.go): the pass waits for a person's match of it or the reader's. It
 		// records no mark: its device and catalogue were read before the lock, so it never makes another match needless.
 		if err := s.matches.acquire(ctx, a.ID); err != nil {
@@ -868,6 +869,20 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 		defer s.matches.release(a.ID)
 		defer s.olderWait.done(a.ID)
+		// A pass reads every device first and may come to this one minutes later. Matched by itself meanwhile (a person's word, a report,
+		// a product chosen or taken away), it is read again: an older reading never takes the place of a newer one (sameReading lets a
+		// match stand while the chosen products move, so the write alone would not see it).
+		if s.matches.endedSince(a.ID, at) {
+			fresh, ok, err := s.cfg.Inventory.MatchInput(ctx, a.ID)
+			if err != nil {
+				return countNone, fmt.Errorf("reading the device: %w", err)
+			}
+			if !ok { // deleted (or ignored) meanwhile
+				delete(covered, a.ID)
+				return countLeft, nil
+			}
+			a = fresh
+		}
 		s.stamps.drop(a.ID) // kept again only once both its writes are done
 		up, how, err := s.upsertSplit(ctx, a, in, read)
 		if err != nil {
@@ -901,7 +916,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			s.olderWait.done(a.ID)
 			continue
 		}
-		how, err := writeDevice(a, rereadRetry)
+		how, err := writeDevice(a, readAt, rereadRetry)
 		if err != nil {
 			if err := skip(a.ID, err); err != nil {
 				return res, err
@@ -920,6 +935,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		at := time.Now()
 		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
 		switch {
 		case err != nil:
@@ -928,7 +944,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			delete(covered, id)
 			continue
 		default:
-			_, err = writeDevice(a, rereadInWrite)
+			_, err = writeDevice(a, at, rereadInWrite)
 		}
 		if err != nil {
 			if err := skip(id, err); err != nil {
@@ -1225,8 +1241,9 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput, read r
 	}
 	if in.ok && stampable && how == countDone {
 		a.winList, a.windowLines = nil, nil // the stamp hashes the device as MatchInput gives it (its findings stand for the holds)
-		if stamp, ok := s.matchStamp(a, in, idx, last.rows, now, gen); ok {
-			s.stamps.set(a.ID, stamp)
+		distros := distrosRead(dm.infos)
+		if sum, ok := s.matchStamp(a, in, idx, distros, last.rows, now, gen); ok {
+			s.stamps.set(a.ID, deviceStamp{sum: sum, distros: distros})
 		}
 	}
 	return sum, how, nil

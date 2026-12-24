@@ -3,26 +3,29 @@ package feeds
 import (
 	"database/sql"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/store"
 )
 
 // matchNotRead are the tables of this package no match entry is built from, with why: a new table is classified here or in
-// matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables).
+// matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables). One whose reason says it is read for every set
+// is in setTables too: what is kept of a page follows its writes (MatchChange.PerSet).
 var matchNotRead = map[string]string{
 	"feeds_data_loaded":   "one row saying the vulnerability data loaded once; it decides a device's check state, not a match entry",
 	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
 	"feeds_cve_old":       "which older CVEs the catalogue keeps (the prune and the fill read it); entries read the feeds_cve rows it keeps, whose writes are watched",
 	"feeds_distro_listed": "what the distribution files list, read whole through DistroFresh per DistroFreshStamp (every pull of its feeds changes it), not per CVE",
-	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
-	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept",
-	"feeds_line_support":  "the line sources' support, read for every set (withLines), never kept",
-	"feeds_epss":          "read again for every set (EPSSOf in cmd/vedette keptMatchSet), never kept: the daily pull writes every row",
+	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept with an entry",
+	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept with an entry",
+	"feeds_line_support":  "the line sources' support, read for every set (withLines), never kept with an entry",
+	"feeds_epss":          "read for every set (EPSSOf in cmd/vedette keptMatchSet), never kept with an entry: the daily pull writes every row",
 	"feeds_epss_baseline": "EPSS's history for the 7-day change, which match entries do not carry",
 	"feeds_epss_hist":     "EPSS's history for the 7-day change, which match entries do not carry",
 	"feeds_fetch_log":     "the pulls' log",
-	"feeds_identity":      "the identity index of package metadata (findings' identification, not the match set)",
+	"feeds_identity":      "the identity index of package metadata, read for every set through the devices' lines (findings Makers), not with an entry",
 	"feeds_ioc":           "indicators of compromise (intrusion and blocking), not CVEs",
 	"feeds_ioc_source":    "indicators of compromise (intrusion and blocking), not CVEs",
 	"feeds_nvd_cursor":    "the pulls' positions",
@@ -78,6 +81,63 @@ func TestMatchTablesCoverTheFeedsTables(t *testing.T) {
 	for _, n := range MatchTables() {
 		if !slices.Contains(tables, n) {
 			t.Errorf("matchTables or productTables names %s, which is no table", n)
+		}
+	}
+	for n, why := range matchNotRead {
+		if perSet := strings.Contains(why, "read for every set"); perSet != slices.Contains(SetTables(), n) {
+			t.Errorf("%s (%s): in setTables %v", n, why, !perSet)
+		}
+	}
+	for _, n := range SetTables() {
+		if !slices.Contains(tables, n) {
+			t.Errorf("setTables names %s, which is no table", n)
+		}
+	}
+}
+
+// PerSet moves with every write of what is read anew for every match set, with the reporting window and with a line source going stale
+// or coming back, and with nothing a new box's long pulls write: what is kept of a page would else be computed again for hours.
+func TestMatchChangesCountWhatEverySetReadsAnew(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	ctx := t.Context()
+	perSet := func() uint64 {
+		t.Helper()
+		ch, err := s.MatchChanges(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch.PerSet
+	}
+	perSet() // watching from here on
+	stamp := func(at time.Time) string { return store.FormatTS(at) }
+	now := time.Now()
+	for _, w := range []struct {
+		name  string
+		moves bool
+		q     string
+		args  []any
+	}{
+		{"a line source pulled for the first time", true, `UPDATE feeds_source SET enabled = 1, last_success = ?, last_fetch = ? WHERE id = 'nodejs-security-wg'`, []any{stamp(now.Add(-time.Hour)), stamp(now.Add(-time.Hour))}},
+		{"a line source pulled again", false, `UPDATE feeds_source SET last_success = ?, last_fetch = ? WHERE id = 'nodejs-security-wg'`, []any{stamp(now), stamp(now)}},
+		{"a line source's word on a CVE", true, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at) VALUES ('nodejs-security-wg', 'nodejs', 'CVE-2026-1001', '2026-12-01')`, nil},
+		{"its word on a line", true, `INSERT INTO feeds_line_status (source_id, product, cve, line, status, fixed, explicit) VALUES ('nodejs-security-wg', 'nodejs', 'CVE-2026-1001', '22', 'fixed', '22.9.0', 1)`, nil},
+		{"a line's support", true, `INSERT INTO feeds_line_support (product, line, source_id, released) VALUES ('nodejs', '22', 'nodejs-security-wg', '2026-04-01')`, nil},
+		{"a score", true, `INSERT INTO feeds_epss (cve, epss, percentile, gen) VALUES ('CVE-2026-1001', 0.1, 0.5, 1)`, nil},
+		{"the makers' index", true, `INSERT INTO feeds_identity (cna, kind, vendor, product) VALUES ('acme', 'product', 'acme', 'widget')`, nil},
+		{"the reporting window", true, `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('` + windowSettingKey + `', '{}', ?, 'system')`, []any{stamp(now)}},
+		{"another setting", false, `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('feeds.another', '{}', ?, 'system')`, []any{stamp(now)}},
+		{"a page of the catalogue", false, `INSERT INTO feeds_cve (cve, updated_at) VALUES ('CVE-2026-1001', ?)`, []any{stamp(now)}},
+		{"a pull of the catalogue", false, `UPDATE feeds_source SET last_success = ?, last_fetch = ? WHERE id = 'nvd-recent'`, []any{stamp(now), stamp(now)}},
+		{"a line source without a good pull for long", true, `UPDATE feeds_source SET last_success = ? WHERE id = 'nodejs-security-wg'`, []any{stamp(now.AddDate(0, -6, 0))}},
+		{"the line source read again", true, `UPDATE feeds_source SET last_success = ? WHERE id = 'nodejs-security-wg'`, []any{stamp(now)}},
+	} {
+		was := perSet()
+		if err := db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, w.q, w.args...); return err }); err != nil {
+			t.Fatalf("%s: %v", w.name, err)
+		}
+		if moved := perSet() != was; moved != w.moves {
+			t.Errorf("%s: PerSet moved %v, want %v", w.name, moved, w.moves)
 		}
 	}
 }

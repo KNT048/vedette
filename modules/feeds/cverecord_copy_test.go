@@ -192,6 +192,30 @@ func TestCVERecords_ReaderChangeReadsTheStoredCopiesWithoutDownload(t *testing.T
 	}
 }
 
+// A record read while the box's clock ran ahead is stored as read now by a re-read, and its copy stays the one of its rows: no copy
+// counts as missing, which would download the whole list.
+func TestCVERecords_AReReadAfterTheClockWentBackMissesNoCopy(t *testing.T) {
+	t.Parallel()
+	e, o := copyEnv(t)
+	olderReader(t, e, o)
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_cve SET record_at = '2031-01-01T00:00:00.000Z' WHERE cve = ?`, briefCVE)
+		if err == nil {
+			_, err = tx.ExecContext(t.Context(), `UPDATE feeds_cve_copy SET read_at = '2031-01-01T00:00:00.000Z' WHERE cve = ?`, briefCVE)
+		}
+		return err
+	})
+	if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.svc.st.recordCopiesMissing(t.Context()); err != nil || n != 0 || o.count(copyArchivePath) != 1 {
+		t.Fatalf("%d copies missing (%v), archive asked %d times", n, err, o.count(copyArchivePath))
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = ? AND record_at < '2031'`, briefCVE); n != 1 {
+		t.Fatal("the record is still stored as read later than now")
+	}
+}
+
 // The re-read from the copies writes exactly what reading the same records from the whole list writes.
 func TestCVERecords_ReparseWritesWhatTheArchiveWrites(t *testing.T) {
 	t.Parallel()
@@ -249,6 +273,64 @@ func TestCVERecords_ReparseWritesWhatTheArchiveWrites(t *testing.T) {
 		if !reflect.DeepEqual(direct, again) {
 			t.Fatalf("%s: read from its copy\n%+v\nwant\n%+v", name, again, direct)
 		}
+	}
+}
+
+// A new reader reads every stored record again (INV-68) and nearly all of them come out as they are stored: only the CVEs it reads
+// otherwise are written, and so named as changed to what follows the journal, whatever part of them differs.
+func TestCVERecords_AReReadChangesOnlyWhatTheNewReaderReadsOtherwise(t *testing.T) {
+	t.Parallel()
+	for part, older := range map[string]string{ // what an older reader stored otherwise, of one CVE
+		"nothing":            ``,
+		"a text":             `UPDATE feeds_cve SET solution = 'as an older reader read it' WHERE cve = ? AND solution = ''`,
+		"a word it lacked":   `UPDATE feeds_cve SET ssvc_exploitation = NULL WHERE cve = ? AND ssvc_exploitation IS NOT NULL`,
+		"a range it lacked":  `DELETE FROM feeds_cve_range WHERE rowid = (SELECT min(rowid) FROM feeds_cve_range WHERE cve = ? AND origin = 'cna')`,
+		"a reference's tags": `UPDATE feeds_cve_ref SET tags = '[]' WHERE cve = ? AND tags <> '[]'`,
+		"a reference more":   `INSERT INTO feeds_cve_ref (cve, url, tags, source) VALUES (?, 'https://example.test/', '[]', 'cna')`,
+	} {
+		t.Run(part, func(t *testing.T) {
+			t.Parallel()
+			e, o := copyEnv(t)
+			want, now := recordRows(t, e.db), e.clock()
+			olderReader(t, e, o)
+			var names []string
+			if older != "" {
+				names = []string{briefCVE}
+				write(t, e.db, func(tx *sql.Tx) error {
+					r, err := tx.ExecContext(t.Context(), older, briefCVE)
+					if err == nil {
+						if n, _ := r.RowsAffected(); n == 0 {
+							t.Error("the older reader's rows are the current one's: this step tests nothing")
+						}
+					}
+					return err
+				})
+			}
+			at, err := e.svc.st.MatchChanges(t.Context(), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+				t.Fatal(err)
+			}
+			ch, err := e.svc.st.MatchChanges(t.Context(), at.Seq)
+			if err != nil || ch.All || !slices.Equal(ch.CVEs, names) {
+				t.Errorf("the re-read names %v as changed (all %v, %v), want %v", ch.CVEs, ch.All, err, names)
+			}
+			stamp := func(rows []string) []string { // updated_at moves with the ranges
+				out := make([]string, len(rows))
+				for i, l := range rows {
+					out[i] = strings.ReplaceAll(l, store.FormatTS(now), "")
+				}
+				return out
+			}
+			if got := recordRows(t, e.db); !slices.Equal(stamp(got), stamp(want)) {
+				t.Errorf("after the re-read\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+			if left, err := e.svc.st.recordCopiesLeft(t.Context()); err != nil || left != 0 {
+				t.Errorf("%d copies still another reader's (%v)", left, err)
+			}
+		})
 	}
 }
 

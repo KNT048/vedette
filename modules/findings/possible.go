@@ -102,41 +102,49 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 	if items, ok, err := s.displayItems(ctx, device, review); ok || err != nil { // a read that only shows them (displaykept.go)
 		return items, err
 	}
-	items, _, err := s.computeItems(ctx, device, review)
+	items, reviewed, _, err := s.computeItems(ctx, device)
+	if review {
+		return reviewed, err
+	}
 	return items, err
 }
 
-// computeItems is possibleItemsOf read from the database, with the AI's readings the items' due mark comes from (by check key).
-func (s *Service) computeItems(ctx context.Context, device string, review bool) ([]PossibleItem, map[string]lineReading, error) {
+// computeItems is possibleItemsOf read from the database, without (items) and with (reviewed) the questions beside an older AI reading:
+// one list for both when there are none. readings are the AI's readings the items' due mark comes from, by check key.
+func (s *Service) computeItems(ctx context.Context, device string) (items, reviewed []PossibleItem, readings map[string]lineReading, _ error) {
 	qs, err := s.openQuestions(ctx, device)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	checks, err := checksFor(ctx, s.rd(ctx), qs)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	readings, err := readingsFor(ctx, s.rd(ctx), qs)
-	if err != nil {
-		return nil, nil, err
+	if readings, err = readingsFor(ctx, s.rd(ctx), qs); err != nil {
+		return nil, nil, nil, err
 	}
 	had, err := s.findingKeys(ctx, device)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	exploited, err := s.exploitedOf(ctx, questionCVEs(qs))
+	cves := questionCVEs(qs)
+	readsCVEs(ctx, cves) // also the checks', the readings' and markDeferred's: they ask about these CVEs only
+	exploited, err := s.exploitedOf(ctx, cves)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	in := causeInputs{checks: checks, readings: readings, exploited: exploited, unread: s.unreadKeys(), held: s.heldKeys(ctx, qs, s.now()), now: s.now()}
-	var out []PossibleItem
 	add := func(q Question, cve string) {
-		if cve == "" || had[deviceLineKey(q.AssetID, cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
+		found := had[deviceLineKey(q.AssetID, cve, q.SoftwareID)]
+		if cve == "" || found && !q.Detail.Review {
 			return
 		}
 		it := possibleItemOf(q, cve, in)
 		it.VersionWaiting = versionWaitingQuestion(q)
-		out = append(out, it)
+		reviewed = append(reviewed, it)
+		if !found {
+			items = append(items, it)
+		}
 	}
 	for _, q := range qs {
 		switch {
@@ -149,14 +157,20 @@ func (s *Service) computeItems(ctx context.Context, device string, review bool) 
 			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b PossibleItem) int {
-		return cmp.Or(cmp.Compare(a.Question.AssetID, b.Question.AssetID), cmp.Compare(a.Question.SoftwareID, b.Question.SoftwareID),
-			-cmpBool(a.Exploited, b.Exploited), cmp.Compare(a.CVE, b.CVE))
-	})
-	if err := s.markDeferred(ctx, device, out); err != nil {
-		return nil, nil, err
+	finish := func(list []PossibleItem) error {
+		slices.SortStableFunc(list, func(a, b PossibleItem) int {
+			return cmp.Or(cmp.Compare(a.Question.AssetID, b.Question.AssetID), cmp.Compare(a.Question.SoftwareID, b.Question.SoftwareID),
+				-cmpBool(a.Exploited, b.Exploited), cmp.Compare(a.CVE, b.CVE))
+		})
+		return s.markDeferred(ctx, device, list)
 	}
-	return out, readings, nil
+	if err := finish(items); err != nil {
+		return nil, nil, nil, err
+	}
+	if len(reviewed) == len(items) {
+		return items, items, readings, nil
+	}
+	return items, reviewed, readings, finish(reviewed)
 }
 
 // causeInputs is what the state and the cause of a possible CVE are read from: the checks and the AI's readings of the questions (by

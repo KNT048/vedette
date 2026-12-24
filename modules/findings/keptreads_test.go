@@ -278,6 +278,40 @@ func TestKeptLists_OnlyTheLastListsOpenedStay(t *testing.T) {
 	})
 }
 
+// A list opened every day stays, whatever its answer: one that did not change for days is still there after a restart. A request that
+// ends before its answer leaves nothing: no list kept, no computation running.
+func TestKeptLists_AnUnchangedListStaysAnAbandonedRequestLeavesNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		gone, cancel := context.WithCancel(t.Context())
+		cancel()
+		for limit := 1; limit <= 40; limit++ {
+			if _, err := fh.FindingsGetFindingsFixes(gone, oas.FindingsGetFindingsFixesParams{Status: oas.NewOptString("exploited"), Limit: oas.NewOptString(strconv.Itoa(limit))}); err == nil {
+				t.Fatal("an answer for a request that ended")
+			}
+		}
+		if n := len(fh.kept.order) - len(keptDefaults); n != 0 {
+			t.Fatalf("%d lists kept from requests that ended before their answer", n)
+		}
+		for range 9 {
+			openList(t, fh, "exploited", 0)
+			<-time.After(overviewQuiet)
+			synctest.Wait()
+			*e.clock = e.clock.Add(24 * time.Hour)
+		}
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
+		restarted.StartKept(t.Context())
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		e.svc.changed(t.Context()) // a match pass's write: a kept list answers stale, one computed on the request does not
+		if n, stale := openList(t, restarted, "exploited", 0); n != 1 || !stale {
+			t.Fatalf("a list opened every day for nine days, after a restart: %d findings, stale %v, want the kept 1", n, stale)
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+	})
+}
+
 // The kept answers survive a restart (fnd_reads_kept): the first request of a new process gets the kept answer at once, stale, and
 // the new one follows; a list state that is not kept is computed on the request at once, never "being prepared". A body written with
 // another shape of the answer is not read: that list is prepared again.

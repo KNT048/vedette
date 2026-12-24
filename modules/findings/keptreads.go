@@ -37,7 +37,7 @@ import (
 //   - A failed computation is tried again after a growing wait; after keptFailures in a row a request gets the error, as Home does.
 //   - Only a box that never kept one of these answers (its first start, or a kept body of another build's shape) answers 503
 //     findings_preparing for it, with how many are ready, while it is computed; the page says the findings are being prepared in its
-//     content area, never blocking the rest of the app. The first answer of a list a person opened is waited for instead.
+//     content area, never blocking the rest of the app. The first answer of a list a page opens on is computed on the request instead.
 // The answers are the same functions' answers on the request path (ByDevice, ByFix, Possible, Review): only when they are computed
 // changes.
 
@@ -110,14 +110,19 @@ var (
 	})
 )
 
-// opensOn says args are a list a page opens on: a first page narrowed by statuses alone, written as this build writes it (a key another
-// build kept may not be).
+// opensOn says args are a list a page opens on: a first page narrowed by statuses alone, each named once and in order (one key a list),
+// written as this build writes it (a key another build kept may not be).
 func opensOn(args []byte) bool {
 	var a listArgs
 	if json.Unmarshal(args, &a) != nil || a.P.Offset != 0 {
 		return false
 	}
 	same, err := json.Marshal(a)
+	for i := 1; i < len(a.F.Layers); i++ {
+		if a.F.Layers[i] <= a.F.Layers[i-1] {
+			return false
+		}
+	}
 	a.F.Layers = nil
 	return err == nil && bytes.Equal(same, args) && reflect.DeepEqual(a.F, ListFilter{})
 }
@@ -228,10 +233,8 @@ func newKeptReads(base context.Context, s *Service) *keptReads {
 
 func keptKey(op *keptOp, args []byte) string { return op.name + " " + string(args) }
 
-// entry is the kept answer of a list state, nil when it is not kept. A list a page opens on is kept from the first time it is asked for.
-func (k *keptReads) entry(ctx context.Context, op *keptOp, args []byte) *keptEntry {
-	key := keptKey(op, args)
-	opens := op.opens != nil && op.opens(args)
+// entry is the kept answer of a list state, nil when it is not kept (yet: opens).
+func (k *keptReads) entry(ctx context.Context, key string, opens bool) *keptEntry {
 	k.mu.Lock()
 	kept := opens || k.m[key] != nil
 	k.mu.Unlock()
@@ -242,14 +245,41 @@ func (k *keptReads) entry(ctx context.Context, op *keptOp, args []byte) *keptEnt
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	e := k.m[key]
-	if e == nil {
-		e = &keptEntry{op: op, key: key, args: args, opened: true}
-		k.addOpened(e)
-	}
-	if e.opened {
+	if e != nil && e.opened {
 		e.asked = k.svc.now()
 	}
 	return e
+}
+
+// onRequest is a list state's answer computed on the request, as every list's that is not kept, and ended with it. A list a page opens
+// on is kept from this answer on.
+func (k *keptReads) onRequest(ctx context.Context, op *keptOp, args []byte, opens bool) ([]byte, error) {
+	var cur keptState
+	var seq uint64
+	at, partial := k.svc.now(), new(atomic.Bool)
+	if opens {
+		rs := k.svc.ReadState(ctx)
+		k.mu.Lock()
+		k.seq++
+		cur, seq = k.stateNow(rs), k.seq
+		k.mu.Unlock()
+		ctx, partial = notePartial(ctx)
+	}
+	v, err := op.compute(withPublic(ctx, k.publicSource()), k.svc, args)
+	if err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(v)
+	if err != nil || !opens || partial.Load() {
+		return body, err
+	}
+	k.mu.Lock()
+	if key := keptKey(op, args); k.m[key] == nil { // not by another request meanwhile
+		k.addOpened(&keptEntry{op: op, key: key, args: args, opened: true, asked: at, body: body, state: cur, at: at, seq: seq})
+	}
+	k.mu.Unlock()
+	k.wake(ctx, false) // stored once things are quiet, so a restart has it
+	return body, nil
 }
 
 // addOpened keeps e, a list a person opened; of more than keptOpened the one asked for longest ago makes room. k.mu is held.
@@ -302,20 +332,15 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	if err != nil {
 		return nil, false, err
 	}
-	computed := func() ([]byte, bool, error) {
-		v, err := op.compute(withPublic(ctx, k.publicSource()), k.svc, raw)
-		if err != nil {
-			return nil, false, err
-		}
-		body, err := json.Marshal(v)
+	if k.inline {
+		body, err = k.onRequest(ctx, op, raw, false)
 		return body, false, err
 	}
-	if k.inline {
-		return computed()
-	}
-	e := k.entry(ctx, op, raw)
+	opens := op.opens != nil && op.opens(raw)
+	e := k.entry(ctx, keptKey(op, raw), opens)
 	if e == nil {
-		return computed()
+		body, err = k.onRequest(ctx, op, raw, opens)
+		return body, false, err
 	}
 	rs := k.svc.ReadState(ctx)
 	now := k.svc.now()
@@ -363,19 +388,6 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 			return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
 		}
 		return body, true, nil
-	case e.opened: // its first answer is waited for, as a list's that is not kept
-		f := k.flightLocked(ctx, e, cur)
-		k.mu.Unlock()
-		select {
-		case <-f.done:
-		case <-ctx.Done():
-			return nil, false, ctx.Err()
-		}
-		if f.err != nil {
-			return computed()
-		}
-		k.wake(ctx, false) // to keep it across a restart
-		return f.body, false, nil
 	}
 	// never kept: computed in the background, unless the last failure's wait is not over; after keptFailures in a row the error
 	failures, lastErr := e.failures, e.lastErr
@@ -563,7 +575,7 @@ func (k *keptReads) pass(ctx context.Context) {
 
 // load reads the answers a previous run kept (once per process). They count as stale: Service.gen is this process's.
 func (k *keptReads) load(ctx context.Context) {
-	rows, err := k.svc.cfg.DB.Reader().QueryContext(ctx, `SELECT key, shape, body, generated_at FROM fnd_reads_kept`)
+	rows, err := k.svc.cfg.DB.Reader().QueryContext(ctx, `SELECT key, shape, body, generated_at FROM fnd_reads_kept ORDER BY generated_at`)
 	if err != nil {
 		k.svc.cfg.Log.WarnContext(ctx, "findings: reading the kept lists failed", "error", err)
 		return
@@ -586,8 +598,8 @@ func (k *keptReads) load(ctx context.Context) {
 			continue
 		}
 		e.body, e.state, e.at, e.saved = []byte(body), keptState{gen: staleGen}, at, true
-		if e.opened {
-			e.asked = at
+		if e.opened { // when it was last asked for is not stored: its week starts again
+			e.asked = k.svc.now()
 			k.addOpened(e)
 		}
 	}

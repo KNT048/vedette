@@ -2423,15 +2423,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   with limit 1, the last two read whole too) answer from kept answers, never computing on a person's request once the box has one. The page
   opens on the most urgent status with something in it, a list no default names: `/fixes` first page narrowed by statuses alone
   (`opensOn`) is kept like them from the first time it is asked for, the last three so opened, each for a week after it was last asked
-  for (`TestKeptLists_TheListThePageOpensOnIsKept`, `TestKeptLists_OnlyTheLastListsOpenedStay`). Each is computed
+  for or the box started (`TestKeptLists_TheListThePageOpensOnIsKept`, `TestKeptLists_OnlyTheLastListsOpenedStay`,
+  `TestKeptLists_AnUnchangedListStaysAnAbandonedRequestLeavesNothing`). Each is computed
   again in the background after every change of the findings, every pull that moved the feeds and every change of a device inventory
   announces and every change of External exposure's public issues (`PublicChanged`), whether or not anyone looks, and replaces the
   kept answer when it is done (keptreads.go, `fnd_reads_kept`, across a
   restart). After a system change a request gets the kept answer with `stale` true at once; after a person's own change (a write or
   device change made in a person's request) or a change of `ReadState`, the request gets the answer computed after it. An answer older
   than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
-  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed (the first answer of a list a person opened is waited
-  for). Every other list state (a severity among them:
+  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed (a list the page opens on is computed on the
+  request instead). Every other list state (a severity among them:
   `TestSeverityFilter_LeavesTheKeptListsAsTheyWere`) is computed on the
   request. The answers are those of the same functions on the request path.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it

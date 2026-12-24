@@ -284,14 +284,14 @@ func parseTime(s string) time.Time {
 	return t.UTC()
 }
 
-// Mark records for good that something was seen (that a part has reported at least once), and Marked reads it: what a box
-// knows about its parts outlives a restart.
-func Mark(ctx context.Context, db *store.DB, name string, now time.Time) error {
-	return db.Write(ctx, func(tx *sql.Tx) error { return setState(ctx, tx, "mark:"+name, "1", now) })
+// Mark keeps for good what was seen about a part of the box (that it has reported once, what it found damaged), and
+// Marked reads it: what a box knows about its parts outlives a restart. An empty value forgets.
+func Mark(ctx context.Context, db *store.DB, name, value string, now time.Time) error {
+	return db.Write(ctx, func(tx *sql.Tx) error { return setState(ctx, tx, "mark:"+name, value, now) })
 }
 
-// Marked says whether Mark recorded name.
-func Marked(ctx context.Context, db *store.DB, name string) (bool, error) {
+// Marked is what Mark kept under name, "" for nothing.
+func Marked(ctx context.Context, db *store.DB, name string) (string, error) {
 	st, err := loadState(ctx, db.Reader())
-	return st["mark:"+name] != "", err
+	return st["mark:"+name], err
 }

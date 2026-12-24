@@ -50,6 +50,7 @@ type Service struct {
 	// What the provider did at the last sign-ins (health.go): whether one was tried since the start, how many failed in a row.
 	healthMu sync.Mutex
 	tried    bool
+	triedAt  time.Time // the last sign-in that reached the provider or failed to; the start before the first
 	failed   int
 	failure  string
 }
@@ -65,7 +66,7 @@ func New(d Deps) (*Service, error) {
 	if d.IDPBase == nil {
 		d.IDPBase = http.DefaultTransport.(*http.Transport).Clone()
 	}
-	return &Service{db: d.DB, secrets: d.Secrets, auth: d.Auth, audit: d.Audit, log: d.Log, now: d.Clock, zone: d.Zone, client: newClient(d.IDPBase), base: d.IDPBase, limit: newLimiter(d.Clock)}, nil
+	return &Service{db: d.DB, secrets: d.Secrets, auth: d.Auth, audit: d.Audit, log: d.Log, now: d.Clock, zone: d.Zone, client: newClient(d.IDPBase), base: d.IDPBase, limit: newLimiter(d.Clock), triedAt: d.Clock()}, nil
 }
 
 // Endpoints is the result of Test (POST /core/oidc/test).

@@ -16,8 +16,10 @@ func (s *Service) HealthChecks() []health.Check {
 	check := func(name string, area health.Area, code health.Code, run func(context.Context) ([]health.Problem, bool, error)) health.Check {
 		return health.Check{Name: "ai/" + name, Area: area, Module: "ai", Codes: []health.Code{code}, Run: run}
 	}
+	models := check("models", health.AreaAI, "ai.failing", s.checkModels)
+	models.Ended = s.modelEnded
 	return []health.Check{
-		check("models", health.AreaAI, "ai.failing", s.checkModels),
+		models,
 		check("pause", health.AreaAI, "ai.paused", s.checkPaused),
 		check("budget", health.AreaAI, "ai.budget", s.checkBudget),
 		check("activity", health.AreaBox, "audit.broken", s.checkActivityChain),
@@ -37,6 +39,7 @@ func (s *Service) checkModels(context.Context) ([]health.Problem, bool, error) {
 			out = append(out, health.Problem{Code: "ai.failing", ObjectID: p.ID, Object: p.Name, Link: "/settings/ai#ai-profiles",
 				Detail: fmt.Sprintf("%d of %d requests failed in the last hour. The last one: %s.", h.Failed, h.Calls, h.LastFailure.Reason)})
 		case d != nil && d.LastOK != nil && (d.LastFailure == nil || *d.LastOK > d.LastFailure.At):
+		case d == nil && now.Sub(s.started) >= healthWindow: // no request for a day: nothing uses it, so nothing can judge it
 		default:
 			out = append(out, health.Problem{Code: "ai.failing", ObjectID: p.ID, Unknown: true})
 		}
@@ -93,4 +96,18 @@ func (s *Service) checkActivityChain(context.Context) ([]health.Problem, bool, e
 		detail = "Rows at the end of the AI activity log are missing."
 	}
 	return []health.Problem{{Code: "audit.broken", ObjectID: "ai-activity", Object: "AI activity log", Detail: detail, Link: "/ai/activity"}}, true, nil
+}
+
+// modelEnded tells a model that answers again from one that was removed or that nothing asked any more.
+func (s *Service) modelEnded(_ context.Context, _ health.Code, id string) (health.EndReason, error) {
+	for _, p := range s.snap.Load().profiles {
+		if p.ID != id {
+			continue
+		}
+		if h := s.calls.health(s.cfg.Clock().Add(-healthWindow))[id]; h != nil && h.LastOK != nil {
+			return health.EndRecovered, nil
+		}
+		return health.EndQuiet, nil
+	}
+	return health.EndRemoved, nil
 }

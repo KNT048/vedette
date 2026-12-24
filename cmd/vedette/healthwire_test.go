@@ -63,7 +63,7 @@ func TestAScanWorkerThatReportedOnceIsStillExpectedAfterARestart(t *testing.T) {
 	if !box.Installed(health.NeedScanner) {
 		t.Fatal("it reported")
 	}
-	if seen, err := health.Marked(t.Context(), s.d.DB, scannerMark); err != nil || !seen {
+	if seen, err := health.Marked(t.Context(), s.d.DB, scannerMark); err != nil || seen == "" {
 		t.Fatal(seen, err)
 	}
 	restarted := healthBox{d: s.d, scannerSeen: &atomic.Bool{}}
@@ -72,7 +72,7 @@ func TestAScanWorkerThatReportedOnceIsStillExpectedAfterARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted.scannerSeen.Store(seen)
+	restarted.scannerSeen.Store(seen != "")
 	if !restarted.Installed(health.NeedScanner) {
 		t.Fatal("forgotten")
 	}

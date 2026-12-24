@@ -2,6 +2,7 @@ package authoidc_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/health"
 )
@@ -62,5 +63,19 @@ func TestSSOThatFailsAtTheProviderIsToldAfterThree(t *testing.T) {
 	}
 	if p, u := run(); p != 0 || u != 0 {
 		t.Fatalf("after a sign-in: %d %d", p, u)
+	}
+}
+
+// A day with no sign-in: nothing can answer any more, and what was open ends without saying it works.
+func TestSSOThatNobodyUsesStopsBeingJudged(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c := w.svc.HealthChecks()[0]
+	w.env.Clock.Advance(25 * time.Hour)
+	if got, known, err := c.Run(t.Context()); err != nil || !known || len(got) != 0 {
+		t.Fatalf("%+v, %v, %v", got, known, err)
+	}
+	if r, err := c.Ended(t.Context(), "sso.failing", ""); err != nil || r != health.EndQuiet {
+		t.Fatal(r, err)
 	}
 }

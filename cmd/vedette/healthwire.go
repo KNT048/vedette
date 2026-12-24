@@ -111,7 +111,7 @@ func (b healthBox) scannerHeard() bool {
 	if b.scannerSeen != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := health.Mark(ctx, b.d.DB, scannerMark, b.d.Clock()); err != nil {
+		if err := health.Mark(ctx, b.d.DB, scannerMark, "1", b.d.Clock()); err != nil {
 			b.d.Log.WarnContext(ctx, "health: could not record that a scan worker reported", "error", err)
 		} else {
 			b.scannerSeen.Store(true)
@@ -151,7 +151,7 @@ func newHealth(ctx context.Context, d *deps, p healthParts) (*health.Engine, err
 	if err != nil {
 		return nil, err
 	}
-	box.scannerSeen.Store(seen)
+	box.scannerSeen.Store(seen != "")
 	e, err := health.New(health.Config{DB: d.DB, Registry: reg, Box: box, Sink: notifier.HealthSink(), Version: version,
 		Busy: func(ctx context.Context) bool { return d.OS != nil && d.OS.Busy(ctx) }, Log: d.Log, Clock: d.Clock})
 	if err != nil {

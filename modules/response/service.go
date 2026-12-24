@@ -308,7 +308,6 @@ type HostInfra struct {
 // subscriptions.
 type Service struct {
 	blocklistFailed atomic.Bool // the last request for the block list could not be served (health.go)
-	blocklistServed atomic.Bool // the list was served at least once since the start
 	cfg             Config
 
 	// mu serialises the engine and the request lifecycle (plan, create, approve, expire) in this process; execMu serialises the

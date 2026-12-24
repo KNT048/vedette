@@ -203,3 +203,24 @@ func TestALateBackupIsNotJudgedRightAfterAStart(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+type noBackup struct{}
+
+func (noBackup) Get(context.Context, string) (schedule.View, error) { return schedule.View{}, nil }
+
+// A scheduled backup that was turned off did not start to work again.
+func TestAScheduledBackupTurnedOffIsNotARecovery(t *testing.T) {
+	t.Parallel()
+	e := newOSEnv(t, osOpts{scheduled: true})
+	for _, c := range core.HealthChecks(core.HealthConfig{DB: e.env.DB, OS: e.handler, Schedules: noBackup{}}) {
+		if c.Name != "core/backup" {
+			continue
+		}
+		if c.Ended == nil {
+			t.Fatal("it ends as recovered")
+		}
+		if r, err := c.Ended(t.Context(), "backup.failed", ""); err != nil || r != health.EndTurnedOff {
+			t.Fatal(r, err)
+		}
+	}
+}

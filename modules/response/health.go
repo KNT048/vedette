@@ -18,6 +18,8 @@ const (
 	// blocklistQuiet is how long a firewall that used to fetch the list may stay away. No interval is stored, and firewalls
 	// fetch at most daily.
 	blocklistQuiet = 24 * time.Hour
+	// blocklistUnused is how long without a fetch says that no firewall uses the list any more.
+	blocklistUnused = 14 * 24 * time.Hour
 	// failedShown bounds the problems of one pass.
 	failedShown = 20
 )
@@ -29,7 +31,9 @@ func (s *Service) HealthChecks() []health.Check {
 	}
 	failed := check("requests", "response.failed", s.checkFailed)
 	failed.Ended = s.failedEnded
-	return []health.Check{failed, check("breaker", "response.breaker", s.checkBreakerState), check("blocklist", "response.blocklist_unavailable", s.checkBlocklist)}
+	list := check("blocklist", "response.blocklist_unavailable", s.checkBlocklist)
+	list.Ended = s.blocklistEnded
+	return []health.Check{failed, check("breaker", "response.breaker", s.checkBreakerState), list}
 }
 
 // hasFailedItem is the SQL that says a request has an action that failed.
@@ -83,41 +87,55 @@ func (s *Service) checkBreakerState(ctx context.Context) ([]health.Problem, bool
 	return []health.Problem{{Code: "response.breaker", Object: "Response", Detail: "Tripped at " + *st.BreakerTrippedAt + ".", Link: "/settings/response#resp-breaker"}}, true, nil
 }
 
-// checkBlocklist reports a block list that could not be served, or that no firewall fetched for a day while it holds entries.
+// checkBlocklist reports a block list that could not be served, or that the firewalls stopped fetching while it holds
+// entries. A list with no entry, or that nothing fetched for blocklistUnused, is not in use.
 func (s *Service) checkBlocklist(ctx context.Context) ([]health.Problem, bool, error) {
 	p := health.Problem{Code: "response.blocklist_unavailable", Object: "Block list", Link: "/response?tab=blocklist"}
-	if s.blocklistFailed.Load() {
+	// The list is read as a fetch reads it: after a restart no request says whether that works.
+	if _, err := s.blockEntries(ctx, s.cfg.DB.Reader()); err != nil || s.blocklistFailed.Load() {
 		p.Detail = "The box could not serve the list at the last request."
 		return []health.Problem{p}, true, nil
 	}
-	var at sql.NullString
-	var entries bool
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT last_fetch_at, EXISTS (SELECT 1 FROM resp_block_entries) FROM resp_blocklist WHERE id = 1`).Scan(&at, &entries)
-	if errors.Is(err, sql.ErrNoRows) {
-		return s.blocklistFine()
-	}
+	last, inUse, err := s.blocklistUse(ctx)
 	if err != nil {
-		return nil, false, fmt.Errorf("response: read the block list: %w", err)
+		return nil, false, err
 	}
-	if !at.Valid || !entries { // nothing ever fetched it, or nothing is blocked
-		return s.blocklistFine()
-	}
-	var last time.Time
-	if err := json.Unmarshal([]byte(`"`+at.String+`"`), &last); err != nil {
-		return nil, false, fmt.Errorf("response: read the block list: %w", err)
-	}
-	if s.now().Sub(last) < blocklistQuiet {
-		return s.blocklistFine()
+	if !inUse || s.now().Sub(last) < blocklistQuiet {
+		return nil, true, nil
 	}
 	p.Detail = "No firewall has fetched it since " + last.UTC().Format("2006-01-02 15:04 UTC") + "."
 	return []health.Problem{p}, true, nil
 }
 
-// blocklistFine is "nothing wrong with the block list", once it was served since the start: until then a failure to serve it
-// that was told before the start is not known to be over.
-func (s *Service) blocklistFine() ([]health.Problem, bool, error) {
-	if s.blocklistServed.Load() {
-		return nil, true, nil
+// blocklistUse is when a firewall last fetched the list, and whether the list is in use: it has entries and was fetched
+// within blocklistUnused.
+func (s *Service) blocklistUse(ctx context.Context) (last time.Time, inUse bool, err error) {
+	var at sql.NullString
+	var entries bool
+	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT last_fetch_at, EXISTS (SELECT 1 FROM resp_block_entries) FROM resp_blocklist WHERE id = 1`).Scan(&at, &entries)
+	if errors.Is(err, sql.ErrNoRows) {
+		return last, false, nil
 	}
-	return []health.Problem{{Code: "response.blocklist_unavailable", Unknown: true}}, true, nil
+	if err != nil {
+		return last, false, fmt.Errorf("response: read the block list: %w", err)
+	}
+	if !at.Valid || !entries {
+		return last, false, nil
+	}
+	if err := json.Unmarshal([]byte(`"`+at.String+`"`), &last); err != nil {
+		return last, false, fmt.Errorf("response: read the block list: %w", err)
+	}
+	return last, s.now().Sub(last) < blocklistUnused, nil
+}
+
+// blocklistEnded tells a list that is no longer used from one that is fetched again.
+func (s *Service) blocklistEnded(ctx context.Context, _ health.Code, _ string) (health.EndReason, error) {
+	_, inUse, err := s.blocklistUse(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !inUse {
+		return health.EndRemoved, nil
+	}
+	return health.EndRecovered, nil
 }

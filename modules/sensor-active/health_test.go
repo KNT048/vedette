@@ -174,9 +174,17 @@ func TestHealthScanner(t *testing.T) {
 		if c.Name != "sensor-active/scanner" {
 			continue
 		}
+		// The heartbeat answers for the pack: no scan has to run first.
+		if got, known, err := c.Run(t.Context()); err != nil || !known || len(got) != 0 {
+			t.Fatalf("a worker with a pack: %+v, %v, %v", got, known, err)
+		}
+		// The pack a job found damaged before the start is not said to be fine.
+		if err := health.Mark(t.Context(), e.db, "bad_template_pack", strings.Repeat("a", 64), time.Now()); err != nil {
+			t.Fatal(err)
+		}
 		got, known, err := c.Run(t.Context())
 		if err != nil || !known || len(got) != 1 || got[0].Code != "scan.templates_unusable" || !got[0].Unknown {
-			t.Fatalf("no job came back yet: %+v, %v, %v", got, known, err)
+			t.Fatalf("the same damaged pack: %+v, %v, %v", got, known, err)
 		}
 	}
 }

@@ -14,6 +14,8 @@ import (
 const (
 	healthRuns  = 2             // runs in a row
 	healthApart = 6 * time.Hour // and at least this far apart
+	// gbHealthProbeEvery is how old the last answer of OpenVAS may be before the health check asks again.
+	gbHealthProbeEvery = time.Hour
 )
 
 // HealthChecks reports the automatic scans of the targets (exposure.failed, exposure.partial, exposure.blocked, and the report
@@ -121,6 +123,13 @@ func (s *Service) openVASProblems(ctx context.Context) ([]health.Problem, bool, 
 		return nil, err == nil, err
 	}
 	g := s.gb()
+	g.mu.Lock()
+	// Nothing else may ask for days (the page closed, no scan due): ask it here, the local container, once an hour.
+	due := !g.upAt.IsZero() && !g.upping && !g.syncing && g.upErr == "" && (g.probeAt.IsZero() || s.clock().Sub(g.probeAt) >= gbHealthProbeEvery)
+	g.mu.Unlock()
+	if due {
+		s.gbStatus(ctx, true)
+	}
 	g.mu.Lock()
 	upErr, state, reason := g.upErr, g.state, g.reason
 	g.mu.Unlock()

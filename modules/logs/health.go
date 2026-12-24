@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/modules/logs/signature"
 )
 
 // What the module reports to the system log. Every read is cheap (the listener's own state in memory, the sources, the hourly
@@ -32,7 +33,7 @@ const (
 	bucketKeep = 2*silentAny + silentWindow*time.Hour
 	// linesDroppedFor is how long after the last rise of a drop counter lines count as being lost.
 	linesDroppedFor = 3 * time.Minute
-	// threatMatchFresh is how old the last failed lookup may be to say that lines are not checked.
+	// threatMatchFresh is how old the last failed lookup may be before the lists are asked again.
 	threatMatchFresh = time.Hour
 	// resumeHold keeps a pause that just ended open (not told again), so that a disk swinging at the edge is one problem.
 	resumeHold = time.Hour
@@ -49,12 +50,19 @@ func (s *Service) HealthChecks() []health.Check {
 	}
 	sources := check("sources", s.checkSources, "logs.source_silent", "logs.source_never_sent")
 	sources.Ended = s.sourceEnded
+	threats := check("threats", s.checkThreatMatch, "logs.threat_match_off")
+	threats.Ended = func(context.Context, health.Code, string) (health.EndReason, error) {
+		if s.cfg.Feeds == nil || !s.cfg.Feeds.On() {
+			return health.EndTurnedOff, nil
+		}
+		return health.EndRecovered, nil
+	}
 	return []health.Check{
 		check("listener", s.checkListener, "logs.listener_down"),
 		sources,
 		check("storage", s.checkStorage, "logs.storage_paused", "logs.deleted_early"),
 		check("dropped", s.checkDropped, "logs.lines_dropped"),
-		check("threats", s.checkThreatMatch, "logs.threat_match_off"),
+		threats,
 		check("siem", s.checkSiem, "siem.not_delivering"),
 	}
 }
@@ -276,15 +284,25 @@ func (s *Service) checkDropped(context.Context) ([]health.Problem, bool, error) 
 }
 
 // checkThreatMatch reports that the last lookups of the threat feeds failed.
-func (s *Service) checkThreatMatch(context.Context) ([]health.Problem, bool, error) {
+func (s *Service) checkThreatMatch(ctx context.Context) ([]health.Problem, bool, error) {
+	if s.cfg.Feeds == nil || !s.cfg.Feeds.On() {
+		return nil, true, nil
+	}
+	stale := s.iocWarned.Load() != nil && s.now().Sub(time.Unix(0, s.iocFailed.Load())) >= threatMatchFresh
+	if stale || s.iocWarned.Load() == nil && !s.iocWorked.Load() {
+		// No line asks: ask the lists about a documentation address, a read of the box's own data.
+		if _, _, err := s.cfg.Feeds.Lookup(ctx, signature.KindIP, "192.0.2.1"); err != nil {
+			s.noteLookupFailure(ctx, err)
+		} else {
+			s.iocWarned.Store(nil)
+			s.iocWorked.Store(true)
+		}
+	}
 	if s.iocWarned.Load() == nil {
 		if !s.iocWorked.Load() {
 			return []health.Problem{{Code: "logs.threat_match_off", Unknown: true}}, true, nil
 		}
 		return nil, true, nil
-	}
-	if s.now().Sub(time.Unix(0, s.iocFailed.Load())) >= threatMatchFresh {
-		return []health.Problem{{Code: "logs.threat_match_off", Unknown: true}}, true, nil // no line since: nothing says it works again
 	}
 	return []health.Problem{{Code: "logs.threat_match_off", Object: "Threat matching", Link: "/settings/feeds",
 		Detail: "The threat lists cannot be read, so lines are stored without a match."}}, true, nil

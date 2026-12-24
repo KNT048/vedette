@@ -123,7 +123,7 @@ func TestAProcessThatJustStartedSaysNothingWorksAgain(t *testing.T) {
 		switch control := o.code == "ai.paused"; {
 		case control && reason.String != string(health.EndRecovered):
 			t.Errorf("the control did not end (%q): the passes prove nothing", reason.String)
-		case !control && reason.Valid:
+		case !control && reason.String == string(health.EndRecovered): // any other end sends no message
 			t.Errorf("%s %s of %s ended as %s right after a start", o.code, o.object, o.check, reason.String)
 		}
 	}

@@ -70,7 +70,7 @@ func HealthChecks(cfg HealthConfig) []health.Check {
 		host(check("update", health.AreaUpdates, h.checkUpdate, "update.failed", "update.not_restored")),
 		check("release", health.AreaUpdates, h.checkRelease, "release.withdrawn", "release.advisory"),
 		host(check("os", health.AreaUpdates, h.checkOS, "os.security_updates", "os.support_ended", "os.check_stale")),
-		host(check("backup", health.AreaBackup, cfg.checkBackup, "backup.failed", "backup.late")),
+		host(cfg.backupCheck(check("backup", health.AreaBackup, cfg.checkBackup, "backup.failed", "backup.late"))),
 		host(check("restore", health.AreaBackup, h.checkRestore, "restore.incomplete")),
 	)
 	if n := cfg.Network; n != nil && n.HasHost() {
@@ -307,6 +307,22 @@ func (c HealthConfig) checkBackup(ctx context.Context) ([]health.Problem, bool, 
 		p.Detail = "The last good backup was on " + since.UTC().Format("2006-01-02 15:04 UTC") + "."
 	}
 	return []health.Problem{p}, true, nil
+}
+
+func (c HealthConfig) backupCheck(check health.Check) health.Check {
+	check.Ended = func(ctx context.Context, _ health.Code, _ string) (health.EndReason, error) {
+		if c.Schedules != nil {
+			view, err := c.Schedules.Get(ctx, BackupScheduleKey)
+			if err != nil {
+				return "", err
+			}
+			if !view.Enabled {
+				return health.EndTurnedOff, nil
+			}
+		}
+		return health.EndRecovered, nil
+	}
+	return check
 }
 
 func (h *OSHandlers) checkRestore(ctx context.Context) ([]health.Problem, bool, error) {

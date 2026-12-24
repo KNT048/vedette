@@ -419,6 +419,8 @@ func (s *Service) TestSiem(ctx context.Context, user string) (SiemTestRecord, er
 	out := SiemTestRecord{At: s.ts(), OK: sendErr == nil, Detail: clipDetail(detail)}
 	if sendErr != nil {
 		out.Detail = clipDetail(siemFailure(sendErr, cfg))
+	} else {
+		s.noteSiem("") // it delivers
 	}
 	b, _ := json.Marshal(out)
 	err = s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {

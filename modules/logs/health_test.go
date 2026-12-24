@@ -183,6 +183,8 @@ func TestAPortThatCannotBeOpenedIsReported(t *testing.T) {
 func TestDroppedThreatAndSiemChecks(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	feeds := &fakeFeeds{}
+	e.svc.cfg.Feeds = feeds
 	e.svc.iocWorked.Store(true)
 	if got := found(t, e.svc.checkThreatMatch); len(got) != 0 {
 		t.Fatal(got)
@@ -191,9 +193,16 @@ func TestDroppedThreatAndSiemChecks(t *testing.T) {
 	if got := found(t, e.svc.checkThreatMatch); len(got) != 1 {
 		t.Fatal(got)
 	}
+	// No line since: the check asks the lists itself, and what it finds is the answer.
 	e.advance(2 * time.Hour)
-	if got := found(t, e.svc.checkThreatMatch); got["?logs.threat_match_off "] != "" || len(got) != 1 {
-		t.Fatalf("no line since the failure: %v", got)
+	feeds.err = context.DeadlineExceeded
+	if got := found(t, e.svc.checkThreatMatch); len(got) != 1 || got["logs.threat_match_off "] != "" {
+		t.Fatalf("still failing: %v", got)
+	}
+	feeds.err = nil
+	e.advance(2 * time.Hour)
+	if got := found(t, e.svc.checkThreatMatch); len(got) != 0 {
+		t.Fatalf("it answers again: %v", got)
 	}
 	e.listening(time.Hour)
 	if got := found(t, e.svc.checkDropped); len(got) != 0 {
@@ -236,12 +245,13 @@ func TestLogsChecksRegister(t *testing.T) {
 func TestDropsAndThreatMatchingAreNotJudgedRightAfterAStart(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.svc.cfg.Feeds = &fakeFeeds{err: ErrFeedsOff} // no answer either way
 	e.listening(time.Second)
 	if got := found(t, e.svc.checkDropped); len(got) != 1 || got["?logs.lines_dropped "] != "" {
 		t.Fatalf("dropped: %v", got)
 	}
-	if got := found(t, e.svc.checkThreatMatch); len(got) != 1 || got["?logs.threat_match_off "] != "" {
-		t.Fatalf("threat matching: %v", got)
+	if got := found(t, e.svc.checkThreatMatch); len(got) != 0 {
+		t.Fatalf("threat feeds off is not a failure: %v", got)
 	}
 }
 
@@ -312,5 +322,29 @@ func TestANewSourceThatIsOffAtNightIsNotSteady(t *testing.T) {
 	e.advance(8 * time.Hour)
 	if got := found(t, e.svc.checkSources); len(got) != 0 {
 		t.Fatalf("the first night: %v", got)
+	}
+}
+
+// After a restart a quiet box sends the SIEM nothing: one record after an hour says whether it takes them.
+func TestAQuietBoxAsksTheSIEMOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if err := e.cfg.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE logs_siem SET enabled = 1, host = 'siem.acme.example' WHERE id = 1`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := siemRow{SiemView: SiemView{Enabled: true, Format: "cef", Host: "127.0.0.1", Port: 1, Proto: "tcp"}} // nothing listens
+	began := e.svc.now()
+	e.svc.proveSiem(t.Context(), cfg, began)
+	if got := found(t, e.svc.checkSiem); got["?siem.not_delivering "] != "" || len(got) != 1 {
+		t.Fatalf("before the hour: %v", got)
+	}
+	e.advance(siemProveAfter)
+	e.svc.proveSiem(t.Context(), cfg, began)
+	got := found(t, e.svc.checkSiem)
+	if _, told := got["siem.not_delivering "]; !told || len(got) != 1 {
+		t.Fatalf("after it: %v", got)
 	}
 }

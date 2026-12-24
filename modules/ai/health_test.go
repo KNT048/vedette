@@ -103,9 +103,26 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 	if p := checked(t, svc, "ai/models"); len(p) != 1 || !p[0].Unknown {
 		t.Fatalf("a quiet hour: %+v", p)
 	}
+	// A day with no request: nothing can answer any more, and what was open ends without saying it works.
+	a.clock.Add(25 * time.Hour)
+	for _, c := range a.svc.HealthChecks() {
+		if c.Name != "ai/models" {
+			continue
+		}
+		if got, known, err := c.Run(t.Context()); err != nil || !known || len(got) != 0 {
+			t.Fatalf("a day with no request: %+v, %v, %v", got, known, err)
+		}
+		if r, err := c.Ended(t.Context(), "ai.failing", id); err != nil || r != "quiet" {
+			t.Fatal(r, err)
+		}
+		if r, err := c.Ended(t.Context(), "ai.failing", "gone"); err != nil || r != "removed" {
+			t.Fatal(r, err)
+		}
+	}
 }
 
 // checked runs one health check of the service.
+
 func checked(t *testing.T, svc *ai.Service, name string) []health.Problem {
 	t.Helper()
 	reg := health.NewRegistry()

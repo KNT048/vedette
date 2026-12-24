@@ -287,6 +287,7 @@ func (s *Service) runSiem(ctx context.Context) error {
 		lastDrop  uint64
 		lastAudit time.Time
 	)
+	began := s.now()
 	for {
 		if s.siemCache.Load() == nil {
 			gen := s.siemQ.generation()
@@ -332,6 +333,9 @@ func (s *Service) runSiem(ctx context.Context) error {
 			recs, upTo = s.siemQ.peek(siemBatch)
 		}
 		if len(recs) == 0 {
+			if cfg.Enabled && !cfg.stopped() {
+				s.proveSiem(ctx, *cfg, began)
+			}
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -400,4 +404,29 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	case <-t.C:
 		return true
 	}
+}
+
+// siemProveAfter is how long the job waits for a record of its own before it sends one that only says whether the SIEM
+// takes it.
+const siemProveAfter = time.Hour
+
+// proveSiem sends one record when nothing was sent in siemProveAfter since began: after a restart a quiet box would not
+// learn whether what it reported as not delivering works again. Once a delivery was tried it does nothing.
+func (s *Service) proveSiem(ctx context.Context, cfg siemRow, began time.Time) {
+	s.healthMu.Lock()
+	tried := s.siem.tried
+	s.healthMu.Unlock()
+	if tried || s.now().Sub(began) < siemProveAfter {
+		return
+	}
+	sctx, cancel := context.WithTimeout(ctx, 3*siemTimeout)
+	defer cancel()
+	rec := newSiemRecord("siem.test", "info", s.now(), siemField{Key: "message", Val: "Vedette SIEM check record"})
+	if _, err := s.sendOut(sctx, cfg, []siemRecord{rec}); err != nil {
+		if ctx.Err() == nil {
+			s.noteSiem(siemFailure(err, cfg))
+		}
+		return
+	}
+	s.noteSiem("")
 }

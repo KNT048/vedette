@@ -33,16 +33,24 @@ const (
 // workerState is what the health checks ask of a prober that is a scan worker (the Dispatcher).
 type workerState interface {
 	ScannerProblem() (down, templates string)
-	// TemplatesTried says a nuclei job came back since the start: a damaged template pack shows only then.
-	TemplatesTried() bool
+	// PackState is the template pack of the worker's heartbeat (current), the one a job found damaged since the start (bad,
+	// "" for none), and whether a nuclei job came back since the start: a damaged pack shows only then.
+	PackState() (current, bad string, tried bool)
 }
 
-// TemplatesTried implements workerState.
-func (d *Dispatcher) TemplatesTried() bool {
+// PackState implements workerState.
+func (d *Dispatcher) PackState() (current, bad string, tried bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.nucleiTried
+	current = d.nuclei.Pack.SHA256
+	if d.packInvalid && d.packInvalidSHA == current {
+		bad = current
+	}
+	return current, bad, d.nucleiTried
 }
+
+// badPackMark is where the damaged pack is remembered over a restart.
+const badPackMark = "bad_template_pack"
 
 // ScannerProblem says, each "" when there is none, why the scan worker cannot run jobs and why its check definitions cannot
 // be used.
@@ -108,7 +116,7 @@ func (s *Service) HealthChecks() []health.Check {
 	}
 }
 
-func (s *Service) scannerProblems(context.Context) ([]health.Problem, bool, error) {
+func (s *Service) scannerProblems(ctx context.Context) ([]health.Problem, bool, error) {
 	w, ok := s.prober.(workerState)
 	if !ok {
 		return nil, true, nil
@@ -121,7 +129,21 @@ func (s *Service) scannerProblems(context.Context) ([]health.Problem, bool, erro
 	}
 	if templates != "" {
 		out = append(out, health.Problem{Code: "scan.templates_unusable", Detail: templates, Link: linkEngines})
-	} else if down == "" && !w.TemplatesTried() {
+	}
+	current, bad, tried := w.PackState()
+	known, err := health.Marked(ctx, s.db, badPackMark)
+	if err != nil {
+		return nil, false, err
+	}
+	switch {
+	case bad != "" || tried: // a job said how the pack is
+		if bad != known {
+			if err := health.Mark(ctx, s.db, badPackMark, bad, s.clock()); err != nil {
+				return nil, false, err
+			}
+		}
+	case down == "" && templates == "" && known != "" && known == current:
+		// The pack a job found damaged before the start is still there: what was told holds until a job says otherwise.
 		out = append(out, health.Problem{Code: "scan.templates_unusable", Unknown: true})
 	}
 	return out, true, nil

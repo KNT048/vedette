@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw, Settings2 } from 'lucide-react'
 import { Counter } from '@/components/common/Counter'
@@ -430,8 +430,14 @@ function EventsSection({ sources }: { sources: SourceRow[] }) {
   const clearFilters = () => setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['events.q', 'events.page', 'events.source']) p.delete(k); return p }, { replace: true, preventScrollReset: true })
   // A line opened in the drawer: the URL names it (so Back closes it), the row read is kept (a re-read may drop it from the list)
   const [opened, setOpened] = useState<LogEvent | null>(null)
-  const openLine = (e: LogEvent) => { setOpened(e); setParams((prev) => { const p = new URLSearchParams(prev); p.set('events.line', e.id); return p }, { preventScrollReset: true }) }
-  const closeLine = () => setParams((prev) => { const p = new URLSearchParams(prev); p.delete('events.line'); return p }, { replace: true, preventScrollReset: true })
+  // opened from the list: closing goes back over that step, so Back never lands on a page that looks the same
+  const navigate = useNavigate()
+  const stepped = useRef(false)
+  const openLine = (e: LogEvent) => { setOpened(e); stepped.current = true; setParams((prev) => { const p = new URLSearchParams(prev); p.set('events.line', e.id); return p }, { preventScrollReset: true }) }
+  const closeLine = () => {
+    if (stepped.current) { stepped.current = false; void navigate(-1); return }
+    setParams((prev) => { const p = new URLSearchParams(prev); p.delete('events.line'); return p }, { replace: true, preventScrollReset: true })
+  }
   const search = (v: string) => list.set({ q: v, page: 0 })
   const sourceCell = (r: LogEvent) => <Narrow label={t('events.onlySource', { name: r.source_name })} onPress={() => setSource(r.source_id)}>{r.source_name}</Narrow>
   const hostCell = (r: LogEvent) => (r.host && r.host !== r.source_name ? <Narrow label={t('events.searchHost', { host: r.host })} onPress={() => search(r.host!)} className="text-caption text-muted">{r.host}</Narrow> : null)

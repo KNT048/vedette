@@ -13,7 +13,7 @@ export const useEvents = () => useQuery({ queryKey: ['response', 'events'], quer
 export const useTemplates = () => useQuery({ queryKey: ['response', 'templates'], queryFn: () => api.get<{ items: Template[] }>('/response/templates') })
 export const useAllowlist = () => useQuery({ queryKey: ['response', 'allowlist'], queryFn: () => api.get<Allowlist>('/response/allowlist') })
 export const useBlocklist = (enabled = true) => useQuery({ queryKey: ['response', 'blocklist'], queryFn: () => api.get<Blocklist>('/response/blocklist'), enabled })
-export const useCatalog = () => useQuery({ queryKey: ['response', 'catalog'], queryFn: () => api.get<Catalog>('/response/catalog') })
+export const useCatalog = (enabled = true) => useQuery({ queryKey: ['response', 'catalog'], queryFn: () => api.get<Catalog>('/response/catalog'), enabled })
 export const useLog = () => useQuery({ queryKey: ['response', 'log'], queryFn: () => api.get<{ items: LogEntry[] }>('/response/log') })
 export const useAi = () => useQuery({ queryKey: ['response', 'ai'], queryFn: () => api.get<AiState>('/response/ai') })
 export const useMetrics = () => useQuery({ queryKey: ['response', 'metrics'], queryFn: () => api.get<Metrics>('/response/metrics') })

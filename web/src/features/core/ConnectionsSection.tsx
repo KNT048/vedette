@@ -19,7 +19,7 @@ import { ListRow } from '@/components/common/ListParts'
 import { ApiError } from '@/lib/api'
 import { fmtAgo, fmtRelative } from '@/lib/format'
 import { CONNECTION_KINDS, hostPort, usesUsername } from '@/lib/connections'
-import { ConnectionUses } from './ConnectionUses'
+import { ConnectionUses, useConnectionUsed } from './ConnectionUses'
 import { useConnections, useRemoveConnection, useSaveConnection, useTestConnection } from './api'
 import { CONNECTOR_AUTH } from './contract'
 import type { Connector, ConnectorInput, ConnectorKind } from './types'
@@ -51,6 +51,8 @@ export default function ConnectionsSection() {
   const test = useTestConnection()
   const [edit, setEdit] = useState<Connector | 'new' | null>(null)
   const [del, setDel] = useState<Connector | null>(null)
+  const [off, setOff] = useState<Connector | null>(null)
+  const used = useConnectionUsed()
   const [result, setResult] = useState<{ id: string; ok?: string; error?: string } | null>(null)
   const fail = (e: unknown) => toast.error(errorText(e))
   // what the list's search reads: the name, the kind, the address and the tools
@@ -93,7 +95,7 @@ export default function ConnectionsSection() {
                     ]} />,
                   ]}
                   actions={<>
-                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.enable', { name: c.name })} onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail })} />
+                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.enable', { name: c.name })} onCheckedChange={(enabled) => { if (!enabled && used(c.id)) setOff(c); else save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail }) }} />
                     <Button size="sm" onClick={() => runTest(c)} disabled={test.isPending || unsupported || !c.enabled} busy={test.isPending && test.variables === c.id} busyLabel={t('connections.testing')} title={!c.enabled && !unsupported ? t('connections.testOff') : undefined} aria-label={t('connections.testNamed', { name: c.name })}>{t('connections.test')}</Button>
                     {/* Test is the row's everyday action; Edit and Delete sit in its "…" menu, Delete last. */}
                     <RowMenu label={t('connections.moreOf', { name: c.name })} items={[
@@ -139,6 +141,8 @@ export default function ConnectionsSection() {
         )}
       </QueryState>
       {edit ? <ConnDialog conn={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => setResult(null)} /> : null}
+      {off ? <TurnOff conn={off} onLeave={() => setOff(null)} onClose={() => setOff(null)}
+        onConfirm={() => { save.mutate({ id: off.id, ...asInput(off, { enabled: false }) }, { onError: fail }); setOff(null) }} /> : null}
       {del ? (
         <Dialog open onOpenChange={(o) => { if (!o) setDel(null) }}>
           <DialogContent title={t('connections.deleteTitle', { name: del.name })} description={t('connections.deleteBody')} info={t('connections.deleteInfo')}>
@@ -172,6 +176,22 @@ const serverField = (e: unknown): FieldKey | undefined => {
 }
 const focusField = (k: FieldKey) => setTimeout(() => document.getElementById(FIELD_IDS[k])?.focus(), 0) // the message is drawn after the answer arrives
 
+/** Asked before a connection something uses is turned off: what stops, by name. */
+function TurnOff({ conn, onClose, onLeave, onConfirm }: { conn: Connector; onClose: () => void; onLeave: () => void; onConfirm: () => void }) {
+  const { t } = useTranslation('core')
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent title={t('connections.turnOffTitle', { name: conn.name })}>
+        <ConnectionUses id={conn.id} onLeave={onLeave} />
+        <DialogFooter>
+          <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
+          <Button variant="danger" onClick={onConfirm}>{t('connections.turnOff')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation('core')
   const save = useSaveConnection()
@@ -203,6 +223,8 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
   // what differs from the dialog as it opened; a new connection counts only what was typed, not a choice from a list
   const typed = JSON.stringify(conn ? [name, kind, target, auth, username, authHeader, secret, allow, enabled, forget] : [name, target, username, authHeader, secret, allow])
   const [opened] = useState(typed)
+  const used = useConnectionUsed()
+  const [askOff, setAskOff] = useState(false)
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const n: typeof errs = {}
@@ -215,6 +237,11 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
     setErrs(n); setPlaced(false)
     const first = ORDER.find((k) => n[k])
     if (first) { document.getElementById(FIELD_IDS[first])?.focus(); return }
+    if (conn?.enabled && !enabled && used(conn.id)) { setAskOff(true); return }
+    send()
+  }
+  function send() {
+    const list = allow.split('\n').map((x) => x.trim()).filter(Boolean)
     save.mutate({ id: conn?.id, name: name.trim(), kind, target: target.trim(), asset_id: conn?.asset_id ?? null, auth_type: auth, username: needsUser ? username.trim() : null, auth_header: auth === 'token' && authHeader.trim() ? authHeader.trim() : null, secret: secret || undefined, clear_pin: forget && !!pin ? true : undefined, allow: list, enabled, tools: conn?.tools.map((x) => ({ name: x.name, enabled: x.enabled })) },
       { onSuccess: () => { toast.success(conn ? t('connections.saved') : t('connections.added')); onSaved(); onClose() },
         onError: (er) => { const f = serverField(er); if (f) { setErrs({ [f]: errorText(er) }); setPlaced(true); focusField(f) } } })
@@ -263,6 +290,7 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
             <Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('connections.saving')}>{conn ? t('common:save') : t('connections.addConfirm')}</Button>
           </DialogFooter>
         </form>
+        {askOff && conn ? <TurnOff conn={conn} onLeave={onClose} onClose={() => setAskOff(false)} onConfirm={() => { setAskOff(false); send() }} /> : null}
       </DialogContent>
     </Dialog>
   )

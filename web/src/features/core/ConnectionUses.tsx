@@ -14,6 +14,14 @@ export function ConnectionUses({ id, onLeave }: { id: string; onLeave: () => voi
   return modules.isError && !modules.data ? <p role="status" className="text-meta text-warn">{t('connections.uses.unknown')}</p> : null
 }
 
+/** Whether turning a connection off needs a question first: a response action uses it, or the box cannot say. */
+export function useConnectionUsed(): (id: string) => boolean {
+  const modules = useModules()
+  const response = modules.data?.modules.find((m) => m.id === 'response')?.enabled
+  const catalog = useCatalog(response === true)
+  return (id) => (modules.data ? response === true && (!catalog.data || catalog.data.items.some((a) => a.connection_id === id)) : true)
+}
+
 function ResponseUses({ id, onLeave }: { id: string; onLeave: () => void }) {
   const { t, i18n } = useTranslation('core')
   const catalog = useCatalog()

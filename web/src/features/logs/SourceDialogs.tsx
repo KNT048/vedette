@@ -7,7 +7,7 @@ import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
@@ -74,6 +74,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
   const [port, setPort] = useState(String(source?.port ?? defaultPort(sender?.proto ?? 'udp')))
   const [cert, setCert] = useState(source?.client_cert_sha256 ?? '')
   const [error, setError] = useState<{ field?: FormField; message: string } | null>(null)
+  const changed = useChanged(...(source ? [kind, name, ip, proto, port, cert] : [name, ip, cert]))
   const pending = add.isPending || edit.isPending
   const fieldErr = (f: FormField) => (error?.field === f ? error.message : undefined)
   const fixed = (f: FormField) => { if (error?.field === f) setError(null) }
@@ -112,7 +113,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={source ? t('form.editTitle') : t('form.addTitle')} description={source ? undefined : t('form.addDesc')} info={source ? undefined : t('form.addDescInfo')}>
+      <DialogContent dirty={changed} title={source ? t('form.editTitle') : t('form.addTitle')} description={source ? undefined : t('form.addDesc')} info={source ? undefined : t('form.addDescInfo')}>
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {error && !error.field ? <Notice tone="danger" role="alert" title={error.message} /> : null}
           {kind ? (
@@ -151,7 +152,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
           ) : null}
           </>) : null}
           <DialogFooter>
-            <Button onClick={() => onOpenChange(false)}>{t('common:cancel')}</Button>
+            <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
             {kind ? <Button type="submit" variant="primary" busy={pending} busyLabel={t(source ? 'common:busy.saving' : 'common:busy.adding')}>{source ? t('common:save') : t('form.submitAdd')}</Button> : null}
           </DialogFooter>
         </form>

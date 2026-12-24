@@ -2698,6 +2698,8 @@
       "read": "Read",
       "write": "Write"
     },
+    "turnOffTitle": "Turn off {{name}}?",
+    "turnOff": "Turn off",
     "uses": {
       "checking": "Checking what uses it…",
       "unknown": "Could not check what uses this connection.",

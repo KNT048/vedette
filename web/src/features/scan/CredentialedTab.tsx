@@ -11,7 +11,7 @@ import { EmptyState, QueryState, RequireModule } from '@/components/common/State
 import { Chip } from '@/components/common/StatusChip'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged, useDialogDirty } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
 import { Combobox } from '@/components/ui/combobox'
 import { fmtDateTime } from '@/lib/format'
@@ -54,6 +54,7 @@ function AddForm({ options, onDone }: { options: ScanTarget[]; onDone: () => voi
   const [key, setKey] = useState('')
   const [fileName, setFileName] = useState('')
   const [error, setError] = useState<string | undefined>()
+  useDialogDirty(useChanged(port, user, key !== ''))
 
   async function pick(f: File | undefined) {
     if (!f) return
@@ -93,7 +94,7 @@ function AddForm({ options, onDone }: { options: ScanTarget[]; onDone: () => voi
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
       <DialogFooter className="items-center">
         {!can ? <span className="text-meta text-muted">{t('common:needRole', { role: t('common:role.admin') })}</span> : null}
-        <Button type="button" onClick={onDone}>{t('common:cancel')}</Button>
+        <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
         <Button type="submit" variant="primary" disabled={!can} busy={add.isPending} busyLabel={t('common:busy.saving')}>{t('cred.save')}</Button>
       </DialogFooter>
     </form>

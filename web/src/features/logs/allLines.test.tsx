@@ -54,6 +54,28 @@ describe('logs: all lines', () => {
     await waitFor(() => expect(drawer()).toBeNull())
   })
 
+  it('Copy works where the browser has no clipboard (plain http)', async () => {
+    const { u, table } = await open()
+    const was = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const got: string[] = []
+    document.execCommand = () => {
+      const e = new Event('copy', { cancelable: true }) as ClipboardEvent
+      Object.defineProperty(e, 'clipboardData', { value: { setData: (_: string, v: string) => got.push(v) } })
+      return document.dispatchEvent(e) || true
+    }
+    try {
+      await u.click(table.getByText(/Failed password/))
+      const d = within(await screen.findByRole('dialog', { name: 'Log line' }))
+      await u.click(d.getByRole('button', { name: 'Copy' }))
+      expect(got).toEqual([line])
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand
+      if (was) Object.defineProperty(navigator, 'clipboard', was)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
   it('the keyboard opens a line from its time', async () => {
     const { u, table } = await open()
     table.getByRole('button', { name: /^Open the line of / }).focus()

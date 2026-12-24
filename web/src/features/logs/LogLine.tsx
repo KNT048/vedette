@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Drawer, DrawerFacts, DrawerSection } from '@/components/common/Drawer'
 import { hasSelection } from '@/components/common/DataTable'
 import { Button } from '@/components/ui/button'
+import { copyText } from '@/components/ui/input'
 import { fmtDate, fmtTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { LogEvent } from './types'
@@ -46,14 +47,10 @@ export function LineDrawer({ line, open, onClose }: { line: LogEvent | null; ope
   if (!line) return null
   const done = copied === line.id
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(line.line)
-      setCopied(line.id)
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => setCopied(null), COPIED_MS)
-    } catch {
-      toast.error(t('events.line.copyFailed'))
-    }
+    if (!(await copyText(line.line))) { toast.error(t('events.line.copyFailed')); return }
+    setCopied(line.id)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(null), COPIED_MS)
   }
   const none = <span className="text-muted">{t('events.line.unnamed')}</span>
   return (

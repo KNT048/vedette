@@ -47,6 +47,7 @@ function LeaveGuard({ close }: { close: () => void }) {
   const leftFrom = useRef<string | null>(null)
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented) return // a form under this one asks already
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // a new tab leaves the form as it is
       const a = e.target instanceof Element ? e.target.closest('a[href]') : null
       if (!(a instanceof HTMLAnchorElement) || !a.closest('[role="dialog"]') || a.target === '_blank' || a.hasAttribute('download') || a.origin !== window.location.origin) return
@@ -93,6 +94,13 @@ export function useDiscardGuard(dirty: boolean, close: () => void): { requestClo
       </>
     ),
   }
+}
+
+/** Whether a form's values differ from the ones it opened with: what `dirty` takes. Typing a value back to what it was is no change. */
+export function useChanged(...values: unknown[]): boolean {
+  const now = JSON.stringify(values)
+  const [first] = useState(now)
+  return now !== first
 }
 
 const DirtyCtx = createContext<((id: string, dirty: boolean) => void) | null>(null)

@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { modulesStore } from '@/mocks/stores'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
@@ -53,6 +53,7 @@ describe('Connections', () => {
   })
 
   async function askDelete(fail?: () => Response) {
+    if (fail) server.use(http.get('*/api/v1/response/catalog', fail)) // the page reads it on opening
     const user = userEvent.setup()
     renderApp('/settings/connections', { role: 'admin' })
     const get = async <T,>(path: string) => (await (await fetch(`${location.origin}/api/v1${path}`)).json()) as { items: T[] }
@@ -78,6 +79,64 @@ describe('Connections', () => {
     const { dlg } = await askDelete(() => HttpResponse.json({ error: { code: 'internal', message: 'broken' } }, { status: 500 }))
     expect(await within(dlg).findByText('Could not check what uses this connection.', undefined, { timeout: 15000 })).toBeInTheDocument()
   }, 30000)
+})
+
+describe('Turning a connection off', () => {
+  async function row(actions: (id: string) => unknown[]) {
+    modulesStore.update((l) => l.map((m) => (m.id === 'response' ? { ...m, enabled: true } : m)))
+    const user = userEvent.setup()
+    renderApp('/settings/connections', { role: 'admin' })
+    await screen.findByRole('button', { name: 'Add connection' }, T)
+    const conn = ((await (await fetch(`${location.origin}/api/v1/core/connections`)).json()) as { items: { id: string; name: string; enabled: boolean }[] }).items.find((c) => c.enabled)!
+    server.use(http.get('*/api/v1/response/catalog', () => HttpResponse.json({ items: actions(conn.id), connections: [] })))
+    const sent: boolean[] = []
+    const hear = ({ request }: { request: Request }) => { if (request.method === 'PUT' || request.method === 'PATCH') void request.clone().json().then((b: { enabled: boolean }) => sent.push(b.enabled)) }
+    server.events.on('request:start', hear)
+    onTestFinished(() => { server.events.removeListener('request:start', hear) })
+    return { user, conn, sent, sw: await screen.findByRole('switch', { name: `Connection enabled: ${conn.name}` }) }
+  }
+
+  it('names what stops first, and Cancel leaves it on', async () => {
+    const { user, conn, sent, sw } = await row((id) => [{ id: 'act-1', name: 'Block at the firewall', connection_id: id }])
+    await user.click(sw)
+    const dlg = await screen.findByRole('dialog', { name: `Turn off ${conn.name}?` })
+    expect(await within(dlg).findByText(/Block at the firewall/, undefined, T)).toBeInTheDocument()
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(sw).toBeChecked()
+    expect(sent).toEqual([])
+    await user.click(sw)
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }))
+    await waitFor(() => expect(sent).toEqual([false]))
+  })
+})
+
+describe('Long forms ask before they close over typing', () => {
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  it('log source: looking for a kind is nothing to lose, a typed name is', async () => {
+    const { user, dlg } = await open('/logs?tab=sources', 'Add log source')
+    await user.type(within(dlg).getByRole('searchbox'), 'linux')
+    await user.keyboard('{Escape}')
+    await gone()
+    await user.click(screen.getByRole('button', { name: 'Add log source' }))
+    const again = await screen.findByRole('dialog')
+    await user.click(within(again).getAllByRole('listitem')[0]!.querySelector('button')!)
+    await user.type(within(again).getByLabelText('Name'), 'Core')
+    await user.click(within(again).getByRole('button', { name: 'Cancel' }))
+    await user.click(within(await ask()).getByRole('button', { name: 'Keep editing' }))
+    expect(within(again).getByLabelText('Name')).toHaveValue('Core')
+  })
+
+  it('own feed: choices from a list are nothing to lose, a typed address is', async () => {
+    const { user, dlg } = await open('/settings/feeds', 'Add a feed')
+    await user.click(within(dlg).getByRole('button', { name: 'Vulnerabilities' }))
+    await user.keyboard('{Escape}')
+    await gone()
+    await user.click(screen.getAllByRole('button', { name: 'Add a feed' })[0]!)
+    await user.type(document.getElementById('cf-url')!, 'https://x')
+    await user.keyboard('{Escape}')
+    await ask()
+  })
 })
 
 describe('Add public target', () => {

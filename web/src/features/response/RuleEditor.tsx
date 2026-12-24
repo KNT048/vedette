@@ -7,7 +7,7 @@ import { Notice } from '@/components/common/PageHeader'
 import { Card } from '@/components/common/Card'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useModuleAvailable } from '@/lib/modules'
@@ -128,6 +128,7 @@ export function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () =
   const noHoneypot = useModuleAvailable('honeypot') === false
   const triggers = (trigQ.data?.items ?? []).filter((x) => !(noHoneypot && x.id === 'honeypot' && rule?.trigger !== 'honeypot')), cat = catQ.data
   const seeded = useRef(false)
+  const [touched, setTouched] = useState(false)
   // A new rule starts with one sensible action: the first enabled one that can run.
   useEffect(() => {
     if (rule || seeded.current || !cat || !trigQ.data) return
@@ -137,7 +138,7 @@ export function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () =
     if (c) setR((p) => ({ ...p, actions: [{ action_id: c.id, params: defaultParams(c, tr), ttl_min: c.reversible ? 1440 : null }] }))
   }, [rule, cat, trigQ.data])
   const trig = triggers.find((x) => x.id === r.trigger)
-  const set = (p: Partial<RuleInput>) => { setR({ ...r, ...p }); setError(undefined); setSrv({}); setResult(null) }
+  const set = (p: Partial<RuleInput>) => { setTouched(true); setR({ ...r, ...p }); setError(undefined); setSrv({}); setResult(null) }
   if (!cat || !trigQ.data) return <Dialog open onOpenChange={(v) => { if (!v) onClose() }}><DialogContent title={t('rules.addTitle')}><p className="text-sm text-muted">{t('common:loading')}</p></DialogContent></Dialog>
   const addAction = (c: CatalogAction) => set({ actions: [...r.actions, { action_id: c.id, params: defaultParams(c, trig), ttl_min: c.reversible ? 1440 : null }] })
   const first = cat.items.find((c) => c.enabled && c.available) ?? cat.items[0]!
@@ -185,7 +186,7 @@ export function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () =
   return (
     <>
       <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-        <DialogContent title={rule ? t('rules.editTitle') : t('rules.addTitle')} description={t('editor.hint')} info={t('editor.hintInfo')} wide>
+        <DialogContent dirty={touched} title={rule ? t('rules.editTitle') : t('rules.addTitle')} description={t('editor.hint')} info={t('editor.hintInfo')} wide>
           <form className="grid gap-5" noValidate onSubmit={(e) => { e.preventDefault()
             if (!r.actions.length) { setError(t('editor.needAction')); return }
             if (!checked()) return
@@ -263,7 +264,7 @@ export function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () =
             {error ? <Notice tone="danger" role="alert" ref={alertRef} className="mb-0" title={error} /> : null}
             <DialogFooter>
               <Button type="button" disabled={!r.actions.length} busy={sim.isPending} busyLabel={t('simulating')} onClick={() => { if (checked()) sim.mutate(input(), { onSuccess: setResult, onError: refused }) }}><FlaskConical className="size-4" aria-hidden />{t('editor.simulate')}</Button>
-              <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
+              <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
               <Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button>
             </DialogFooter>
           </form>

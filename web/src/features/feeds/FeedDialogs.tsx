@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { ApiError } from '@/lib/api'
@@ -111,6 +111,8 @@ export function CustomDialog({ feed, onClose }: { feed: Feed | null; onClose: ()
   const [secret, setSecret] = useState('')
   const [parser, setParser] = useState<Parser>(feed?.parser ?? defaultParser('ioc', 'json'))
   const [errs, setErrs] = useState<Partial<Record<'name' | 'url' | 'auth' | 'parser', string>>>({})
+  // a new feed counts only what was typed: its type, sign-in type and format are choices from a list
+  const changed = useChanged(...(feed ? [name, kind, url, auth, header, user, secret, parser] : [name, url, header, user, secret, JSON.stringify(parser) !== JSON.stringify(defaultParser(kind, parser.format))]))
   const last4 = feed?.auth.secret_last4 ?? null
   const hadSecret = !!last4 && feed?.auth.type === auth && auth !== 'none'
   const err = (k: 'name' | 'url' | 'auth' | 'parser') => errs[k] ?? (serverField(save.error) === k ? (save.error as Error).message : undefined)
@@ -157,7 +159,7 @@ export function CustomDialog({ feed, onClose }: { feed: Feed | null; onClose: ()
   const title = feed ? t('dialog.editTitle', { name: feed.name }) : t('dialog.addTitle')
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent wide title={title} description={t('dialog.customBody')}>
+      <DialogContent wide dirty={changed} title={title} description={t('dialog.customBody')}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={title}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('dialog.name')} htmlFor="cf-name" hint={t('dialog.nameHint')} error={err('name')}>

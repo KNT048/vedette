@@ -4,7 +4,7 @@
 //   confirm    AI answers: the AI says affected or not affected and waits for a person's OK (GET /findings/review);
 //   checking   AI is reading: the AI reads the vendor's page by itself;
 //   waiting    Waiting: the distribution or NVD has not finished with it;
-//   undecided  No answer yet: no published source says whether the version is affected.
+//   undecided  No answer yet: nothing Vedette reads says whether the version is affected (someone may have published it elsewhere).
 // One status line for the AI's work, the groups as filter chips (an empty one is hidden), then one summary row per device (the By device
 // row) with a bar of its groups, "Check with AI" and its AI answers; a device opens onto its software lines, a line onto its CVE rows,
 // each with its short reason and its one action. A CVE row opens its detail in a drawer: why it is here, what the AI read, every answer.

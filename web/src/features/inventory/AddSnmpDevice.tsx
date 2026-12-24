@@ -6,7 +6,8 @@ import { useOutcomeWords } from '@/components/common/ActionResult'
 import type { Outcome } from '@/lib/outcome'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/common/PageHeader'
-import { Field, Input } from '@/components/ui/input'
+import { useDialogDirty } from '@/components/ui/dialog'
+import { Field, Input, useBlurCheck } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDevices, useSnmp } from './api'
@@ -50,6 +51,10 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
   const scan = useScanOnAdd()
   const includes = scan.on && isLocalIp(address)
 
+  // the device's own fields, until the device exists (the SNMP settings are the form's own to tell)
+  useDialogDirty(!created && !!(ip || name || product))
+  const ipBlur = useBlurCheck(ip, (v) => (IPV4_RE_UI.test(v.trim()) ? null : t('add.ipBad')))
+
   const precheck = () => {
     if (created || adoptRef.current) return true
     const bad = !address ? t('addDialog.snmp.needAddress') : !IPV4_RE_UI.test(address) ? t('add.ipBad') : null
@@ -76,7 +81,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
             const same = devices.data?.items.find((d) => d.ip === address)
             if (same) setDup({ id: same.id, name: nameOf(same, kindLabel(same.kind)) })
           }
-          return
+          return false // said above: nothing was saved
         }
       }
       await api.put<DeviceSnmp>(`/inventory/snmp/devices/${encodeURIComponent(target.id)}`, body)
@@ -106,8 +111,8 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
   ) : (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label={t('addDialog.snmp.address')} htmlFor="add-snmp-ip" hint={t('addDialog.snmp.addressHint')} error={ipErr ?? undefined}>
-          <Input id="add-snmp-ip" inputMode="decimal" value={ip} onChange={(e) => { setIp(e.target.value); setIpErr(null); setDup(null); setError(null) }} placeholder="192.168.10.1" />
+        <Field label={t('addDialog.snmp.address')} htmlFor="add-snmp-ip" hint={t('addDialog.snmp.addressHint')} error={ipErr ?? ipBlur.error ?? undefined}>
+          <Input id="add-snmp-ip" inputMode="decimal" value={ip} onBlur={ipBlur.onBlur} onChange={(e) => { setIp(e.target.value); setIpErr(null); setDup(null); setError(null) }} placeholder="192.168.10.1" />
         </Field>
         <Field label={t('add.name')} htmlFor="add-snmp-name" hint={t('add.nameHint')}>
           <Input id="add-snmp-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
@@ -136,7 +141,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       {/* kept mounted behind the read, so Edit settings brings back what was typed */}
       <div hidden={showing}>
         <SnmpForm ip={address} s={null} others={list.data?.devices ?? []} switchOff saving={saving} save={save} precheck={precheck}
-          onCancel={onDone} onLinkClick={onDone} submitLabel={t('addDialog.snmp.submit')} lead={lead} />
+          onLinkClick={onDone} submitLabel={t('addDialog.snmp.submit')} lead={lead} />
       </div>
     </>
   )

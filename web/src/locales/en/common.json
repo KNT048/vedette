@@ -699,5 +699,14 @@
     "refresh": "Refresh this list",
     "done": "List updated.",
     "failed": "Could not update. Showing the list as of {{time}}."
+  },
+  "form": {
+    "discardTitle": "Discard what you typed?",
+    "discardBody": "It has not been saved.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "showSecret": "Show what you typed",
+    "hideSecret": "Hide what you typed",
+    "copyFailed": "Could not copy. Select the text and copy it by hand."
   }
 }

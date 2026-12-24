@@ -12,7 +12,8 @@ import { EmptyState, ModuleOff, QueryState, RequireModule } from '@/components/c
 import { Chip } from '@/components/common/StatusChip'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useDialogDirty } from '@/components/ui/dialog'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { dayOf, fmtDate, fmtDateTime, fmtRelative } from '@/lib/format'
@@ -305,6 +306,7 @@ export function WazuhForm({ current, onSaved }: { current: WazuhConnection | nul
   const [error, setError] = useState<string | null>(null)
   const [ok, setOk] = useState<string | null>(null)
   const input = { url, username, password: password || undefined, interval_minutes: interval }
+  useDialogDirty(url !== (current?.url ?? '') || username !== (current?.username ?? 'vedette') || password !== '' || interval !== (current?.interval_minutes ?? 60))
   function doTest() {
     setError(null); setOk(null)
     test.mutate(input, { onSuccess: (r) => setOk(t('agents.wazuh.testOk', { version: r.version, count: r.agents })), onError: (e) => setError(errorText(e)) })
@@ -325,7 +327,7 @@ export function WazuhForm({ current, onSaved }: { current: WazuhConnection | nul
             <Field label={t('agents.wazuh.url')} htmlFor="wazuh-url" hint={t('agents.wazuh.urlHint')}><Input id="wazuh-url" value={url} placeholder="https://wazuh-manager:55000" autoComplete="off" onChange={(e) => setUrl(e.target.value)} aria-describedby="wazuh-url-hint" /></Field>
             <Field label={t('agents.wazuh.username')} htmlFor="wazuh-user"><Input id="wazuh-user" value={username} maxLength={64} autoComplete="off" onChange={(e) => setUsername(e.target.value)} /></Field>
             <Field label={t('agents.wazuh.password')} htmlFor="wazuh-pass" hint={current ? t('agents.wazuh.passwordKeep') : t('agents.wazuh.passwordHint')}>
-              <Input id="wazuh-pass" type="password" value={password} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} aria-describedby="wazuh-pass-hint" />
+              <SecretInput id="wazuh-pass" value={password} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} aria-describedby="wazuh-pass-hint" />
             </Field>
             <Field label={t('agents.wazuh.interval')} htmlFor="wazuh-interval" className="max-w-xs">
               <Select id="wazuh-interval" value={interval} onChange={(e) => setInterval(Number(e.target.value))}>{(INTERVALS.includes(interval) ? INTERVALS : [...INTERVALS, interval].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{everyWords(t, m)}</option>)}</Select>

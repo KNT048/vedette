@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { Dialog, DialogContent, DialogFooter } from './dialog'
+import { Link, RouterProvider, createMemoryRouter } from 'react-router'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useDialogDirty } from './dialog'
 import { ApiError } from '@/lib/api'
 
 describe('DialogContent title', () => {
@@ -86,5 +87,85 @@ describe('DialogFooter error', () => {
     const now = Date.now() + 10
     render(<Dialog open><DialogContent title="Updates"><DialogFooter error={[{ error: new ApiError(409, 'a', 'First.'), submittedAt: now }, { error: new ApiError(409, 'b', 'Second.'), submittedAt: now + 5 }]} /></DialogContent></Dialog>)
     expect(screen.getByRole('alert')).toHaveTextContent('Second.')
+  })
+})
+
+function Typing() {
+  const [v, setV] = useState('')
+  useDialogDirty(v !== '')
+  return <input aria-label="Note" value={v} onChange={(e) => setV(e.target.value)} />
+}
+function Page() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>New note</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title="Draft">
+          <Typing />
+          <Link to="/other">Other page</Link>
+          <button type="button" onClick={() => setOpen(false)}>Save</button>
+          <DialogClose>Cancel</DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+describe('unsaved typing', () => {
+  async function opened() {
+    const router = createMemoryRouter([{ path: '/before', element: <p>Before</p> }, { path: '/notes', element: <Page /> }, { path: '/other', element: <p>Other</p> }], { initialEntries: ['/before', '/notes'], initialIndex: 1 })
+    const user = userEvent.setup()
+    render(<RouterProvider router={router} />)
+    await user.click(screen.getByRole('button', { name: 'New note' }))
+    return { router, user }
+  }
+  const ask = () => screen.findByRole('alertdialog', { name: 'Discard what you typed?' })
+  const reload = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+
+  it('a press outside asks; a save closes without asking; reload is guarded only while typed', async () => {
+    const { user } = await opened()
+    expect(reload()).toBe(false)
+    await user.type(screen.getByLabelText('Note'), 'a')
+    expect(reload()).toBe(true)
+    // the overlay is the dialog's previous sibling
+    await user.click(screen.getByRole('dialog').previousElementSibling as HTMLElement)
+    await user.click(within(await ask()).getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByLabelText('Note')).toHaveValue('a')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(reload()).toBe(false)
+  })
+
+  it('Back asks: Keep editing stays on the page with the text, Discard goes back', async () => {
+    const { router, user } = await opened()
+    await user.type(screen.getByLabelText('Note'), 'a')
+    await act(() => router.navigate(-1))
+    await user.click(within(await ask()).getByRole('button', { name: 'Keep editing' }))
+    expect(router.state.location.pathname).toBe('/notes')
+    expect(screen.getByLabelText('Note')).toHaveValue('a')
+    await act(() => router.navigate(-1))
+    await user.click(within(await ask()).getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('Before')).toBeInTheDocument()
+  })
+
+  it('a link inside the dialog asks, and Discard follows it; with nothing typed it just goes', async () => {
+    const { router, user } = await opened()
+    await user.type(screen.getByLabelText('Note'), 'a')
+    await user.click(screen.getByRole('link', { name: 'Other page' }))
+    await user.click(within(await ask()).getByRole('button', { name: 'Keep editing' }))
+    expect(router.state.location.pathname).toBe('/notes')
+    await user.click(screen.getByRole('link', { name: 'Other page' }))
+    await user.click(within(await ask()).getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/other'))
+  })
+
+  it('a navigation the code makes is not stopped', async () => {
+    const { router, user } = await opened()
+    await user.type(screen.getByLabelText('Note'), 'a')
+    await act(() => router.navigate('/other'))
+    expect(router.state.location.pathname).toBe('/other')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

@@ -9,8 +9,10 @@ import { Notice } from '@/components/common/PageHeader'
 import { ErrorState } from '@/components/common/States'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
-import { Field, Input, Select } from '@/components/ui/input'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useDialogDirty, type DialogResult } from '@/components/ui/dialog'
+import { Combobox } from '@/components/ui/combobox'
+import { Field, Input, Select, focusFirstInvalid, useBlurCheck } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Segmented } from '@/components/ui/segmented'
 import { api, ApiError } from '@/lib/api'
 import { actsAs, kindLabel } from '@/lib/deviceTypes'
@@ -351,7 +353,7 @@ function SnmpDialog({ d, s, others, onClose }: { d: DeviceDetail; s: DeviceSnmp;
         {showing ? <FirstReadPanel read={read} ip={s.read_from || own(d)} onEdit={read.reset} onDone={onClose} /> : null}
         {/* kept mounted behind the read, so Edit settings brings back what was typed */}
         <div hidden={showing}>
-          <SnmpForm ip={own(d)} s={s} others={others} switchOff={switchOff} saving={act.save.isPending} onCancel={onClose} onLinkClick={onClose}
+          <SnmpForm ip={own(d)} s={s} others={others} switchOff={switchOff} saving={act.save.isPending} onLinkClick={onClose}
             lead={<NoSoftwareLine d={d} onLinkClick={onClose} />}
             save={(body) => act.save.mutateAsync(body).then(() => {
               toast.success(t('deviceSnmp.saved', { name }), switchOff ? { description: t('deviceSnmp.savedOn') } : undefined)
@@ -372,9 +374,9 @@ export interface SnmpFormProps {
   /** The device's SNMP switch is off: saving turns it on, and the consent line says so. */
   switchOff: boolean
   saving: boolean
-  /** Sends the settings; rejects with the box's refusal, which the form shows at its field. */
+  /** Sends the settings; rejects with the box's refusal, which the form shows at its field, and answers false when nothing was
+   *  saved and the form already says why. */
   save: (body: DeviceSnmpInput) => Promise<unknown>
-  onCancel: () => void
   onLinkClick?: () => void
   submitLabel?: string
   /** Fields drawn above the SNMP fields (Add a device: address, name, product), and a check of them before anything is sent. */
@@ -384,7 +386,7 @@ export interface SnmpFormProps {
 
 /** The SNMP settings form: Read from, version, community or v3 user, port, or copy from another device. In the device's settings
  *  dialog and in Add a device (the device is created first, then these are saved on it). */
-export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onLinkClick, submitLabel, lead, precheck }: SnmpFormProps) {
+export function SnmpForm({ ip, s, others, switchOff, saving, save, onLinkClick, submitLabel, lead, precheck }: SnmpFormProps) {
   const { t } = useTranslation('inventory')
   const setUp = !!s && s.state !== 'not_set_up'
   const cur = setUp ? s : null
@@ -411,19 +413,31 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
   const keepPriv = keepAuth && cur?.priv === 'aes128'
   const copying = copy !== ''
   const source = others.find((o) => o.device_id === copy)
-    const set = (k: keyof Errors) => () => setErrors((e) => ({ ...e, [k]: undefined }))
+  // what was typed since the form opened or was last saved: closing the dialog asks before it is lost
+  const typed = JSON.stringify([copy, readFrom, version, community, username, auth, authPassword, priv, privPassword, port])
+  const [saved, setSaved] = useState(typed)
+  useDialogDirty(typed !== saved)
+  const readFromProblem = (value: string) => {
+    const rf = value.trim()
+    if (!IPV4_RE_UI.test(rf)) return t('deviceSnmp.error.readFromBad')
+    if (RESERVED_RE.test(rf)) return t('deviceSnmp.error.readFromReserved', { ip: rf })
+    return isPrivateCidr(`${rf}/32`) ? null : t('deviceSnmp.error.readFromNotLocal', { ip: rf, ranges: LOCAL_RANGE_NAMES })
+  }
+  const portProblem = (value: string) => {
+    const p = value.trim()
+    return PORT_RE.test(p) && Number(p) >= 1 && Number(p) <= 65535 ? null : t('deviceSnmp.error.port')
+  }
+  const readFromBlur = useBlurCheck(readFrom, readFromProblem)
+  const portBlur = useBlurCheck(port, portProblem)
+  const set = (k: keyof Errors) => () => setErrors((e) => ({ ...e, [k]: undefined }))
 
   function checkForm(): Errors {
     const e: Errors = {}
     const rf = readFrom.trim()
-    if (rf) {
-      if (!IPV4_RE_UI.test(rf)) e.read_from = t('deviceSnmp.error.readFromBad')
-      else if (RESERVED_RE.test(rf)) e.read_from = t('deviceSnmp.error.readFromReserved', { ip: rf })
-      else if (!isPrivateCidr(`${rf}/32`)) e.read_from = t('deviceSnmp.error.readFromNotLocal', { ip: rf, ranges: LOCAL_RANGE_NAMES })
-    }
+    if (rf) e.read_from = readFromProblem(rf) ?? undefined
     if (copying) {
       if (target !== ip) e.copy = t(ip ? 'deviceSnmp.form.copyOwnIpOnly' : 'deviceSnmp.form.copyOwnIpOnlyNoIp', { ip, target })
-      return e
+      return Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Errors
     }
     const pw = (v: string, keep: boolean) => (!v ? (keep ? undefined : moved ? t('deviceSnmp.error.secretAgain') : t('deviceSnmp.error.passwordRequired'))
       : v.length < 8 ? t('deviceSnmp.error.passwordShort') : PRINTABLE_RE.test(v) ? undefined : t('deviceSnmp.error.password'))
@@ -436,8 +450,7 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
       e.auth_password = pw(authPassword, keepAuth)
       if (priv === 'aes128') e.priv_password = pw(privPassword, keepPriv)
     }
-    const p = port.trim()
-    if (p && (!PORT_RE.test(p) || Number(p) < 1 || Number(p) > 65535)) e.port = t('deviceSnmp.error.port')
+    if (port.trim()) e.port = portProblem(port) ?? undefined
     return Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Errors
   }
 
@@ -448,23 +461,25 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
     return <>{msg} <Link to={`/devices/${encodeURIComponent(other.device_id)}#device-snmp`} className="font-medium text-accent underline underline-offset-4" onClick={onLinkClick}>{t('deviceSnmp.error.openOther', { name: other.name || other.read_from })}</Link></>
   }
 
-  function submit(ev: FormEvent) {
+  function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault(); setError(null)
+    const form = ev.currentTarget
     const outer = precheck ? precheck() : true
     const e = checkForm()
     setErrors(e)
-    if (!outer || Object.keys(e).length) return
+    if (!outer || Object.keys(e).length) { focusFirstInvalid(form); return }
     const rf = readFrom.trim() || undefined
     const p = port.trim() ? Number(port.trim()) : undefined
     const body: DeviceSnmpInput = copying ? { copy_from: copy, read_from: rf }
       : version === 'v2c' ? { version, community: community || undefined, port: p, read_from: rf }
       : { version, username: username.trim(), auth, auth_password: authPassword || undefined, priv, priv_password: priv === 'aes128' ? privPassword || undefined : undefined, port: p, read_from: rf }
-    save(body).catch((er: unknown) => {
+    save(body).then((ok) => { if (ok !== false) setSaved(typed) }, (er: unknown) => {
       const msg = errorText(er)
       const f = er instanceof ApiError ? FIELD_OF[er.code] : undefined
       const field = typeof f === 'function' ? f(version, copying, msg) : f
       if (!field) { setError(msg); return }
       setErrors({ [field]: er instanceof ApiError && er.code === 'read_from_taken' ? taken(msg) : msg })
+      focusFirstInvalid(form)
     })
   }
 
@@ -477,17 +492,15 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       {lead}
-      <Field label={t('deviceSnmp.form.readFrom')} htmlFor="snmp-read-from" hint={rich('read_from') ? undefined : ip ? t('deviceSnmp.form.readFromHint', { ip }) : t('deviceSnmp.form.readFromHintNoIp')} info={t('deviceSnmp.form.readFromInfo')} error={fieldErr('read_from')}>
+      <Field label={t('deviceSnmp.form.readFrom')} htmlFor="snmp-read-from" hint={rich('read_from') ? undefined : ip ? t('deviceSnmp.form.readFromHint', { ip }) : t('deviceSnmp.form.readFromHintNoIp')} info={t('deviceSnmp.form.readFromInfo')} error={rich('read_from') ? undefined : fieldErr('read_from') ?? readFromBlur.error ?? undefined}>
         <Input id="snmp-read-from" value={readFrom} maxLength={15} inputMode="decimal" autoComplete="off" placeholder={ip} className="max-w-60 tabular-nums"
-          onChange={(e) => { setReadFrom(e.target.value); set('read_from')(); set('copy')() }} aria-invalid={invalid('read_from') || undefined} aria-describedby={rich('read_from') ? 'snmp-read-from-error' : undefined} />
+          onBlur={readFromBlur.onBlur} onChange={(e) => { setReadFrom(e.target.value); set('read_from')(); set('copy')() }} aria-invalid={invalid('read_from') || !!readFromBlur.error || undefined} aria-describedby={rich('read_from') ? 'snmp-read-from-error' : undefined} />
       </Field>
       {richErr('read_from', 'snmp-read-from')}
       {others.length ? (
         <Field label={t('deviceSnmp.form.copy')} htmlFor="snmp-copy" hint={rich('copy') ? undefined : copying ? ip ? t('deviceSnmp.form.copyHint', { ip }) : t('deviceSnmp.form.copyHintNoIp') : t('deviceSnmp.form.copyNone')} error={fieldErr('copy')}>
-          <Select id="snmp-copy" value={copy} onChange={(e) => { setCopy(e.target.value); setErrors({}) }} aria-invalid={invalid('copy') || undefined} aria-describedby={rich('copy') ? 'snmp-copy-error' : undefined}>
-            <option value="">{t('deviceSnmp.form.copyType')}</option>
-            {others.map((o) => <option key={o.device_id} value={o.device_id}>{t('deviceSnmp.form.copyOption', { name: o.name || o.read_from, ip: o.read_from, version: o.version })}</option>)}
-          </Select>
+          <Combobox id="snmp-copy" value={copy} onChange={(v) => { setCopy(v); setErrors({}) }} listLabel={t('deviceSnmp.form.copy')} aria-invalid={invalid('copy') || undefined} aria-describedby={rich('copy') ? 'snmp-copy-error' : undefined}
+            options={[{ value: '', label: t('deviceSnmp.form.copyType') }, ...others.map((o) => ({ value: o.device_id, label: t('deviceSnmp.form.copyOption', { name: o.name || o.read_from, ip: o.read_from, version: o.version }) }))]} />
         </Field>
       ) : null}
       {richErr('copy', 'snmp-copy')}
@@ -504,7 +517,7 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
           </div>
           {version === 'v2c' ? (
             <Field label={t('deviceSnmp.form.community')} htmlFor="snmp-community" hint={secretHint(keepCommunity, (cur?.secret_last4 ?? ''), t('deviceSnmp.form.communityHint'))} error={fieldErr('community')}>
-              <Input id="snmp-community" type="password" value={community} maxLength={64} autoComplete="off" onChange={(e) => { setCommunity(e.target.value); set('community')() }} aria-invalid={invalid('community') || undefined} />
+              <SecretInput id="snmp-community" value={community} maxLength={64} autoComplete="new-password" onChange={(e) => { setCommunity(e.target.value); set('community')() }} aria-invalid={invalid('community') || undefined} />
             </Field>
           ) : (
             <>
@@ -518,7 +531,7 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
                   </Select>
                 </Field>
                 <Field label={t('deviceSnmp.form.authPassword')} htmlFor="snmp-auth-pw" hint={secretHint(keepAuth, (cur?.secret_last4 ?? ''), t('deviceSnmp.form.passwordHint'))} error={fieldErr('auth_password')}>
-                  <Input id="snmp-auth-pw" type="password" value={authPassword} maxLength={64} autoComplete="new-password" onChange={(e) => { setAuthPassword(e.target.value); set('auth_password')() }} aria-invalid={invalid('auth_password') || undefined} />
+                  <SecretInput id="snmp-auth-pw" value={authPassword} maxLength={64} autoComplete="new-password" onChange={(e) => { setAuthPassword(e.target.value); set('auth_password')() }} aria-invalid={invalid('auth_password') || undefined} />
                 </Field>
               </div>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,12rem)_1fr]">
@@ -529,22 +542,22 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
                 </Field>
                 {priv === 'aes128' ? (
                   <Field label={t('deviceSnmp.form.privPassword')} htmlFor="snmp-priv-pw" hint={secretHint(keepPriv, (cur?.priv_last4 ?? ''), t('deviceSnmp.form.passwordHint'))} error={fieldErr('priv_password')}>
-                    <Input id="snmp-priv-pw" type="password" value={privPassword} maxLength={64} autoComplete="new-password" onChange={(e) => { setPrivPassword(e.target.value); set('priv_password')() }} aria-invalid={invalid('priv_password') || undefined} />
+                    <SecretInput id="snmp-priv-pw" value={privPassword} maxLength={64} autoComplete="new-password" onChange={(e) => { setPrivPassword(e.target.value); set('priv_password')() }} aria-invalid={invalid('priv_password') || undefined} />
                   </Field>
                 ) : null}
               </div>
             </>
           )}
-          <Field label={t('deviceSnmp.form.port')} htmlFor="snmp-port" hint={t('deviceSnmp.form.portHint')} error={fieldErr('port')}>
+          <Field label={t('deviceSnmp.form.port')} htmlFor="snmp-port" hint={t('deviceSnmp.form.portHint')} error={fieldErr('port') ?? portBlur.error ?? undefined}>
             <Input id="snmp-port" value={port} maxLength={5} inputMode="numeric" autoComplete="off" placeholder={String(SNMP_PORT)} className="max-w-40 tabular-nums"
-              onChange={(e) => { setPort(e.target.value); set('port')() }} aria-invalid={invalid('port') || undefined} />
+              onBlur={portBlur.onBlur} onChange={(e) => { setPort(e.target.value); set('port')() }} aria-invalid={invalid('port') || !!portBlur.error || undefined} />
           </Field>
         </>
       )}
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
       <p className="text-meta text-muted" data-testid="snmp-consent">{t(`deviceSnmp.form.${switchOff ? 'consentOff' : 'consentOn'}${target ? '' : 'NoIp'}`, { ip: target })}</p>
       <DialogFooter>
-        <Button onClick={onCancel}>{t('common:cancel')}</Button>
+        <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
         <Button type="submit" variant="primary" busy={saving} busyLabel={t('common:busy.saving')}>{submitLabel ?? (setUp ? t('deviceSnmp.form.save') : t('deviceSnmp.form.create'))}</Button>
       </DialogFooter>
     </form>

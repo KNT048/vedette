@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Field, Input } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { ApiError } from '@/lib/api'
 import { useCheckEmailSignin, useStartEmailSignin } from './api'
 import type { EmailProvider } from './emailProviders'
@@ -15,7 +16,7 @@ import { errorText } from '@/lib/errorText'
 /** Where a refusal of the sign-in routes go: the field its code names, else under the sign-in. */
 const SIGNIN_FIELD: Record<string, string> = { bad_tenant_id: 'tenant_id', bad_client_id: 'client_id' }
 
-export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldError }: {
+export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldError, onTyped }: {
   prov: EmailProvider
   fields: Record<string, string>
   /** The mailbox the saved channel is signed in as, when the saved sign-in fits these settings. */
@@ -23,6 +24,8 @@ export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldErr
   error?: string
   onSignedIn: (id: string | null, mailbox: string) => void
   onFieldError: (field: string, message: string) => void
+  /** Whether a client secret or a pasted address is typed here: the channel form asks before losing it. */
+  onTyped: (typed: boolean) => void
 }) {
   const { t } = useTranslation('notify')
   const start = useStartEmailSignin()
@@ -78,7 +81,7 @@ export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldErr
       <span className="text-sm font-medium">{t('signin.title', { who })}</span>
       {google ? (
         <Field label={t('signin.clientSecret')} hint={t('signin.clientSecretHint')} info={t('signin.clientSecretInfo')} htmlFor="ch-email-client_secret">
-          <Input id="ch-email-client_secret" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} autoComplete="new-password" />
+          <SecretInput id="ch-email-client_secret" value={clientSecret} onChange={(e) => { setClientSecret(e.target.value); onTyped(!!(e.target.value || pasted)) }} autoComplete="new-password" />
         </Field>
       ) : null}
       <p role="status" className="text-meta">{status}</p>
@@ -97,7 +100,7 @@ export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldErr
             <li>{t('signin.pasteStep3')}</li>
           </ol>
           <Field label={t('signin.pasteLabel')} htmlFor="ch-email-pasted">
-            <Input id="ch-email-pasted" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="http://127.0.0.1:…/?state=…&code=…" autoComplete="off" />
+            <Input id="ch-email-pasted" value={pasted} onChange={(e) => { setPasted(e.target.value); onTyped(!!(e.target.value || clientSecret)) }} placeholder="http://127.0.0.1:…/?state=…&code=…" autoComplete="off" />
           </Field>
           <div><Button size="sm" disabled={start.isPending || !pasted.trim()} busy={checking} busyLabel={t('common:busy.signingIn')} onClick={() => poll(pasted)}>{t('signin.finish')}</Button></div>
         </div>

@@ -35,6 +35,12 @@ const addByHand = async (ip: string) => {
   return ((await r.json()) as { id: string }).id
 }
 
+/** Picks FW-HQ in "Copy from another device". */
+async function copyFrom(user: ReturnType<typeof userEvent.setup>, dlg: HTMLElement) {
+  await user.click(within(dlg).getByRole('combobox', { name: 'Copy from another device' }))
+  await user.click(screen.getByRole('option', { name: 'FW-HQ (192.168.10.1, v3)' }))
+}
+
 describe('Device page: SNMP card states', () => {
   it('working: the row says so; Check now shows the read address, secrets by their last 4 characters, the times and what answered', async () => {
     const user = userEvent.setup()
@@ -249,7 +255,7 @@ describe('Device page: SNMP card edit', () => {
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
-    if (copy) await user.selectOptions(within(dlg).getByLabelText('Copy from another device'), 'a-fw01')
+    if (copy) await copyFrom(user, dlg)
     else if (version === 'v3') {
       await user.click(within(dlg).getByRole('button', { name: 'v3' }))
       await user.type(within(dlg).getByLabelText('User name'), 'monitor')
@@ -300,8 +306,10 @@ describe('Device page: SNMP copy from another device', () => {
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
     const sel = within(dlg).getByLabelText('Copy from another device')
-    expect(within(sel).getByRole('option', { name: 'FW-HQ (192.168.10.1, v3)' })).toBeInTheDocument()
-    await user.selectOptions(sel, 'a-fw01')
+    // searched by name and address, not scrolled through
+    await user.type(sel, '10.1 fw-hq')
+    await user.click(screen.getByRole('option', { name: 'FW-HQ (192.168.10.1, v3)' }))
+    expect(sel).toHaveValue('FW-HQ (192.168.10.1, v3)')
     expect(sel).toHaveAccessibleDescription(/they never reach this browser\. They are sent only to this device's own IP, 192\.168\.10\.3\./)
     expect(within(dlg).queryByLabelText('Community')).toBeNull()
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
@@ -322,7 +330,7 @@ describe('Device page: SNMP copy from another device', () => {
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
     await user.type(within(dlg).getByLabelText('Read from'), '100.66.253.9')
-    await user.selectOptions(within(dlg).getByLabelText('Copy from another device'), 'a-fw01')
+    await copyFrom(user, dlg)
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
     expect(within(dlg).getByLabelText('Copy from another device')).toHaveAccessibleDescription(/goes only to this device's own IP, 192\.168\.10\.3\. To read it at 100\.66\.253\.9, choose "Don't copy" and type them\./)
     server.events.removeAllListeners()

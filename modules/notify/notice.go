@@ -237,6 +237,9 @@ func (b Batch) Message() (channel.Message, error) {
 	if len(b.Notices) == 1 {
 		m := channel.Message{ID: first.ID, Kind: first.Kind, IncidentKind: first.IncidentKind, Severity: string(first.Severity), Title: first.Title, Device: joinDevices(first.Devices),
 			Devices: deviceRefs(first.Devices, first.DeviceIDs), What: first.What, Action: first.Action, Link: first.Link}
+		if first.Kind == KindIncident && first.IncidentKind == string(IncidentSystem) {
+			m.Incident, m.Resolved = first.IncidentID, strings.HasPrefix(first.ID, overPrefix)
+		}
 		if first.Kind == KindIncident && len(first.Lines) > 0 { // a grouped system alert
 			m.Items, m.More = slices.Clone(first.Lines), first.More
 		}

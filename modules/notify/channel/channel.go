@@ -56,6 +56,11 @@ type Message struct {
 	// chat adapters also drop whole Items lines that do not fit their text limit and count them here, so every listed line is whole.
 	More int    `json:"more,omitempty"`
 	Link string // absolute http(s) URL that opens the item in Vedette
+	// Incident is the incident a message about one of Vedette's own problems speaks of: the webhook payload's id, so that
+	// "incident.created" and "incident.resolved" of one problem carry the same one.
+	Incident string `json:"incident,omitempty"`
+	// Resolved says the problem is over: headed by its title alone (no severity), webhook event "incident.resolved".
+	Resolved bool `json:"resolved,omitempty"`
 	// Buttons go under the message on Telegram (inline keyboard; approvals, spec approval-tokens.md 6). Other adapters
 	// ignore them. They are never part of the JSON form, so the history (and a resend) never has them.
 	Buttons []Button `json:"-"`

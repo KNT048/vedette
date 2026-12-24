@@ -221,7 +221,13 @@ func (s *Service) queueSystem(ctx context.Context, tx *sql.Tx, list []sysInciden
 	}
 	if group {
 		for _, c := range channels {
-			if set := perChannel[c.t]; len(set) > 0 {
+			set := perChannel[c.t]
+			switch {
+			case c.t == channel.Webhook: // a system behind it keys on one incident per event
+				for _, inc := range set {
+					add([]sysIncident{inc}, c.t)
+				}
+			case len(set) > 0:
 				add(set, c.t)
 			}
 		}
@@ -493,7 +499,30 @@ func (s *Service) End(ctx context.Context, incidentID string, reason health.EndR
 	})
 }
 
-// queueOver queues "it works again" on one channel, joining the one still waiting there.
+// solved heads the message of a problem that is over; "A log source ..." reads on as "Solved: a log source ...".
+const solved = "Solved: "
+
+func solvedTitle(title string) string {
+	for _, article := range []string{"A ", "An ", "The "} {
+		if strings.HasPrefix(title, article) {
+			title = strings.ToLower(article) + title[len(article):]
+		}
+	}
+	return clip(solved+title, 200)
+}
+
+// solvedLine is the problem a waiting "Solved: ..." message names, as one line of a list.
+func solvedLine(title string) string {
+	title = strings.TrimPrefix(title, solved)
+	for _, article := range []string{"a ", "an ", "the "} {
+		if strings.HasPrefix(title, article) {
+			return strings.ToUpper(title[:1]) + title[1:]
+		}
+	}
+	return title
+}
+
+// queueOver queues "solved" on one channel, joining the one still waiting there. A webhook gets one per incident.
 func (s *Service) queueOver(ctx context.Context, tx *sql.Tx, inc sysIncident, t channel.Type) error {
 	waiting, err := waitingOf(ctx, tx, `SELECT id, channel, notice FROM notify_pending WHERE channel = ? AND state = 'pending' AND attempts = 0
 		AND substr(notice_id, 1, ?) = ?`, string(t), len(overPrefix), overPrefix)
@@ -501,20 +530,20 @@ func (s *Service) queueOver(ctx context.Context, tx *sql.Tx, inc sysIncident, t 
 		return err
 	}
 	n := Notice{ID: overPrefix + store.NewID("nt"), Kind: KindIncident, IncidentKind: string(IncidentSystem), IncidentID: inc.id, Severity: inc.severity,
-		Title: clip("It works again: "+inc.title, 200), What: "Vedette checked again and the problem is gone.", Action: "Nothing to do.",
+		Title: solvedTitle(inc.title), What: "Vedette checked again and the problem is gone.", Action: "Nothing to do.",
 		Link: s.link("/incidents/" + inc.id), Only: []channel.Type{t}, Forced: true, After: overSettle}
-	if len(waiting) > 0 {
+	if len(waiting) > 0 && t != channel.Webhook {
 		old := waiting[0]
 		lines := old.notice.Lines
 		if len(lines) == 0 {
-			lines = []string{strings.TrimPrefix(old.notice.Title, "It works again: ")}
+			lines = []string{solvedLine(old.notice.Title)}
 		}
 		total := len(lines) + old.notice.More + 1
 		if len(lines) < channel.MaxItems {
 			lines = append(lines, inc.title)
 		}
 		n.IncidentID, n.Lines, n.More, n.Link = "", lines, total-len(lines), s.link(systemLink)
-		n.Title = fmt.Sprintf("%d problems are over", total)
+		n.Title, n.What = fmt.Sprintf("%s%d problems", solved, total), "Vedette checked again and these problems are gone."
 		if old.notice.Severity.rank() > n.Severity.rank() {
 			n.Severity = old.notice.Severity
 		}

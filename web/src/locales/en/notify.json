@@ -300,7 +300,7 @@
         "url": {
           "label": "Webhook URL",
           "hint": "Receives a JSON POST. https:// (http:// only on an internal network).",
-          "info": "The box sends a POST with a JSON body to this address. Use https:// (http:// only on an internal network)."
+          "info": "The box sends a POST with a JSON body to this address. Use https:// (http:// only on an internal network). Its event field says what happened: incident.created, incident.resolved (a problem Vedette reported about itself is over; same id as when it was opened), vuln.created, summary.daily, approval.requested or test."
         },
         "secret": {
           "label": "Signing key",

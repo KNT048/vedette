@@ -2,8 +2,11 @@ package notify_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -177,7 +180,7 @@ func TestSystemRecoveryIsToldOnlyToThoseWhoGotTheProblem(t *testing.T) {
 	}
 	e.settle()
 	got := e.messages(tgHost)
-	if len(got) != 2 || !strings.Contains(got[1], "It works again: The backup failed: job 1") {
+	if len(got) != 2 || !strings.Contains(got[1], "Solved: the backup failed: job 1") {
 		t.Fatalf("messages = %v", got)
 	}
 	if n := len(e.messages("hooks.slack.com")); n != 0 {
@@ -191,6 +194,58 @@ func TestSystemRecoveryIsToldOnlyToThoseWhoGotTheProblem(t *testing.T) {
 	e.settle()
 	if n := len(e.messages(tgHost)); n != 2 {
 		t.Fatalf("ending twice told twice: %d", n)
+	}
+}
+
+// A recovery reads at a glance, and a webhook gets it as its own event carrying the incident's id, one per incident, so a
+// system behind it closes what it opened instead of opening a second ticket.
+func TestSystemRecoveryReadsAtAGlanceAndIsItsOwnWebhookEvent(t *testing.T) {
+	e := newEnv(t)
+	e.svc.SetWebhookClientForTest(&http.Client{Transport: e.net})
+	e.telegram(notify.Low)
+	e.save(channel.Webhook, notify.ChannelInput{Enabled: true, Fields: map[string]string{"url": "https://hooks.company.com/vedette"}, Secret: "0123456789abcdef0123", MinSeverity: notify.Low})
+	var alerts []health.Alert
+	for n := 1; n <= 4; n++ {
+		a := alert(n, health.High)
+		a.Title = "A log source went silent"
+		alerts = append(alerts, a)
+	}
+	ids := e.raise(false, alerts[0])
+	e.flush()
+	e.end(ids[0], health.EndRecovered)
+	e.settle()
+	got := e.messages(tgHost)
+	if len(got) != 2 || !strings.Contains(got[1], "Solved: a log source went silent: job 1") || strings.Contains(got[1], "High") {
+		t.Fatalf("one recovery = %v", got)
+	}
+
+	more := e.raise(true, alerts[1:]...)
+	e.flush()
+	for _, id := range more {
+		e.end(id, health.EndRecovered)
+	}
+	e.settle()
+	if got = e.messages(tgHost); len(got) != 4 || !strings.Contains(got[3], "Solved: 3 problems") || !strings.Contains(got[3], "A log source went silent: job 3") {
+		t.Fatalf("several recoveries = %v", got)
+	}
+
+	events := map[string]int{}
+	for _, body := range e.messages("hooks.company.com") {
+		var p struct{ Event, ID, Title string }
+		if err := json.Unmarshal([]byte(body), &p); err != nil {
+			t.Fatal(err)
+		}
+		events[p.Event+" "+p.ID]++
+		if p.Event == "incident.resolved" && !strings.HasPrefix(p.Title, "Solved: a log source went silent") {
+			t.Fatalf("webhook title = %q", p.Title)
+		}
+	}
+	want := map[string]int{}
+	for _, id := range append(ids, more...) {
+		want["incident.created "+id], want["incident.resolved "+id] = 1, 1
+	}
+	if !maps.Equal(events, want) {
+		t.Fatalf("webhook events = %v, want %v", events, want)
 	}
 }
 
@@ -284,7 +339,7 @@ func TestThirtySystemAlertsAreOneMessageEachWay(t *testing.T) {
 		e.end(id, health.EndRecovered)
 	}
 	e.settle()
-	if got := e.messages(tgHost); len(got) != 2 || !strings.Contains(got[1], "30 problems are over") {
+	if got := e.messages(tgHost); len(got) != 2 || !strings.Contains(got[1], "Solved: 30 problems") {
 		t.Fatalf("messages = %v", got)
 	}
 }

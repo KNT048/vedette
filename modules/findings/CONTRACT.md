@@ -352,7 +352,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-7 One match pass.** Reconcile reads every device and asks feeds once for the match set (`Feeds.MatchSet`). A CVE that matches
   with version evidence is a finding whatever its urgency. Every finding whose CVE is in the set and that the pass no longer detects
   goes away the way the data says. A pass that changes nothing writes nothing; a device whose inputs did not move is not matched
-  again (`matchstamp.go`): what a distribution's data says is an input of the devices that run its packages alone, and an EPSS score of
+  again (`matchstamp.go`): what a distribution's data says is an input of the devices that run its packages or name it as their system (for a CVE limited
+  to some platforms, of every device), and an EPSS score of
   those with a finding or question of the CVE (`TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain`). Findings tells feeds
   which CVEs to keep (`PinnedCVEs`).
   The match after one device's change (`OnMatchChanged`) and the pass decide a (device, CVE) the same way: one matcher on the same
@@ -2433,7 +2434,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   step of each of its fix blocks (displaykept.go, `displayTx`). A change retires the parts that read what changed, and no others: the
   device's findings and questions, the checks and readings of its CVEs (the database tells of every commit, `partTables`), its rows as
   the matcher reads them (inventory's events, an identity of one of its software names, a Windows release learned), whether a person
-  ignored it, and what Feeds says about the CVEs the part asked for (`readsCVEs`, `FollowedFeeds`). A new box writes a page of a pull
+  ignored it, and what Feeds says about the CVEs the part asked for (`readsCVEs`, `FollowedFeeds`). A change of what every answer reads
+  retires every part: the Feeds module or a feed switched, the CNA list, the scores, the line sources' words, release lines, the
+  identity index, the reporting window, or which distributions' data is on or loading. A new box writes a page of a pull
   every few seconds for hours: it costs the pages nothing unless it names a CVE they show, and a match costs them the part of its device.
   A read is told of every change from before its transaction begins, so it is never served, and never leaves, a part of another state
   than its own (`TestDisplayKept_TheShownAnswerIsAlwaysTheComputedOne`, `TestDisplayKept_AnOlderTransactionKeepsNothing`). A part is kept

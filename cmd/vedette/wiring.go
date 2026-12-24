@@ -784,6 +784,9 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 		if r.rows, err = a.st.KevVulnsByCVE(ctx, only); err != nil {
 			return nil, nil, err
 		}
+		if len(r.rows) == 0 { // none of them is on a list, as nearly every CVE a pull writes
+			return []findings.Vuln{}, map[string]feeds.MatchRead{}, nil
+		}
 		listed := make([]string, len(r.rows))
 		for i, v := range r.rows {
 			listed[i] = v.CVE

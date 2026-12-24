@@ -482,14 +482,14 @@ details[open]::details-content { block-size: auto; opacity: 1; overflow: visible
 }
 
 /* A message about an action (app/App.tsx, sonner). It stays pressable over an open dialog, which takes the pointer from the rest. */
-[data-sonner-toast].toast { pointer-events: auto; gap: 8px; padding: 12px 8px 12px 14px; border-radius: var(--radius-lg); font-family: inherit; backdrop-filter: blur(12px) saturate(1.4); }
-[data-sonner-toast].toast > .toast-close {
+[data-sonner-toast][data-styled='true'].toast { pointer-events: auto; gap: 8px; padding: 12px 8px 12px 14px; border-radius: var(--radius-lg); font-family: inherit; backdrop-filter: blur(12px) saturate(1.4); }
+[data-sonner-toast][data-styled='true'].toast > .toast-close {
   position: static; order: 9; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; transform: none;
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--faint);
 }
-[data-sonner-toast].toast > [data-button] ~ .toast-close, [data-sonner-toast].toast:has(> [data-button]) > .toast-close { margin-left: 0; }
-[data-sonner-toast].toast > .toast-close:hover { background: var(--sunken); color: var(--ink); }
-[data-sonner-toast].toast > .toast-close > svg { width: 14px; height: 14px; }
+[data-sonner-toast][data-styled='true'].toast:has(> [data-button]) > .toast-close { margin-left: 0; }
+[data-sonner-toast][data-styled='true'].toast > .toast-close:hover { background: var(--sunken); color: var(--ink); }
+[data-sonner-toast][data-styled='true'].toast > .toast-close > svg { width: 14px; height: 14px; }
 :root:has([data-drawer]) [data-sonner-toaster][data-y-position='top'] { top: 64px; }
 
 /* Everyone gets the small moves (a page and its rows settling in, a menu, a dialog, a part that opens, a counting figure): a few

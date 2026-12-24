@@ -905,7 +905,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (range origin `ai_confirmed`, kept by the match while the answer applies; its confirmation from the version's source, never from the AI;
   its view carries the AI's check as `ai_check`: pages, quote, model) or answers not affected (the Answered list carries the check as
   `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); an exploited CVE proposed not affected is confirmed one by one only (the bulk confirm of Review AI answers refuses it, and an
-  exploited list that cannot be read confirms nothing); reject
+  exploited list that cannot be read confirms nothing). A **held answer** (`heldanswer.go`) is a proposal too: the AI answered
+  "affected" or "not affected", the box found its quote in the CVE record (as digested) or on the vendor's own page, and no rule let it
+  decide the version (`verdictFor` is ""); it carries why Vedette did not take it by itself, is read from the stored reading (no AI
+  call), opens, holds and closes nothing, never speaks for another line and is never deferred (P-13), nor researched because it is one
+  (`researchItems`). It stays unsure when the quote was not found, the page is a third party's or the page or passage is about another
+  CVE, the later-line check refused it, the record has its own row of the product on the line, the quote places the version the other
+  way, or an older reading's finding already says affected; an unsure reading of a page stored before these guards were kept stays
+  unsure. A rejection covers the same answer as `coverable` does (`TestHeld_*`); reject
   (`POST /findings/possible/checks/{key}/reject`) makes it possible again and is not checked again for the same evidence. An exploited CVE
   never vanishes: `TestPossibleCheck_Count_ExploitedNeverVanish`.
 - **P-6 The AI reads the vendor's statement for the release line.** What the box's own reading leaves goes to the AI once per release
@@ -928,7 +935,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   keeps no bound and stands only
   as `affected`, with a quote naming that release, and only while no row of this product names a release of line N
   (`ownRowOnLine`), or as `not_affected` (a proposal for a person like every AI "not affected"), never as `fixed`; a cited page that names neither the CVE nor an advisory
-  the CVE record references (the id in a reference's address, `aboutCVE`) makes the reading `unsure`, so it decides nothing either way;
+  the CVE record references (the id in a reference's address, `aboutCVE`) makes the reading `unsure`, so it decides nothing either way (a held answer, P-5, is only shown to a person);
   so does, on a cited page that names other CVEs too, a quote that lies only under other CVEs, neither in this CVE's own blocks nor in
   the page's shared text (`cveText.holds`, P-4's `cveTextOf`). Only the newest reading of a (CVE, product, line) is kept, and an older one that opened a finding while the newer one does not (P-12);
   one a person rejected stays, so the same page is never applied again. The match applies it to every device and version on the line, and
@@ -969,7 +976,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   bounds it is inside); anything else is `unpaired` (an inference from another product's line stays `inferred`), and the research detail
   shows `inferred` for every basis that is not `stated`, whatever the model wrote (`TestResearch_TheBoxDecidesTheBasis`). A reading made
   before research, from the vendor's own page, of a CVE no list has, saying not affected, is a proposal too and closes no finding
-  (`TestAIRead_NotAffectedFromTheVendorsPageNeverCloses`). Anything else decides nothing. A line is researched again by the automatic research only for a new input: what the research reads of the record changed
+  (`TestAIRead_NotAffectedFromTheVendorsPageNeverCloses`). Anything else decides nothing (a held answer, P-5, is a proposal). A line is researched again by the automatic research only for a new input: what the research reads of the record changed
   (`researchPrint`: description, solution, workaround, the line's product's own rows, the set of reference addresses; NVD's change time
   and status, a reference's tags and other products' rows are not), or a decided reading's quote left the page it cites (once per
   vanished quote); and once for a reading made to be researched once (an older research version, the old-CVE rule, `unsureAgain`, a
@@ -1308,11 +1315,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestResearch_ARecordReReadKeepsTheCoverForVersionsOutsideTheCheck`;
   `TestResearch_SurvivesARecordReReadOnlyWithItsQuote`,
   `TestLineReading_ReadAgainWhenTheRecordOrThePageChanges`); a page only the AI's tools read is fetched by the box after 30 days and the
-  line researched again when the quote is no longer on it. **Review AI answers** (`GET /findings/review`, viewer): the AI's "not
-  affected" proposals (`reviewable`), exploited first, filtered by device, software line, the AI's confidence and whether the box found
+  line researched again when the quote is no longer on it. **Review AI answers** (`GET /findings/review`, viewer): the AI's "affected"
+  and "not affected" proposals (`reviewable`), exploited first, filtered by device, software line, the AI's confidence and whether the box found
   the quote, with `exploited` counting the exploited rows. **Bulk confirm** (`POST /findings/review/confirm`, operator, 1 to 500 question
   ids, one transaction, `confirmOne` like P-5): a row whose CVE is exploited is confirmed only when `include_exploited` names its CVE,
-  else it is skipped as `exploited`; a row that no longer waits is skipped as `not_waiting`; an exploited list that cannot be read
+  else it is skipped as `exploited`; an "affected" row an operator sends is skipped as `needs_admin`; a row that no longer waits is skipped as `not_waiting`; an exploited list that cannot be read
   confirms nothing (`TestReview_BulkConfirmExcludesExploitedUnlessNamed`). There is no "Research deeper": a CVE the box cannot decide stays
   Not decided for a person (no route asks the AI to research one line again; a stored research of mode `deeper` from an earlier
   release still reads and shows as it was).

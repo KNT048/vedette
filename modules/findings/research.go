@@ -234,6 +234,10 @@ type ResearchDetail struct {
 	// Partial is the layer a stop left to run (ResearchAnswer.Partial): kept in fnd_line_research.detail only, the line stays due
 	// until a research runs it.
 	Partial string `json:"-"`
+	// Guarded says the box stored what a held answer's guards need (heldanswer.go): its page was checked and OwnRow is read from the
+	// record. OwnRow says the record has its own row of the product on the line. Both kept in fnd_line_research.detail only.
+	Guarded bool `json:"-"`
+	OwnRow  bool `json:"-"`
 }
 
 // ResearchClaim is one fact a research's sources state about the product, kept for the shared research feed: an affected or unaffected
@@ -311,7 +315,9 @@ func storedDetail(d ResearchDetail) ([]byte, error) {
 		Community *storedCommunity `json:"community,omitempty"` // shadows ResearchDetail.Community
 		Claims    []ResearchClaim  `json:"claims,omitempty"`
 		Partial   string           `json:"partial,omitempty"`
-	}{ResearchDetail: d, Claims: d.Claims, Partial: d.Partial}
+		Guarded   bool             `json:"guarded,omitempty"`
+		OwnRow    bool             `json:"own_row,omitempty"`
+	}{ResearchDetail: d, Claims: d.Claims, Partial: d.Partial, Guarded: d.Guarded, OwnRow: d.OwnRow}
 	if d.Community != nil {
 		c := d.Community.stored()
 		out.Community = &c
@@ -372,10 +378,13 @@ func parseResearch(s string) *LineResearch {
 		Detail struct {
 			Claims  []ResearchClaim `json:"claims"`
 			Partial string          `json:"partial"`
+			Guarded bool            `json:"guarded"`
+			OwnRow  bool            `json:"own_row"`
 		} `json:"detail"`
 	}
 	if json.Unmarshal([]byte(s), &claims) == nil {
 		r.Detail.Claims, r.Detail.Partial = claims.Detail.Claims, claims.Detail.Partial
+		r.Detail.Guarded, r.Detail.OwnRow = claims.Detail.Guarded, claims.Detail.OwnRow
 	}
 	if r.Detail.Steps == nil {
 		r.Detail.Steps = []ResearchStep{}
@@ -991,8 +1000,9 @@ func (s *Service) Review(ctx context.Context, f ReviewFilter, p Page) (ReviewLis
 	return out, err
 }
 
-// ReviewSkip is one row a bulk confirmation left: not_waiting (no such AI answer waits: answered, rejected, or the evidence changed) or
-// exploited (its CVE is exploited and the request did not name it).
+// ReviewSkip is one row a bulk confirmation left: not_waiting (no such AI answer waits: answered, rejected, or the evidence changed),
+// needs_admin (an "affected" answer, which only an administrator records) or exploited (a "not affected" on an exploited CVE the request
+// did not name).
 type ReviewSkip struct {
 	ID     string `json:"id"`
 	CVE    string `json:"cve"`

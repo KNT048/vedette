@@ -59,6 +59,8 @@ type Check struct {
 	// Reading is the AI's reading of the vendor's statement for the line this check shows (fnd_line_statement); nil for a check of
 	// fnd_possible_check.
 	Reading *LineStatement
+	// held says the verdict is a held answer of the reading (heldVerdict): shown to a person, decided by no rule.
+	held bool
 }
 
 // CheckSource is one page a check read (or tried to).
@@ -301,10 +303,14 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 	if err != nil {
 		return nil, nil, lineWords{}, err
 	}
-	confirmed := map[string]bool{}
+	confirmed := map[string]string{} // the evidence of each finding a person confirmed, by lineKey: the quote they confirmed
 	for _, f := range existing {
 		if f.RangeOrigin == RangeAIConfirmed {
-			confirmed[lineKey(f.CVE, f.SoftwareID)] = true
+			note := ""
+			if f.Evidence != nil {
+				note = f.Evidence.Summary
+			}
+			confirmed[lineKey(f.CVE, f.SoftwareID)] = note
 		}
 	}
 	for _, q := range qs {
@@ -315,8 +321,8 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 			continue
 		}
 		if was, ok := answeredFor(old, q.SoftwareID, q.CVE, q.Detail.Version); ok {
-			if was.Answer == AnswerAffected && confirmed[k] {
-				ev := Evidence{Summary: aiConfirmedNote(was, checks[q.CheckKey]), CheckedAt: now}
+			if note, ok := confirmed[k]; ok && was.Answer == AnswerAffected {
+				ev := Evidence{Summary: cmp.Or(note, aiConfirmedNote(was, checks[q.CheckKey])), CheckedAt: now}
 				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIConfirmed, ev); ok {
 					dets[k] = d
 				}
@@ -404,6 +410,11 @@ func aiConfirmedNote(answer Question, c Check) string {
 		clean(answer.Detail.Version))
 	if c.Quote != "" {
 		note += ": \"" + oneLine(c.Quote, 300) + "\""
+	}
+	for _, s := range c.Sources {
+		if s.Cited {
+			note += " (" + s.URL + ")"
+		}
 	}
 	return clipBytes(note+".", 1000)
 }

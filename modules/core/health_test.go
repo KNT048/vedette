@@ -13,6 +13,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
+	"github.com/knt048/vedette/host/ops/opstest"
 	"github.com/knt048/vedette/modules/core"
 )
 
@@ -163,6 +164,39 @@ func TestUpdateRestoreAndReleaseChecks(t *testing.T) {
 	put("data.restore", `{"run_id":"rn_2","status":"failed","error":"The restored data did not start and the box could not put back the data it had before. See."}`)
 	if p := runCheck(t, cfg, "core/restore"); len(p) != 1 {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// Only a weakness the running release still has is a problem: the index keeps the advisories of old releases for good. The
+// problem has no version as its object, so an update that does not fix it is not told as solved and then as new.
+func TestOnlyAnAdvisoryThatHitsTheRunningReleaseIsAProblem(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, fixedIn, detail string
+	}{
+		{"fixed long ago", "1.2.0", ""},
+		{"fixed in the running release", runningVersion, ""},
+		{"not fixed yet", "1.4.0", "This box runs Vedette " + runningVersion + ". Fixed in 1.4.0: Session fixation."},
+	} {
+		e := newUpdEnv(t, osOpts{noHost: true})
+		m := e.srv.manifest(t, "1.4.0", nil)
+		e.srv.index(t, 5, m, 100, func(d opstest.Doc) {
+			d["advisories"] = []any{
+				opstest.Doc{"id": "VSA-1", "severity": "high", "title": "Session fixation", "affects": "<" + c.fixedIn, "fixed_in": c.fixedIn, "url": "https://example.org/a"},
+				opstest.Doc{"id": "VSA-2", "severity": "low", "title": "Old bug", "affects": "<1.0.0", "fixed_in": "1.0.0", "url": "https://example.org/b"},
+			}
+		})
+		wantOK(t, e.oper.post("/core/updates/check", nil), 200)
+		p := runCheck(t, core.HealthConfig{DB: e.env.DB, Secrets: e.env.Secrets, OS: e.upd}, "core/release")
+		if c.detail == "" {
+			if len(p) != 0 {
+				t.Errorf("%s: %+v", c.name, p)
+			}
+			continue
+		}
+		if len(p) != 1 || p[0].Code != "release.advisory" || p[0].ObjectID != "" || p[0].Object != "" || p[0].Detail != c.detail {
+			t.Errorf("%s: %+v", c.name, p)
+		}
 	}
 }
 

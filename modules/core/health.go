@@ -198,8 +198,14 @@ func (h *OSHandlers) checkRelease(ctx context.Context) ([]health.Problem, bool, 
 	if hit := runningRevokedOf(r.idx, r.running, v); hit != nil && warnsRunning(hit.Action) {
 		out = append(out, health.Problem{Code: "release.withdrawn", ObjectID: v, Object: "Vedette " + v, Detail: hit.Reason, Link: "/settings/updates"})
 	}
-	if a := advisoriesOf(r.idx, v, time.UTC); len(a) > 0 {
-		out = append(out, health.Problem{Code: "release.advisory", ObjectID: v, Object: "Vedette " + v, Link: "/settings/updates"})
+	var fixes []string // the index keeps the advisories of old releases for good: only what still hits the running one counts
+	for _, a := range advisoriesOf(r.idx, v, time.UTC) {
+		if a.Status == "affected" {
+			fixes = append(fixes, "Fixed in "+a.FixedIn+": "+strings.TrimSuffix(a.Title, ".")+".")
+		}
+	}
+	if len(fixes) > 0 { // no version as the object: an update that does not fix it is the same problem, not a solved and a new one
+		out = append(out, health.Problem{Code: "release.advisory", Detail: "This box runs Vedette " + v + ". " + strings.Join(fixes, " "), Link: "/settings/updates"})
 	}
 	return out, true, nil
 }

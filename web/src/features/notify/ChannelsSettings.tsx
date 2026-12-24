@@ -12,8 +12,9 @@ import { StateDot } from '@/components/common/StateDot'
 import { Tag } from '@/components/common/Tag'
 import { QueryState, RequireModule } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { Field, Input, Label, Select } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogFooter, useDiscardGuard } from '@/components/ui/dialog'
+import { CopyButton, Field, Input, Label, Select, cancelProps, useBlurCheck } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
 import { fmtAgo, fmtDateTime } from '@/lib/format'
@@ -24,6 +25,7 @@ import { checkFeedUrl } from '@/features/feeds/defaults'
 import { EMAIL_PROVIDERS, OAUTH_HOST, emailBinding, emailProvider, isMicrosoftSmtp, isOAuth, isUserSignin, savedFor, type EmailProvider } from './emailProviders'
 import { EmailSignin } from './EmailSignin'
 import { AlertSettings } from './AlertSettings'
+import { EmailUsesNote, useEmailUses, type EmailUses } from './EmailUses'
 import { useChannels, useRemoveChannel, useSaveChannel, useTestChannel } from './api'
 import { APPROVAL_CHANNELS, FIELDS, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { TelegramFind } from './TelegramFind'
@@ -82,7 +84,8 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   const save = useSaveChannel()
   const type = opened.type
   // The channel as the box has it now: a Zalo personal dialog stays open after Save to show each approver's link state.
-  const channel = useChannels().data?.channels.find((c) => c.type === type) ?? opened
+  const allChannels = useChannels().data?.channels ?? [opened]
+  const channel = allChannels.find((c) => c.type === type) ?? opened
   // approving actions from a channel belongs to the response module, not offered in v1. A channel that already
   // has approvals on keeps the section, so they can be turned off.
   const approvalsFrozen = notOffered('response')
@@ -116,6 +119,23 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   const [warn, setWarn] = useState<boolean | null>(null) // null = no warning; value = whether to send a test after saving
   const busy = save.isPending
   const [thenTesting, setThenTesting] = useState(false) // which of Save and Save and send test runs (the busy one)
+  const [keyShown, setKeyShown] = useState(false) // a key just generated is shown, for the receiving side
+  // What the person can change, to know whether closing would lose it. An empty field and an absent one are the same.
+  const typed = JSON.stringify([enabled, Object.entries(fields).filter(([, v]) => v).sort(), secret, signin, min, approvals, approvers, target.user_id, target.group, zaloSigned, zaloKey, zaloRefresh, appToken, botToken])
+  const [saved, setSaved] = useState(typed)
+  const dirty = typed !== saved
+  const guard = useDiscardGuard(dirty, onClose)
+  // Turning the email channel off stops what it carries: said before it is saved off
+  const turningOff = type === 'email' && channel.configured && channel.enabled && !enabled
+  const uses = useEmailUses(allChannels, type === 'email' && channel.configured && channel.enabled)
+  function urlProblem(value: string) {
+    const url = value.trim()
+    const u = url ? checkFeedUrl(url) : channel.fields.url ? 'ok' : 'url' // empty keeps the saved URL
+    // A forbidden target gets the box's precise sentence before the http rule, as the box checks it (webhook.go).
+    if (u !== 'url' && url && forbiddenHost(new URL(url).hostname)) return t(ownHost(new URL(url).hostname) ? 'channels.err.ownUrl' : 'channels.err.blockedUrl')
+    return u === 'ok' ? null : t(u === 'https' ? 'channels.err.insecureUrl' : 'channels.err.badUrl')
+  }
+  const urlBlur = useBlurCheck(fields.url ?? '', urlProblem)
 
   function submit(e: FormEvent | { preventDefault(): void }, thenTest = false, confirmed = false) {
     e.preventDefault()
@@ -123,7 +143,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
     // The webhook form checks what it can before sending (same rules and words as the box), so every wrong field shows at once.
     if (showErrors(type === 'webhook' ? checkWebhook() : {})) return
     // Turning the email channel off stops two-step email codes too: say who is affected before doing it.
-    if (type === 'email' && channel.enabled && !enabled && codeUsers > 0 && !confirmed) { setWarn(thenTest); return }
+    if (turningOff && (codeUsers > 0 || uses.warn) && !confirmed) { setWarn(thenTest); return }
     const canApprove = APPROVAL_CHANNELS.includes(type)
     // Slack's channel ID and app tokens only belong to approvals: with approvals off they are not sent.
     const sent = type === 'slack' && !approvals ? Object.fromEntries(Object.entries(fields).filter(([k]) => k !== 'channel_id'))
@@ -134,7 +154,9 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
       onSuccess: () => {
         toast.success(t('channels.saved', { name }))
         // N-L3: frozen approvers get no new codes, so nothing to stay for
-        if (type === 'zalo-personal' && approvals && !thenTest && !approvalsFrozen) { setZaloSigned(null); toast.info(t('zp.codesSent')); return } // stay: show who is linked
+        if (type === 'zalo-personal' && approvals && !thenTest && !approvalsFrozen) { // stay: show who is linked
+          setZaloSigned(null); setSaved(JSON.stringify((JSON.parse(typed) as unknown[]).map((v, i) => (i === 9 ? null : v)))); toast.info(t('zp.codesSent')); return
+        }
         onSaved(thenTest)
       },
       onError: (er) => {
@@ -146,11 +168,8 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   }
   function checkWebhook() {
     const errs: Record<string, string> = {}
-    const url = (fields.url ?? '').trim()
-    const u = url ? checkFeedUrl(url) : channel.fields.url ? 'ok' : 'url' // empty keeps the saved URL
-    // A forbidden target gets the box's precise sentence before the http rule, as the box checks it (webhook.go).
-    if (u !== 'url' && url && forbiddenHost(new URL(url).hostname)) errs.url = t(ownHost(new URL(url).hostname) ? 'channels.err.ownUrl' : 'channels.err.blockedUrl')
-    else if (u !== 'ok') errs.url = t(u === 'https' ? 'channels.err.insecureUrl' : 'channels.err.badUrl')
+    const url = urlProblem(fields.url ?? '')
+    if (url) errs.url = url
     if (secret ? secret.length < 16 : !channel.secret_last4) errs.secret = t(secret ? 'channels.err.shortKey' : 'channels.err.noKey')
     return errs
   }
@@ -193,10 +212,10 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
     else showErrors({ secret: t('channels.f.email.secret.notKey') })
   }
   return (
-    <Drawer open onOpenChange={(o) => { if (!o) onClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
+    <Drawer open onOpenChange={(o) => { if (!o) guard.requestClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
       meta={<><ChannelState channel={channel} /><span className="text-meta text-muted">{t('channels.dialogDesc')}</span></>}
       footer={<>
-        <Button onClick={onClose}>{t('common:cancel')}</Button>
+        <Button {...cancelProps} onClick={guard.requestClose}>{t('common:cancel')}</Button>
         <Button disabled={busy} busy={busy && thenTesting} busyLabel={t('common:busy.saving')} onClick={(e) => submit(e, true)}><Send />{t('channels.saveTest')}</Button>
         <Button type="submit" form={`ch-${type}-form`} variant="primary" disabled={busy} busy={busy && !thenTesting} busyLabel={t('common:busy.saving')}>{t('channels.save')}</Button>
       </>}>
@@ -266,9 +285,11 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
             }
             const hint = type === 'webhook' && k === 'url' && channel.fields.url ? t('channels.urlSaved', { url: channel.fields.url }) : type === 'email' ? t(emailKeys(prov, k, 'hint')) : t(`channels.f.${type}.${k}.hint`)
             const info = infoOf(type === 'email' ? emailKeys(prov, k, 'hint') : [`channels.f.${type}.${k}.hint`])
+            const url = type === 'webhook' && k === 'url'
+            const shownError = fieldErr[k] || (url ? urlBlur.error ?? undefined : undefined)
             const input = (
-              <Field key={k} label={label} hint={hint} info={info} htmlFor={id} error={fieldErr[k]}>
-                <Input id={id} value={fields[k] ?? ''} type={k === 'port' ? 'number' : 'text'} readOnly={type === 'email' && ((k === 'host' && !!OAUTH_HOST[prov.id]) || (k === 'username' && isUserSignin(prov.auth)))} onChange={(e) => set(k, e.target.value)} autoComplete="off" {...aria(id, k)} />
+              <Field key={k} label={label} hint={hint} info={info} htmlFor={id} error={shownError}>
+                <Input id={id} value={fields[k] ?? ''} type={k === 'port' ? 'number' : 'text'} readOnly={type === 'email' && ((k === 'host' && !!OAUTH_HOST[prov.id]) || (k === 'username' && isUserSignin(prov.auth)))} onChange={(e) => set(k, e.target.value)} onBlur={url ? urlBlur.onBlur : undefined} autoComplete="off" aria-invalid={shownError ? true : undefined} aria-describedby={`${id}-${shownError ? 'error' : 'hint'}`} />
               </Field>
             )
             // Telegram's Chat ID can be picked from the chats the bot has seen
@@ -286,10 +307,10 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
                 <Notice tone="accent" title={t('channels.f.zalo.help')} info={t('channels.f.zalo.helpInfo')} className="mb-0" />
               </div>
               <Field label={t('channels.f.zalo.secret_key.label')} hint={zaloGrant ? t('channels.keepSaved') : t('channels.f.zalo.secret_key.hint')} info={t('channels.f.zalo.secret_key.info')} htmlFor="ch-zalo-secret_key" error={fieldErr.secret_key}>
-                <Input id="ch-zalo-secret_key" type="password" value={zaloKey} onChange={(e) => { setZaloKey(e.target.value); fixed('secret_key') }} autoComplete="new-password" {...aria('ch-zalo-secret_key', 'secret_key')} />
+                <SecretInput id="ch-zalo-secret_key" value={zaloKey} onChange={(e) => { setZaloKey(e.target.value); fixed('secret_key') }} autoComplete="new-password" {...aria('ch-zalo-secret_key', 'secret_key')} />
               </Field>
               <Field label={t('channels.f.zalo.refresh_token.label')} hint={zaloGrant ? t('channels.secretSaved', { last4: channel.secret_last4 }) : t('channels.f.zalo.refresh_token.hint')} info={t('channels.f.zalo.refresh_token.info')} htmlFor="ch-zalo-refresh_token" error={fieldErr.refresh_token}>
-                <Input id="ch-zalo-refresh_token" type="password" value={zaloRefresh} onChange={(e) => { setZaloRefresh(e.target.value); fixed('refresh_token') }} autoComplete="new-password" {...aria('ch-zalo-refresh_token', 'refresh_token')} />
+                <SecretInput id="ch-zalo-refresh_token" value={zaloRefresh} onChange={(e) => { setZaloRefresh(e.target.value); fixed('refresh_token') }} autoComplete="new-password" {...aria('ch-zalo-refresh_token', 'refresh_token')} />
               </Field>
             </div>
           ) : null}
@@ -310,9 +331,16 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
           ) : (
             <Field label={type === 'email' ? t(emailKeys(prov, 'secret', 'label')) : t(`channels.f.${type}.secret.label`)} hint={secretHint} info={secretInfo} htmlFor={`ch-${type}-secret`} error={fieldErr.secret}>
               <div className="flex gap-2">
-                <Input id={`ch-${type}-secret`} type="password" value={secret} onChange={(e) => { setSecret(e.target.value); fixed('secret') }} autoComplete="new-password" {...aria(`ch-${type}-secret`, 'secret')} />
-                {type === 'webhook' ? <Button onClick={() => { setSecret(randomKey()); fixed('secret') }}>{t('channels.generate')}</Button> : null}
+                <SecretInput id={`ch-${type}-secret`} value={secret} revealed={type === 'webhook' ? keyShown : undefined} onRevealedChange={type === 'webhook' ? setKeyShown : undefined}
+                  onChange={(e) => { setSecret(e.target.value); fixed('secret') }} autoComplete="new-password" {...aria(`ch-${type}-secret`, 'secret')} />
+                {type === 'webhook' ? <Button onClick={() => { setSecret(randomKey()); setKeyShown(true); fixed('secret') }}>{t('channels.generate')}</Button> : null}
               </div>
+              {type === 'webhook' && secret ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <CopyButton value={secret} label={t('channels.copyKey')} />
+                  <p className="text-meta text-muted">{t(channel.secret_last4 ? 'channels.keyReplaces' : 'channels.keyForReceiver')}</p>
+                </div>
+              ) : null}
             </Field>
           )}
           {showApprovals ? (<fieldset className="grid gap-3 rounded-md border border-rule bg-sunken p-3">
@@ -378,10 +406,10 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
                       <Input id="ch-slack-channel_id" value={fields.channel_id ?? ''} onChange={(e) => set('channel_id', e.target.value)} autoComplete="off" {...aria('ch-slack-channel_id', 'channel_id')} />
                     </Field>
                     <Field label={t('channels.f.slack.app_token.label')} hint={channel.approval_last4.app_token ? t('channels.secretSaved', { last4: channel.approval_last4.app_token }) : t('channels.f.slack.app_token.hint')} info={t('channels.f.slack.app_token.info')} htmlFor="ch-slack-app_token" error={fieldErr.app_token}>
-                      <Input id="ch-slack-app_token" type="password" value={appToken} onChange={(e) => { setAppToken(e.target.value); fixed('app_token') }} autoComplete="new-password" {...aria('ch-slack-app_token', 'app_token')} />
+                      <SecretInput id="ch-slack-app_token" value={appToken} onChange={(e) => { setAppToken(e.target.value); fixed('app_token') }} autoComplete="new-password" {...aria('ch-slack-app_token', 'app_token')} />
                     </Field>
                     <Field label={t('channels.f.slack.bot_token.label')} hint={channel.approval_last4.bot_token ? t('channels.secretSaved', { last4: channel.approval_last4.bot_token }) : t('channels.f.slack.bot_token.hint')} info={t('channels.f.slack.bot_token.info')} htmlFor="ch-slack-bot_token" error={fieldErr.bot_token}>
-                      <Input id="ch-slack-bot_token" type="password" value={botToken} onChange={(e) => { setBotToken(e.target.value); fixed('bot_token') }} autoComplete="new-password" {...aria('ch-slack-bot_token', 'bot_token')} />
+                      <SecretInput id="ch-slack-bot_token" value={botToken} onChange={(e) => { setBotToken(e.target.value); fixed('bot_token') }} autoComplete="new-password" {...aria('ch-slack-bot_token', 'bot_token')} />
                     </Field>
                   </>
                 ) : null}
@@ -402,13 +430,15 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
           </div>
         </form>
         <Dialog open={warn !== null} onOpenChange={(o) => { if (!o) setWarn(null) }}>
-          <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')}>
+          <DialogContent title={t('channels.turnOffTitle')} description={codeUsers > 0 ? t('channels.emailCodes', { count: codeUsers }) : undefined} info={codeUsers > 0 ? t('channels.emailCodesInfo') : undefined}>
+            <EmailUsesNote uses={uses} onLeave={() => { setWarn(null); onClose() }} />
             <DialogFooter>
               <Button onClick={() => setWarn(null)}>{t('channels.keepEditing')}</Button>
               <Button variant="danger" busy={busy} busyLabel={t('common:busy.saving')} onClick={(e) => { const test = warn === true; setWarn(null); submit(e, test, true) }}>{t('channels.turnOffConfirm')}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        {guard.confirm}
     </Drawer>
   )
 }
@@ -461,11 +491,14 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
   const [removing, setRemoving] = useState<Channel | null>(null)
   const [offing, setOffing] = useState<Channel | null>(null) // the email channel about to be turned off while people sign in with its codes
   const need = isAdmin ? undefined : t('channels.needRole')
+  const uses = useEmailUses(channels, isAdmin && channels.some((c) => c.type === 'email' && c.configured))
+  // a channel that is already off stops nothing when it is removed, except the report that would be sent through it later
+  const stopping = (c: Channel): EmailUses => (c.enabled ? uses : { ...uses, lastChannel: false, warn: uses.checking || uses.reportUnknown || !!uses.report })
   // dialog-toast: a test send reports its result as a toast and in the row's last test; Save and test runs it once the drawer has closed
   const runTest = (type: Channel['type']) => test.mutate(type, { onSuccess: (res) => (res.ok ? toast.success(res.detail) : toast.error(res.detail)), onError: (e) => toast.error(errorText(e)) })
   // The row's switch saves the channel as it is with only its on/off changed, as Edit, the switch and Save would (secrets kept).
   function setOn(c: Channel, enabled: boolean, confirmed = false) {
-    if (c.type === 'email' && !enabled && codeUsers > 0 && !confirmed) { save.reset(); setOffing(c); return }
+    if (c.type === 'email' && !enabled && (codeUsers > 0 || uses.warn) && !confirmed) { save.reset(); setOffing(c); return }
     const canApprove = APPROVAL_CHANNELS.includes(c.type)
     const fields = c.type === 'slack' && !c.approvals ? Object.fromEntries(Object.entries(c.fields).filter(([k]) => k !== 'channel_id')) : c.fields
     save.mutate({ type: c.type, enabled, fields, min_severity: c.min_severity, ...(canApprove ? { approvals: c.approvals, approvers: c.approvals ? c.approvers : [] } : {}), ...(c.type === 'zalo-personal' ? { zalo_login: false } : {}) }, {
@@ -513,7 +546,8 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
         onSwitch={(ty) => setEditing(channels.find((c) => c.type === ty) ?? null)} /> : null}
       <Dialog open={offing !== null} onOpenChange={(o) => { if (!o) setOffing(null) }}>
         {offing ? (
-          <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')}>
+          <DialogContent title={t('channels.turnOffTitle')} description={codeUsers > 0 ? t('channels.emailCodes', { count: codeUsers }) : undefined} info={codeUsers > 0 ? t('channels.emailCodesInfo') : undefined}>
+            <EmailUsesNote uses={uses} onLeave={() => setOffing(null)} />
             <DialogFooter error={save}>
               <Button onClick={() => setOffing(null)}>{t('channels.keepOn')}</Button>
               <Button variant="danger" busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => setOn(offing, false, true)}>{t('channels.turnOffConfirm')}</Button>
@@ -525,6 +559,7 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
         {removing ? (
           <DialogContent title={t('channels.removeTitle', { name: t(`ch.${removing.type}`) })} description={t('channels.removeBody')}>
             {removing.type === 'email' && codeUsers > 0 ? <Notice tone="danger" role="alert" className="mb-0" title={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')} /> : null}
+            {removing.type === 'email' ? <EmailUsesNote uses={stopping(removing)} onLeave={() => setRemoving(null)} /> : null}
             <DialogFooter error={remove}>
               <Button onClick={() => setRemoving(null)}>{t('common:cancel')}</Button>
               <Button variant="danger" busy={remove.isPending} busyLabel={t('common:busy.deleting')} onClick={() => remove.mutate(removing.type, { onSuccess: () => { toast.success(t('channels.removed', { name: t(`ch.${removing.type}`) })); setRemoving(null) } })}>{t('common:delete')}</Button>

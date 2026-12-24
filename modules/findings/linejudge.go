@@ -1037,3 +1037,28 @@ func lineFix(a Asset, s Software, v Vuln) (Fix, bool) {
 	}
 	return Fix{}, false
 }
+
+// listedFix is the release a vendor's one-way list (ListedFixedRelease) names as the one that fixes v on s's release line, when s is
+// before it: the fix of a finding another source opened, never a reason to open one (the list also holds the CVEs of other parts of the
+// release). ok is false for a distribution's package: its own update fixes it.
+func listedFix(a Asset, s Software, v Vuln) (Fix, bool) {
+	in := swInfoOn(s, a)
+	p, ok := lineProduct(s)
+	if !ok || !in.given || in.pkgBuilt() {
+		return Fix{}, false
+	}
+	ver := p.Canonical(in.ver)
+	for _, c := range v.LineCovers {
+		if c.Listed != ListedFixedRelease || c.Product != p.Key || c.RaiseOnly {
+			continue
+		}
+		line := sourceLine(p, c, ver)
+		for _, r := range v.Lines {
+			if line != "" && r.Source == c.Source && r.Product == p.Key && r.Line == line && r.Status == "fixed" && r.Fixed != "" &&
+				len(r.Platforms) == 0 && plainNumeric(ver) && lineContains(p, r, ver) == Yes {
+				return Fix{Kind: FixUpdate, Version: r.Fixed}, true
+			}
+		}
+	}
+	return Fix{}, false
+}

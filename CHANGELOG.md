@@ -52,6 +52,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An old CVE is no longer asked about on a release line that came out long after it (Java 21, .NET 10, SQL Server 2022, Tomcat 11).
 - An update no longer claims to cover CVEs published after it: .NET 6 showed 81 CVEs as covered by 6.0.35.
 - What vendors state about a CVE is kept even when the box learns of the CVE later.
+- A finding your AI opened names the release that fixes it when the vendor's own release list does (.NET).
 
 ## [1.2.4] - 2026-12-23
 

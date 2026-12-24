@@ -53,15 +53,15 @@ func (st LineStatement) heldVerdict(id CheckID) string {
 	return r.Detail.Verdict
 }
 
-// heldWhy is one plain sentence saying why Vedette did not take a held answer by itself.
-func (st LineStatement) heldWhy() string {
-	switch {
-	case st.Basis == BasisInferred && strings.Contains(st.Reason, inferredNoLine):
-		return "it rests on another product's statement, and the quote names no release of this line"
-	case st.Basis == BasisInferred:
-		return "it rests on another product's statement, not one about this product"
+// heldReason is what a held answer is shown with: that the box could not check it, and the AI's own reason, without the words an
+// inference was kept back with (inferredNoLine). It does not say what the quote lacks: whether an answer rests on this product or on
+// another one is the AI's own label, and a quote no rule reads ("upgrade to 2.55.1, 2.56.1 or above") may well name the version.
+func (st LineStatement) heldReason() string {
+	why := st.Reason
+	if _, own, ok := strings.Cut(why, inferredNoLine); ok {
+		why = own
 	}
-	return "the quote names neither this version nor a release it can be placed against"
+	return oneLine("Vedette could not check this answer by itself. "+why, 600)
 }
 
 // reFixedIn is the words before a release that states the fix ("fixed in Product 4.2").

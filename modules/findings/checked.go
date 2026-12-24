@@ -352,6 +352,9 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 				ev := Evidence{Summary: aiReadNote(q, *by), CheckedAt: now, Community: by.IsCommunity()}
 				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIRead, ev); ok {
 					d.Fix = by.fix(*q.Detail.Check) // the fix the quote names, never one the AI only proposed
+					if f, ok := listedFix(a, lines[q.SoftwareID].sw, v); ok && d.Fix.Kind == FixUnknown {
+						d.Fix = f
+					}
 					dets[k] = d
 					if by.IsCommunity() {
 						shared = append(shared, checkUnit{key: q.CheckKey, cve: q.CVE, id: *q.Detail.Check, q: q, devs: []string{a.ID}})

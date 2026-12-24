@@ -44,7 +44,7 @@ function OpenProblem({ p }: { p: HealthProblem }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">
             <StateDot tone={levelTone(p.level)}>{t(`log.level.${p.level}`)}</StateDot>
             <span title={fmtDateTime(p.since)}>{t('log.since', { ago: fmtAgo(p.since) })}</span>
-            {p.sent === 'failed' || p.sent === 'withheld' ? <span className="text-danger">{t(`log.sent.${p.sent}`)}</span> : null}
+            {p.sent === 'failed' || p.sent === 'withheld' ? <span className={p.sent === 'failed' ? 'text-danger' : 'text-muted'}>{t(`log.sent.${p.sent}`)}</span> : null}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-meta">

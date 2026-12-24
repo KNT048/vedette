@@ -539,7 +539,8 @@
       "log_anomaly": "Log anomaly",
       "unknown_device": "Unknown device appeared",
       "intrusion": "Intrusion alert",
-      "other": "Incident"
+      "other": "Incident",
+      "system": "Vedette's own problem"
     },
     "kf": {
       "all": "All kinds",
@@ -547,7 +548,8 @@
       "bad_address": "Bad addresses",
       "log_anomaly": "Log anomalies",
       "unknown_device": "Unknown devices",
-      "intrusion": "Intrusion alerts"
+      "intrusion": "Intrusion alerts",
+      "system": "Vedette problems"
     },
     "kindFilter": "Filter by kind",
     "allKinds": {
@@ -607,7 +609,8 @@
       "log_anomaly": "Open related logs",
       "unknown_device": "Open the device",
       "intrusion": "Open the alert",
-      "other": "Open the incident"
+      "other": "Open the incident",
+      "system": "Open where the problem is"
     },
     "respond": "Respond",
     "subject": "Subject: {{subject}}",
@@ -620,7 +623,8 @@
     "dialog": {
       "acknowledged": "Acknowledge this incident",
       "resolved": "Resolve this incident",
-      "description": "The note is saved with the incident; the change is written to the audit log."
+      "description": "The note is saved with the incident; the change is written to the audit log.",
+      "acknowledgedSystem": "You know about it. It closes itself when it works again, and a new failure warns again. The note is saved with the incident."
     },
     "note": "Note (optional)",
     "notePlaceholder": "Example: asked the user, machine is clean",
@@ -872,10 +876,21 @@
       "unknown_device": {
         "label": "New device seen",
         "why": "Phones use random addresses: review new devices on Devices instead."
+      },
+      "system": {
+        "label": "Vedette's own problems",
+        "why": "Something that worked has stopped: a backup, a sensor, a data source, a scan."
       }
     },
     "alwaysCritical": "Always Critical",
-    "on": "on"
+    "on": "on",
+    "levels": {
+      "show": "Which problems are at each level",
+      "list": "Problems of Vedette itself by level",
+      "sends": "sends a message",
+      "page": "Incidents only",
+      "when": "{{title}} ({{when}})"
+    }
   },
   "summary": {
     "title": "Daily summary",
@@ -892,7 +907,8 @@
       "log_anomaly": "{{device}}: {{count}} log anomalies, {{times}} times",
       "unknown_device": "{{device}}: {{count}} unknown-device incidents, {{times}} times",
       "intrusion": "{{device}} was targeted by {{count}} intrusion alerts, {{times}} times",
-      "other": "{{device}}: {{count}} incidents, {{times}} times"
+      "other": "{{device}}: {{count}} incidents, {{times}} times",
+      "system": "{{device}}: {{count}} problems with Vedette, {{times}} times"
     }
   },
   "drawer": {

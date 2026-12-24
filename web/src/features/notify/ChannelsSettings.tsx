@@ -604,7 +604,7 @@ export default function ChannelsSettings() {
               <Section id="channels-list" title={t('channels.listTitle')} description={t('channels.privacy')} info={t('channels.privacyInfo')}>
                 <Channels channels={d.channels} codeUsers={d.email_code_users} />
               </Section>
-              <AlertSettings quiet={d.quiet} triggers={d.triggers} vulnerability_trigger={d.vulnerability_trigger} />
+              <AlertSettings quiet={d.quiet} triggers={d.triggers} vulnerability_trigger={d.vulnerability_trigger} system_problems={d.system_problems} />
             </>
           )}
         </QueryState>

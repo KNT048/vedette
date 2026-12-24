@@ -451,6 +451,7 @@ func heldKinds(byKind map[IncidentKind]int) string {
 		IncidentBadAddress:    {"connection to a known-bad address", "connections to known-bad addresses"},
 		IncidentLogAnomaly:    {"log anomaly", "log anomalies"},
 		IncidentUnknownDevice: {"new device seen", "new devices seen"},
+		IncidentSystem:        {"problem with Vedette itself", "problems with Vedette itself"},
 	}
 	var parts []string
 	for _, t := range defaultTriggers {

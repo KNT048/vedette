@@ -274,7 +274,7 @@ func fillIncident(ctx context.Context, q dbtx, i *Incident) error {
 	if err := fillDevices(ctx, q, i); err != nil {
 		return err
 	}
-	srows, err := q.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id = ? ORDER BY at, rowid`, i.ID)
+	srows, err := q.QueryContext(ctx, `SELECT id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND (ref_id = ?1 OR ref_id IN (SELECT notice_id FROM notify_system_notice WHERE incident_id = ?1)) ORDER BY at, rowid`, i.ID)
 	if err != nil {
 		return fmt.Errorf("notify: read incident sends: %w", err)
 	}
@@ -364,7 +364,7 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
 			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
 			(SELECT count(*) FROM notify_incident_device d WHERE d.incident_id = i.id)
-		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ?
+		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.kind <> 'system'
 		ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, i.last_seen DESC, i.id LIMIT ?`, f, t, top)
 	if err != nil {
 		return p, fmt.Errorf("notify: top incidents: %w", err)
@@ -401,7 +401,7 @@ func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) 
 	rows, err := db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.first_seen, i.last_seen, i.count, i.status <> 'resolved',
 			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
 			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), '')
-		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.severity IN ('critical', 'high')
+		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.severity IN ('critical', 'high') AND i.kind <> 'system'
 		ORDER BY i.severity = 'high', i.last_seen DESC, i.id LIMIT ?`, from, to, maxGrouped)
 	if err != nil {
 		return nil, fmt.Errorf("notify: group incidents: %w", err)

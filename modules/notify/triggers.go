@@ -66,6 +66,7 @@ var defaultTriggers = []Trigger{
 	{ID: string(IncidentBadAddress), On: true, Min: High},
 	{ID: string(IncidentLogAnomaly), On: true, Min: High},
 	{ID: string(IncidentUnknownDevice), On: false, Min: Medium},
+	{ID: string(IncidentSystem), On: true, Min: High},
 }
 
 // triggerNames are the words the not-sent reasons and the audit use for each trigger.
@@ -76,6 +77,7 @@ var triggerNames = map[string]string{
 	string(IncidentBadAddress):    "connection to a known-bad address",
 	string(IncidentLogAnomaly):    "log anomaly",
 	string(IncidentUnknownDevice): "new device seen",
+	string(IncidentSystem):        "Vedette's own problems",
 }
 
 // Triggers is the stored rule of every trigger: the defaults with the administrator's changes over them.

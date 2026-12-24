@@ -125384,6 +125384,34 @@ func (s *NotifyGetNotifyChannelsOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.SystemProblems == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.SystemProblems {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "system_problems",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Triggers == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -125554,6 +125582,44 @@ func (s *NotifyGetNotifyChannelsOKQuiet) Validate() error {
 	return nil
 }
 
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Level.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "level",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Validate() error {
+	switch s {
+	case "critical":
+		return nil
+	case "high":
+		return nil
+	case "medium":
+		return nil
+	case "low":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *NotifyGetNotifyChannelsOKTriggersItem) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -125625,6 +125691,8 @@ func (s NotifyGetNotifyChannelsOKTriggersItemID) Validate() error {
 	case "log_anomaly":
 		return nil
 	case "unknown_device":
+		return nil
+	case "system":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -129172,6 +129240,8 @@ func (s NotifyPutNotifyTriggersOKTriggersItemID) Validate() error {
 		return nil
 	case "unknown_device":
 		return nil
+	case "system":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -129285,6 +129355,8 @@ func (s NotifyPutNotifyTriggersReqTriggersItemID) Validate() error {
 	case "log_anomaly":
 		return nil
 	case "unknown_device":
+		return nil
+	case "system":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

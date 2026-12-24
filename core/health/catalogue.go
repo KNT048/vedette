@@ -210,7 +210,8 @@ var catalogue = []Entry{
 		Meaning:  "It gets no more security fixes.",
 		Action:   "Move to a supported system: back up, reinstall, restore.",
 		EndsWhen: "The box runs a supported system."},
-	{Code: "os.check_stale", Area: AreaUpdates, Levels: one(Medium), Grace: 5 * day, // with the 48 hours the check waits: a week Alert: true, SelfEnds: true, Parents: []Parent{ParentBox, ParentInternet},
+	// The grace is five days: with the 48 hours the check itself waits, a week.
+	{Code: "os.check_stale", Area: AreaUpdates, Levels: one(Medium), Grace: 5 * day, Alert: true, SelfEnds: true, Parents: []Parent{ParentBox, ParentInternet},
 		Title:    "The box cannot check for system updates",
 		Meaning:  "Security updates may be waiting without you knowing.",
 		Action:   "Check that the box can reach its package servers.",

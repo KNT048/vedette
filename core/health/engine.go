@@ -74,6 +74,8 @@ type Engine struct {
 	ran       atomic.Int64 // unix nanoseconds of the last finished pass, for readers
 	passes    atomic.Int64 // counted for the watchdog, which must not trust the clock
 	setupDone atomic.Bool
+	// storageDown is set while writes fail: that is told as storage.failing, not also as checks that stopped.
+	storageDown atomic.Bool
 	retry     atomic.Bool
 
 	broken     time.Time // since when the database has refused writes
@@ -177,7 +179,7 @@ func (e *Engine) pass(ctx context.Context, now time.Time) error {
 	}
 
 	results := e.runChecks(ctx)
-	results = append(results, e.ownChecks(results, now)...)
+	results = append(results, e.ownChecks(results, parentsOf(rows, results), now)...)
 	if err := e.apply(ctx, w, rows, results, now, quiet); err != nil {
 		return err
 	}
@@ -265,13 +267,30 @@ func run(ctx context.Context, c Check) (problems []Problem, known bool, err erro
 	return c.Run(ctx)
 }
 
+// areaNames are the words a person reads for an area.
+var areaNames = map[Area]string{
+	AreaBox: "The box", AreaBackup: "Backups", AreaUpdates: "Updates", AreaThreatData: "Threat data", AreaSensors: "Sensors",
+	AreaLogs: "Logs", AreaTraps: "Traps", AreaScanning: "Scanning", AreaExposure: "Internet exposure", AreaAgents: "Agents",
+	AreaNotifications: "Alerts and reports", AreaAI: "AI", AreaResponse: "Response", AreaAccounts: "Accounts",
+}
+
+// behind says whether a check cannot read because of a failure that is told already: the host it needs does not answer, or
+// its module did not start.
+func (p parents) behind(c Check) bool {
+	owner, _, _ := strings.Cut(c.Name, "/")
+	return p.box && slices.Contains(c.Needs, NeedHost) || p.modules[c.Module] || p.modules[owner]
+}
+
 // ownChecks are the engine's own: a check that cannot read, and a box that keeps restarting.
-func (e *Engine) ownChecks(results []found, now time.Time) []found {
+func (e *Engine) ownChecks(results []found, up parents, now time.Time) []found {
 	unknown := found{check: Check{Name: "core/health-unknown", Module: "core", Codes: []Code{"check.unknown"}}}
 	for _, f := range results {
-		if f.unknown {
-			unknown.problems = append(unknown.problems, Problem{Code: "check.unknown", ObjectID: f.check.Name, Object: f.check.Name, Link: "/settings/log"})
+		if !f.unknown {
+			continue
 		}
+		_, part, _ := strings.Cut(f.check.Name, "/")
+		unknown.problems = append(unknown.problems, Problem{Code: "check.unknown", ObjectID: f.check.Name, Link: "/settings/log",
+			Object: areaNames[f.check.Area] + ": " + strings.NewReplacer("-", " ", "_", " ").Replace(part), Unknown: up.behind(f.check)})
 	}
 	restarts := found{check: Check{Name: "core/health-restarts", Module: "core", Codes: []Code{"box.restarting"}}}
 	e.starts = slices.DeleteFunc(e.starts, func(t time.Time) bool { return now.Sub(t) >= restartSpan })
@@ -374,7 +393,7 @@ func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results
 				}
 				r = newEpisode(p, key.object, f.check.Name, level, now)
 				open[key], said[r.id] = r, true
-				if entry.Grace == 0 {
+				if entry.Grace == 0 || note { // a note is written when it is first seen: nothing later looks for it pending
 					r.opened = now
 				}
 				if note {
@@ -408,8 +427,14 @@ func (e *Engine) change(w *changes, r *episode, entry Entry, p Problem, level Le
 		}
 	}
 	switch {
+	case level.Rank() > r.level.Rank() && !r.closed.IsZero():
+		// A person closed the alert of the lower level: what became worse is news, under a new incident.
+		w.end(r, EndReplaced, now)
+		again := newEpisode(p, r.objectID, r.check, level, now)
+		again.firstSeen, again.opened = r.firstSeen, now
+		w.insert(again)
 	case level != r.level:
-		if level.Rank() > r.level.Rank() && r.incident != "" && r.closed.IsZero() {
+		if level.Rank() > r.level.Rank() && r.incident != "" {
 			r.send = sendRaise
 		}
 		r.level = level

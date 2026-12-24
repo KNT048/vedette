@@ -22,6 +22,8 @@ type sink struct {
 	calls     []string
 	delivery  map[string]health.Delivery
 	err       error
+	// directFails is how many direct sends find no channel taking them.
+	directFails int
 }
 
 func (s *sink) Open(_ context.Context, alerts []health.Alert, summary bool) ([]string, error) {
@@ -66,6 +68,11 @@ func (s *sink) Resend(_ context.Context, ids []string) error {
 }
 
 func (s *sink) SendDirect(_ context.Context, a health.Alert) error {
+	if s.directFails > 0 {
+		s.directFails--
+		s.calls = append(s.calls, "direct failed")
+		return errors.New("no channel took it")
+	}
 	s.calls = append(s.calls, "direct "+string(a.Code))
 	return nil
 }
@@ -549,4 +556,129 @@ func TestOldEntriesArePruned(t *testing.T) {
 	if n := b.rows(); n != 1 {
 		t.Fatalf("rows = %d, want the open one", n)
 	}
+}
+
+// The conditions that are only written in the log are exactly these.
+func TestOnlyTheseConditionsAreNotAlerted(t *testing.T) {
+	var got []string
+	for _, e := range health.Catalogue() {
+		if !e.Alert {
+			got = append(got, string(e.Code))
+		}
+	}
+	slices.Sort(got)
+	want(t, "log only", strings.Join(got, " "), "response.breaker scan.truncated signin.new_address")
+}
+
+// Whatever the catalogue says of a condition, a check that keeps reporting it writes it once, never on every pass.
+func TestAConditionIsWrittenOncePerOccurrence(t *testing.T) {
+	for _, e := range health.Catalogue() {
+		t.Run(string(e.Code), func(t *testing.T) {
+			b := ready(t)
+			reg := health.NewRegistry()
+			err := reg.Add(health.Check{Name: "logs/one", Area: e.Area, Module: "logs", Codes: []health.Code{e.Code},
+				Run: func(context.Context) ([]health.Problem, bool, error) {
+					return []health.Problem{{Code: e.Code, ObjectID: "x"}}, true, nil
+				}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.reg = reg
+			b.start()
+			b.pass()
+			b.minutes(10 * 24 * 60 / 60) // long enough to pass any grace below four hours
+			b.now = b.now.Add(8 * 24 * time.Hour)
+			for range 4 { // and, a minute apart again, past the longer ones
+				b.pass()
+				b.now = b.now.Add(4 * time.Minute)
+			}
+			b.minutes(5)
+			if n := b.rows(); n > 1 {
+				t.Fatalf("%d rows for one occurrence", n)
+			}
+		})
+	}
+}
+
+func TestACriticalDirectAlertIsRetriedUntilAChannelTakesIt(t *testing.T) {
+	b := ready(t)
+	b.sink.took()
+	b.sink.directFails = 3
+	b.exec(`CREATE TRIGGER broken BEFORE UPDATE ON core_health_state BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`)
+	b.exec(`CREATE TRIGGER broken_insert BEFORE INSERT ON core_health_state BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`)
+	for range 30 {
+		b.now = b.now.Add(time.Minute)
+		_ = b.engine.Pass(t.Context())
+	}
+	want(t, "calls", b.sink.took(), "direct failed; direct failed; direct failed; direct storage.failing")
+}
+
+func TestStalledChecksAreToldOnceAChannelTakesIt(t *testing.T) {
+	b := ready(t)
+	b.sink.took()
+	b.sink.directFails = 2
+	b.engine.Watch(t.Context(), 30)
+	want(t, "calls", b.sink.took(), "direct failed; direct failed; direct checks.stalled")
+}
+
+// A database that refuses writes is told as that, not also as checks that stopped.
+func TestABrokenDatabaseIsNotAlsoAStall(t *testing.T) {
+	b := ready(t)
+	b.sink.took()
+	b.exec(`CREATE TRIGGER broken BEFORE UPDATE ON core_health_state BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`)
+	var w health.Watching
+	for range 30 {
+		b.now = b.now.Add(time.Minute)
+		_ = b.engine.Pass(t.Context())
+		b.engine.Look(t.Context(), &w)
+	}
+	want(t, "calls", b.sink.took(), "direct storage.failing")
+}
+
+func TestALevelThatRisesAfterAPersonClosedItIsANewAlert(t *testing.T) {
+	b := ready(t)
+	b.problems = []health.Problem{{Code: "disk.low", Level: health.High}}
+	b.minutes(12)
+	b.sink.delivery["*"] = health.Delivery{State: health.SendDelivered, Closed: true}
+	b.minutes(3)
+	delete(b.sink.delivery, "*")
+	b.sink.took()
+	b.problems[0].Level = health.Critical
+	b.minutes(3)
+	want(t, "calls", b.sink.took(), "open disk.low  critical")
+	want(t, "open", b.open(), "disk.low  critical")
+}
+
+// A check that cannot read because of a failure that is already told, or because its module is off, is not told as well.
+func TestACheckBehindABrokenParentIsNotAlsoUnknown(t *testing.T) {
+	for _, parent := range []string{"host.unreachable", "module.start_failed"} {
+		b := ready(t)
+		silent := health.Check{Name: "logs/blind", Area: health.AreaLogs, Module: "logs", Codes: []health.Code{"backup.failed"},
+			Needs: []health.Need{health.NeedHost},
+			Run:   func(context.Context) ([]health.Problem, bool, error) { return nil, false, nil }}
+		if err := b.reg.Add(silent); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.reg.Add(health.Check{Name: "core/parent", Area: health.AreaBox, Module: "core", Codes: []health.Code{health.Code(parent)},
+			Run: func(context.Context) ([]health.Problem, bool, error) {
+				return []health.Problem{{Code: health.Code(parent), ObjectID: "logs"}}, true, nil
+			}}); err != nil {
+			t.Fatal(err)
+		}
+		b.minutes(45)
+		if got := b.open(); strings.Contains(got, "check.unknown") {
+			t.Errorf("%s: open = %q", parent, got)
+		}
+	}
+}
+
+func TestACheckThatCannotReadHasAReadableName(t *testing.T) {
+	b := ready(t)
+	b.unknown = true
+	b.minutes(32)
+	list, _, err := health.List(t.Context(), b.db, health.Filter{State: "open"}, 0, 5)
+	if err != nil || len(list) != 1 {
+		t.Fatal(list, err)
+	}
+	want(t, "object", list[0].Object, "Logs: all")
 }

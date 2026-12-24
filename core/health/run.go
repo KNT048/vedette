@@ -72,21 +72,33 @@ func (e *Engine) watch(ctx context.Context) {
 type watchdog struct {
 	passes int64
 	still  int
+	told   bool // a channel took the message of this stall
 }
 
 // look is one look of the watchdog, a minute after the last.
 func (e *Engine) look(ctx context.Context, w *watchdog) {
 	n := e.passes.Load()
 	if n != w.passes || !e.setupDone.Load() {
-		w.passes, w.still = n, 0
+		w.passes, w.still, w.told = n, 0, false
 		return
 	}
-	if w.still++; w.still != stalledAfter {
+	if w.still++; w.still < stalledAfter || w.told || e.storageDown.Load() {
 		return
 	}
-	e.cfg.Log.ErrorContext(ctx, "health: the checks have stopped")
+	if w.still == stalledAfter {
+		e.cfg.Log.ErrorContext(ctx, "health: the checks have stopped")
+	}
+	// Tried at every look until a channel has it.
 	if err := e.direct(ctx, "checks.stalled", e.cfg.Clock()); err != nil {
-		e.cfg.Log.ErrorContext(ctx, "health: could not send that the checks stopped", "error", err)
+		e.sendFailed(ctx, "could not send that the checks stopped", err)
+		return
+	}
+	w.told = true
+}
+
+func (e *Engine) sendFailed(ctx context.Context, what string, err error) {
+	if !errors.Is(err, ErrDirectWaiting) {
+		e.cfg.Log.ErrorContext(ctx, "health: "+what, "error", err)
 	}
 }
 
@@ -96,6 +108,7 @@ func (e *Engine) look(ctx context.Context, w *watchdog) {
 func (e *Engine) watchStorage(ctx context.Context, now time.Time, err error) {
 	own := err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "SQLITE_BUSY")
 	since, _ := e.cfg.DB.Failing() // wall clock: compared with the wall clock below
+	e.storageDown.Store(own || !since.IsZero())
 	if !own && since.IsZero() {
 		e.broken, e.brokenTold = time.Time{}, false
 		return
@@ -109,7 +122,7 @@ func (e *Engine) watchStorage(ctx context.Context, now time.Time, err error) {
 		return
 	}
 	if err := e.direct(ctx, "storage.failing", now); err != nil {
-		e.cfg.Log.ErrorContext(ctx, "health: could not send that data is not saved", "error", err)
+		e.sendFailed(ctx, "could not send that data is not saved", err)
 		return
 	}
 	e.brokenTold = true

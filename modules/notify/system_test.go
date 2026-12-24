@@ -472,3 +472,17 @@ func TestSendDirectUsesTheSettingsKeptInMemory(t *testing.T) {
 		t.Fatal("no channel took it: an error is expected")
 	}
 }
+
+func TestSendDirectSaysWhenNoChannelHasTheAlertYet(t *testing.T) {
+	e := newEnv(t)
+	e.telegram(notify.Low)
+	e.flush()
+	a := health.Alert{EpisodeID: "ep-db", Code: "storage.failing", Level: health.Critical, Title: "Vedette cannot save data", Link: "/settings"}
+	e.net.failTelegram(500)
+	sink := e.svc.HealthSink()
+	for call := range 2 { // the second comes while the send waits to be tried again
+		if err := sink.SendDirect(context.Background(), a); err == nil {
+			t.Fatalf("call %d: nil, but no channel has the alert", call+1)
+		}
+	}
+}

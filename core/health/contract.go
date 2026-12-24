@@ -236,6 +236,9 @@ type Delivery struct {
 // ErrSinkOff is returned by a Sink that records nothing now (notifications are off). The engine tries again later.
 var ErrSinkOff = errors.New("health: alerts are off")
 
+// ErrDirectWaiting is returned by SendDirect while the same alert waits to be tried again: no channel has it.
+var ErrDirectWaiting = errors.New("health: the direct alert waits to be tried again")
+
 // Sink tells people about alerts. The notify module implements it, wired in cmd/vedette. The engine calls it from one
 // goroutine, except SendDirect.
 type Sink interface {
@@ -254,6 +257,7 @@ type Sink interface {
 	// nothing to a channel that already has the incident.
 	Resend(ctx context.Context, incidentIDs []string) error
 	// SendDirect sends the alert now from channel settings held in memory, without writing anything: for when the database
-	// cannot be written. The Sink limits how often it sends.
+	// cannot be written. It returns nil only when a channel has taken the alert, now or lately; the caller tries again
+	// otherwise, and the Sink limits how often it really sends.
 	SendDirect(ctx context.Context, a Alert) error
 }

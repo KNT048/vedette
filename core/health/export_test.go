@@ -9,3 +9,9 @@ func (e *Engine) Watch(ctx context.Context, n int) {
 		e.look(ctx, &w)
 	}
 }
+
+// Watching is a watchdog's memory between looks.
+type Watching = watchdog
+
+// Look is one look of the watchdog.
+func (e *Engine) Look(ctx context.Context, w *Watching) { e.look(ctx, w) }

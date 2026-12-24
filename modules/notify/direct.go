@@ -35,6 +35,7 @@ type directState struct {
 	loc     *time.Location
 	base    string
 	next    map[string]time.Time // problem → when it may be sent again
+	told    map[string]bool      // problem → a channel took the last send
 }
 
 // keepDirect copies what SendDirect needs. A read that fails leaves the copy before it.
@@ -73,8 +74,8 @@ func (s *Service) keepDirect(ctx context.Context) {
 	s.direct.targets, s.direct.trigger, s.direct.quiet, s.direct.loc, s.direct.base = targets, trigger, rules.Quiet, loc, base
 }
 
-// SendDirect sends the alert now without reading or writing the database (health.Sink, INV-43). It returns nil when the same
-// problem was sent not long ago.
+// SendDirect sends the alert now without reading or writing the database (health.Sink, INV-43). It returns nil only when a
+// channel took it, now or within directAgain; otherwise the caller tries again, and a send is made at most once per directRetry.
 func (s *Service) SendDirect(ctx context.Context, a health.Alert) error {
 	if !s.on() {
 		return health.ErrSinkOff
@@ -84,16 +85,21 @@ func (s *Service) SendDirect(ctx context.Context, a health.Alert) error {
 	targets, trigger, quiet, loc, base := s.direct.targets, s.direct.trigger, s.direct.quiet, s.direct.loc, s.direct.base
 	wait := s.direct.next[key]
 	if now.Before(wait) {
+		told := s.direct.told[key]
 		s.direct.mu.Unlock()
-		return nil
+		if told {
+			return nil
+		}
+		return health.ErrDirectWaiting
 	}
 	if s.direct.next == nil {
-		s.direct.next = map[string]time.Time{}
+		s.direct.next, s.direct.told = map[string]time.Time{}, map[string]bool{}
 	}
+	s.direct.told[key] = false
 	s.direct.next[key] = now.Add(directRetry) // taken before the send: two callers never send twice
 	s.direct.mu.Unlock()
 	if held, _ := trigger.holds(Notice{Kind: KindIncident, IncidentKind: string(IncidentSystem), Severity: sev}); held {
-		return nil
+		return health.ErrDirectWaiting // the administrator's choice; it may change while the problem lasts
 	}
 	msg := channel.Message{ID: store.NewID("nt"), Kind: KindIncident, IncidentKind: string(IncidentSystem), Severity: string(sev),
 		Title: systemTitle(a), What: a.What, Action: a.Action}
@@ -118,6 +124,6 @@ func (s *Service) SendDirect(ctx context.Context, a health.Alert) error {
 	}
 	s.direct.mu.Lock()
 	defer s.direct.mu.Unlock()
-	s.direct.next[key] = now.Add(directAgain)
+	s.direct.next[key], s.direct.told[key] = now.Add(directAgain), true
 	return nil
 }

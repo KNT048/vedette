@@ -239,6 +239,9 @@ func (s *Service) checkDropped(context.Context) ([]health.Problem, bool, error) 
 		s.droppedRise = now
 	}
 	s.droppedSeen = total // the counters of a new listener start at zero
+	if s.droppedRise.IsZero() && now.Sub(time.Unix(0, s.listenSince.Load())) < linesDroppedFor {
+		return []health.Problem{{Code: "logs.lines_dropped", Unknown: true}}, true, nil // too short since the start to say
+	}
 	if s.droppedRise.IsZero() || now.Sub(s.droppedRise) >= linesDroppedFor {
 		return nil, true, nil
 	}
@@ -249,6 +252,9 @@ func (s *Service) checkDropped(context.Context) ([]health.Problem, bool, error) 
 // checkThreatMatch reports that the last lookups of the threat feeds failed.
 func (s *Service) checkThreatMatch(context.Context) ([]health.Problem, bool, error) {
 	if s.iocWarned.Load() == nil {
+		if !s.iocWorked.Load() {
+			return []health.Problem{{Code: "logs.threat_match_off", Unknown: true}}, true, nil
+		}
 		return nil, true, nil
 	}
 	if s.now().Sub(time.Unix(0, s.iocFailed.Load())) >= threatMatchFresh {

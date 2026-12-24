@@ -292,6 +292,7 @@ type Service struct {
 	asking       progressBook             // the running questions, for the page
 	drafts       map[string]draftTest     // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
 	alerted      atomic.Pointer[string]   // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
+	verified     atomic.Bool              // the chain was verified at least once since the start
 	news         *newsFetcher             // the box's own fetcher of public pages for CVE news (S-AI-3)
 	refs         *refFetcher              // the box's own fetcher of a possible CVE's reference pages
 	fuseMu       sync.Mutex               // guards fuse

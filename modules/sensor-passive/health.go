@@ -33,7 +33,10 @@ func (s *Service) checkSensor(ctx context.Context) ([]health.Problem, bool, erro
 	switch {
 	case s.online(r):
 		hb := s.lastBeat()
-		if hb == nil || hb.captureErr == "" {
+		if hb == nil { // online by the stored time; what it captures is known from its next report
+			return []health.Problem{{Code: p.Code, ObjectID: p.ObjectID, Unknown: true}}, true, nil
+		}
+		if hb.captureErr == "" {
 			return nil, true, nil
 		}
 		p.Detail = "It cannot capture: " + hb.captureErr + "."

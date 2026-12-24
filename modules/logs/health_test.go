@@ -183,6 +183,7 @@ func TestAPortThatCannotBeOpenedIsReported(t *testing.T) {
 func TestDroppedThreatAndSiemChecks(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.svc.iocWorked.Store(true)
 	if got := found(t, e.svc.checkThreatMatch); len(got) != 0 {
 		t.Fatal(got)
 	}
@@ -228,5 +229,18 @@ func TestLogsChecksRegister(t *testing.T) {
 		if err := reg.Add(c); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A listener that just started has seen no drop and no lookup: that says nothing yet.
+func TestDropsAndThreatMatchingAreNotJudgedRightAfterAStart(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.listening(time.Second)
+	if got := found(t, e.svc.checkDropped); len(got) != 1 || got["?logs.lines_dropped "] != "" {
+		t.Fatalf("dropped: %v", got)
+	}
+	if got := found(t, e.svc.checkThreatMatch); len(got) != 1 || got["?logs.threat_match_off "] != "" {
+		t.Fatalf("threat matching: %v", got)
 	}
 }

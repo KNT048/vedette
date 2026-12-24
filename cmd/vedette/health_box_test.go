@@ -17,7 +17,7 @@ func TestCertificateAndContainerChecks(t *testing.T) {
 	r := &selfSignedRenewer{}
 	reg := health.NewRegistry()
 	watch := &startWatch{now: clock}
-	for _, c := range append(certChecks(w, r, clock), containerCheck(map[string]*startWatch{"sensor-passive": watch})) {
+	for _, c := range append(certChecks(w, r, clock), containerCheck(map[string]*startWatch{"sensor-passive": watch}, func(string) bool { return true })) {
 		if err := reg.Add(c); err != nil {
 			t.Fatal(err)
 		}
@@ -32,6 +32,9 @@ func TestCertificateAndContainerChecks(t *testing.T) {
 				}
 				out := []health.Level{}
 				for _, x := range p {
+					if x.Unknown {
+						continue
+					}
 					out = append(out, x.Level)
 				}
 				return out

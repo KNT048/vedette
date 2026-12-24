@@ -127,8 +127,10 @@ func (s *Service) openVASProblems(ctx context.Context) ([]health.Problem, bool, 
 	switch {
 	case upErr != "":
 		reason = upErr
-	case state != GBError:
+	case state == GBReady:
 		return nil, true, nil
+	case state != GBError: // starting or loading: not yet known to work
+		return []health.Problem{{Code: "openvas.failing", Unknown: true}}, true, nil
 	}
 	return []health.Problem{{Code: "openvas.failing", Detail: clipText(reason, 300), Link: "/scans?tab=engines"}}, true, nil
 }

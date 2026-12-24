@@ -30,10 +30,14 @@ func (s *Service) HealthChecks() []health.Check {
 				since = now
 			}
 			seen = now
+			waiting := false
 			for _, job := range []string{"reconcile", UrgencyJob} {
 				last, ok, err := history.LastOK(ctx, "findings", job)
 				if err != nil {
 					return nil, false, err
+				}
+				if ok && now.Sub(last) < stoppedAfter {
+					continue
 				}
 				if !ok || last.Before(since) {
 					last = since
@@ -41,6 +45,10 @@ func (s *Service) HealthChecks() []health.Check {
 				if now.Sub(last) >= stoppedAfter {
 					return []health.Problem{{Code: "matching.stopped", Link: "/findings"}}, true, nil
 				}
+				waiting = true
+			}
+			if waiting { // no recent run, and not yet up long enough to say it stopped
+				return []health.Problem{{Code: "matching.stopped", Unknown: true}}, true, nil
 			}
 			return nil, true, nil
 		},

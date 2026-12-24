@@ -33,6 +33,15 @@ const (
 // workerState is what the health checks ask of a prober that is a scan worker (the Dispatcher).
 type workerState interface {
 	ScannerProblem() (down, templates string)
+	// TemplatesTried says a nuclei job came back since the start: a damaged template pack shows only then.
+	TemplatesTried() bool
+}
+
+// TemplatesTried implements workerState.
+func (d *Dispatcher) TemplatesTried() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.nucleiTried
 }
 
 // ScannerProblem says, each "" when there is none, why the scan worker cannot run jobs and why its check definitions cannot
@@ -112,6 +121,8 @@ func (s *Service) scannerProblems(context.Context) ([]health.Problem, bool, erro
 	}
 	if templates != "" {
 		out = append(out, health.Problem{Code: "scan.templates_unusable", Detail: templates, Link: linkEngines})
+	} else if down == "" && !w.TemplatesTried() {
+		out = append(out, health.Problem{Code: "scan.templates_unusable", Unknown: true})
 	}
 	return out, true, nil
 }

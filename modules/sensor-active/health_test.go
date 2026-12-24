@@ -154,4 +154,24 @@ func TestHealthScanner(t *testing.T) {
 	if down, templates := d.ScannerProblem(); down != "" || templates == "" {
 		t.Fatalf("a worker without a template pack: %q %q", down, templates)
 	}
+	// A damaged pack shows only when a job runs: a worker with a pack and no job yet is not judged.
+	if _, err := d.ActiveHeartbeat(t.Context(), &sensorlink.ActiveHeartbeat{Version: "1.0.0",
+		Nuclei: sensorlink.HeartbeatNuclei{Present: true, Pack: sensorlink.HeartbeatPack{Version: "1", SHA256: strings.Repeat("a", 64)}}}); err != nil {
+		t.Fatal(err)
+	}
+	e := bareEnv(t, fakeOpts{})
+	s, err := sa.New(sa.Config{DB: e.db, Inventory: e.inv, Observe: e.sink, Software: e.sink, Services: e.sink, Events: e.ev, NmapPath: e.nm.path, Prober: d, Clock: e.clock, Location: e.loc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	for _, c := range s.HealthChecks() {
+		if c.Name != "sensor-active/scanner" {
+			continue
+		}
+		got, known, err := c.Run(t.Context())
+		if err != nil || !known || len(got) != 1 || got[0].Code != "scan.templates_unusable" || !got[0].Unknown {
+			t.Fatalf("no job came back yet: %+v, %v, %v", got, known, err)
+		}
+	}
 }

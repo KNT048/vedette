@@ -73,6 +73,7 @@ func (s *Scheduler) seed(ctx context.Context, jb *job) {
 func (jb *job) count(st Status, started time.Time) {
 	jb.mu.Lock()
 	defer jb.mu.Unlock()
+	jb.finished = jb.finished || st != StatusCancelled
 	switch st {
 	case StatusOK:
 		jb.failures, jb.failingSince = 0, time.Time{}
@@ -122,7 +123,7 @@ func (s *Scheduler) healthProblems(context.Context) ([]health.Problem, bool, err
 		}
 		p := health.Problem{ObjectID: key, Object: key}
 		jb.mu.Lock()
-		seeded, n, since := jb.seeded, jb.failures, jb.failingSince
+		seeded, n, since, finished := jb.seeded, jb.failures, jb.failingSince, jb.finished
 		running, began := jb.cancel != nil && !jb.since.IsZero(), jb.since
 		jb.mu.Unlock()
 		switch {
@@ -133,9 +134,13 @@ func (s *Scheduler) healthProblems(context.Context) ([]health.Problem, bool, err
 			p.Code, p.Detail = "job.failing", fmt.Sprintf("Its last %d or more runs failed.", failingRuns)
 			out = append(out, p)
 		}
-		if limit := limitOf(key, jb); running && limit > 0 && now.Sub(began) > limit {
+		switch limit := limitOf(key, jb); {
+		case limit <= 0:
+		case running && now.Sub(began) > limit:
 			p.Code, p.Unknown, p.Detail = "job.stuck", false, "It has been running for more than "+limitWords(limit)+"."
 			out = append(out, p)
+		case !finished: // no run has ended since the start
+			out = append(out, health.Problem{Code: "job.stuck", ObjectID: key, Unknown: true})
 		}
 	}
 	slices.SortFunc(out, func(a, b health.Problem) int {

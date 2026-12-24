@@ -105,7 +105,7 @@ func TestHealthJobStreakRules(t *testing.T) {
 	if err := s.Add(Job{Module: "mitigation", Name: "load-packs", Every: time.Hour, Run: func(context.Context) error { return nil }}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _, _ := s.HealthChecks()[0].Run(t.Context()); len(got) != 1 || !got[0].Unknown {
+	if got, _, _ := s.HealthChecks()[0].Run(t.Context()); len(got) != 2 || !got[0].Unknown || !got[1].Unknown {
 		t.Fatalf("before the history is read: %+v", got)
 	}
 	s.seed(t.Context(), s.jobs["mitigation/load-packs"])

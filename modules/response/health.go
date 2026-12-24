@@ -94,21 +94,30 @@ func (s *Service) checkBlocklist(ctx context.Context) ([]health.Problem, bool, e
 	var entries bool
 	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT last_fetch_at, EXISTS (SELECT 1 FROM resp_block_entries) FROM resp_blocklist WHERE id = 1`).Scan(&at, &entries)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, true, nil
+		return s.blocklistFine()
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("response: read the block list: %w", err)
 	}
 	if !at.Valid || !entries { // nothing ever fetched it, or nothing is blocked
-		return nil, true, nil
+		return s.blocklistFine()
 	}
 	var last time.Time
 	if err := json.Unmarshal([]byte(`"`+at.String+`"`), &last); err != nil {
 		return nil, false, fmt.Errorf("response: read the block list: %w", err)
 	}
 	if s.now().Sub(last) < blocklistQuiet {
-		return nil, true, nil
+		return s.blocklistFine()
 	}
 	p.Detail = "No firewall has fetched it since " + last.UTC().Format("2006-01-02 15:04 UTC") + "."
 	return []health.Problem{p}, true, nil
+}
+
+// blocklistFine is "nothing wrong with the block list", once it was served since the start: until then a failure to serve it
+// that was told before the start is not known to be over.
+func (s *Service) blocklistFine() ([]health.Problem, bool, error) {
+	if s.blocklistServed.Load() {
+		return nil, true, nil
+	}
+	return []health.Problem{{Code: "response.blocklist_unavailable", Unknown: true}}, true, nil
 }

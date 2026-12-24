@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -110,6 +111,20 @@ func TestHealthInternet(t *testing.T) {
 	healthIs(t, checks, "feeds/internet", "internet.down")
 	healthSQL(t, db, `UPDATE feeds_source SET enabled = 1, status = 'ok', last_success = ? WHERE id = 'ipsum'`, store.FormatTS(envStart.Add(time.Minute)))
 	healthIs(t, checks, "feeds/internet") // something came through since
+	// No pull for a while, as after the box was off: the connection is not known to be back.
+	healthSQL(t, db, `UPDATE feeds_source SET status = 'error', last_success = NULL WHERE id = 'ipsum'`)
+	healthSQL(t, db, `UPDATE feeds_source SET last_fetch = ? WHERE status = 'error' AND last_fetch IS NOT NULL`, store.FormatTS(envStart.Add(-48*time.Hour)))
+	got, _, err := func() ([]health.Problem, bool, error) {
+		for _, c := range checks {
+			if c.Name == "feeds/internet" {
+				return c.Run(t.Context())
+			}
+		}
+		return nil, false, errors.New("no check")
+	}()
+	if err != nil || len(got) != 1 || !got[0].Unknown {
+		t.Fatalf("old failures: %+v, %v", got, err)
+	}
 }
 
 // A source its watch found silent is failing even when its pulls record no failure (killed or paused half way), until it has

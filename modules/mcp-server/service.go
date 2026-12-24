@@ -190,8 +190,11 @@ func (s *Service) HealthChecks() []health.Check {
 		Name: ModuleID + "/listener", Area: health.AreaBox, Module: ModuleID, Codes: []health.Code{"module.start_failed"},
 		Run: func(context.Context) ([]health.Problem, bool, error) {
 			listening, err := s.Listening()
-			if listening || err == nil {
+			if listening {
 				return nil, true, nil
+			}
+			if err == nil { // not opened yet since the start
+				return []health.Problem{{Code: "module.start_failed", ObjectID: ModuleID, Unknown: true}}, true, nil
 			}
 			return []health.Problem{{Code: "module.start_failed", ObjectID: ModuleID, Object: "MCP server", Detail: "Its port could not be opened.", Link: "/settings/mcp"}}, true, nil
 		},

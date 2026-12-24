@@ -83,6 +83,9 @@ func (s *Service) checkBudget(context.Context) ([]health.Problem, bool, error) {
 func (s *Service) checkActivityChain(context.Context) ([]health.Problem, bool, error) {
 	at := s.alerted.Load()
 	if at == nil {
+		if !s.verified.Load() {
+			return []health.Problem{{Code: "audit.broken", ObjectID: "ai-activity", Unknown: true}}, true, nil
+		}
 		return nil, true, nil
 	}
 	detail := "The hash chain of the AI activity log is broken at entry " + *at + "."

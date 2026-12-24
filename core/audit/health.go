@@ -37,6 +37,7 @@ type Watch struct {
 
 	mu     sync.Mutex
 	broken string // why the last verification failed; "" when it held or none has finished
+	seen   bool   // a verification has finished since the start
 }
 
 // NewWatch returns a Watch over db. clock may be nil (time.Now).
@@ -66,7 +67,7 @@ func (w *Watch) verify(ctx context.Context) error {
 		why = fmt.Sprintf("The audit log does not match what the box recorded (%d lines): lines at its end may have been removed.", res.Count)
 	}
 	w.mu.Lock()
-	w.broken = why
+	w.broken, w.seen = why, true
 	w.mu.Unlock()
 	return nil
 }
@@ -83,7 +84,10 @@ func (w *Watch) HealthChecks() []health.Check {
 func (w *Watch) chain(context.Context) ([]health.Problem, bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.broken == "" {
+	switch {
+	case !w.seen:
+		return []health.Problem{{Code: CodeBroken, Unknown: true}}, true, nil
+	case w.broken == "":
 		return nil, true, nil
 	}
 	return []health.Problem{{Code: CodeBroken, Object: "Audit log", Detail: w.broken, Link: "/settings/audit"}}, true, nil

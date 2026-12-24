@@ -39,6 +39,9 @@ func (s *Service) checkTraps(ctx context.Context) ([]health.Problem, bool, error
 		return out, true, nil
 	}
 	var out []health.Problem
+	if hv.pending || hv.starting { // the host has not answered yet: nothing says the traps as a whole listen
+		out = append(out, health.Problem{Code: "honeypot.down", Unknown: true})
+	}
 	for _, d := range on {
 		p := health.Problem{ObjectID: d.ID, Object: d.Name + " (" + d.IP + ")", Link: "/honeypot"}
 		if d.Reason != nil {

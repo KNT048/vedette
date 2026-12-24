@@ -8,6 +8,7 @@ import (
 
 	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/core"
 )
@@ -144,5 +145,21 @@ func TestAnOldSystemCheckIsNotUpToDate(t *testing.T) {
 	}
 	if err := e.handler.OSCheckTick(t.Context()); err != nil || e.auditCount("os.check") != 1 {
 		t.Fatalf("checked again at once: %v, %d rows", err, e.auditCount("os.check"))
+	}
+}
+
+type dailyBackup struct{}
+
+func (dailyBackup) Get(context.Context, string) (schedule.View, error) {
+	return schedule.View{Enabled: true, Rule: schedule.Rule{Freq: schedule.Daily}}, nil
+}
+
+// Just after a start the run that catches up has not had its turn: a late backup is not known to be made.
+func TestALateBackupIsNotJudgedRightAfterAStart(t *testing.T) {
+	t.Parallel()
+	e := newOSEnv(t, osOpts{scheduled: true})
+	cfg := core.HealthConfig{DB: e.env.DB, OS: e.handler, Schedules: dailyBackup{}}
+	if p := runCheck(t, cfg, "core/backup"); len(p) != 1 || p[0].Code != "backup.late" || !p[0].Unknown {
+		t.Fatalf("%+v", p)
 	}
 }

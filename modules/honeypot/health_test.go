@@ -64,3 +64,20 @@ func TestTrapsThatListenAreNoProblemAndAStoppedHostIsOne(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+// Before the host has answered to this process nothing says that the traps as a whole listen.
+func TestTrapsAreNotJudgedBeforeTheHostAnswered(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.setup()
+	problems, known, err := e.svc.HealthChecks()[0].Run(e.ctx())
+	if err != nil || !known {
+		t.Fatal(known, err)
+	}
+	for _, p := range problems {
+		if p.Code == "honeypot.down" && p.ObjectID == "" && p.Unknown {
+			return
+		}
+	}
+	t.Fatalf("all the traps together are not left unknown: %+v", problems)
+}

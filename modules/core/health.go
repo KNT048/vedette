@@ -272,8 +272,12 @@ func (c HealthConfig) checkBackup(ctx context.Context) ([]health.Problem, bool, 
 		}
 	}
 	// Also up this long: the run that catches up after the box was off has had its turn.
-	if h.now().Sub(since) <= every*3/2 || h.now().Sub(h.upd.started) <= time.Hour {
+	late := h.now().Sub(since) > every*3/2
+	switch {
+	case !late && good != nil:
 		return nil, true, nil
+	case !late || h.now().Sub(h.upd.started) <= time.Hour: // too early to say: nothing was made, or the catch-up run has not had its turn
+		return []health.Problem{{Code: "backup.late", Unknown: true}}, true, nil
 	}
 	p := health.Problem{Code: "backup.late", Object: "Scheduled backup", Link: link, Detail: "No backup has been made yet."}
 	if good != nil {

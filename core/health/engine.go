@@ -76,7 +76,7 @@ type Engine struct {
 	setupDone atomic.Bool
 	// storageDown is set while writes fail: that is told as storage.failing, not also as checks that stopped.
 	storageDown atomic.Bool
-	retry     atomic.Bool
+	retry       atomic.Bool
 
 	broken     time.Time // since when the database has refused writes
 	brokenTold bool

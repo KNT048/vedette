@@ -103,6 +103,7 @@ func (s *Service) verify(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer s.verified.Store(true)
 	if res.OK {
 		s.alerted.Store(nil)
 		return nil

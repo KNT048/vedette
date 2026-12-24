@@ -98,6 +98,7 @@ type Dispatcher struct {
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
 	packInvalidSHA string // the pack hash the heartbeat reported when it happened
+	nucleiTried    bool   // a nuclei job came back since the start
 
 	onReport func() // told after every heartbeat (OnReport), outside mu
 }

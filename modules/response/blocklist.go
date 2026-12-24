@@ -426,6 +426,7 @@ func (s *Service) FetchBlocklist(ctx context.Context, token, from string) ([]byt
 		return nil, errListUnavailable()
 	}
 	s.blocklistFailed.Store(false)
+	s.blocklistServed.Store(true)
 	return out, nil
 }
 

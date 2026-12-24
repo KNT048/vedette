@@ -166,6 +166,7 @@ type Service struct {
 	siemMu        sync.Mutex // makes "bump the generation and forget the cache" and "check the generation and store the cache" one step
 	allowLoopback bool
 	// IOC matching (iochits.go): the failure last logged (so that a run of the same one is said once), and how many hits were announced in the clock hour iocHour.
+	iocWorked    atomic.Bool // a threat lookup worked since the start
 	iocWarned    atomic.Pointer[string]
 	relayMu      sync.Mutex
 	relayKeep    [][]events.Event // announcements of logs.db changes not relayed yet (relayOrKeep)

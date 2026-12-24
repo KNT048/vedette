@@ -2,6 +2,7 @@ package response_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/knt048/vedette/core/health"
@@ -42,7 +43,7 @@ func TestResponseChecks(t *testing.T) {
 	}
 	a := e.pending()
 	for _, name := range []string{"response/requests", "response/breaker", "response/blocklist"} {
-		if p := run(name); len(p) != 0 {
+		if p := run(name); slices.ContainsFunc(p, func(x health.Problem) bool { return !x.Unknown }) {
 			t.Fatalf("an ordinary day: %s %+v", name, p)
 		}
 	}

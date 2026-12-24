@@ -117,6 +117,7 @@ type job struct {
 	// The runs that failed in a row (a cancelled run neither counts nor resets), and when the first of them started. seeded
 	// says the history was read, so a streak goes on across a restart.
 	seeded       bool
+	finished     bool // a run ended since the start
 	failures     int
 	failingSince time.Time
 }

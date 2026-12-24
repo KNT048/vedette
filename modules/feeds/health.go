@@ -143,13 +143,16 @@ func (s *Service) internetProblems(ctx context.Context) ([]health.Problem, bool,
 			last = *r.LastFetch
 		}
 	}
-	if len(sites) < 2 || !again || s.now().Sub(last) > netRecent {
+	if len(sites) < 2 || !again {
 		return nil, true, nil
 	}
 	for _, r := range rows {
 		if r.LastSuccess != nil && r.LastSuccess.After(first) {
 			return nil, true, nil
 		}
+	}
+	if s.now().Sub(last) > netRecent { // no pull for a while (the box was off): nothing says the connection is back
+		return []health.Problem{{Code: "internet.down", Unknown: true}}, true, nil
 	}
 	return []health.Problem{{Code: "internet.down", Detail: fmt.Sprintf("Downloads from %d sites could not connect.", len(sites))}}, true, nil
 }

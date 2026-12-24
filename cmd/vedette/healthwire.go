@@ -76,7 +76,7 @@ func healthChecks(ctx context.Context, d deps, p healthParts) (*health.Registry,
 	}
 	checks = append(checks, core.HealthChecks(cfg)...)
 	checks = append(checks, certChecks(p.warner, p.renew, time.Now)...)
-	checks = append(checks, containerCheck(map[string]*startWatch{"sensor-passive": d.SensorStart, "sensor-active": d.ScanStart}))
+	checks = append(checks, containerCheck(map[string]*startWatch{"sensor-passive": d.SensorStart, "sensor-active": d.ScanStart}, d.Reg.Enabled))
 	if p.audit != nil {
 		checks = append(checks, p.audit.HealthChecks()...)
 	}

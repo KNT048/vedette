@@ -1,9 +1,11 @@
 package findings
 
 import (
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/store/storetest"
 	core "github.com/knt048/vedette/modules/core"
@@ -21,7 +23,7 @@ func TestHealthMatchingStopped(t *testing.T) {
 		if err != nil || !known {
 			t.Fatal(known, err)
 		}
-		return len(got) > 0
+		return slices.ContainsFunc(got, func(p health.Problem) bool { return !p.Unknown })
 	}
 	pass := func(job string, status jobs.Status) {
 		t.Helper()

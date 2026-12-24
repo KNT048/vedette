@@ -125,6 +125,7 @@ func (s *Service) Start(ctx context.Context, origin string, ip netip.Addr) (Star
 	d, err := s.discover(ctx, c, false)
 	if err != nil {
 		s.log.WarnContext(ctx, "SSO discovery failed", "issuer", c.Issuer, "err", reason(err))
+		s.noteProvider("It could not be reached.")
 		return Started{}, idpUnreachable(c.Issuer)
 	}
 	state, err := token()
@@ -238,6 +239,7 @@ func (s *Service) Callback(ctx context.Context, in CallbackRequest) (auth.Issued
 	d, err := s.discover(ctx, c, false)
 	if err != nil {
 		s.log.WarnContext(ctx, "SSO discovery failed", "issuer", c.Issuer, "err", reason(err))
+		s.noteProvider("It could not be reached.")
 		return refuse("token", idpUnreachable(c.Issuer))
 	}
 	secret, err := s.clientSecret(ctx, c)
@@ -255,9 +257,13 @@ func (s *Service) Callback(ctx context.Context, in CallbackRequest) (auth.Issued
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) { // the identity provider answered and refused the code
 			s.log.WarnContext(ctx, "SSO code exchange refused", "issuer", c.Issuer, "status", re.Response.StatusCode, "error", re.ErrorCode)
+			if re.ErrorCode != "invalid_grant" { // a code that is wrong or used is the browser's doing, not the provider's
+				s.noteProvider(fmt.Sprintf("It refused the sign-in (HTTP %d).", re.Response.StatusCode))
+			}
 			return refuse("token", ssoFailed())
 		}
 		s.log.WarnContext(ctx, "SSO token endpoint unreachable", "issuer", c.Issuer, "err", reason(err))
+		s.noteProvider("It could not be reached.")
 		return refuse("token", idpUnreachable(c.Issuer))
 	}
 	raw, _ := tok.Extra("id_token").(string)
@@ -267,8 +273,10 @@ func (s *Service) Callback(ctx context.Context, in CallbackRequest) (auth.Issued
 	claims, why := s.verify(ctx, d, c.ClientID, f.nonce, raw)
 	if why != "" {
 		s.log.WarnContext(ctx, "SSO ID token refused", "issuer", c.Issuer, "reason", why)
+		s.noteProvider("Its ID token could not be verified.")
 		return refuse("id_token", ssoFailed())
 	}
+	s.noteProvider("")
 	return s.auth.SSOSignIn(ctx, auth.SSOIdentity{
 		// Issuer: the configured one, which iss was checked against (go-oidc also lets Google's bare host through).
 		Issuer: c.Issuer, Subject: claims.sub, Email: claims.email, EmailVerified: claims.emailVerified, Name: claims.name,

@@ -34,7 +34,7 @@ func (s *Service) startSweep(ctx context.Context, tx *sql.Tx, f schedule.Fire) (
 		return "", schedule.Skip(sweepRefusal(err))
 	}
 	if err := s.available(ctx); err != nil {
-		return "", schedule.Skip("The scanner is not available: " + err.Error())
+		return "", schedule.Fault("The scanner is not available: " + err.Error())
 	}
 	if sw, err := s.liveRun(ctx, RunSweep); err != nil {
 		return "", err

@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -730,8 +729,9 @@ func (s *Service) EditNode(ctx context.Context, user, id string, e NodeEdit) (Ta
 		return TargetView{}, fmt.Errorf("exposure: editing target: %w", err)
 	}
 	if runID, ok := s.activeRun(ctx, id); off && ok && s.cfg.Runs != nil {
-		if err := s.cfg.Runs.Stop(ctx, runID, user, "the target was switched off"); err != nil && !errors.Is(err, corerun.ErrEnded) {
-			s.cfg.Log.WarnContext(ctx, "exposure: stopping the scan of a target switched off", "error", err)
+		if err := s.stopScan(ctx, runID, user, "the target was switched off"); err != nil {
+			s.cfg.Log.ErrorContext(ctx, "exposure: stopping the scan of a target switched off", "error", err)
+			return TargetView{}, apiErr(409, "scan_not_stopped", "The target is switched off, but its running scan could not be stopped. Stop it on the Runs page.")
 		}
 	}
 	return s.Target(ctx, id)

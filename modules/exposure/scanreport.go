@@ -155,30 +155,46 @@ func riskOf(name, ident string, port int) (riskyService, bool) {
 	return r, ok
 }
 
-// finishReport builds the report of a scan that ended, keeps it with the scan and emails it when the target asks for it. It never fails
-// the scan: a failure is logged and the run page says the scan has no report.
-func (s *Service) finishReport(ctx context.Context, runID, targetID string, closed []string, outcome, why string) {
+// reportTries is how often building and storing a report is tried: nothing rebuilds it later, so a busy database must not lose it.
+const reportTries = 3
+
+// finishReport builds the report of a scan that ended, keeps it with the scan and emails it when the target asks for it. An error
+// says the scan has no report; a mail that failed is recorded on the report and is not one.
+func (s *Service) finishReport(ctx context.Context, runID, targetID string, closed []string, outcome, why string) error {
 	ctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	t, err := loadTarget(ctx, s.cfg.DB.Reader(), targetID)
 	if err != nil {
-		return // deleted while it ran
+		if errors.Is(err, ErrNotFound) {
+			return nil // deleted while it ran
+		}
+		return err
 	}
-	r, err := s.buildReport(ctx, runID, t, closed)
-	r.Outcome, r.OutcomeReason = outcome, clipText(why, 1000)
+	var r ScanReport
+	for try := range reportTries {
+		if try > 0 {
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(time.Duration(try) * 100 * time.Millisecond):
+			}
+		}
+		if r, err = s.buildReport(ctx, runID, t, closed); err != nil {
+			continue
+		}
+		r.Outcome, r.OutcomeReason = outcome, clipText(why, 1000)
+		// the report is stored first: a mail server that hangs never costs the run page its report
+		if err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+			return updateSummary(ctx, tx, runID, func(sum *scanSummary) { sum.Report = &r })
+		}); err == nil {
+			break
+		}
+	}
 	if err != nil {
-		s.cfg.Log.WarnContext(ctx, "exposure: building the scan report failed", "run", runID, "error", err)
-		return
-	}
-	// the report is stored first: a mail server that hangs never costs the run page its report
-	if err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
-		return updateSummary(ctx, tx, runID, func(sum *scanSummary) { sum.Report = &r })
-	}); err != nil {
-		s.cfg.Log.WarnContext(ctx, "exposure: storing the scan report failed", "run", runID, "error", err)
-		return
+		return fmt.Errorf("exposure: the report of scan %s: %w", runID, err)
 	}
 	if !t.Deep.ReportEmail || s.cfg.ReportMail == nil {
-		return
+		return nil
 	}
 	mctx, stop := context.WithTimeout(store.Detach(ctx), reportMailTimeout)
 	n, err := s.cfg.ReportMail(mctx, reportMail(r, s.loc()))
@@ -204,6 +220,7 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 	}); err != nil {
 		s.cfg.Log.WarnContext(ctx, "exposure: recording the scan report email failed", "run", runID, "error", err)
 	}
+	return nil
 }
 
 // reportMailTimeout bounds one email of a report, apart from the writes around it.

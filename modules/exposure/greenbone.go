@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -275,10 +276,13 @@ type gbState struct {
 	upping   bool
 	upWG     sync.WaitGroup // the Up goroutine (Close and tests wait for it)
 	upCancel context.CancelFunc
-	upErr    string
-	upAt     time.Time
-	off      bool // turned off since the box started: no Up may start until it is turned on again
-	syncing  bool // the weekly feed update runs: the state is "loading"
+	// downCancel ends the retries of a stop that failed after the module was switched off (gbStopAgain).
+	downCancel context.CancelFunc
+	downRetry  time.Duration // > 0: the fixed wait between those tries (tests)
+	upErr      string
+	upAt       time.Time
+	off        bool // turned off since the box started: no Up may start until it is turned on again
+	syncing    bool // the weekly feed update runs: the state is "loading"
 	// syncCancel ends the feed update when Greenbone is turned off or the box stops.
 	syncCancel context.CancelFunc
 	syncDone   chan struct{}  // closed when the running feed update has returned; nil when none runs
@@ -645,17 +649,48 @@ func (s *Service) gbModuleOff(ctx context.Context) {
 	}
 	syncDone := g.syncDone
 	g.upErr, g.upAt, g.probeAt = "", time.Time{}, time.Time{}
+	if g.downCancel != nil {
+		g.downCancel()
+	}
+	rctx, stopRetries := context.WithCancel(store.Detach(ctx))
+	g.downCancel = stopRetries
+	wait := cmp.Or(g.downRetry, gbDownRetryFirst)
 	g.upWG.Add(1)
 	g.mu.Unlock()
 	go func() {
 		defer g.upWG.Done()
+		defer stopRetries()
 		s.waitSync(syncDone)
-		dctx, cancel := context.WithTimeout(ctx, gbDownTimeout)
-		defer cancel()
-		if err := s.cfg.Greenbone.Down(dctx); err != nil {
-			s.cfg.Log.ErrorContext(dctx, "exposure: stopping Greenbone after the module was switched off failed", "error", err)
-		}
+		s.gbStopAgain(rctx, wait)
 	}()
+}
+
+// The waits between the tries to stop OpenVAS's containers after the module was switched off.
+const (
+	gbDownRetryFirst   = time.Minute
+	gbDownRetryLongest = 30 * time.Minute
+)
+
+// gbStopAgain stops the containers, and again after a longer wait each time until they stop or ctx ends (OpenVAS starts again,
+// or the box stops): nothing else would ever stop them, and 4 GB of them would run with the module off.
+func (s *Service) gbStopAgain(ctx context.Context, wait time.Duration) {
+	for {
+		dctx, cancel := context.WithTimeout(ctx, gbDownTimeout)
+		err := s.cfg.Greenbone.Down(dctx)
+		cancel()
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		s.cfg.Log.ErrorContext(ctx, "exposure: stopping Greenbone after the module was switched off failed; trying again", "error", err, "after", wait.String())
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+		wait = min(wait*2, gbDownRetryLongest)
+	}
 }
 
 // gbStartUp runs Up in the background on the Service's own context (not the request's): the first start pulls images for about
@@ -666,6 +701,10 @@ func (s *Service) gbStartUp(ctx context.Context) {
 	if g.upping || g.off { // off: a read or a scan that saw "on" just before an administrator turned it off must not start it again
 		g.mu.Unlock()
 		return
+	}
+	if g.downCancel != nil { // it is wanted again: a stop still being tried must not take it down
+		g.downCancel()
+		g.downCancel = nil
 	}
 	uctx, cancel := context.WithCancel(store.Detach(ctx))
 	g.upping, g.upCancel, g.upErr, g.probeAt = true, cancel, "", time.Time{}

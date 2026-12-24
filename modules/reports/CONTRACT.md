@@ -29,7 +29,10 @@
 
 ## Postconditions (after completion)
 - **POST-1** After a send attempt with a recipient: one `rep_history` entry (`sent` or `failed` with a fixed message; a document that could not be made is kept as its header), and the email goes to exactly the recipient list at the time of sending.
-- **POST-2** A due schedule sends once, with `trigger=schedule` (a person's "Run once now": `manual` under their name).
+- **POST-2** A due schedule sends once, with `trigger=schedule` (a person's "Run once now": `manual` under their name). A scheduled
+  send that reached nobody is tried again after 5 minutes, 30 minutes and 2 hours, in the same history entry; one that reached some
+  recipients is not repeated. A due time found more than a day late is not sent and is kept in the history as failed.
+- **POST-2a** A schedule that skips for no recipient or no email channel is a fault (`report.not_sent`, core/health).
 - **POST-3** PDPL `generate`: produces a `PdplReport` from the devices, findings and module state; it has `generated_at`.
 - **POST-4** The AI commentary of the assessment is stored in `rep_pdpl`, and one `ai_activity` entry is written through the `ai` module.
 

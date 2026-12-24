@@ -64,9 +64,34 @@ func TestHeld_EachGuard(t *testing.T) {
 		}
 		if tc.want != "" {
 			c := st.asCheck(id)
-			if !c.Proposal() || !strings.HasPrefix(c.Reason, "Vedette did not take this by itself: ") || st.verdictFor(id) != "" {
+			if !c.Proposal() || !strings.HasPrefix(c.Reason, "Vedette could not check this answer by itself. ") || st.verdictFor(id) != "" {
 				t.Errorf("%s: check %+v", tc.name, c)
 			}
+		}
+	}
+}
+
+// What a held answer is shown with says nothing the quote beside it can contradict: a list of fixed releases that names the very version
+// is held (no rule reads it), and an inference is shown with the AI's reason, not with the rule that kept it back.
+func TestHeld_TheReasonHoldsBesideEveryQuote(t *testing.T) {
+	t.Parallel()
+	id := CheckID{Product: "quillfeather|mail", Line: "115", Version: "115.9.0"}
+	listed := heldReading(StatementNotAffected, StatementFixed, "Upgrade to versions 114.8.1, 115.9.0 or above.")
+	listed.FixedIn, listed.Reason = "115.9.0", "115.9.0 is the fixed release of its train."
+	inferred := heldReading(StatementAffected, StatementUnsure, "A weakness has been identified in Quillfeather Mail up to 116.6.")
+	inferred.Basis, inferred.Reason = BasisInferred, "An inference from quillfeather mail"+inferredNoLine+"115.9.0 is before 116.6."
+	for _, tc := range []struct {
+		st   LineStatement
+		want string
+	}{
+		{listed, "Vedette could not check this answer by itself. 115.9.0 is the fixed release of its train."},
+		{inferred, "Vedette could not check this answer by itself. 115.9.0 is before 116.6."},
+	} {
+		if tc.st.heldVerdict(id) == "" {
+			t.Fatalf("%q is not held: the case proves nothing", tc.st.Quote)
+		}
+		if got := tc.st.asCheck(id).Reason; got != tc.want {
+			t.Errorf("%q: %q, want %q", tc.st.Quote, got, tc.want)
 		}
 	}
 }
@@ -108,7 +133,7 @@ func TestHeld_AnAffectedAnswerIsAProposalAPersonAccepts(t *testing.T) {
 	if it.State != PossibleProposal || it.Check.Verdict != VerdictAffected || it.Deferred != nil || quillFindings(t, e) != 0 {
 		t.Fatalf("item %+v check %+v: want an affected proposal and no finding", it, it.Check)
 	}
-	if !strings.Contains(it.Check.Reason, "another product's statement") {
+	if it.Check.Reason != "Vedette could not check this answer by itself. The mail client shares the engine." {
 		t.Errorf("reason %q", it.Check.Reason)
 	}
 	items, err := e.svc.possibleItems(t.Context(), "")

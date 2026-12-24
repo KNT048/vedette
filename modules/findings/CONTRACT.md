@@ -640,7 +640,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   covers the version, as a reviewed database's. Its convention rows (`explicit` false) hold as every convention does (fresh, not older
   than the CVE, no NVD row covering the version, never a proof) and, with line-sources.json `convention_needs_ranges`
   (`LineCover.NeedsRanges`), only where an NVD or record row names the product (`productRows`): a CVE no one else assessed is not decided
-  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`.
+  by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`. The release it names is also the fix
+  of a finding something else opened on the line when no range names one, the AI's reading included (`listedFix`; never an upstream
+  release for a distribution's package). `TestFixOf_DotnetListedRelease`, `TestLineReading_TheListedReleaseIsTheFix`.
   A raise-only source (line-sources.json `raise_only`, `LineCover.RaiseOnly`) opens findings and never closes or downgrades one: its
   affected rows are read as any affected row, with the fix release they name (the brief and the fix step use it), and every fixed,
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE
@@ -930,7 +932,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); an exploited CVE proposed not affected is confirmed one by one only (the bulk confirm of Review AI answers refuses it, and an
   exploited list that cannot be read confirms nothing). A **held answer** (`heldanswer.go`) is a proposal too: the AI answered
   "affected" or "not affected", the box found its quote in the CVE record (as digested) or on the vendor's own page, and no rule let it
-  decide the version (`verdictFor` is ""); it carries why Vedette did not take it by itself, is read from the stored reading (no AI
+  decide the version (`verdictFor` is ""); it says that Vedette could not check it and gives the AI's reason (never what the
+  quote lacks: `TestHeld_TheReasonHoldsBesideEveryQuote`), is read from the stored reading (no AI
   call), opens, holds and closes nothing, never speaks for another line and is never deferred (P-13), nor researched because it is one
   (`researchItems`). It stays unsure when the quote was not found, the page is a third party's or the page or passage is about another
   CVE, the later-line check refused it, the record has its own row of the product on the line, the quote places the version the other

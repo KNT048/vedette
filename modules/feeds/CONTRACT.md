@@ -1114,7 +1114,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `Fetch` needs the feed on and its URL valid; it updates the feed's last fetch, count, status and note. Feeds
-  whose count is not self-describing show what they hold, counted from the stored data when read (`heldNotes`).
+  whose count is not self-describing show what they hold, counted from the stored data (`heldNotes`): at the first read, and again by
+  the light lane when a read finds the sentence older than its data. That read shows the older one and asks the lane to run now: no
+  request counts a second time (`TestHeldNotes_AnOlderSentenceIsShownWhileTheLaneCountsAgain`).
 - **PRE-2 / POST-2** `GET /feeds/hot`: `window` is `24h` or `7d`; rows with `you_have=yes` first, then by CVE count, then EPSS.
 - **PRE-3 / POST-3** `GET /feeds/cve/{id}`: 404 `not_in_data` unless the catalogue holds the CVE; returns the brief plus the
   matched devices (`null` when inventory is off or the CVE is on no exploited list).

@@ -128,6 +128,7 @@ func (s *Service) runTurns(ctx context.Context, heavy bool, run *laneRun) error 
 	if err := s.reconcileDevices(ctx); err != nil && ctx.Err() == nil {
 		s.Log.ErrorContext(ctx, "adding the devices of \"I have it\" failed", "error", err)
 	}
+	s.countOwed(ctx)
 	return nil
 }
 

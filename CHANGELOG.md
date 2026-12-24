@@ -39,7 +39,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Turning off or removing the email channel or a connection names what stops working.
 - Wrong IP addresses, ports, email addresses and URLs are pointed out when you leave the field.
 - "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.
-- Findings → Needs review says who moves each CVE next: Needs you, AI answers, AI is reading, Waiting (the distribution or NVD has not finished with it) and No answer yet (no published source says whether your version is affected). The number on the tab, on a device and on Home counts only what needs a person. CVEs of a program that needs an update anyway are folded under the list and checked again after it. This replaces "Waiting for data".
+- Findings → Needs review says who moves each CVE next: Needs you, AI answers, AI is reading, Waiting (the distribution or NVD has not finished with it) and No answer yet (Vedette found no published answer for your version). The number on the tab, on a device and on Home counts only what needs a person. CVEs of a program that needs an update anyway are folded under the list and checked again after it. This replaces "Waiting for data".
 - Not affected, Accept risk and Mitigated answer the CVEs you see (the chosen group and search), and the button says how many.
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 

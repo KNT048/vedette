@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -286,9 +287,12 @@ type parents struct {
 	modules       map[string]bool // modules that did not start
 }
 
-func (p parents) silences(e Entry, module string) bool {
+// silences reports whether a wider failure explains the condition. The module that did not start is the one the check is
+// about or the one that owns it (its name's first part): the scanner is checked under scan's switch and owned by sensor-active.
+func (p parents) silences(e Entry, c Check) bool {
+	owner, _, _ := strings.Cut(c.Name, "/")
 	return slices.ContainsFunc(e.Parents, func(x Parent) bool {
-		return x == ParentBox && p.box || x == ParentInternet && p.internet || x == ParentModule && p.modules[module]
+		return x == ParentBox && p.box || x == ParentInternet && p.internet || x == ParentModule && (p.modules[c.Module] || p.modules[owner])
 	})
 }
 
@@ -353,7 +357,7 @@ func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results
 				e.cfg.Log.ErrorContext(ctx, "health: a check reported a problem the catalogue does not allow", "check", f.check.Name, "code", string(p.Code), "level", string(p.Level))
 				continue
 			}
-			silenced := quiet || up.silences(entry, f.check.Module)
+			silenced := quiet || up.silences(entry, f.check)
 			if r == nil {
 				if silenced {
 					continue

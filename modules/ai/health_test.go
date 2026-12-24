@@ -1,7 +1,6 @@
 package ai_test
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -14,8 +13,6 @@ import (
 	"github.com/knt048/vedette/modules/ai/provider"
 )
 
-// alertingService is a second service over a's database and fake providers with Alert wired: its own requests are in its own health
-// (kept in memory since it started), and its budget-watch job is returned.
 // distinctItems is identifyItems with a version of its own, so the repeat limit of a background job (the same input many times a day)
 // never holds a call back.
 func distinctItems(n int) []ai.IdentifyItem {
@@ -24,24 +21,16 @@ func distinctItems(n int) []ai.IdentifyItem {
 	return it
 }
 
-func alertingService(t *testing.T, a *api, alerts *[]sentAlert) (*ai.Service, func(context.Context) error) {
+// secondService is a second service over a's database and fake providers: its own requests are in its own health (kept in
+// memory since it started).
+func secondService(t *testing.T, a *api) *ai.Service {
 	t.Helper()
 	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now,
-		Factory: a.fake.factory, Sleep: a.clock.sleep,
-		Alert: func(_ context.Context, id, title, text string, high bool) error {
-			*alerts = append(*alerts, sentAlert{id, title, text, high})
-			return nil
-		}})
+		Factory: a.fake.factory, Sleep: a.clock.sleep})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, j := range svc.Jobs() {
-		if j.Name == "budget-watch" {
-			return svc, j.Run
-		}
-	}
-	t.Fatal("no budget-watch job")
-	return nil, nil
+	return svc
 }
 
 // A profile can pass its connection test and still fail every real call (a gateway that cuts a long answer): GET /ai/profiles says
@@ -69,7 +58,6 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 	if h := health(); h["calls"] != 1.0 || h["failed"] != 0.0 || h["last_ok"] == nil || h["last_failure"] != nil {
 		t.Fatalf("one answered call: %v", h)
 	}
-	var alerts []sentAlert
 	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 524, Message: "the gateway in front of the provider stopped waiting for its answer (HTTP 524)"})
 	// a minute apart (the pace of the automatic work), then past the hold a provider's refusal puts on the background calls
 	for _, gap := range []time.Duration{61 * time.Second, 16 * time.Minute, 61 * time.Minute} {
@@ -87,12 +75,9 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 	if last := rows[len(rows)-1]; last.Profile != "Claude" {
 		t.Fatalf("the failed call's row must name the profile that failed: %+v", last)
 	}
-	// the notice: a service with Alert wired, its own requests (a restart starts the health empty: nothing to tell yet); a person's
-	// calls, which the hold a provider's refusal puts on the background calls does not stop
-	svc, watch := alertingService(t, a, &alerts)
-	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("no request since it started: no notice: %v %+v", err, alerts)
-	}
+	// the problem: a service of its own requests (a restart starts the health empty: nothing to tell yet); a person's calls,
+	// which the hold a provider's refusal puts on the background calls does not stop
+	svc := secondService(t, a)
 	a.fake.failWith("Claude", nil)
 	if _, err := svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(3)); err != nil {
 		t.Fatal(err)
@@ -102,21 +87,13 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 		a.clock.Add(61 * time.Second)
 		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(4))
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("an answer in the last hour: no notice: %v %+v", err, alerts)
+	if p := checked(t, svc, "ai/models"); len(p) != 0 && !p[0].Unknown {
+		t.Fatalf("an answer in the last hour: %+v", p)
 	}
 	a.clock.Add(55 * time.Minute) // the answer leaves the hour
 	for range 3 {
 		a.clock.Add(61 * time.Second)
 		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(5))
-	}
-	// Told as one problem, however often the watch runs: before, the watch sent a notice every 5 minutes, and notify sends a
-	// system notice again once its first message has left.
-	for range 2 {
-		if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
-			t.Fatalf("no notice beside the system log: %v %+v", err, alerts)
-		}
-		a.clock.Add(5 * time.Minute)
 	}
 	p := checked(t, svc, "ai/models")
 	if len(p) != 1 || p[0].Unknown || p[0].Object != "Claude" || !strings.Contains(p[0].Detail, "HTTP 524") {

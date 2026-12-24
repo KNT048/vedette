@@ -56,14 +56,18 @@ func (s *Service) checkPaused(ctx context.Context) ([]health.Problem, bool, erro
 		Detail: "Paused by the hourly limit. Questions a person asks still run."}}, true, nil
 }
 
-// checkBudget reports a monthly budget that is used up, the box's or a model's own.
+// checkBudget reports a monthly budget that is nearly or fully used up, the box's or a model's own.
 func (s *Service) checkBudget(context.Context) ([]health.Problem, bool, error) {
 	var out []health.Problem
 	for _, b := range s.budgets() {
-		if b.pct() < 100 {
+		if b.pct() < budgetWarnPct {
 			continue
 		}
-		p := health.Problem{Code: "ai.budget", ObjectID: b.ID, Object: "The box's monthly AI budget", Link: "/settings/ai"}
+		level := health.Medium
+		if b.pct() >= 100 {
+			level = health.High
+		}
+		p := health.Problem{Code: "ai.budget", Level: level, ObjectID: b.ID, Object: "The box's monthly AI budget", Link: "/settings/ai"}
 		if b.Scope == "profile" {
 			p.Object = "The monthly limit of the model " + clipRunes(b.Name, 60)
 		} else {

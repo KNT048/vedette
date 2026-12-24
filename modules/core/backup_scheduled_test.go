@@ -17,7 +17,7 @@ import (
 )
 
 // Scheduled backups through the real stack: the schedule owner queues a run, the run makes a backup of kind scheduled through
-// the in-process vedette-host, a failure ends the run failed with a reason and one alert, the next backup that works sends one
+// the in-process vedette-host, a failure ends the run failed with a reason, the next backup that works clears it
 // "work again", and the Data page reads it all from GET /core/data/backups.
 
 // fire calls the owner's Start inside a transaction, as the schedule's ticker does when the schedule comes due.
@@ -45,12 +45,6 @@ func (e *osEnv) ended(t *testing.T, id string) corerun.Run {
 	return r
 }
 
-func (e *osEnv) sentAlerts() []string {
-	e.alertMu.Lock()
-	defer e.alertMu.Unlock()
-	return slices.Clone(e.alerts)
-}
-
 func TestScheduledBackupOwnerIsDailyAt3AndAdminOnly(t *testing.T) {
 	t.Parallel()
 	e := newOSEnv(t, osOpts{scheduled: true})
@@ -72,7 +66,6 @@ func TestScheduledBackupOwnerIsDailyAt3AndAdminOnly(t *testing.T) {
 func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t *testing.T) {
 	t.Parallel()
 	e := newOSEnv(t, osOpts{scheduled: true})
-	e.alertErr = errors.New("notify is off") // a notice that cannot be sent never breaks the backup
 
 	// the schedule comes due: a run, which makes a scheduled backup with the key, kept on the box only
 	id, err := e.fire(t)
@@ -99,11 +92,8 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 	if k := getArr(r, "backups"); len(k) != 1 || k[0].(map[string]any)["kind"] != "scheduled" {
 		t.Errorf("the Restore list: %s", r.Raw)
 	}
-	if a := e.sentAlerts(); len(a) != 0 {
-		t.Fatalf("alerts after a backup that worked: %v", a)
-	}
 
-	// the disk is full: the run fails with the reason, one alert names it, the snapshot goes
+	// the disk is full: the run fails with the reason, the snapshot goes
 	e.free.Store(0)
 	failed, err := e.fire(t)
 	if err != nil {
@@ -112,9 +102,6 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 	fr := e.ended(t, failed)
 	if fr.Status != corerun.Failed || fr.Error == nil || !strings.Contains(*fr.Error, "not enough free disk space") {
 		t.Fatalf("failed run %+v", fr)
-	}
-	if a := e.sentAlerts(); !slices.Equal(a, []string{"core-backup-failed-" + failed}) {
-		t.Fatalf("alerts after a failure: %v", a)
 	}
 	if d := e.snapshotDirs(); len(d) != 0 {
 		t.Errorf("snapshot directories left after a failed run: %v", d)
@@ -127,7 +114,7 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 		t.Fatalf("status after a failure: %s", r.Raw)
 	}
 
-	// still full the next night: the run fails for the same reason, and the administrators, told already, get no new alert
+	// still full the next night: the run fails for the same reason
 	failed2, err := e.fire(t)
 	if err != nil {
 		t.Fatal(err)
@@ -135,11 +122,8 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 	if fr := e.ended(t, failed2); fr.Status != corerun.Failed {
 		t.Fatalf("second failed run %+v", fr)
 	}
-	if a := e.sentAlerts(); !slices.Equal(a, []string{"core-backup-failed-" + failed}) {
-		t.Fatalf("alerts after the same failure again: %v", a)
-	}
 
-	// the disk has room again: the next backup works and says so once; the one after says nothing
+	// the disk has room again: the next backup works
 	e.free.Store(100 << 30)
 	ok, err := e.fire(t)
 	if err != nil {
@@ -148,18 +132,11 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 	if r := e.ended(t, ok); r.Status != corerun.Done {
 		t.Fatalf("run after the failure %+v", r)
 	}
-	want := []string{"core-backup-failed-" + failed, "core-backup-works-" + failed2}
-	if a := e.sentAlerts(); !slices.Equal(a, want) {
-		t.Fatalf("alerts after the recovery: %v", a)
-	}
 	again, err := e.fire(t)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.ended(t, again)
-	if a := e.sentAlerts(); !slices.Equal(a, want) {
-		t.Fatalf("a second backup that worked sent a notice: %v", a)
-	}
 	if r := e.admin.get("/core/data/backups"); getVal(r, "scheduled", "failure") != nil {
 		t.Fatalf("the failure is still shown after backups worked again: %s", r.Raw)
 	}
@@ -219,7 +196,7 @@ func newScheduledHookEnv(t *testing.T) (*osEnv, *hookHost) {
 }
 
 // A helper older than core refuses the kind it does not know: the run says to update Vedette, not "could not do this", and the
-// same cause the next night sends no second alert.
+// same cause.
 func TestScheduledBackupOnAnOlderHelperSaysToUpdateAndAlertsOnce(t *testing.T) {
 	t.Parallel()
 	e, hh := newScheduledHookEnv(t)
@@ -241,15 +218,12 @@ func TestScheduledBackupOnAnOlderHelperSaysToUpdateAndAlertsOnce(t *testing.T) {
 		}
 		ids = append(ids, id)
 	}
-	if a := e.sentAlerts(); !slices.Equal(a, []string{"core-backup-failed-" + ids[0]}) {
-		t.Fatalf("alerts: %v", a)
-	}
 	if d := e.snapshotDirs(); len(d) != 0 {
 		t.Errorf("snapshot directories left: %v", d)
 	}
 }
 
-// An update that takes the helper while the database is being copied makes the backup wait for it, not fail: no alert, and the
+// An update that takes the helper while the database is being copied makes the backup wait for it, not fail: no failure, and the
 // night's backup is made once the update is over.
 func TestScheduledBackupWaitsForAnUpdateThatStartsDuringIt(t *testing.T) {
 	t.Parallel()
@@ -274,9 +248,6 @@ func TestScheduledBackupWaitsForAnUpdateThatStartsDuringIt(t *testing.T) {
 	e.setting("core_update_run", strings.Replace(running, `"running"`, `"done"`, 1))
 	if r := e.ended(t, id); r.Status != corerun.Done {
 		t.Fatalf("run %+v", r)
-	}
-	if a := e.sentAlerts(); len(a) != 0 {
-		t.Fatalf("alerts: %v", a)
 	}
 	if bl, err := e.hh.Client.StateBackups(t.Context()); err != nil || len(bl.Backups) != 1 || bl.Backups[0].Kind != "scheduled" {
 		t.Fatalf("backups = %+v %v", bl, err)

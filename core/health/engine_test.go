@@ -476,6 +476,16 @@ func TestAParentSilencesItsSymptoms(t *testing.T) {
 	want(t, "once the internet is back", b.open(), "feed.failing epss low")
 }
 
+// One object a check cannot read is not a check that cannot read: sources that are merely quiet are never "cannot be checked".
+func TestAnUnknownObjectDoesNotCountAsAnUnknownCheck(t *testing.T) {
+	b := ready(t)
+	b.problems = []health.Problem{{Code: "sensor.offline", ObjectID: "a", Unknown: true}}
+	b.minutes(120)
+	if b.rows() != 0 {
+		t.Fatalf("rows = %d", b.rows())
+	}
+}
+
 func TestOneOffConditions(t *testing.T) {
 	b := ready(t)
 	note := health.Problem{Code: "signin.new_address", ObjectID: "u1@192.0.2.9"}

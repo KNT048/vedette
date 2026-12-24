@@ -31,7 +31,7 @@ type serverDevices interface {
 func (s *Service) HealthChecks() []health.Check {
 	return []health.Check{
 		{Name: ModuleID + "/agents", Area: health.AreaAgents, Module: ModuleID, Codes: []health.Code{"agent.quiet"}, Run: s.checkAgents, Ended: s.agentEnded},
-		{Name: ModuleID + "/wazuh", Area: health.AreaAgents, Module: ModuleID, Codes: []health.Code{"wazuh.down"}, Run: s.checkWazuhDown},
+		{Name: ModuleID + "/wazuh", Area: health.AreaAgents, Module: ModuleID, Codes: []health.Code{"wazuh.down", "wazuh.refused"}, Run: s.checkWazuhDown},
 	}
 }
 
@@ -167,6 +167,9 @@ func (s *Service) checkWazuhDown(ctx context.Context) ([]health.Problem, bool, e
 	name := w.URL
 	if u, err := url.Parse(w.URL); err == nil && u.Host != "" {
 		name = u.Host
+	}
+	if w.Error == wazuhRefusedMsg { // nothing to wait for: the account is wrong until a person changes it
+		return []health.Problem{{Code: "wazuh.refused", Object: name, Link: "/devices/setup"}}, true, nil
 	}
 	return []health.Problem{{Code: "wazuh.down", Object: name, Detail: w.Error, Link: "/devices/setup"}}, true, nil
 }

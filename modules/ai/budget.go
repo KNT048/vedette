@@ -3,17 +3,13 @@ package ai
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
-	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/store"
 )
@@ -28,9 +24,8 @@ const (
 	// scheduledPausePct is where scheduled AI jobs (today the response plans, Actor "system") stop for the month, so one background
 	// job cannot drain the budget: questions, explanations and the other jobs a person starts keep the last 20 % (review of #688).
 	scheduledPausePct = 80
-	heldRetry         = 15              // seconds a call refused by the holds of calls in flight is told to wait (ErrBudgetHeld)
-	budgetWatch       = 5 * time.Minute // how often the alert job compares the meter with the budgets
-	fuseCalls         = 30              // calls of one job in one minute before the fuse trips: no person or schedule makes that many
+	heldRetry         = 15 // seconds a call refused by the holds of calls in flight is told to wait (ErrBudgetHeld)
+	fuseCalls         = 30 // calls of one job in one minute before the fuse trips: no person or schedule makes that many
 	fuseSpan          = time.Minute
 	// autoPerMinute is the pace of the automatic reading and identification (actor "system", explain-finding): they share the job's
 	// fuse with a person's Explain, so they keep to two thirds of it and a person always has the rest of the minute.
@@ -138,10 +133,6 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// ErrAlertOff is what Config.Alert answers (wrapped) when the alert channels are switched off (the notify module is off): nothing can
-// be sent, which is no failure of the budget watch; it sends the notice once notify is on again, if the budget is still past it.
-var ErrAlertOff = errors.New("ai: the alert channels are off")
-
 // fuseWindow counts the calls of one job in the current minute.
 type fuseWindow struct {
 	start time.Time
@@ -217,89 +208,4 @@ func (s *Service) budgets() []BudgetView {
 		out = append(out, BudgetView{Scope: "profile", ID: p.ID, Name: p.Name, Used: s.meter.ProfileUsed(p.ID), Budget: p.MonthlyBudget})
 	}
 	return out
-}
-
-// budgetAlerts is what ai_setting key `budget_alerts` keeps: the month and the alerts already sent in it. A key names the scope, the
-// threshold and the budget it was sent for ("box:80:6000000"), so raising a budget arms its alerts again.
-type budgetAlerts struct {
-	Month string   `json:"month"`
-	Sent  []string `json:"sent"`
-}
-
-// BudgetJobs is the alert job of the monthly budget, offered only when Alert is wired (it calls out to notify, so it is no
-// housekeeping and runs only while the module is on).
-func (s *Service) budgetJobs() []jobs.Job {
-	if s.cfg.Alert == nil {
-		return nil
-	}
-	return []jobs.Job{{Module: "ai", Name: "budget-watch", Every: budgetWatch, Run: s.watchBudget}}
-}
-
-// watchBudget sends one warning per budget and month at 80 %, medium. A notice that could not be sent is
-// tried again at the next run (notify off: quietly, ErrAlertOff); one that was sent is remembered in ai_setting, so a restart does not
-// send it again.
-func (s *Service) watchBudget(ctx context.Context) error {
-	month := s.cfg.Clock().In(s.loc).Format("2006-01")
-	var st budgetAlerts
-	var raw string
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT value FROM ai_setting WHERE key = 'budget_alerts'`).Scan(&raw)
-	switch {
-	case err == sql.ErrNoRows:
-	case err != nil:
-		return fmt.Errorf("ai: read the budget alerts: %w", err)
-	default:
-		_ = json.Unmarshal([]byte(raw), &st) // a value that cannot be read only means alerts may be sent again
-	}
-	if st.Month != month {
-		st = budgetAlerts{Month: month}
-	}
-	renew := s.renewDay()
-	var sendErr error
-	sent := false
-	for _, b := range s.budgets() {
-		if pct := b.pct(); pct < budgetWarnPct || pct >= 100 { // a used up budget is a problem of the system log (healthchecks.go)
-			continue
-		}
-		who := "box"
-		if b.Scope == "profile" {
-			who = b.ID
-		}
-		key := fmt.Sprintf("%s:%d:%d", who, budgetWarnPct, b.Budget)
-		if slices.Contains(st.Sent, key) {
-			continue
-		}
-		title, text := budgetNotice(b, renew)
-		if err := s.cfg.Alert(ctx, "ai-budget-"+month+"-"+key, title, text, false); err != nil {
-			if !errors.Is(err, ErrAlertOff) { // notify off: nothing to send, not an error of the job every 5 minutes
-				sendErr = err
-			}
-			continue
-		}
-		st.Sent = append(st.Sent, key)
-		sent = true
-	}
-	if sent {
-		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-			return upsertSetting(ctx, tx, "budget_alerts", st, s.cfg.Clock(), "system")
-		}); err != nil {
-			return err
-		}
-	}
-	if sendErr != nil {
-		return fmt.Errorf("ai: send the budget alert: %w", sendErr)
-	}
-	return nil
-}
-
-// budgetNotice is the title and text of the warning at 80 %. Names of profiles are the administrator's own; no key, no content.
-func budgetNotice(b BudgetView, renew string) (title, text string) {
-	what := "The box's monthly AI budget"
-	if b.Scope == "profile" {
-		what = fmt.Sprintf("The own monthly limit of the AI model %q", clipRunes(b.Name, 60))
-	}
-	use := fmt.Sprintf("%s of %s tokens used this month (%d %%)", number(b.Used), number(b.Budget), b.pct())
-	if b.Scope == "box" {
-		return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. Response plans are paused, so questions and explanations keep the rest; at 100 %% every AI job stops until the budget renews on %s. An administrator can raise it in Settings, AI.", what, use, renew)
-	}
-	return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. At 100 %% its jobs go to their fallback model, or stop when they have none, until it renews on %s. An administrator can raise or remove this limit in Settings, AI, AI models (Edit).", what, use, renew)
 }

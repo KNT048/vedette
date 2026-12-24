@@ -41,6 +41,9 @@ const (
 	pinSystem       = "system"         // tls_pin when a public authority vouched for the certificate
 )
 
+// wazuhRefusedMsg is the card's error when the server does not accept the account.
+const wazuhRefusedMsg = "Wazuh refused the user name or password. Check the read-only API user you created."
+
 // wazuhLostMsg is the card's error and the Test/Save answer when the saved password is sealed under another master key: a backup
 // restored without its decryption key, or a key file made again (#847). The password is gone for good; typing it again seals it
 // under this box's key and the pull starts again.
@@ -78,7 +81,7 @@ func (s *Service) askPull(ctx context.Context, tx *sql.Tx, _ coreschedule.Fire) 
 	case w == nil:
 		return "", coreschedule.Skip("No Wazuh server is connected (Devices, Add devices).")
 	case w.nextPull != nil && !w.nextPull.Before(wazuhNever):
-		return "", coreschedule.Skip("The saved Wazuh password cannot be opened; type it again and save.")
+		return "", coreschedule.Fault("The saved Wazuh password cannot be opened; type it again and save.")
 	case w.nextPull != nil:
 		return "", coreschedule.Skip("The last pull has not finished; it goes on at the next tick.")
 	}

@@ -3,6 +3,9 @@ package health_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -47,6 +50,29 @@ func TestEveryConditionIsComplete(t *testing.T) {
 		}
 		if got, ok := health.Lookup(e.Code); !ok || got.Title != e.Title {
 			t.Errorf("%s: Lookup does not find it", e.Code)
+		}
+	}
+}
+
+// A condition nothing reports is a promise the box does not keep: each code is named by some code outside the catalogue.
+func TestEveryConditionHasAProducer(t *testing.T) {
+	var src strings.Builder
+	for _, top := range []string{"../../cmd", "../../modules", "../../core"} {
+		err := filepath.WalkDir(top, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "catalogue.go") {
+				return err
+			}
+			b, err := os.ReadFile(path) //nolint:gosec // G122: the repository's own sources
+			src.Write(b)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, e := range health.Catalogue() {
+		if !strings.Contains(src.String(), `"`+string(e.Code)+`"`) {
+			t.Errorf("%s: nothing reports it", e.Code)
 		}
 	}
 }

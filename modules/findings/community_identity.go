@@ -80,11 +80,13 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 		next = nil
 	}
 	s.sharedIDs.snap.Store(&sharedSnapshot{by: next, loaded: true})
-	if len(changed) == 0 {
-		s.idCache.drop() // a feed that changes no name still turns loaded on: the kept identities say otherwise
+	names := make(map[string]bool, len(changed))
+	for k := range changed {
+		names[k.String()] = true
 	}
+	// after the store: a read of the identities from here on holds the new feed. Also when it changes no name: it still turns loaded on
+	s.idCache.dropNames(names)
 	if len(changed) > 0 {
-		s.idCache.drop() // after the store: a read of the identities from here on holds the new feed
 		s.cfg.Log.InfoContext(ctx, "findings: the shared identifications changed", "version", communityfeed.Clip(version, 40), "names", len(next),
 			"changed", len(changed))
 		s.rematch(ctx, s.covers.withNames(changed), "the shared identifications changed")

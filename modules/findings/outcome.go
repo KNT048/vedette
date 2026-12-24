@@ -62,6 +62,7 @@ type matchMark struct {
 	started   time.Time // monotonic
 	startedAt time.Time // when it started (the service's clock)
 	at        time.Time // when it ended (the service's clock)
+	ended     time.Time // monotonic (set by mark)
 	err       error
 }
 
@@ -171,10 +172,17 @@ func (l *matchLedger) queue(ids []string) (done func(id string)) {
 }
 
 func (l *matchLedger) mark(id string, m matchMark) {
+	m.ended = time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.init()
 	l.last[id] = m
+}
+
+// endedSince says whether a match of the device by itself ended at at or later: it may have read the device later than at.
+func (l *matchLedger) endedSince(id string, at time.Time) bool {
+	_, m, ok := l.state(id)
+	return ok && !m.ended.Before(at)
 }
 
 func (l *matchLedger) state(id string) (inflight bool, m matchMark, ok bool) {
@@ -328,7 +336,9 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 	if err != nil {
 		return oc.Outcome{}, err
 	}
-	s.changed(ctx) // the change is saved: a read from now on shows it, though the bus has not told of it yet
+	// the change is saved: a read from now on shows it, though the bus has not told of it yet
+	s.display.changed(partChange{devices: setOf(slices.Concat(devices, matched))})
+	s.changed(ctx)
 	out, err := s.afterWrite(ctx, devices, actor, since, before, matched, notes)
 	if err != nil { // the write is saved: say so, and that its result could not be read
 		s.cfg.Log.WarnContext(ctx, "findings: reading the outcome of a person's change failed", "error", err)

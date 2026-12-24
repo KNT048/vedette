@@ -737,3 +737,47 @@ func TestParseNVD_M2_10_RunningOnWindowsIsNotAffected(t *testing.T) {
 		t.Fatalf("OS entries: %+v", os)
 	}
 }
+
+// Every open page asks for the idle line every few seconds while data loads, and counting the window's CVEs reads the whole catalogue:
+// the line says what the last pull counted, also when that pull failed at its first page, and counts by itself only when no pull of
+// this run has, or once the CVE pack brought CVEs.
+func TestRecentIdleLine_SaysWhatThePullCounted(t *testing.T) {
+	t.Parallel()
+	e, n := recentEnv(t)
+	n.perWin = func(time.Time, bool) int { return 1 }
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	sqlDo := func(q string) {
+		t.Helper()
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	says := func(when string, stored int) {
+		t.Helper()
+		f := e.svc.live(t.Context(), e.feed(recentFeedID))
+		if f.Error == nil || !strings.Contains(*f.Error, fmt.Sprintf("from NVD: %d stored so far", stored)) {
+			t.Fatalf("%s: want %d stored: %+v %q", when, stored, f, orEmpty(f.Error))
+		}
+	}
+	drop := func() {
+		sqlDo(`DELETE FROM feeds_cve WHERE cve = (SELECT min(cve) FROM feeds_cve)`)
+	}
+	sqlDo(`DELETE FROM feeds_nvd_cursor`) // a fill the feed still owes: the line says how far the data got
+	says("after the pull", 4)
+	drop()
+	says("a CVE gone since", 4)
+	n.mu.Lock()
+	n.codes[e.clock().AddDate(0, 0, -recentDays).Format("2006-01-02T15:04:05.000Z")+"/0"] = http.StatusForbidden
+	n.mu.Unlock()
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil || e.feed(recentFeedID).Status != "error" {
+		t.Fatalf("the pull did not fail: %+v %v", e.feed(recentFeedID), err)
+	}
+	says("after a pull that failed at its first page", 3)
+	drop()
+	e.svc.packRelease()
+	says("after the pack", 2)
+	drop()
+	says("a CVE gone since the count", 2)
+}

@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -340,5 +341,24 @@ func TestSharedIdentity_ADeviceReadBeforeTheFeedIsNotWithdrawn(t *testing.T) {
 	b, _, err := e.svc.cfg.Inventory.MatchInput(t.Context(), "pc-01")
 	if err != nil || !b.sharedGone.loaded {
 		t.Fatalf("a read after the feed does not see it loaded: %v", err)
+	}
+}
+
+// The kept parts of the pages are told which names a new identity feed gives another product, and nothing when it changes none: a feed
+// that says what it said costs the next page nothing.
+func TestSharedIdentity_AFeedTellsTheNamesItChanges(t *testing.T) {
+	t.Parallel()
+	e, _, _ := identityWorld(t)
+	var told []map[string]bool
+	e.svc.idCache.dropped = func(names map[string]bool) { told = append(told, names) }
+	feed := func(version string, items ...communityfeed.FeedIdentity) {
+		e.svc.SetIdentityFeed(t.Context(), version, items)
+	}
+	feed("2026.12.18", widgetItem(widgetKey))
+	feed("2026.12.19", widgetItem(widgetKey))
+	feed("2026.12.20")
+	widget := map[string]bool{nameKey{"acme software", "widget studio player"}.String(): true}
+	if want := []map[string]bool{widget, {}, widget}; !reflect.DeepEqual(told, want) {
+		t.Errorf("told %v, want %v", told, want)
 	}
 }

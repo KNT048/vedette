@@ -234,13 +234,33 @@ type identities struct {
 type identityCache struct {
 	mu   sync.Mutex
 	have *identities
+	// dropped is told after every drop whose software the write may name otherwise (softwareNames; nil: any): what rests on what the
+	// identities said of it is of an older state (watchParts)
+	dropped func(names map[string]bool)
 }
 
-func (c *identityCache) drop() {
+// drop forgets the kept identities after a write that may concern any software.
+func (c *identityCache) drop() { c.dropNames(nil) }
+
+// dropNames is drop after a write that concerns the software of these names alone (softwareNames).
+func (c *identityCache) dropNames(names map[string]bool) {
 	c.mu.Lock()
 	c.have = nil
 	c.mu.Unlock()
+	if c.dropped != nil {
+		c.dropped(names)
+	}
 }
+
+// softwareNames are the names the identities of line s are found by: its cleaned publisher and name (aiProductOf) and its product (linkOf).
+func softwareNames(s Software) []string {
+	if pub, name, ok := IdentityKey(s); ok {
+		return []string{nameKey{pub, name}.String(), productKey(s)}
+	}
+	return []string{productKey(s)}
+}
+
+func (k nameKey) String() string { return k.publisher + "\x1f" + k.name }
 
 // identities reads fnd_identity, from memory when no write happened since the last read.
 func (s *Service) identities(ctx context.Context) (*identities, error) {
@@ -395,6 +415,7 @@ type aiInventory struct {
 
 func (i aiInventory) MatchInput(ctx context.Context, assetID string) (Asset, bool, error) {
 	a, ok, err := i.Inventory.MatchInput(ctx, assetID)
+	readsRows(ctx, a.Software)
 	if err != nil || !ok {
 		return a, ok, err
 	}
@@ -497,6 +518,53 @@ type identityState struct {
 	running bool
 }
 
+// passedOver are the devices whose match went on while the products chosen for their lines moved (sameReading). A run that chooses products
+// matches the devices it knew when it began again; each one left here is matched again too, whatever chose the product.
+type passedOver struct {
+	mu  sync.Mutex
+	ids map[string]bool
+}
+
+// passOver notes whether the match of device just written stands for older products of its lines (named). The runs under way match it
+// again when they end (matchPassedOver); with none, the match pass does now: the device reads otherwise than its stamp says.
+func (s *Service) passOver(device string, named bool) {
+	s.passed.mu.Lock()
+	if named {
+		if s.passed.ids == nil {
+			s.passed.ids = map[string]bool{}
+		}
+		s.passed.ids[device] = true
+	} else {
+		delete(s.passed.ids, device)
+	}
+	s.passed.mu.Unlock()
+	if named && !s.choosing() {
+		s.NoteNews()
+	}
+}
+
+// choosing says whether a run that chooses products for software is under way: the identification or the first-match check.
+func (s *Service) choosing() bool {
+	s.ident.mu.Lock()
+	ident := s.ident.running
+	s.ident.mu.Unlock()
+	s.first.mu.Lock()
+	defer s.first.mu.Unlock()
+	return ident || s.first.running
+}
+
+// matchPassedOver matches the devices passed over again, at the end of a run; while another run is under way, its end does.
+func (s *Service) matchPassedOver(ctx context.Context) {
+	if s.choosing() {
+		return
+	}
+	s.passed.mu.Lock()
+	ids := slices.Sorted(maps.Keys(s.passed.ids))
+	s.passed.ids = nil
+	s.passed.mu.Unlock()
+	s.rematch(ctx, ids, "its software was identified while it was matched")
+}
+
 // AutoIdentify starts the identification of the lines the last match pass left without an identity, in the background: when the AI can
 // run, the automatic run is on and today's automatic reads for it are not used up. It returns whether a run started; nothing happens
 // while another runs. Held by the budget, it leaves the last report of pending calls as it was (identify makes them).
@@ -520,16 +588,19 @@ func (s *Service) AutoIdentify(ctx context.Context) bool {
 	s.ident.running = true
 	s.ident.mu.Unlock()
 	go func() {
-		defer func() {
-			s.ident.mu.Lock()
-			s.ident.running = false
-			s.ident.mu.Unlock()
-		}()
 		bg, cancel := context.WithTimeout(store.Detach(ctx), identityRunTimeout)
 		defer cancel()
-		if _, err := s.identify(bg, asks, devices); err != nil {
-			s.cfg.Log.WarnContext(bg, "findings: the identification of software failed", "error", err)
-		}
+		func() {
+			defer func() {
+				s.ident.mu.Lock()
+				s.ident.running = false
+				s.ident.mu.Unlock()
+			}()
+			if _, err := s.identify(bg, asks, devices); err != nil {
+				s.cfg.Log.WarnContext(bg, "findings: the identification of software failed", "error", err)
+			}
+		}()
+		s.matchPassedOver(bg)
 	}()
 	return true
 }
@@ -815,7 +886,7 @@ func (s *Service) tagIdentities(ctx context.Context, rows []identityRow) error {
 		}
 		return nil
 	})
-	s.idCache.drop()
+	s.idCache.dropNames(map[string]bool{}) // the answers say what they said
 	return err
 }
 
@@ -912,7 +983,11 @@ func (s *Service) storeIdentities(ctx context.Context, rows []identityRow) error
 		}
 		return nil
 	})
-	s.idCache.drop()
+	names := map[string]bool{}
+	for _, r := range rows {
+		names[nameKey{r.Publisher, r.Name}.String()] = true
+	}
+	s.idCache.dropNames(names)
 	return err
 }
 

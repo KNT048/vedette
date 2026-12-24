@@ -215,10 +215,6 @@ func (s *Service) recentIdleText(ctx context.Context, url string, next bool) str
 		return ""
 	}
 	now := s.now()
-	have, err := s.st.recentStored(ctx, now)
-	if err != nil {
-		return ""
-	}
 	if m, _, err := s.st.mirrorCursor(ctx, url); err == nil && mirrorWorking(m) {
 		return mirrorText(*m, 0, 0) + " Vedette goes on at the next check (every 5 minutes)."
 	}
@@ -229,7 +225,38 @@ func (s *Service) recentIdleText(ctx context.Context, url string, next bool) str
 		}
 		return walkText(*walk, next, "", time.Time{}, now)
 	}
+	have, err := s.recentHave(ctx, now)
+	if err != nil {
+		return ""
+	}
 	return recentText(recentStart(cur, url, have, now), have, next, "", time.Time{}, now)
+}
+
+// recentHave is how many CVEs of the window are stored, for the idle line: as the last pull counted them (countRecent), else counted
+// here, once. Counting reads the whole catalogue, and every open page asks for the line every few seconds while data loads.
+func (s *Service) recentHave(ctx context.Context, now time.Time) (int, error) {
+	s.storedMu.Lock()
+	defer s.storedMu.Unlock()
+	if s.storedOK {
+		return s.stored, nil
+	}
+	n, err := s.st.recentStored(ctx, now)
+	if err != nil {
+		return 0, err
+	}
+	s.stored, s.storedOK = n, true
+	return n, nil
+}
+
+// countRecent is recentStored for the pull itself, remembered for the idle line (recentHave).
+func (s *Service) countRecent(ctx context.Context, now time.Time) (int, error) {
+	n, err := s.st.recentStored(ctx, now)
+	if err == nil {
+		s.storedMu.Lock()
+		s.stored, s.storedOK = n, true
+		s.storedMu.Unlock()
+	}
+	return n, err
 }
 
 // recentStart decides what a pull of nvd-recent does (review r1 #1, #2), whatever the feed's last status was:
@@ -444,7 +471,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	if err != nil {
 		return p, err
 	}
-	have, err := s.st.recentStored(ctx, now)
+	have, err := s.countRecent(ctx, now)
 	if err != nil {
 		return p, err
 	}
@@ -512,7 +539,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 				if saved, err = s.st.recentCursor(ctx); err != nil {
 					return p, err
 				}
-				if have, err = s.st.recentStored(ctx, now); err != nil {
+				if have, err = s.countRecent(ctx, now); err != nil {
 					return p, err
 				}
 				stored = have
@@ -578,7 +605,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 			}
 			rp.add(d, body)
 			cur = next
-			if stored, err = s.st.recentStored(ctx, now); err != nil {
+			if stored, err = s.countRecent(ctx, now); err != nil {
 				return p, err
 			}
 		}

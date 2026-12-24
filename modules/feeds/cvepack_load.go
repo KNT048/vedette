@@ -256,6 +256,9 @@ func (s *Service) packRelease() {
 	held := s.pack.hold
 	s.pack.asked, s.pack.hold, s.pack.text = true, false, ""
 	s.pack.mu.Unlock()
+	s.storedMu.Lock()
+	s.storedOK = false // the pack stored CVEs of nvd-recent's window
+	s.storedMu.Unlock()
 	if held && s.Wake != nil {
 		s.Wake(JobPullHeavy)
 		s.Wake(JobPull)

@@ -101,8 +101,8 @@ const (
 	// rule which stored records it changes. Do not skip or narrow this re-read (only "changed" products, only records a new rule seems
 	// to touch, a guess by vendor) unless a better way provably re-derives every stored record with the new reader: anything less
 	// leaves old wrong ranges in place. It reads the stored copies, no download (only records without a usable copy make the box read
-	// the whole list again). Its cost: about 130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
-	// (recordReparseReserve); it does not hold matching or the first-load wait. "ranges-2" keeps the versions a vendor
+	// the whole list again). Its cost: about 130,000 records, under 2 minutes on 2 CPU threads, split across pulls
+	// (recordReparseReserve), and only the records that come out otherwise are written; it does not hold matching or the first-load wait. "ranges-2" keeps the versions a vendor
 	// writes in its own notation (statedRows); "ranges-3" reads VMware's ESXi versions written as words ("8.0 prior to ESXi80a-20842819", esxiTextRows); "ranges-4" keeps Juniper's fix per maintenance branch
 	// ("22.3R2-S2, 22.3R3-S1") as one row per branch (branchFixes); "ranges-5" keeps, for a product with a version scheme, the ranges a
 	// vendor states unaffected (unaffectedRows) and the rows of an entry limited to some models, with the models (statedRows); "ranges-6"

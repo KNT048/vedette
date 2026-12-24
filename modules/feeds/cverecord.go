@@ -98,8 +98,8 @@ type CVERecord struct {
 	// asOf is the time an archive's copy is current as of (the daily list's midnight, the end of a day of changes), stored as the record's
 	// read time so it never claims a change logged after it; zero: read by ID now.
 	asOf time.Time
-	// raw is the record's bytes as read (ParseCVERecord), packed its compressed copy (packCopies, or the stored copy a re-read read):
-	// writeRecords keeps it in feeds_cve_copy so a new reader reads the record again on the box.
+	// raw is the record's bytes as read (ParseCVERecord), packed its compressed copy (packCopies): writeRecords keeps it in
+	// feeds_cve_copy so a new reader reads the record again on the box. Neither is set for a record read from its stored copy.
 	raw, packed []byte
 }
 

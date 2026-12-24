@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -39,38 +39,54 @@ type recordKeep struct {
 
 // recordKeepOf reads the reporting window and the keep sets.
 func recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []string) (recordKeep, error) {
-	return recordKeepIn(ctx, q, now, pinned, nil)
-}
-
-// recordKeepIn is recordKeepOf for the CVEs cves only (nil: every CVE), which is all a write of a batch of records reads: the keep sets
-// of the whole catalogue (about 140,000 CVEs) cost about half a second a batch, read while the batch holds the database writer, which
-// made every step of a re-read after a reader change hold it past a second.
-func recordKeepIn(ctx context.Context, q coredb.DBTX, now time.Time, pinned, cves []string) (recordKeep, error) {
 	w, err := windowOf(ctx, q, now)
 	if err != nil {
 		return recordKeep{}, err
 	}
-	in, only := "", []any{} // the condition and argument that keep a query to cves
-	if cves != nil {
-		part, err := json.Marshal(cves)
-		if err != nil {
-			return recordKeep{}, err
-		}
-		in, only = ` AND cve IN (SELECT value FROM json_each(?1))`, []any{string(part)}
-	}
-	have, err := stringSet(ctx, q, `SELECT cve FROM feeds_cve WHERE 1`+in+` UNION SELECT cve FROM (`+w.keptSQL()+`) WHERE 1`+in, only...)
+	have, err := stringSet(ctx, q, `SELECT cve FROM feeds_cve UNION `+w.keptSQL())
 	if err != nil {
 		return recordKeep{}, err
 	}
 	for _, c := range pinned {
 		have[c] = true
 	}
-	ask, err := stringSet(ctx, q, `SELECT cve FROM (`+w.publicListedSQL()+`) WHERE 1`+in+` UNION SELECT cve FROM feeds_cve WHERE published >= ?`+
-		strconv.Itoa(len(only)+1)+in, append(only, store.FormatTS(w.Cutoff))...)
+	ask, err := stringSet(ctx, q, w.publicListedSQL()+` UNION SELECT cve FROM feeds_cve WHERE published >= ?`, store.FormatTS(w.Cutoff))
 	if err != nil {
 		return recordKeep{}, err
 	}
 	return recordKeep{have: have, askable: ask, cutoff: w.Cutoff, everyAge: w.EveryAge}, nil
+}
+
+// recordKeepIn is recordKeepOf as the write of a batch of records reads it: about their CVEs alone, and without askable. The catalogue
+// holds nearly all of them; only the others are looked up among the CVEs kept whatever their age, each by itself (unkeptWith). The keep
+// sets of the whole catalogue cost about a tenth of a second a batch, more than half of a re-read of every record (INV-68).
+func recordKeepIn(ctx context.Context, q coredb.DBTX, now time.Time, pinned, cves []string) (recordKeep, error) {
+	w, err := windowOf(ctx, q, now)
+	if err != nil {
+		return recordKeep{}, err
+	}
+	of := func(cves []string, sql string) (map[string]bool, error) {
+		part, err := json.Marshal(nonNil(cves))
+		if err != nil {
+			return nil, err
+		}
+		return stringSet(ctx, q, sql, string(part))
+	}
+	have, err := of(cves, `SELECT cve FROM feeds_cve WHERE cve IN (SELECT value FROM json_each(?))`)
+	if err != nil {
+		return recordKeep{}, err
+	}
+	for _, c := range pinned {
+		have[c] = true
+	}
+	if rest := slices.DeleteFunc(slices.Clone(cves), func(c string) bool { return have[c] }); len(rest) > 0 {
+		kept, err := of(rest, w.unkeptWith(`SELECT value FROM json_each(?)`)+`SELECT cve FROM asked WHERE cve NOT IN (SELECT cve FROM unkept)`)
+		if err != nil {
+			return recordKeep{}, err
+		}
+		maps.Copy(have, kept)
+	}
+	return recordKeep{have: have, cutoff: w.Cutoff, everyAge: w.EveryAge}, nil
 }
 
 // keeps says whether a record read is stored: its CVE is in the catalogue or kept, or it was published inside the window (any day
@@ -87,9 +103,30 @@ type recordWrite struct {
 	Catalogue  bool     // the rows a matcher reads of a CVE on no exploited list changed: findings' match pass reads them again
 }
 
+// recordCols are the columns of feeds_cve a record gives, each with its value (the parameters of recordStmts.update): NVD's weaknesses,
+// description and published day stand where it gave them.
+var recordCols = [][2]string{
+	{"record_at", "?1"}, {"title", "?2"}, {"cwe", "CASE WHEN nvd_at IS NULL OR cwe = '[]' THEN ?3 ELSE cwe END"}, {"solution", "?4"}, {"workaround", "?5"},
+	{"ssvc_exploitation", "?6"}, {"ssvc_automatable", "?7"}, {"ssvc_impact", "?8"},
+	{"description", "CASE WHEN nvd_at IS NULL OR description = '' THEN ?9 ELSE description END"},
+	{"published", "CASE WHEN nvd_at IS NULL THEN coalesce(?10, published) ELSE coalesce(published, ?10) END"},
+	{"assigner", "?11"}, {"record_updated", "?12"}, {"cna_fix_ref", "?13"},
+}
+
+// updateRecordSQL writes recordCols of CVE ?14 when one of them differs. A row that is written names its CVE as changed to everything
+// that keeps an answer about it (matchJournal), and a re-read with a new reader reads every record of the box (INV-68), nearly all of
+// them to what is stored.
+var updateRecordSQL = func() string {
+	var set, cols, vals []string
+	for _, c := range recordCols {
+		set, cols, vals = append(set, c[0]+" = "+c[1]), append(cols, c[0]), append(vals, c[1])
+	}
+	return "UPDATE feeds_cve SET " + strings.Join(set, ", ") + " WHERE cve = ?14 AND (" + strings.Join(cols, ", ") + ") IS NOT (" + strings.Join(vals, ", ") + ")"
+}()
+
 // recordStmts are the prepared statements of one writeRecords call.
 type recordStmts struct {
-	ensure, update, readAt, delRanges, insRange, delRefs, nvdRefs, insRef, keepCopy *sql.Stmt
+	ensure, update, readAt, delRanges, insRange, refs, delRefs, insRef, keepCopy *sql.Stmt
 }
 
 func prepareRecordStmts(ctx context.Context, tx *sql.Tx) (*recordStmts, error) {
@@ -100,15 +137,13 @@ func prepareRecordStmts(ctx context.Context, tx *sql.Tx) (*recordStmts, error) {
 		q  string
 	}{
 		{&s.ensure, `INSERT INTO feeds_cve (cve, updated_at) VALUES (?, ?) ON CONFLICT(cve) DO NOTHING`},
-		{&s.update, `UPDATE feeds_cve SET record_at = ?, title = ?, cwe = CASE WHEN nvd_at IS NULL OR cwe = '[]' THEN ? ELSE cwe END, solution = ?, workaround = ?, ssvc_exploitation = ?, ssvc_automatable = ?,
-ssvc_impact = ?, description = CASE WHEN nvd_at IS NULL OR description = '' THEN ? ELSE description END, published = CASE WHEN nvd_at IS NULL THEN coalesce(?, published) ELSE coalesce(published, ?) END,
-assigner = ?, record_updated = ?, cna_fix_ref = ? WHERE cve = ?`},
+		{&s.update, updateRecordSQL},
 		{&s.readAt, `SELECT record_at IS NOT NULL, EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = feeds_cve.cve AND r.origin = 'nvd') FROM feeds_cve WHERE cve = ?`},
 		{&s.delRanges, `DELETE FROM feeds_cve_range WHERE cve = ? AND origin IN ('cna', 'adp')`},
 		{&s.insRange, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, fixed, version_type, default_status,
 platforms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`},
-		{&s.delRefs, `DELETE FROM feeds_cve_ref WHERE cve = ? AND (? OR NOT EXISTS (SELECT 1 FROM feeds_cve_ref n WHERE n.cve = feeds_cve_ref.cve AND n.source = 'nvd'))`},
-		{&s.nvdRefs, `SELECT EXISTS (SELECT 1 FROM feeds_cve_ref WHERE cve = ? AND source = 'nvd')`},
+		{&s.refs, `SELECT url, tags, source FROM feeds_cve_ref WHERE cve = ? ORDER BY url`},
+		{&s.delRefs, `DELETE FROM feeds_cve_ref WHERE cve = ?`},
 		{&s.insRef, `INSERT INTO feeds_cve_ref (cve, url, tags, source) VALUES (?, ?, ?, ?)`},
 		{&s.keepCopy, `INSERT INTO feeds_cve_copy (cve, body, reader, read_at) VALUES (?, ?, ?, ?)
 ON CONFLICT(cve) DO UPDATE SET body = excluded.body, reader = excluded.reader, read_at = excluded.read_at`},
@@ -122,7 +157,7 @@ ON CONFLICT(cve) DO UPDATE SET body = excluded.body, reader = excluded.reader, r
 }
 
 func (s *recordStmts) close() {
-	for _, st := range []*sql.Stmt{s.ensure, s.update, s.readAt, s.delRanges, s.insRange, s.delRefs, s.nvdRefs, s.insRef, s.keepCopy} {
+	for _, st := range []*sql.Stmt{s.ensure, s.update, s.readAt, s.delRanges, s.insRange, s.refs, s.delRefs, s.insRef, s.keepCopy} {
 		if st != nil {
 			_ = st.Close()
 		}
@@ -130,7 +165,8 @@ func (s *recordStmts) close() {
 }
 
 // writeRecords writes the records the keep rule keeps (recordKeep.keeps), each whole: its catalogue row's record columns, its record
-// ranges (cna and adp, replacing the ones it had) and its references (every CVE the catalogue holds keeps them). A rejected record of a CVE the catalogue
+// ranges (cna and adp, replacing the ones it had) and its references (every CVE the catalogue holds keeps them); of each only what differs
+// from what is stored. A rejected record of a CVE the catalogue
 // holds drops its record ranges and references (NVD's status and the retention rule decide whether the CVE stays). Every CVE written
 // is stamped read (record_at) and, when it was read from a record's bytes, keeps them (feeds_cve_copy, stamped with recordReader).
 func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKeep, now time.Time) (recordWrite, error) {
@@ -190,7 +226,7 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 			return out, err
 		}
 		if _, err := st.update.ExecContext(ctx, readAt, r.Title, string(cwe), r.Solution, r.Workaround, nullWord(r.SSVC.Exploitation),
-			nullWord(r.SSVC.Automatable), nullWord(r.SSVC.Impact), r.Description, published, published, clipAssigner(r.Assigner), tsOrNull(r.Updated),
+			nullWord(r.SSVC.Automatable), nullWord(r.SSVC.Impact), r.Description, published, clipAssigner(r.Assigner), tsOrNull(r.Updated),
 			int(cnaFixLevel(r)), r.CVE); err != nil {
 			return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
 		}
@@ -207,24 +243,8 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 			}
 			out.Catalogue = out.Catalogue || !kev[r.CVE] && matched
 		}
-		// a rejected record drops every reference; otherwise NVD's tagged references, once there, stand (nvdRefs)
-		if _, err := st.delRefs.ExecContext(ctx, r.CVE, r.State == RecordRejected); err != nil {
-			return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
-		}
-		var nvdHas bool
-		if err := st.nvdRefs.QueryRowContext(ctx, r.CVE).Scan(&nvdHas); err != nil {
-			return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
-		}
-		if r.State == RecordPublished && !nvdHas {
-			for _, ref := range r.Refs {
-				tags, err := json.Marshal(ref.Tags)
-				if err != nil {
-					return out, err
-				}
-				if _, err := st.insRef.ExecContext(ctx, r.CVE, ref.URL, string(tags), ref.Source); err != nil {
-					return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
-				}
-			}
+		if err := replaceRecordRefs(ctx, st, r); err != nil {
+			return out, err
 		}
 		if c := copyOf(r); c != nil {
 			if _, err := st.keepCopy.ExecContext(ctx, r.CVE, c, recordReader, readAt); err != nil {
@@ -238,6 +258,54 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 		return out, err
 	}
 	return out, nil
+}
+
+// replaceRecordRefs replaces the references of r's CVE when they differ from the stored ones. A rejected record drops every one of them;
+// otherwise NVD's tagged references, once there, stand (nvdRefs).
+func replaceRecordRefs(ctx context.Context, st *recordStmts, r CVERecord) error {
+	fail := func(err error) error { return fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err) }
+	type ref struct{ url, tags, source string }
+	rows, err := st.refs.QueryContext(ctx, r.CVE)
+	if err != nil {
+		return fail(err)
+	}
+	var have, want []ref
+	for rows.Next() {
+		var x ref
+		if err := rows.Scan(&x.url, &x.tags, &x.source); err != nil {
+			_ = rows.Close()
+			return fail(err)
+		}
+		have = append(have, x)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fail(err)
+	}
+	if r.State != RecordRejected && slices.ContainsFunc(have, func(x ref) bool { return x.source == RefsNVD }) {
+		return nil
+	}
+	if r.State == RecordPublished {
+		for _, x := range r.Refs {
+			tags, err := json.Marshal(x.Tags)
+			if err != nil {
+				return err
+			}
+			want = append(want, ref{x.URL, string(tags), x.Source})
+		}
+		slices.SortFunc(want, func(a, b ref) int { return strings.Compare(a.url, b.url) })
+	}
+	if slices.Equal(have, want) {
+		return nil
+	}
+	if _, err := st.delRefs.ExecContext(ctx, r.CVE); err != nil {
+		return fail(err)
+	}
+	for _, x := range want {
+		if _, err := st.insRef.ExecContext(ctx, r.CVE, x.url, x.tags, x.source); err != nil {
+			return fail(err)
+		}
+	}
+	return nil
 }
 
 // nullWord is a stored word, NULL for none.

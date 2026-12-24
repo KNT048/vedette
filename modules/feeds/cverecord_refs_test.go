@@ -74,6 +74,23 @@ func TestCount_EveryCatalogueCVEHasItsReferences(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM feeds_cve_ref WHERE cve = 'CVE-2026-0801'`); n != 2 {
 		t.Fatalf("references after a second read: %d, want 2", n)
 	}
+	// NVD's tagged references stand beside the CVE's record, and go with every other once the record is rejected
+	for _, c := range []struct {
+		state string
+		left  int
+	}{{RecordPublished, 1}, {RecordRejected, 0}} {
+		write(t, db, func(tx *sql.Tx) error {
+			k, err := recordKeepOf(t.Context(), tx, now, nil)
+			if err != nil {
+				return err
+			}
+			_, err = writeRecords(t.Context(), tx, []CVERecord{{CVE: plain[2], State: c.state, Refs: refsOf(plain[2])}}, k, now)
+			return err
+		})
+		if n := count(t, db, fmt.Sprintf(`SELECT count(*) FROM feeds_cve_ref WHERE cve = '%s'`, plain[2])); n != c.left {
+			t.Fatalf("references beside a %s record: %d, want %d", c.state, n, c.left)
+		}
+	}
 	// a year later the window CVEs age out with their references; the listed CVE keeps its own
 	write(t, db, func(tx *sql.Tx) error { return pruneCatalogue(t.Context(), tx, now.AddDate(1, 0, 1), nil) })
 	if n := count(t, db, `SELECT count(*) FROM feeds_cve`); n != 1 {

@@ -216,7 +216,7 @@ func TestWiringMatchSetMarksTheWindowForADeviceThatNamesNoProduct(t *testing.T) 
 }
 
 // A reader of pinned CVEs alone (a fix block's release, a CVE's page) gets the entries a read of the catalogue gives, kept between
-// calls, and the entries read again once a pull moves the stamps: a range a pull added is in the next answer.
+// calls, and the entry of a CVE a pull wrote read again: a range a pull added is in the next answer.
 func TestWiringPinnedEntriesAreKeptUntilAPull(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -277,8 +277,8 @@ func TestWiringPinnedEntriesAreKeptUntilAPull(t *testing.T) {
 	}
 }
 
-// A CVE the catalogue does not hold is kept as absent; with no stamp moving (a write outside the feeds module's writes, as only a test
-// makes) the kept answers are read again once pinnedTTL has passed.
+// A CVE the catalogue does not hold is kept as absent until a write names it; with no write the kept answers are read again once
+// pinnedTTL has passed (what the clock changes: a line source gone stale).
 func TestWiringPinnedEntriesExpire(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -301,7 +301,7 @@ func TestWiringPinnedEntriesExpire(t *testing.T) {
 	if vs := read(); len(vs) != 0 {
 		t.Fatalf("%s is not in the catalogue, got %+v", cve, vs)
 	}
-	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error { // not through feeds: no stamp moves
+	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error {
 		if err := seedNVD(ctx, tx, cve, now.AddDate(0, -2, 0), 7.5); err != nil {
 			return err
 		}
@@ -310,11 +310,18 @@ func TestWiringPinnedEntriesExpire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vs := read(); len(vs) != 0 {
-		t.Fatalf("within pinnedTTL the kept answer (absent) changed: %+v", vs)
-	}
-	now = now.Add(pinnedTTL)
 	if vs := read(); len(vs) != 1 || vs[0].CVE != cve || len(vs[0].Affected) == 0 {
-		t.Fatalf("after pinnedTTL %s is read again with its range, got %+v", cve, vs)
+		t.Fatalf("once a write brought %s it is read with its range, got %+v", cve, vs)
+	}
+	feed.cache.pinned.mu.Lock()
+	feed.cache.pinned.m[cve] = nil // what a read before the clock moved could have kept
+	feed.cache.pinned.mu.Unlock()
+	now = now.Add(pinnedTTL - time.Second)
+	if vs := read(); len(vs) != 0 {
+		t.Fatalf("within pinnedTTL the kept answer was read again: %+v", vs)
+	}
+	now = now.Add(time.Second)
+	if vs := read(); len(vs) != 1 {
+		t.Fatalf("after pinnedTTL %s is read again, got %+v", cve, vs)
 	}
 }

@@ -866,6 +866,12 @@ type LineSupport struct {
 	Released, AssessedUntil, EOL, Last time.Time
 }
 
+// lineStale says line source r's last good pull is too old at now for its conventions to say anything (LineCover.Stale): a row it
+// lists stays valid, "not listed means not affected" needs a fresh statement. An outage of hours or a few days changes nothing.
+func lineStale(r sourceRow, now time.Time) bool {
+	return r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) >= freshAge(r.IntervalHours)
+}
+
 // LineData is what the line sources that are on say about cves: their rows, their covers, and the support of every line of the
 // products they cover. A source switched off says nothing, and so does one line-sources.json does not name: rows a later build stored
 // (a box moved back to an older release) are not read by rules that do not know what they state.
@@ -887,7 +893,7 @@ func (s *Store) LineData(ctx context.Context, cves []string, now time.Time) ([]L
 			continue
 		}
 		on[r.ID] = true
-		stale[r.ID] = r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) >= freshAge(r.IntervalHours)
+		stale[r.ID] = lineStale(r, now)
 	}
 	list, _ := json.Marshal(cves)
 	rdr := s.db.Reader()

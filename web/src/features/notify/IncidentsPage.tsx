@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ListFilter, X } from 'lucide-react'
 import { PageHeader, Notice } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { Fresh, keepRows, useLiveRead } from '@/components/common/Fresh'
 import { FilterChips } from '@/components/common/FilterChips'
 import { DeviceNames } from '@/components/common/ListTable'
 import { useKeepListParams } from '@/components/common/listParams'
@@ -17,7 +18,7 @@ import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useChannels, useIncidents } from './api'
+import { INCIDENTS_KEY, useChannels, useIncidents } from './api'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { needsFix } from './shared'
 import { IncidentStatusChip } from './shared'
@@ -83,6 +84,8 @@ function Content() {
   const kindCount = (k: string) => tabRows.filter((a) => a.kind === k).length
   // Only what is shown can stay selected: changing a filter never acts on hidden rows (as on Findings).
   const shown = rows.filter((r) => selected.has(r.id)).map((r) => r.id)
+  const live = useLiveRead(q, INCIDENTS_KEY, shown.length > 0)
+  const freshness = <Fresh at={q.dataUpdatedAt} failed={q.isError} onRefresh={() => q.refetch()} />
   // Gmail pattern: the header box selects the page the table shows; a banner then offers every matching incident.
   const [pageIds, setPageIds] = useState<string[] | null>(null)
   const pageAll = pageIds !== null && rows.length > pageIds.length && pageIds.every((id) => selected.has(id))
@@ -144,9 +147,9 @@ function Content() {
     </span>
   )
   const panel = (
-    <QueryState query={q}>
+    <QueryState query={keepRows(q)}>
       {() => (
-        <>
+        <div ref={live}>
           {noChannel && rows.some((r) => r.not_sent?.reason === 'no_channel') ? (
             // docs/UI.md §0: the channel is set up right here (same form as Settings › Alert channels)
             <Notice tone="warn" title={t('incidents.noChannelTitle')} actions={newChannel.button(t('incidents.setupChannels'))} />
@@ -169,6 +172,8 @@ function Content() {
               ) : null}
             </div>
           ) : null}
+          {/* the calm state has no toolbar, and is the one most often left open: it says its age too */}
+          {calm ? <div className="mb-2 flex justify-end">{freshness}</div> : null}
           {calm ? (
             <EmptyState art="no-alerts" title={t('incidents.emptyOpenTitle')} info={t(noTraps ? 'incidents.emptyBodyNoTrapsInfo' : 'incidents.emptyBodyInfo')}
               action={<span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
@@ -178,7 +183,7 @@ function Content() {
               </span>}>
               {t(noTraps ? 'incidents.emptyBodyNoTraps' : 'incidents.emptyBody')}
             </EmptyState>
-          ) : <DataTable urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')}
+          ) : <DataTable actions={freshness} urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')}
             summary={t(tab === 'open' ? 'incidents.summaryOpen' : 'incidents.summaryResolved', { count: rows.length }) + (cases.length < rows.length ? t('incidents.inCases', { count: cases.length }) : '')}
             toolbar={<>
               <FilterChips label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setParam('kind', v === 'all' ? '' : v); setPageIds(null) }} options={chips} />
@@ -213,7 +218,7 @@ function Content() {
               </div>
             )} />}
           <IncidentDrawer cases={cases} setupChannel={noChannel ? newChannel.button(t('incidents.setupChannels')) : undefined} />
-        </>
+        </div>
       )}
     </QueryState>
   )

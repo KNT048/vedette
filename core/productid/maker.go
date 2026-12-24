@@ -56,6 +56,10 @@ func classOf(norm string) int {
 // legal name that name it, without company words, places and the kind of company ("Hangzhou Hikvision Digital Technology Co.,Ltd."
 // is "hikvision", "Grandstream Networks, Inc." is "grandstream", "Hewlett Packard" is "hp"). "" for no name.
 func MakerBrand(maker string) string {
+	return makerBrands.get(maker, func() string { return makerBrand(maker) })
+}
+
+func makerBrand(maker string) string {
 	n := NormVendor(maker)
 	if n == "" {
 		return ""

@@ -1238,7 +1238,8 @@ func (d *devMatch) read(vi int) *entryRead {
 				silent := &entryRead{bestRow: -1}
 				var none []Unchecked
 				r.row(silent, &none, i, false)
-				skippedPair(v.CVE, d.sws[i].ID, reflect.DeepEqual(*silent, entryRead{bestRow: -1}) && len(none) == 0)
+				reached := d.named[i][vi] && d.reachOf(i, vi) // what the coverage takes for granted of a row not read (readersNone)
+				skippedPair(v.CVE, d.sws[i].ID, reflect.DeepEqual(*silent, entryRead{bestRow: -1}) && len(none) == 0 && !reached)
 			}
 			continue
 		}
@@ -2267,7 +2268,12 @@ func nvdCandidatesOf(rows [][]string, vulns []Vuln) []map[int]bool {
 		}
 	}
 	for i, v := range vulns {
+		last := ""
 		for _, vn := range entryVendors(v) {
+			if vn == last { // an entry repeats its vendor on every row: a Windows CVE has hundreds
+				continue
+			}
+			last = vn
 			add(vn, i)
 			if mk := productid.MakerKey(vn); mk != "" && mk != vn {
 				add(makerMark+mk, i) // the maker under any spelling (rowVendors)
@@ -4075,22 +4081,54 @@ func orList(names []string) string {
 type speakIndex struct {
 	byKey map[string][]int // normalised vendor and product of a row's CPE and of each of its exact names (identity, AI's included)
 	byPkg map[string][]int // distribution|source package of a row its distribution's data can judge (swInfo.pkgDistro)
+	// byProduct: the rows of a catalogue product (productid.ResolveStored), by its key: a vendor's own rows and release-line data name it;
+	// byName: those a by-name statement's product names (namedBy), read when an entry first names it; own: the rows by their product
+	// name, lower case (a description's statement holds it)
+	byProduct, byName, own map[string][]int
 	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern); win: the Windows release
-	// rows (an entry naming Windows or a component its monthly update services reaches them)
-	always, win []int
+	// rows (an entry naming Windows or a component its monthly update services reaches them); java: the rows read in Java's version
+	// scheme (NVD's rows of Oracle's Java SE reach every one)
+	always, win, java []int
+	products          []*productid.Product // each row's catalogue product, nil for none
+}
+
+// named are the rows a by-name statement's product ("hp|integrated lights-out 4") names.
+func (x *speakIndex) named(product string, sws []Software) []int {
+	rows, ok := x.byName[product]
+	if !ok {
+		for i, p := range x.products {
+			if p != nil && namedBy(product, *p, sws[i]) {
+				rows = append(rows, i)
+			}
+		}
+		x.byName[product] = rows
+	}
+	return rows
 }
 
 func (d *devMatch) speakIndex() *speakIndex {
 	if d.speak != nil {
 		return d.speak
 	}
-	x := &speakIndex{byKey: map[string][]int{}, byPkg: map[string][]int{}}
+	x := &speakIndex{byKey: map[string][]int{}, byPkg: map[string][]int{}, byProduct: map[string][]int{}, byName: map[string][]int{},
+		own: map[string][]int{}, products: make([]*productid.Product, len(d.infos))}
 	add := func(k string, i int) {
 		if l := x.byKey[k]; len(l) == 0 || l[len(l)-1] != i {
 			x.byKey[k] = append(l, i)
 		}
 	}
 	for i, in := range d.infos {
+		s := d.sws[i]
+		if p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE); ok {
+			x.products[i] = &p
+			x.byProduct[p.Key] = append(x.byProduct[p.Key], i)
+			if p.Scheme == versionscheme.Java.Name {
+				x.java = append(x.java, i)
+			}
+		}
+		if own := strings.ToLower(strings.TrimSpace(s.Product)); own != "" {
+			x.own[own] = append(x.own[own], i)
+		}
 		always := false
 		if in.hasCPE {
 			if v, p, ok := in.cpe.normNames(); ok {
@@ -4132,15 +4170,13 @@ func (d *devMatch) speakIndex() *speakIndex {
 // unaffected names (Vuln.StatedUnaffected), a Windows release row when an entry
 // row names Windows or a component its update services (winNamesWindows), a row whose distribution and source package v's
 // distribution data names in any release (distroVerdict also reads other releases: distroReleasedAfterFix), and every row with a
-// prefix name or a pattern CPE. It answers true, every row, when v carries what reaches a row by other names: a
-// vendor's own rows (schemeNames), release-line data (lineJudge), description statements (describedJudge), Oracle's Java SE
-// (vendorRowsOf reads its trains for every Java row), or an entry CPE whose vendor or product is not a literal. Every other row can
-// produce nothing: matchOne, uncheckedRow, askRow and the distribution's "no fix yet" all need one of these (the package's tests read
-// every skipped pair the full way too: main_test.go).
+// prefix name or a pattern CPE. What reaches a row by other names than the entry's rows marks the rows it reads: a vendor's own rows
+// (vendorRowsOf) and release-line data (lineJudge) those of the catalogue product they name, a by-name statement those its product
+// names (namedBy), a description's statement those whose product name it holds (describedJudge), and Oracle's Java SE every Java row
+// (vendorRowsOf reads its trains for them). It answers true, every row, only for an entry CPE whose vendor or product is not a literal.
+// Every other row can produce nothing: matchOne, uncheckedRow, askRow and the distribution's "no fix yet" all need one of these (the
+// package's tests read every skipped pair the full way too: main_test.go).
 func (d *devMatch) speakRows(v Vuln) bool {
-	if len(v.Schemed) > 0 || len(v.Lines) > 0 || len(v.LineCovers) > 0 || len(v.Described) > 0 || oracleNamed(v) {
-		return true
-	}
 	x := d.speakIndex()
 	d.speakGen++
 	gen := d.speakGen
@@ -4150,6 +4186,28 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		}
 	}
 	mark(x.always)
+	for _, r := range v.Schemed {
+		mark(x.byProduct[r.Product])
+	}
+	for _, r := range v.Lines {
+		mark(x.byProduct[r.Product])
+	}
+	for _, c := range v.LineCovers {
+		mark(x.byProduct[c.Product])
+		if c.ByName {
+			mark(x.named(c.Product, d.sws))
+		}
+	}
+	if len(v.Described) > 0 {
+		for own, rows := range x.own {
+			if slices.ContainsFunc(v.Described, func(s Described) bool { return strings.Contains(s.lower, own) }) {
+				mark(rows)
+			}
+		}
+	}
+	if oracleNamed(v) {
+		mark(x.java)
+	}
 	winNamed := len(x.win) == 0
 	for _, af := range v.Affected {
 		c, err := af.cpe()

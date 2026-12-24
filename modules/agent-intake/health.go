@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 const (
@@ -88,7 +89,7 @@ func (s *Service) checkAgents(ctx context.Context) ([]health.Problem, bool, erro
 			continue
 		}
 		p := health.Problem{Code: "agent.quiet", ObjectID: a.id, Object: a.name, Level: level, Link: "/devices/setup",
-			Detail: "Nothing since " + a.last.UTC().Format("2006-01-02 15:04 UTC") + "."}
+			Detail: "Nothing since " + orgtime.StampZone(a.last, orgtime.At(ctx, s.cfg.Zone)) + "."}
 		if a.device != "" {
 			p.Devices = []health.Device{{ID: a.device, Name: a.name}}
 		}

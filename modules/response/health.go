@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 const (
@@ -84,7 +85,11 @@ func (s *Service) checkBreakerState(ctx context.Context) ([]health.Problem, bool
 	if st.BreakerTrippedAt == nil {
 		return nil, true, nil
 	}
-	return []health.Problem{{Code: "response.breaker", Object: "Response", Detail: "Tripped at " + *st.BreakerTrippedAt + ".", Link: "/settings/response#resp-breaker"}}, true, nil
+	tripped := *st.BreakerTrippedAt
+	if t, err := time.Parse(time.RFC3339Nano, tripped); err == nil {
+		tripped = orgtime.StampZone(t, orgtime.At(ctx, s.cfg.Zone))
+	}
+	return []health.Problem{{Code: "response.breaker", Object: "Response", Detail: "Tripped at " + tripped + ".", Link: "/settings/response#resp-breaker"}}, true, nil
 }
 
 // checkBlocklist reports a block list that could not be served, or that the firewalls stopped fetching while it holds
@@ -103,7 +108,7 @@ func (s *Service) checkBlocklist(ctx context.Context) ([]health.Problem, bool, e
 	if !inUse || s.now().Sub(last) < blocklistQuiet {
 		return nil, true, nil
 	}
-	p.Detail = "No firewall has fetched it since " + last.UTC().Format("2006-01-02 15:04 UTC") + "."
+	p.Detail = "No firewall has fetched it since " + orgtime.StampZone(last, orgtime.At(ctx, s.cfg.Zone)) + "."
 	return []health.Problem{p}, true, nil
 }
 

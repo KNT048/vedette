@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 // The box's own certificates and module containers as checks of the system log.
@@ -43,7 +44,7 @@ var sensorRenewals renewWatch
 
 // certChecks reports a certificate the owner gave that is about to expire (w is nil when there is none) and a certificate the box
 // makes itself that could not be renewed (r is nil when the box serves no TLS of its own).
-func certChecks(w *ownerCertWarner, r *selfSignedRenewer, now func() time.Time) []health.Check {
+func certChecks(w *ownerCertWarner, r *selfSignedRenewer, now func() time.Time, zone orgtime.Source) []health.Check {
 	check := func(name string, code health.Code, run func(context.Context) ([]health.Problem, bool, error)) health.Check {
 		return health.Check{Name: "core/" + name, Area: health.AreaUpdates, Module: "core", Codes: []health.Code{code}, Run: run}
 	}
@@ -67,7 +68,7 @@ func certChecks(w *ownerCertWarner, r *selfSignedRenewer, now func() time.Time) 
 	}
 	sum := sha256.Sum256(w.leaf.Raw)
 	id := hex.EncodeToString(sum[:8]) // a new certificate is a new problem
-	owner := check("cert-owner", "cert.owner_expiring", func(context.Context) ([]health.Problem, bool, error) {
+	owner := check("cert-owner", "cert.owner_expiring", func(ctx context.Context) ([]health.Problem, bool, error) {
 		left := w.leaf.NotAfter.Sub(now())
 		level := health.Medium
 		switch {
@@ -78,7 +79,7 @@ func certChecks(w *ownerCertWarner, r *selfSignedRenewer, now func() time.Time) 
 		case left <= 14*24*time.Hour:
 			level = health.High
 		}
-		detail := fmt.Sprintf("It expires on %s. An expired certificate also stops Vedette from starting again.", w.leaf.NotAfter.UTC().Format(time.DateOnly))
+		detail := fmt.Sprintf("It expires on %s. An expired certificate also stops Vedette from starting again.", orgtime.Day(w.leaf.NotAfter, orgtime.At(ctx, zone)))
 		return []health.Problem{{Code: "cert.owner_expiring", ObjectID: id, Object: "Your certificate", Level: level, Detail: detail, Link: "/settings/network?tab=box-address"}}, true, nil
 	})
 	owner.Ended = func(context.Context, health.Code, string) (health.EndReason, error) { return health.EndReplaced, nil }

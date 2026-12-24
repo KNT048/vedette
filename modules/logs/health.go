@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/modules/logs/signature"
 )
 
@@ -150,7 +151,7 @@ func (s *Service) checkSources(ctx context.Context) ([]health.Problem, bool, err
 			if fw {
 				p.Level = health.High
 			}
-			p.Detail = fmt.Sprintf("No line from %s since %s.", r.SenderIP, last.UTC().Format("2006-01-02 15:04 UTC"))
+			p.Detail = fmt.Sprintf("No line from %s since %s.", r.SenderIP, orgtime.StampZone(last, orgtime.At(ctx, s.cfg.Zone)))
 		}
 		if _, off := down[r.Proto]; off {
 			out = append(out, health.Problem{Code: "logs.source_silent", ObjectID: r.ID, Unknown: true},
@@ -353,7 +354,7 @@ func (s *Service) checkSiem(ctx context.Context) ([]health.Problem, bool, error)
 	if cfg.Format == "json" {
 		name = "SIEM webhook"
 	}
-	detail := fmt.Sprintf("%s No record has been delivered since %s.", st.reason, st.since.UTC().Format("2006-01-02 15:04 UTC"))
+	detail := fmt.Sprintf("%s No record has been delivered since %s.", st.reason, orgtime.StampZone(st.since, orgtime.At(ctx, s.cfg.Zone)))
 	if n := s.siemQ.droppedCount(); n > 0 {
 		detail += fmt.Sprintf(" %d records were dropped because the queue was full.", n)
 	}

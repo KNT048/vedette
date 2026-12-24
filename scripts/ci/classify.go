@@ -161,6 +161,7 @@ var guardPackages = []string{
 	"core/conn/read",               // read-only connector contract
 	"core/conn/write",              // write connector contract
 	"core/exec/exectest",           // every fake program a test writes goes through the fork-locked helpers
+	"core/health",                  // every condition of the catalogue is reported by some package
 	"core/modreg",                  // every module's manifest loads
 	"core/orgtime",                 // a time shown to people goes through orgtime
 	"core/outcome",                 // every route that triggers a device match returns what came of it

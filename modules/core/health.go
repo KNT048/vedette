@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/orgtime"
 	corerun "github.com/knt048/vedette/core/run"
 
 	"github.com/knt048/vedette/core/health"
@@ -229,7 +230,7 @@ func (h *OSHandlers) checkOS(ctx context.Context) ([]health.Problem, bool, error
 	if never || h.now().Sub(st.LastCheck) > osStale {
 		p := health.Problem{Code: "os.check_stale", Object: "System updates", Link: link, Detail: "The box has not checked yet."}
 		if !never {
-			p.Detail = "The last check that worked was on " + st.LastCheck.UTC().Format("2006-01-02") + "."
+			p.Detail = "The last check that worked was on " + orgtime.Day(st.LastCheck, h.shownZone(ctx)) + "."
 		}
 		return append(out, p, health.Problem{Code: "os.security_updates", Unknown: true}), true, nil
 	}
@@ -304,7 +305,7 @@ func (c HealthConfig) checkBackup(ctx context.Context) ([]health.Problem, bool, 
 	}
 	p := health.Problem{Code: "backup.late", Object: "Scheduled backup", Link: link, Detail: "No backup has been made yet."}
 	if good != nil {
-		p.Detail = "The last good backup was on " + since.UTC().Format("2006-01-02 15:04 UTC") + "."
+		p.Detail = "The last good backup was on " + orgtime.StampZone(since, h.shownZone(ctx)) + "."
 	}
 	return []health.Problem{p}, true, nil
 }
@@ -347,4 +348,14 @@ func (h *NetworkHandlers) checkRevert(ctx context.Context) ([]health.Problem, bo
 	}
 	return []health.Problem{{Code: "net.revert_failed", Object: "Network settings", Link: "/settings/network",
 		Detail: "The box restarts by itself to get the old settings back."}}, true, nil
+}
+
+// shownZone is the zone a time of the system log is written in: the organization's, UTC when it cannot be read.
+func (h *OSHandlers) shownZone(ctx context.Context) *time.Location {
+	if h.zone != nil {
+		if loc, err := h.location(ctx); err == nil {
+			return loc
+		}
+	}
+	return time.UTC
 }

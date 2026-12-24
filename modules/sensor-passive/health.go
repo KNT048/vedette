@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 // HealthChecks returns the module's checks for the system log: the sensor itself and its mirror port. Both read the stored
@@ -47,7 +48,7 @@ func (s *Service) checkSensor(ctx context.Context) ([]health.Problem, bool, erro
 	default:
 		p.Detail = "Its last report was at " + r.lastSeen.String + "."
 		if t, err := time.Parse(time.RFC3339Nano, r.lastSeen.String); err == nil {
-			p.Detail = "Its last report was at " + t.UTC().Format("2006-01-02 15:04 UTC") + "."
+			p.Detail = "Its last report was at " + orgtime.StampZone(t, orgtime.At(ctx, s.zone)) + "."
 		}
 	}
 	return []health.Problem{p}, true, nil

@@ -21,6 +21,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/conn"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/orgtime"
 	coreschedule "github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -44,6 +45,7 @@ const (
 // Config is what New needs. DB, Audit, Sink, Software and Approver are required. Secrets and Conn are the Wazuh pull's (slice 4):
 // without both, its routes answer 501 and its job does nothing.
 type Config struct {
+	Zone     orgtime.Source // the organization's time zone of the times in the system log (orgtime); nil: UTC
 	DB       *store.DB
 	Audit    *audit.Log
 	Sink     observe.Sink         // the inventory: device observations (core/observe)

@@ -402,7 +402,7 @@
       "action": "What was done",
       "target": "Target",
       "detail": "Detail",
-      "ip": "From",
+      "ip": "IP address",
       "via": "How"
     },
     "filter": {

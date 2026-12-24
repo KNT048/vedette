@@ -109,12 +109,12 @@ export default function AuditSection() {
   const columns: ColumnDef<AuditRow>[] = [
     { id: 'ts', header: t('audit.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.ts)}</span> },
     { id: 'user', header: t('audit.col.user'), accessorFn: (r) => r.user },
+    { id: 'ip', header: t('audit.col.ip'), accessorFn: (r) => r.ip ?? '', cell: ({ row }) => <From row={row.original} /> },
     { id: 'action', header: t('audit.col.action'), accessorFn: (r) => actionLabel(t, r.action), cell: ({ row }) => (
       <span title={row.original.action} className="block min-w-48">{actionLabel(t, row.original.action)}</span>
     ) },
     { id: 'target', header: t('audit.col.target'), accessorFn: (r) => named(r.target), cell: ({ row }) => <Named text={row.original.target} names={names} /> },
     { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (!row.original.detail ? <span className="text-muted">–</span> : CODE.test(row.original.detail) ? <span title={row.original.detail}>{detailText(row.original.detail)}</span> : <Named text={row.original.detail} names={names} />) },
-    { id: 'ip', header: t('audit.col.ip'), accessorFn: (r) => r.ip ?? '', cell: ({ row }) => <From row={row.original} /> },
     { id: 'via', header: t('audit.col.via'), accessorFn: (r) => via(r.via), cell: ({ row }) => (row.original.via ? <span className="whitespace-nowrap">{via(row.original.via)}</span> : <span className="text-muted">–</span>) },
   ]
 
@@ -132,10 +132,11 @@ export default function AuditSection() {
           {q.data?.ips.map((a) => <option key={a} value={a}>{a}</option>)}
         </Select>
         <Select className="w-full sm:w-auto" aria-label={t('audit.filter.group')} value={other.group} onChange={(e) => set({ group: e.target.value, action: '' })}><option value="">{t('audit.filter.anyGroup')}</option>{q.data?.groups.map((g) => <option key={g} value={g}>{t(`audit.group.${g}`, { defaultValue: g })}</option>)}</Select>
-        <Select className="w-full sm:w-auto sm:max-w-64" aria-label={t('audit.filter.action')} value={other.action} onChange={(e) => set({ action: e.target.value })}>
+        {/* one action, once its kind is picked: two long lists side by side only repeat each other */}
+        {other.group || other.action ? <Select className="w-full sm:w-auto sm:max-w-64" aria-label={t('audit.filter.action')} value={other.action} onChange={(e) => set({ action: e.target.value })}>
           <option value="">{t('audit.filter.anyAction')}</option>
           {q.data?.actions.filter((a) => !other.group || a.startsWith(`${other.group}.`)).map((a) => <option key={a} value={a}>{actionLabel(t, a)}</option>)}
-        </Select>
+        </Select> : null}
         <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.from')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={other.from} max={other.to || undefined} onChange={(v) => set({ from: v })} /></label>
         <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.to')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={other.to} min={other.from || undefined} onChange={(v) => set({ to: v })} /></label>
         <label htmlFor="audit-system" className="flex items-center gap-2 text-meta"><Checkbox id="audit-system" checked={system} onCheckedChange={(v) => { setSystem(v === true); firstPage() }} />{t('audit.filter.system')}</label>

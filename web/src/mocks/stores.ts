@@ -72,7 +72,7 @@ export const auditStore = collection<AuditEntry[]>('core_audit', () => [])
 export function audit(action: string, target: string, detail?: string) {
   const u = realSessionOn() ? realUser() : usersStore.get().find((x) => x.id === sessionStore.get().userId)
   auditStore.update((l) => {
-    const core = { id: newId('au'), ts: nowIso(), user: u?.email ?? 'system', action, target, detail: detail ?? null, prev_hash: l[0]?.hash ?? GENESIS }
+    const core = { id: newId('au'), ts: nowIso(), user: u?.email ?? 'system', action, target, detail: detail ?? null, ...(u ? { ip: '192.168.10.50', via: 'web' } : { via: 'system' }), prev_hash: l[0]?.hash ?? GENESIS }
     return [{ ...core, hash: canonHash(core) }, ...l].slice(0, 1000)
   })
 }

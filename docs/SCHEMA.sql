@@ -386,6 +386,8 @@ CREATE TABLE core_health_state (
     updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
 
+CREATE INDEX core_run_ended_idx ON core_run (module, kind, ended_at, id) WHERE ended_at IS NOT NULL;
+
 -- module auth-oidc
 
 CREATE TABLE oidc_config (

@@ -2,6 +2,7 @@ package honeypot
 
 import (
 	"context"
+	"slices"
 
 	"github.com/knt048/vedette/core/health"
 )
@@ -16,6 +17,14 @@ func (s *Service) HealthChecks() []health.Check {
 // checkTraps reports: every trap down for one reason (the host, the container) as one problem; else a trap that is down by
 // itself; a trap whose address is taken as degraded. A trap that is starting or stopping is left as it is.
 func (s *Service) checkTraps(ctx context.Context) ([]health.Problem, bool, error) {
+	// The whole picture (every device) is read only when a trap is on: this runs at every pass.
+	tips, err := loadTrapIPs(ctx, s.db.Reader())
+	if err != nil {
+		return nil, false, err
+	}
+	if !slices.ContainsFunc(tips, func(d TrapIP) bool { return d.Enabled }) {
+		return nil, true, nil
+	}
 	w, err := s.load(ctx)
 	if err != nil {
 		return nil, false, err

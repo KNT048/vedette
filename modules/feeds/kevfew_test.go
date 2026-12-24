@@ -33,7 +33,7 @@ func (p *planned) QueryContext(ctx context.Context, q string, args ...any) (*sql
 		p.t.Fatal(err)
 	}
 	p.plans = append(p.plans, plan)
-	return p.db.QueryContext(ctx, q, args...) //nolint:sqlclosecheck,rowserrcheck // the caller's
+	return p.db.QueryContext(ctx, q, args...) //nolint:sqlclosecheck // the caller's
 }
 
 // A read of a few CVEs of the exploited lists says what the whole list's read says of them, and looks up their own rows alone: every match of
@@ -42,7 +42,7 @@ func TestKevAffected_AFewCVEsReadTheirOwnRows(t *testing.T) {
 	t.Parallel()
 	_, db := newStore(t)
 	const nvd, adp, record, plugin, silent, unlisted = "CVE-2026-8101", "CVE-2026-8102", "CVE-2026-8103", "CVE-2026-8104", "CVE-2026-8105", "CVE-2026-8106"
-	applyV(t, db, epoch0, "cisa-kev", []Vuln{vuln(nvd, "Acme", "Mail", "2026-11-01"), vuln(adp, "OpenSSL", "OpenSSL", "2026-11-01"), vuln(record, "Acme", "RouterOS", "2026-11-01"),
+	applyV(t, db, epoch0, "cisa-kev", []Vuln{vuln(nvd, "Acme", "Mail", "2026-11-01"), vuln(adp, "OpenSSL", "OpenSSL", "2026-11-01"), vuln(record, "Acme", "Gateway", "2026-11-01"),
 		vuln(plugin, "GiveWP", "Give", "2026-11-01"), vuln(silent, "Acme", "Box", "2026-11-01")}, false)
 	write(t, db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, updated_at) VALUES (?, '2026-11-01T00:00:00.000Z')`, unlisted); err != nil {
@@ -55,7 +55,7 @@ func TestKevAffected_AFewCVEsReadTheirOwnRows(t *testing.T) {
 			{nvd, "nvd", "a", "acme", "mail", "cpe:2.3:a:acme:mail:*:*:*:*:*:*:*:*", "2.0"},
 			{adp, "nvd", "a", "openssl", "openssl", "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", "1.0.2zd"},
 			{adp, "adp", "", "siemens", "simatic", "", "2.9"},
-			{record, "cna", "", "acme", "routeros", "", "7.1"},
+			{record, "cna", "", "acme", "gateway", "", "7.1"},
 			{plugin, "cna", "a", "wordpressplugin", "give", "cpe:2.3:a:wordpressplugin:give:*:*:*:*:*:wordpress:*:*", "3.14.2"},
 			{unlisted, "nvd", "a", "acme", "mail", "cpe:2.3:a:acme:mail:*:*:*:*:*:*:*:*", "9.0"},
 			{unlisted, "adp", "", "acme", "calendar", "", "9.0"},

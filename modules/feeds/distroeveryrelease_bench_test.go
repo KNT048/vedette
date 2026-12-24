@@ -15,7 +15,7 @@ import (
 func BenchmarkDistroEveryReleaseRows(b *testing.B) {
 	const pkgs, perPkg, kernelCVEs = 2000, 3, 3000
 	var sb strings.Builder
-	want := DistroWant{Tier: map[string]bool{}, Packages: map[string]bool{}, Releases: map[string]bool{"13": true}}
+	want := DistroWant{Packages: map[string]bool{}, Releases: map[string]bool{"13": true}}
 	sb.WriteString("{")
 	n := 0
 	entry := func(pkg string, cves int) {
@@ -27,7 +27,6 @@ func BenchmarkDistroEveryReleaseRows(b *testing.B) {
 		fmt.Fprintf(&sb, "%q: {", pkg)
 		for i := range cves {
 			cve := fmt.Sprintf("CVE-2026-%d", 100000+n*10000+i)
-			want.Tier[cve] = true
 			if i > 0 {
 				sb.WriteString(",")
 			}

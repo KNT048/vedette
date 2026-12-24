@@ -687,6 +687,10 @@ VALUES ('CVE-2026-93050', 'cna', '', ?, ?, '', '3.0', '', '', '3.2')`, rk.Vendor
 		}
 	}
 	now := store.FormatTS(time.Now())
+	// the distributions' rows below are of CVEs the catalogue holds: a row of one it lacks reaches nothing
+	for _, c := range []string{"CVE-2026-93030", "CVE-2026-93031", "CVE-2026-93032", "CVE-2026-93033", "CVE-2026-93034"} {
+		exec(`INSERT OR IGNORE INTO feeds_cve (cve, published, modified, nvd_status, updated_at) VALUES (?1, ?2, ?2, 'Analyzed', ?2)`, c, now)
+	}
 	step("the first reaches", false, false)
 	step("nothing written", false, true)
 	exec(`UPDATE feeds_cve SET description = 'a new description', record_at = ? WHERE cve = 'CVE-2026-93002'`, now)

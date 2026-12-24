@@ -93,7 +93,6 @@ func TestParseRedHatOSV(t *testing.T) {
 func TestParseAlmaOSV(t *testing.T) {
 	t.Parallel()
 	want := rhelKEV
-	want.Tier = map[string]bool{"CVE-2024-41073": true}
 	want.Packages = map[string]bool{"kernel": true, "kpatch": true}
 	want.Releases = map[string]bool{"8": true}
 	res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), want)
@@ -110,10 +109,10 @@ func TestParseAlmaOSV(t *testing.T) {
 			}
 		}
 	}
-	if kev != 30 || got["8 kernel CVE-2024-41073"] != "4.18.0-553.123.1.el8_10" || len(got) != 31 || res.Accepted != 3 || res.Rejected != 0 {
+	if kev != 30 || got["8 kernel CVE-2024-41073"] != "4.18.0-553.123.1.el8_10" || len(got) != 36 || res.Accepted != 3 || res.Rejected != 0 {
 		t.Errorf("%d rows of the KEV CVE, %d rows, tier %q, accepted %d, rejected %d", kev, len(got), got["8 kernel CVE-2024-41073"], res.Accepted, res.Rejected)
 	}
-	want.Releases = map[string]bool{"9": true} // no device runs AlmaLinux 8: the tier CVE keeps nothing
+	want.Releases = map[string]bool{"9": true} // no device runs AlmaLinux 8: the CVEs off the list keep nothing
 	if res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), want); err != nil || len(rowsByKey(t, res.Rows)) != 30 {
 		t.Errorf("devices on 9: %d rows, %v", len(res.Rows), err)
 	}
@@ -179,7 +178,7 @@ func TestParseRedHatOSV_EveryFixOfAReleasePackageAndCVE(t *testing.T) {
 // A tier CVE keeps the rows of the binary packages the devices run, by their name as rpm writes it (case kept), in the devices' releases.
 func TestParseRedHatOSV_TierRowsOfTheDevicesPackages(t *testing.T) {
 	t.Parallel()
-	want := DistroWant{KEV: map[string]bool{}, Tier: map[string]bool{"CVE-2026-0003": true}, Packages: map[string]bool{"NetworkManager": true, "libX11": true},
+	want := DistroWant{KEV: map[string]bool{}, Packages: map[string]bool{"NetworkManager": true, "libX11": true},
 		Releases: map[string]bool{"9": true}}
 	res, err := ParseRedHatOSV(bytes.NewReader(alpineZip(t, [2]string{"RHSA-2026:0010.json", rhelRec("RHSA-2026:0010", []string{"CVE-2026-0003"},
 		rh9+"|NetworkManager|1:1.46.0-26.el9_4", rh8+"|NetworkManager|1:1.40.16-15.el8_9", rh9+"|networkmanager|1:1.46.0-26.el9_4", rh9+"|curl|0:7.76.1-30.el9",
@@ -192,10 +191,10 @@ func TestParseRedHatOSV_TierRowsOfTheDevicesPackages(t *testing.T) {
 	}
 	// the stored keep list keeps an rpm name's case for RHEL only (an agent's name is untrusted: the rpm name rule still applies)
 	dev := DistroDevices{Packages: map[string]bool{"NetworkManager": true, "libX11": true, "openssl": true, "bad name": true, "-x": true}, Releases: map[string]bool{"9": true}}
-	if got := distroKeep(dev, DistroRHEL); !slices.Equal(got, []string{"@9", "NetworkManager", "libX11", "openssl"}) {
+	if got := distroKeep(dev, DistroRHEL); !slices.Equal(got, []string{"*", "@9", "NetworkManager", "libX11", "openssl"}) {
 		t.Errorf("RHEL keep list %v", got)
 	}
-	if got := distroKeep(dev, DistroDebian); !slices.Equal(got, []string{"@9", "openssl"}) {
+	if got := distroKeep(dev, DistroDebian); !slices.Equal(got, []string{"*", "@9", "openssl"}) {
 		t.Errorf("Debian keep list %v", got)
 	}
 }
@@ -282,11 +281,11 @@ func TestRHELPullOnlyWhileADeviceStatesRHEL(t *testing.T) {
 	e.svc.Inventory = inv
 	state := func() (loading, on bool) {
 		t.Helper()
-		l, err := e.svc.st.DistroLoading(t.Context())
+		l, err := e.svc.st.DistroLoading(t.Context(), e.clock())
 		if err != nil {
 			t.Fatal(err)
 		}
-		o, err := e.svc.st.DistroOn(t.Context())
+		o, err := e.svc.st.DistroOn(t.Context(), e.clock())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -429,19 +428,13 @@ func TestParseRedHatOSV_WholeArchive(t *testing.T) {
 			kev[v.CVE] = true
 		}
 	}
-	tier := map[string]bool{}
 	pkgs := map[string]bool{}
 	for i, p := range strings.Fields(rhelBoxPackages) {
 		if i < 300 {
 			pkgs[p] = true
 		}
 	}
-	for y := 2025; y <= 2026; y++ { // every CVE id of the last two years the archive could name: an upper bound of the tier
-		for n := 1; n <= 70_000; n++ {
-			tier[fmt.Sprintf("CVE-%d-%d", y, n)] = true
-		}
-	}
-	want := DistroWant{KEV: kev, Tier: tier, Packages: pkgs, Releases: map[string]bool{"9": true}}
+	want := DistroWant{KEV: kev, Packages: pkgs, Releases: map[string]bool{"9": true}}
 	runtime.GC()
 	var before runtime.MemStats
 	runtime.ReadMemStats(&before)
@@ -561,7 +554,8 @@ func TestRHELPullKeepsEveryFixOfAPackageAndCVE(t *testing.T) {
 		t.Fatalf("findings reads %+v, want %+v", kernel, want)
 	}
 	rows := rowsOf(t, e.db, "feeds_distro_fix")
-	res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), DistroWant{KEV: map[string]bool{"CVE-2026-31431": true}})
+	res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), DistroWant{KEV: map[string]bool{"CVE-2026-31431": true},
+		Packages: map[string]bool{"kernel": true}, Releases: map[string]bool{"8": true}})
 	if err != nil {
 		t.Fatal(err)
 	}

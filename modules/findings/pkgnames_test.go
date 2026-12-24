@@ -42,7 +42,7 @@ var pkgReaders = map[string]pkgRead{
 	"withPkg":            {kind: "names", pkgSrc: 1},
 	"distroVerdict":      {kind: "group", pkgSrc: 2},
 	"distroSpeaks":       {kind: "group", helper: 1},
-	"distroWaits":        {kind: "group", pkgSrc: 1},
+	"distroWaitsOn":      {kind: "group", pkgSrc: 1},
 	"distroSilence":      {kind: "group", pkgSrc: 2},
 	"distroCandidates":   {kind: "names", pkgSrc: 1},
 	"speakIndex":         {kind: "names", pkgSrc: 1},

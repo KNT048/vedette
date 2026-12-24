@@ -50,13 +50,13 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 var heldFrom = map[string][]string{
 	nvdFeedID:           {nvdFeedID},
 	cveOrgFeedID:        {cveOrgFeedID, nvdFeedID, recentFeedID, kevFeedID, vulnCheckFeedID},
-	ubuntuOSVFeedID:     {ubuntuOSVFeedID, kevFeedID, vulnCheckFeedID},
-	ubuntuVEXFeedID:     {ubuntuVEXFeedID, kevFeedID, vulnCheckFeedID},
-	debianTrackerFeedID: {debianTrackerFeedID, kevFeedID, vulnCheckFeedID},
-	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID},
-	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID},
-	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID},
-	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID},
+	ubuntuOSVFeedID:     {ubuntuOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	ubuntuVEXFeedID:     {ubuntuVEXFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	debianTrackerFeedID: {debianTrackerFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
 	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
@@ -204,7 +204,8 @@ WHERE NOT EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = v.cve AND r.orig
 }
 
 // heldDistro: a distribution feed counts one row per package, release and CVE, not CVEs. Grouped by CVE first, so the CISA list is
-// looked up once per CVE, not once per row (half the time of counting DISTINCT twice over the rows).
+// looked up once per CVE, not once per row (half the time of counting DISTINCT twice over the rows). Only the CVEs the catalogue
+// holds count: the rows of the devices' packages are kept for every CVE, and no match reads the others.
 func heldDistro(id string) func(context.Context, *sql.Tx) (string, error) {
 	return heldDistroOf(id, " of the packages your devices run")
 }
@@ -215,7 +216,7 @@ func heldDistroOf(id, whose string) func(context.Context, *sql.Tx) (string, erro
 		var rows, all, kev int
 		if err := counts(ctx, tx, `SELECT coalesce(sum(n), 0), count(*), coalesce(sum(kev), 0)
 FROM (SELECT count(*) AS n, cve IN (`+kevSet+`) AS kev FROM (SELECT cve FROM feeds_distro_fix WHERE source_id = ?1
-UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
+UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) WHERE cve IN (SELECT cve FROM feeds_cve) OR cve IN (`+kevSet+`) GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
 			return "", err
 		}
 		if rows == 0 {

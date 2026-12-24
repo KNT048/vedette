@@ -113,14 +113,6 @@ func (s *Service) liveRow(ctx context.Context, r sourceRow) sourceRow {
 			r.Status, r.Error = "error", &note
 			return r
 		}
-		if r.Status == "ok" && s.distroWindowWaits(ctx, r) { // kept for the catalogue as it is; pulled again in full once the window loads
-			note := distroWindowNote
-			if held != "" {
-				note = held + " " + note
-			}
-			r.Error = &note
-			return r
-		}
 		if r.ID == redhatVEXFeedID && r.Status == "ok" && s.distroNote(r.ID) == "" { // documents still to read go on at the next check
 			if n := s.st.vexOwed(ctx, r); n > 0 {
 				note := withHeld(orEmpty(r.Error), vexOwedNote(n)) // what it holds and the pull's own note come first

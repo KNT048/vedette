@@ -1796,7 +1796,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   limit: a build left from an older release, without its release's mark and of a package the new release no longer ships, whose old
   release states the CVE affected with no fix yet, is ruled out like any build of the release (the measured cases were the new
   release's own builds, which Ubuntu states not affected). Three facts must hold, else the silence decides nothing: the distribution's
-  data is fresh, every feed of it that states rows on, not given up and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
+  data is fresh, every feed of it that states rows on and pulled within five days (feeds' `DistroFresh`: ubuntu-osv and
   ubuntu-vex, debian-tracker; Grype refuses a database older than 120 hours; a pull answered "not modified" counts, the file did not
   change); every such file lists the device's release (`DistroFresh.Releases`: a release too new for one file says nothing); and the
   CVE was published at least `DistroTriageGrace` (14 days) before the oldest of those files' content (`DistroFresh.ContentAt`: the
@@ -1821,10 +1821,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the distribution may still close it. The Red Hat family (its data is not read as tracking every release a CVE affects) and Alpine are never ruled out by it
   (`TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease`: an Alpine package keeps its finding). A person's patched mark on a fix only Ubuntu Pro
   has reopens saying so. While the distribution's data for the package is not on the box (`distroWaits`): its first download is still
-  to come (`Vuln.DistroFirstLoad`, at most three hours after the feed was created; a CISA list entry waits for the fixed rows only, never
+  to come (`Vuln.DistroFirstLoad`, at most 48 hours after the feed was created, Ubuntu's "not affected" statements 3 hours; a CISA list entry waits for the fixed rows only, never
   for Ubuntu's "not affected" statements), or, for a CVE that is not a CISA list entry, the stored rows were kept for other packages or
   releases (`Vuln.DistroKept`, feeds' `DistroKept`), the pair is ruled out without a proof: no finding opens and an open one is not
-  proved gone (`TestDistroWaits_*`, the "first load" rows of `TestDistroPackageFindingScenarios`).
+  proved gone, and the wait is visible: the pair is counted undecided with cause `distro_loading` (exploited CVEs included; its
+  detail names the feeds waited for, `distroWaitsOn`) and the device's `missing_data` names them while its state stays `checked`
+  (`TestDistroLoading_AnExploitedCVEIsVisibleWhileItWaitsAndOpensAfter`); past the window a feed never loaded counts as off (`TestDistroWaits_*`, the "first load" rows of `TestDistroPackageFindingScenarios`).
   A plain revision whose maintainer is not known, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package
   is decided in one place, at match time and never stored (`upstreamPackage`; inventory's `pkg_meta` origin stays the package manager's
   word), and every rule reads that (`pkgBuilt`, `askRow`, `distroDecides`, `distroVerdict`, `judgedUpstream`, `distroUnlisted`, the

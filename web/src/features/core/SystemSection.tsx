@@ -24,8 +24,8 @@ import { fmtBytes } from './util'
 // the matching, the network sensor, the disk), each with its state as a dot and words, the one fact that explains it and a link to
 // where it is fixed. Disk, backup and matching come from the box's status, which every role reads; a row whose module is off is
 // left out. The order: what breaks protection first.
-// What counts as wrong is what the System log holds open: once the checks run, a row is amber or red only for one of its
-// problems, so the two pages never disagree; a problem no row stands for gets a row of its own.
+// The problems are those the System log holds open, so the two pages never disagree: a row with one shows it, a problem no
+// row stands for gets a row of its own, and the summary counts them apart from what a row only advises (an update waiting).
 
 type Row = { id: string; name: string; tone: StateTone; state: string; detail?: ReactNode; to?: string; extra?: ReactNode; /** the exact time behind a relative one, on hover */ title?: string; /** one button beside the row's link */ action?: ReactNode }
 
@@ -168,7 +168,7 @@ function withProblems(rows: Row[], problems: HealthProblem[], t: TFunction<'core
   }
   const out = rows.map((r): Row => {
     const [worst, ...more] = byRow.get(r.id) ?? []
-    if (!worst) return r.tone === 'warn' || r.tone === 'danger' ? { ...r, tone: 'off' } : r
+    if (!worst) return r // the same object: the summary tells these apart
     return { ...r, tone: levelTone(worst.level), state: worst.title, title: undefined, to: '/settings/log',
       detail: [worst.object, more.length ? t('system.more', { count: more.length }) : null].filter(Boolean).join(' · ') || r.detail }
   })
@@ -210,14 +210,17 @@ export default function SystemSection() {
   const checked = !!health.data?.checked_at // before the first pass, and when the log cannot be read, the rows speak for themselves
   const rows = checked ? withProblems(facts, health.data!.items.filter((p) => p.alert), t) : facts
   const open = health.data?.open
-  const attention = checked && open ? open.critical + open.high + open.medium + open.low : rows.filter((r) => r.tone === 'warn' || r.tone === 'danger').length
+  const problems = checked && open ? open.critical + open.high + open.medium + open.low : 0
+  // what a row says by its own facts, with no problem in the log behind it
+  const attention = (checked ? withProblems(facts, health.data!.items.filter((p) => p.alert), t).filter((r) => facts.includes(r)) : rows).filter((r) => r.tone === 'warn' || r.tone === 'danger').length
+  const summary = [problems ? t('system.meta.problems', { count: problems }) : null, attention ? t('system.meta.attention', { count: attention }) : null].filter(Boolean).join(' ')
   const order: Record<StateTone, number> = { danger: 0, warn: 1, accent: 2, ok: 3, off: 4 }
   // What needs a person first; the rest in the fixed order above
   const sorted = [...rows].sort((a, b) => Math.min(order[a.tone], 2) - Math.min(order[b.tone], 2))
   return (
     <>
       <PageHeader title={t('settings.system')} meta={loading ? t('system.meta.loading') : <>
-        {attention ? t('system.meta.attention', { count: attention }) : t('system.meta.ok')}{' '}
+        {summary || t('system.meta.ok')}{' '}
         {health.data?.checked_at ? <Link className="link" to="/settings/log">{t('log.meta.ran', { ago: fmtAgo(health.data.checked_at) })}</Link> : null}
       </>} stories={['S-CORE-1', 'S-CORE-2']} />
       {loading && !rows.length ? <SkeletonRows rows={6} columns={2} /> : (

@@ -89,6 +89,8 @@
     "meta": {
       "loading": "Checking the box…",
       "ok": "Everything the box relies on is working.",
+      "problems_one": "1 open problem.",
+      "problems_other": "{{count}} open problems.",
       "attention_one": "1 thing needs a look.",
       "attention_other": "{{count}} things need a look."
     },

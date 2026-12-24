@@ -594,12 +594,14 @@ function filterAudit(q: Partial<AuditQuery>): AuditRow[] {
     if (t < from || t > to) return false
     if (q.user && r.user !== q.user) return false
     if (q.actor === 'people' && isSystemActor(r.user)) return false
+    if (q.ip && r.ip !== q.ip) return false
+    if (q.action && r.action !== q.action) return false
     if (q.group && r.action.split('.')[0] !== q.group) return false
     if (text && !named.has(r.action) && !`${r.action} ${r.target} ${r.detail ?? ''} ${r.user}`.toLowerCase().includes(text)) return false
     return true
   })
 }
-const qOf = (url: string): Partial<AuditQuery> => { const p = new URL(url).searchParams; return { q: p.get('q') ?? '', actions: p.get('actions') ?? '', user: p.get('user') ?? '', group: p.get('group') ?? '', from: p.get('from') ?? '', to: p.get('to') ?? '', actor: p.get('actor') === 'people' ? 'people' : '' } }
+const qOf = (url: string): Partial<AuditQuery> => { const p = new URL(url).searchParams; return { q: p.get('q') ?? '', actions: p.get('actions') ?? '', user: p.get('user') ?? '', ip: p.get('ip') ?? '', action: p.get('action') ?? '', group: p.get('group') ?? '', from: p.get('from') ?? '', to: p.get('to') ?? '', actor: p.get('actor') === 'people' ? 'people' : '' } }
 /** An automatic line is written by the box itself: user "system" or "system:<part>" (a person, the console and an MCP token are not). */
 const isSystemActor = (user: string) => user === 'system' || user.startsWith('system:')
 /** ids of devices (a-…) and findings (f-…) in a line's target or detail. */
@@ -628,13 +630,13 @@ const auditHandlers = [
     const skip = Number(p.get('offset') ?? 0) || 0
     const limit = Math.min(200, Number(p.get('limit') ?? 200) || 200)
     const items = rows.slice(skip, skip + limit)
-    return HttpResponse.json({ items, total: rows.length, users: [...new Set(all.map((r) => r.user))].sort(), groups: [...new Set(all.map((r) => r.action.split('.')[0] ?? ''))].sort(), names: auditNames(items) })
+    return HttpResponse.json({ items, total: rows.length, users: [...new Set(all.map((r) => r.user))].sort(), groups: [...new Set(all.map((r) => r.action.split('.')[0] ?? ''))].sort(), ips: [...new Set(all.flatMap((r) => (r.ip ? [r.ip] : [])))].sort(), actions: [...new Set(all.map((r) => r.action))].sort(), names: auditNames(items) })
   }),
   http.get(`${API}/core/audit/export`, ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied
     const rows = filterAudit(qOf(request.url))
-    const csv = ['time,user,action,target,detail', ...rows.map((r) => [r.ts, r.user, r.action, r.target, r.detail ?? ''].map(csvCell).join(','))].join('\r\n')
+    const csv = ['time,user,action,target,detail,ip,via,session', ...rows.map((r) => [r.ts, r.user, r.action, r.target, r.detail ?? '', r.ip ?? '', r.via ?? '', ''].map(csvCell).join(','))].join('\r\n')
     return new HttpResponse(`﻿${csv}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-audit.csv' } })
   }),
 ]

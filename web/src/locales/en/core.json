@@ -375,7 +375,19 @@
     "count_one": "{{n}} log line matches the filters",
     "count_other": "{{n}} log lines match the filters",
     "meta": "Who did what, when, and to what.",
-    "metaInfo": "Every configuration change has a line. The box keeps the lines of the last 365 days, at most 200,000; the oldest go first.",
+    "metaInfo": "Every configuration change has a line. The box keeps the lines of the last 365 days, at most 200,000; the oldest go first. Each line says which address the action came from and how.",
+    "newAddress": "New address",
+    "gateway": "Container gateway",
+    "gatewayInfo": "The connection came through the container's network gateway, so the machine that acted is not known.",
+    "via": {
+      "web": "Web",
+      "sso": "Single sign-on",
+      "token": "API token",
+      "mcp": "MCP",
+      "approval": "Approval",
+      "cli": "Command line",
+      "system": "System"
+    },
     "caption": "Audit log",
     "actionFallback": "{{group}}: {{what}}",
     "export": "Export CSV",
@@ -386,7 +398,9 @@
       "user": "Who",
       "action": "What was done",
       "target": "Target",
-      "detail": "Detail"
+      "detail": "Detail",
+      "ip": "From",
+      "via": "How"
     },
     "filter": {
       "text": "Search text",
@@ -398,8 +412,11 @@
       "anyDay": "Any day",
       "anyUser": "Anyone",
       "anyGroup": "Every kind of action",
-      "people": "Not the system (people and tools)",
-      "users": "One user"
+      "ip": "IP address",
+      "anyIp": "Any address",
+      "action": "Action",
+      "anyAction": "Every action",
+      "system": "Show the system's own"
     },
     "group": {
       "auth": "Sign-in",
@@ -437,7 +454,11 @@
       "box-key": "Box keys"
     },
     "action": {
+      "scan": {
+        "probes_export": "Probe log downloaded"
+      },
       "auth": {
+        "refused": "Request refused",
         "login": "Sign in",
         "logout": "Sign out",
         "login_failed": "Failed sign-in",

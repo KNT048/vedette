@@ -135609,12 +135609,13 @@ func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetYou(val int) {
 // affect it, so its undecided CVEs are one item, "move to a supported release", over every device that
 // runs it. Exploited CVEs keep their own rows. Derived when read.
 type FindingsGetFindingsOverviewOKPossibleSupportEndedItem struct {
-	// The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in
-	// possible, its causes or the lists; the device badge counts the program as one).
-	Count int `json:"count"`
 	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
 	// (ended).
 	Cve NilString `json:"cve"`
+	// The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE
+	// of its own (not in possible, its causes or the groups; the device badge counts the program as one).
+	// The list has their rows only for a search by the whole CVE ID.
+	Cves []string `json:"cves"`
 	// The installations, the most CVEs first.
 	Devices []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem `json:"devices"`
 	// The day the last support of the line ended; null when only the CVE record says it is unsupported.
@@ -135628,14 +135629,14 @@ type FindingsGetFindingsOverviewOKPossibleSupportEndedItem struct {
 	Software string `json:"software"`
 }
 
-// GetCount returns the value of Count.
-func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetCount() int {
-	return s.Count
-}
-
 // GetCve returns the value of Cve.
 func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetCve() NilString {
 	return s.Cve
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetCves() []string {
+	return s.Cves
 }
 
 // GetDevices returns the value of Devices.
@@ -135663,14 +135664,14 @@ func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetSoftware() st
 	return s.Software
 }
 
-// SetCount sets the value of Count.
-func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetCount(val int) {
-	s.Count = val
-}
-
 // SetCve sets the value of Cve.
 func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetCve(val NilString) {
 	s.Cve = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetCves(val []string) {
+	s.Cves = val
 }
 
 // SetDevices sets the value of Devices.
@@ -138838,12 +138839,13 @@ func (s *FindingsGetFindingsPossibleOKCountsGroups) SetYou(val int) {
 // affect it, so its undecided CVEs are one item, "move to a supported release", over every device that
 // runs it. Exploited CVEs keep their own rows. Derived when read.
 type FindingsGetFindingsPossibleOKCountsSupportEndedItem struct {
-	// The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in
-	// possible, its causes or the lists; the device badge counts the program as one).
-	Count int `json:"count"`
 	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
 	// (ended).
 	Cve NilString `json:"cve"`
+	// The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE
+	// of its own (not in possible, its causes or the groups; the device badge counts the program as one).
+	// The list has their rows only for a search by the whole CVE ID.
+	Cves []string `json:"cves"`
 	// The installations, the most CVEs first.
 	Devices []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem `json:"devices"`
 	// The day the last support of the line ended; null when only the CVE record says it is unsupported.
@@ -138857,14 +138859,14 @@ type FindingsGetFindingsPossibleOKCountsSupportEndedItem struct {
 	Software string `json:"software"`
 }
 
-// GetCount returns the value of Count.
-func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetCount() int {
-	return s.Count
-}
-
 // GetCve returns the value of Cve.
 func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetCve() NilString {
 	return s.Cve
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetCves() []string {
+	return s.Cves
 }
 
 // GetDevices returns the value of Devices.
@@ -138892,14 +138894,14 @@ func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetSoftware() stri
 	return s.Software
 }
 
-// SetCount sets the value of Count.
-func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetCount(val int) {
-	s.Count = val
-}
-
 // SetCve sets the value of Cve.
 func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetCve(val NilString) {
 	s.Cve = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetCves(val []string) {
+	s.Cves = val
 }
 
 // SetDevices sets the value of Devices.
@@ -140895,7 +140897,7 @@ type FindingsGetFindingsPossibleOKItemsItem struct {
 	Finding OptString `json:"finding"`
 	// Older_line: the newest fixed release of each newer line.
 	Fixes []string `json:"fixes"`
-	// Null for a settled row.
+	// Null for a settled row, and for one of a program out of support (counts.support_ended).
 	Group NilFindingsGetFindingsPossibleOKItemsItemGroup `json:"group"`
 	// The automatic AI reading leaves it for now (its last call was refused or failed); null when not
 	// held, settled, or while the automatic reading cannot run (switched off, today's reads used up, no AI
@@ -146543,7 +146545,7 @@ type FindingsGetFindingsReviewOKItemsItem struct {
 	Finding OptString `json:"finding"`
 	// Older_line: the newest fixed release of each newer line.
 	Fixes []string `json:"fixes"`
-	// Null for a settled row.
+	// Null for a settled row, and for one of a program out of support (counts.support_ended).
 	Group NilFindingsGetFindingsReviewOKItemsItemGroup `json:"group"`
 	// The automatic AI reading leaves it for now (its last call was refused or failed); null when not
 	// held, settled, or while the automatic reading cannot run (switched off, today's reads used up, no AI

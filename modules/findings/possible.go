@@ -725,7 +725,8 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		q := strings.ToLower(strings.TrimSpace(f.Q))
 		var rows []PossibleRowJS
 		for _, it := range items {
-			if it.VersionWaiting || it.SupportEnded != nil || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
+			// a CVE of a program out of support is listed for its own ID alone: what the box knows of it, never an item to review
+			if it.VersionWaiting || it.SupportEnded != nil && !strings.EqualFold(q, it.CVE) || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
 				continue
 			}
 			r := possibleRow(it, ref, rs)

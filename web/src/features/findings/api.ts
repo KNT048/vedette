@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
-import { PAGE_MAX } from './contract'
+import { MAX_HANDLE, PAGE_MAX } from './contract'
 import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FirstMatchCheck, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
@@ -264,9 +264,11 @@ export const useFirstMatch = (device: string, enabled = true) =>
   useQuery({ queryKey: ['findings', 'first-match', device], enabled, queryFn: () => api.get<{ checks: FirstMatchCheck[] }>(`/findings/devices/${encodeURIComponent(device)}/first-match`) })
 
 /** Skip (true) or bring back the prompts of software lines, a version to give or a move to a supported release (POST
- *  /findings/version-skip, operator); software '' is the firmware. */
+ *  /findings/version-skip, operator), at most MAX_HANDLE lines a request; software '' is the firmware. */
 export const useSkipVersion = () =>
-  useModelWrite((v: { lines: { device: string; software: string }[]; skip: boolean }) => api.post<{ skipped: boolean }>('/findings/version-skip', v))
+  useModelWrite(async ({ lines, skip }: { lines: { device: string; software: string }[]; skip: boolean }) => {
+    for (let i = 0; i < lines.length; i += MAX_HANDLE) await api.post<{ skipped: boolean }>('/findings/version-skip', { lines: lines.slice(i, i + MAX_HANDLE), skip })
+  })
 
 /** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
  *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */

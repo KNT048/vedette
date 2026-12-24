@@ -242342,12 +242342,16 @@ func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) Encode(e *jx.Enc
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("count")
-		e.Int(s.Count)
-	}
-	{
 		e.FieldStart("cve")
 		s.Cve.Encode(e)
+	}
+	{
+		e.FieldStart("cves")
+		e.ArrStart()
+		for _, elem := range s.Cves {
+			e.Str(elem)
+		}
+		e.ArrEnd()
 	}
 	{
 		e.FieldStart("devices")
@@ -242376,8 +242380,8 @@ func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) encodeFields(e *
 }
 
 var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleSupportEndedItem = [7]string{
-	0: "count",
-	1: "cve",
+	0: "cve",
+	1: "cves",
 	2: "devices",
 	3: "ended",
 	4: "line",
@@ -242394,20 +242398,8 @@ func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) Decode(d *jx.Dec
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Int()
-				s.Count = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"count\"")
-			}
 		case "cve":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				if err := s.Cve.Decode(d); err != nil {
 					return err
@@ -242415,6 +242407,26 @@ func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) Decode(d *jx.Dec
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cve\"")
+			}
+		case "cves":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Cves = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Cves = append(s.Cves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cves\"")
 			}
 		case "devices":
 			requiredBitSet[0] |= 1 << 2
@@ -246763,12 +246775,16 @@ func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) Encode(e *jx.Encod
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("count")
-		e.Int(s.Count)
-	}
-	{
 		e.FieldStart("cve")
 		s.Cve.Encode(e)
+	}
+	{
+		e.FieldStart("cves")
+		e.ArrStart()
+		for _, elem := range s.Cves {
+			e.Str(elem)
+		}
+		e.ArrEnd()
 	}
 	{
 		e.FieldStart("devices")
@@ -246797,8 +246813,8 @@ func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) encodeFields(e *jx
 }
 
 var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsSupportEndedItem = [7]string{
-	0: "count",
-	1: "cve",
+	0: "cve",
+	1: "cves",
 	2: "devices",
 	3: "ended",
 	4: "line",
@@ -246815,20 +246831,8 @@ func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) Decode(d *jx.Decod
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Int()
-				s.Count = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"count\"")
-			}
 		case "cve":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				if err := s.Cve.Decode(d); err != nil {
 					return err
@@ -246836,6 +246840,26 @@ func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) Decode(d *jx.Decod
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cve\"")
+			}
+		case "cves":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Cves = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Cves = append(s.Cves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cves\"")
 			}
 		case "devices":
 			requiredBitSet[0] |= 1 << 2

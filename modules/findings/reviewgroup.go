@@ -31,7 +31,7 @@ func reviewGroup(it PossibleItem, rs ReadState) string {
 		silent = GroupYou
 	}
 	switch {
-	case it.State == PossibleSettled:
+	case it.State == PossibleSettled, it.SupportEnded != nil:
 		return ""
 	case it.State == PossibleProposal:
 		return GroupConfirm

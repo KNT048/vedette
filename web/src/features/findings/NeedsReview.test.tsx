@@ -193,11 +193,21 @@ describe('a line with no version', () => {
   })
 })
 
+describe('a device with nothing open and CVEs nothing has decided', () => {
+  it('says both, with the way to them, never that nothing waits', async () => {
+    serve([row('CVE-2026-9001', { group: 'undecided', distro_pending: false, distro: null, undecided: { reason: 'no_ranges' } })], [])
+    renderApp('/devices/a-srvfile?tab=findings')
+    expect(await screen.findByRole('link', { name: '1 is not decided yet, not counted as open' }, T)).toHaveAttribute('href', expect.stringContaining('tab=possible'))
+    expect(screen.getByText('No open findings on this device.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing waits to be fixed on this device.')).toBeNull()
+  })
+})
+
 describe('a program out of support', () => {
   const sw = { id: 'sw-dotnet', name: '.NET', version: '6.0.1' }
   const other = { ...device, id: 'a-web02', name: 'WEB-02' }
   const dotnet: PossibleCounts['support_ended'][number] = {
-    software: '.NET', line: '6.0', ended: '2024-11-12', cve: null, count: 89, skipped: false,
+    software: '.NET', line: '6.0', ended: '2024-11-12', cve: null, cves: Array.from({ length: 89 }, (_, i) => `CVE-2026-${7289 - i}`), skipped: false,
     devices: [{ device, software: sw, count: 89, skipped: false }, { device: other, software: sw, count: 40, skipped: false }],
   }
 
@@ -218,8 +228,31 @@ describe('a program out of support', () => {
     await waitFor(() => expect(sent).toEqual({ lines: [{ device: 'a-web01', software: 'sw-dotnet' }, { device: 'a-web02', software: 'sw-dotnet' }], skip: true }))
   })
 
+  it('its undecided CVEs open behind their number, and a search by one of them names it without a click', async () => {
+    serve([], [], { support_ended: [dotnet, { ...dotnet, software: 'Quill', line: '2', cves: ['CVE-2025-1000'] }] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('support-ended', {}, T)
+    expect(within(item).queryByRole('link', { name: /^CVE-/ })).toBeNull()
+    await userEvent.click(within(item).getByRole('button', { name: 'Show the 89 undecided CVEs of .NET 6.0' }))
+    expect(within(item).getAllByRole('link', { name: /^CVE-/ })).toHaveLength(89)
+    expect(within(item).getByRole('link', { name: 'CVE-2026-7201' })).toHaveAttribute('href', '/cve/CVE-2026-7201')
+    await userEvent.click(within(item).getByRole('button', { name: 'Show the 89 undecided CVEs of .NET 6.0' }))
+    await userEvent.type(screen.getByLabelText('CVE, device or software'), 'cve-2026-7250')
+    await waitFor(() => expect(screen.getByTestId('support-ended')).not.toHaveTextContent('Quill'))
+    expect(within(screen.getByTestId('support-ended')).getAllByRole('link', { name: /^CVE-/ }).map((a) => a.textContent)).toEqual(['CVE-2026-7250'])
+  })
+
+  it('on more devices than one request takes, Skip sends them in several', async () => {
+    const sent: number[] = []
+    serve([], [], { support_ended: [{ ...dotnet, devices: Array.from({ length: 1001 }, (_, i) => ({ device: { ...device, id: `a-${i}`, name: `PC-${i}` }, software: { ...sw, id: `s-${i}` }, count: 89, skipped: false })) }] })
+    server.use(http.post('*/api/v1/findings/version-skip', async ({ request }) => { sent.push((await request.json() as { lines: unknown[] }).lines.length); return HttpResponse.json({ skipped: true }) }))
+    renderApp('/findings?tab=review')
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip the end of support of .NET 6.0' }, T))
+    await waitFor(() => expect(sent).toEqual([500, 500, 1]))
+  })
+
   it('several are one list that explains itself once; a name that holds its line does not say it twice, one device is named', async () => {
-    const app = { ...dotnet, software: 'Microsoft.NETCore.App 6.0.25 (x64)', line: '6', count: 81, devices: [{ device: other, software: sw, count: 81, skipped: false }] }
+    const app = { ...dotnet, software: 'Microsoft.NETCore.App 6.0.25 (x64)', line: '6', devices: [{ device: other, software: sw, count: 81, skipped: false }] }
     serve([], [], { support_ended: [dotnet, app] })
     renderApp('/findings?tab=review')
     const item = await screen.findByTestId('support-ended', {}, T)

@@ -56,8 +56,8 @@ const EMPTY_WAITING: WaitingLine[] = []
 const EMPTY_ENDED: Ended[] = []
 /** The lines with no version a search matches: by device, software or an every-version CVE. */
 const waitingMatches = (lines: WaitingLine[], needle: string) => (needle ? lines.filter((w) => [w.device.name, w.device.ip ?? '', w.software?.name ?? '', ...w.every_version].join(' ').toLowerCase().includes(needle)) : lines)
-/** The programs out of support a search matches: by program, line, device or the CVE whose record says so. */
-const endedMatches = (ended: Ended[], needle: string) => (needle ? ended.filter((e) => [e.software, e.line, e.cve ?? '', ...e.devices.flatMap((d) => [d.device.name, d.device.ip ?? ''])].join(' ').toLowerCase().includes(needle)) : ended)
+/** The programs out of support a search matches: by program, line, device, the CVE whose record says so or an undecided CVE. */
+const endedMatches = (ended: Ended[], needle: string) => (needle ? ended.filter((e) => [e.software, e.line, e.cve ?? '', ...e.cves, ...e.devices.flatMap((d) => [d.device.name, d.device.ip ?? ''])].join(' ').toLowerCase().includes(needle)) : ended)
 
 /** The rows the tab lists by group: those of the possible list, and the AI's answers from the review list. */
 const itemsOf = (rows: PossibleRow[], answers: PossibleRow[], groups: DistroGroup[]): Item[] => [
@@ -235,11 +235,15 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
   )
 }
 
+/** CVE IDs in a sentence, each a link to its page. */
+const CveLinks = ({ cves }: { cves: string[] }) => cves.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)
+
 /** The items under Needs you that are not CVE rows, the skipped ones shown on request. First the programs out of support, one item per
  *  program and release line over every device. Then one item per software line with no version: what to add, how many CVEs Vedette
  *  cannot check without it and the exploited ones that affect every version, never its CVEs one by one. Its one action sets the version
- *  (the device's own firmware: on the device's page). `devices`: name the devices (across devices), else the items speak of this one. */
-function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine[]; devices: boolean }) {
+ *  (the device's own firmware: on the device's page). `devices`: name the devices (across devices), else the items speak of this one.
+ *  `needle`: the search, in lower case. */
+function Prompts({ ended, lines, devices, needle }: { ended: Ended[]; lines: WaitingLine[]; devices: boolean; needle: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [editing, setEditing] = useState<WaitingLine | null>(null)
@@ -248,7 +252,7 @@ function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine
   const programs = ended.filter((e) => showSkipped || !e.skipped)
   return (
     <div className="grid gap-1" data-testid="version-waiting">
-      {programs.length ? <EndedPrograms ended={programs} devices={devices} /> : null}
+      {programs.length ? <EndedPrograms ended={programs} devices={devices} needle={needle} /> : null}
       {lines.filter((w) => showSkipped || !w.skipped).map((w) => {
         const sw = w.software?.name ?? t('nr.version.firmware')
         if (w.reason === 'windows_revision') return <WindowsRevisionLine key={`${w.device.id}|${w.software?.id ?? ''}`} w={w} devices={devices} onType={() => setEditing(w)} />
@@ -257,7 +261,7 @@ function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine
             <span className="min-w-0 py-1">
               <span className="font-medium">{devices ? t('nr.version.lineOn', { software: sw, device: w.device.name }) : t('nr.version.line', { software: sw })}</span>{' '}
               {w.every_version.length ? <>{t('nr.version.cvesEvery', { count: w.count, n: fmt(w.count) })}{' '}
-                {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
+                <CveLinks cves={w.every_version} />.</>
                 : t('nr.version.cves', { count: w.count, n: fmt(w.count) })}
             </span>
             <span className="flex flex-wrap items-center gap-3">
@@ -275,24 +279,26 @@ function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine
   )
 }
 
-/** The programs on a release line out of support: what that means said once, then a row each: the day it ended, how many CVEs nothing
- *  decides, its device (several behind a toggle) and one Skip for all of them. */
-function EndedPrograms({ ended, devices }: { ended: Ended[]; devices: boolean }) {
+/** The programs on a release line out of support: what that means said once, then a row each: the day it ended, the CVEs nothing
+ *  decides behind their number (those a search names without a click), its device (several behind a toggle) and one Skip for all. */
+function EndedPrograms({ ended, devices, needle }: { ended: Ended[]; devices: boolean; needle: string }) {
   const { t } = useTranslation('findings')
   return (
     <div className="rounded-md border border-rule text-sm" data-testid="support-ended">
       <p className="px-3 py-2"><span className="font-medium">{t('nr.ended.title')}</span> <span className="text-muted">{t('nr.ended.body')}</span></p>
-      <ul>{ended.map((e) => <EndedRow key={`${e.software}|${e.line}|${e.cve ?? ''}`} e={e} devices={devices} />)}</ul>
+      <ul>{ended.map((e) => <EndedRow key={`${e.software}|${e.line}|${e.cve ?? ''}`} e={e} devices={devices} needle={needle} />)}</ul>
     </div>
   )
 }
 
-function EndedRow({ e, devices }: { e: Ended; devices: boolean }) {
+function EndedRow({ e, devices, needle }: { e: Ended; devices: boolean; needle: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const skip = useSkipVersion()
   const [open, setOpen] = useState(false)
+  const [listed, setListed] = useState(false)
   const software = endedName(e)
+  const cves = listed ? e.cves : needle ? e.cves.filter((c) => c.toLowerCase().includes(needle)) : []
   const send = (rows: Ended['devices'], on: boolean) => skip.mutate({ lines: rows.map((d) => ({ device: d.device.id, software: d.software.id })), skip: on },
     { onError: (err) => toast.error(errorText(err)) })
   // what the one button does: skip every installation not skipped yet, or bring them all back
@@ -304,7 +310,7 @@ function EndedRow({ e, devices }: { e: Ended; devices: boolean }) {
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 py-1">
           <span className="font-medium">{software}</span>
           <span className="text-muted">{e.ended ? t('nr.ended.on', { day: fmtDate(e.ended) }) : t('nr.ended.record', { cve: e.cve })}</span>
-          <span className="text-muted">{t('nr.ended.undecided', { count: e.count, n: fmt(e.count) })}</span>
+          <ExpandToggle open={listed} onToggle={() => setListed((o) => !o)} label={t('nr.ended.cvesOf', { count: e.cves.length, n: fmt(e.cves.length), software })}>{t('nr.ended.undecided', { count: e.cves.length, n: fmt(e.cves.length) })}</ExpandToggle>
           {!devices ? null : e.devices.length === 1 ? device(e.devices[0]!)
             : <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} label={t('nr.ended.devicesOf', { count: e.devices.length, software })}>{t('nr.distro.devices', { count: e.devices.length })}</ExpandToggle>}
         </span>
@@ -314,6 +320,7 @@ function EndedRow({ e, devices }: { e: Ended; devices: boolean }) {
           {t(e.skipped ? 'nr.version.unskip' : 'nr.version.skip')}
         </Button>
       </div>
+      {cves.length ? <p className="pb-1 pl-4 text-meta text-muted"><CveLinks cves={cves} /></p> : null}
       {devices && open ? (
         <ul className="grid gap-1 pb-1 pl-4 text-meta text-muted">
           {e.devices.map((d) => (
@@ -388,7 +395,7 @@ function WindowsRevisionLine({ w, devices, onType }: { w: WaitingLine; devices: 
         <span className="font-medium">{devices ? t('nr.windows.lineOn', { software: sw, device: w.device.name, build: w.build }) : t('nr.windows.line', { software: sw, build: w.build })}</span>{' '}
         {w.releases.length > 1 ? <>{t('nr.windows.either', { client: w.releases[0], server: w.releases[1] })}{' '}</> : null}
         {w.every_version.length ? <>{t('nr.windows.cvesExploited', { count: w.count, n: fmt(w.count) })}{' '}
-          {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
+          <CveLinks cves={w.every_version} />.</>
           : t('nr.windows.cves', { count: w.count, n: fmt(w.count) })}
       </span>
       <span className="flex flex-wrap items-center gap-3">
@@ -579,7 +586,7 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
               actions={picked === 'confirm' && notAffected.length > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(notAffected)}>{t('nr.confirmAll', { count: notAffected.length })}</Button> : undefined}>
               <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => onShow(v as ReviewState)} options={chipsOf(data.counts, picked, t)} />
             </ListToolbar>
-            {shownLines.length || shownEnded.length ? <Prompts ended={shownEnded} lines={shownLines} devices={!device} /> : null}
+            {shownLines.length || shownEnded.length ? <Prompts ended={shownEnded} lines={shownLines} devices={!device} needle={needle} /> : null}
             {picked === 'confirm' && review.isPending ? <ListSkeleton /> : devices.length ? (
               <ListTable label={t(`nr.state.${picked}`)} devices={false}>
                 <ListHead first={t('open.colDevice')} devices="" count={t('open.colCount')} />
@@ -666,7 +673,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
             actions={picked === 'confirm' && notAffected.length > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(notAffected)}>{t('nr.confirmAll', { count: notAffected.length })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)} options={chipsOf(q.data.counts, picked, t)} />
           </ListToolbar>
-          {shownLines.length || shownEnded.length ? <Prompts ended={shownEnded} lines={shownLines} devices={false} /> : null}
+          {shownLines.length || shownEnded.length ? <Prompts ended={shownEnded} lines={shownLines} devices={false} needle={needle} /> : null}
           {lines.length ? (
             <ListTable label={t(`nr.state.${picked}`)} devices={false}>
               <ListHead first={t('possible.colProduct')} devices="" count={t('open.colCount')} />

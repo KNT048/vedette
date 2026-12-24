@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -31,7 +32,7 @@ type SupportEndedJS struct {
 	Line     string                 `json:"line"`
 	Ended    *string                `json:"ended"`
 	CVE      *string                `json:"cve"`
-	Count    int                    `json:"count"`
+	CVEs     []string               `json:"cves"` // the undecided ones, each once, the newest first
 	Devices  []SupportEndedDeviceJS `json:"devices"`
 	Skipped  bool                   `json:"skipped"`
 }
@@ -203,7 +204,7 @@ func (s *Service) supportEnded(ctx context.Context, items []PossibleItem) ([]Sup
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(entries), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
 		e := entries[k]
-		j := SupportEndedJS{Software: e.name, Line: e.end.Line, Count: len(e.cves), Devices: []SupportEndedDeviceJS{}, Skipped: true}
+		j := SupportEndedJS{Software: e.name, Line: e.end.Line, CVEs: newestCVEs(e.cves), Devices: []SupportEndedDeviceJS{}, Skipped: true}
 		if e.end.Ended != "" {
 			j.Ended = &e.end.Ended
 		}
@@ -226,9 +227,18 @@ func (s *Service) supportEnded(ctx context.Context, items []PossibleItem) ([]Sup
 		out = append(out, j)
 	}
 	slices.SortStableFunc(out, func(a, b SupportEndedJS) int {
-		return cmp.Or(cmpBool(a.Skipped, b.Skipped), cmp.Compare(b.Count, a.Count))
+		return cmp.Or(cmpBool(a.Skipped, b.Skipped), cmp.Compare(len(b.CVEs), len(a.CVEs)))
 	})
 	return out, nil
+}
+
+// newestCVEs is the set's CVEs, the newest number first.
+func newestCVEs(set map[string]bool) []string {
+	return slices.SortedFunc(maps.Keys(set), func(a, b string) int {
+		ka, _ := cveset.Key(a)
+		kb, _ := cveset.Key(b)
+		return cmp.Or(cmp.Compare(kb, ka), strings.Compare(a, b))
+	})
 }
 
 // endedByDevice is how many programs out of support each device has to act on: one per entry, whatever its installations and CVEs;

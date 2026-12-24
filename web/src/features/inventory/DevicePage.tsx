@@ -592,7 +592,7 @@ function Approval({ d }: { d: DeviceDetail }) {
 
 /** The device's findings, first on its page: the same fix rows and CVE rows as Findings › Open by device (a CVE row opens the finding's
  *  drawer here, `?finding=`), then the CVEs Vedette cannot decide for it and the way to what was handled. */
-function FindingsTab({ id, summary, review, onOpen, activeId, check, card }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; onOpen: (f: string) => void; activeId: string; check: DeviceCheckValue; card: React.ReactNode }) {
+function FindingsTab({ id, summary, review, undecided, onOpen, activeId, check, card }: { id: string; summary: DeviceFindingsSummary | undefined; review: number; undecided: number; onOpen: (f: string) => void; activeId: string; check: DeviceCheckValue; card: React.ReactNode }) {
   const { t } = useTranslation(['inventory', 'findings'])
   const [params, setParams] = useSearchParams()
   const q = params.get(FINDINGS_Q) ?? ''
@@ -610,7 +610,8 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check, card }: { i
   const none = summary && summary.open === 0 && !q && (!status || status === 'all')
   // "No open findings" only from a device that was checked: one still checking, waiting for the data or that cannot be checked says so
   const unchecked = !!check && check.state !== 'checked'
-  const reviewLink = <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink>
+  // what the Needs review tab lists: what a person can settle, else what nothing has decided yet
+  const reviewLink = review || undecided ? <TextLink to={tabSearch(params, 'possible')}>{review ? t('findings:device.reviewNote', { count: review }) : t('findings:device.undecidedNote', { count: undecided })}</TextLink> : null
   return (
     <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
       {/* where its check stands when that needs a word or a step: nothing of it can be matched yet (with what to do), hidden, late.
@@ -618,8 +619,8 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check, card }: { i
       {card}
       {/* nothing open: a device not checked says where its check stands (with the CVEs to review under it), never "No open findings";
           a checked one gets the full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
-      {none && unchecked ? <div className="grid gap-3"><NoFindings check={check} fallback={null} />{review ? <p className="text-sm">{reviewLink}</p> : null}</div>
-        : none && review ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
+      {none && unchecked ? <div className="grid gap-3"><NoFindings check={check} fallback={null} />{reviewLink ? <p className="text-sm">{reviewLink}</p> : null}</div>
+        : none && reviewLink ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
           {reviewLink}</p>
         : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
         : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
@@ -666,6 +667,7 @@ function Body() {
   // what of the Needs review tab needs a person (the same query the summary reads): its badge and the Findings tab's note say this number
   const possibleCounts = usePossibleCounts(id, findingsOn).data
   const review = possibleCounts ? needsPerson(possibleCounts) : 0
+  const undecided = possibleCounts ? Object.values(possibleCounts.groups).reduce((a, b) => a + b, 0) - review : 0
   // the lines the box says wait for their version, the most exploited first: the check card names one of them
   const waitingLines = useMemo(() => (possibleCounts?.version_waiting ?? []).flatMap((w) => (w.software ? [w.software.id] : [])), [possibleCounts])
   const first = useFirstFix(id, findingsOn)
@@ -752,7 +754,7 @@ function Body() {
   // checks (slot device.panels: Last checks, trap hits).
   const tabs = [
     ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
-      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} check={check}
+      panel: <FindingsTab id={a.id} summary={summary} review={review} undecided={undecided} activeId={finding} onOpen={openFinding} check={check}
         card={<CheckCard d={d} name={name} waiting={waitingLines} onAdd={(w) => { setAddWith(w); setAdding(true) }} />} /> }] : []),
     ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(review, t('findings:tabs.reviewBadge')),
       panel: <DevicePossible assetId={a.id} /> }] : []),

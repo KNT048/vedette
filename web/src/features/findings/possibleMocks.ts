@@ -91,8 +91,8 @@ function supportEnded(device?: string): PossibleCounts['support_ended'] {
       const software = on[0]!.q.software!
       return { device: deviceRef(assetOf(id)!), software, count: new Set(on.map((it) => it.cve)).size, skipped: versionSkips.get().includes(`${id}|${software.id}`) }
     })
-    return { software: its[0]!.q.software!.name, ...its[0]!.q.ended!, count: new Set(its.map((it) => it.cve)).size, devices, skipped: devices.every((d) => d.skipped) }
-  }).sort((a, b) => Number(a.skipped) - Number(b.skipped) || b.count - a.count)
+    return { software: its[0]!.q.software!.name, ...its[0]!.q.ended!, cves: [...new Set(its.map((it) => it.cve))].sort().reverse(), devices, skipped: devices.every((d) => d.skipped) }
+  }).sort((a, b) => Number(a.skipped) - Number(b.skipped) || b.cves.length - a.cves.length)
 }
 
 const VERSION_REASONS: UndecidedReason[] = ['no_version', 'every_version', 'version_from_network', 'platform_unknown', 'package_unknown', 'attribute_unknown']
@@ -130,11 +130,11 @@ function olderBuildOf(it: Item): PossibleRow['older_build'] {
 }
 /** Covered by an update the line already needs (the server's deferred): a seeded group, undecided, not waiting for the distribution. */
 const deferredOf = (it: Item): PossibleRow['deferred'] => (it.q.deferred && it.state === 'possible' && !POSSIBLE_EXPLOITED.has(it.cve) && !distroPendingOf(it) ? it.q.deferred : null)
-/** The group of Needs review a CVE is in (the server's reviewGroup, in short); null for a settled row. */
+/** The group of Needs review a CVE is in (the server's reviewGroup, in short); null for a settled row and one of a program out of support. */
 function groupOf(it: Item): PossibleRow['group'] {
   // nothing under way: an exploited CVE is never left there, a person looks at it
   const silent = POSSIBLE_EXPLOITED.has(it.cve) ? 'you' : 'undecided'
-  if (it.state === 'settled') return null
+  if (it.state === 'settled' || endedOf(it)) return null
   if (it.state === 'proposal') return 'confirm'
   if (deferredOf(it)) return 'update'
   if (distroPendingOf(it)) {
@@ -286,7 +286,7 @@ export const possibleHandlers = [
     if (state !== null && !['possible', 'proposal', 'settled'].includes(state)) return { items: [], total: 0, counts: possibleCounts(device ?? undefined) }
     const q = (p.get('q') ?? '').trim().toLowerCase()
     const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    const all = items(device).filter((it) => !waitingOf(it) && !endedOf(it) && (state ? it.state === state : it.state !== 'settled')).map(row)
+    const all = items(device).filter((it) => !waitingOf(it) && (!endedOf(it) || it.cve.toLowerCase() === q) && (state ? it.state === state : it.state !== 'settled')).map(row)
       .filter((r) => !q || has(r.cve) || has(r.device.name) || has(r.device.ip) || has(r.software?.name))
     const offset = Number(p.get('offset') ?? 0)
     const limit = Math.min(Math.max(Number(p.get('limit') ?? PAGE_DEFAULT), 1), PAGE_MAX)

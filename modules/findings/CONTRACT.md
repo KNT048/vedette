@@ -1369,9 +1369,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   release line an end that has come (`ReleaseLine.EOL`) and the installed build is the maker's own (`makersBuild`: never a
   distribution's package, an operating system or another maker's build; `supportLineOf`: a name that says the line is supported
   wins), or, with no finding anchor, when a record tags it unsupported as above. Its undecided CVEs that are on no exploited
-  list, named by no signal and with no rejected answer are not deferred but marked `PossibleItem.SupportEnded`: listed in no
-  row and counted in no possible count, never researched, one entry per program name and release line over all devices
-  (`PossibleCounts.support_ended`), one item each on the device badge, skipped like a version prompt. An open finding whose fix
+  list, named by no signal and with no rejected answer are not deferred but marked `PossibleItem.SupportEnded`: counted in no
+  possible count and no group, never researched, one entry per program name and release line over all devices that names them
+  (`PossibleCounts.support_ended`, `cves`), one item each on the device badge, skipped like a version prompt. Their rows are read
+  by a search for the whole CVE ID alone (the CVE's page shows what the AI found of it). An open finding whose fix
   is a release on another line still supported keeps the update as the action (`fixLeaves`). `TestSupportEnded_*`,
   `TestMakersBuild`, `TestSupportLineOf_NamesThatDisagree`.
   **Groups** (`reviewgroup.go`): every possible CVE not settled is in one of you, confirm, checking, waiting, undecided and

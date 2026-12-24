@@ -67,7 +67,8 @@ describe('Possible findings under Needs review', () => {
     const rows = chips.reduce((a, b) => a + b, 0)
     // a line with no version and a program out of support are one item of Needs you each, never their CVEs one by one: none is a listed row
     expect(c.version_waiting.length).toBeGreaterThan(0)
-    expect(c.support_ended).toEqual([expect.objectContaining({ software: '.NET Runtime', line: '6', count: 4 })])
+    expect(c.support_ended).toEqual([expect.objectContaining({ software: '.NET Runtime', line: '6' })])
+    expect(c.support_ended[0]!.cves).toHaveLength(4)
     expect(rows).toBe(listed.size + c.version_waiting.length + c.support_ended.length)
     // the tab's count is what needs a person, and the public targets' CVEs not proved
     const unproved = records.get().filter((r) => r.state === 'open' && isWeak(r.id)).length

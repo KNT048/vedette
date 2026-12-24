@@ -2,6 +2,7 @@ package findings
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -95,7 +96,7 @@ func TestSupportEnded_ALineOutOfSupportIsOneItem(t *testing.T) {
 			t.Fatalf("support ended: %+v", counts.SupportEnded)
 		}
 		got := counts.SupportEnded[0]
-		if got.Software != lanternProduct || got.Line != "6.0" || got.Ended == nil || *got.Ended != "2024-11-12" || got.CVE != nil || got.Count != 2 ||
+		if got.Software != lanternProduct || got.Line != "6.0" || got.Ended == nil || *got.Ended != "2024-11-12" || got.CVE != nil || !slices.Equal(got.CVEs, []string{cveLineLater, cveLineQuiet}) ||
 			len(got.Devices) != 2 || got.Devices[0].Count != 2 || got.Skipped {
 			t.Errorf("entry %+v", got)
 		}
@@ -107,6 +108,18 @@ func TestSupportEnded_ALineOutOfSupportIsOneItem(t *testing.T) {
 		}
 		if b := badge(t, e, "pc-01"); b.SupportEnded != 1 || b.Possible != 1 {
 			t.Errorf("badge %+v", b)
+		}
+		// a search by the whole ID finds what the box knows of the CVE, in no group; a shorter one only the rows of the list
+		for q, want := range map[string]string{strings.ToLower(cveLineQuiet): cveLineQuiet, cveLineQuiet[:len(cveLineQuiet)-1]: cveLineKEV} {
+			found, err := e.svc.Possible(t.Context(), PossibleFilter{Q: q}, Page{Limit: PageMax})
+			if err != nil || len(found.Items) != 2 || found.Counts.Groups != counts.Groups {
+				t.Fatalf("search %q: %+v %v", q, found, err)
+			}
+			for _, r := range found.Items {
+				if folded := want == cveLineQuiet; r.CVE != want || (r.Group == nil) != folded || r.Checkable == folded {
+					t.Errorf("search %q: %+v", q, r)
+				}
+			}
 		}
 		runCheck(t, e)
 		if got := researchedCVEs(fc); !slices.Equal(got, []string{cveLineKEV}) {
@@ -180,7 +193,7 @@ func TestSupportEnded_ARecordTaggedUnsupportedJoinsTheSameItem(t *testing.T) {
 		t.Fatalf("entries %+v, rows %v", counts.SupportEnded, rows)
 	}
 	got := counts.SupportEnded[0]
-	if got.Ended != nil || got.CVE == nil || *got.CVE != cveLineTagged || got.Line != "" || got.Count != 1 {
+	if got.Ended != nil || got.CVE == nil || *got.CVE != cveLineTagged || got.Line != "" || !slices.Equal(got.CVEs, []string{cveLineQuiet}) {
 		t.Errorf("entry %+v", got)
 	}
 	if _, ok := rows["pc-01|"+cveLineTagged]; !ok || len(rows) != 1 || counts.Deferred != 0 {

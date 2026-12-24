@@ -69244,11 +69244,14 @@
                                 ],
                                 "description": "The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)"
                               },
-                              "count": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes or the lists; the device badge counts the program as one)"
+                              "cves": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE of its own (not in possible, its causes or the groups; the device badge counts the program as one). The list has their rows only for a search by the whole CVE ID"
                               },
                               "devices": {
                                 "minItems": 1,
@@ -69481,7 +69484,7 @@
                               "line",
                               "ended",
                               "cve",
-                              "count",
+                              "cves",
                               "devices",
                               "skipped"
                             ],
@@ -71671,7 +71674,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null for a settled row"
+                            "description": "null for a settled row, and for one of a program out of support (counts.support_ended)"
                           },
                           "state": {
                             "type": "string",
@@ -72706,11 +72709,14 @@
                                 ],
                                 "description": "The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)"
                               },
-                              "count": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes or the lists; the device badge counts the program as one)"
+                              "cves": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE of its own (not in possible, its causes or the groups; the device badge counts the program as one). The list has their rows only for a search by the whole CVE ID"
                               },
                               "devices": {
                                 "minItems": 1,
@@ -72943,7 +72949,7 @@
                               "line",
                               "ended",
                               "cve",
-                              "count",
+                              "cves",
                               "devices",
                               "skipped"
                             ],
@@ -75467,7 +75473,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null for a settled row"
+                            "description": "null for a settled row, and for one of a program out of support (counts.support_ended)"
                           },
                           "state": {
                             "type": "string",

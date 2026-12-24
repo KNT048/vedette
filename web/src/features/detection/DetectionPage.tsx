@@ -6,6 +6,8 @@ import { PageHeader, Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { useListParams } from '@/components/common/listParams'
 import { ListToolbar } from '@/components/common/ListParts'
+import { FilterChips } from '@/components/common/FilterChips'
+import { Fresh, keepRows, useLiveRead } from '@/components/common/Fresh'
 import { EmptyState, ErrorState, Loading, QueryState } from '@/components/common/States'
 import { StateDot, type StateTone } from '@/components/common/StateDot'
 import { CveList, SeverityChip } from '@/components/common/status'
@@ -15,11 +17,11 @@ import { Select } from '@/components/ui/input'
 import { fmtAgo, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useInstallKind } from '@/lib/modules'
 import { cn } from '@/lib/utils'
-import { useAlerts, useOverview } from './api'
+import { alertsKey, useAlerts, useOverview } from './api'
 import { actionTarget } from './places'
 import { AlertLine, DayBars } from './parts'
 import { AlertDrawer } from './alertParts'
-import { ALERT_WINDOWS, type Alert, type AlertSort, type AlertWindow, type DetectionKind, type KindCount, type Overview, type Watcher, type WatcherState } from './types'
+import { ALERT_SEVERITIES, ALERT_WINDOWS, type Alert, type AlertSort, type AlertWindow, type DetectionKind, type KindCount, type Overview, type Severity, type Watcher, type WatcherState } from './types'
 
 /** A watcher's state as a dot: working, stopped (a person should look), broken, or nothing to watch with. */
 export const STATE_TONE: Record<WatcherState | 'watching' | 'quiet' | 'not_set_up', StateTone> = { watching: 'ok', quiet: 'warn', failed: 'danger', not_set_up: 'off', off: 'off', unavailable: 'off' }
@@ -193,7 +195,24 @@ function Alerts() {
     return p
   }, { replace: true, preventScrollReset: true })
   const size = list.size ?? 25
-  const q = useAlerts({ window: win, q: list.q, sort, offset: list.page * size, limit: size }, true)
+  const severity: Severity | '' = ALERT_SEVERITIES.find((x) => x === params.get('alerts.severity')) ?? ''
+  const query = { window: win, q: list.q, sort, severity, offset: list.page * size, limit: size }
+  const q = useAlerts(query, true)
+  const live = useLiveRead(q, alertsKey(query))
+  const setSeverity = (v: string) => setParams((prev) => {
+    const p = new URLSearchParams(prev)
+    if (v === 'all') p.delete('alerts.severity'); else p.set('alerts.severity', v)
+    p.delete('alerts.page')
+    return p
+  }, { replace: true, preventScrollReset: true })
+  // one URL change for both (two in a row would each start from the same URL and the second would undo the first)
+  const clearFilters = () => setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['q', 'page', 'severity']) p.delete(`alerts.${k}`); return p }, { replace: true, preventScrollReset: true })
+  const counts = q.data?.by_severity
+  // only the severities the range has (and the chosen one), each with its count
+  const severities = [
+    { value: 'all' as const, label: t('alerts.allSeverities'), count: counts ? ALERT_SEVERITIES.reduce((n, x) => n + counts[x], 0) : undefined },
+    ...ALERT_SEVERITIES.filter((x) => x === severity || (counts?.[x] ?? 0) > 0).map((x) => ({ value: x, label: t(`common:severity.${x}`), count: counts?.[x] })),
+  ]
   const href = (a: Alert) => { const p = new URLSearchParams(params); p.set('alert', a.id); return `?${p}` }
   const openAlert = (a: Alert) => { const p = new URLSearchParams(params); p.set('alert', a.id); setParams(p, { preventScrollReset: true }) }
   const title = (a: Alert) => <Link to={href(a)} preventScrollReset onClick={(e) => e.stopPropagation()} title={a.signature} className="block min-w-0 truncate font-medium text-ink no-underline underline-offset-4 hover:underline">{a.signature}</Link>
@@ -214,18 +233,20 @@ function Alerts() {
   ]
   return (
     <Section id="alerts" title={t('alerts.title')} description={t('alerts.description')}>
-      <div className="grid gap-3">
-        <ListToolbar search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('alerts.search') }}>
+      <div ref={live} className="grid gap-3">
+        <ListToolbar search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('alerts.search') }}
+          actions={<Fresh at={q.dataUpdatedAt} failed={q.isError} onRefresh={() => q.refetch()} />}>
           <Segmented label={t('alerts.window')} value={win} onChange={(v) => setParam('window', v, '7d')} options={ALERT_WINDOWS.map((w) => ({ value: w, label: t(`alerts.${WINDOW_LABEL[w]}`) }))} />
           <Select className="w-full sm:w-auto" aria-label={t('alerts.sortLabel')} value={sort} onChange={(e) => setParam('sort', e.target.value, 'last')}>
             <option value="last">{t('alerts.sortLast')}</option>
             <option value="count">{t('alerts.sortCount')}</option>
           </Select>
         </ListToolbar>
-        <QueryState query={q}>
-          {(d) => d.total === 0 && !list.q ? <EmptyState title={t('alerts.empty')} /> : (
-            <DataTable caption={t('alerts.caption')} data={d.items} columns={columns} pageSize={25} urlKey="alerts" server={{ total: d.total, list }} fillColumn="signature"
-              filtered={!!list.q} onClearFilters={() => list.set({ q: '', page: 0 })}
+        {severities.length > 2 || severity ? <FilterChips label={t('alerts.severityFilter')} value={severity || 'all'} onChange={setSeverity} options={severities} /> : null}
+        <QueryState query={keepRows(q)}>
+          {(d) => d.total === 0 && !list.q && !severity ? <EmptyState title={t('alerts.empty')} /> : (
+            <DataTable settling={q.isPlaceholderData} caption={t('alerts.caption')} data={d.items} columns={columns} pageSize={25} urlKey="alerts" server={{ total: d.total, list }} fillColumn="signature"
+              filtered={!!list.q || !!severity} onClearFilters={clearFilters}
               summary={t('alerts.summary', { count: d.total })}
               rowTone={(a) => (a.severity === 'critical' ? 'danger' : undefined)}
               onRowClick={openAlert}

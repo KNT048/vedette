@@ -697,3 +697,43 @@ func TestSummaryCountsARepeatedAlertOnEachOfItsDays(t *testing.T) {
 		t.Fatalf("summary %+v", sum)
 	}
 }
+
+func TestListNarrowsBySeverityAndCountsEachOne(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, e.fixtures()...)
+	ctx := t.Context()
+	all, err := e.svc.List(ctx, Query{Window: "7d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want SeverityCounts
+	for _, a := range all.Items {
+		want.add(a.Severity)
+	}
+	if all.BySeverity != want || want.Critical == 0 || want.Critical == all.Total {
+		t.Fatalf("counts %+v, want %+v with critical and other alerts among %d", all.BySeverity, want, all.Total)
+	}
+	for severity, n := range map[string]int{"critical": want.Critical, "high": want.High, "medium": want.Medium, "low": want.Low, "info": want.Info} {
+		v, err := e.svc.List(ctx, Query{Window: "7d", Severity: severity})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Total != n || len(v.Items) != n || v.BySeverity != want {
+			t.Errorf("%s: %d (%d items, counts %+v), want %d of %+v", severity, v.Total, len(v.Items), v.BySeverity, n, want)
+		}
+		for _, a := range v.Items {
+			if a.Severity != severity {
+				t.Errorf("%s: listed a %s alert", severity, a.Severity)
+			}
+		}
+	}
+	// the other filters narrow the counts too
+	v, err := e.svc.List(ctx, Query{Window: "7d", Device: "a-dc", Severity: "critical"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.BySeverity.Critical + v.BySeverity.High + v.BySeverity.Medium + v.BySeverity.Low + v.BySeverity.Info; got != 1 {
+		t.Errorf("counts of one device: %+v", v.BySeverity)
+	}
+}

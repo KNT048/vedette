@@ -3895,13 +3895,14 @@ func decodeCorePutSchedulesOwnerKeyParams(args [1]string, argsEscaped bool, r *h
 
 // DetectionGetDetectionAlertsParams is parameters of detection_get_detection_alerts operation.
 type DetectionGetDetectionAlertsParams struct {
-	Window DetectionGetDetectionAlertsWindow
-	Q      OptString                          `json:",omitempty,omitzero"`
-	Device OptString                          `json:",omitempty,omitzero"`
-	Cve    OptString                          `json:",omitempty,omitzero"`
-	Sort   OptDetectionGetDetectionAlertsSort `json:",omitempty,omitzero"`
-	Offset OptString                          `json:",omitempty,omitzero"`
-	Limit  OptString                          `json:",omitempty,omitzero"`
+	Window   DetectionGetDetectionAlertsWindow
+	Q        OptString                              `json:",omitempty,omitzero"`
+	Device   OptString                              `json:",omitempty,omitzero"`
+	Cve      OptString                              `json:",omitempty,omitzero"`
+	Severity OptDetectionGetDetectionAlertsSeverity `json:",omitempty,omitzero"`
+	Sort     OptDetectionGetDetectionAlertsSort     `json:",omitempty,omitzero"`
+	Offset   OptString                              `json:",omitempty,omitzero"`
+	Limit    OptString                              `json:",omitempty,omitzero"`
 }
 
 func unpackDetectionGetDetectionAlertsParams(packed middleware.Parameters) (params DetectionGetDetectionAlertsParams) {
@@ -3937,6 +3938,15 @@ func unpackDetectionGetDetectionAlertsParams(packed middleware.Parameters) (para
 		}
 		if v, ok := packed[key]; ok {
 			params.Cve = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "severity",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Severity = v.(OptDetectionGetDetectionAlertsSeverity)
 		}
 	}
 	{
@@ -4215,6 +4225,62 @@ func decodeDetectionGetDetectionAlertsParams(args [0]string, argsEscaped bool, r
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "cve",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: severity.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "severity",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSeverityVal DetectionGetDetectionAlertsSeverity
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSeverityVal = DetectionGetDetectionAlertsSeverity(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Severity.SetTo(paramsDotSeverityVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Severity.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "severity",
 			In:   "query",
 			Err:  err,
 		}

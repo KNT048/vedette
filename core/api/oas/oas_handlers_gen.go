@@ -20362,7 +20362,7 @@ func (s *Server) handleCorePutSchedulesOwnerKeyRequest(args [1]string, argsEscap
 // Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and
 // hour, with the CVE ids they name, the attacked device's findings for those CVEs and the incident
 // that groups them. Searched by the box over the signature, category, addresses, device names and CVE
-// ids; filtered by device (source or destination) and CVE; ordered by the newest last event
+// ids; filtered by device (source or destination), CVE and severity; ordered by the newest last event
 // (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200).
 // 400 bad_window, invalid_cve.
 //
@@ -20443,7 +20443,7 @@ func (s *Server) handleDetectionGetDetectionAlertsRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DetectionGetDetectionAlertsOperation,
-			OperationSummary: "Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device's findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination) and CVE; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve",
+			OperationSummary: "Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device's findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination), CVE and severity; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve",
 			OperationID:      "detection_get_detection_alerts",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -20464,6 +20464,10 @@ func (s *Server) handleDetectionGetDetectionAlertsRequest(args [0]string, argsEs
 					Name: "cve",
 					In:   "query",
 				}: params.Cve,
+				{
+					Name: "severity",
+					In:   "query",
+				}: params.Severity,
 				{
 					Name: "sort",
 					In:   "query",

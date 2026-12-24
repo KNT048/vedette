@@ -67,14 +67,39 @@ type IncidentRefAPI struct {
 
 // AlertsView is the answer of GET /detection/alerts.
 type AlertsView struct {
-	Items []Alert `json:"items"`
-	Total int     `json:"total"`
+	Items      []Alert        `json:"items"`
+	Total      int            `json:"total"`
+	BySeverity SeverityCounts `json:"by_severity"`
+}
+
+// SeverityCounts are the alerts that match every filter but the severity one, by severity: the numbers of the filter's choices.
+type SeverityCounts struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Medium   int `json:"medium"`
+	Low      int `json:"low"`
+	Info     int `json:"info"`
+}
+
+func (c *SeverityCounts) add(severity string) {
+	switch severity {
+	case "critical":
+		c.Critical++
+	case "high":
+		c.High++
+	case "medium":
+		c.Medium++
+	case "low":
+		c.Low++
+	default:
+		c.Info++
+	}
 }
 
 // Query is the filter of the alert list.
 type Query struct {
-	Window, Q, Device, CVE, Sort string
-	Offset, Limit                int
+	Window, Q, Device, CVE, Sort, Severity string
+	Offset, Limit                          int
 }
 
 // affected says whether the attacked device is affected by a CVE the alert names: an open linked finding.
@@ -259,19 +284,31 @@ func (s *Service) link(ctx context.Context, alerts []Alert, withIncident bool) e
 		if a.affected(linked) {
 			a.Severity = "critical"
 		}
-		if withIncident && s.cfg.Incidents != nil {
-			sid := int64(-1)
-			if a.SID != nil {
-				sid = *a.SID
-			}
-			source, target := IncidentKey(a.SrcIP, a.CVEs, sid, a.Signature)
-			ref, ok, err := s.cfg.Incidents.Intrusion(ctx, source, target, a.lastTS)
-			if err != nil {
-				return err
-			}
-			if ok {
-				a.Incident = &IncidentRefAPI{ID: ref.ID, Status: ref.Status}
-			}
+	}
+	if withIncident {
+		return s.incidents(ctx, alerts)
+	}
+	return nil
+}
+
+// incidents fills the incident of each alert.
+func (s *Service) incidents(ctx context.Context, alerts []Alert) error {
+	if s.cfg.Incidents == nil {
+		return nil
+	}
+	for i := range alerts {
+		a := &alerts[i]
+		sid := int64(-1)
+		if a.SID != nil {
+			sid = *a.SID
+		}
+		source, target := IncidentKey(a.SrcIP, a.CVEs, sid, a.Signature)
+		ref, ok, err := s.cfg.Incidents.Intrusion(ctx, source, target, a.lastTS)
+		if err != nil {
+			return err
+		}
+		if ok {
+			a.Incident = &IncidentRefAPI{ID: ref.ID, Status: ref.Status}
 		}
 	}
 	return nil
@@ -312,6 +349,17 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 	if needle := strings.ToLower(strings.TrimSpace(q.Q)); needle != "" {
 		rows = slices.DeleteFunc(rows, func(a Alert) bool { return !a.matches(needle) })
 	}
+	// the severity is computed when read (the attacked device's findings), so every row is rated before the filter and the counts
+	if err := s.link(ctx, rows, false); err != nil {
+		return AlertsView{}, err
+	}
+	var counts SeverityCounts
+	for _, a := range rows {
+		counts.add(a.Severity)
+	}
+	if q.Severity != "" {
+		rows = slices.DeleteFunc(rows, func(a Alert) bool { return a.Severity != q.Severity })
+	}
 	if q.Sort == "count" {
 		slices.SortStableFunc(rows, func(x, y Alert) int { return cmp.Or(cmp.Compare(y.Count, x.Count), strings.Compare(x.ID, y.ID)) })
 	} else {
@@ -326,10 +374,10 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 	}
 	off := min(max(q.Offset, 0), total)
 	page := rows[off:min(off+limit, total)]
-	if err := s.link(ctx, page, true); err != nil {
+	if err := s.incidents(ctx, page); err != nil {
 		return AlertsView{}, err
 	}
-	return AlertsView{Items: slices.Clip(page), Total: total}, nil
+	return AlertsView{Items: slices.Clip(page), Total: total, BySeverity: counts}, nil
 }
 
 func (a Alert) matches(needle string) bool {

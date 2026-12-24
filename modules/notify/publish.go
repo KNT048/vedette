@@ -98,8 +98,25 @@ func (s *Service) Publish(ctx context.Context, n Notice) error {
 		if first, err := events.Claim(ctx, tx); err != nil || !first { // from an event handler: its place is stored with the notice
 			return err
 		}
+		if n.Kind == KindIncident && n.ID != "" {
+			if told, err := toldOrQueued(ctx, tx, n.ID); err != nil || told {
+				return err
+			}
+		}
 		return s.enqueue(ctx, tx, n)
 	})
+}
+
+// toldOrQueued says whether a message of this id waits in the queue or has reached a channel: a caller that names its notice
+// says one thing, however often it says it. One that only failed, or had no channel to go to, is taken again.
+func toldOrQueued(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	var told bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notify_pending WHERE notice_id = ?)
+		OR EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND ref_id = ? AND ok = 1)`, id, id).Scan(&told)
+	if err != nil {
+		return false, fmt.Errorf("notify: read whether a notice was told: %w", err)
+	}
+	return told, nil
 }
 
 // tellsUrgency says whether a notice of this finding event tells the urgency of its findings: the ones a finding is told only once at.

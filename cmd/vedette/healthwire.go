@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -93,6 +94,30 @@ func healthChecks(ctx context.Context, d deps, p healthParts) (*health.Registry,
 type healthBox struct {
 	d *deps
 	p healthParts
+	// scannerSeen is that a scan worker has ever reported (nil: not remembered): read from the database at the start.
+	scannerSeen *atomic.Bool
+}
+
+const scannerMark = "scan_worker"
+
+// scannerHeard says whether a scan worker has ever reported, and records the first report.
+func (b healthBox) scannerHeard() bool {
+	if b.scannerSeen != nil && b.scannerSeen.Load() {
+		return true
+	}
+	if b.d.SensorDispatcher == nil || !b.d.SensorDispatcher.Heard() {
+		return false
+	}
+	if b.scannerSeen != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := health.Mark(ctx, b.d.DB, scannerMark, b.d.Clock()); err != nil {
+			b.d.Log.WarnContext(ctx, "health: could not record that a scan worker reported", "error", err)
+		} else {
+			b.scannerSeen.Store(true)
+		}
+	}
+	return true
 }
 
 func (b healthBox) Enabled(module string) bool { return b.d.Reg.Enabled(module) }
@@ -109,7 +134,7 @@ func (b healthBox) Installed(n health.Need) bool {
 		if b.p.appliance {
 			return b.d.Reg.Enabled("sensor-active")
 		}
-		return b.d.SensorDispatcher != nil && b.d.SensorDispatcher.Heard()
+		return b.scannerHeard()
 	}
 	return false
 }
@@ -121,7 +146,13 @@ func newHealth(ctx context.Context, d *deps, p healthParts) (*health.Engine, err
 		return nil, err
 	}
 	notifier := newNotify(d)
-	e, err := health.New(health.Config{DB: d.DB, Registry: reg, Box: healthBox{d, p}, Sink: notifier.HealthSink(), Version: version,
+	box := healthBox{d: d, p: p, scannerSeen: &atomic.Bool{}}
+	seen, err := health.Marked(ctx, d.DB, scannerMark)
+	if err != nil {
+		return nil, err
+	}
+	box.scannerSeen.Store(seen)
+	e, err := health.New(health.Config{DB: d.DB, Registry: reg, Box: box, Sink: notifier.HealthSink(), Version: version,
 		Busy: func(ctx context.Context) bool { return d.OS != nil && d.OS.Busy(ctx) }, Log: d.Log, Clock: d.Clock})
 	if err != nil {
 		return nil, err

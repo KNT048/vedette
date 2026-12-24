@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/sensorlink"
+	sensoractive "github.com/knt048/vedette/modules/sensor-active"
 )
 
 // Every check the box wires registers (each code is in the catalogue, no name twice) and reads a new box without failing and
@@ -41,4 +44,36 @@ func TestWiringTheSystemLogChecksRegisterAndAQuietBoxHasNoProblem(t *testing.T) 
 		}
 	}
 	t.Logf("%d checks, %d codes", len(checks), len(covered))
+}
+
+// That a scan worker reported once is known after a restart: a worker that then stays away is a problem, not a part the
+// box does not have.
+func TestAScanWorkerThatReportedOnceIsStillExpectedAfterARestart(t *testing.T) {
+	s := newStackWith(t, func(d *deps) {
+		d.DataDir = t.TempDir()
+		d.SensorDispatcher = sensoractive.NewDispatcher(sensoractive.DispatcherOptions{})
+	})
+	box := healthBox{d: s.d, scannerSeen: &atomic.Bool{}}
+	if box.Installed(health.NeedScanner) {
+		t.Fatal("nothing has reported")
+	}
+	if _, err := s.d.SensorDispatcher.ActiveHeartbeat(t.Context(), &sensorlink.ActiveHeartbeat{Version: "1.0.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if !box.Installed(health.NeedScanner) {
+		t.Fatal("it reported")
+	}
+	if seen, err := health.Marked(t.Context(), s.d.DB, scannerMark); err != nil || !seen {
+		t.Fatal(seen, err)
+	}
+	restarted := healthBox{d: s.d, scannerSeen: &atomic.Bool{}}
+	restarted.d.SensorDispatcher = sensoractive.NewDispatcher(sensoractive.DispatcherOptions{})
+	seen, err := health.Marked(t.Context(), s.d.DB, scannerMark)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted.scannerSeen.Store(seen)
+	if !restarted.Installed(health.NeedScanner) {
+		t.Fatal("forgotten")
+	}
 }

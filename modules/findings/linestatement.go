@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -818,18 +819,16 @@ func versionAtMost(id CheckID, x string) (atMost, ok bool) {
 // asCheck is the reading as the lists show a check of a possible CVE: decided by the AI, the verdict it gives this version (unsure when
 // it decides nothing here, or when a "not affected" comes from a page that is not the vendor's), the quote and its page.
 func (st LineStatement) asCheck(id CheckID) Check {
-	verdict := st.verdictFor(id)
-	if verdict == "" {
-		verdict = VerdictUnsure
-	}
+	held := st.heldVerdict(id) // an answer no rule could use: a proposal a person accepts or rejects
+	verdict := cmp.Or(held, st.verdictFor(id), VerdictUnsure)
 	c := Check{Key: st.Key, CVE: st.CVE, ID: id, DecidedBy: DecidedAI, Verdict: verdict, Reason: cleanOr(st.Reason, "The AI read the vendor's statement."),
 		Quote: st.Quote, Model: st.Model, Profile: st.Profile, ActivityID: st.Activity, CheckedBy: st.AskedBy, CheckedAt: st.AskedAt,
 		RejectedBy: st.RejectedBy, RejectedAt: st.RejectedAt, Sources: []CheckSource{}, Reading: &st}
 	if st.URL != "" {
 		c.Sources = []CheckSource{{URL: st.URL, Status: "ok", Cited: st.QuoteFound}}
 	}
-	if held := st.heldVerdict(id); held != "" {
-		c.Verdict, c.Confidence, c.held = held, ConfidenceLikely, true
+	if held != "" {
+		c.Confidence, c.held = ConfidenceLikely, true
 		c.Reason = oneLine("Vedette did not take this by itself: "+st.heldWhy()+". "+st.Reason, 600)
 		return c
 	}

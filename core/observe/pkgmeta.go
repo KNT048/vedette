@@ -4,8 +4,6 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/knt048/vedette/core/debver"
 )
 
 // Who built an installed package (PkgMeta.Origin).
@@ -68,6 +66,9 @@ var packageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
 // labelRE is an archive label: letters, digits and the punctuation archive names use; no quote, bracket, '@' or control character.
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/(),&~-]*$`)
 
+// debianVersionRE is a Debian version ("1:9.6p1-3ubuntu13.5"): every text it takes is one core/debver compares.
+var debianVersionRE = regexp.MustCompile(`^(?:[0-9]{1,9}:)?[0-9](?:[A-Za-z0-9.+~-]*[A-Za-z0-9.+~])?$`)
+
 // Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the three values, a host that
 // is not a DNS name, a label with other characters or an address, a source package that is not a package name, a source version that is
 // not a Debian version); Archive and Vendor
@@ -83,7 +84,7 @@ func (m PkgMeta) Clean() PkgMeta {
 	if packageNameRE.MatchString(m.SourcePackage) {
 		out.SourcePackage = m.SourcePackage
 	}
-	if len(m.SourceVersion) <= maxMetaVer && debver.Valid(m.SourceVersion) {
+	if len(m.SourceVersion) <= maxMetaVer && debianVersionRE.MatchString(m.SourceVersion) {
 		out.SourceVersion = m.SourceVersion
 	}
 	return out

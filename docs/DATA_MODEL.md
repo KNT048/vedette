@@ -423,7 +423,8 @@ new one is numbered below it. A release whose epoch is above the previous releas
 ## 7. SQLite
 
 - Pure Go driver (`modernc.org/sqlite`), no cgo. Pragmas: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`,
-  `busy_timeout=5000`; the journal mode is read back at open.
+  `busy_timeout=5000`; the journal mode is read back at open. The writer also sets `journal_size_limit`: once the content of the
+  write-ahead log is in the database file, the log's file is cut back to 64 MB.
 - One writer connection (writes are queued) and a pool of read-only readers (`query_only`).
 - Only the `vedette` process opens the database. Sensors, the honeypot and scanners send their results to it; they never get a
   database file.

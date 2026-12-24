@@ -389,8 +389,12 @@ var recordSkipVendors = map[string]bool{"juniper": true, "microsoft": true}
 // the CNA's rows of the record's other products, which only ever say "affected" (otherRecordRows).
 func kevRecordView(ctx context.Context, q queryer, only ...string) (aff map[string][]AffectedRow, src map[string]string, nvd map[string]bool, err error) {
 	filter, args := onlyCVEs("k.cve", only)
+	source := "k.source_id"
+	if only != nil {
+		source = "+k.source_id" // the few are looked up by their CVE, as kevCVEs does
+	}
 	rows, err := q.QueryContext(ctx, `SELECT k.cve, k.vendor, k.product, EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'nvd') FROM feeds_kev k
-WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')`+filter+`
+WHERE `+source+` IN ('cisa-kev', 'vulncheck-kev')`+filter+`
   AND k.list = (SELECT k2.list FROM feeds_kev k2 WHERE k2.cve = k.cve AND k2.source_id IN ('cisa-kev', 'vulncheck-kev') ORDER BY `+ownerOrder+` LIMIT 1)
   AND EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'cna' AND `+genericRowSQL+`)`, args...)
 	if err != nil {

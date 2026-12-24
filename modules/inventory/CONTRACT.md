@@ -877,6 +877,12 @@ log on its own goroutine. The payloads are JSON (`AssetEvent`, `MatchEvent`, `Se
 Inventory listens to `findings.finding.created`, `findings.finding.urgency_raised` and `honeypot.hit.created` (a device earns review),
 and to the feeds events (re-match: `feeds.vuln.new_kev`, `feeds.vuln.updated`, `feeds.ranges.updated`, `feeds.sync.baseline`).
 
+A write that changes what `MatchInput` gives for a device must announce it in its transaction: `inventory.software.changed` for
+its software, `inventory.asset.updated` with `match` set for its OS, model or other fields. Findings matches the device again on
+these events and drops what it keeps of the device for its pages (`findings.kept-lists`, findings `DevicesChanged`, findings
+INV-74). Without the event the device waits for the hourly match pass, and those pages can show the old answer for up to 10
+minutes.
+
 ## Dependencies
 
 - **Depends on**: `core`, `feeds` (the `KEV` port for matching and the catalogue; with feeds off the catalogue uses

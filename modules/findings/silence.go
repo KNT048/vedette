@@ -343,8 +343,8 @@ func packageRelease(v string) (string, bool) {
 		return "", false
 	}
 	v = v[:i]
-	if _, real, ok := strings.Cut(v, "+really"); ok {
-		v = real
+	if _, stated, ok := strings.Cut(v, "+really"); ok {
+		v = stated
 	}
 	v, _, _ = strings.Cut(v, "+")
 	v, _, _ = strings.Cut(v, "~ds")

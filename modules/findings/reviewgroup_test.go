@@ -104,10 +104,7 @@ func TestReviewGroups_EveryKindOfRowAddsUp(t *testing.T) {
 		e.feeds.vulns = append(e.feeds.vulns, Vuln{CVE: cve(n), Releases: lanternLines("2024-11-12")})
 		return cve(n)
 	}
-	listed := func(n int) string {
-		e.feeds.vulns = append(e.feeds.vulns, Vuln{CVE: cve(n)})
-		return cve(n)
-	}
+	listed := func(n int) { e.feeds.vulns = append(e.feeds.vulns, Vuln{CVE: cve(n)}) }
 	insert := func(id, sw, c, kind string, d QuestionDetail) {
 		t.Helper()
 		b, err := json.Marshal(d)

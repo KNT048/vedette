@@ -37,7 +37,7 @@ import { HandleDialog } from './HandleDialog'
 import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
 import { rowOrder } from './order'
-import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
+import { asAsset, deviceIcon, deviceLink, endedName, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { useStepWords } from './rest'
 import { when } from './sections'
 import { fmtDate } from '@/lib/format'
@@ -295,7 +295,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         {/* an update does not bring the support back: install it, then move */}
         {past.map((e) => (
           <span key={`ended-${e.software}|${e.line}`} data-testid="fix-support-ended">
-            {e.ended ? t('byFix.supportEnded', { software: e.line ? `${e.software} ${e.line}` : e.software, day: fmtDate(e.ended) }) : t('byFix.unsupported', { software: e.line ? `${e.software} ${e.line}` : e.software })}
+            {e.ended ? t('byFix.supportEnded', { software: endedName(e), day: fmtDate(e.ended) }) : t('byFix.unsupported', { software: endedName(e) })}
           </span>
         ))}
         {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}

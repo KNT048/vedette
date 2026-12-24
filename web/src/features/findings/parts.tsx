@@ -181,3 +181,9 @@ export function shortLine(name: string, version: string | null | undefined): str
   const word = words.find((w) => !MAKERS.has(w.toLowerCase()) && !/\d/.test(w)) ?? words[0] ?? ''
   return [word, version].filter(Boolean).join(' ')
 }
+
+/** A program out of support with its release line: ".NET Runtime 6"; a name that holds the line already stays as it is
+ *  ("Microsoft.NETCore.App 6.0.25 (x64)" of line 6). */
+export function endedName({ software, line }: { software: string; line: string }): string {
+  return !line || ` ${software} `.replace(/[^\w.]+/g, ' ').includes(` ${line}`) ? software : `${software} ${line}`
+}

@@ -1793,16 +1793,17 @@
     "acceptNotOn_one": "Accept {{count}} as not affected on {{device}}",
     "acceptNotOn_other": "Accept {{count}} as not affected on {{device}}",
     "ended": {
-      "on": "{{software}}: support ended on {{day}}.",
-      "record": "{{software}}: its vendor no longer supports it ({{cve}}).",
-      "body_one": "Its vendor no longer says whether new CVEs affect it ({{n}} undecided). Move to a supported release.",
-      "body_other": "Its vendor no longer says whether new CVEs affect it ({{n}} undecided). Move to a supported release.",
+      "title": "Out of support: move to a supported release.",
+      "body": "The vendor no longer says whether new CVEs affect these programs.",
+      "on": "ended {{day}}",
+      "record": "unsupported, says {{cve}}",
       "devicesOf_one": "Show the {{count}} device with {{software}}",
       "devicesOf_other": "Show the {{count}} devices with {{software}}",
       "skipOf": "Skip the end of support of {{software}}",
       "unskipOf": "Stop skipping the end of support of {{software}}",
       "unskipOn": "Stop skipping the end of support of {{software}} on {{device}}",
-      "undecided": "{{n}} undecided"
+      "undecided_one": "{{n}} CVE undecided",
+      "undecided_other": "{{n}} CVEs undecided"
     },
     "update": {
       "toggle_one": "{{n}} more CVE is checked again after updates that are already due",

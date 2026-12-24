@@ -207,8 +207,8 @@ describe('a program out of support', () => {
     server.use(http.post('*/api/v1/findings/version-skip', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ skipped: true }) }))
     renderApp('/findings?tab=review')
     const item = await screen.findByTestId('support-ended', {}, T)
-    expect(item).toHaveTextContent('.NET 6.0: support ended on')
-    expect(item).toHaveTextContent('Its vendor no longer says whether new CVEs affect it (89 undecided). Move to a supported release.')
+    expect(item).toHaveTextContent('Out of support: move to a supported release. The vendor no longer says whether new CVEs affect these programs.')
+    expect(item).toHaveTextContent(/\.NET 6\.0ended .*2024.*89 CVEs undecided/)
     expect(within(item).queryByRole('link', { name: 'WEB-02' })).toBeNull()
     const toggle = within(item).getByRole('button', { name: 'Show the 2 devices with .NET 6.0' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -216,6 +216,16 @@ describe('a program out of support', () => {
     expect(within(item).getByRole('link', { name: 'WEB-02' })).toHaveAttribute('href', '/devices/a-web02?tab=possible')
     await userEvent.click(within(item).getByRole('button', { name: 'Skip the end of support of .NET 6.0' }))
     await waitFor(() => expect(sent).toEqual({ lines: [{ device: 'a-web01', software: 'sw-dotnet' }, { device: 'a-web02', software: 'sw-dotnet' }], skip: true }))
+  })
+
+  it('several are one list that explains itself once; a name that holds its line does not say it twice, one device is named', async () => {
+    const app = { ...dotnet, software: 'Microsoft.NETCore.App 6.0.25 (x64)', line: '6', count: 81, devices: [{ device: other, software: sw, count: 81, skipped: false }] }
+    serve([], [], { support_ended: [dotnet, app] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('support-ended', {}, T)
+    expect(within(item).getAllByText('Out of support: move to a supported release.')).toHaveLength(1)
+    expect(within(item).getByText('Microsoft.NETCore.App 6.0.25 (x64)')).toBeInTheDocument()
+    expect(within(item).getByRole('link', { name: 'WEB-02' })).toBeInTheDocument()
   })
 
   it('is said on the program\'s card in By fix and on its row of the Software tab', async () => {
@@ -235,7 +245,7 @@ describe('a program out of support', () => {
     serve([], [], { support_ended: [{ ...dotnet, ended: null, cve: 'CVE-2026-1', line: '', skipped: true }] })
     renderApp('/findings?tab=review')
     await userEvent.click(await screen.findByRole('button', { name: 'Show 1 skipped' }, T))
-    expect(screen.getByTestId('support-ended')).toHaveTextContent('.NET: its vendor no longer supports it (CVE-2026-1).')
+    expect(screen.getByTestId('support-ended')).toHaveTextContent('.NETunsupported, says CVE-2026-1')
     expect(screen.getByRole('button', { name: 'Stop skipping the end of support of .NET' })).toBeInTheDocument()
   })
 })

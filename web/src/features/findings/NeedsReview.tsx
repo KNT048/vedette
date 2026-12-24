@@ -32,7 +32,7 @@ import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview, useSkipVersion } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
-import { asAsset, shortLine } from './parts'
+import { asAsset, endedName, shortLine } from './parts'
 import { NotAdded, NotAddedChip } from './NotAdded'
 import { MitigateDialog } from './Mitigate'
 import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, CoveredLines, heldLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, rowKey, Settled, useCause, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
@@ -245,9 +245,10 @@ function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine
   const [editing, setEditing] = useState<WaitingLine | null>(null)
   const [showSkipped, setShowSkipped] = useState(false)
   const skipped = lines.filter((w) => w.skipped).length + ended.filter((e) => e.skipped).length
+  const programs = ended.filter((e) => showSkipped || !e.skipped)
   return (
     <div className="grid gap-1" data-testid="version-waiting">
-      {ended.filter((e) => showSkipped || !e.skipped).map((e) => <EndedLine key={`${e.software}|${e.line}|${e.cve ?? ''}`} e={e} devices={devices} />)}
+      {programs.length ? <EndedPrograms ended={programs} devices={devices} /> : null}
       {lines.filter((w) => showSkipped || !w.skipped).map((w) => {
         const sw = w.software?.name ?? t('nr.version.firmware')
         if (w.reason === 'windows_revision') return <WindowsRevisionLine key={`${w.device.id}|${w.software?.id ?? ''}`} w={w} devices={devices} onType={() => setEditing(w)} />
@@ -274,41 +275,52 @@ function Prompts({ ended, lines, devices }: { ended: Ended[]; lines: WaitingLine
   )
 }
 
-/** One program on a release line out of support: what that means, how many CVEs nothing decides, its devices behind a toggle and one
- *  Skip for all of them. */
-function EndedLine({ e, devices }: { e: Ended; devices: boolean }) {
+/** The programs on a release line out of support: what that means said once, then a row each: the day it ended, how many CVEs nothing
+ *  decides, its device (several behind a toggle) and one Skip for all of them. */
+function EndedPrograms({ ended, devices }: { ended: Ended[]; devices: boolean }) {
+  const { t } = useTranslation('findings')
+  return (
+    <div className="rounded-md border border-rule text-sm" data-testid="support-ended">
+      <p className="px-3 py-2"><span className="font-medium">{t('nr.ended.title')}</span> <span className="text-muted">{t('nr.ended.body')}</span></p>
+      <ul>{ended.map((e) => <EndedRow key={`${e.software}|${e.line}|${e.cve ?? ''}`} e={e} devices={devices} />)}</ul>
+    </div>
+  )
+}
+
+function EndedRow({ e, devices }: { e: Ended; devices: boolean }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const skip = useSkipVersion()
   const [open, setOpen] = useState(false)
-  const software = e.line ? `${e.software} ${e.line}` : e.software
+  const software = endedName(e)
   const send = (rows: Ended['devices'], on: boolean) => skip.mutate({ lines: rows.map((d) => ({ device: d.device.id, software: d.software.id })), skip: on },
     { onError: (err) => toast.error(errorText(err)) })
   // what the one button does: skip every installation not skipped yet, or bring them all back
   const rows = e.skipped ? e.devices : e.devices.filter((d) => !d.skipped)
+  const device = (d: Ended['devices'][number]) => <Link to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} className="link">{d.device.name}</Link>
   return (
-    <div className="grid gap-1 rounded-md border border-rule px-3 py-2 text-sm" data-testid="support-ended">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <span className="min-w-0 py-1">
-          <span className="font-medium">{e.ended ? t('nr.ended.on', { software, day: fmtDate(e.ended) }) : t('nr.ended.record', { software, cve: e.cve })}</span>{' '}
-          {t('nr.ended.body', { count: e.count, n: fmt(e.count) })}
+    <li className="border-t border-rule px-3 py-1">
+      <div className="flex items-center justify-between gap-x-4">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 py-1">
+          <span className="font-medium">{software}</span>
+          <span className="text-muted">{e.ended ? t('nr.ended.on', { day: fmtDate(e.ended) }) : t('nr.ended.record', { cve: e.cve })}</span>
+          <span className="text-muted">{t('nr.ended.undecided', { count: e.count, n: fmt(e.count) })}</span>
+          {!devices ? null : e.devices.length === 1 ? device(e.devices[0]!)
+            : <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} label={t('nr.ended.devicesOf', { count: e.devices.length, software })}>{t('nr.distro.devices', { count: e.devices.length })}</ExpandToggle>}
         </span>
-        <span className="flex flex-wrap items-center gap-3">
-          <Button size="sm" variant="ghost" disabled={!roles.operator} busy={skip.isPending} busyLabel={t('common:busy.saving')}
-            title={roles.needOperator ?? (e.skipped ? undefined : t('nr.version.skipHint'))}
-            aria-label={t(e.skipped ? 'nr.ended.unskipOf' : 'nr.ended.skipOf', { software })} onClick={() => send(rows, !e.skipped)}>
-            {t(e.skipped ? 'nr.version.unskip' : 'nr.version.skip')}
-          </Button>
-        </span>
+        <Button size="sm" variant="ghost" className="shrink-0" disabled={!roles.operator} busy={skip.isPending} busyLabel={t('common:busy.saving')}
+          title={roles.needOperator ?? (e.skipped ? undefined : t('nr.version.skipHint'))}
+          aria-label={t(e.skipped ? 'nr.ended.unskipOf' : 'nr.ended.skipOf', { software })} onClick={() => send(rows, !e.skipped)}>
+          {t(e.skipped ? 'nr.version.unskip' : 'nr.version.skip')}
+        </Button>
       </div>
-      {devices ? <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} label={t('nr.ended.devicesOf', { count: e.devices.length, software })}>{t('nr.distro.devices', { count: e.devices.length })}</ExpandToggle> : null}
       {devices && open ? (
-        <ul className="grid gap-1 pl-4 text-meta text-muted">
+        <ul className="grid gap-1 pb-1 pl-4 text-meta text-muted">
           {e.devices.map((d) => (
             <li key={`${d.device.id}|${d.software.id}`} className="flex flex-wrap items-center gap-x-2">
-              <Link to={`/devices/${encodeURIComponent(d.device.id)}?tab=possible`} className="link">{d.device.name}</Link>
+              {device(d)}
               <span>{shortLine(d.software.name, d.software.version)}</span>
-              <span>{t('nr.ended.undecided', { n: fmt(d.count) })}</span>
+              <span>{t('nr.ended.undecided', { count: d.count, n: fmt(d.count) })}</span>
               {d.skipped && !e.skipped ? (
                 <Button size="sm" variant="ghost" disabled={!roles.operator} title={roles.needOperator} busy={skip.isPending} busyLabel={t('common:busy.saving')} aria-label={t('nr.ended.unskipOn', { software, device: d.device.name })}
                   onClick={() => send([d], false)}>{t('nr.version.unskip')}</Button>
@@ -317,7 +329,7 @@ function EndedLine({ e, devices }: { e: Ended; devices: boolean }) {
           ))}
         </ul>
       ) : null}
-    </div>
+    </li>
   )
 }
 

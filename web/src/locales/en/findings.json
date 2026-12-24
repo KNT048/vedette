@@ -1697,7 +1697,7 @@
       "confirm": "Your AI answered. Nothing changes until you accept.",
       "checking": "Your AI reads the vendor's page for these by itself. Nothing to do.",
       "waiting": "The distribution or NVD has not finished with these. They update by themselves.",
-      "undecided": "No published source says whether your version is affected. Answer it if you know."
+      "undecided": "Vedette found no published answer for your version. Answer it if you know."
     },
     "why": {
       "confirm": "Your AI read {{host}}: not affected",

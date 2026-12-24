@@ -138,6 +138,12 @@ export function DialogClose(props: ComponentProps<typeof DialogPrimitive.Close>)
   return <DialogPrimitive.Close {...cancelProps} {...props} />
 }
 
+/** A press on a message (a toast) over an open dialog is not a press outside it: the dialog stays. */
+export const keepUnderMessage = (e: { target: EventTarget | null; detail?: { originalEvent?: Event }; preventDefault: () => void }) => {
+  const at = e.detail?.originalEvent?.target ?? e.target
+  if (at instanceof Element && at.closest('[data-sonner-toaster]')) e.preventDefault()
+}
+
 /** `description`: one short line (about 12 words); a long explanation goes into `info` (ⓘ next to the heading, #824). */
 export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, dirty = false, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean
   /** The form holds unsaved typing: Esc, a press outside, X and Cancel ask before closing. A form deeper inside may say it with `useDialogDirty`. */
@@ -156,6 +162,7 @@ export function DialogContent({ className, children, title, description, info, w
       {/* a press outside keeps the focus in the field, as Cancel does */}
       <DialogPrimitive.Overlay onMouseDown={(e) => e.preventDefault()} className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
+        onInteractOutside={keepUnderMessage}
         onOpenAutoFocus={(e) => {
           const now = document.activeElement as HTMLElement | null
           opener.current = now && e.currentTarget instanceof Node && e.currentTarget.contains(now) ? first : now
@@ -232,6 +239,7 @@ export function DrawerContent({ className, children, title, returnFocus, ...prop
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
+        onInteractOutside={keepUnderMessage}
         onCloseAutoFocus={(e) => { if (!returnFocus()) e.preventDefault() }}
         aria-describedby={undefined}
         className={cn('fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-r border-rule bg-surface px-3 py-4 shadow-lg animate-sheet-left-in data-[state=closed]:animate-sheet-left-out', className)}

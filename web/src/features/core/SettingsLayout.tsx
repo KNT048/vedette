@@ -93,6 +93,9 @@ function NoMatch({ q, clear }: { q: string; clear: () => void }) {
 function SettingsNav({ list }: { list: SettingsSection[] }) {
   const { t } = useTranslation('core')
   const [q, setQ] = useState('')
+  const { pathname } = useLocation()
+  const [at, setAt] = useState(pathname)
+  if (at !== pathname) { setAt(pathname); setQ('') } // another section opened, from here or elsewhere: the whole menu again
   const groups = useEntries(list, q)
   const first = groups[0]?.items[0]?.s
   return (

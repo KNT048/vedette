@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
-import { act, render } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useViewMotion } from './viewMotion'
 
 const moved: Element[] = []
@@ -54,6 +56,26 @@ it('a list that reads itself again moves nothing, nor a choice while the page it
   render(<Page />)
   await change({ tab: 'two' })
   expect(moved).toEqual([])
+})
+
+it('typing or a press after the choice ends it; a panel shown with its content moves each part once', async () => {
+  const { container } = render(<Page />)
+  await change({ tab: 'two' })
+  expect(new Set(moved).size).toBe(moved.length)
+  container.querySelector('h2')!.dispatchEvent(new Event('input', { bubbles: true }))
+  await change({ rows: ['q'] })
+  expect(moved).toEqual([])
+})
+
+it('a real tab panel: every part once', async () => {
+  const u = userEvent.setup()
+  function P() { const main = useRef<HTMLElement>(null); useViewMotion(main, '/'); return (
+    <main ref={main}><Tabs defaultValue="a"><TabsList><TabsTrigger value="a">A</TabsTrigger><TabsTrigger value="b">B</TabsTrigger></TabsList>
+      <TabsContent value="a">a</TabsContent><TabsContent value="b"><section><p>1</p><p>2</p></section><section><p>3</p><p>4</p></section></TabsContent></Tabs></main>) }
+  render(<P />)
+  await u.click(screen.getByRole('tab', { name: 'B' }))
+  await waitFor(() => expect(tags().filter((x) => x === 'SECTION')).toHaveLength(2))
+  expect(tags()).not.toContain('P')
 })
 
 it('a list read again long after the choice moves nothing', async () => {

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createBrowserRouter, createMemoryRouter } from 'react-router'
 import { Toaster } from 'sonner'
+import { useTranslation } from 'react-i18next'
 import { buildRoutes } from './router'
 import { warmFor } from './warm'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -29,8 +30,18 @@ export function App({ initialPath }: { initialPath?: string }) {
     <QueryClientProvider client={qc}>
       <DemoBanner />
       <TooltipProvider>{restarting ? <BoxRestarting /> : <RouterProvider router={router} />}</TooltipProvider>
-      <Toaster position="bottom-right" toastOptions={{ className: '!rounded-md !border !border-rule !bg-surface !text-ink !font-sans', classNames: { title: '!text-ink', description: '!text-muted' } }}
-        style={{ '--normal-bg': 'var(--surface)', '--normal-text': 'var(--ink)', '--normal-border': 'var(--rule)' } as CSSProperties} />
+      <Messages />
     </QueryClientProvider>
+  )
+}
+
+/** What came of an action, at the top right over the top bar, where it covers no content and no button of the page. A little see-through,
+ *  and its ✕ takes it away at once; the pointer on it keeps it there. Under an open drawer's header, so the drawer's own ✕ stays free (index.css). */
+function Messages() {
+  const { t } = useTranslation()
+  return (
+    <Toaster position="top-right" offset={{ top: 8, right: 20 }} mobileOffset={8} closeButton
+      toastOptions={{ className: 'toast', closeButtonAriaLabel: t('hideMessage'), classNames: { title: '!text-ink', description: '!text-muted', closeButton: 'toast-close' } }}
+      style={{ '--normal-bg': 'color-mix(in srgb, var(--surface) 82%, transparent)', '--normal-text': 'var(--ink)', '--normal-border': 'var(--rule-strong)' } as CSSProperties} />
   )
 }

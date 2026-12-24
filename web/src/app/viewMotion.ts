@@ -25,6 +25,8 @@ const chosen = (el: Element) => (el.getAttribute('role') === 'tab' ? el.getAttri
 export function useViewMotion(main: RefObject<HTMLElement | null>, path: string) {
   const until = useRef(0)
   const done = useRef(new WeakSet<Element>())
+  /** What the person does next (a key, a press) ends it: what that brings is not what the choice opened. */
+  const disarm = () => { until.current = 0 }
   const arm = () => { until.current = performance.now() + ARMED_MS; done.current = new WeakSet() }
   const first = useRef(path)
   // before the observer hears of the same commit: a layout effect runs first, a mutation observer after it, both before the paint
@@ -48,23 +50,30 @@ export function useViewMotion(main: RefObject<HTMLElement | null>, path: string)
       while (at.children.length === 1 && !at.matches(LIST)) at = at.children[0]!
       if (at.matches(LIST)) { rows(at); return }
       if (!at.children.length || at.matches('tr, table, svg')) { rise(at, 8, 0); return }
-      ;[...at.children].forEach((c, i) => { if (!c.matches('.late, .skeleton')) rise(c, 8, Math.min(i, 4) * 25) })
+      ;[...at.children].forEach((c, i) => { done.current.add(c); if (!c.matches('.late, .skeleton')) rise(c, 8, Math.min(i, 4) * 25) })
       at.querySelectorAll(LIST).forEach((l) => { if (!l.parentElement?.closest(LIST)) rows(l) })
     }
     const seen = new MutationObserver((all) => {
       if (all.some((m) => m.type === 'attributes' && m.attributeName !== 'hidden' && chosen(m.target as Element))) arm()
       // the page itself is still coming in: its own entrance covers what arrives (page-enter)
       if (performance.now() > until.current || box.classList.contains('page-enter')) return
+      const opened = new Set<Element>()
       for (const m of all) {
         const at = m.target as Element
-        if (m.type === 'attributes') { if (m.attributeName === 'hidden' && !at.hasAttribute('hidden')) block(at); continue }
-        if (at.closest('[role="tablist"]')) continue
-        if (at.matches(LIST) && !at.parentElement?.closest(LIST)) { rows(at); continue }
-        if (at.closest(LIST)) continue
-        m.addedNodes.forEach((n) => { if (n instanceof Element) block(n) })
+        if (at.closest('[role="tablist"], aside, nav')) continue // the tabs and a menu beside the page stay where they are
+        if (m.type === 'attributes') { if (m.attributeName === 'hidden' && !at.hasAttribute('hidden')) opened.add(at) }
+        else if (at.matches(LIST) && !at.parentElement?.closest(LIST)) rows(at)
+        else if (!at.closest(LIST)) m.addedNodes.forEach((n) => { if (n instanceof Element) opened.add(n) })
       }
+      // a panel is shown and filled in one go: it comes in as one, not once more for each part put into it
+      for (const el of opened) if (![...opened].some((o) => o !== el && o.contains(el))) block(el)
     })
     seen.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'aria-pressed', 'aria-checked', 'hidden'] })
-    return () => seen.disconnect()
+    // pointerdown, not click: some tabs change on the press itself, before the click
+    for (const e of ['pointerdown', 'keydown', 'input']) box.addEventListener(e, disarm, true)
+    return () => {
+      seen.disconnect()
+      for (const e of ['pointerdown', 'keydown', 'input']) box.removeEventListener(e, disarm, true)
+    }
   }, [main])
 }

@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { keepUnderMessage } from '@/components/ui/dialog'
 
 /**
  * The one detail sheet: it slides in from the right over a scrim, 560 px wide, and fills the screen on a phone. Its header stays put
@@ -29,7 +30,7 @@ export function Drawer({ open, onOpenChange, title, label, meta, headerActions, 
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
-        <DialogPrimitive.Content aria-describedby={undefined} aria-label={label}
+        <DialogPrimitive.Content data-drawer="" onInteractOutside={keepUnderMessage} aria-describedby={undefined} aria-label={label}
           onCloseAutoFocus={(e) => { if (opener && opener !== document.body && document.contains(opener)) { e.preventDefault(); opener.focus() } }}
           onOpenAutoFocus={(e) => { const el = initialFocus ? document.getElementById(initialFocus) : null; if (el) { e.preventDefault(); el.focus() } }}
           className={cn('fixed inset-0 z-50 flex flex-col bg-surface shadow-lg outline-none animate-sheet-in data-[state=closed]:animate-sheet-out sm:inset-y-2 sm:right-2 sm:left-auto sm:w-[min(560px,calc(100vw-16px))] sm:rounded-xl', wide && 'sm:w-[min(880px,calc(100vw-16px))]', className)}>

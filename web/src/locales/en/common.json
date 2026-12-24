@@ -1,5 +1,6 @@
 {
   "close": "Close",
+  "hideMessage": "Hide message",
   "done": "Done",
   "infoAbout": "About {{topic}}",
   "infoAboutThis": "More about this",

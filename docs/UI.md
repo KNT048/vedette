@@ -103,9 +103,9 @@ menus, tooltips, `shadow-lg` dialogs and the drawer. In dark, overlays keep the 
 ([Material elevation](https://m3.material.io/styles/elevation/overview)). **Motion**: one ease-out curve and
 three durations (`--motion-fast` 120 ms, `--motion-base` 180 ms, `--motion-slow` 240 ms, index.css), only in answer to an action.
 A page that opens is laid down from the top, once: its blocks rise 8 px and its list rows 12 px, each a beat after the one above, all in
-place in about half a second (`page-enter`, Layout.tsx). A wait shows its grey only after 200 ms (`skeleton`, `late`), and a list that
+place within 0.4 s (`page-enter`, Layout.tsx). A wait shows its grey only after 200 ms (`skeleton`, `late`), and a list that
 still shows the last filter's rows dims under a moving line after 250 ms (`Settling`). Resting the pointer on a link reads its page ahead
-(`app/warm.ts`). Everything that opens in the page opens the same way: `Collapse` (rows, "Details", menu groups; `ListRow` takes the part as `panel`)
+(`app/warm.ts`). Everything that opens in the page opens the same way: `Collapse` (rows, "Details"; `ListRow` takes the part as `panel`)
 and every `<details>` are pulled down to their height and fade in over 240 ms, and fold back over 180 ms. Never `{open ? … : null}`
 under a toggle. The space above the part is its own padding, not a `gap` of the parent (a gap jumps). The mark of the chosen tab or
 segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a tab's content, rows added
@@ -129,16 +129,26 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
   default v1 box (Preview modules off) Lookup is therefore a plain item and Intrusion detection is not drawn. A real group's header is a disclosure
-  button (`aria-expanded`, chevron); the group holding the current page stays open (closing it would hide where you are), so its header is `aria-disabled` and
-  says "holds this page". Groups are drawn only once `/modules` has answered (no header that turns into an item). First visit: every group closed except the one holding the current page, which opens by
-  itself without overwriting the saved state and stays open for the visit until the person closes it. Opening a group never closes another: with three
-  short groups there is no room to win, and the entries below would slide away from the pointer. Open groups and the rail choice are saved per user in `localStorage`
-  (`vedette.nav.<userId>`, reads and writes in try/catch; on failure the first-visit default).
+  button (`aria-expanded`) that reads as a control: its own icon (`GROUP_ICON`, one no entry uses), semibold, a chevron always in sight; its
+  entries are indented under it. **One group is open at a time**: opening one closes the other, so the menu stays short and every press answers.
+  The entries are in place in the same frame and only their words fade in (`nav-reveal`, 260 ms; a fade, so reduced motion keeps it). The
+  group of the page shown closes like any other: its header then carries the current mark and says "holds this page". Arriving in a group
+  opens it; a page outside the groups leaves the menu as it is. The entries move under the pointer, so the second press of a double click
+  opens nothing. Groups are drawn only once `/modules` has answered (no header that turns into an item). First visit: every group closed except
+  the current page's. What the person opens or closes and the rail choice are saved per user in `localStorage` (`vedette.nav.<userId>`, reads
+  and writes in try/catch; on failure the first-visit default).
+- **Search and commands** (`app/ShellSearch.tsx`, `app/commands.ts`): the one field of the top bar, ⌘K or Ctrl+K from anywhere. Empty, it lists the
+  pages opened last (per user, this browser) and a few things to do; typed in, the pages, settings and actions whose name begins with the words
+  come first, then "Look up … on this box" (or the CVE's page), then those known under another word ("smtp"). So Enter on a product, an address
+  or a CVE looks it up. It offers only what the role and the modules allow (`app/allowed.ts`, shared with the settings list), and an
+  action only opens the page or dialog where it is done: nothing runs from the list.
+- **Place**: from `xl` the top bar names the page in the menu's words ("Assets / Devices"), as words: the way back from a page below it is its own breadcrumb. The logo leads Home.
+  A page of the menu carries its menu icon beside its title (`PageIcon`).
 - **Badges** come from one cheap read, `GET /findings/overview` (cached on the box, shared with Home through the same
   query key `['findings','model','overview']`, 60 s refresh, paused in a hidden tab). A plain selector table in `app/nav.ts` maps it to
   items: Findings ← the open findings of the four urgent statuses (`open.by_status`: under attack, exploited, public exploit,
   critical on an edge device), Incidents ← `incidents.urgent` ("high or critical open"); all urgent (red), as work waits for the
-  user. An error stops the polling. No per-item hook and no list fetch in the shell. A closed group shows only the **urgent** total
+  user. Each count is drawn at the end of its entry (crimson when `hot`), a dot in the rail. An error stops the polling. No per-item hook and no list fetch in the shell. A closed group shows only the **urgent** total
   of its items; its accessible name starts with the visible text and then lists the parts ("Assets 15 waiting: Devices 15 to review"; no
   `aria-label` that would hide the visible label, WCAG 2.5.3). No summary (findings off, error): no badges.
 - **Rail**: from `lg`, "Collapse menu" at the foot shrinks 240 px to 56 px (then "Expand menu"; the name always equals the tooltip); groups flatten into icons,

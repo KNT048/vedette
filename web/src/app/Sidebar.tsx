@@ -3,14 +3,14 @@
 // on its page: an entry with work waiting shows a dot (crimson when something is exploited or under attack) and says the count to a
 // screen reader and on hover. Lives in app/ (one caller: Layout).
 import { useState, type ComponentProps, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
 import { BugReportDialog } from '@/features/core/BugReportDialog'
 import { useUpdatesBanner } from '@/features/core/api'
 import { navItems, type NavItem } from './feature'
-import { GROUPS, badgeOf, navItemOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
+import { GROUPS, GROUP_ICON, badgeOf, navItemOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
 import { useModules } from '@/lib/modules'
 import { useCurrentNavPlace } from '@/lib/navPlace'
 import { scopeOf, type Scope } from '@/lib/v1'
@@ -20,9 +20,9 @@ import { api } from '@/lib/api'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
 import { setMotion, useMotion, type MotionPref } from '@/lib/motion'
 import { Logo } from '@/components/brand/Logo'
-import { Collapse } from '@/components/ui/collapse'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { fmtNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Entry = { item: NavItem; scope: Scope; badge: NavBadge | null }
@@ -55,11 +55,16 @@ function RailLink({ to, end, here = false, children, ...rest }: Omit<ComponentPr
   return <NavLink to={to} end={end} {...rest} className={entryClass(true, false, here)}>{children}</NavLink>
 }
 
-/** Work waiting behind an entry, drawn as a dot on its icon: crimson when something is exploited or under attack (or a high or
- *  critical incident is open), ink when other urgent work waits; nothing for work that can wait. The count is in the words. */
+/** Work waiting behind an entry of the rail, where a number has no room: a dot on its icon, crimson when something is exploited or under
+ *  attack (or a high or critical incident is open), ink when other urgent work waits. The count is in the words. */
 function BadgeDot({ badge }: { badge: NavBadge }) {
   if (!badge.urgent) return null
   return <i aria-hidden className={cn('absolute -top-0.5 -right-0.75 size-1.75 rounded-full ring-2 ring-side', badge.hot ? 'bg-exploited' : 'bg-muted')} />
+}
+
+/** How much waits, at the end of the entry's line; crimson as the dot is. The words after it are for a screen reader and the title. */
+function Count({ n, hot }: { n: number; hot?: boolean }) {
+  return <span className={cn('ml-auto shrink-0 rounded-full px-1.5 text-caption leading-4.5 font-semibold tabular-nums', hot ? 'bg-exploited-deep text-on-exploited' : 'bg-sunken text-muted')}>{fmtNumber(n)}</span>
 }
 
 function EntryLink({ e, rail, drawer, onNavigate, here = false }: { e: Entry; rail: boolean; drawer: boolean; onNavigate?: () => void; here?: boolean }) {
@@ -69,32 +74,35 @@ function EntryLink({ e, rail, drawer, onNavigate, here = false }: { e: Entry; ra
   const preview = e.scope === 'leaving' ? t(`scope.${e.scope}`) : null
   // The name is the visible label, then the count and its meaning ("Findings 9 devices to handle", WCAG 2.5.3)
   const sr = words ? <>{' '}<span className="sr-only">{words}</span></> : null
-  const icon = <span className="relative grid shrink-0 place-items-center"><e.item.icon aria-hidden />{e.badge ? <BadgeDot badge={e.badge} /> : null}</span>
+  const count = e.badge ? <>{' '}<Count n={e.badge.count} hot={e.badge.hot} />{' '}<span className="sr-only">{t(e.badge.key)}</span></> : null
   if (rail) {
     return (
       <Tooltip describe={false} content={[label, words, preview].filter(Boolean).join(', ')}>
         <RailLink to={e.item.to} end={e.item.end} here={here} onClick={onNavigate}>
-          {icon}<span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{sr}
+          <span className="relative grid shrink-0 place-items-center"><e.item.icon aria-hidden />{e.badge ? <BadgeDot badge={e.badge} /> : null}</span><span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{sr}
         </RailLink>
       </Tooltip>
     )
   }
   return (
     <NavLink to={e.item.to} end={e.item.end} onClick={onNavigate} title={words ?? undefined} className={entryClass(false, drawer, here)}>
-      {icon}<span className="min-w-0 truncate">{label}</span>{sr}
-      {/* the space keeps the badge a word of the link's name ("Response Not in release") */}{e.scope === 'leaving' ? ' ' : null}<ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-0.5 ml-auto h-5 shrink-0 px-1.5" />
+      <e.item.icon aria-hidden /><span className="min-w-0 truncate">{label}</span>{count}
+      {/* the space keeps the badge a word of the link's name ("Response Not in release") */}{e.scope === 'leaving' ? ' ' : null}<ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-0.5 ml-auto h-5 shrink-0 px-1" />
     </NavLink>
   )
 }
 
-function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: ShellGroup; entries: Entry[]; nav: NavState; current: boolean; drawer: boolean; onNavigate?: () => void; here?: string }) {
+/** A group: its header opens it and closes the one that was open. The entries are in place at once and their words fade in after them,
+ *  so the menu answers the press in the same frame and still reads as opening. */
+function Group({ id, entries, nav, drawer, onNavigate, here }: { id: ShellGroup; entries: Entry[]; nav: NavState; drawer: boolean; onNavigate?: () => void; here?: string }) {
   const { t } = useTranslation()
   const name = t(`layout.group.${id}`)
-  // A group that opened for the page it holds stays open when the person moves on, until they close it: folding it by itself would
-  // slide the entries below away from the pointer that has just pressed one. Not saved: the next visit starts from the person's own choice.
-  const [held, setHeld] = useState(current)
-  if (current && !held) setHeld(true)
-  const open = held || nav.isOpen(id)
+  const open = nav.isOpen(id)
+  const current = nav.here === id
+  const [was, setWas] = useState(open)
+  const [moved, setMoved] = useState(false) // a group open when the menu arrives is simply there
+  if (open !== was) { setWas(open); setMoved(true) }
+  const Icon = GROUP_ICON[id]
   const urgent = entries.filter((e) => e.badge?.urgent)
   const total = urgent.reduce((n, e) => n + e.badge!.count, 0)
   const parts = urgent.map((e) => `${t(e.item.label)} ${e.badge!.count} ${t(e.badge!.key)}`).join(', ')
@@ -105,24 +113,22 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
         type="button"
         aria-expanded={open}
         aria-controls={region}
-        // The group holding the current page stays open (closing it would hide where you are), so its header says so and does nothing.
-        aria-disabled={current || undefined}
-        onClick={() => { if (!current) { setHeld(false); nav.toggle(id, !open) } }}
-        className={cn('group/g flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-caption font-medium text-faint transition-colors duration-100 hover:text-ink', current && 'cursor-default hover:text-faint')}
+        onClick={() => nav.toggle(id)}
+        className={cn('flex items-center gap-2.5 rounded-md px-2 text-left text-sm font-semibold text-muted transition-colors duration-100 hover:bg-sunken hover:text-ink focus-visible:-outline-offset-2 [&_svg]:shrink-0', drawer ? 'min-h-10' : 'min-h-8',
+          // closed over the page shown: the header carries the mark its entry would
+          current && !open && 'nav-current text-ink')}
       >
-        <span className="min-w-0 flex-1 truncate">{name}{current ? <span className="sr-only">, {t('layout.groupHere')}</span> : null}</span>
+        <Icon aria-hidden className={cn('size-4', current ? 'text-accent' : 'text-faint')} />
+        <span className="min-w-0 truncate">{name}{current ? <span className="sr-only">, {t('layout.groupHere')}</span> : null}</span>
         {/* No aria-label: the name is the visible text (WCAG 2.5.3) plus sr-only words after it: "Assets 2 waiting: Devices 2 to review". */}
-        {!open && total ? <><i aria-hidden className={cn('size-1.75 rounded-full', urgent.some((e) => e.badge!.hot) ? 'bg-exploited' : 'bg-muted')} />{' '}<span className="sr-only">{total} {t('layout.groupWaiting', { parts })}</span></> : null}
-        <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 transition-[transform,opacity] duration-(--motion-base)', open ? 'rotate-90 opacity-0 group-hover/g:opacity-100 group-focus-visible/g:opacity-100' : 'rotate-0', current && 'invisible')} />
+        {!open && total ? <>{' '}<Count n={total} hot={urgent.some((e) => e.badge!.hot)} />{' '}<span className="sr-only">{t('layout.groupWaiting', { parts })}</span></> : null}
+        <ChevronRight aria-hidden className={cn('size-3.5 text-faint', !(!open && total) && 'ml-auto', open && 'rotate-90')} />
       </button>
-      {/* `keep`: the closed links stay in the page but `hidden`, so they leave the tab order, the accessibility tree and every role query
-          while the header still controls something. A group open on load or in a freshly opened drawer is simply there. */}
-      <Collapse id={region} open={open} keep>
-        {/* div, not ul: many page tests query the one list or listitem of their page (getByRole('list')). */}
-        <div role="group" aria-label={name} className="grid grid-cols-[minmax(0,1fr)] gap-px">
-          {entries.map((e) => <EntryLink key={e.item.to} e={e} rail={false} drawer={drawer} onNavigate={onNavigate} here={here === e.item.to} />)}
-        </div>
-      </Collapse>
+      {/* The closed links stay in the page but `hidden`: out of the tab order, the accessibility tree and every role query, while the
+          header still controls something. A div, not a ul: many page tests query the one list or listitem of their page. */}
+      <div id={region} role="group" aria-label={name} hidden={!open} className={cn('mt-0.5 grid-cols-[minmax(0,1fr)] gap-px pl-2', open && 'grid', moved && 'nav-reveal')}>
+        {entries.map((e) => <EntryLink key={e.item.to} e={e} rail={false} drawer={drawer} onNavigate={onNavigate} here={here === e.item.to} />)}
+      </div>
     </div>
   )
 }
@@ -134,7 +140,6 @@ export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav
   const { pinned, groups, ready } = useEntries()
   const place = useCurrentNavPlace() // a page whose path is not under its entry (a run's page) says where it belongs
   const here = navItemOf(place ?? pathname)
-  const hereGroup = here ? here.group : null
   const placed = place ? here?.to : undefined
   const inSettings = !!place?.startsWith('/settings')
   const list = (entries: Entry[], label?: string) => (
@@ -143,14 +148,15 @@ export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav
     </div>
   )
   return (
-    <nav aria-label={t('layout.nav')} className="flex min-h-full flex-col gap-3">
+    // The entries move under the pointer when a group opens, so the second press of a double click would open a page nobody chose.
+    <nav aria-label={t('layout.nav')} onClickCapture={(e) => { if (e.detail > 1 && (e.target as Element).closest('a')) { e.preventDefault(); e.stopPropagation() } }} className="flex min-h-full flex-col gap-2">
       {list(pinned)}
       {/* The groups wait for /modules: before it, every entry would show and a one-entry group would flip from header to item. */}
       {(ready ? groups : []).filter((g) => g.entries.length).map((g) => (
         <div key={g.id} className={cn(rail && 'mx-1.5 border-t border-rule pt-3')}>
           {rail || g.entries.length === 1
             ? list(g.entries, rail ? t(`layout.group.${g.id}`) : undefined)
-            : <Group id={g.id} entries={g.entries} nav={nav} current={hereGroup === g.id} drawer={drawer} onNavigate={onNavigate} here={placed} />}
+            : <Group id={g.id} entries={g.entries} nav={nav} drawer={drawer} onNavigate={onNavigate} here={placed} />}
         </div>
       ))}
       <div className={cn('mt-auto grid gap-px pt-2', rail ? 'justify-items-center' : 'grid-cols-[minmax(0,1fr)]')}>
@@ -242,16 +248,23 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
 }
 
 /** The product's logo, and the organisation this box watches. */
-export function Brand({ rail = false }: { rail?: boolean }) {
+export function Brand({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
   const { data: me } = useMe()
-  if (rail) return <div className="grid h-9 justify-items-center content-center"><Logo variant="mark" className="h-5.5" /></div>
+  if (rail) return <HomeLink className="grid h-9 justify-items-center content-center px-1.5"><Logo variant="mark" className="h-5.5" /></HomeLink>
   // The logo, never the name typed out (docs/brand); the organisation this box watches under it.
   return (
-    <div className="grid h-9 min-w-0 content-center gap-1 px-2">
+    <HomeLink onClick={onNavigate} className="grid h-9 min-w-0 content-center gap-1 px-2">
       <Logo className="h-5" />
       <span className="truncate text-caption leading-none text-faint">{me?.org}</span>
-    </div>
+    </HomeLink>
   )
+}
+
+/** The logo leads Home from every other page, as people expect of a logo. */
+export function HomeLink({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
+  const { t } = useTranslation()
+  if (useLocation().pathname === '/') return <div className={className}>{children}</div> // Home already: no link to itself
+  return <Link to="/" onClick={onClick} className={cn('rounded-md no-underline', className)}>{children}{' '}<span className="sr-only">{t('layout.logoHome')}</span></Link>
 }
 
 /** The desktop column (from lg): brand, the list, and the account at the foot. The rail toggle sits in the top bar. */

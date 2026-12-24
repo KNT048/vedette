@@ -450,9 +450,27 @@
     },
     "groupWaiting": "waiting: {{parts}}",
     "groupHere": "holds this page",
+    "logoHome": "home page",
     "search": {
       "label": "Search this box",
-      "placeholder": "Search CVEs, products, IPs"
+      "placeholder": "Search CVEs, products, IPs",
+      "results": "Pages, actions and lookups",
+      "recent": "Opened last",
+      "actions": "Do something",
+      "cve": "Open {{id}}",
+      "look": "Look up \u201c{{q}}\u201d on this box",
+      "do": {
+        "addDevice": "Add a device",
+        "scan": "Scan now",
+        "addLogSource": "Add a log source",
+        "backup": "Back up now"
+      },
+      "doWords": {
+        "addDevice": "new create inventory computer server printer",
+        "scan": "network check nmap start",
+        "addLogSource": "syslog firewall sender new",
+        "backup": "download save export copy"
+      }
     },
     "fresh": {
       "ok": "Threat data up to date",

@@ -286,7 +286,7 @@ test.describe('logs: digest, event search, storage', () => {
     await page.goBack()
     await expect(page).toHaveURL(/\/logs/)
     await expect(digest(page, 'Connections to bad IPs or domains')).toBeVisible()
-    await page.getByRole('searchbox', { name: 'Search this box' }).fill('185.220.101.47')
+    await page.getByRole('combobox', { name: 'Search this box' }).fill('185.220.101.47')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/lookup\?q=185\.220\.101\.47/)
   })

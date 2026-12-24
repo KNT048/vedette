@@ -131,26 +131,32 @@
 /* A page that has just opened (app/Layout.tsx): its blocks rise 8 px and fade in, each a beat after the one above, so the page reads
    as laid down from the top. No fill after the end: a transform left on a block would trap the sticky and fixed parts inside it. */
 @utility page-enter {
-  & > :not(.late) { animation: rise var(--motion-slow) var(--ease-out) backwards; }
-  & > :nth-child(2) { animation-delay: 45ms; }
-  & > :nth-child(3) { animation-delay: 90ms; }
-  & > :nth-child(4) { animation-delay: 135ms; }
-  & > :nth-child(n + 5) { animation-delay: 180ms; }
-  /* the rows of a list follow each other down; past the fold they come together */
-  & :is(.lt, tbody, ul) > * { animation: rise-row var(--motion-slow) var(--ease-out) 414ms backwards; }
-  & :is(.lt, tbody, ul) > :nth-child(1) { animation-delay: 76ms; }
-  & :is(.lt, tbody, ul) > :nth-child(2) { animation-delay: 102ms; }
-  & :is(.lt, tbody, ul) > :nth-child(3) { animation-delay: 128ms; }
-  & :is(.lt, tbody, ul) > :nth-child(4) { animation-delay: 154ms; }
-  & :is(.lt, tbody, ul) > :nth-child(5) { animation-delay: 180ms; }
-  & :is(.lt, tbody, ul) > :nth-child(6) { animation-delay: 206ms; }
-  & :is(.lt, tbody, ul) > :nth-child(7) { animation-delay: 232ms; }
-  & :is(.lt, tbody, ul) > :nth-child(8) { animation-delay: 258ms; }
-  & :is(.lt, tbody, ul) > :nth-child(9) { animation-delay: 284ms; }
-  & :is(.lt, tbody, ul) > :nth-child(10) { animation-delay: 310ms; }
-  & :is(.lt, tbody, ul) > :nth-child(11) { animation-delay: 336ms; }
-  & :is(.lt, tbody, ul) > :nth-child(12) { animation-delay: 362ms; }
-  & :is(.lt, tbody, ul) > :nth-child(13) { animation-delay: 388ms; }
+  & > :not(.late) { animation: rise var(--motion-base) var(--ease-out) backwards; }
+  & > :nth-child(2) { animation-delay: 25ms; }
+  & > :nth-child(3) { animation-delay: 50ms; }
+  & > :nth-child(4) { animation-delay: 75ms; }
+  & > :nth-child(n + 5) { animation-delay: 100ms; }
+  /* the rows of a list follow each other down; past the fold they come together. All is in place within 0.4 s. */
+  & :is(.lt, tbody, ul) > * { animation: rise-row var(--motion-base) var(--ease-out) 188ms backwards; }
+  & :is(.lt, tbody, ul) > :nth-child(1) { animation-delay: 32ms; }
+  & :is(.lt, tbody, ul) > :nth-child(2) { animation-delay: 44ms; }
+  & :is(.lt, tbody, ul) > :nth-child(3) { animation-delay: 56ms; }
+  & :is(.lt, tbody, ul) > :nth-child(4) { animation-delay: 68ms; }
+  & :is(.lt, tbody, ul) > :nth-child(5) { animation-delay: 80ms; }
+  & :is(.lt, tbody, ul) > :nth-child(6) { animation-delay: 92ms; }
+  & :is(.lt, tbody, ul) > :nth-child(7) { animation-delay: 104ms; }
+  & :is(.lt, tbody, ul) > :nth-child(8) { animation-delay: 116ms; }
+  & :is(.lt, tbody, ul) > :nth-child(9) { animation-delay: 128ms; }
+  & :is(.lt, tbody, ul) > :nth-child(10) { animation-delay: 140ms; }
+  & :is(.lt, tbody, ul) > :nth-child(11) { animation-delay: 152ms; }
+  & :is(.lt, tbody, ul) > :nth-child(12) { animation-delay: 164ms; }
+  & :is(.lt, tbody, ul) > :nth-child(13) { animation-delay: 176ms; }
+}
+
+/* A menu group that opens (app/Sidebar.tsx): its entries are in place at once, icons first, and their words fade in. A fade moves
+   nothing, so it stays under reduced motion. */
+@utility nav-reveal {
+  & a > :not(:first-child) { animation: fade 260ms cubic-bezier(.4, 0, .6, 1); }
 }
 
 /* A loading state keeps its place but shows only when the wait is felt: an answer within 200 ms never flashes grey. */

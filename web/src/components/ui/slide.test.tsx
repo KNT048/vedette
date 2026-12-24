@@ -6,14 +6,12 @@ import { Segmented } from './segmented'
 import { Tabs, TabsList, TabsTrigger } from './tabs'
 
 const animate = vi.fn()
-let reduced = false
 beforeEach(() => {
-  reduced = false
   animate.mockReset()
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
-  vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
 })
-afterEach(() => { Reflect.deleteProperty(Element.prototype, 'animate'); vi.unstubAllGlobals() })
+afterEach(() => { delete document.documentElement.dataset.still; Reflect.deleteProperty(Element.prototype, 'animate'); vi.unstubAllGlobals() })
 
 function Period() {
   const [v, setV] = useState('7')
@@ -43,8 +41,8 @@ describe('the mark of the chosen item slides', () => {
     expect(animate.mock.calls[0]![1]).toMatchObject({ pseudoElement: '::after' })
   })
 
-  it('reduced motion: the choice changes, nothing slides', async () => {
-    reduced = true
+  it('a browser driven by a program: the choice changes, nothing slides', async () => {
+    document.documentElement.dataset.still = ''
     const u = userEvent.setup()
     render(<Period />)
     await u.click(screen.getByRole('button', { name: '30 days' }))

@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"time"
 
 	"github.com/knt048/vedette/core/api/apijson"
 	"github.com/knt048/vedette/core/api/oas"
@@ -101,6 +102,19 @@ func (h *NotifyHandlers) NotifyPostNotifyHistoryIDResend(ctx context.Context, pa
 		return nil, err
 	}
 	return convert[oas.NotifyPostNotifyHistoryIDResendOK](it)
+}
+
+// NotifyPostNotifyHistorySeen implements POST /notify/history/seen (operator).
+func (h *NotifyHandlers) NotifyPostNotifyHistorySeen(ctx context.Context, req *oas.NotifyPostNotifyHistorySeenReq) (*oas.NotifyPostNotifyHistorySeenOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := h.svc.MarkSeen(ctx, who, req.Ids, req.Until.Or(time.Time{}), req.Seen)
+	if err != nil {
+		return nil, err
+	}
+	return &oas.NotifyPostNotifyHistorySeenOK{Ids: ids}, nil
 }
 
 // NotifyPostNotifyNoticesIDSend implements POST /notify/notices/{id}/send (operator).

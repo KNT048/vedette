@@ -454,7 +454,8 @@ function ChannelState({ channel: c }: { channel: Channel }) {
   const last = c.last_delivery
   if (!c.configured || !c.enabled) return null
   if (c.last_test && !c.last_test.ok && (!last || c.last_test.at > last.at)) return <StateDot tone="danger">{t('channels.state.failing')}</StateDot>
-  if (lastSendFailed(last)) return <StateDot tone="danger"><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}</span></StateDot>
+  // a test that arrived after it says the channel works again; a failure a person marked as seen stays readable, without the red
+  if (lastSendFailed(last) && !(c.last_test?.ok && c.last_test.at > last!.at)) return <StateDot tone={last!.seen ? 'off' : 'danger'}><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}{last!.seen ? `, ${t('history.seen.word')}` : ''}</span></StateDot>
   return null
 }
 

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useHistory, useResend, useSendNow } from './api'
+import { useHistory, useResend, useSeenAction, useSendNow } from './api'
 import { NotSentFix, waitingReason } from './shared'
 import { CHANNEL_TYPES, type HistoryItem, type UnsentNotice } from './types'
 import { errorText } from '@/lib/errorText'
@@ -94,6 +94,8 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   const { t } = useTranslation('notify')
   const can = useCan('operator')
   const resend = useResend()
+  const { mark, run } = useSeenAction()
+  const unseen = items.filter((r) => !r.ok && !r.delayed && !r.seen_at).map((r) => r.id)
   const { f, set, clear, on } = useFilters()
   const rows = items.filter((r) => (!f.channel || r.channel === f.channel) && (!f.result || resultOf(r) === f.result) && (!f.kind || r.kind === f.kind))
   // The channels the list holds (in the app's order), and the one a link asked for even when none of its messages is left
@@ -102,7 +104,8 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   // A copy sent with Send again says so: two rows with the same words are one message and its resend, not two alerts.
   const what = (r: HistoryItem) => <div className="grid"><Link to={r.link} className="link">{r.what}</Link><span className="text-caption text-muted">{t(`history.kind.${r.kind}`)}{r.resent ? ` · ${t('history.resent')}` : ''}</span></div>
   const result = (r: HistoryItem) => (
-    <div className="grid justify-items-start gap-1">{r.ok ? <StateDot tone="ok">{t('history.ok')}</StateDot> : r.delayed ? <StateDot tone="accent">{t('history.delayed')}</StateDot> : <StateDot tone="danger">{t('history.failed')}</StateDot>}{r.error ? <span className="min-w-[10rem] max-w-[48ch] text-meta">{r.error}</span> : null}</div>
+    <div className="grid justify-items-start gap-1">{r.ok ? <StateDot tone="ok">{t('history.ok')}</StateDot> : r.delayed ? <StateDot tone="accent">{t('history.delayed')}</StateDot> : <StateDot tone={r.seen_at ? 'off' : 'danger'}>{t('history.failed')}</StateDot>}{r.error ? <span className="min-w-[10rem] max-w-[48ch] text-meta">{r.error}</span> : null}
+      {r.seen_at ? <span className="text-meta text-muted">{t('history.seen.by', { who: r.seen_by, when: fmtDateTime(r.seen_at) })}</span> : null}</div>
   )
   // A delayed message is sent again by the box itself once the provider's wait is over: no Send again.
   const again = (r: HistoryItem) => (r.delayed ? null : <>
@@ -110,6 +113,9 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
       onClick={() => resend.mutate(r.id, { onSuccess: (res) => { if (res.ok) toast.success(t('history.resendOk', { channel: t(`ch.${r.channel}`) })); else toast.error(res.error ?? t('history.failed')) }, onError: (e) => toast.error(errorText(e)) })}>
       {t('history.resend')}
     </Button>
+    {r.ok ? null : r.seen_at
+      ? <Button size="sm" variant="ghost" disabled={!can || mark.isPending} aria-label={t('history.seen.unmarkFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => mark.mutate({ ids: [r.id], seen: false }, { onError: (e) => toast.error(errorText(e)) })}>{t('history.seen.unmark')}</Button>
+      : <Button size="sm" variant="ghost" disabled={!can || mark.isPending} title={t('history.seen.hint')} aria-label={t('history.seen.markFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => run({ ids: [r.id] })}>{t('history.seen.mark')}</Button>}
     {/* The box sends the message again through the channel and waits for its answer */}
     <BusyNote busy={resend.isPending && resend.variables === r.id}>{t('history.resendWaiting')}</BusyNote>
   </>)
@@ -152,6 +158,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
     <Section id="sent" title={t('history.sent.title')} description={t('history.sent.description')}>
       <DataTable urlKey={SENT_KEY} caption={t('history.caption')} data={rows} columns={columns} mobileRow={mobileRow} hiddenColumns={['where']} initialSort={[{ id: 'time', desc: true }]} summary={t('history.summary', { count: rows.length })}
         filterPlaceholder={t('history.filter.search')} toolbar={toolbar} filtered={on} onClearFilters={clear} resetPageOn={f}
+        actions={can && unseen.length ? <Button busy={mark.isPending} title={t('history.seen.hint')} onClick={() => run({ ids: unseen })}>{t('history.seen.all', { count: unseen.length })}</Button> : undefined}
         empty={<EmptyState title={t('history.emptyTitle')} info={t('history.emptyBodyInfo')}>{t('history.emptyBody')}</EmptyState>} />
     </Section>
   )

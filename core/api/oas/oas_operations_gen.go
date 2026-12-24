@@ -348,6 +348,7 @@ const (
 	NotifyPostNotifyEmailSigninOperation                             OperationName = "NotifyPostNotifyEmailSignin"
 	NotifyPostNotifyEmailSigninIDOperation                           OperationName = "NotifyPostNotifyEmailSigninID"
 	NotifyPostNotifyHistoryIDResendOperation                         OperationName = "NotifyPostNotifyHistoryIDResend"
+	NotifyPostNotifyHistorySeenOperation                             OperationName = "NotifyPostNotifyHistorySeen"
 	NotifyPostNotifyIncidentsStatusOperation                         OperationName = "NotifyPostNotifyIncidentsStatus"
 	NotifyPostNotifyNoticesIDSendOperation                           OperationName = "NotifyPostNotifyNoticesIDSend"
 	NotifyPostNotifyTelegramApproversUserIDCodeOperation             OperationName = "NotifyPostNotifyTelegramApproversUserIDCode"

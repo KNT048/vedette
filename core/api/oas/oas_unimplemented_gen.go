@@ -3580,6 +3580,16 @@ func (UnimplementedHandler) NotifyPostNotifyHistoryIDResend(ctx context.Context,
 	return r, ht.ErrNotImplemented
 }
 
+// NotifyPostNotifyHistorySeen implements notify_post_notify_history_seen operation.
+//
+// Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as
+// failed on Home and in the top bar (INV-37).
+//
+// POST /notify/history/seen
+func (UnimplementedHandler) NotifyPostNotifyHistorySeen(ctx context.Context, req *NotifyPostNotifyHistorySeenReq) (r *NotifyPostNotifyHistorySeenOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // NotifyPostNotifyIncidentsStatus implements notify_post_notify_incidents_status operation.
 //
 // Acknowledge or resolve up to 500 incidents with one note; one audit row per changed incident, all or

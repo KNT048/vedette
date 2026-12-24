@@ -216,7 +216,7 @@ func TestOverview_NotifyOffHidesTheKeptNotifyData(t *testing.T) {
 		e := newHTTPEnv(t)
 		e.seed()
 		e.fh.SetHome(HomeSources{
-			Alerts: func(context.Context, time.Time) (int, int, error) { return 3, 0, nil },
+			Alerts: func(context.Context, time.Time) (int, int, int, string, error) { return 3, 0, 0, "", nil },
 		})
 		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts == nil {
 			t.Fatalf("with notify on: %+v %v", o, err)

@@ -70853,12 +70853,33 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "seen": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Failed ones a person marked as seen; `failed` does not hold them"
+                            },
+                            "last_failed_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the newest of `failed` was tried: what POST /notify/history/seen takes as `until`"
                             }
                           },
                           "required": [
                             "sent",
                             "failed",
-                            "days"
+                            "days",
+                            "seen",
+                            "last_failed_at"
                           ],
                           "additionalProperties": false
                         },
@@ -70883,7 +70904,7 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "Of them, high or critical"
+                              "description": "Of them, high or critical and still new: an acknowledged one no longer counts"
                             }
                           },
                           "required": [
@@ -96003,12 +96024,17 @@
                                   "delayed": {
                                     "type": "boolean",
                                     "description": "The provider asked to slow down; the message waits and is sent again by itself (not a failure)"
+                                  },
+                                  "seen": {
+                                    "type": "boolean",
+                                    "description": "It did not arrive, and a person marked it as seen"
                                   }
                                 },
                                 "required": [
                                   "at",
                                   "ok",
-                                  "delayed"
+                                  "delayed",
+                                  "seen"
                                 ],
                                 "additionalProperties": false
                               },
@@ -96483,12 +96509,17 @@
                             "delayed": {
                               "type": "boolean",
                               "description": "The provider asked to slow down; the message waits and is sent again by itself (not a failure)"
+                            },
+                            "seen": {
+                              "type": "boolean",
+                              "description": "It did not arrive, and a person marked it as seen"
                             }
                           },
                           "required": [
                             "at",
                             "ok",
-                            "delayed"
+                            "delayed",
+                            "seen"
                           ],
                           "additionalProperties": false
                         },
@@ -96924,6 +96955,19 @@
                           "delayed": {
                             "type": "boolean",
                             "description": "The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend"
+                          },
+                          "seen_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
                           }
                         },
                         "required": [
@@ -96932,7 +96976,8 @@
                           "to",
                           "at",
                           "ok",
-                          "delayed"
+                          "delayed",
+                          "seen_at"
                         ],
                         "additionalProperties": false
                       }
@@ -97033,6 +97078,25 @@
                           "resent": {
                             "type": "boolean",
                             "description": "A copy a person sent with Send again: same words as the message it copies, not a new alert"
+                          },
+                          "seen_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
+                          },
+                          "seen_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -97045,7 +97109,9 @@
                           "kind",
                           "what",
                           "link",
-                          "resent"
+                          "resent",
+                          "seen_at",
+                          "seen_by"
                         ],
                         "additionalProperties": false
                       }
@@ -97258,6 +97324,25 @@
                     "resent": {
                       "type": "boolean",
                       "description": "A copy a person sent with Send again: same words as the message it copies, not a new alert"
+                    },
+                    "seen_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
+                    },
+                    "seen_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -97270,7 +97355,93 @@
                     "kind",
                     "what",
                     "link",
-                    "resent"
+                    "resent",
+                    "seen_at",
+                    "seen_by"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notify/history/seen": {
+      "post": {
+        "operationId": "notify_post_notify_history_seen",
+        "summary": "Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as failed on Home and in the top bar (INV-37)",
+        "tags": [
+          "notify"
+        ],
+        "x-stories": [
+          "S-NOT-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "description": "The messages; one that arrived or waits to be sent again is left as it is",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 96
+                    }
+                  },
+                  "until": {
+                    "description": "Instead of ids, with seen true: every alert counted as failed that was tried up to this time (last_failed_at of the overview the person looked at), so a later failure stays counted",
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "seen": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "seen"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The messages changed, to take the same step back"
+                    }
+                  },
+                  "required": [
+                    "ids"
                   ],
                   "additionalProperties": false
                 }
@@ -97465,6 +97636,19 @@
                                 "delayed": {
                                   "type": "boolean",
                                   "description": "The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend"
+                                },
+                                "seen_at": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
                                 }
                               },
                               "required": [
@@ -97473,7 +97657,8 @@
                                 "to",
                                 "at",
                                 "ok",
-                                "delayed"
+                                "delayed",
+                                "seen_at"
                               ],
                               "additionalProperties": false
                             }
@@ -97769,6 +97954,19 @@
                               "delayed": {
                                 "type": "boolean",
                                 "description": "The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend"
+                              },
+                              "seen_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
                               }
                             },
                             "required": [
@@ -97777,7 +97975,8 @@
                               "to",
                               "at",
                               "ok",
-                              "delayed"
+                              "delayed",
+                              "seen_at"
                             ],
                             "additionalProperties": false
                           }
@@ -98129,6 +98328,19 @@
                               "delayed": {
                                 "type": "boolean",
                                 "description": "The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend"
+                              },
+                              "seen_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
                               }
                             },
                             "required": [
@@ -98137,7 +98349,8 @@
                               "to",
                               "at",
                               "ok",
-                              "delayed"
+                              "delayed",
+                              "seen_at"
                             ],
                             "additionalProperties": false
                           }

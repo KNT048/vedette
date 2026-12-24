@@ -129921,7 +129921,11 @@ func (s *FindingsGetFindingsOverviewOK) SetTrendStart(val time.Time) {
 type FindingsGetFindingsOverviewOKAlerts struct {
 	Days   int `json:"days"`
 	Failed int `json:"failed"`
-	Sent   int `json:"sent"`
+	// When the newest of `failed` was tried: what POST /notify/history/seen takes as `until`.
+	LastFailedAt NilDateTime `json:"last_failed_at"`
+	// Failed ones a person marked as seen; `failed` does not hold them.
+	Seen int `json:"seen"`
+	Sent int `json:"sent"`
 }
 
 // GetDays returns the value of Days.
@@ -129932,6 +129936,16 @@ func (s *FindingsGetFindingsOverviewOKAlerts) GetDays() int {
 // GetFailed returns the value of Failed.
 func (s *FindingsGetFindingsOverviewOKAlerts) GetFailed() int {
 	return s.Failed
+}
+
+// GetLastFailedAt returns the value of LastFailedAt.
+func (s *FindingsGetFindingsOverviewOKAlerts) GetLastFailedAt() NilDateTime {
+	return s.LastFailedAt
+}
+
+// GetSeen returns the value of Seen.
+func (s *FindingsGetFindingsOverviewOKAlerts) GetSeen() int {
+	return s.Seen
 }
 
 // GetSent returns the value of Sent.
@@ -129947,6 +129961,16 @@ func (s *FindingsGetFindingsOverviewOKAlerts) SetDays(val int) {
 // SetFailed sets the value of Failed.
 func (s *FindingsGetFindingsOverviewOKAlerts) SetFailed(val int) {
 	s.Failed = val
+}
+
+// SetLastFailedAt sets the value of LastFailedAt.
+func (s *FindingsGetFindingsOverviewOKAlerts) SetLastFailedAt(val NilDateTime) {
+	s.LastFailedAt = val
+}
+
+// SetSeen sets the value of Seen.
+func (s *FindingsGetFindingsOverviewOKAlerts) SetSeen(val int) {
+	s.Seen = val
 }
 
 // SetSent sets the value of Sent.
@@ -134743,7 +134767,7 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 type FindingsGetFindingsOverviewOKIncidents struct {
 	// Open incidents (new or acknowledged).
 	Open int `json:"open"`
-	// Of them, high or critical.
+	// Of them, high or critical and still new: an acknowledged one no longer counts.
 	Urgent int `json:"urgent"`
 }
 
@@ -262395,6 +262419,8 @@ type NotifyGetNotifyChannelsOKChannelsItemLastDelivery struct {
 	Delayed bool `json:"delayed"`
 	// The message arrived.
 	Ok bool `json:"ok"`
+	// It did not arrive, and a person marked it as seen.
+	Seen bool `json:"seen"`
 }
 
 // GetAt returns the value of At.
@@ -262412,6 +262438,11 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) GetOk() bool {
 	return s.Ok
 }
 
+// GetSeen returns the value of Seen.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) GetSeen() bool {
+	return s.Seen
+}
+
 // SetAt sets the value of At.
 func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetAt(val time.Time) {
 	s.At = val
@@ -262425,6 +262456,11 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetDelayed(val bool)
 // SetOk sets the value of Ok.
 func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeen sets the value of Seen.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetSeen(val bool) {
+	s.Seen = val
 }
 
 type NotifyGetNotifyChannelsOKChannelsItemLastTest struct {
@@ -262918,7 +262954,9 @@ type NotifyGetNotifyFindingsIDNoticesOKSendsItem struct {
 	Error   OptString `json:"error"`
 	ID      string    `json:"id"`
 	Ok      bool      `json:"ok"`
-	To      string    `json:"to"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	To     string      `json:"to"`
 }
 
 // GetAt returns the value of At.
@@ -262949,6 +262987,11 @@ func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) GetID() string {
 // GetOk returns the value of Ok.
 func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) GetOk() bool {
 	return s.Ok
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
 }
 
 // GetTo returns the value of To.
@@ -262984,6 +263027,11 @@ func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) SetID(val string) {
 // SetOk sets the value of Ok.
 func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyGetNotifyFindingsIDNoticesOKSendsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
 }
 
 // SetTo sets the value of To.
@@ -263111,9 +263159,12 @@ type NotifyGetNotifyHistoryOKItemsItem struct {
 	Link    string                                `json:"link"`
 	Ok      bool                                  `json:"ok"`
 	// A copy a person sent with Send again: same words as the message it copies, not a new alert.
-	Resent bool   `json:"resent"`
-	To     string `json:"to"`
-	What   string `json:"what"`
+	Resent bool `json:"resent"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	SeenBy NilString   `json:"seen_by"`
+	To     string      `json:"to"`
+	What   string      `json:"what"`
 }
 
 // GetAt returns the value of At.
@@ -263159,6 +263210,16 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) GetOk() bool {
 // GetResent returns the value of Resent.
 func (s *NotifyGetNotifyHistoryOKItemsItem) GetResent() bool {
 	return s.Resent
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyGetNotifyHistoryOKItemsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
+}
+
+// GetSeenBy returns the value of SeenBy.
+func (s *NotifyGetNotifyHistoryOKItemsItem) GetSeenBy() NilString {
+	return s.SeenBy
 }
 
 // GetTo returns the value of To.
@@ -263214,6 +263275,16 @@ func (s *NotifyGetNotifyHistoryOKItemsItem) SetOk(val bool) {
 // SetResent sets the value of Resent.
 func (s *NotifyGetNotifyHistoryOKItemsItem) SetResent(val bool) {
 	s.Resent = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyGetNotifyHistoryOKItemsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
+}
+
+// SetSeenBy sets the value of SeenBy.
+func (s *NotifyGetNotifyHistoryOKItemsItem) SetSeenBy(val NilString) {
+	s.SeenBy = val
 }
 
 // SetTo sets the value of To.
@@ -264252,7 +264323,9 @@ type NotifyGetNotifyIncidentsIDOKIncidentSendsItem struct {
 	Error   OptString `json:"error"`
 	ID      string    `json:"id"`
 	Ok      bool      `json:"ok"`
-	To      string    `json:"to"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	To     string      `json:"to"`
 }
 
 // GetAt returns the value of At.
@@ -264283,6 +264356,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) GetID() string {
 // GetOk returns the value of Ok.
 func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) GetOk() bool {
 	return s.Ok
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
 }
 
 // GetTo returns the value of To.
@@ -264318,6 +264396,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) SetID(val string) {
 // SetOk sets the value of Ok.
 func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentSendsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
 }
 
 // SetTo sets the value of To.
@@ -265159,7 +265242,9 @@ type NotifyGetNotifyIncidentsOKIncidentsItemSendsItem struct {
 	Error   OptString `json:"error"`
 	ID      string    `json:"id"`
 	Ok      bool      `json:"ok"`
-	To      string    `json:"to"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	To     string      `json:"to"`
 }
 
 // GetAt returns the value of At.
@@ -265190,6 +265275,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) GetID() string {
 // GetOk returns the value of Ok.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) GetOk() bool {
 	return s.Ok
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
 }
 
 // GetTo returns the value of To.
@@ -265225,6 +265315,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) SetID(val string) {
 // SetOk sets the value of Ok.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemSendsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
 }
 
 // SetTo sets the value of To.
@@ -266613,7 +266708,9 @@ type NotifyPatchNotifyIncidentsIDOKIncidentSendsItem struct {
 	Error   OptString `json:"error"`
 	ID      string    `json:"id"`
 	Ok      bool      `json:"ok"`
-	To      string    `json:"to"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	To     string      `json:"to"`
 }
 
 // GetAt returns the value of At.
@@ -266644,6 +266741,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) GetID() string {
 // GetOk returns the value of Ok.
 func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) GetOk() bool {
 	return s.Ok
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
 }
 
 // GetTo returns the value of To.
@@ -266679,6 +266781,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) SetID(val string) {
 // SetOk sets the value of Ok.
 func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentSendsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
 }
 
 // SetTo sets the value of To.
@@ -267800,9 +267907,12 @@ type NotifyPostNotifyHistoryIDResendOK struct {
 	Link    string                                `json:"link"`
 	Ok      bool                                  `json:"ok"`
 	// A copy a person sent with Send again: same words as the message it copies, not a new alert.
-	Resent bool   `json:"resent"`
-	To     string `json:"to"`
-	What   string `json:"what"`
+	Resent bool `json:"resent"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	SeenBy NilString   `json:"seen_by"`
+	To     string      `json:"to"`
+	What   string      `json:"what"`
 }
 
 // GetAt returns the value of At.
@@ -267848,6 +267958,16 @@ func (s *NotifyPostNotifyHistoryIDResendOK) GetOk() bool {
 // GetResent returns the value of Resent.
 func (s *NotifyPostNotifyHistoryIDResendOK) GetResent() bool {
 	return s.Resent
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyPostNotifyHistoryIDResendOK) GetSeenAt() NilDateTime {
+	return s.SeenAt
+}
+
+// GetSeenBy returns the value of SeenBy.
+func (s *NotifyPostNotifyHistoryIDResendOK) GetSeenBy() NilString {
+	return s.SeenBy
 }
 
 // GetTo returns the value of To.
@@ -267903,6 +268023,16 @@ func (s *NotifyPostNotifyHistoryIDResendOK) SetOk(val bool) {
 // SetResent sets the value of Resent.
 func (s *NotifyPostNotifyHistoryIDResendOK) SetResent(val bool) {
 	s.Resent = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyPostNotifyHistoryIDResendOK) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
+}
+
+// SetSeenBy sets the value of SeenBy.
+func (s *NotifyPostNotifyHistoryIDResendOK) SetSeenBy(val NilString) {
+	s.SeenBy = val
 }
 
 // SetTo sets the value of To.
@@ -268030,6 +268160,60 @@ func (s *NotifyPostNotifyHistoryIDResendOKKind) UnmarshalText(data []byte) error
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type NotifyPostNotifyHistorySeenOK struct {
+	// The messages changed, to take the same step back.
+	Ids []string `json:"ids"`
+}
+
+// GetIds returns the value of Ids.
+func (s *NotifyPostNotifyHistorySeenOK) GetIds() []string {
+	return s.Ids
+}
+
+// SetIds sets the value of Ids.
+func (s *NotifyPostNotifyHistorySeenOK) SetIds(val []string) {
+	s.Ids = val
+}
+
+type NotifyPostNotifyHistorySeenReq struct {
+	// The messages; one that arrived or waits to be sent again is left as it is.
+	Ids  []string `json:"ids"`
+	Seen bool     `json:"seen"`
+	// Instead of ids, with seen true: every alert counted as failed that was tried up to this time
+	// (last_failed_at of the overview the person looked at), so a later failure stays counted.
+	Until OptDateTime `json:"until"`
+}
+
+// GetIds returns the value of Ids.
+func (s *NotifyPostNotifyHistorySeenReq) GetIds() []string {
+	return s.Ids
+}
+
+// GetSeen returns the value of Seen.
+func (s *NotifyPostNotifyHistorySeenReq) GetSeen() bool {
+	return s.Seen
+}
+
+// GetUntil returns the value of Until.
+func (s *NotifyPostNotifyHistorySeenReq) GetUntil() OptDateTime {
+	return s.Until
+}
+
+// SetIds sets the value of Ids.
+func (s *NotifyPostNotifyHistorySeenReq) SetIds(val []string) {
+	s.Ids = val
+}
+
+// SetSeen sets the value of Seen.
+func (s *NotifyPostNotifyHistorySeenReq) SetSeen(val bool) {
+	s.Seen = val
+}
+
+// SetUntil sets the value of Until.
+func (s *NotifyPostNotifyHistorySeenReq) SetUntil(val OptDateTime) {
+	s.Until = val
 }
 
 type NotifyPostNotifyIncidentsStatusOK struct {
@@ -269429,6 +269613,8 @@ type NotifyPutNotifyChannelsTypeOKLastDelivery struct {
 	Delayed bool `json:"delayed"`
 	// The message arrived.
 	Ok bool `json:"ok"`
+	// It did not arrive, and a person marked it as seen.
+	Seen bool `json:"seen"`
 }
 
 // GetAt returns the value of At.
@@ -269446,6 +269632,11 @@ func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) GetOk() bool {
 	return s.Ok
 }
 
+// GetSeen returns the value of Seen.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) GetSeen() bool {
+	return s.Seen
+}
+
 // SetAt sets the value of At.
 func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetAt(val time.Time) {
 	s.At = val
@@ -269459,6 +269650,11 @@ func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetDelayed(val bool) {
 // SetOk sets the value of Ok.
 func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetSeen sets the value of Seen.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetSeen(val bool) {
+	s.Seen = val
 }
 
 type NotifyPutNotifyChannelsTypeOKLastTest struct {

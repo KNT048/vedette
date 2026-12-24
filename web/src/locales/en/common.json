@@ -444,7 +444,7 @@
     "version": "Version",
     "badge": {
       "findings": "devices need action",
-      "incidents": "high or critical"
+      "incidents": "new, high or critical"
     },
     "groupWaiting": "waiting: {{parts}}",
     "groupHere": "holds this page",
@@ -497,6 +497,8 @@
       "alertsSent_other": "{{count}} sent in the last {{days}} days",
       "alertsFailed_one": "{{count}} not sent",
       "alertsFailed_other": "{{count}} not sent",
+      "alertsSeen_one": "{{count}} not sent (seen)",
+      "alertsSeen_other": "{{count}} not sent (seen)",
       "alertsOff": "Alert channels are off",
       "justNow": "just now",
       "soon": "any minute"

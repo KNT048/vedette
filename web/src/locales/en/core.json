@@ -2698,6 +2698,21 @@
       "read": "Read",
       "write": "Write"
     },
+    "turnOffTitle": "Turn off {{name}}?",
+    "turnOff": "Turn off",
+    "uses": {
+      "checking": "Checking what uses it…",
+      "unknown": "Could not check what uses this connection.",
+      "none": "No response action uses it.",
+      "title": "Still in use",
+      "actions_one": "The response action {{names}} can no longer run.",
+      "actions_other": "These response actions can no longer run: {{names}}.",
+      "rules_one": "The rule {{names}} runs it.",
+      "rules_other": "These rules run them: {{names}}.",
+      "rulesUnknown": "Could not check which rules run them.",
+      "openActions": "Open actions",
+      "openRules": "Open rules"
+    },
     "deleteTitle": "Delete {{name}}?",
     "deleteBody": "Response actions and the AI lose access to this system.",
     "deleteInfo": "Actions that used it can no longer run.",

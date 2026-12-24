@@ -15,8 +15,9 @@ import { ListRow } from '@/components/common/ListParts'
 import { QueryState, Loading, ErrorState } from '@/components/common/States'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { Field, Input, Select } from '@/components/ui/input'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Field, Input, Select, focusFirstInvalid, useBlurCheck } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { fmtAgo } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
@@ -35,13 +36,18 @@ function AddDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenCha
   const m = useUserMutations()
   const [v, setV] = useState({ name: '', email: '', role: 'viewer' as Role })
   const [err, setErr] = useState<{ email?: string; name?: string; form?: string }>({})
-  async function submit(e: React.FormEvent) {
+  const emailBlur = useBlurCheck(v.email, (x) => (EMAIL_RE.test(x.trim()) ? null : t('users.add.emailError')))
+  const emailErr = err.email ?? emailBlur.error ?? undefined
+  // Closing drops the draft: the next Add user starts empty
+  const toggle = (o: boolean) => { if (!o) { setV({ name: '', email: '', role: 'viewer' }); setErr({}) } onOpenChange(o) }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     const next: typeof err = {}
     if (!v.name.trim()) next.name = t('users.add.nameError')
     if (!EMAIL_RE.test(v.email.trim())) next.email = t('users.add.emailError')
     setErr(next)
-    if (next.name || next.email) return
+    if (next.name || next.email) { focusFirstInvalid(form); return }
     try {
       const r = await m.create.mutateAsync({ ...v, name: v.name.trim(), email: v.email.trim() })
       setV({ name: '', email: '', role: 'viewer' })
@@ -55,16 +61,16 @@ function AddDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenCha
     }
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={t('users.add.title')} description={t('users.add.body')} info={t('users.add.bodyInfo')}>
+    <Dialog open={open} onOpenChange={toggle}>
+      <DialogContent dirty={!!(v.name || v.email) || v.role !== 'viewer'} title={t('users.add.title')} description={t('users.add.body')} info={t('users.add.bodyInfo')}>
         <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
           <Field label={t('users.add.name')} htmlFor="u-name" error={err.name}><Input id="u-name" value={v.name} maxLength={80} aria-invalid={!!err.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
-          <Field label={t('users.add.email')} htmlFor="u-email" error={err.email}><Input id="u-email" type="email" value={v.email} aria-invalid={!!err.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
+          <Field label={t('users.add.email')} htmlFor="u-email" error={emailErr}><Input id="u-email" type="email" value={v.email} aria-invalid={!!emailErr} onBlur={emailBlur.onBlur} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
           <Field label={t('users.add.role')} htmlFor="u-role" hint={t(`users.roleHint.${v.role}`)}>
             <Select id="u-role" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(`common:role.${r}`)}</option>)}</Select>
           </Field>
           {err.form ? <p role="alert" className="text-meta text-danger">{err.form}</p> : null}
-          <DialogFooter><Button onClick={() => onOpenChange(false)}>{t('common:cancel')}</Button><Button type="submit" variant="primary" busy={m.create.isPending} busyLabel={t('common:busy.creating')}>{t('users.add.submit')}</Button></DialogFooter>
+          <DialogFooter><DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose><Button type="submit" variant="primary" busy={m.create.isPending} busyLabel={t('common:busy.creating')}>{t('users.add.submit')}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -173,7 +179,7 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
       </div>
       <Field label={t('oidc.issuer')} hint={t('oidc.issuerHint')} htmlFor="oidc-issuer" error={errOf('issuer')}><Input id="oidc-issuer" value={v.issuer} aria-invalid={!!errOf('issuer')} onChange={(e) => setV({ ...v, issuer: e.target.value })} placeholder="https://sso.acme.example/realms/main" /></Field>
       <Field label={t('oidc.clientId')} htmlFor="oidc-client" error={errOf('client')}><Input id="oidc-client" value={v.client_id} aria-invalid={!!errOf('client')} onChange={(e) => setV({ ...v, client_id: e.target.value })} /></Field>
-      <Field label={t('oidc.secret')} hint={cfg.secret_last4 ? t('oidc.secretSaved', { last4: cfg.secret_last4 }) : t('oidc.secretHint')} htmlFor="oidc-secret" error={errOf('secret')}><Input id="oidc-secret" type="password" autoComplete="off" value={v.client_secret} aria-invalid={!!errOf('secret')} onChange={(e) => setV({ ...v, client_secret: e.target.value })} /></Field>
+      <Field label={t('oidc.secret')} hint={cfg.secret_last4 ? t('oidc.secretSaved', { last4: cfg.secret_last4 }) : t('oidc.secretHint')} htmlFor="oidc-secret" error={errOf('secret')}><SecretInput id="oidc-secret" autoComplete="new-password" value={v.client_secret} aria-invalid={!!errOf('secret')} onChange={(e) => setV({ ...v, client_secret: e.target.value })} /></Field>
       <Field label={t('oidc.scopes')} hint={t('oidc.scopesHint')} info={t('oidc.scopesInfo')} htmlFor="oidc-scopes" error={errOf('scopes')}><Input id="oidc-scopes" value={v.scopes} spellCheck={false} aria-invalid={!!errOf('scopes')} onChange={(e) => setV({ ...v, scopes: e.target.value })} /></Field>
       <Field label={t('oidc.claim')} hint={t('oidc.claimHint')} htmlFor="oidc-claim" error={errOf('claim')}><Input id="oidc-claim" className="max-w-56" value={v.groups_claim} spellCheck={false} aria-invalid={!!errOf('claim')} onChange={(e) => setV({ ...v, groups_claim: e.target.value })} /></Field>
       <OidcCaField cfg={cfg} value={v.ca_pem} error={errOf('ca')} onChange={(ca_pem) => setV({ ...v, ca_pem })} />

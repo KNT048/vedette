@@ -8,7 +8,7 @@ import { motionMs } from './slide'
  *
  * Closed, the content is not rendered (a long list costs nothing while shut); while it folds it is still drawn but
  * `hidden`, so it already left the tab order and the accessibility tree. A part that is open when the page arrives is simply there:
- * only a change moves. Under reduced motion it opens and closes at once (index.css).
+ * only a change moves. In a browser driven by a program it opens and closes at once (index.css).
  *
  * The space above the content belongs inside (`pt-2`), not to a `gap` of the parent: a gap would appear in one jump before the move.
  */

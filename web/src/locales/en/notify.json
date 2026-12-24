@@ -44,6 +44,9 @@
     "secretSaved": "Saved. Leave empty to keep it.",
     "urlSaved": "Saved: {{url}} (the rest stays hidden). Leave empty to keep it.",
     "generate": "Generate random",
+    "copyKey": "Copy signing key",
+    "keyForReceiver": "The receiving side needs this same key. Copy it now: it is not shown again after saving.",
+    "keyReplaces": "Saving replaces the old key. Give the receiving side this one: it is not shown again after saving.",
     "err": {
       "badUrl": "The webhook URL must start with https:// (or http:// on an internal network). Example: https://hooks.company.com/vedette.",
       "insecureUrl": "Plain http:// is only allowed for hosts on your internal network. Use https:// for this address.",
@@ -889,5 +892,18 @@
     "span": "From {{first}} to {{last}}",
     "incidents_one": "{{count}} incident",
     "incidents_other": "{{count}} incidents"
+  },
+  "emailUses": {
+    "checking": "Checking what uses email…",
+    "title": "Without email",
+    "reportScheduled": "The scheduled report stops being sent to {{to}}.",
+    "reportByHand": "The report can no longer be emailed to {{to}}.",
+    "reportMaybeScheduled": "The report can no longer be emailed to {{to}}. Could not check whether a schedule sends it.",
+    "reportUnknown": "Could not check whether a report is sent by email.",
+    "openReport": "Report settings",
+    "lastChannel": "No other channel is on, so alerts reach nobody outside the app.",
+    "summary": "The daily summary is on and has no channel to go to.",
+    "summaryUnknown": "Could not check whether the daily summary is on.",
+    "openSummary": "Daily summary"
   }
 }

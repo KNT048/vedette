@@ -68,6 +68,8 @@
     "summary_one": "{{count}} alert",
     "summary_other": "{{count}} alerts",
     "search": "Search alerts",
+    "severityFilter": "Severity",
+    "allSeverities": "All",
     "window": "Time range",
     "w24h": "24 hours",
     "w7d": "7 days",

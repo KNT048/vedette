@@ -292,7 +292,8 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
       await user.click(within(methods).getByRole('radio', { name: new RegExp(`^${m}`) }))
       expect(await within(dlg).findByRole('region', { name: m }, T)).toBeInTheDocument()
       if (!noForm.includes(m)) expect(within(dlg).getByLabelText(field)).toBeInTheDocument()
-      for (const [other, f] of Object.entries(own)) if (other !== m && !noForm.includes(other)) expect(within(dlg).queryByLabelText(f)).toBeNull()
+      // a method already visited stays mounted, hidden, so its typing is kept: no other method's field is on screen
+      for (const [other, f] of Object.entries(own)) if (other !== m && !noForm.includes(other)) for (const el of within(dlg).queryAllByLabelText(f)) expect(el).not.toBeVisible()
     }
     await user.click(within(methods).getByRole('radio', { name: /^SNMP/ }))
     expect(await within(dlg).findByLabelText('Community', undefined, T)).toBeInTheDocument()

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Collapse } from '@/components/ui/collapse'
 import { Combobox } from '@/components/ui/combobox'
 import { Switch } from '@/components/ui/switch'
@@ -541,7 +542,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
               {notEncrypted ? <div role="note" className="flex items-center gap-1 text-meta text-warn"><p>{t('profiles.f.notEncrypted')}</p><InfoTip topic={t('profiles.f.baseUrl')}>{t('profiles.f.notEncryptedInfo')}</InfoTip></div> : null}
             </div>
             <Field label={t('profiles.f.key')} htmlFor="pf-key" error={err('key')} hint={lostKey ? t('profiles.f.keyLost') : keptKey ? t('profiles.f.keySaved', { last4: keptKey }) : location === 'internal' ? t('profiles.f.keyOptional') : t('profiles.f.keyHint')} className="sm:col-span-2">
-              <Input id="pf-key" type="password" value={key} onChange={(e) => { setKey(e.target.value); upd('key'); models.reset() }} autoComplete="off" autoFocus={lostKey} placeholder={keptKey ? `••••${keptKey}` : ''} {...aria('key', true)} />
+              <SecretInput id="pf-key" value={key} onChange={(e) => { setKey(e.target.value); upd('key'); models.reset() }} autoComplete="off" autoFocus={lostKey} placeholder={keptKey ? `••••${keptKey}` : ''} {...aria('key', true)} />
             </Field>
             <Field label={t('profiles.f.model')} htmlFor="pf-model" hint={models.data ? t('profiles.f.modelsFound', { count: models.data.models.length }) : t('profiles.f.modelHint')} info={t('profiles.f.modelInfo')} error={err('model')} className="sm:col-span-2">
               <div className="flex gap-2">

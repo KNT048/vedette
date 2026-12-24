@@ -3,7 +3,7 @@ import { Check, ChevronRight, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { copyText, Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { AskCommand } from './types'
 
@@ -26,13 +26,11 @@ function CopyText({ text, name, unfilled }: { text: string; name: string; unfill
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => setCopied(false), COPIED_MS)
-      if (unfilled.length) toast.warning(t('cmd.unfilled', { names: unfilled.join(', ') }))
-    } catch { /* clipboard blocked: the person selects the text by hand */ }
+    if (!(await copyText(text))) { toast.error(t('common:form.copyFailed')); return }
+    setCopied(true)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), COPIED_MS)
+    if (unfilled.length) toast.warning(t('cmd.unfilled', { names: unfilled.join(', ') }))
   }
   return (
     <Button size="sm" variant="ghost" className="shrink-0" onClick={() => void copy()} aria-label={`${copied ? t('common:copied') : t('common:copy')}: ${name}`}>

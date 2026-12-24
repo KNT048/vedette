@@ -20,7 +20,7 @@ export function NoteButton({ draft }: { draft: ReportDraft }) {
     <>
       <button type="button" className="no-print link w-fit text-meta" onClick={() => { save.reset(); setNote(draft.note); setOpen(true) }}>{t(draft.note ? 'brief.note.edit' : 'brief.note.add')}</button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title={t('brief.note.title')} description={t('brief.note.body')}>
+        <DialogContent dirty={note !== draft.note} title={t('brief.note.title')} description={t('brief.note.body')}>
           <form noValidate className="grid gap-4" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (!long) save.mutate({ ...draft, note: note.trim() }, { onSuccess: () => setOpen(false) }) }}>
             <Field label={t('brief.note.field')} htmlFor="rep-note" error={long ? t('brief.note.tooLong', { max: MAX, count: note.trim().length }) : undefined}>
               <Textarea id="rep-note" rows={5} value={note} aria-invalid={long || undefined} aria-describedby={long ? 'rep-note-error' : undefined} onChange={(e) => setNote(e.target.value)} />

@@ -34,7 +34,8 @@ func into[T any, P interface {
 
 // DetectionGetDetectionAlerts implements detection_get_detection_alerts (viewer).
 func (h *IDSHandlers) DetectionGetDetectionAlerts(ctx context.Context, p oas.DetectionGetDetectionAlertsParams) (*oas.DetectionGetDetectionAlertsOK, error) {
-	q := Query{Window: string(p.Window), Q: p.Q.Or(""), Device: p.Device.Or(""), CVE: p.Cve.Or(""), Sort: string(p.Sort.Or(oas.DetectionGetDetectionAlertsSortLast))}
+	q := Query{Window: string(p.Window), Q: p.Q.Or(""), Device: p.Device.Or(""), CVE: p.Cve.Or(""), Sort: string(p.Sort.Or(oas.DetectionGetDetectionAlertsSortLast)),
+		Severity: string(p.Severity.Or(""))}
 	q.Offset, _ = strconv.Atoi(p.Offset.Or("0")) // the schema allows digits only
 	q.Limit, _ = strconv.Atoi(p.Limit.Or(""))
 	v, err := h.svc.List(ctx, q)

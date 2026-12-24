@@ -22,4 +22,6 @@ export type Overview = z.infer<typeof C.Overview>
 
 export const WATCHER_IDS: WatcherId[] = ['traps', 'logs', 'mirror_port', 'ips_events']
 export const DETECTION_KINDS: DetectionKind[] = ['trap', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion']
+/** Worst first: the order of the severity choices. */
+export const ALERT_SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
 export const ALERT_WINDOWS: AlertWindow[] = ['24h', '7d', '30d']

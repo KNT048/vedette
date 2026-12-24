@@ -1523,6 +1523,15 @@
     "communityOther": "Quote on a site other than the vendor's"
   },
   "open": {
+    "onlySeverity": "Severity: {{band}}",
+    "clearSeverityOf": "Severity: {{band}}, show every severity",
+    "band": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "unscored": "No score"
+    },
     "all": "All",
     "filter": "Filter by urgency",
     "search": "Search the open findings",

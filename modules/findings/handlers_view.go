@@ -29,7 +29,11 @@ func (h *FindingHandlers) FindingsGetFindingsDevices(ctx context.Context, p oas.
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	f := ListFilter{Layers: layers, Device: p.Device.Or(""), Devices: devices, Ignored: string(p.Ignored.Or("")) == "true", Q: p.Q.Or(""), CVE: p.Cve.Or("")}
+	severity, err := parseSeverity(p.Severity.Or(""))
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	f := ListFilter{Layers: layers, Severity: severity, Device: p.Device.Or(""), Devices: devices, Ignored: string(p.Ignored.Or("")) == "true", Q: p.Q.Or(""), CVE: p.Cve.Or("")}
 	out, stale, err := keptRead[oas.FindingsGetFindingsDevicesOK](ctx, h, keptDevices, listArgs{F: f, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
 	if stale {
 		out.Stale = oas.NewOptBool(true)
@@ -55,7 +59,11 @@ func (h *FindingHandlers) FindingsGetFindingsFixes(ctx context.Context, p oas.Fi
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	out, stale, err := keptRead[oas.FindingsGetFindingsFixesOK](ctx, h, keptFixes, listArgs{F: ListFilter{Layers: layers, Q: p.Q.Or("")}, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
+	severity, err := parseSeverity(p.Severity.Or(""))
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	out, stale, err := keptRead[oas.FindingsGetFindingsFixesOK](ctx, h, keptFixes, listArgs{F: ListFilter{Layers: layers, Severity: severity, Q: p.Q.Or("")}, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
 	if stale {
 		out.Stale = oas.NewOptBool(true)
 	}

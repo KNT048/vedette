@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { Toaster, toast } from 'sonner'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient } from '@/app/App'
+import { buildRoutes } from '@/app/router'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { eachOption } from '@/test/formMatrix'
 import { server } from '@/test/server'
@@ -777,6 +780,24 @@ describe('logs: "Add a log source" from another page opens the add dialog', () =
     view.unmount()
     renderApp('/logs?tab=sources&add=source', { role: 'operator' })
     expect(await screen.findByRole('button', { name: /Add log source/ }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens it too when the parameter arrives while the sources are already on screen, and Back does not reopen it', async () => {
+    const u = userEvent.setup()
+    sessionStore.set({ userId: 'u-admin' })
+    orgStore.update((o) => ({ ...o, setup_complete: true }))
+    const router = createMemoryRouter(buildRoutes(), { initialEntries: ['/logs?tab=sources'] })
+    render(<QueryClientProvider client={makeQueryClient()}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)
+    await screen.findByRole('button', { name: /Add log source/ }, { timeout: 5000 })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(() => router.navigate('/logs?tab=sources&add=source'))
+    const dialog = await screen.findByRole('dialog', { name: 'Add log source' }, { timeout: 5000 })
+    expect(router.state.location.search).toBe('?tab=sources')
+    await u.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await act(() => router.navigate(-1))
+    expect(router.state.location.search).not.toContain('add=')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

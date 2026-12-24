@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { fmtDate } from '@/lib/format'
 import { dayAfter, untilOk } from './accept'
@@ -51,7 +51,7 @@ export function AcceptRiskDialog({ device, line, question, what, count, onClose 
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) close() }}>
-      <DialogContent title={t('acceptRisk.title', { what, device: device.name })} description={t('acceptRisk.body', { count })}>
+      <DialogContent dirty={!result && note !== ''} title={t('acceptRisk.title', { what, device: device.name })} description={t('acceptRisk.body', { count })}>
         <form onSubmit={send} noValidate className="grid gap-4">
           <Field htmlFor={`${id}-note`} label={t('acceptRisk.note')} error={noteError}>
             <Textarea id={`${id}-note`} value={note} maxLength={500} onChange={(e) => { setNote(e.target.value); setNoteError(undefined); setError(undefined) }} />
@@ -62,7 +62,7 @@ export function AcceptRiskDialog({ device, line, question, what, count, onClose 
           <DialogFooter result={result}>
             {result ? <Button variant="primary" autoFocus onClick={close}>{t('common:done')}</Button> : (
               <>
-                <Button onClick={close}>{t('common:cancel')}</Button>
+                <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
                 <Button type="submit" variant="primary" busy={accept.isPending} busyLabel={t('common:busy.saving')}>{t('acceptRisk.submit')}</Button>
               </>
             )}

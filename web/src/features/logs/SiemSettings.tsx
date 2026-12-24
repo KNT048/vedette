@@ -10,6 +10,7 @@ import { QueryState, RequireModule } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, Input, Label, Select } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
@@ -103,7 +104,7 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
                 <Field label={t('siem.url')} hint={t('siem.urlHint')} htmlFor="siem-url"><Input id="siem-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://siem.acme.example/hooks/vedette" autoComplete="off" aria-describedby="siem-url-hint" /></Field>
                 <Field label={t('siem.secret')} hint={lost ? t('siem.secretLost') : cfg.secret_last4 ? t('siem.secretSaved', { last4: cfg.secret_last4 }) : t('siem.secretHint')} info={t('siem.secretHintInfo')} htmlFor="siem-secret">
                   <div className="flex gap-2">
-                    <Input id="siem-secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" aria-invalid={lost && !secret ? true : undefined} aria-describedby="siem-secret-hint" />
+                    <SecretInput id="siem-secret" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" aria-invalid={lost && !secret ? true : undefined} aria-describedby="siem-secret-hint" />
                     <Button onClick={() => setSecret(randomKey())}>{t('siem.generate')}</Button>
                   </div>
                 </Field>

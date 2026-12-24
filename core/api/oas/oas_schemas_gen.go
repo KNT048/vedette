@@ -68998,9 +68998,16 @@ func (s *DetectionGetDetectionAlertsIDOKSrcDevice) SetName(val string) {
 }
 
 type DetectionGetDetectionAlertsOK struct {
-	Items []DetectionGetDetectionAlertsOKItemsItem `json:"items"`
+	// Alerts that match every filter but severity, by severity: the counts of the severity choices.
+	BySeverity DetectionGetDetectionAlertsOKBySeverity  `json:"by_severity"`
+	Items      []DetectionGetDetectionAlertsOKItemsItem `json:"items"`
 	// Alerts that match the filters, every page.
 	Total int `json:"total"`
+}
+
+// GetBySeverity returns the value of BySeverity.
+func (s *DetectionGetDetectionAlertsOK) GetBySeverity() DetectionGetDetectionAlertsOKBySeverity {
+	return s.BySeverity
 }
 
 // GetItems returns the value of Items.
@@ -69013,6 +69020,11 @@ func (s *DetectionGetDetectionAlertsOK) GetTotal() int {
 	return s.Total
 }
 
+// SetBySeverity sets the value of BySeverity.
+func (s *DetectionGetDetectionAlertsOK) SetBySeverity(val DetectionGetDetectionAlertsOKBySeverity) {
+	s.BySeverity = val
+}
+
 // SetItems sets the value of Items.
 func (s *DetectionGetDetectionAlertsOK) SetItems(val []DetectionGetDetectionAlertsOKItemsItem) {
 	s.Items = val
@@ -69021,6 +69033,65 @@ func (s *DetectionGetDetectionAlertsOK) SetItems(val []DetectionGetDetectionAler
 // SetTotal sets the value of Total.
 func (s *DetectionGetDetectionAlertsOK) SetTotal(val int) {
 	s.Total = val
+}
+
+// Alerts that match every filter but severity, by severity: the counts of the severity choices.
+type DetectionGetDetectionAlertsOKBySeverity struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Info     int `json:"info"`
+	Low      int `json:"low"`
+	Medium   int `json:"medium"`
+}
+
+// GetCritical returns the value of Critical.
+func (s *DetectionGetDetectionAlertsOKBySeverity) GetCritical() int {
+	return s.Critical
+}
+
+// GetHigh returns the value of High.
+func (s *DetectionGetDetectionAlertsOKBySeverity) GetHigh() int {
+	return s.High
+}
+
+// GetInfo returns the value of Info.
+func (s *DetectionGetDetectionAlertsOKBySeverity) GetInfo() int {
+	return s.Info
+}
+
+// GetLow returns the value of Low.
+func (s *DetectionGetDetectionAlertsOKBySeverity) GetLow() int {
+	return s.Low
+}
+
+// GetMedium returns the value of Medium.
+func (s *DetectionGetDetectionAlertsOKBySeverity) GetMedium() int {
+	return s.Medium
+}
+
+// SetCritical sets the value of Critical.
+func (s *DetectionGetDetectionAlertsOKBySeverity) SetCritical(val int) {
+	s.Critical = val
+}
+
+// SetHigh sets the value of High.
+func (s *DetectionGetDetectionAlertsOKBySeverity) SetHigh(val int) {
+	s.High = val
+}
+
+// SetInfo sets the value of Info.
+func (s *DetectionGetDetectionAlertsOKBySeverity) SetInfo(val int) {
+	s.Info = val
+}
+
+// SetLow sets the value of Low.
+func (s *DetectionGetDetectionAlertsOKBySeverity) SetLow(val int) {
+	s.Low = val
+}
+
+// SetMedium sets the value of Medium.
+func (s *DetectionGetDetectionAlertsOKBySeverity) SetMedium(val int) {
+	s.Medium = val
 }
 
 type DetectionGetDetectionAlertsOKItemsItem struct {
@@ -69615,6 +69686,69 @@ func (s *DetectionGetDetectionAlertsOKItemsItemSrcDevice) SetID(val string) {
 // SetName sets the value of Name.
 func (s *DetectionGetDetectionAlertsOKItemsItemSrcDevice) SetName(val string) {
 	s.Name = val
+}
+
+// Only the alerts of this severity, as each row shows it.
+type DetectionGetDetectionAlertsSeverity string
+
+const (
+	DetectionGetDetectionAlertsSeverityCritical DetectionGetDetectionAlertsSeverity = "critical"
+	DetectionGetDetectionAlertsSeverityHigh     DetectionGetDetectionAlertsSeverity = "high"
+	DetectionGetDetectionAlertsSeverityMedium   DetectionGetDetectionAlertsSeverity = "medium"
+	DetectionGetDetectionAlertsSeverityLow      DetectionGetDetectionAlertsSeverity = "low"
+	DetectionGetDetectionAlertsSeverityInfo     DetectionGetDetectionAlertsSeverity = "info"
+)
+
+// AllValues returns all DetectionGetDetectionAlertsSeverity values.
+func (DetectionGetDetectionAlertsSeverity) AllValues() []DetectionGetDetectionAlertsSeverity {
+	return []DetectionGetDetectionAlertsSeverity{
+		DetectionGetDetectionAlertsSeverityCritical,
+		DetectionGetDetectionAlertsSeverityHigh,
+		DetectionGetDetectionAlertsSeverityMedium,
+		DetectionGetDetectionAlertsSeverityLow,
+		DetectionGetDetectionAlertsSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DetectionGetDetectionAlertsSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case DetectionGetDetectionAlertsSeverityCritical:
+		return []byte(s), nil
+	case DetectionGetDetectionAlertsSeverityHigh:
+		return []byte(s), nil
+	case DetectionGetDetectionAlertsSeverityMedium:
+		return []byte(s), nil
+	case DetectionGetDetectionAlertsSeverityLow:
+		return []byte(s), nil
+	case DetectionGetDetectionAlertsSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DetectionGetDetectionAlertsSeverity) UnmarshalText(data []byte) error {
+	switch DetectionGetDetectionAlertsSeverity(data) {
+	case DetectionGetDetectionAlertsSeverityCritical:
+		*s = DetectionGetDetectionAlertsSeverityCritical
+		return nil
+	case DetectionGetDetectionAlertsSeverityHigh:
+		*s = DetectionGetDetectionAlertsSeverityHigh
+		return nil
+	case DetectionGetDetectionAlertsSeverityMedium:
+		*s = DetectionGetDetectionAlertsSeverityMedium
+		return nil
+	case DetectionGetDetectionAlertsSeverityLow:
+		*s = DetectionGetDetectionAlertsSeverityLow
+		return nil
+	case DetectionGetDetectionAlertsSeverityInfo:
+		*s = DetectionGetDetectionAlertsSeverityInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Default last.
@@ -271287,6 +271421,52 @@ func (o OptDateTime) Get() (v time.Time, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDateTime) Or(d time.Time) time.Time {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDetectionGetDetectionAlertsSeverity returns new OptDetectionGetDetectionAlertsSeverity with value set to v.
+func NewOptDetectionGetDetectionAlertsSeverity(v DetectionGetDetectionAlertsSeverity) OptDetectionGetDetectionAlertsSeverity {
+	return OptDetectionGetDetectionAlertsSeverity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDetectionGetDetectionAlertsSeverity is optional DetectionGetDetectionAlertsSeverity.
+type OptDetectionGetDetectionAlertsSeverity struct {
+	Value DetectionGetDetectionAlertsSeverity
+	Set   bool
+}
+
+// IsSet returns true if OptDetectionGetDetectionAlertsSeverity was set.
+func (o OptDetectionGetDetectionAlertsSeverity) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDetectionGetDetectionAlertsSeverity) Reset() {
+	var v DetectionGetDetectionAlertsSeverity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDetectionGetDetectionAlertsSeverity) SetTo(v DetectionGetDetectionAlertsSeverity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDetectionGetDetectionAlertsSeverity) Get() (v DetectionGetDetectionAlertsSeverity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDetectionGetDetectionAlertsSeverity) Or(d DetectionGetDetectionAlertsSeverity) DetectionGetDetectionAlertsSeverity {
 	if v, ok := o.Get(); ok {
 		return v
 	}

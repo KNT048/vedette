@@ -4,13 +4,14 @@ import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
   type ColumnDef, type SortingState, type Row,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ListFooter, ListSummary, ListToolbar } from './ListParts'
 import { EmptyState } from './States'
 import { Pager, RangeText } from './Pager'
+import { Settling } from './Settling'
 import { decodeSort, encodeSort, listKey, useListParams, type ListParams } from './listParams'
 
 export type { ColumnDef }
@@ -62,7 +63,7 @@ function useNarrow() {
  * footer under it: "1–50 of 497" left, ‹ Page 1 of 10 › and the page size right. The search, the page and the size live in the URL
  * under `urlKey`, so back, reload and a shared link keep them. A list of cards (`list`) goes through the same search and pager: its columns name what the search reads.
  */
-export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, caption, mobileRow, listBelow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions }: {
+export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, caption, mobileRow, listBelow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions, settling }: {
   data: T[]
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
   filterPlaceholder?: string
@@ -112,6 +113,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   summary?: ReactNode
   /** The buttons that act on the list (Add target, Export CSV), at the right end of its toolbar, the primary one last. */
   actions?: ReactNode
+  /** A server-answered list (keepPreviousData): pass the query's `isPlaceholderData`. The rows of the last answer then dim under
+   *  a moving line while a new filter's or page's answer is awaited (Settling). A background re-read is not one. */
+  settling?: boolean
 }) {
   const { t } = useTranslation()
   const own = useListParams(urlKey ?? listKey(caption))
@@ -187,6 +191,59 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   // Nothing exists yet and the page gave an empty state of its own: it stands in the table's place, under the toolbar
   const blank = rows.length === 0 && !noMatch && isValidElement(empty) && empty.type === EmptyState
   const sortable = sortSelect ? table.getAllLeafColumns().filter((c) => c.getCanSort() && typeof c.columnDef.header === 'string') : []
+  // the empty list keeps the table's name, so the place it fills is still found by it
+  const body = blank ? <section aria-label={caption}>{empty}</section> : asList && rowItem ? (
+    <ul aria-label={caption} className="grid divide-y divide-rule rounded-lg border border-rule bg-surface">
+      {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
+        const tone = rowTone?.(r.original)
+        return <li key={r.id} className={cn('px-4 py-3', tone && TONE_BAR[tone])}>{rowItem(r.original)}</li>
+      })}
+    </ul>
+  ) : (
+    <div className="relative overflow-x-auto rounded-lg border border-rule bg-surface">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
+        {/* A list of one column (a list of cards) has nothing to name above it: its header is for screen readers only, as a `list` has none */}
+        <thead className={cn('bg-subtle text-left', table.getVisibleLeafColumns().length === 1 && 'sr-only')}>
+          {table.getHeaderGroups().map((hg) => (
+            <tr key={hg.id}>
+              {hg.headers.map((h) => {
+                const sort = h.column.getIsSorted()
+                return (
+                  <th key={h.id} scope="col" aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined} className="h-8.5 whitespace-nowrap border-b border-rule px-3 text-caption font-medium text-faint first:pl-4 last:pr-4">
+                    {h.isPlaceholder ? null : h.column.getCanSort() ? (
+                      <button type="button" className="-mx-1 inline-flex h-7 items-center gap-1 rounded-xs px-1 hover:text-ink aria-[sort]:text-ink" onClick={h.column.getToggleSortingHandler()}>
+                        <Flex of={h.column.columnDef.header} ctx={h.getContext()} />
+                        {/* one of three marks of one size: the header does not move when a column becomes sorted */}
+                        {sort === 'asc' ? <ArrowUp className="size-3" /> : sort === 'desc' ? <ArrowDown className="size-3" /> : <ChevronsUpDown className="size-3 opacity-45" />}
+                      </button>
+                    ) : <Flex of={h.column.columnDef.header} ctx={h.getContext()} />}
+                  </th>
+                )
+              })}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr><td colSpan={columns.length} className="px-3 py-10 text-center text-muted">{none}</td></tr>
+          ) : rows.map((r: Row<T>) => {
+            const tone = rowTone?.(r.original)
+            return (
+              <tr
+                key={r.id}
+                // A drag that selects text in a row is a selection, not a click: the row opens only on a click without one
+                onClick={onRowClick ? () => { if (!hasSelection()) onRowClick(r.original) } : undefined}
+                className={cn('h-10 border-b border-rule transition-colors duration-75 last:border-b-0', onRowClick && 'cursor-pointer hover:bg-sunken', tone && TONE_BAR[tone])}
+              >
+                {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle first:pl-4 last:pr-4', c.column.id === fillColumn && 'w-full max-w-0')}><Flex of={c.column.columnDef.cell} ctx={c.getContext()} /></td>)}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
 
   return (
     <div ref={top} className="grid scroll-mt-4 gap-3">
@@ -205,58 +262,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
           {sortable.map((c) => <option key={c.id} value={c.id}>{t('table.sortOption', { column: c.columnDef.header as string })}</option>)}
         </Select>
       ) : null}
-      {/* the empty list keeps the table's name, so the place it fills is still found by it */}
-      {blank ? <section aria-label={caption}>{empty}</section> : asList && rowItem ? (
-        <ul aria-label={caption} className="grid divide-y divide-rule rounded-lg border border-rule bg-surface">
-          {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
-            const tone = rowTone?.(r.original)
-            return <li key={r.id} className={cn('px-4 py-3', tone && TONE_BAR[tone])}>{rowItem(r.original)}</li>
-          })}
-        </ul>
-      ) : (
-      <div className="relative overflow-x-auto rounded-lg border border-rule bg-surface">
-        <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">{caption}</caption>
-          {/* A list of one column (a list of cards) has nothing to name above it: its header is for screen readers only, as a `list` has none */}
-          <thead className={cn('bg-subtle text-left', table.getVisibleLeafColumns().length === 1 && 'sr-only')}>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id}>
-                {hg.headers.map((h) => {
-                  const sort = h.column.getIsSorted()
-                  return (
-                    <th key={h.id} scope="col" aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined} className="h-8.5 whitespace-nowrap border-b border-rule px-3 text-caption font-medium text-faint first:pl-4 last:pr-4">
-                      {h.isPlaceholder ? null : h.column.getCanSort() ? (
-                        <button type="button" className="-mx-1 inline-flex h-7 items-center gap-1 rounded-xs px-1 hover:text-ink aria-[sort]:text-ink" onClick={h.column.getToggleSortingHandler()}>
-                          <Flex of={h.column.columnDef.header} ctx={h.getContext()} />
-                          {sort === 'asc' ? <ArrowUp className="size-3" /> : sort === 'desc' ? <ArrowDown className="size-3" /> : null}
-                        </button>
-                      ) : <Flex of={h.column.columnDef.header} ctx={h.getContext()} />}
-                    </th>
-                  )
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr><td colSpan={columns.length} className="px-3 py-10 text-center text-muted">{none}</td></tr>
-            ) : rows.map((r: Row<T>) => {
-              const tone = rowTone?.(r.original)
-              return (
-                <tr
-                  key={r.id}
-                  // A drag that selects text in a row is a selection, not a click: the row opens only on a click without one
-                  onClick={onRowClick ? () => { if (!hasSelection()) onRowClick(r.original) } : undefined}
-                  className={cn('h-10 border-b border-rule transition-colors duration-75 last:border-b-0', onRowClick && 'cursor-pointer hover:bg-sunken', tone && TONE_BAR[tone])}
-                >
-                  {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle first:pl-4 last:pr-4', c.column.id === fillColumn && 'w-full max-w-0')}><Flex of={c.column.columnDef.cell} ctx={c.getContext()} /></td>)}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      )}
+      {settling === undefined ? body : <Settling busy={settling}>{body}</Settling>}
       {/* The footer: where you are in the list on the left ("1–50 of 497"), the pages and the page size on the right */}
       {!blank && (paged || filter || (filtered && count > 0)) ? (
         <ListFooter range={<RangeText page={page} size={size} count={count} total={filter ? data.length : undefined} />}>

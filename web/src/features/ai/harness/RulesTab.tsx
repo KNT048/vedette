@@ -6,7 +6,7 @@ import { SettingsGroup } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { useRemoveRule, useRules, useSaveRule } from '../harness-api'
 import { ActionError } from '../parts'
@@ -72,6 +72,7 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
   const [jobs, setJobs] = useState(rule?.jobs ?? [])
   const [enabled, setEnabled] = useState(rule?.enabled ?? true)
   const [err, setErr] = useState('')
+  const changed = useChanged(...(rule ? [text, jobs, enabled] : [text]))
   function submit(e: React.FormEvent) {
     e.preventDefault()
     if (text.trim().length < 3) { setErr(t('harness.rules.errText')); return }
@@ -79,7 +80,7 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={rule ? t('harness.rules.editTitle') : t('harness.rules.addTitle')} description={t('harness.rules.dialogBody')}>
+      <DialogContent dirty={changed} title={rule ? t('harness.rules.editTitle') : t('harness.rules.addTitle')} description={t('harness.rules.dialogBody')}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={rule ? t('harness.rules.editTitle') : t('harness.rules.addTitle')}>
           <Field label={t('harness.rules.text')} htmlFor="rule-text" hint={t('harness.rules.textHint')} error={err || undefined}>
             <Textarea id="rule-text" value={text} maxLength={300} onChange={(e) => { setText(e.target.value); setErr('') }} aria-invalid={err ? true : undefined} aria-describedby={err ? 'rule-text-error' : 'rule-text-hint'} />

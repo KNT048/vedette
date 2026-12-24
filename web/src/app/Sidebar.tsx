@@ -6,7 +6,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
+import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, PanelLeft, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
 import { BugReportDialog } from '@/features/core/BugReportDialog'
 import { useUpdatesBanner } from '@/features/core/api'
 import { navItems, type NavItem } from './feature'
@@ -18,7 +18,6 @@ import { ScopeBadge } from '@/components/common/V1Scope'
 import { useMe } from '@/lib/session'
 import { api } from '@/lib/api'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
-import { setMotion, useMotion, type MotionPref } from '@/lib/motion'
 import { Logo } from '@/components/brand/Logo'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -189,7 +188,6 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
   const { t } = useTranslation()
   const { data: me } = useMe()
   const theme = useTheme()
-  const motion = useMotion()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const version = useUpdatesBanner().data?.components.find((c) => c.id === 'software')?.version
@@ -228,12 +226,6 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
             <DropdownMenuRadioItem value="dark">{t('layout.themeDark')}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t('layout.motion')}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={motion} onValueChange={(v) => setMotion(v as MotionPref)}>
-            <DropdownMenuRadioItem value="system">{t('layout.motionSystem')}</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="full">{t('layout.motionFull')}</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/account') }}><UserCog />{t('layout.myAccount')}</DropdownMenuItem>
           {/* Not onNavigate: the bug dialog lives in this menu, so closing the drawer would close it too; it opens over the drawer. */}
           <DropdownMenuItem onSelect={() => setBug(true)}><Bug />{t('layout.reportProblem')}</DropdownMenuItem>
@@ -267,12 +259,20 @@ export function HomeLink({ className, children, onClick }: { className?: string;
   return <Link to="/" onClick={onClick} className={cn('rounded-md no-underline', className)}>{children}{' '}<span className="sr-only">{t('layout.logoHome')}</span></Link>
 }
 
-/** The desktop column (from lg): brand, the list, and the account at the foot. The rail toggle sits in the top bar. */
+/** The desktop column (from lg): the brand with the button that folds the menu at its right end (under the logo in the rail), the list,
+ *  and the account at the foot. The button is one element in both, so it keeps the focus when it is pressed. */
 export function Sidebar({ nav }: { nav: NavState }) {
+  const { t } = useTranslation()
   const rail = nav.rail
+  const fold = rail ? t('layout.expand') : t('layout.collapse')
   return (
     <div className={cn('sticky top-0 flex h-dvh flex-col gap-4 py-3', rail ? 'items-center px-1.5' : 'px-2.5')}>
-      <Brand rail={rail} />
+      <div className={cn('flex shrink-0 items-center', rail ? 'flex-col gap-2' : 'justify-between gap-2')}>
+        <Brand rail={rail} />
+        <Tooltip content={fold} side={rail ? 'right' : 'bottom'} describe={false}>
+          <button type="button" aria-label={fold} onClick={() => nav.setRail(!rail)} className={cn('grid shrink-0 place-items-center rounded-md text-faint transition-colors duration-100 hover:bg-sunken hover:text-ink [&_svg]:size-4', rail ? 'size-9' : 'size-8')}><PanelLeft aria-hidden /></button>
+        </Tooltip>
+      </div>
       <div className={cn('min-h-0 flex-1 overflow-y-auto', rail ? 'w-full' : '-mx-2.5 px-2.5')}><NavList nav={nav} rail={rail} /></div>
       <div className={cn('border-t border-rule pt-2', rail ? 'grid w-full justify-items-center' : '')}>
         <UserMenu rail={rail} />

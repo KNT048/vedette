@@ -77,12 +77,16 @@ function list(p: URLSearchParams) {
   if (device) rows = rows.filter((a) => a.src_device?.id === device || a.dst_device?.id === device)
   if (cve) rows = rows.filter((a) => a.cves.includes(cve.toUpperCase()))
   if (q) rows = rows.filter((a) => [a.signature, a.category, a.src_ip, a.dst_ip, a.src_device?.name, a.dst_device?.name, ...a.cves].some((x) => x?.toLowerCase().includes(q)))
+  const by_severity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+  for (const a of rows) by_severity[a.severity] += 1
+  const severity = p.get('severity')
+  if (severity) rows = rows.filter((a) => a.severity === severity)
   rows.sort(p.get('sort') === 'count'
     ? (a, b) => b.count - a.count || a.id.localeCompare(b.id)
     : (a, b) => b.last_seen.localeCompare(a.last_seen) || a.id.localeCompare(b.id))
   const offset = Number(p.get('offset') ?? 0) || 0
   const limit = Math.min(200, Math.max(1, Number(p.get('limit') ?? 200) || 200))
-  return HttpResponse.json({ items: rows.slice(offset, offset + limit), total: rows.length })
+  return HttpResponse.json({ items: rows.slice(offset, offset + limit), total: rows.length, by_severity })
 }
 
 // ---- overview ----

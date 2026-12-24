@@ -820,6 +820,7 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await userEvent.type(chat, '1')
     expect(chat).not.toHaveAttribute('aria-invalid')
     await userEvent.click(within(tg).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Discard what you typed?' })).getByRole('button', { name: 'Discard' }))
     // Slack secret_required can be the webhook URL or either app token: the message says which, at the top
     const APP = 'Enter the app-level token (xapp-…). Approving in Slack needs Socket Mode.'
     server.use(http.put('*/api/v1/notify/channels/slack', () => HttpResponse.json({ error: { code: 'secret_required', message: APP } }, { status: 400 })))

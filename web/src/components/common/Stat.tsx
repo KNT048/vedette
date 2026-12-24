@@ -75,7 +75,7 @@ export function Legend({ parts, onPick, grid = false, hot }: { parts: Part[]; on
         const row = cn('inline-flex h-6 items-center gap-1.75 whitespace-nowrap text-meta text-muted', grid && 'w-full')
         return (
           <li key={p.key} className={cn(grid && p.value === 0 && 'opacity-50')}>
-            {onPick ? <button type="button" onClick={() => onPick(p.key)} className={cn(row, '-mx-1.5 rounded-sm px-1.5 hover:bg-sunken hover:text-ink')}>{inner}</button>
+            {onPick && p.value > 0 ? <button type="button" onClick={() => onPick(p.key)} className={cn(row, '-mx-1.5 rounded-sm px-1.5 hover:bg-sunken hover:text-ink')}>{inner}</button>
               : <span className={row}>{inner}</span>}
           </li>
         )

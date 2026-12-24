@@ -101,11 +101,14 @@ export function AddDialog({ open, onOpenChange, method: initial = 'manual', onMe
   const needs = useNeeds()
   const listOpenRef = useRef(false)
   const [picked, setPicked] = useState<Method | null>(null)
+  // a method the person has been on stays mounted, hidden: looking at another method does not lose what was typed
+  const [seen, setSeen] = useState<ReadonlySet<Method>>(new Set())
   const [tokenShown, setTokenShown] = useState(false)
   const method = picked ?? (needs[initial].role ? 'manual' : initial)
-  const close = (o: boolean) => { onOpenChange(o); if (!o) { setPicked(null); setTokenShown(false) } }
-  const choose = (m: Method) => { setPicked(m); setTokenShown(false); onMethod?.(m) }
+  const close = (o: boolean) => { onOpenChange(o); if (!o) { setPicked(null); setSeen(new Set()); setTokenShown(false) } }
+  const choose = (m: Method) => { setSeen((s) => new Set(s).add(method).add(m)); setPicked(m); setTokenShown(false); onMethod?.(m) }
   const done = () => close(false)
+  const kept = (m: Method) => method === m || seen.has(m)
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent wide title={t('add.title')} description={t('addDialog.body')} info={t('addDialog.bodyInfo')}
@@ -119,12 +122,12 @@ export function AddDialog({ open, onOpenChange, method: initial = 'manual', onMe
             <h3 className="text-sm font-semibold">{t(`addDialog.title.${method}`)}</h3>
             <InfoTip topic={t(`addDialog.name.${method}`)}>{t(`addDialog.info.${method}`)}</InfoTip>
           </div>
-          {method === 'manual' ? <AddForm key="manual" mode="device" onDone={done} listOpenRef={listOpenRef} /> : null}
+          {kept('manual') ? <div hidden={method !== 'manual'} className="min-w-0"><AddForm mode="device" onDone={done} listOpenRef={listOpenRef} /></div> : null}
+          {kept('snmp') && !needs.snmp.module ? <div hidden={method !== 'snmp'} className="min-w-0"><AddSnmpDevice onDone={done} listOpenRef={listOpenRef} /></div> : null}
+          {kept('wazuh') && !needs.wazuh.module ? <div hidden={method !== 'wazuh'} className="min-w-0"><WazuhMethod onDone={done} /></div> : null}
           {needs[method].module ? <TurnOnModule id={needs[method].module!} reason={t(`addDialog.needs.${method}`)} /> : (
             <>
-              {method === 'snmp' ? <AddSnmpDevice key="snmp" onDone={done} listOpenRef={listOpenRef} /> : null}
               {method === 'osquery' ? <OsqueryMethod key="osquery" onCreated={setTokenShown} /> : null}
-              {method === 'wazuh' ? <WazuhMethod key="wazuh" onDone={done} /> : null}
             </>
           )}
           {method === 'csv' ? <ImportForm key="csv" onClose={done} /> : null}

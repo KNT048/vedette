@@ -108,10 +108,11 @@ still shows the last filter's rows dims under a moving line after 250 ms (`Settl
 (`app/warm.ts`). Everything that opens in the page opens the same way: `Collapse` (rows, "Details"; `ListRow` takes the part as `panel`)
 and every `<details>` are pulled down to their height and fade in over 240 ms, and fold back over 180 ms. Never `{open ? … : null}`
 under a toggle. The space above the part is its own padding, not a `gap` of the parent (a gap jumps). The mark of the chosen tab or
-segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a tab's content, rows added
+segment slides over (`useSlide`). What a tab, a chip, a segment or a section of Settings opens comes in as a page does, from one
+place for every page (`app/viewMotion.ts`): a new tab or list needs nothing of its own. Not animated, on purpose: rows added
 by "Show more", the rail toggle (it would reflow the whole page every frame), a list that refreshes itself. Progress fills may ease over 700 ms
-(`JobProgress`); `prefers-reduced-motion` honoured globally, unless the
-person picks Motion › Always on in the account menu (`lib/motion.ts`).
+(`JobProgress`); there is no motion setting: these moves are small, and everyone gets them. Where the
+computer asks for less (`prefers-reduced-motion`), a panel fades instead of crossing the screen and nothing pulses or glides (index.css).
 
 ## 2. App shell (`app/Layout.tsx`; **build** `app/Sidebar.tsx`, `app/nav.ts`; one caller, so in `app/`, not `components/`)
 
@@ -119,12 +120,12 @@ Decisions from #842. Patterns: collapsible sections ([Atlassian navigation](http
 groups ([Primer NavList](https://primer.style/product/components/nav-list/)), icon rail and drawer ([Material rail](https://m3.material.io/components/navigation-rail/overview),
 [drawer](https://m3.material.io/components/navigation-drawer/overview)), a quiet dense sidebar ([Linear redesign](https://linear.app/now/how-we-redesigned-the-linear-ui)).
 
-- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Incidents** (decided
+- **Order**: logo and org, with "Collapse menu" at the right end of their row; the always-visible block **Home**, **Findings**, **Incidents** (decided
   2026-11-16: "the alert arrives" is a core user journey, and Wiz and CrowdStrike keep Issues and Detections top-level); then the
   groups **Assets** (Devices, External exposure, Vulnerability scans), **Intrusion detection** (Internal traps, Logs),
   **Assistant and reports** (AI assistant, Reports, Lookup); at the foot the `shell.status` slot, **Settings** (one entry,
   decided 2026-11-16: its sections stay in its own menu, as Linear and GitHub do), the user menu (with the running
-  version) and "Collapse menu". Each entry names its place (`group`: `pinned` or a group) where its feature declares it
+  version). Each entry names its place (`group`: `pinned` or a group) where its feature declares it
   (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the badges.
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
@@ -151,7 +152,7 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
   user. Each count is drawn at the end of its entry (crimson when `hot`), a dot in the rail. An error stops the polling. No per-item hook and no list fetch in the shell. A closed group shows only the **urgent** total
   of its items; its accessible name starts with the visible text and then lists the parts ("Assets 15 waiting: Devices 15 to review"; no
   `aria-label` that would hide the visible label, WCAG 2.5.3). No summary (findings off, error): no badges.
-- **Rail**: from `lg`, "Collapse menu" at the foot shrinks 240 px to 56 px (then "Expand menu"; the name always equals the tooltip); groups flatten into icons,
+- **Rail**: from `lg`, "Collapse menu" beside the logo shrinks 240 px to 56 px (then "Expand menu", under the logo; one element, so it keeps the focus; the name always equals the tooltip); groups flatten into icons,
   each group a `role=group` with its own `aria-label` (not a `ul`: page tests query their page's one list), split by a rule. Every nav icon is unique (Internal traps moves from
   `ShieldAlert` to `Radar`). Each icon has a `Tooltip` (**build** `components/ui/tooltip.tsx`, Radix, in `radix-ui`) with the
   label, the badge words and "Preview" when it is one; the link keeps its label as `sr-only` text and the tooltip
@@ -232,6 +233,12 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   pointing right when closed and down when open, as an icon before a row's title or as a small text button ("Settings").
   `src/test/layoutGuard.test.ts` fails on a tab row, list search, count line, disclosure chevron, card row (a `list` row that is not
   a `ListRow`, an `<li>` laid out title-left actions-right), row title link with a colour of its own, or "Back to …" link built by hand.
+
+- **Lists that change by themselves** (Incidents, intrusion alerts) are read again every minute in a visible tab (`useLiveRead`), never while rows
+  are selected, a menu or dialog is open, or the pointer or keyboard is on the rows. They, and the Logs tables, say how old they are with
+  `Fresh` and offer a refresh. A failed background read keeps the rows.
+- A table the server answers passes `settling={isPlaceholderData}`. A sortable column that is not sorted shows a faint double arrow. A value
+  in a row that narrows the list is a button with a dotted underline.
 
 ## 6. Empty state (`EmptyState` exists; **fix**: `art` prop; **build** `components/common/Illustration.tsx`)
 
@@ -349,6 +356,15 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   is one query per device and write (`useLaterOutcome`): any other line that says the same write's result (the status line under a
   device's OS or type) reads it too, so two lines never say two results. The guard also holds that every such write is typed with
   its outcome, passes through `follow`, and is said where it is sent.
+
+- **Unsaved typing**: a form in a dialog or drawer never loses it. Pass `dirty` to `DialogContent` (`useChanged` compares with the values it
+  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` uses `useDiscardGuard`). A choice from a list is nothing to lose, except in an editor built of choices (a response rule). Cancel is
+  a `DialogClose`, or carries `cancelProps`. Back and links inside the form ask too; a save closes without asking.
+- **Secrets**: a key or token of another system, typed or generated, uses `SecretInput` (a person's own password stays masked). A saved secret is never fetched or shown.
+- **Format errors** show when a filled field is left (`useBlurCheck`, with the check submit runs). Submit focuses the first wrong field.
+- **Messages** (`toast`): top right over the top bar (under an open drawer's header), 82% surface with a blur, each with a ✕ ("Hide message"). One pressed over an open dialog does not close it.
+- **Copy**: every copy goes through `copyText` (plain http has no `navigator.clipboard`) and says when it failed; addresses people copy get a `CopyButton`.
+- **Before turning off or removing something others depend on**, name what stops, with links; if that cannot be read, say so.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

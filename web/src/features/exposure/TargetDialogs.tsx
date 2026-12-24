@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
-import { Field, Input, Label } from '@/components/ui/input'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
+import { Field, Input, Label, focusFirstInvalid, useBlurCheck } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { InfoTip } from '@/components/common/InfoTip'
 import { useCan } from '@/lib/session'
@@ -53,11 +53,14 @@ export function AddTargetDialog({ items }: { items: TargetNode[] }) {
   // Where the new name goes, worked out as the box does it: under the nearest domain target it is a name of; targets under it move with it.
   const parent = kind === 'domain' && name ? items.filter((n) => n.kind === 'domain' && name.endsWith(`.${n.value}`)).sort((a, b) => b.value.length - a.value.length)[0] : undefined
   const children = kind === 'domain' && name ? items.filter((n) => n.kind === 'domain' && n.value.endsWith(`.${name}`)) : []
-  function submit(e: FormEvent) {
+  const formatProblem = (v: string) => (kind === 'domain' && IPV4.test(v.trim()) ? t('add.isIp') : null)
+  const blur = useBlurCheck(value, formatProblem)
+  const shownError = error ?? blur.error
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
-    if (!name) return setError(t(`add.empty.${kind}`))
-    if (kind === 'domain' && IPV4.test(name)) return setError(t('add.isIp'))
+    const problem = name ? formatProblem(name) : t(`add.empty.${kind}`)
+    if (problem) { setError(problem); focusFirstInvalid(e.currentTarget); return }
     add.mutate({ value: name, kind, ...(kind === 'domain' ? { scope_mode: scope } : {}) }, {
       // After adding, the person goes into the target: to prove ownership there, or, when an ancestor's proof already covers it, to the
       // Next step dialog (scan it now, set up automatic scans, or later). Nothing is scheduled by itself.
@@ -74,21 +77,21 @@ export function AddTargetDialog({ items }: { items: TargetNode[] }) {
       <DialogTrigger asChild>
         <Button variant="primary" disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.admin') })}><Plus />{t('add.button')}</Button>
       </DialogTrigger>
-      <DialogContent title={t('add.title')} description={t('add.description')} info={t('add.descriptionInfo')}>
+      <DialogContent dirty={value.trim() !== ''} title={t('add.title')} description={t('add.description')} info={t('add.descriptionInfo')}>
         <form onSubmit={submit} noValidate className="grid gap-4">
           <div className="grid justify-items-start gap-1">
             <span className="text-sm font-medium">{t('add.kind')}</span>
             <Segmented<TargetKind> label={t('add.kind')} value={kind} onChange={(k) => { setKind(k); setError(null) }}
               options={[{ value: 'domain', label: t('add.kindOption.domain') }, { value: 'ip', label: t('add.kindOption.ip') }]} />
           </div>
-          <Field label={t(`add.label.${kind}`)} htmlFor="ex-new" hint={t(`add.hint.${kind}`)} info={t(`add.hintInfo.${kind}`)} error={error ?? undefined}>
-            <Input id="ex-new" value={value} onChange={(e) => setValue(e.target.value)} autoFocus autoComplete="off" spellCheck={false} aria-invalid={error ? true : undefined} aria-describedby={error ? 'ex-new-error' : 'ex-new-hint'} />
+          <Field label={t(`add.label.${kind}`)} htmlFor="ex-new" hint={t(`add.hint.${kind}`)} info={t(`add.hintInfo.${kind}`)} error={shownError ?? undefined}>
+            <Input id="ex-new" value={value} onBlur={blur.onBlur} onChange={(e) => { setValue(e.target.value); setError(null) }} autoFocus autoComplete="off" spellCheck={false} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'ex-new-error' : 'ex-new-hint'} />
           </Field>
           {parent ? <p role="status" className="text-meta">{t(parent.proof.state === 'proven' || parent.proof.state === 'covered' ? 'add.underCovered' : 'add.under', { parent: parent.value })}</p> : null}
           {children.length ? <p role="status" className="text-meta">{t('add.takesChildren', { count: children.length, list: children.map((c) => c.value).join(', ') })}</p> : null}
           {kind === 'domain' ? <ScopeChoice id="ex-new-scope" value={scope} onChange={setScope} name={name} /> : null}
           <DialogFooter>
-            <Button onClick={() => toggle(false)} disabled={add.isPending}>{t('common:cancel')}</Button>
+            <DialogClose asChild><Button disabled={add.isPending}>{t('common:cancel')}</Button></DialogClose>
             <Button type="submit" variant="primary" busy={add.isPending} busyLabel={t('common:busy.adding')}>{t('add.submit')}</Button>
           </DialogFooter>
         </form>

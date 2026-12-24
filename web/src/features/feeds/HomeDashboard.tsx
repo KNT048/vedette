@@ -225,7 +225,7 @@ function Posture({ o, signals, said = [] }: { o: Overview; signals: boolean; sai
         {signals && !s ? <p className="text-meta text-faint">{t('home.stat.notYet')}</p> : (
           <>
             <DistributionBar label={t('home.bySeverity')} parts={bands} />
-            <Legend grid parts={bands} />
+            <Legend grid parts={bands} onPick={(k) => navigate(`/findings?tab=open&status=all&severity=${k}`)} />
           </>
         )}
       </Stat>
@@ -314,10 +314,11 @@ function AfterThat({ o }: { o: Overview }) {
           {rest.map((f, i) => {
             const k = `${f.device.id}/${f.block.fix.key}`
             return (
-              <div key={k}>
+              // no element around them: the rows are siblings, so each draws the hairline over itself (FixRow)
+              <Fragment key={k}>
                 {i === 0 || rest[i - 1]!.block.status !== f.block.status ? <ListSection status={f.block.status} /> : null}
                 <NextFix item={f} open={open.has(k)} onToggle={() => toggle(k)} />
-              </div>
+              </Fragment>
             )
           })}
         </ListTable>

@@ -115,6 +115,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
     await d2.getByRole('button', { name: 'Add and show setup' }).click()
     await expect(d2.getByLabel('IP of the sending device', { exact: true })).toHaveAccessibleDescription(/There is already a log source with this IP address/)
     await d2.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
     await expect(d2).toBeHidden()
     // edit
     await page.getByRole('button', { name: 'Edit FW-TEST' }).click()
@@ -124,7 +125,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
     await expect(rowOf('FW-CHANGED')).toBeVisible()
     // delete: Esc does not delete, confirming does
     await page.getByRole('button', { name: 'Delete FW-CHANGED' }).click()
-    await expect(page.getByRole('dialog')).toContainText('Logs already received are kept')
+    await expect(page.getByRole('dialog')).toContainText('Logs already saved are kept')
     await page.keyboard.press('Escape')
     await expect(rowOf('FW-CHANGED')).toBeVisible()
     await page.reload()

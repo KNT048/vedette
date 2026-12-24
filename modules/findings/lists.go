@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -35,6 +36,10 @@ type ListFilter struct {
 	Ignored bool     // true: only the devices a person ignored; false: none of them
 	Q       string
 	CVE     string // "": every CVE; else only the findings of exactly this CVE (the blocks stay the ones the list shows without it)
+	// Severity keeps only the findings of one band of Home's "By severity" ("" every one; severityfilter.go). Left out of the JSON
+	// while empty: the kept lists are keyed by the filter's JSON (keptreads.go).
+	Severity string          `json:",omitempty"`
+	band     map[string]bool // the open CVEs in Severity's band (withBand); not set: Severity selects nothing
 }
 
 // Page is one page of a list.
@@ -118,6 +123,10 @@ func (s *Service) where(ctx context.Context, state State, f ListFilter) (rows st
 	}
 	if f.CVE != "" { // like the search: it selects rows inside the blocks, it does not change how they are combined
 		sc, statusArgs = append(sc, `cve = ?`), append(statusArgs, f.CVE)
+	}
+	if f.Severity != "" {
+		cs, _ := json.Marshal(nonNilStrings(slices.Sorted(maps.Keys(f.band))))
+		sc, statusArgs = append(sc, `cve IN (SELECT value FROM json_each(?))`), append(statusArgs, string(cs))
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		cond, args, err := s.search(ctx, rows, rowArgs, q)
@@ -642,11 +651,9 @@ func (c *SeverityCounts) add(v View) { c.addN(v.Severity, 1) }
 
 // addN counts n findings of a CVE scored sc in its band: unscored when the API shows no score for it (severityJS).
 func (c *SeverityCounts) addN(sc *CVSS, n int) {
-	if severityJS(sc) == nil {
+	switch countBand(sc) {
+	case severityUnscored:
 		c.Unscored += n
-		return
-	}
-	switch SeverityBand(*sc) {
 	case "critical":
 		c.Critical += n
 	case "high":
@@ -899,6 +906,10 @@ func (s *Service) ByDevice(ctx context.Context, f ListFilter, p Page) (DeviceCar
 }
 
 func (s *Service) byDevice(ctx context.Context, f ListFilter, p Page) (DeviceCards, error) {
+	f, err := s.withBand(ctx, f)
+	if err != nil {
+		return DeviceCards{}, err
+	}
 	gs, err := s.lineGroups(ctx, f)
 	if err != nil {
 		return DeviceCards{}, err
@@ -1162,6 +1173,10 @@ func (s *Service) ByFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 
 func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, error) {
 	f.Ignored = false // ignored devices are never in By fix
+	f, err := s.withBand(ctx, f)
+	if err != nil {
+		return FixCards{}, err
+	}
 	gs, err := s.lineGroups(ctx, f)
 	if err != nil {
 		return FixCards{}, err

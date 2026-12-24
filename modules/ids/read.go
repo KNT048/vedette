@@ -67,14 +67,39 @@ type IncidentRefAPI struct {
 
 // AlertsView is the answer of GET /detection/alerts.
 type AlertsView struct {
-	Items []Alert `json:"items"`
-	Total int     `json:"total"`
+	Items      []Alert        `json:"items"`
+	Total      int            `json:"total"`
+	BySeverity SeverityCounts `json:"by_severity"`
+}
+
+// SeverityCounts are the alerts that match every filter but the severity one, by severity: the numbers of the filter's choices.
+type SeverityCounts struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Medium   int `json:"medium"`
+	Low      int `json:"low"`
+	Info     int `json:"info"`
+}
+
+func (c *SeverityCounts) add(severity string) {
+	switch severity {
+	case "critical":
+		c.Critical++
+	case "high":
+		c.High++
+	case "medium":
+		c.Medium++
+	case "low":
+		c.Low++
+	default:
+		c.Info++
+	}
 }
 
 // Query is the filter of the alert list.
 type Query struct {
-	Window, Q, Device, CVE, Sort string
-	Offset, Limit                int
+	Window, Q, Device, CVE, Sort, Severity string
+	Offset, Limit                          int
 }
 
 // affected says whether the attacked device is affected by a CVE the alert names: an open linked finding.
@@ -277,6 +302,41 @@ func (s *Service) link(ctx context.Context, alerts []Alert, withIncident bool) e
 	return nil
 }
 
+// rate fills the severity alone, as link does, for every alert of a range: one narrow read of which devices are affected, so the
+// filter and the counts of a list of thousands cost no more than the page's findings.
+func (s *Service) rate(ctx context.Context, alerts []Alert) error {
+	byAsset := map[string][]string{}
+	for _, a := range alerts {
+		if a.DstDevice != nil && len(a.CVEs) > 0 {
+			byAsset[a.dstAssetID] = append(byAsset[a.dstAssetID], a.CVEs...)
+		}
+	}
+	affected := map[[2]string]bool{}
+	if s.cfg.Findings != nil && len(byAsset) > 0 {
+		for asset, cves := range byAsset {
+			slices.Sort(cves)
+			byAsset[asset] = slices.Compact(cves)
+		}
+		all, err := s.cfg.Findings.Affected(ctx, byAsset)
+		if err != nil {
+			return err
+		}
+		for asset, cves := range all {
+			for _, c := range cves {
+				affected[[2]string{asset, c}] = true
+			}
+		}
+	}
+	for i := range alerts {
+		a := &alerts[i]
+		a.Severity = prioritySeverity(a.Priority)
+		if a.DstDevice != nil && slices.ContainsFunc(a.CVEs, func(c string) bool { return affected[[2]string{a.dstAssetID, c}] }) {
+			a.Severity = "critical"
+		}
+	}
+	return nil
+}
+
 func badWindow() error {
 	return apierr.New(400, "bad_window", "The time range must be 24h, 7d or 30d.")
 }
@@ -312,6 +372,17 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 	if needle := strings.ToLower(strings.TrimSpace(q.Q)); needle != "" {
 		rows = slices.DeleteFunc(rows, func(a Alert) bool { return !a.matches(needle) })
 	}
+	// the severity is computed when read (the attacked device's findings), so every row is rated before the filter and the counts
+	if err := s.rate(ctx, rows); err != nil {
+		return AlertsView{}, err
+	}
+	var counts SeverityCounts
+	for _, a := range rows {
+		counts.add(a.Severity)
+	}
+	if q.Severity != "" {
+		rows = slices.DeleteFunc(rows, func(a Alert) bool { return a.Severity != q.Severity })
+	}
 	if q.Sort == "count" {
 		slices.SortStableFunc(rows, func(x, y Alert) int { return cmp.Or(cmp.Compare(y.Count, x.Count), strings.Compare(x.ID, y.ID)) })
 	} else {
@@ -329,7 +400,7 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 	if err := s.link(ctx, page, true); err != nil {
 		return AlertsView{}, err
 	}
-	return AlertsView{Items: slices.Clip(page), Total: total}, nil
+	return AlertsView{Items: slices.Clip(page), Total: total, BySeverity: counts}, nil
 }
 
 func (a Alert) matches(needle string) bool {
@@ -473,7 +544,7 @@ func (s *Service) Summarize(ctx context.Context, since time.Time) (Summary, erro
 	if err := s.name(ctx, cand); err != nil {
 		return Summary{}, err
 	}
-	if err := s.link(ctx, cand, false); err != nil { // the incident of each alert is not needed for a count
+	if err := s.rate(ctx, cand); err != nil {
 		return Summary{}, err
 	}
 	for _, a := range cand {

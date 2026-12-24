@@ -18,7 +18,7 @@ import { Chip } from '@/components/common/StatusChip'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Textarea, Label } from '@/components/ui/input'
+import { Field, Input, Textarea, Label, CopyButton } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { api, ApiError } from '@/lib/api'
 import { fmtDate, fmtDateTime, fmtRelative, rawProductLine } from '@/lib/format'
@@ -170,7 +170,7 @@ function About({ d }: { d: DeviceDetail }) {
         </>, 'os', edit('os', t('identity.editOs')))}
         {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" out={out} /></>, 'hostname')}
         {row(t('detail.mac'), <>
-          {a.mac ? <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-mono text-meta">{a.mac}</span>{mac ? <SourceBadge source={mac.source} confidence={mac.confidence} /> : null}</span> : <span className="text-muted">{t('common:unknown')}</span>}
+          {a.mac ? <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-mono text-meta">{a.mac}</span>{mac ? <SourceBadge source={mac.source} confidence={mac.confidence} /> : null}<CopyButton value={a.mac} label={t('detail.copyMac')} /></span> : <span className="text-muted">{t('common:unknown')}</span>}
           {a.private_mac ? <div data-testid="private-mac-note" className="mt-1"><InfoLine className="text-caption text-muted" topic={t('privateMac.note')} info={t('privateMac.noteInfo')}>{t('privateMac.note')}</InfoLine></div> : null}
         </>, 'mac')}
         {/* a hand-added device's first_seen is when a person added it, not a sighting; last_seen is one only once a report moved it */}
@@ -795,7 +795,7 @@ function Body() {
         </> : undefined}
         summary={<span className="flex flex-wrap items-center gap-x-2">
           <span>{headerKind}</span>
-          {ip ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{ip}</span></> : null}
+          {ip ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{ip}</span><CopyButton value={ip} label={t('detail.copyIp')} /></> : null}
           <span aria-hidden className="text-faint">·</span><span title={fmtDateTime(neverSeen(a) ? a.first_seen : a.last_seen)}>{seen}</span>
           {d.check?.state === 'checked' && d.check.checked_at ? <><span aria-hidden className="text-faint">·</span><CheckedWhen check={d.check} /></> : null}
         </span>}

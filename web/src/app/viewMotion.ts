@@ -17,7 +17,9 @@ const MIN_BLOCK = 48
 const rise = (el: Element, by: number, delay: number) =>
   el.animate([{ opacity: 0, transform: `translateY(${by}px)` }, {}], { duration: motionMs('--motion-base'), delay, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' })
 
-const chosen = (el: Element) => (el.getAttribute('role') === 'tab' ? el.getAttribute('data-state') === 'active' : el.getAttribute('aria-pressed') === 'true')
+/** A tab, a chip (a radio button drawn as one) or a segment that has just become the chosen one. */
+const chosen = (el: Element) => (el.getAttribute('role') === 'tab' ? el.getAttribute('data-state') === 'active'
+  : el.getAttribute(el.getAttribute('role') === 'radio' ? 'aria-checked' : 'aria-pressed') === 'true')
 
 /** Lets what a choice inside `main` opens come in; `path` is a choice too when the page around it stays (the sections of Settings). */
 export function useViewMotion(main: RefObject<HTMLElement | null>, path: string) {
@@ -62,7 +64,7 @@ export function useViewMotion(main: RefObject<HTMLElement | null>, path: string)
         m.addedNodes.forEach((n) => { if (n instanceof Element) block(n) })
       }
     })
-    seen.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'aria-pressed', 'hidden'] })
+    seen.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'aria-pressed', 'aria-checked', 'hidden'] })
     return () => seen.disconnect()
   }, [main])
 }

@@ -176,6 +176,7 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 		lastDue, nextDue = sched.LastDueAt, sched.NextDueAt
 	}
 	st := r.state()
+	st.Unanswered = r.Builtin && !s.answeredLast(r.ID)
 	due := st.Due(now, r.IntervalHours, lastDue)
 	if r.ID == recentFeedID { // An unfinished fill or walk goes on now, not a day after the last success
 		owed, err := s.recentOwed(ctx, r.URL)

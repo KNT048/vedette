@@ -122,6 +122,9 @@ func (s *Service) runTurns(ctx context.Context, heavy bool, run *laneRun) error 
 	if err := s.watchKEV(ctx, kevPulled); err != nil && ctx.Err() == nil { // After the pulls, so a box that was off pulls before it judges
 		s.Log.ErrorContext(ctx, "the stale watch of the CISA list failed", "error", err)
 	}
+	if err := s.watchSources(ctx); err != nil && ctx.Err() == nil {
+		s.Log.ErrorContext(ctx, "the stale watch of the sources failed", "error", err)
+	}
 	if err := s.reconcileDevices(ctx); err != nil && ctx.Err() == nil {
 		s.Log.ErrorContext(ctx, "adding the devices of \"I have it\" failed", "error", err)
 	}
@@ -557,6 +560,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if perr == nil && p.hasLines && p.out.OK { // a project feed's release that would close too much (guard.go)
 		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.lines)
 	}
+	s.noteAnswer(src.ID, perr)
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it
 		p = pullPlan{out: outcome{Err: userError(perr, src.URL), Copies: p.out.Copies}}             // what each copy of the CISA list said is kept

@@ -60,8 +60,11 @@ type OSHandlers struct {
 	// guardFile is <core_data>/restore-guard.json: the guard of the latest restore (endRestoredSessions).
 	guardFile string
 	zone      func(context.Context) (string, error)
-	log       *slog.Logger
-	now       func() time.Time
+	// osNext and osBusy are the own os.check's: not before, and how often in a row the host was busy (os_autocheck.go).
+	osNext time.Time
+	osBusy int
+	log    *slog.Logger
+	now    func() time.Time
 	// loadTimeout bounds one shared read of the host (loadTimeout, shorter in tests).
 	loadTimeout time.Duration
 
@@ -286,10 +289,7 @@ func (h *OSHandlers) act(ctx context.Context, c caller, admin bool, action, targ
 		return err
 	}
 	if err := fn(id, actorLabel(c.Email, c.ID)); err != nil {
-		code := "error"
-		if ae, ok := apierr.As(err); ok {
-			code = ae.Code
-		}
+		code := errorCode(err)
 		fctx := store.Detach(ctx) // the failure of a cancelled request is still worth its row
 		if rerr := h.record(fctx, c, false, action+"_failed", target, code); rerr != nil {
 			h.log.ErrorContext(ctx, "core: could not audit a failed host call", "action", action, "error", rerr)
@@ -297,6 +297,14 @@ func (h *OSHandlers) act(ctx context.Context, c caller, admin bool, action, targ
 		return err
 	}
 	return nil
+}
+
+// errorCode is what the audit line of a failed host call says.
+func errorCode(err error) string {
+	if ae, ok := apierr.As(err); ok {
+		return ae.Code
+	}
+	return "error"
 }
 
 // ---- settings ----

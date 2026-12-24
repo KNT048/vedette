@@ -653,6 +653,8 @@
       "network.span_heal_undone": "The box put its SPAN port setting back and undid it",
       "network.span_contested": "Something keeps removing the SPAN port setting",
       "network.span_card_missing": "The SPAN card is not in the box",
+      "os.check": "Check for operating system updates",
+      "os.check_failed": "Check for operating system updates failed",
       "os.install_done": "Operating system updates installed",
       "scan.config": "Change scan settings",
       "scanning.run": "Start a scan now",

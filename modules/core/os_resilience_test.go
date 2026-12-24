@@ -29,6 +29,7 @@ import (
 type hookHost struct {
 	hostBase
 	onStateOS      func(ctx context.Context) (api.OSState, error)
+	onOSCheck      func(ctx context.Context, requestID, actor string) (api.Run, error)
 	onListRuns     func(ctx context.Context, limit int) ([]api.Run, error)
 	onOSInstall    func(ctx context.Context, scope, snapshot, requestID, actor string) (api.Run, error)
 	onRebootCancel func(ctx context.Context, requestID, actor string) (api.Run, error)
@@ -51,6 +52,13 @@ func (h *hookHost) StateOS(ctx context.Context) (api.OSState, error) {
 		return h.onStateOS(ctx)
 	}
 	return h.h().StateOS(ctx)
+}
+
+func (h *hookHost) OSCheck(ctx context.Context, requestID, actor string) (api.Run, error) {
+	if h.onOSCheck != nil {
+		return h.onOSCheck(ctx, requestID, actor)
+	}
+	return h.h().OSCheck(ctx, requestID, actor)
 }
 
 func (h *hookHost) ListRuns(ctx context.Context, limit int) ([]api.Run, error) {
@@ -88,10 +96,6 @@ func (h *hookHost) DownloadBackup(ctx context.Context, id string) (io.ReadCloser
 		return h.onDownload(ctx, id)
 	}
 	return h.h().DownloadBackup(ctx, id)
-}
-
-func (h *hookHost) OSCheck(ctx context.Context, requestID, actor string) (api.Run, error) {
-	return h.h().OSCheck(ctx, requestID, actor)
 }
 
 func (h *hookHost) OSAutoSecuritySet(ctx context.Context, enabled bool, requestID, actor string) (api.Run, error) {

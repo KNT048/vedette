@@ -5,11 +5,14 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/host/api"
+	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/core"
 )
 
@@ -172,6 +175,7 @@ func TestAnOldSystemCheckIsNotUpToDate(t *testing.T) {
 	if len(p) != 2 || p[0].Code != "os.check_stale" || !p[1].Unknown {
 		t.Fatalf("%+v", p)
 	}
+	e.clock.Advance(11 * time.Minute) // not in the first minutes after a start
 	if err := e.handler.OSCheckTick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -222,5 +226,55 @@ func TestAScheduledBackupTurnedOffIsNotARecovery(t *testing.T) {
 		if r, err := c.Ended(t.Context(), "backup.failed", ""); err != nil || r != health.EndTurnedOff {
 			t.Fatal(r, err)
 		}
+	}
+}
+
+// A host that is busy starting the modules has not failed a check: no line, and it is asked again within minutes. A check
+// that does fail waits a day.
+func TestTheOwnSystemCheckWaitsForABusyHost(t *testing.T) {
+	t.Parallel()
+	e, hh := newHookEnv(t)
+	var calls int
+	var answer error
+	hh.onOSCheck = func(ctx context.Context, id, actor string) (api.Run, error) {
+		calls++
+		if answer != nil {
+			return api.Run{}, answer
+		}
+		return hh.h().OSCheck(ctx, id, actor)
+	}
+	tick := func(after time.Duration) error {
+		e.clock.Advance(after)
+		return e.handler.OSCheckTick(t.Context())
+	}
+	answer = &hostclient.Error{Status: 409, Code: api.CodeBusy, Message: "The box is busy with another task."}
+	if err := tick(time.Minute); err != nil || calls != 0 {
+		t.Fatalf("right after a start: %v, %d calls", err, calls)
+	}
+	if err := tick(10 * time.Minute); err != nil || calls != 1 {
+		t.Fatalf("a busy host: %v, %d calls", err, calls)
+	}
+	if n, f := e.auditCount("os.check"), e.auditCount("os.check_failed"); n != 0 || f != 0 {
+		t.Fatalf("a busy host left %d and %d lines", n, f)
+	}
+	for range 8 { // busy for long: the box stops asking for a while
+		if err := tick(core.OSCheckTickEvery); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 6 {
+		t.Fatalf("calls in a row = %d", calls)
+	}
+	answer = &hostclient.Error{Status: 500, Code: "internal", Message: "broken"}
+	if err := tick(time.Hour); err == nil || e.auditCount("os.check_failed") != 1 {
+		t.Fatalf("a failed check: %v", err)
+	}
+	answer = nil
+	before := calls
+	if err := tick(time.Hour); err != nil || calls != before {
+		t.Fatalf("a failed check is tried again the next day: %v", err)
+	}
+	if err := tick(24 * time.Hour); err != nil || calls != before+1 || e.auditCount("os.check") != 2 {
+		t.Fatalf("the next day: %v, %d calls, %d lines", err, calls-before, e.auditCount("os.check"))
 	}
 }

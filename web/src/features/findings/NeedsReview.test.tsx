@@ -236,7 +236,6 @@ describe('a program out of support', () => {
     await userEvent.click(within(item).getByRole('button', { name: 'Show the 89 undecided CVEs of .NET 6.0' }))
     expect(within(item).getAllByRole('link', { name: /^CVE-/ })).toHaveLength(89)
     expect(within(item).getByRole('link', { name: 'CVE-2026-7201' })).toHaveAttribute('href', '/cve/CVE-2026-7201')
-    await userEvent.click(within(item).getByRole('button', { name: 'Show the 89 undecided CVEs of .NET 6.0' }))
     await userEvent.type(screen.getByLabelText('CVE, device or software'), 'cve-2026-7250')
     await waitFor(() => expect(screen.getByTestId('support-ended')).not.toHaveTextContent('Quill'))
     expect(within(screen.getByTestId('support-ended')).getAllByRole('link', { name: /^CVE-/ }).map((a) => a.textContent)).toEqual(['CVE-2026-7250'])

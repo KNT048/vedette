@@ -296,7 +296,8 @@ function EndedRow({ e, devices, needle }: { e: Ended; devices: boolean; needle: 
   const [open, setOpen] = useState(false)
   const [listed, setListed] = useState(false)
   const software = endedName(e)
-  const cves = listed ? e.cves : needle ? e.cves.filter((c) => c.toLowerCase().includes(needle)) : []
+  const found = needle ? e.cves.filter((c) => c.toLowerCase().includes(needle)) : [] // the CVEs a search names, shown without a click
+  const cves = found.length ? found : listed ? e.cves : []
   const send = (rows: Ended['devices'], on: boolean) => skip.mutate({ lines: rows.map((d) => ({ device: d.device.id, software: d.software.id })), skip: on },
     { onError: (err) => toast.error(errorText(err)) })
   // what the one button does: skip every installation not skipped yet, or bring them all back
@@ -308,7 +309,8 @@ function EndedRow({ e, devices, needle }: { e: Ended; devices: boolean; needle: 
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 py-1">
           <span className="font-medium">{software}</span>
           <span className="text-muted">{e.ended ? t('nr.ended.on', { day: fmtDate(e.ended) }) : t('nr.ended.record', { cve: e.cve })}</span>
-          <ExpandToggle open={listed} onToggle={() => setListed((o) => !o)} label={t('nr.ended.cvesOf', { count: e.cves.length, n: fmt(e.cves.length), software })}>{t('nr.ended.undecided', { count: e.cves.length, n: fmt(e.cves.length) })}</ExpandToggle>
+          {found.length ? <span className="text-muted">{t('nr.ended.undecided', { count: e.cves.length, n: fmt(e.cves.length) })}</span>
+            : <ExpandToggle open={listed} onToggle={() => setListed((o) => !o)} label={t('nr.ended.cvesOf', { count: e.cves.length, n: fmt(e.cves.length), software })}>{t('nr.ended.undecided', { count: e.cves.length, n: fmt(e.cves.length) })}</ExpandToggle>}
           {!devices ? null : e.devices.length === 1 ? device(e.devices[0]!)
             : <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} label={t('nr.ended.devicesOf', { count: e.devices.length, software })}>{t('nr.distro.devices', { count: e.devices.length })}</ExpandToggle>}
         </span>

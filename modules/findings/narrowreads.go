@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 )
 
@@ -112,4 +113,28 @@ func (s *Service) CheckCounts(ctx context.Context) (rows []CheckRow, open map[st
 		rows = append(rows, r)
 	}
 	return rows, open, live.Err()
+}
+
+// OpenCVEs says which CVEs have an open finding (suspected or confirmed) on each of these devices, in one read and without
+// building a finding: for a caller that only asks whether a device is affected (the severity of intrusion alerts).
+func (s *Service) OpenCVEs(ctx context.Context, assetIDs []string) (map[string][]string, error) {
+	ids, err := json.Marshal(nonNilStrings(assetIDs))
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT DISTINCT asset_id, cve FROM fnd_finding WHERE state = ? AND asset_id IN (SELECT value FROM json_each(?))`,
+		string(StateOpen), string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the open CVEs of devices: %w", err)
+	}
+	defer func() { _ = r.Close() }()
+	out := map[string][]string{}
+	for r.Next() {
+		var asset, cve string
+		if err := r.Scan(&asset, &cve); err != nil {
+			return nil, fmt.Errorf("findings: reading the open CVEs of devices: %w", err)
+		}
+		out[asset] = append(out[asset], cve)
+	}
+	return out, r.Err()
 }

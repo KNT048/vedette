@@ -17,7 +17,7 @@
 
 ## Modifying: `Findings.Linked` (the merge gate: device → CVE)
 - Installed in `idsFindings` (`cmd/vedette/ids.go`), reads `findings.Service.List` of each device.
-- Called once per list request (over every alert of the range), per alert read, per `Summarize` and per flush (not per device); the `idsFindings` adapter reads `Attacked` once per call.
+- `Linked` is called once per page, per alert read and per flush (not per device); `Affected` once per list request and per `Summarize`; the `idsFindings` adapter reads `Attacked` once per call.
 - Devices a person ignored are left out (one `inventory.IgnoredIDs` read per call): their findings never make an alert critical or count as affected. `TestWiringIPSEventAtAnIgnoredDeviceIsNotCriticalOrAffected`.
 
 ## Modifying: `Inventory.DevicesAt`/`Names` (the device gate)
@@ -37,7 +37,7 @@
 
 
 ## Modifying: the severity filter of `List`
-- The severity is computed when read (priority, and the attacked device's findings), so `List` rates every alert of the range (one `Findings.Linked` read) before it filters, counts (`by_severity`) and pages; incidents are read for the page only. The mock (`web/src/features/detection/mocks.ts`) and `ALERT_SEVERITIES` (`types.ts`) follow the same five values.
+- The severity is computed when read (priority, and the attacked device's findings), so `List` rates every alert of the range (`rate`: one `Findings.Affected` read) before it filters, counts (`by_severity`) and pages; the findings (`Findings.Linked`) and incidents are read for the page only. `Affected` and the `Affected` of `Linked` are one rule (`cmd/vedette/ids.go` `idsFindings`): change them together. The mock (`web/src/features/detection/mocks.ts`) and `ALERT_SEVERITIES` (`types.ts`) follow the same five values.
 
 ## Modifying: `fold` / `keyOf` (one list row per alert across hours)
 - `List`, `Summarize` and `Get` fold the per-hour rows of one alert into one. The overview's "Firewall IPS events" count (`cmd/vedette/detection.go` `ips`, `Summary.Alerts`) is the number of list rows: change both together, or the count and the list disagree. The table keeps one row per hour (INV-3): the announcement budget and the incident key read the stored rows, not the folded ones. `TestOneAlertPerSignatureSourceDestinationAndHour`.

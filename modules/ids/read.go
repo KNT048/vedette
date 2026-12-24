@@ -284,31 +284,54 @@ func (s *Service) link(ctx context.Context, alerts []Alert, withIncident bool) e
 		if a.affected(linked) {
 			a.Severity = "critical"
 		}
-	}
-	if withIncident {
-		return s.incidents(ctx, alerts)
+		if withIncident && s.cfg.Incidents != nil {
+			sid := int64(-1)
+			if a.SID != nil {
+				sid = *a.SID
+			}
+			source, target := IncidentKey(a.SrcIP, a.CVEs, sid, a.Signature)
+			ref, ok, err := s.cfg.Incidents.Intrusion(ctx, source, target, a.lastTS)
+			if err != nil {
+				return err
+			}
+			if ok {
+				a.Incident = &IncidentRefAPI{ID: ref.ID, Status: ref.Status}
+			}
+		}
 	}
 	return nil
 }
 
-// incidents fills the incident of each alert.
-func (s *Service) incidents(ctx context.Context, alerts []Alert) error {
-	if s.cfg.Incidents == nil {
-		return nil
-	}
-	for i := range alerts {
-		a := &alerts[i]
-		sid := int64(-1)
-		if a.SID != nil {
-			sid = *a.SID
+// rate fills the severity alone, as link does, for every alert of a range: one narrow read of which devices are affected, so the
+// filter and the counts of a list of thousands cost no more than the page's findings.
+func (s *Service) rate(ctx context.Context, alerts []Alert) error {
+	byAsset := map[string][]string{}
+	for _, a := range alerts {
+		if a.DstDevice != nil && len(a.CVEs) > 0 {
+			byAsset[a.dstAssetID] = append(byAsset[a.dstAssetID], a.CVEs...)
 		}
-		source, target := IncidentKey(a.SrcIP, a.CVEs, sid, a.Signature)
-		ref, ok, err := s.cfg.Incidents.Intrusion(ctx, source, target, a.lastTS)
+	}
+	affected := map[[2]string]bool{}
+	if s.cfg.Findings != nil && len(byAsset) > 0 {
+		for asset, cves := range byAsset {
+			slices.Sort(cves)
+			byAsset[asset] = slices.Compact(cves)
+		}
+		all, err := s.cfg.Findings.Affected(ctx, byAsset)
 		if err != nil {
 			return err
 		}
-		if ok {
-			a.Incident = &IncidentRefAPI{ID: ref.ID, Status: ref.Status}
+		for asset, cves := range all {
+			for _, c := range cves {
+				affected[[2]string{asset, c}] = true
+			}
+		}
+	}
+	for i := range alerts {
+		a := &alerts[i]
+		a.Severity = prioritySeverity(a.Priority)
+		if a.DstDevice != nil && slices.ContainsFunc(a.CVEs, func(c string) bool { return affected[[2]string{a.dstAssetID, c}] }) {
+			a.Severity = "critical"
 		}
 	}
 	return nil
@@ -350,7 +373,7 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 		rows = slices.DeleteFunc(rows, func(a Alert) bool { return !a.matches(needle) })
 	}
 	// the severity is computed when read (the attacked device's findings), so every row is rated before the filter and the counts
-	if err := s.link(ctx, rows, false); err != nil {
+	if err := s.rate(ctx, rows); err != nil {
 		return AlertsView{}, err
 	}
 	var counts SeverityCounts
@@ -374,7 +397,7 @@ func (s *Service) List(ctx context.Context, q Query) (AlertsView, error) {
 	}
 	off := min(max(q.Offset, 0), total)
 	page := rows[off:min(off+limit, total)]
-	if err := s.incidents(ctx, page); err != nil {
+	if err := s.link(ctx, page, true); err != nil {
 		return AlertsView{}, err
 	}
 	return AlertsView{Items: slices.Clip(page), Total: total, BySeverity: counts}, nil
@@ -521,7 +544,7 @@ func (s *Service) Summarize(ctx context.Context, since time.Time) (Summary, erro
 	if err := s.name(ctx, cand); err != nil {
 		return Summary{}, err
 	}
-	if err := s.link(ctx, cand, false); err != nil { // the incident of each alert is not needed for a count
+	if err := s.rate(ctx, cand); err != nil {
 		return Summary{}, err
 	}
 	for _, a := range cand {

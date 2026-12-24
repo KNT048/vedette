@@ -71,6 +71,18 @@ func (f fakeFindings) Linked(_ context.Context, byDevice map[string][]string) (m
 	return out, nil
 }
 
+func (f fakeFindings) Affected(_ context.Context, byDevice map[string][]string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for asset, cves := range byDevice {
+		for _, c := range cves {
+			if _, ok := f.open[[2]string{asset, c}]; ok {
+				out[asset] = append(out[asset], c)
+			}
+		}
+	}
+	return out, nil
+}
+
 // fakeIncidents answers as notify does: every key has an open incident, except the keys a test resolved (at that time).
 type fakeIncidents struct {
 	mu       sync.Mutex

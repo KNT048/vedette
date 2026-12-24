@@ -108,10 +108,11 @@ still shows the last filter's rows dims under a moving line after 250 ms (`Settl
 (`app/warm.ts`). Everything that opens in the page opens the same way: `Collapse` (rows, "Details"; `ListRow` takes the part as `panel`)
 and every `<details>` are pulled down to their height and fade in over 240 ms, and fold back over 180 ms. Never `{open ? … : null}`
 under a toggle. The space above the part is its own padding, not a `gap` of the parent (a gap jumps). The mark of the chosen tab or
-segment slides over (`useSlide`); the content below changes at once. Not animated, on purpose: a tab's content, rows added
+segment slides over (`useSlide`). What a tab, a chip, a segment or a section of Settings opens comes in as a page does, from one
+place for every page (`app/viewMotion.ts`): a new tab or list needs nothing of its own. Not animated, on purpose: rows added
 by "Show more", the rail toggle (it would reflow the whole page every frame), a list that refreshes itself. Progress fills may ease over 700 ms
-(`JobProgress`); `prefers-reduced-motion` honoured globally, unless the
-person picks Motion › Always on in the account menu (`lib/motion.ts`).
+(`JobProgress`); there is no motion setting: these moves are small, and everyone gets them. Where the
+computer asks for less (`prefers-reduced-motion`), a panel fades instead of crossing the screen and nothing pulses or glides (index.css).
 
 ## 2. App shell (`app/Layout.tsx`; **build** `app/Sidebar.tsx`, `app/nav.ts`; one caller, so in `app/`, not `components/`)
 

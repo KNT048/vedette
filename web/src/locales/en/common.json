@@ -428,9 +428,6 @@
     "themeSystem": "System",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "motion": "Motion",
-    "motionSystem": "As this computer is set",
-    "motionFull": "Always on",
     "logout": "Sign out",
     "group": {
       "monitor": "Monitor",

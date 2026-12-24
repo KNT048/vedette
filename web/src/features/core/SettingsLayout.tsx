@@ -170,7 +170,8 @@ export function SettingsLayout() {
             <ChevronLeft aria-hidden />{t('settings.title')}
           </Link>
         ) : null}
-        <Outlet />
+        {/* a section is new each time it opens: nothing typed in one is carried to the next */}
+        <div key={section ?? ''}><Outlet /></div>
       </div>
     </div>
   )

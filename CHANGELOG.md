@@ -6,11 +6,12 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ### Added
 - The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
-- Motion, in the account menu: show every animation even where the computer asks for less.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 
 ### Changed
 - The menu opens one group at a time and answers at once; each group has its icon, the waiting counts are shown as numbers, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.
+- The small moves (a page settling in, a menu, a part that opens) are shown on every computer; one that asks for less motion still gets panels that fade instead of sliding.
+- What a tab, a filter button or a section of Settings opens settles in like a page, and the settings menu stays still while you move between sections.
 - Pages settle in from the top and are read ahead when the pointer rests on a link, so they open faster. Placeholders no longer flash grey for a quick answer, and the findings list says when it still shows the previous filter.
 - A device you add is scanned automatically by default, however it is added: by hand, by CSV or SNMP, from the found devices, by an operator, without an address yet, inside or outside your networks. Before, one added from the found devices outside your networks, or by an operator, stayed off until an administrator turned it on. Devices already in the list follow the same rule after the upgrade, including those added by hand with the box unticked: turn **Scan automatically** off on a device's page to keep it out. Exclusions, never scan, the scan window and the gentle scan of fragile devices still apply.
 - The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.

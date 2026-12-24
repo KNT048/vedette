@@ -20,6 +20,7 @@ import { Brand, HomeLink, NavList, Sidebar, UserMenu } from './Sidebar'
 import { ShellSearch } from './ShellSearch'
 import { navItemOf, useNavState } from './nav'
 import { useWarmLinks } from './warm'
+import { useViewMotion } from './viewMotion'
 import { PageIcon } from '@/lib/pageIcon'
 import { useCurrentNavPlace } from '@/lib/navPlace'
 import { useMe } from '@/lib/session'
@@ -96,7 +97,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
         </Dialog>
         <RevokedBanner />
         <OutcomeFollower />
-        <Page key={loc.pathname}>
+        <Page key={pageOf(loc.pathname)} path={loc.pathname}>
           <PageModule.Provider value={item?.module ?? null}>
             <PageIcon.Provider value={item?.to === loc.pathname ? item.icon : null}>
               {loading ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}
@@ -139,13 +140,18 @@ function Place() {
 /** How long a page counts as just opened: its parts, and the answers that arrive in this time, rise into place (index.css, page-enter). */
 const ENTER_MS = 1000
 
+/** The sections of Settings are one page: its menu stays where it is, and only the section comes in (viewMotion.ts). */
+const pageOf = (path: string) => (path.startsWith('/settings') ? '/settings' : path)
+
 /** The page's place, new for each path. Its blocks rise one after the other from the top, once: a tab, a filter or a list that reads
  *  itself again later moves nothing. */
-function Page({ children }: { children: ReactNode }) {
+function Page({ path, children }: { path: string; children: ReactNode }) {
+  const main = useRef<HTMLElement>(null)
+  useViewMotion(main, path)
   const [entering, setEntering] = useState(true)
   useEffect(() => {
     const id = window.setTimeout(() => setEntering(false), ENTER_MS)
     return () => window.clearTimeout(id)
   }, [])
-  return <main id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8', entering && 'page-enter')}>{children}</main>
+  return <main ref={main} id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8', entering && 'page-enter')}>{children}</main>
 }

@@ -1,4 +1,4 @@
-import { lessMotion } from '@/lib/motion'
+import { isStill } from '@/lib/motion'
 import { useEffect, useRef, type RefObject } from 'react'
 
 /** A motion token of index.css (`--motion-base`) in milliseconds, for what a script has to time. */
@@ -11,7 +11,7 @@ const chosen = (box: HTMLElement) => box.querySelector<HTMLElement>(':scope > [r
 /**
  * The mark of the chosen item (a tab's underline, a segment's surface) slides from the item chosen before to the new one, so the eye
  * keeps its place in the row. The mark is the item's own `pseudo` element, at rest exactly where CSS draws it: nothing is measured
- * until the choice changes, so a resize, a wrap or a late font can never leave it out of place. The panel below changes at once.
+ * until the choice changes, so a resize, a wrap or a late font can never leave it out of place. What it opens comes in by itself (app/viewMotion.ts).
  */
 export function useSlide<T extends HTMLElement>(pseudo: '::before' | '::after'): RefObject<T | null> {
   const ref = useRef<T>(null)
@@ -25,7 +25,7 @@ export function useSlide<T extends HTMLElement>(pseudo: '::before' | '::after'):
       if (!now || now === last) return
       const from = last
       last = now
-      if (!from?.isConnected || lessMotion()) return
+      if (!from?.isConnected || isStill()) return
       const a = from.getBoundingClientRect()
       const b = now.getBoundingClientRect()
       if (a.top !== b.top) return // the row wrapped: a mark crossing lines would only distract

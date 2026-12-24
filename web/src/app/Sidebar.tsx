@@ -18,7 +18,6 @@ import { ScopeBadge } from '@/components/common/V1Scope'
 import { useMe } from '@/lib/session'
 import { api } from '@/lib/api'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
-import { setMotion, useMotion, type MotionPref } from '@/lib/motion'
 import { Logo } from '@/components/brand/Logo'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -189,7 +188,6 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
   const { t } = useTranslation()
   const { data: me } = useMe()
   const theme = useTheme()
-  const motion = useMotion()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const version = useUpdatesBanner().data?.components.find((c) => c.id === 'software')?.version
@@ -226,12 +224,6 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
             <DropdownMenuRadioItem value="system">{t('layout.themeSystem')}</DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="light">{t('layout.themeLight')}</DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark">{t('layout.themeDark')}</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t('layout.motion')}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={motion} onValueChange={(v) => setMotion(v as MotionPref)}>
-            <DropdownMenuRadioItem value="system">{t('layout.motionSystem')}</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="full">{t('layout.motionFull')}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/account') }}><UserCog />{t('layout.myAccount')}</DropdownMenuItem>

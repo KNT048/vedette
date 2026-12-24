@@ -1,23 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { initMotion, lessMotion, setMotion } from './motion'
+import { afterEach, expect, it, vi } from 'vitest'
+import { initMotion, isStill } from './motion'
 
-afterEach(() => { setMotion('system'); vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); delete document.documentElement.dataset.still })
 
-describe('motion', () => {
-  it('follows the computer until the person asks for every motion', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }))
-    expect(lessMotion()).toBe(true)
-    setMotion('full')
-    expect(document.documentElement.dataset.motion).toBe('full')
-    expect(lessMotion()).toBe(false)
-    setMotion('system')
-    expect(document.documentElement.dataset.motion).toBeUndefined()
-    expect(lessMotion()).toBe(true)
-  })
-  it('a choice made in another tab applies to this one', () => {
-    initMotion()
-    localStorage.setItem('vedette-motion', 'full')
-    window.dispatchEvent(new StorageEvent('storage', { key: 'vedette-motion', newValue: 'full' }))
-    expect(document.documentElement.dataset.motion).toBe('full')
-  })
+it('a person gets the motion, also on a computer that asks for less; a browser driven by a program does not', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  initMotion()
+  expect(isStill()).toBe(false)
+  vi.stubGlobal('navigator', { webdriver: true })
+  initMotion()
+  expect(isStill()).toBe(true)
 })

@@ -252212,10 +252212,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) encodeFields(e *jx.Enco
 		e.Str(s.AnchorCve)
 	}
 	{
-		e.FieldStart("anchor_kind")
-		s.AnchorKind.Encode(e)
-	}
-	{
 		e.FieldStart("fix_key")
 		s.FixKey.Encode(e)
 	}
@@ -252233,14 +252229,13 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) encodeFields(e *jx.Enco
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKItemsItemDeferred = [7]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKItemsItemDeferred = [6]string{
 	0: "anchor",
 	1: "anchor_cve",
-	2: "anchor_kind",
-	3: "fix_key",
-	4: "kind",
-	5: "raised",
-	6: "version",
+	2: "fix_key",
+	3: "kind",
+	4: "raised",
+	5: "version",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKItemsItemDeferred from json.
@@ -252276,18 +252271,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Decode(d *jx.Decoder) e
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"anchor_cve\"")
 			}
-		case "anchor_kind":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.AnchorKind.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"anchor_kind\"")
-			}
 		case "fix_key":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.FixKey.Decode(d); err != nil {
 					return err
@@ -252297,7 +252282,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"fix_key\"")
 			}
 		case "kind":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -252307,7 +252292,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "raised":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.Raised = bool(v)
@@ -252319,7 +252304,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Decode(d *jx.Decoder) e
 				return errors.Wrap(err, "decode field \"raised\"")
 			}
 		case "version":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Version.Decode(d); err != nil {
 					return err
@@ -252338,7 +252323,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Decode(d *jx.Decoder) e
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -252380,46 +252365,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind as json.
-func (s FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind from json.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind(v) {
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine
-	default:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -259399,10 +259344,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) encodeFields(e *jx.Encode
 		e.Str(s.AnchorCve)
 	}
 	{
-		e.FieldStart("anchor_kind")
-		s.AnchorKind.Encode(e)
-	}
-	{
 		e.FieldStart("fix_key")
 		s.FixKey.Encode(e)
 	}
@@ -259420,14 +259361,13 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsReviewOKItemsItemDeferred = [7]string{
+var jsonFieldsNameOfFindingsGetFindingsReviewOKItemsItemDeferred = [6]string{
 	0: "anchor",
 	1: "anchor_cve",
-	2: "anchor_kind",
-	3: "fix_key",
-	4: "kind",
-	5: "raised",
-	6: "version",
+	2: "fix_key",
+	3: "kind",
+	4: "raised",
+	5: "version",
 }
 
 // Decode decodes FindingsGetFindingsReviewOKItemsItemDeferred from json.
@@ -259463,18 +259403,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"anchor_cve\"")
 			}
-		case "anchor_kind":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.AnchorKind.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"anchor_kind\"")
-			}
 		case "fix_key":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.FixKey.Decode(d); err != nil {
 					return err
@@ -259484,7 +259414,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"fix_key\"")
 			}
 		case "kind":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -259494,7 +259424,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "raised":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.Raised = bool(v)
@@ -259506,7 +259436,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"raised\"")
 			}
 		case "version":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Version.Decode(d); err != nil {
 					return err
@@ -259525,7 +259455,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -259567,46 +259497,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) MarshalJSON() ([]byte, er
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsReviewOKItemsItemDeferred) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind as json.
-func (s FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind from json.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind(v) {
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine
-	default:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

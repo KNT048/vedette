@@ -117,6 +117,8 @@ export interface QuestionRecord {
   vendor_word?: boolean
   /** The update the line already needs covers this CVE: it is grouped under that action, not checked one by one. */
   deferred?: PossibleDeferred
+  /** The program's release line is out of support: its undecided CVEs are one item (the server's SupportEnded). */
+  ended?: { line: string; ended: string | null; cve: string | null }
 }
 
 const day = (days: number) => D(days).slice(0, 10)
@@ -355,18 +357,17 @@ function olderBuildQuestions(): QuestionRecord[] {
 }
 
 /** CVEs an update their line already needs covers: five on the web server's WordPress (the update to 7.1.5 is By fix's step, the
- *  finding behind it is the anchor) and three on the recorder, whose release line the vendor no longer supports (no fix to wait for). */
+ *  finding behind it is the anchor); and three on the recorder, whose release line the vendor no longer supports. */
 function deferredQuestions(): QuestionRecord[] {
   const wp = { id: 's-web01-wp', name: 'WordPress website', version: '7.1.x' }
   const fw = { id: 's-nvr01-fw', name: 'Video Recorder Firmware', version: '4.2.0' }
-  const q = (id: string, asset_id: string, software: QuestionRecord['software'], cve: string, deferred: PossibleDeferred): QuestionRecord => ({
-    id, kind: 'no_range_data', asset_id, software, cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], undecided: { reason: 'no_ranges' }, deferred,
+  const q = (id: string, asset_id: string, software: QuestionRecord['software'], cve: string, over: Partial<QuestionRecord>): QuestionRecord => ({
+    id, kind: 'no_range_data', asset_id, software, cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], undecided: { reason: 'no_ranges' }, ...over,
   })
-  const update: PossibleDeferred = { anchor: 'fv-web01-wp-1', anchor_kind: 'finding', anchor_cve: 'CVE-2026-119977', fix_key: 'wordpress:wordpress|update|7.1.5', kind: 'update', version: '7.1.5', raised: false }
-  const unsupported: PossibleDeferred = { anchor: 'fq-nvr01-old-1', anchor_kind: 'unsupported_line', anchor_cve: 'CVE-2020-900106', fix_key: null, kind: 'feature_update', version: null, raised: false }
+  const update: PossibleDeferred = { anchor: 'fv-web01-wp-1', anchor_cve: 'CVE-2026-119977', fix_key: 'wordpress:wordpress|update|7.1.5', kind: 'update', version: '7.1.5', raised: false }
   return [
-    ...[1, 2, 3, 4, 5].map((n) => q(`fq-web01-wp-${n}`, 'a-web01', wp, `CVE-2026-9003${String(n).padStart(2, '0')}`, update)),
-    ...[1, 2, 3].map((n) => q(`fq-nvr01-fw-${n}`, 'a-nvr01', fw, `CVE-2021-9004${String(n).padStart(2, '0')}`, unsupported)),
+    ...[1, 2, 3, 4, 5].map((n) => q(`fq-web01-wp-${n}`, 'a-web01', wp, `CVE-2026-9003${String(n).padStart(2, '0')}`, { deferred: update })),
+    ...[1, 2, 3].map((n) => q(`fq-nvr01-fw-${n}`, 'a-nvr01', fw, `CVE-2021-9004${String(n).padStart(2, '0')}`, { ended: { line: '4', ended: null, cve: 'CVE-2020-900106' } })),
   ]
 }
 

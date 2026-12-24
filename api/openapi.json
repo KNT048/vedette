@@ -69248,7 +69248,7 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991,
-                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)"
+                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes or the lists; the device badge counts the program as one)"
                               },
                               "devices": {
                                 "minItems": 1,
@@ -72424,15 +72424,7 @@
                                 "properties": {
                                   "anchor": {
                                     "type": "string",
-                                    "description": "anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible CVE (PossibleRow.id) whose record states the line unsupported"
-                                  },
-                                  "anchor_kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "finding",
-                                      "unsupported_line"
-                                    ],
-                                    "description": "finding: an open finding of the same line Vedette decided from data or a person decided (never the AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another possible CVE of the line is tagged unsupported when assigned with a row that matches the installed product, edition and line strictly: move to a supported release"
+                                    "description": "The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a person decided (never the AI's)"
                                   },
                                   "anchor_cve": {
                                     "type": "string",
@@ -72450,7 +72442,7 @@
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "finding: the anchor's fix key, the \"By fix\" group the row is listed under; null for unsupported_line"
+                                    "description": "The anchor's fix key, the \"By fix\" group the row is listed under; null when the anchor has none"
                                   },
                                   "kind": {
                                     "type": "string",
@@ -72464,7 +72456,7 @@
                                       "end_of_life",
                                       "unknown"
                                     ],
-                                    "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
+                                    "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix)"
                                   },
                                   "version": {
                                     "description": "The release to install, when the action names one: the anchor's fix, or a later release (raised); null otherwise",
@@ -72480,7 +72472,6 @@
                                 },
                                 "required": [
                                   "anchor",
-                                  "anchor_kind",
                                   "anchor_cve",
                                   "fix_key",
                                   "kind",
@@ -72719,7 +72710,7 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991,
-                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)"
+                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes or the lists; the device badge counts the program as one)"
                               },
                               "devices": {
                                 "minItems": 1,
@@ -76229,15 +76220,7 @@
                                 "properties": {
                                   "anchor": {
                                     "type": "string",
-                                    "description": "anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible CVE (PossibleRow.id) whose record states the line unsupported"
-                                  },
-                                  "anchor_kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "finding",
-                                      "unsupported_line"
-                                    ],
-                                    "description": "finding: an open finding of the same line Vedette decided from data or a person decided (never the AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another possible CVE of the line is tagged unsupported when assigned with a row that matches the installed product, edition and line strictly: move to a supported release"
+                                    "description": "The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a person decided (never the AI's)"
                                   },
                                   "anchor_cve": {
                                     "type": "string",
@@ -76255,7 +76238,7 @@
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "finding: the anchor's fix key, the \"By fix\" group the row is listed under; null for unsupported_line"
+                                    "description": "The anchor's fix key, the \"By fix\" group the row is listed under; null when the anchor has none"
                                   },
                                   "kind": {
                                     "type": "string",
@@ -76269,7 +76252,7 @@
                                       "end_of_life",
                                       "unknown"
                                     ],
-                                    "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
+                                    "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix)"
                                   },
                                   "version": {
                                     "description": "The release to install, when the action names one: the anchor's fix, or a later release (raised); null otherwise",
@@ -76285,7 +76268,6 @@
                                 },
                                 "required": [
                                   "anchor",
-                                  "anchor_kind",
                                   "anchor_cve",
                                   "fix_key",
                                   "kind",

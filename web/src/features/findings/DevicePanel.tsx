@@ -52,11 +52,12 @@ export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary
   const possible = counts.data?.possible ?? 0
   const olderBuild = counts.data?.older_build ?? 0
   const versionWaiting = counts.data?.version_waiting.filter((w) => !w.skipped).length ?? 0
+  // as the server counts it: a line waiting for its version and a program out of support are one item each
+  const maybe = possible + olderBuild + versionWaiting + (counts.data?.support_ended.filter((e) => !e.skipped).length ?? 0)
   const triaged = counts.data?.distro_waiting ?? []
   return {
     // never hidden: a device whose only possible CVEs are reported for an older build keeps a badge that says so
-    // as the server counts it: a line waiting for its version is one item
-    badge: card?.status ?? (possible + olderBuild + versionWaiting ? { code: 'possible', count: possible + olderBuild + versionWaiting, ...(olderBuild ? { older_build: olderBuild } : {}) } : null),
+    badge: card?.status ?? (maybe ? { code: 'possible', count: maybe, ...(olderBuild ? { older_build: olderBuild } : {}) } : null),
     open: card?.findings ?? 0,
     counts: card?.counts ?? Object.fromEntries(OPEN_FINDING_STATUSES.map((s) => [s, 0])) as Record<OpenFindingStatus, number>,
     possible,

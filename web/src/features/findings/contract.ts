@@ -721,11 +721,10 @@ export const PossibleOlderBuild = z.object({
   year: z.number().int().describe('The year of the report: the year of the CVE id'),
 }).describe('Reported only for an older build: a third party lists the builds it tested, every one older than the installed release; the CVE is on no exploited list and its record gives no fix, workaround or reference from the vendor. It stays possible and is listed and counted apart')
 export const PossibleDeferred = z.object({
-  anchor: z.string().describe('anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible CVE (PossibleRow.id) whose record states the line unsupported'),
-  anchor_kind: z.enum(['finding', 'unsupported_line']).describe('finding: an open finding of the same line Vedette decided from data or a person decided (never the AI\'s), whose fix is the action; unsupported_line: no such finding, and the CVE record of another possible CVE of the line is tagged unsupported when assigned with a row that matches the installed product, edition and line strictly: move to a supported release'),
+  anchor: z.string().describe('The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a person decided (never the AI\'s)'),
   anchor_cve: cve.describe('The CVE of the anchor'),
-  fix_key: z.string().min(1).max(400).nullable().describe('finding: the anchor\'s fix key, the "By fix" group the row is listed under; null for unsupported_line'),
-  kind: FixKind.describe('The action for the line: the anchor\'s fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line'),
+  fix_key: z.string().min(1).max(400).nullable().describe('The anchor\'s fix key, the "By fix" group the row is listed under; null when the anchor has none'),
+  kind: FixKind.describe('The action for the line: the anchor\'s fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix)'),
   version: z.string().nullable().describe('The release to install, when the action names one: the anchor\'s fix, or a later release (raised); null otherwise'),
   raised: z.boolean().describe('The anchor\'s fix does not leave every grouped CVE\'s stated range: version is the lowest later release the data names that leaves them, computed by the box. A CVE whose stated range the target still holds is never grouped'),
 }).describe('An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself')
@@ -784,7 +783,7 @@ export const SupportEnded = z.object({
   line: z.string().describe('Its release line, as the source that dates it writes it ("6.0"); empty when the CVE record says so for the installed release (cve)'),
   ended: z.iso.date().nullable().describe('The day the last support of the line ended; null when only the CVE record says it is unsupported'),
   cve: cve.nullable().describe('The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)'),
-  count: z.number().int().min(1).describe('The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)'),
+  count: z.number().int().min(1).describe('The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes or the lists; the device badge counts the program as one)'),
   devices: z.array(z.object({ device: DeviceRef, software: SoftwareRef, count: z.number().int().min(1).describe('The CVEs nothing decides on this device'),
     skipped: z.boolean().describe('A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the line that was not there at the skip') })).min(1).describe('The installations, the most CVEs first'),
   skipped: z.boolean().describe('Every installation is skipped: it counts nowhere and the list shows it only on request'),

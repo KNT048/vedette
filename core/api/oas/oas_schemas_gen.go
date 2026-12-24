@@ -135610,7 +135610,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetYou(val int) {
 // runs it. Exploited CVEs keep their own rows. Derived when read.
 type FindingsGetFindingsOverviewOKPossibleSupportEndedItem struct {
 	// The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in
-	// possible, its causes, the lists or the device badge).
+	// possible, its causes or the lists; the device badge counts the program as one).
 	Count int `json:"count"`
 	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
 	// (ended).
@@ -138839,7 +138839,7 @@ func (s *FindingsGetFindingsPossibleOKCountsGroups) SetYou(val int) {
 // runs it. Exploited CVEs keep their own rows. Derived when read.
 type FindingsGetFindingsPossibleOKCountsSupportEndedItem struct {
 	// The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in
-	// possible, its causes, the lists or the device badge).
+	// possible, its causes or the lists; the device badge counts the program as one).
 	Count int `json:"count"`
 	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
 	// (ended).
@@ -143022,20 +143022,15 @@ func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) SetNot(val [
 // affected) and is not researched by the automatic AI research. Once the anchor closes (the version
 // moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsPossibleOKItemsItemDeferred struct {
-	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
-	// CVE (PossibleRow.id) whose record states the line unsupported.
+	// The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a
+	// person decided (never the AI's).
 	Anchor string `json:"anchor"`
 	// The CVE of the anchor.
 	AnchorCve string `json:"anchor_cve"`
-	// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-	// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-	// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-	// product, edition and line strictly: move to a supported release.
-	AnchorKind FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind `json:"anchor_kind"`
-	// Finding: the anchor's fix key, the "By fix" group the row is listed under; null for unsupported_line.
+	// The anchor's fix key, the "By fix" group the row is listed under; null when the anchor has none.
 	FixKey NilString `json:"fix_key"`
 	// The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-	// the line has no fix); feature_update for unsupported_line.
+	// the line has no fix).
 	Kind FindingsGetFindingsPossibleOKItemsItemDeferredKind `json:"kind"`
 	// The anchor's fix does not leave every grouped CVE's stated range: version is the lowest later
 	// release the data names that leaves them, computed by the box. A CVE whose stated range the target
@@ -143054,11 +143049,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchor() string {
 // GetAnchorCve returns the value of AnchorCve.
 func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchorCve() string {
 	return s.AnchorCve
-}
-
-// GetAnchorKind returns the value of AnchorKind.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchorKind() FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind {
-	return s.AnchorKind
 }
 
 // GetFixKey returns the value of FixKey.
@@ -143091,11 +143081,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetAnchorCve(val string
 	s.AnchorCve = val
 }
 
-// SetAnchorKind sets the value of AnchorKind.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetAnchorKind(val FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) {
-	s.AnchorKind = val
-}
-
 // SetFixKey sets the value of FixKey.
 func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetFixKey(val NilString) {
 	s.FixKey = val
@@ -143116,53 +143101,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetVersion(val NilStrin
 	s.Version = val
 }
 
-// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-// product, edition and line strictly: move to a supported release.
-type FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind string
-
-const (
-	FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding         FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind = "finding"
-	FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind = "unsupported_line"
-)
-
-// AllValues returns all FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind values.
-func (FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) AllValues() []FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind {
-	return []FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind{
-		FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding,
-		FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding:
-		return []byte(s), nil
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind(data) {
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding
-		return nil
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-// the line has no fix); feature_update for unsupported_line.
+// the line has no fix).
 type FindingsGetFindingsPossibleOKItemsItemDeferredKind string
 
 const (
@@ -148730,20 +148670,15 @@ func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) SetNot(val []s
 // affected) and is not researched by the automatic AI research. Once the anchor closes (the version
 // moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsReviewOKItemsItemDeferred struct {
-	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
-	// CVE (PossibleRow.id) whose record states the line unsupported.
+	// The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a
+	// person decided (never the AI's).
 	Anchor string `json:"anchor"`
 	// The CVE of the anchor.
 	AnchorCve string `json:"anchor_cve"`
-	// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-	// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-	// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-	// product, edition and line strictly: move to a supported release.
-	AnchorKind FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind `json:"anchor_kind"`
-	// Finding: the anchor's fix key, the "By fix" group the row is listed under; null for unsupported_line.
+	// The anchor's fix key, the "By fix" group the row is listed under; null when the anchor has none.
 	FixKey NilString `json:"fix_key"`
 	// The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-	// the line has no fix); feature_update for unsupported_line.
+	// the line has no fix).
 	Kind FindingsGetFindingsReviewOKItemsItemDeferredKind `json:"kind"`
 	// The anchor's fix does not leave every grouped CVE's stated range: version is the lowest later
 	// release the data names that leaves them, computed by the box. A CVE whose stated range the target
@@ -148762,11 +148697,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchor() string {
 // GetAnchorCve returns the value of AnchorCve.
 func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchorCve() string {
 	return s.AnchorCve
-}
-
-// GetAnchorKind returns the value of AnchorKind.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchorKind() FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind {
-	return s.AnchorKind
 }
 
 // GetFixKey returns the value of FixKey.
@@ -148799,11 +148729,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetAnchorCve(val string) 
 	s.AnchorCve = val
 }
 
-// SetAnchorKind sets the value of AnchorKind.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetAnchorKind(val FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) {
-	s.AnchorKind = val
-}
-
 // SetFixKey sets the value of FixKey.
 func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetFixKey(val NilString) {
 	s.FixKey = val
@@ -148824,53 +148749,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetVersion(val NilString)
 	s.Version = val
 }
 
-// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-// product, edition and line strictly: move to a supported release.
-type FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind string
-
-const (
-	FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding         FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind = "finding"
-	FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind = "unsupported_line"
-)
-
-// AllValues returns all FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind values.
-func (FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) AllValues() []FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind {
-	return []FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind{
-		FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding,
-		FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding:
-		return []byte(s), nil
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind(data) {
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding
-		return nil
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-// the line has no fix); feature_update for unsupported_line.
+// the line has no fix).
 type FindingsGetFindingsReviewOKItemsItemDeferredKind string
 
 const (

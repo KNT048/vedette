@@ -78,6 +78,23 @@ export function versionWaiting(device?: string): PossibleCounts['version_waiting
   })).sort((a, b) => b.exploited - a.exploited || b.count - a.count || a.device.name.localeCompare(b.device.name))
 }
 
+/** A program out of support (the server's PossibleItem.SupportEnded): its undecided CVEs on no exploited list are one item. */
+const endedOf = (it: Item) => !!it.q.ended && it.state === 'possible' && !POSSIBLE_EXPLOITED.has(it.cve)
+
+/** The programs out of support (on one device when set), one entry per program and line, the most CVEs first (the server's supportEnded). */
+function supportEnded(device?: string): PossibleCounts['support_ended'] {
+  const programs = new Map<string, Item[]>()
+  for (const it of items(device)) if (endedOf(it)) programs.set(`${it.q.software!.name}|${it.q.ended!.line}`, [...programs.get(`${it.q.software!.name}|${it.q.ended!.line}`) ?? [], it])
+  return [...programs.values()].map((its) => {
+    const devices = [...new Set(its.map((it) => it.q.asset_id))].map((id) => {
+      const on = its.filter((it) => it.q.asset_id === id)
+      const software = on[0]!.q.software!
+      return { device: deviceRef(assetOf(id)!), software, count: new Set(on.map((it) => it.cve)).size, skipped: versionSkips.get().includes(`${id}|${software.id}`) }
+    })
+    return { software: its[0]!.q.software!.name, ...its[0]!.q.ended!, count: new Set(its.map((it) => it.cve)).size, devices, skipped: devices.every((d) => d.skipped) }
+  }).sort((a, b) => Number(a.skipped) - Number(b.skipped) || b.count - a.count)
+}
+
 const VERSION_REASONS: UndecidedReason[] = ['no_version', 'every_version', 'version_from_network', 'platform_unknown', 'package_unknown', 'attribute_unknown']
 const DISTRO_REASONS: UndecidedReason[] = ['distro_not_listed', 'distro_triage', 'distro_other_packages', 'distro_other_releases', 'distro_other_build', 'distro_no_data']
 /** Why the CVE is still possible (the server's PossibleCause, in short); null for a settled row. */
@@ -145,9 +162,9 @@ export function checkOfQuestion(q: QuestionRecord): CheckRecord | null {
 export const reviewCount = (device?: string) => items(device).filter((it) => it.state === 'proposal' && it.check?.verdict === 'not_affected').length
 
 export function possibleCounts(device?: string): PossibleCounts {
-  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: versionWaiting(device), distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, support_ended: [] as PossibleCounts['support_ended'], groups: { you: 0, confirm: 0, checking: 0, waiting: 0, undecided: 0, update: 0 }, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
+  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: versionWaiting(device), distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, support_ended: supportEnded(device), groups: { you: 0, confirm: 0, checking: 0, waiting: 0, undecided: 0, update: 0 }, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
   for (const it of items(device)) {
-    if (waitingOf(it)) continue // one item per line (version_waiting)
+    if (waitingOf(it) || endedOf(it)) continue // one item per line (version_waiting, support_ended)
     if (it.state === 'settled') { c.settled++; continue }
     c.groups[groupOf(it)!]++
     if (it.state === 'proposal') c.proposals++
@@ -164,7 +181,7 @@ export function possibleCounts(device?: string): PossibleCounts {
     const cause = causeOf(it)
     if (cause) c.causes[cause]++
   }
-  c.groups.you += c.version_waiting.filter((w) => !w.skipped).length
+  c.groups.you += c.version_waiting.filter((w) => !w.skipped).length + c.support_ended.filter((e) => !e.skipped).length
   return c
 }
 
@@ -269,7 +286,7 @@ export const possibleHandlers = [
     if (state !== null && !['possible', 'proposal', 'settled'].includes(state)) return { items: [], total: 0, counts: possibleCounts(device ?? undefined) }
     const q = (p.get('q') ?? '').trim().toLowerCase()
     const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    const all = items(device).filter((it) => !waitingOf(it) && (state ? it.state === state : it.state !== 'settled')).map(row)
+    const all = items(device).filter((it) => !waitingOf(it) && !endedOf(it) && (state ? it.state === state : it.state !== 'settled')).map(row)
       .filter((r) => !q || has(r.cve) || has(r.device.name) || has(r.device.ip) || has(r.software?.name))
     const offset = Number(p.get('offset') ?? 0)
     const limit = Math.min(Math.max(Number(p.get('limit') ?? PAGE_DEFAULT), 1), PAGE_MAX)

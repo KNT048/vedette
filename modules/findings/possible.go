@@ -598,20 +598,19 @@ type PossibleDistroJS struct {
 
 // DeferredJS is contract.ts PossibleDeferred.
 type DeferredJS struct {
-	Anchor     string  `json:"anchor"`
-	AnchorKind string  `json:"anchor_kind"`
-	AnchorCVE  string  `json:"anchor_cve"`
-	FixKey     *string `json:"fix_key"`
-	Kind       FixKind `json:"kind"`
-	Version    *string `json:"version"`
-	Raised     bool    `json:"raised"`
+	Anchor    string  `json:"anchor"`
+	AnchorCVE string  `json:"anchor_cve"`
+	FixKey    *string `json:"fix_key"`
+	Kind      FixKind `json:"kind"`
+	Version   *string `json:"version"`
+	Raised    bool    `json:"raised"`
 }
 
 func deferredJS(d *Deferred) *DeferredJS {
 	if d == nil {
 		return nil
 	}
-	out := &DeferredJS{Anchor: d.Anchor, AnchorKind: d.AnchorKind, AnchorCVE: d.AnchorCVE, Kind: d.Fix.Kind, Raised: d.Raised}
+	out := &DeferredJS{Anchor: d.Anchor, AnchorCVE: d.AnchorCVE, Kind: d.Fix.Kind, Raised: d.Raised}
 	if d.FixKey != "" {
 		k := d.FixKey
 		out.FixKey = &k

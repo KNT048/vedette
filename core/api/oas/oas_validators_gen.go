@@ -80832,17 +80832,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.AnchorKind.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "anchor_kind",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.FixKey.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -80887,17 +80876,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) Validate() error {
-	switch s {
-	case "finding":
-		return nil
-	case "unsupported_line":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s FindingsGetFindingsPossibleOKItemsItemDeferredKind) Validate() error {
@@ -83636,17 +83614,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.AnchorKind.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "anchor_kind",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.FixKey.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -83691,17 +83658,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) Validate() error {
-	switch s {
-	case "finding":
-		return nil
-	case "unsupported_line":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s FindingsGetFindingsReviewOKItemsItemDeferredKind) Validate() error {

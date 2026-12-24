@@ -44,29 +44,23 @@ import (
 // version moved, a person handled it) the next read finds no anchor, and the research worker, woken by the match or the handling,
 // researches the line.
 
-// The kinds of anchor (Deferred.AnchorKind).
-const (
-	AnchorFinding     = "finding"          // an open finding decided by data or a person: its fix is the action
-	AnchorUnsupported = "unsupported_line" // the CVE record states the line unsupported: move to a supported release
-)
-
 // Deferred is the anchor a deferred possible CVE is grouped under and the group's target.
 type Deferred struct {
-	Anchor     string // the anchor finding; for AnchorUnsupported the question of the tagged CVE (PossibleRow.id)
-	AnchorKind string // AnchorFinding or AnchorUnsupported
-	AnchorCVE  string
-	FixKey     string // the anchor finding's stored fix key: its "By fix" group; "" for AnchorUnsupported
+	Anchor    string // the anchor finding
+	AnchorCVE string
+	FixKey    string // the anchor finding's stored fix key: its "By fix" group
 	// Fix is the group's target: the anchor's fix, or the lowest later release the data names that leaves every range of the line's
 	// deferred CVEs (Raised; updateTarget).
 	Fix    Fix
 	Raised bool
 }
 
-// anchor is what decides what a line needs: an open finding, or a record that states the line unsupported.
+// anchor is what decides what a line needs: an open finding, or (unsupported) a possible CVE whose record states the line unsupported.
 type anchor struct {
-	id, kind, cve, fixKey string
-	fix                   Fix
-	urgency               int
+	id, cve, fixKey string
+	unsupported     bool
+	fix             Fix
+	urgency         int
 }
 
 // anchorsOf reads the anchor of each (device, line) of a device (of every device when device is ""): of the line's open findings
@@ -82,7 +76,7 @@ func (s *Service) anchorsOf(ctx context.Context, device string) (map[[2]string]a
 	}
 	out := map[[2]string]anchor{}
 	for rows.Next() {
-		a := anchor{kind: AnchorFinding}
+		a := anchor{}
 		var asset, sw, kind, channel string
 		if err := rows.Scan(&a.id, &asset, &sw, &a.cve, &kind, &a.fix.Version, &a.fix.Ref, &channel, &a.fixKey, &a.urgency); err != nil {
 			_ = rows.Close()
@@ -257,12 +251,12 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 		if !anchored {
 			continue
 		}
-		if a.kind == AnchorUnsupported {
+		if a.unsupported {
 			// the tagged CVE is the reason the item is there: it stays a row
 			markEnded(items, slices.DeleteFunc(slices.Clone(is), func(i int) bool { return items[i].CVE == a.cve }), SupportEndedLine{CVE: a.cve})
 			continue
 		}
-		d := Deferred{Anchor: a.id, AnchorKind: a.kind, AnchorCVE: a.cve, FixKey: a.fixKey, Fix: a.fix}
+		d := Deferred{Anchor: a.id, AnchorCVE: a.cve, FixKey: a.fixKey, Fix: a.fix}
 		covered := map[string]bool{}
 		if versioned(a.fix) {
 			dev, sw, ok := refs.line(ctx, k[0], k[1])
@@ -502,7 +496,7 @@ func (s *Service) unsupportedAnchors(ctx context.Context, items []PossibleItem, 
 			continue
 		}
 		if dev, sw, ok := refs.line(ctx, k[0], k[1]); ok && lineCovered(dev, sw, v) {
-			anchors[k] = anchor{id: it.Question.ID, kind: AnchorUnsupported, cve: it.CVE, fix: Fix{Kind: FixFeatureUpdate}}
+			anchors[k] = anchor{id: it.Question.ID, unsupported: true, cve: it.CVE, fix: Fix{Kind: FixFeatureUpdate}}
 		}
 	}
 }

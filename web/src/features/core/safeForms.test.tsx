@@ -1,7 +1,7 @@
 // Forms of Connections, Users and Exposure: typing is not lost, format errors are said on leaving, secrets can be shown.
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { modulesStore } from '@/mocks/stores'
 import { renderApp } from '@/test/render'
@@ -107,11 +107,16 @@ describe('Turning a connection off', () => {
     expect(sent).toEqual([])
     // another connection's save is not this switch's: it stays on, without a word
     const other = screen.getAllByRole('switch', { name: /^Connection enabled: / }).find((s) => s !== sw && s.getAttribute('aria-checked') === 'true')!
+    // the save takes a moment, and what the switch shows meanwhile is what counts (no answer here: the sample box answers next)
+    server.use(http.put('*/api/v1/core/connections/:id', async () => { await delay(400) }))
     await user.click(other)
     if (screen.queryByRole('dialog')) await user.click(screen.getByRole('button', { name: 'Turn off' }))
+    await waitFor(() => expect(other).toHaveAttribute('aria-busy', 'true'))
     expect(sw).toBeChecked()
+    expect(sw).not.toHaveAttribute('aria-busy', 'true')
     await waitFor(() => expect(sent).toEqual([false]))
     await waitFor(() => expect(other).not.toBeChecked())
+    await waitFor(() => expect(sw).not.toHaveAttribute('aria-disabled', 'true')) // a running save blocks every switch
     expect(sw).toBeChecked()
     await user.click(sw)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }))

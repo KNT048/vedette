@@ -232,7 +232,8 @@ func TestWithReleases_SiblingNamesShareReleaseLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cpes := []string{"cpe:2.3:a:microsoft:.net_core:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:asp.net_core:*:*:*:*:*:*:*:*",
+	// NVD writes ASP.NET Core two ways: the spelling the catalogue does not hold comes first in the batch and takes nothing from the other
+	cpes := []string{"cpe:2.3:a:microsoft:aspnetcore:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:.net_core:*:*:*:*:*:*:*:*", "cpe:2.3:a:microsoft:asp.net_core:*:*:*:*:*:*:*:*",
 		"cpe:2.3:a:oracle:vm_virtualbox:*:*:*:*:*:*:*:*", "cpe:2.3:a:azul:zulu:*:*:*:*:*:*:*:*"}
 	var vs []findings.Vuln
 	for i, c := range cpes {
@@ -241,20 +242,22 @@ func TestWithReleases_SiblingNamesShareReleaseLines(t *testing.T) {
 	if err := (findingsFeeds{st: fs.Store()}).withReleases(ctx, vs); err != nil {
 		t.Fatal(err)
 	}
-	want := [][]string{{".net_core", ".net"}, {"asp.net_core", ".net"}, {"vm_virtualbox", "virtualbox"}, nil}
+	want := [][]string{{"aspnetcore", "net"}, {"netcore", "net"}, {"aspnetcore", "net"}, {"vmvirtualbox", "virtualbox"}, nil}
 	for i, v := range vs {
 		var got []string
 		for _, r := range v.Releases {
-			got = append(got, r.Product.Product)
+			got = append(got, productid.Norm(r.Product.Product))
 		}
 		if !slices.Equal(got, want[i]) {
 			t.Errorf("%s: lines of %v, want %v", cpes[i], got, want[i])
 		}
 	}
-	if len(vs[0].Releases) > 0 && vs[0].Releases[0].Lines[0].EOL.IsZero() {
-		t.Errorf("the end day is not carried: %+v", vs[0].Releases[0].Lines)
+	if len(vs[1].Releases) > 0 && vs[1].Releases[0].Lines[0].EOL.IsZero() {
+		t.Errorf("the end day is not carried: %+v", vs[1].Releases[0].Lines)
 	}
-	if got := releaseProducts(&vs[1]); !slices.Contains(got, productid.Norm(".net")) {
-		t.Errorf("a change of .NET's lines does not build ASP.NET Core's entry again: %v", got)
+	for _, i := range []int{0, 2} {
+		if got := releaseProducts(&vs[i]); !slices.Contains(got, productid.Norm(".net")) {
+			t.Errorf("a change of .NET's lines does not build the entry of %s again: %v", cpes[i], got)
+		}
 	}
 }

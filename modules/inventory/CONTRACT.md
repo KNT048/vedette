@@ -557,7 +557,9 @@ detail is in its doc comment.
   (osquery states it, Wazuh does not) keeps it whichever reading is the effective one; none when none states one or two state different
   ones. The first list that carries it keeps every line and installation and writes no software event of a release; it matches the
   device again (INV-28). `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputKeepsTheSourcePackageOfTheLine`,
-  `TestAListWithTheSourcePackageKeepsItsLines`.
+  `TestAListWithTheSourcePackageKeepsItsLines`. A deb reading's `source_version` (the source package's version when it differs from
+  the binary's) is kept and carried the same way, among the readings of the same package version and source package
+  (`lineSourceVersion`; `TestMatchInputKeepsTheSourceVersionOfTheLine`).
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person's value outranks every applied identity (INV-67), and a person's "Not this" of an applied value holds for
   the source they saw and every source ranked below it and never lapses. A person can mark a line not installed; it holds until a reading first seen after the mark. A person's OS lapses

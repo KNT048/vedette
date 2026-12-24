@@ -188,7 +188,7 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 		p.Scope.Versions = VersionSet{Scheme: distroScheme(distro), Ranges: []Span{{From: d.fixed}}}
 	}
 	g := &gateShadow{producer: p.Producer, proofs: []Proof{p}}
-	build := packageBuild(in.build(), cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg)))
+	build := packageBuild(in.build(), cmp.Or(strings.TrimSpace(in.buildVer()), strings.TrimSpace(in.personPkg)))
 	for _, f := range v.Distro {
 		// a stated "not affected" outranks Ubuntu's OSV record without a fixed event (which mixes "needed", "deferred" and "needs
 		// triage": chooseInRelease), so only a fixed release has an "affected, no fix yet" beside it that disagrees; Red Hat's "under
@@ -1468,7 +1468,7 @@ func installedPackage(in swInfo) (Origin, VersionValue) {
 	if _, t := apkRelease(raw); o.Distro == DistroAlpine && t != "" {
 		raw = t // the release of a line `apk info -e -v` prints ("openssh-server-10.2_p1-r1")
 	}
-	return packageBuild(o, raw), VersionValue{Scheme: distroScheme(o.Distro), Raw: raw}
+	return packageBuild(o, cmp.Or(strings.TrimSpace(in.pkgBin), raw)), VersionValue{Scheme: distroScheme(o.Distro), Raw: raw}
 }
 
 // gateWould is the gate's answer from the steps gs that decided one pair today ("" when none recorded one): its state (or

@@ -120320,6 +120320,12 @@ type FindingsGetFindingsIDOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -120377,6 +120383,16 @@ func (s *FindingsGetFindingsIDOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsGetFindingsIDOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsGetFindingsIDOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsGetFindingsIDOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -120437,6 +120453,16 @@ func (s *FindingsGetFindingsIDOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsGetFindingsIDOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsGetFindingsIDOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsGetFindingsIDOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.
@@ -153654,6 +153680,12 @@ type FindingsPostFindingsIDAiOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -153711,6 +153743,16 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsPostFindingsIDAiOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsPostFindingsIDAiOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsPostFindingsIDAiOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -153771,6 +153813,16 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsPostFindingsIDAiOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsPostFindingsIDAiOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsPostFindingsIDAiOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.
@@ -158707,6 +158759,12 @@ type FindingsPostFindingsIDAppliedOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -158764,6 +158822,16 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -158824,6 +158892,16 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.

@@ -16,19 +16,19 @@ import (
 )
 
 // GET /v1/state/packages (INV-9): the box's own package list for the inventory. One fixed dpkg-query, no shell, no
-// argument from the request; the structure is parsed fail-closed: a line without exactly 5 fields, a status dpkg does not
+// argument from the request; the structure is parsed fail-closed: a line without its 8 fields, a status dpkg does not
 // have, too many lines, no installed package, a cut output or a failed exit and the whole read fails (core keeps what it
 // had). An installed package whose own fields break dpkg's rules is left out, counted and logged (parsePackages). A
 // package half-way through an install or removal (apt running, or an interrupted run) makes the list no snapshot of the
 // box: 409 packages_changing, which core reads as "keep the list, read again next time".
 
 // argsDpkgQueryList is the one dpkg-query of the package list: tab-separated name, version, architecture, source
-// package, status, homepage and maintainer, one package per line (dpkg-query reads the \t and \n escapes of the format
+// package, its source version, status, homepage and maintainer, one package per line (dpkg-query reads the \t and \n escapes of the format
 // itself). The maintainer is last: it is the packager's free text, so a tab in it stays inside its own field.
-var argsDpkgQueryList = []string{"-W", `-f=${Package}\t${Version}\t${Architecture}\t${source:Package}\t${db:Status-Status}\t${Homepage}\t${Maintainer}\n`}
+var argsDpkgQueryList = []string{"-W", `-f=${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${db:Status-Status}\t${Homepage}\t${Maintainer}\n`}
 
 // pkgFields is the number of fields of one line of argsDpkgQueryList.
-const pkgFields = 7
+const pkgFields = 8
 
 // maxPackagesOutput bounds dpkg-query's output: MaxPackages lines of at most about 800 bytes.
 const maxPackagesOutput = 16 << 20
@@ -97,10 +97,10 @@ func packageLines(out []byte) [][]byte {
 	return lines
 }
 
-// parsePackages reads argsDpkgQueryList's output. The structure fails closed (a line without at least 7 fields, an unknown
+// parsePackages reads argsDpkgQueryList's output. The structure fails closed (a line without at least 8 fields, an unknown
 // status, no installed package, too many): then it returns no list at all. A package in a changing state gives
 // errPackagesChanging (after the structure of every line has been checked). One installed package whose name, version,
-// architecture or source does not pass dpkg's rules (an old third-party package, a very long version) is left out and
+// architecture, source or differing source version does not pass dpkg's rules (an old third-party package, a very long version) is left out and
 // counted in dropped, so it cannot hide the rest of the box; its text is never used. Of the homepage only its host is kept,
 // of the maintainer only the domain of its address (core/observe URLHost, MailDomain): never a person's name or address.
 func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
@@ -115,7 +115,11 @@ func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
 		if len(f) != pkgFields {
 			return nil, 0, fmt.Errorf("dpkg-query line %d has %d fields", i+1, len(f))
 		}
-		name, version, arch, source, status := string(f[0]), string(f[1]), string(f[2]), string(f[3]), string(f[4])
+		name, version, arch, source, status := string(f[0]), string(f[1]), string(f[2]), string(f[3]), string(f[5])
+		sourceVersion := string(f[4])
+		if sourceVersion == version {
+			sourceVersion = ""
+		}
 		if !slices.Contains(dpkgStatuses, status) {
 			return nil, 0, fmt.Errorf("dpkg-query line %d has an unknown status", i+1)
 		}
@@ -126,12 +130,13 @@ func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
 			continue
 		}
 		if !debPkgNameRE.MatchString(name) || !debVersionRE.MatchString(version) || !debArchRE.MatchString(arch) ||
-			(source != "" && !debPkgNameRE.MatchString(source)) {
+			(source != "" && !debPkgNameRE.MatchString(source)) ||
+			(sourceVersion != "" && !debVersionRE.MatchString(sourceVersion)) { // never sent blank: the binary's would be compared
 			dropped++
 			continue
 		}
-		list = append(list, api.Package{Name: name, Version: version, Arch: arch, Source: source,
-			HomepageHost: observe.URLHost(string(f[5])), MaintainerDomain: observe.MailDomain(string(f[6]))})
+		list = append(list, api.Package{Name: name, Version: version, Arch: arch, Source: source, SourceVersion: sourceVersion,
+			HomepageHost: observe.URLHost(string(f[6])), MaintainerDomain: observe.MailDomain(string(f[7]))})
 	}
 	switch {
 	case inFlux:

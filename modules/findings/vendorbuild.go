@@ -73,7 +73,9 @@ func ubuntuBackport(rev string) bool {
 
 // strictOwn says the installed release ver of row in, source package pkg as distribution d's data names it, is d's own build for a
 // statement that compares no version (a "not affected"): d's own revision form (distroData.own, strict), or Ubuntu's unchanged build
-// for a release (ubuntuBackport) whose maintainer is one of Ubuntu's builders.
+// for a release (ubuntuBackport) whose maintainer is one of Ubuntu's builders, or any form of d's own build (a plain revision, a
+// backport) that the device's package manager says d's archive holds.
 func strictOwn(d *distroData, in swInfo, pkg, ver string) bool {
-	return d.own(pkg, ver, true) || d.id == "ubuntu" && ubuntuBackport(debver.Revision(ver)) && builderMaint(d.id, in.pkgMaint)
+	return d.own(pkg, ver, true) || d.id == "ubuntu" && ubuntuBackport(debver.Revision(ver)) && builderMaint(d.id, in.pkgMaint) ||
+		in.pkgOrigin == PkgOriginDistribution && d.own(pkg, ver, false)
 }

@@ -217,7 +217,11 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	}
 	pkgs := make([]agentintake.DebPackage, len(st.Packages))
 	for i, p := range st.Packages {
-		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: p.Source, Kernel: kernel,
+		source := p.Source
+		if p.SourceVersion != "" { // the agents' form of a source of another version, "name (version)"
+			source += " (" + p.SourceVersion + ")"
+		}
+		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: source, Kernel: kernel,
 			Maintainer: p.MaintainerDomain, Homepage: p.HomepageHost, Archive: p.Archive, Repo: p.RepoHost, Distro: info.OS.Distro}
 	}
 	sw, dropped := agentintake.MapDebPackages(pkgs)

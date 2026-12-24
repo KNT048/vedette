@@ -187,6 +187,7 @@
     "fixedMore": "and {{count}} more",
     "fixedSource": "Source: {{source}}. Check the vendor advisory before you upgrade.",
     "fixedDistroIn": "Fixed in {{fixed}} for {{distro}} {{release}}: {{device}} has {{product}} {{version}} from {{distro}}'s packages. Install {{distro}}'s security updates for it (for example apt upgrade).",
+    "fixedDistroSource": "Fixed in {{source}} {{fixed}} for {{distro}} {{release}}: {{device}} has {{product}} {{version}} (built from {{source}} {{sourceVersion}}) from {{distro}}'s packages. Install {{distro}}'s security updates for it (for example apt upgrade).",
     "fixedDistroRestart": "Fixed in {{fixed}} for {{distro}} {{release}}: the fixed kernel {{installed}} is already installed on {{device}}, but it still runs {{product}} {{version}}. Restart {{device}} so it runs the installed kernel.",
     "fixedDistroPro": "Only Ubuntu Pro (ESM) has this fixed package. Ubuntu Pro is free for personal use on a few machines: attach it (sudo pro attach), then install the updates. Without Ubuntu Pro, accept the risk or remove the package.",
     "fixedSourceDistro": "Source: {{source}}.",

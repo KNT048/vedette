@@ -335,7 +335,7 @@ var rhelData = &distroData{id: DistroRHEL, name: "Red Hat Enterprise Linux",
 	pkgOf: rpmPkgOf, release: rpmRelease, source: func(src string) string { return src },
 	own:      func(_, ver string, _ bool) bool { return rpmOwn(ver) },
 	upstream: rpmUpstream,
-	applies: func(_, _, installed, fixed string) bool {
+	applies: func(_, _, _, installed, fixed string) bool {
 		return rpmOwn(installed) && rpmModule(installed) == rpmModule(fixed)
 	},
 	compare: rpmCompare, choose: chooseRPM}

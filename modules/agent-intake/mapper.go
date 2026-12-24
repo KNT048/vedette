@@ -115,9 +115,10 @@ func debUpstream(v string) string {
 // under its own package name with its full version (runningImage), as the kernel's headers, modules and tools are. Otherwise
 // every image is the Kernel row and the lowest gives it its version, as for every package. A metapackage (linux-image-generic,
 // source linux-meta) is never the Kernel row.
-// A row whose Source names another epoch or upstream version than the binary's ("foo (2:1.0-1)" for "1:3.0-1", a package
-// built from another source release) gives no full version either, so NVD decides it (review L1); the signed kernel
-// sources (linux-signed*) are the exception, their binaries carry the kernel's own version.
+// A row whose Source names another version than the binary's ("foo (2:1.0-1)" for "1:3.0-1") keeps the binary's full version and
+// carries the source's beside it (PkgMeta.SourceVersion): findings compares the distribution's data with it. One that is no Debian
+// version and names another upstream release gives no full version, so NVD decides it; the signed kernel sources (linux-signed*)
+// are the exception, their binaries carry the kernel's own version.
 //
 // A "windows_os" row (withWindows: the node's Windows release with its update revision) gives the operating system's own row
 // (windowsRow), first in the list so a list cut at limit keeps it.
@@ -133,7 +134,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			pkgSource = ""
 		}
 		if pkgSource == "" {
-			pkgVersion = ""
+			pkgVersion, meta.SourceVersion = "", ""
 		}
 		// The key vendor|product must stay within the inventory's 400 bytes, or it refuses the whole list.
 		if !fits(display) || !fits(vendor) || !fits(product) || len(vendor)+len(product)+1 > maxKeyBytes || utf8.RuneCountInString(version) > maxVersion || len(items) >= limit {
@@ -153,15 +154,19 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 				}
 				return
 			}
+			take := func() {
+				items[i].PkgVersion, items[i].PkgSource, items[i].Meta.SourceVersion = pkgVersion, pkgSource, meta.SourceVersion
+			}
 			if lower, ok := lowerRelease(pkgVersion, items[i].PkgVersion); ok {
 				if lower {
-					items[i].PkgVersion, items[i].PkgSource = pkgVersion, pkgSource
+					take()
 				}
 				return
 			}
-			c, err := debver.Compare(pkgVersion, items[i].PkgVersion) // an empty stored version is ErrInvalid: the new one is taken
+			// the lowest release of the sources wins; an empty stored version is ErrInvalid: the new one is taken
+			c, err := debver.Compare(releaseOfSource(pkgSource, pkgVersion, meta), releaseOfSource(items[i].PkgSource, items[i].PkgVersion, items[i].Meta))
 			if err != nil || c < 0 {
-				items[i].PkgVersion, items[i].PkgSource = pkgVersion, pkgSource
+				take()
 			}
 			return
 		}
@@ -201,8 +206,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if lname := strings.ToLower(name); ok && strings.HasPrefix(lname, "linux-image-") && !runningImage(lname, running) {
 			ok = false // a kernel metapackage, or an installed kernel that does not run: listed under its own name, never the Kernel row
 		}
-		if !strings.HasPrefix(src, "linux-signed") && !sameSourceRelease(r["source"], full) {
-			full = "" // built from another source release: NVD decides (review L1)
+		if sv := sourceVersion(r["source"]); sv != "" && sv != full {
+			meta.SourceVersion = sv
+			if meta = meta.Clean(); meta.SourceVersion == "" && !strings.HasPrefix(src, "linux-signed") && !debver.SameUpstream(sv, full) {
+				full = "" // another source release whose version cannot be compared: NVD decides
+			}
 		}
 		switch {
 		case ok && p.Upstream:
@@ -536,15 +544,20 @@ func runningRPMKernel(rows []row) (name, vr string) {
 	return match(func(fl string) bool { return fl == "rt" })
 }
 
-// sameSourceRelease reports whether a deb row's Source column, "name" or "name (version)", is the release the binary was
-// built from: no version given (dpkg leaves it out when it equals the binary's), or one with the same epoch and upstream
-// (a binNMU "1.2-3+b1" of source "1.2-3" is the same release).
-func sameSourceRelease(source, binary string) bool {
-	_, rest, found := strings.Cut(source, " (")
-	if !found {
-		return true
+// sourceVersion is the version a deb row's Source column names, "name (version)"; "" when it names none (dpkg leaves it out when
+// it equals the binary's).
+func sourceVersion(source string) string {
+	_, rest, _ := strings.Cut(source, " (")
+	return strings.TrimSuffix(rest, ")")
+}
+
+// releaseOfSource is the version that orders a package's release among the binaries of one row: its source's when it differs, else
+// its own (a signed kernel source numbers itself apart from its binaries, which carry the kernel's version).
+func releaseOfSource(source, version string, meta observe.PkgMeta) string {
+	if strings.HasPrefix(source, "linux-signed") {
+		return version
 	}
-	return debver.SameUpstream(strings.TrimSuffix(rest, ")"), binary)
+	return cmp.Or(meta.SourceVersion, version)
 }
 
 // DebPackage is one installed Debian package: name, full Debian version and source package ("" when it has none). Kernel is the

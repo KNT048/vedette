@@ -219755,12 +219755,24 @@ func (s *FindingsGetFindingsIDOKFixedIn) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		if s.SourcePackage.Set {
+			e.FieldStart("source_package")
+			s.SourcePackage.Encode(e)
+		}
+	}
+	{
+		if s.SourceVersion.Set {
+			e.FieldStart("source_version")
+			s.SourceVersion.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Str(s.Version)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsIDOKFixedIn = [12]string{
+var jsonFieldsNameOfFindingsGetFindingsIDOKFixedIn = [14]string{
 	0:  "branches",
 	1:  "distro",
 	2:  "distro_fixed",
@@ -219772,7 +219784,9 @@ var jsonFieldsNameOfFindingsGetFindingsIDOKFixedIn = [12]string{
 	8:  "no_fix",
 	9:  "restart_into",
 	10: "source",
-	11: "version",
+	11: "source_package",
+	12: "source_version",
+	13: "version",
 }
 
 // Decode decodes FindingsGetFindingsIDOKFixedIn from json.
@@ -219918,8 +219932,28 @@ func (s *FindingsGetFindingsIDOKFixedIn) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
+		case "source_package":
+			if err := func() error {
+				s.SourcePackage.Reset()
+				if err := s.SourcePackage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_package\"")
+			}
+		case "source_version":
+			if err := func() error {
+				s.SourceVersion.Reset()
+				if err := s.SourceVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_version\"")
+			}
 		case "version":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Version = string(v)
@@ -219941,7 +219975,7 @@ func (s *FindingsGetFindingsIDOKFixedIn) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001101,
+		0b00100101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -266839,12 +266873,24 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		if s.SourcePackage.Set {
+			e.FieldStart("source_package")
+			s.SourcePackage.Encode(e)
+		}
+	}
+	{
+		if s.SourceVersion.Set {
+			e.FieldStart("source_version")
+			s.SourceVersion.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Str(s.Version)
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDAiOKFixedIn = [12]string{
+var jsonFieldsNameOfFindingsPostFindingsIDAiOKFixedIn = [14]string{
 	0:  "branches",
 	1:  "distro",
 	2:  "distro_fixed",
@@ -266856,7 +266902,9 @@ var jsonFieldsNameOfFindingsPostFindingsIDAiOKFixedIn = [12]string{
 	8:  "no_fix",
 	9:  "restart_into",
 	10: "source",
-	11: "version",
+	11: "source_package",
+	12: "source_version",
+	13: "version",
 }
 
 // Decode decodes FindingsPostFindingsIDAiOKFixedIn from json.
@@ -267002,8 +267050,28 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
+		case "source_package":
+			if err := func() error {
+				s.SourcePackage.Reset()
+				if err := s.SourcePackage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_package\"")
+			}
+		case "source_version":
+			if err := func() error {
+				s.SourceVersion.Reset()
+				if err := s.SourceVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_version\"")
+			}
 		case "version":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Version = string(v)
@@ -267025,7 +267093,7 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001101,
+		0b00100101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -276523,12 +276591,24 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) encodeFields(e *jx.Encoder) {
 		e.Str(s.Source)
 	}
 	{
+		if s.SourcePackage.Set {
+			e.FieldStart("source_package")
+			s.SourcePackage.Encode(e)
+		}
+	}
+	{
+		if s.SourceVersion.Set {
+			e.FieldStart("source_version")
+			s.SourceVersion.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Str(s.Version)
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDAppliedOKFixedIn = [12]string{
+var jsonFieldsNameOfFindingsPostFindingsIDAppliedOKFixedIn = [14]string{
 	0:  "branches",
 	1:  "distro",
 	2:  "distro_fixed",
@@ -276540,7 +276620,9 @@ var jsonFieldsNameOfFindingsPostFindingsIDAppliedOKFixedIn = [12]string{
 	8:  "no_fix",
 	9:  "restart_into",
 	10: "source",
-	11: "version",
+	11: "source_package",
+	12: "source_version",
+	13: "version",
 }
 
 // Decode decodes FindingsPostFindingsIDAppliedOKFixedIn from json.
@@ -276686,8 +276768,28 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
+		case "source_package":
+			if err := func() error {
+				s.SourcePackage.Reset()
+				if err := s.SourcePackage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_package\"")
+			}
+		case "source_version":
+			if err := func() error {
+				s.SourceVersion.Reset()
+				if err := s.SourceVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"source_version\"")
+			}
 		case "version":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Version = string(v)
@@ -276709,7 +276811,7 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001101,
+		0b00100101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

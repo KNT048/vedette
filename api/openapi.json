@@ -51379,6 +51379,14 @@
                               "type": "boolean",
                               "description": "distro_fixed is in Ubuntu Pro (ESM) only"
                             },
+                            "source_package": {
+                              "description": "Kind distro with distro_fixed only: the source package the device's package was built from, when its version differs from `version` (the two are numbered apart); distro_fixed is then a version of the source package. Absent otherwise",
+                              "type": "string"
+                            },
+                            "source_version": {
+                              "description": "With source_package: the installed version of the source package, the one compared with distro_fixed",
+                              "type": "string"
+                            },
                             "restart_into": {
                               "description": "Kind distro on a Linux kernel only: the installed kernel (package release, at or above distro_fixed) the device runs after a restart, so a restart alone fixes it; absent otherwise",
                               "type": "string"
@@ -53278,6 +53286,14 @@
                             "distro_pro": {
                               "type": "boolean",
                               "description": "distro_fixed is in Ubuntu Pro (ESM) only"
+                            },
+                            "source_package": {
+                              "description": "Kind distro with distro_fixed only: the source package the device's package was built from, when its version differs from `version` (the two are numbered apart); distro_fixed is then a version of the source package. Absent otherwise",
+                              "type": "string"
+                            },
+                            "source_version": {
+                              "description": "With source_package: the installed version of the source package, the one compared with distro_fixed",
+                              "type": "string"
                             },
                             "restart_into": {
                               "description": "Kind distro on a Linux kernel only: the installed kernel (package release, at or above distro_fixed) the device runs after a restart, so a restart alone fixes it; absent otherwise",
@@ -55180,6 +55196,14 @@
                             "distro_pro": {
                               "type": "boolean",
                               "description": "distro_fixed is in Ubuntu Pro (ESM) only"
+                            },
+                            "source_package": {
+                              "description": "Kind distro with distro_fixed only: the source package the device's package was built from, when its version differs from `version` (the two are numbered apart); distro_fixed is then a version of the source package. Absent otherwise",
+                              "type": "string"
+                            },
+                            "source_version": {
+                              "description": "With source_package: the installed version of the source package, the one compared with distro_fixed",
+                              "type": "string"
                             },
                             "restart_into": {
                               "description": "Kind distro on a Linux kernel only: the installed kernel (package release, at or above distro_fixed) the device runs after a restart, so a restart alone fixes it; absent otherwise",

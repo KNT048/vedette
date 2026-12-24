@@ -1,0 +1,6 @@
+{
+  "_about": "Vendors that list, in their own CVE records, the last affected release of each release line rather than every affected release. vendor: the vendor as its CPE names write it; the rule reads only rows of records that vendor assigned. name: how a sentence names it. listed: what a listed release means; last_affected_per_line = it is the last affected release of its release line (a release L.n of line L: every release of L up to n is affected, later ones of L are fixed; releases out of support are not tested and earlier ones are likely affected). ref: the vendor's page that states the practice. Read by findings; a release line comes from the release-line data.",
+  "vendors": [
+    {"vendor": "oracle", "name": "Oracle", "listed": "last_affected_per_line", "ref": "https://www.oracle.com/security-alerts/"}
+  ]
+}

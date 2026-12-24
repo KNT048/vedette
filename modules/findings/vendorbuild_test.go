@@ -145,7 +145,7 @@ func TestVendorBuild_EachFactAloneKeepsTheLineAsItWas(t *testing.T) {
 		{"a maintainer of packages.debian.org", vbNoble, with(func(s *Software) { s.Meta.Maint = "packages.debian.org" }), false, false, "asked distro_other_packages"},
 		{"a maintainer of canonical.com", vbNoble, with(func(s *Software) { s.Meta.Maint = "canonical.com" }), false, false, "asked distro_other_packages"},
 		{"no maintainer known", vbNoble, with(func(s *Software) { s.Meta.Maint = "" }), false, false, "asked distro_other_packages"},
-		{"Ubuntu's own revision 0ubuntu1", vbNoble, with(func(s *Software) { s.PkgVersion = "17.0.21.1.0+2-0ubuntu1" }), false, false, "asked distro_other_packages"},
+		{"Ubuntu's own revision 0ubuntu1", vbNoble, with(func(s *Software) { s.PkgVersion = "17.0.21.1.0+2-0ubuntu1" }), false, false, "ruled out line_after_fix"},
 		{"the archive says Ubuntu built it", vbNoble, with(func(s *Software) { s.PkgOrigin = PkgOriginDistribution }), false, false, "asked distro_other_packages"},
 		{"on Debian", vbTrixie, vbTemurin("17.0.21.1.0+2-0", "eclipse.org"), false, false, "asked distro_not_listed"},
 		{"a kernel's source package", vbNoble, kernel, false, false, "-"},

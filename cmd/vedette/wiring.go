@@ -542,6 +542,7 @@ func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
 	v.Releases, v.FixBounds, v.VendorLists, v.Described = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists), slices.Clip(v.Described)
+	v.Ends = slices.Clip(v.Ends)
 	v.StatedUnaffected = slices.Clip(v.StatedUnaffected)
 	return v
 }
@@ -1105,7 +1106,7 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		return k
 	}
 	for i := range vulns {
-		vulns[i].Releases, vulns[i].FixBounds = nil, nil // a copy of a cached entry shares its slices
+		vulns[i].Releases, vulns[i].FixBounds, vulns[i].Ends = nil, nil, nil // a copy of a cached entry shares its slices
 		for _, af := range vulns[i].Affected {
 			v, p, ok := cpeNames(af.CPE)
 			if !ok {
@@ -1180,6 +1181,33 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		for _, b := range bounds[vulns[i].CVE] {
 			vulns[i].FixBounds = append(vulns[i].FixBounds, findings.FixBound{Product: findings.ProductRef{Vendor: b.Vendor, Product: b.Product}, At: b.At, Origin: b.Origin,
 				Fixes: b.Fixes})
+		}
+	}
+	return a.withEnds(ctx, vulns)
+}
+
+// withEnds adds to each entry of vulns with a release line released after it was published the ends every row of it states per
+// product (feeds ProductEnds), which findings reads before it rules out a later line with no fix named.
+func (a findingsFeeds) withEnds(ctx context.Context, vulns []findings.Vuln) error {
+	var later []string
+	for _, v := range vulns {
+		if !v.Published.IsZero() && slices.ContainsFunc(v.Releases, func(p findings.ProductReleases) bool {
+			return slices.ContainsFunc(p.Lines, func(l findings.ReleaseLine) bool { return l.Released.After(v.Published) })
+		}) {
+			later = append(later, v.CVE)
+		}
+	}
+	if len(later) == 0 {
+		return nil
+	}
+	ends, err := a.st.ProductEnds(ctx, later)
+	if err != nil {
+		return err
+	}
+	for i := range vulns {
+		for _, e := range ends[vulns[i].CVE] {
+			vulns[i].Ends = append(vulns[i].Ends, findings.ProductEnds{Product: findings.ProductRef{Vendor: e.Vendor, Product: e.Product},
+				Open: e.Open, Before: e.Before, UpTo: e.UpTo})
 		}
 	}
 	return nil

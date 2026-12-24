@@ -159,16 +159,16 @@ func TestPastAffected_LaterFixStated(t *testing.T) {
 	key := nodeKey(t)
 	node := Vuln{CVE: "CVE-2026-118747", Published: dotnetDay, NVDAnswered: true, Vendor: "Node.js", Product: "Node.js",
 		Affected: []Affected{{CPE: "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "18.0.0", EndExcl: "18.20.5"}}}}
-	if _, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); !ok {
+	if _, _, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); !ok {
 		t.Fatal("the pair is not the rule's to begin with: the case proves nothing")
 	}
 	node.LineCovers = []LineCover{{Source: "dotnet-releases", Product: key, Name: "X", StatedAt: dotnetDay, Absent: "unknown", Rank: LineRankVendor, Listed: ListedFixedRelease}}
 	node.Lines = []LineRow{{Source: "dotnet-releases", Product: key, Line: "22", Status: "fixed", Fixed: "22.13.0", Explicit: true}}
-	if note, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); ok {
+	if _, note, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); ok {
 		t.Errorf("a fix above the version on its line: ruled out: %s", note)
 	}
 	node.Lines[0].Fixed = "22.12.0"
-	if _, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); !ok {
+	if _, _, ok := pastAffected(a, s, in, node, true, Match{}, outRuledOut); !ok {
 		t.Error("a fix at the version kept the rule off")
 	}
 }

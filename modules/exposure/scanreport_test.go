@@ -205,7 +205,9 @@ func TestScanReport_APartlyDoneScanSaysWhatItDidNotCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the run ended partly done (here: OpenVAS did not finish); the report is written again as runScan writes it
-	e.svc.finishReport(e.ctx(), res.RunID, id, nil, "partial", "OpenVAS did not finish within 90 minutes; the other steps are kept.")
+	if err := e.svc.finishReport(e.ctx(), res.RunID, id, nil, "partial", "OpenVAS did not finish within 90 minutes; the other steps are kept."); err != nil {
+		t.Fatal(err)
+	}
 	r := e.report(res.RunID)
 	web := slices.IndexFunc(r.NotChecked, func(n NotCheckedRow) bool {
 		return n.Kind == "web" && strings.Contains(n.Text, "web application firewall")

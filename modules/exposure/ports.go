@@ -124,6 +124,8 @@ type ScanTarget struct {
 	// themselves), read when the scan starts. The runner lists the other names it finds without probing them (Content.Listed); nil on an
 	// IP target.
 	Names *NamePlan
+	// namesUnread says why this scan reaches fewer names than it should.
+	namesUnread []string
 	// Known are, on a domain's scan, the names its earlier scans listed (Name and Source of its stored names, newest first): the
 	// runner looks them up and checks them in place of the certificate search's names when that search gives no answer, so a name the
 	// target had is still scanned (INV-27). nil on an IP target.

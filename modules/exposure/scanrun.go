@@ -478,7 +478,13 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 	}
 	if ex.written { // its rows are stored, whatever ended it: the scan has a report (and an email when the target asks for one)
 		outcome, why := scanOutcome(res, err, ctx.Err() != nil)
-		s.finishReport(ctx, x.ID(), targetID, ex.closed, outcome, why)
+		if rerr := s.finishReport(ctx, x.ID(), targetID, ex.closed, outcome, why); rerr != nil {
+			s.cfg.Log.ErrorContext(ctx, "exposure: the scan has no report", "target", targetID, "error", rerr)
+			if err == nil {
+				_ = x.Log(store.Detach(ctx), corerun.Warn, noReport)
+				res.Status, res.Error = corerun.Partial, cmp.Or(res.Error, noReport)
+			}
+		}
 	}
 	if err != nil && ctx.Err() != nil { // a stop: the run says stopped, not failed
 		return corerun.Result{Status: corerun.Partial}, nil
@@ -493,6 +499,9 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 	}
 	return res, nil
 }
+
+// noReport is what a run says whose report could not be built or stored.
+const noReport = "The results are saved, but the report of this scan could not be made."
 
 // execute is the work of one scan.
 func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, user, id string) (res corerun.Result, err error) {
@@ -698,7 +707,10 @@ func (s *Service) engines(ctx context.Context, t Target, user string, set ScanSe
 	s.calibrateStart(ctx, t) // the vantage: what the network answers for every address on the fixed list and the ports open before
 	rs.start(ctx, stepKeySurface)
 	if st.Kind == KindDomain { // INV-27: the names earlier scans listed stand in for the certificate search when it gives no answer
-		st.Known = s.knownHosts(ctx, t.ID)
+		known, ok := s.knownHosts(ctx, t.ID)
+		if st.Known = known; !ok {
+			st.namesUnread = append(st.namesUnread, notKnownNames)
+		}
 	}
 	content, err := s.scanRunner().Scan(ctx, st)
 	content.Hosts = clearDeep(content.Hosts) // The deep state of a run is exposure's own, never the runner's
@@ -710,6 +722,11 @@ func (s *Service) engines(ctx context.Context, t Target, user string, set ScanSe
 	if err == nil {
 		how, note := corerun.Done, surfaceNote(st.Kind, content)
 		if line := notCheckedOf(content, "ct"); line != "" { // the names may miss one: the step and the run say so, once
+			rs.problem(line)
+			how, note = corerun.Partial, note+" "+line
+		}
+		for _, line := range st.namesUnread { // fewer names than this scan should reach: it says so, and is not done
+			content.NotChecked = append(content.NotChecked, NotCheckedRow{Kind: "names", Text: line})
 			rs.problem(line)
 			how, note = corerun.Partial, note+" "+line
 		}
@@ -752,12 +769,12 @@ func (s *Service) engines(ctx context.Context, t Target, user string, set ScanSe
 }
 
 // knownHosts are the names earlier scans of the domain target id listed, newest first, with where they were found (ScanTarget.Known).
-// A read that fails gives none: the scan then goes on as before, with the certificate search's names only.
-func (s *Service) knownHosts(ctx context.Context, id string) []HostRow {
+// A read that fails gives none and ok false: the scan then goes on with the certificate search's names only, and says so.
+func (s *Service) knownHosts(ctx context.Context, id string) (hosts []HostRow, ok bool) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT name, source FROM exp_host WHERE target_id = ? ORDER BY last_seen DESC, name LIMIT ?`, id, 2*maxKnownNames)
 	if err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
-		return nil
+		return nil, false
 	}
 	defer func() { _ = rows.Close() }()
 	var out []HostRow
@@ -765,15 +782,15 @@ func (s *Service) knownHosts(ctx context.Context, id string) []HostRow {
 		var h HostRow
 		if err := rows.Scan(&h.Name, &h.Source); err != nil {
 			s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
-			return nil
+			return nil, false
 		}
 		out = append(out, h)
 	}
 	if err := rows.Err(); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
-		return nil
+		return nil, false
 	}
-	return out
+	return out, true
 }
 
 // maxKnownNames is the bound of the names one domain scan reads (the runner's own, 300): twice as many stored names are handed over, the
@@ -790,6 +807,12 @@ func notCheckedOf(c Content, kind string) string {
 	return ""
 }
 
+// The "Not checked" lines of a domain scan that reaches fewer names because the box could not read its own records.
+const (
+	notKnownNames = "The names found by earlier scans could not be read, so only the names found this time were scanned."
+	notNamePlan   = "The names under this domain could not be read, so only the domain itself was scanned."
+)
+
 // scanTarget is what the runner and the engines are told about t in a run of set: the groups of nmap's full sweep are those of the
 // run's settings (an automatic scan's, with their confirmation gate), never the other set's.
 func (s *Service) scanTarget(ctx context.Context, t Target, user string, set ScanSet, mode ScanMode) ScanTarget {
@@ -801,6 +824,7 @@ func (s *Service) scanTarget(ctx context.Context, t Target, user string, set Sca
 		if err != nil { // fail closed: the target's own name only
 			s.cfg.Log.ErrorContext(ctx, "exposure: reading the names a domain's children scan failed; this scan reaches its own name only", "target", t.Value, "error", err)
 			plan = &NamePlan{id: t.ID, nodes: []scopeNode{{id: t.ID, value: t.Value, mode: ScopeSelf, enabled: true}}}
+			st.namesUnread = append(st.namesUnread, notNamePlan)
 		}
 		st.Names = plan
 	}
@@ -1249,6 +1273,9 @@ func (s *Service) Close() {
 	}
 	if g.syncCancel != nil {
 		g.syncCancel()
+	}
+	if g.downCancel != nil {
+		g.downCancel()
 	}
 	syncDone := g.syncDone
 	g.mu.Unlock()

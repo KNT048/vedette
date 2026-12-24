@@ -123,7 +123,8 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   // What the person can change, to know whether closing would lose it. An empty field and an absent one are the same.
   const typed = JSON.stringify([enabled, Object.entries(fields).filter(([, v]) => v).sort(), secret, signin, min, approvals, approvers, target.user_id, target.group, zaloSigned, zaloKey, zaloRefresh, appToken, botToken])
   const [saved, setSaved] = useState(typed)
-  const dirty = typed !== saved
+  const [signinTyped, setSigninTyped] = useState(false) // typed inside the user sign-in, which keeps its own fields
+  const dirty = typed !== saved || signinTyped
   const guard = useDiscardGuard(dirty, onClose)
   // Turning the email channel off stops what it carries: said before it is saved off
   const turningOff = type === 'email' && channel.configured && channel.enabled && !enabled
@@ -199,6 +200,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
     const p = emailProvider(id) ?? EMAIL_PROVIDERS[0]!
     if (p.auth !== prov.auth) { setSecret(''); setKeyOf(null) } // a password is not a client secret, nor a key file
     setSignin(null)
+    setSigninTyped(false)
     setFields((f) => ({ ...f, provider: p.id, ...(p.host ? { host: p.host, port: p.port, security: p.security } : prov.auth === 'microsoft_graph' ? { host: '', port: '587', security: 'starttls' } : {}), ...(p.username ? { username: p.username } : prov.username && f.username === prov.username ? { username: '' } : {}) }))
     setFieldErr({})
   }
@@ -323,7 +325,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
           ) : type === 'email' && isUserSignin(prov.auth) ? (
             <EmailSignin key={prov.id} prov={prov} fields={fields} saved={keepsSecret ? channel.fields.username ?? null : null} error={fieldErr.secret}
               onSignedIn={(id, mailbox) => { setSignin(id); if (id) { setFields((f) => ({ ...f, username: mailbox })); fixed('secret'); fixed('username') } }}
-              onFieldError={(f, m) => showErrors({ [f]: m })} />
+              onFieldError={(f, m) => showErrors({ [f]: m })} onTyped={setSigninTyped} />
           ) : type === 'email' && prov.auth === 'google_oauth' ? (
             <Field label={t(emailKeys(prov, 'secret', 'label'))} hint={secretHint} info={secretInfo} htmlFor="ch-email-secret" error={fieldErr.secret}>
               <Input id="ch-email-secret" type="file" accept=".json,application/json" onChange={(e) => void chooseKey(e.target.files?.[0])} {...aria('ch-email-secret', 'secret')} />

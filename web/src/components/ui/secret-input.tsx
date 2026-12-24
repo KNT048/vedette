@@ -10,7 +10,7 @@ import { Input } from './input'
  * and when the form closes. `revealed` lets the form show a secret it has just generated.
  * Nothing that reads the text gets it while shown: no spelling check, no autocorrect (some send the text away).
  */
-export function SecretInput({ value, className, revealed, onRevealedChange, ...props }: Omit<ComponentProps<typeof Input>, 'type' | 'value'> & {
+export function SecretInput({ value, className, revealed, onRevealedChange, onChange, ...props }: Omit<ComponentProps<typeof Input>, 'type' | 'value'> & {
   value: string
   revealed?: boolean
   onRevealedChange?: (shown: boolean) => void
@@ -19,10 +19,11 @@ export function SecretInput({ value, className, revealed, onRevealedChange, ...p
   const [own, setOwn] = useState(false)
   const set = (v: boolean) => { setOwn(v); onRevealedChange?.(v) }
   const shown = (revealed ?? own) && value !== ''
-  if (value === '' && (revealed ?? own)) set(false)
+  // emptied by the form (another provider picked): the next thing typed starts masked
+  if (value === '' && own) setOwn(false)
   return (
     <div className={cn('relative w-full min-w-0', className)}>
-      <Input {...props} value={value} type={shown ? 'text' : 'password'} spellCheck={false} autoCorrect="off" autoCapitalize="off"
+      <Input {...props} value={value} onChange={(e) => { if (!e.target.value) set(false); onChange?.(e) }} type={shown ? 'text' : 'password'} spellCheck={false} autoCorrect="off" autoCapitalize="off"
         className={cn(value !== '' && 'pr-9', shown && 'font-mono')} />
       {value !== '' ? (
         <button type="button" aria-label={t(shown ? 'form.hideSecret' : 'form.showSecret')} aria-pressed={shown} aria-controls={props.id} disabled={props.disabled}

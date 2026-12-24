@@ -49,7 +49,7 @@ function LeaveGuard({ close }: { close: () => void }) {
     const onClick = (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // a new tab leaves the form as it is
       const a = e.target instanceof Element ? e.target.closest('a[href]') : null
-      if (!(a instanceof HTMLAnchorElement) || !a.closest('[role="dialog"]') || a.target === '_blank' || a.origin !== window.location.origin) return
+      if (!(a instanceof HTMLAnchorElement) || !a.closest('[role="dialog"]') || a.target === '_blank' || a.hasAttribute('download') || a.origin !== window.location.origin) return
       if (a.getAttribute('href')!.startsWith('#')) return
       e.preventDefault()
       e.stopPropagation()

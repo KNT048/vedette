@@ -70,6 +70,22 @@ describe('channel form: unsaved typing', () => {
   })
 })
 
+describe('channel form: a user sign-in', () => {
+  it('a typed client secret counts as typing', async () => {
+    server.use(http.get('*/api/v1/notify/channels', () => HttpResponse.json({
+      channels: [{ type: 'email', configured: true, enabled: true, fields: { provider: 'gmail-oauth', host: 'smtp.gmail.com', port: '587', security: 'starttls', to: 'it@acme.example' }, secret_last4: null, approval_last4: {}, min_severity: 'high', approvals: false, approvers: [], last_test: null, last_delivery: null }],
+      email_code_users: 0, quiet: { enabled: false, from: '22:00', to: '06:00', allow_critical: true }, triggers: [], vulnerability_trigger: { on: true },
+    })))
+    const user = open()
+    const dialog = await edit(user, 'Email')
+    const secret = within(dialog).getByLabelText('Client secret of the Desktop client')
+    await user.type(secret, 'GOCSPX-example')
+    expect(within(dialog).getByRole('button', { name: 'Show what you typed' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await ask()
+  })
+})
+
 describe('channel form: secrets', () => {
   it('a typed secret can be shown; the saved one cannot; closing forgets it was shown', async () => {
     const user = open()
@@ -154,4 +170,14 @@ describe('email channel: what stops is named', () => {
     expect(await within(dialog).findByText(/Could not check whether a report is sent by email/, undefined, { timeout: 15000 })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeEnabled()
   }, 30000)
+
+  it('email as the only channel on: it says alerts would reach nobody', async () => {
+    server.use(http.get('*/api/v1/notify/channels', async () => {
+      const email = { type: 'email', configured: true, enabled: true, fields: { to: 'it@acme.example' }, secret_last4: '••••', approval_last4: {}, min_severity: 'high', approvals: false, approvers: [], last_test: null, last_delivery: null }
+      return HttpResponse.json({ channels: [email], email_code_users: 0, quiet: { enabled: false, from: '22:00', to: '06:00', allow_critical: true }, triggers: [], vulnerability_trigger: { on: true } })
+    }))
+    const user = open()
+    const dialog = await remove(user)
+    expect(await within(dialog).findByText(/No other channel is on/)).toBeInTheDocument()
+  })
 })

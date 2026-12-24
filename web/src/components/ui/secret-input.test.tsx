@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SecretInput } from './secret-input'
 
 function Form() {
@@ -28,5 +28,23 @@ describe('SecretInput', () => {
     await user.clear(field)
     await user.type(field, 'd')
     expect(field).toHaveAttribute('type', 'password')
+  })
+
+  it('a form that reveals it hears when the field is emptied, without a render warning', async () => {
+    const errors = vi.spyOn(console, 'error')
+    function Controlled() {
+      const [value, setValue] = useState('generated')
+      const [shown, setShown] = useState(true)
+      return <><label htmlFor="k">Key</label><SecretInput id="k" value={value} revealed={shown} onRevealedChange={setShown} onChange={(e) => setValue(e.target.value)} /></>
+    }
+    const user = userEvent.setup()
+    render(<Controlled />)
+    const field = screen.getByLabelText('Key')
+    expect(field).toHaveAttribute('type', 'text')
+    await user.clear(field)
+    await user.type(field, 'typed')
+    expect(field).toHaveAttribute('type', 'password')
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
   })
 })

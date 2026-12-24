@@ -4,10 +4,17 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Upgrade notes
+- After the update the box reads its Ubuntu, Debian and Alpine files, its vendor lists and the release dates once more in full, at its first start, and matches every device again. On one test box's data no finding opened or closed, and "Needs review" went from 230 rows to 16 that need a person.
+- The source package's version of Ubuntu and Debian packages comes with the next report of each device; until then a package whose program has a version of its own can still show as undecided.
+
 ### Added
 - The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 - Alerts that did not arrive can be marked as seen, in the status at the top right or in Delivery history: the warning leaves Home and the top bar, the message stays listed with who marked it, and a new failure warns again.
+- Findings → Needs review: a program whose release line its vendor no longer supports is one item, "move to a supported release", with the day support ended, its undecided CVEs behind their number and a Skip, instead of a list of CVEs nobody will answer. Its fix says so too: install this update, then move to a supported release.
+- AI answers can be accepted when they say "affected" as well (administrators), for one CVE or for a program at once. An answer with a sentence the box found on the vendor's page or in the CVE record, which Vedette's own rules could not use, is shown with the reason for you to accept or reject instead of being dropped.
+- Administrators are told once when a source that decides findings has been out of date for days, with its error, and once when it is up to date again.
 
 ### Changed
 - An incident someone acknowledged no longer counts in the red numbers of the menu and Home; those count new high and critical incidents.
@@ -29,12 +36,20 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Turning off or removing the email channel or a connection names what stops working.
 - Wrong IP addresses, ports, email addresses and URLs are pointed out when you leave the field.
 - "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.
+- Findings → Needs review says who moves each CVE next: Needs you, AI answers, AI is reading, Waiting (the distribution or NVD has not finished with it) and No answer yet (no published source says whether your version is affected). The number on the tab, on a device and on Home counts only what needs a person. CVEs of a program that needs an update anyway are folded under the list and checked again after it. This replaces "Waiting for data".
+- Not affected, Accept risk and Mitigated answer the CVEs you see (the chosen group and search), and the button says how many.
+- An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 - Copy buttons work on plain http and say when the browser refuses.
 - "Add a log source" opens the form also from the list of sources itself, and the next fixes on Home have their dividing lines again.
+- Ubuntu and Debian packages whose program has a version of its own (util-linux, dhcpcd, mawk) are compared by their source package's version, as the distribution's data writes it.
+- Oracle's products that list the last affected release of each release line (VirtualBox) are read that way: that release and the ones before it are affected, a later one is not. VirtualBox 7.1 and later is recognised on Windows.
+- An old CVE is no longer asked about on a release line that came out long after it (Java 21, .NET 10, SQL Server 2022, Tomcat 11).
+- An update no longer claims to cover CVEs published after it: .NET 6 showed 81 CVEs as covered by 6.0.35.
+- What vendors state about a CVE is kept even when the box learns of the CVE later.
 
 ## [1.2.4] - 2026-12-23
 

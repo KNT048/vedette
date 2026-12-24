@@ -39,7 +39,7 @@ describe('AI checked', () => {
     const dlg = await screen.findByRole('dialog', {}, T)
     await userEvent.click(within(dlg).getByRole('button', { name: 'Accept 1' }))
     // the dialog stays on what the confirmation did, with Done
-    expect(await within(dlg).findByTestId('dialog-result', {}, T)).toHaveTextContent(/^Accepted 1 suggestion\. It's under Closed\./)
+    expect(await within(dlg).findByTestId('dialog-result', {}, T)).toHaveTextContent(/^Accepted 1 answer\. It's under Closed\./)
     await userEvent.click(within(dlg).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240102')).toBeUndefined(), T)
     renderApp('/findings?tab=handled&device=a-rt02')

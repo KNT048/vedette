@@ -207,22 +207,37 @@ func (o *Ops) removeMarker() {
 	syncDir(o.stateFile())
 }
 
-// loadMarker reads restore.json. ok is false when there is none; one that cannot be used is removed (and logged).
+// loadMarker reads restore.json. ok is false when there is none to act on. It is the only record of a restore that did not
+// finish, so it is never thrown away: one that cannot be read now stays where it is (the write commands stay refused and the
+// next start reads it again), and one that says nothing usable is set aside as restore.json.invalid.
 func (o *Ops) loadMarker(ctx context.Context) (restoreMarker, bool) {
 	var m restoreMarker
 	if err := readJSONFile(o.markerPath(), &m); err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			o.log.WarnContext(ctx, "restore marker is unreadable; removing it")
-			o.removeMarker()
+		var sys *os.PathError
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case errors.As(err, &sys):
+			o.log.ErrorContext(ctx, "the record of an unfinished restore cannot be read; it is kept and read again at the next start", "error", err.Error())
+		default:
+			o.setMarkerAside(ctx)
 		}
 		return m, false
 	}
 	if !m.valid() {
-		o.log.WarnContext(ctx, "restore marker is not valid; removing it")
-		o.removeMarker()
+		o.setMarkerAside(ctx)
 		return m, false
 	}
 	return m, true
+}
+
+// setMarkerAside keeps a marker that says nothing usable under another name, so that the box is not refused for ever.
+func (o *Ops) setMarkerAside(ctx context.Context) {
+	o.log.ErrorContext(ctx, "the record of an unfinished restore is not valid; it is kept as restore.json.invalid. Check the box's data and the backups")
+	if err := os.Rename(o.markerPath(), o.markerPath()+".invalid"); err != nil {
+		o.log.ErrorContext(ctx, "the record of an unfinished restore could not be set aside", "error", err.Error())
+		return
+	}
+	syncDir(o.stateFile())
 }
 
 // restoreMarked says whether a restore is still to be finished or put back (restore.json exists).

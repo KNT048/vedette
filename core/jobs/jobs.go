@@ -114,6 +114,11 @@ type job struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc // of the run in progress; nil when idle
 	since  time.Time          // when that run started
+	// The runs that failed in a row (a cancelled run neither counts nor resets), and when the first of them started. seeded
+	// says the history was read, so a streak goes on across a restart.
+	seeded       bool
+	failures     int
+	failingSince time.Time
 }
 
 // New returns a scheduler. gate decides which modules are on and must not be nil; clock may be nil
@@ -262,6 +267,7 @@ func (s *Scheduler) loop(ctx context.Context, jb *job) {
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	<-timer.C // drain: the first iteration runs at once
+	s.seed(ctx, jb)
 	for {
 		var wait <-chan time.Time
 		if s.active(jb) {
@@ -299,6 +305,7 @@ func (s *Scheduler) runOnce(parent context.Context, jb *job) {
 	if !s.active(jb) {
 		cancel()
 	}
+	s.seed(parent, jb) // a no-op once read
 	started := s.now()
 	jb.mu.Lock()
 	jb.since = started
@@ -318,6 +325,7 @@ func (s *Scheduler) runOnce(parent context.Context, jb *job) {
 		run.Status = StatusError
 		run.Error = truncate(err.Error())
 	}
+	jb.count(run.Status, started)
 	level := slog.LevelDebug
 	if run.Status == StatusError {
 		level = slog.LevelWarn

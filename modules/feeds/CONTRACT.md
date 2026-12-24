@@ -879,7 +879,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   affected), comes from a source other than NVD or the product's own CNA (an ADP, a third-party CNA), or has no time (no `modified`,
   no `record_at`, a record waiting for its next read). An NVD record without a last modification is rejected at the parse. The two are
   the facts of findings' release line first released after the fix (`TestReleaseLinesPull`, `TestParseEOL_ReleaseLinesOfProductsNamedByCPE`,
-  `TestFixBounds_LatestSourceOfAnyFixRead`, `TestFixBounds_NoBoundWhenARowIsUnsure`). `LineData` gives findings the
+  `TestFixBounds_LatestSourceOfAnyFixRead`, `TestFixBounds_NoBoundWhenARowIsUnsure`). `ProductEnds` gives, per CVE and product, every
+  upper bound any row of any origin states, and whether some row has none or cannot be read (`TestProductEnds_EveryOriginCounts`). `LineData` gives findings the
   rows, covers and support of the sources that are on; a cover is `Stale` when its source is more than a day past its interval.
   Oracle's CSAF feed (`oracle-cpu-csaf`, every 6 hours) is its RSS and each document it lists, asked of the feed's own host with the
   validators the document last gave (a 304 is not read again while the box runs): of the catalogue's products (a CPE line-sources.json

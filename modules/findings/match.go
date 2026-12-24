@@ -461,6 +461,17 @@ type Vuln struct {
 	// (lineAfterFix): a release line first released after the fix is not affected.
 	FixBounds []FixBound
 	Releases  []ProductReleases
+	// Ends is how far every row of the CVE, of every origin, says each product is affected (feeds ProductEnds), read only for a CVE one
+	// of whose release lines came out long after it (lineCameLater); nil otherwise.
+	Ends []ProductEnds
+}
+
+// ProductEnds is every upper bound the rows of a CVE state for Product: fixed releases (Before, excluded) and last affected ones
+// (UpTo, included). Open: some row has no end, is for every version, or cannot be read.
+type ProductEnds struct {
+	Product      ProductRef
+	Open         bool
+	Before, UpTo []string
 }
 
 // DistroFresh is a distribution's data read as fresh (Vuln.DistroFresh): the releases every file of it that states rows lists, sorted,
@@ -2112,7 +2123,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool)
 		return Match{silent: SilentVendorElsewhere}, outNone
 	}
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
-		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
+		!describedJudge(s, in, v).decides() && !releaseListDecides(in, v) && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{silent: SilentListIncomplete}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -2141,6 +2152,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if describedJudge(s, in, v).decides() { // NVD's description states the train's last affected release, or names the release affected
+		return true
+	}
+	if releaseListDecides(in, v) { // the vendor lists the last affected release of each release line
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
@@ -2525,10 +2539,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	schemed := false
 	var lined lineRead      // a vendor's release-line statement decided (M-13)
 	var schemeRd schemeRead // the vendor's rows read in its scheme decided (schemeJudge)
+	var listRd listRead     // the vendor's list of the last affected release of each line decided (releaseListRead)
 	lr := lineJudge(a, s, in, v)
 	if !isWin && ps.ask == askNone && !ps.below && lr.decides() {
 		tri, within, vendorNote = lineDecision(s, v, lr)
 		proof, schemed, lined = proofRange, true, lr
+	} else if rd, ok := releaseListRead(in, v); ok && !isWin && ps.ask == askNone && !ps.below {
+		listRd, tri, within, proof = rd, rd.tri(), rd.within(), proofRange
 	} else if !isWin {
 		if r, ok := schemeJudge(a, s, in, v); ok { // the vendor's own rows, read in the product's version scheme, decide first
 			schemeRd = r
@@ -2545,11 +2562,11 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	// whose rows v holds, before the texts name the record below (cnaExactDecided tells NVD's rows by it)
 	origin := v.rangeOrigin()
-	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
+	if tri == Yes && !schemed && !listRd.ok() && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
 		v.RangesFrom = RangesCVEOrgPartial
 	}
 	partial := false // the CNA's list set the No aside (SilentListIncomplete, should the pair end with nothing)
-	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
+	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !listRd.ok() && !pastRecordFix(in, v, key) {
 		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
 		partial = true
 	}
@@ -2592,10 +2609,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	// fix will, so it is a finding whatever the line's version (INV-4n)
 	eolSaid, eolOK := v.endOfLife()
 	eolAll := tri == Unknown && eolOK && eolUnbounded(in, v, key)
-	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
+	if tri == No && proof == proofRange && !schemed && !listRd.ok() && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
 	switch {
+	case tri == No && listRd.ok():
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: releaseListNote(a, s, in, v, listRd), CheckedAt: now},
+			provedOn: strings.TrimSpace(in.ver), gate: shadowRanges(in, listRd.read, key, proofRange, w, false, nil)}, outNotAffected
 	case tri == No && described.decides():
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: describedNotAffectedNote(a, s, v, described), CheckedAt: now},
 			provedOn: strings.TrimSpace(in.ver), gate: shadowDescribed(v, in, described)}, outNotAffected
@@ -2711,10 +2731,16 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if described.decides() {
 			m.Evidence.Summary = describedAffectedNote(a, s, v, described)
 		}
-		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) {
+		if listRd.ok() {
+			m.Evidence.Summary = releaseListNote(a, s, in, v, listRd)
+			if listRd.verdict == listOlder { // the vendor did not test this release: never the device's confirmed word
+				m.Evidence.Agent = false
+			}
+		}
+		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) && !listRd.ok() {
 			snmpStated = true
 		}
-		if pinned == "" && !schemed && !isWin && !described.decides() {
+		if pinned == "" && !schemed && !isWin && !described.decides() && !listRd.ok() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
 		}
 		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)

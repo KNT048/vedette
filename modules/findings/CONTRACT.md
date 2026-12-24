@@ -486,7 +486,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   states a fix above its rows (`LineFix`), or the vendor's own complete record (`VendorList` and `VendorCNA`; NVD's copy of a release
   it lists is read with it) states every unlisted version unaffected; a release of the train listed above the version (or one whose
   place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). The
-  CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
+  A vendor listed in `content/catalog/release-lists.json` is read otherwise (M-13b). The CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
   list past its rows, `eol_line_unlisted` for an older line, `listed_release_no_fix` when a row lists the installed release itself
   and no fix of its train is known: `listedNoFix`, `TestQuestion_AListedReleaseWithNoFixSaysSo`). A release later than every listed release is ruled out when a fix of the
   product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
@@ -647,6 +647,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the statement's maker however its vendor spells it (`withNamedCandidates`). A loose name match only ever opens a finding.
   `TestLineJudge_ByNameAdvisoryRaises`, `TestLineJudge_ByNameAdvisoryNeverClosesNorReachesOthers`,
   `TestLineJudge_ByNameAdvisoryReadsEveryNamingStatement`, `TestWithNamedCandidates`.
+- **M-13b A vendor's list of the last affected release per line** (`releaselists.go`, `content/catalog/release-lists.json`: the
+  vendor, the page that states the practice, what a listed release means; Oracle today). In a record that vendor assigned
+  (`VendorCNA`), an exact release "L.n" (at least three numbers) whose line L is a release line of the product (`Vuln.Releases`)
+  reads as every release of L up to n: at or below it a finding, past it not affected (the gate reads it as the record's included
+  end). A build appended to the release compares by the listed numbers only. An older line of the same major that the list does not
+  name is a finding only when its support ended before the CVE was published, in words of its own, with no fix proof. Read as before:
+  no line data, a value that is only a line, a product with a version scheme, a lost, open or ranged row, another party's row, a
+  record that states unlisted versions unaffected, two copies of the list naming different newest releases of the line, a line
+  supported at publication, an older major, and a distribution's package. After a line source's verdict (M-13), before the vendor's
+  scheme rows and NVD's ranges. `TestReleaseList_*`, `TestLoadReleaseLists`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -2077,7 +2087,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   narrowed; `unreadLine` in cmd/vedette).
   `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
   `TestGateSibling_*`.
-- **INV-14y** A version later than every version the CVE states affected, a fix of it known, is not matched (`pastAffected`,
+- **INV-14y** A version later than every version the CVE states affected, a fix of it known or its release line out long after the CVE,
+  is not matched (`pastAffected`,
   `silence.go`). Once a vendor has shipped a fix, a release past every affected version is not one the CVE names, whatever the CVE,
   exploited ones too (Java 8 Update 491 past rows of Java 1.4.2, 5 and 6; ESXi 8.0.3 past 6.0, 6.5 and 6.7; .NET 6.0.25 past .NET Core
   2.1 and 3.1). It reads the rows that name the line (`rowEntries`) and holds only when every fact holds: every row has an upper bound
@@ -2097,9 +2108,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   only by the fix the line's release carries (`esrFixCarried`: ESR M.k ships beside the normal release M+k, so Firefox 160 is past ESR
   140.9.0 and Firefox 145 is not); the version is a plain release (`notPlainRelease`) on no pre-release channel; the line is its
   upstream release as the matcher reads it (`judgedUpstream`: a program, a vendor's or a PPA's package, `upstreamPackage`, and an
-  Alpine package its data names no fix of, `upstreamJudges`; never a package the distribution's question is about, `askRow`: its own
-  build, a build of unknown origin with its marks such as `3.2.5+dfsg-3~ubuntu24.04.3`, one of a distribution whose feeds are off
-  or whose data Vedette does not read; never a Windows release, which INV-15 decides), and its version is one the match compares (a
+  Alpine package its data names no fix of, `upstreamJudges`; never a Windows release, which INV-15 decides), or it is the
+  distribution's own build read at the upstream release it carries (`builtRelease`, `packageRelease`: "1:10.2p1-2ubuntu3" is 10.2;
+  a distribution carries fixes back into its packages, never out of a newer release): only with fresh data that lists the release,
+  rows kept for the package and not waiting, and that says nothing of the CVE for this package (`distro_other_packages`,
+  `distro_other_releases`, `distro_not_listed`; never a triage or another build of the release), no other release's fix of the same
+  upstream release above the installed build, never on the Red Hat family (its data lists fixes only) and never for a version with
+  no revision or a pre-release (`TestSilence_ADistributionsPackagePastTheUpstreamFix`), and its version is one the match compares (a
   reading from the network is not, for a CVE on no exploited list); no reading of the match puts the version inside (a finding with
   version evidence: a vendor's scheme, a release line, NVD's description; the question of a platform-limited CVE, asked only then);
   and a fix is known (`fixKnown`, the one place every statement of a fix is read, so a new source of fixes is one more case there): the
@@ -2115,11 +2130,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source of the product states a fixed release for the version's own part of it and none of those rows holds the version
   (`lineFixStated`: a vendor's row of the version's release line; a reviewed database's agreeing ranges that span the version's major
   version; never while the line sources' own verdict is affected, not public yet or held by a clash; `TestPastAffected_ReviewedDatabaseFix`).
+  With no fix known, the version's release line (`Vuln.Releases`) first released 180 days (`lineAfterPublication`) or more after the
+  CVE's publication does the same (`lineCameLater`, gate producer `line_came_later`), only when every row of the product in every
+  origin, the ones the match does not compare included (`Vuln.Ends`, feeds `ProductEnds`, read for such entries alone), ends before
+  the version: none open-ended, for every version, "-", unread, lost or not comparable (`TestSilence_AReleaseLineOutLongAfterTheCVE`).
   Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
   (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
   fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).
   A version between listed lines, before a later release of its own line, below an older branch's rows (.NET 6.0.25 beside rows of 8
-  and 9), past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
+  and 9) with no release line out long after the CVE, past a third party's tested build or last affected release with no fix stated (FFmpeg 9.1 beside MITRE's 8.0.1), or a
   release name that does not order against the build (a year against "16.0.1000.6") stays asked. Every path that lists a pair reads it
   (`quieted`, in the row reader before any question, version item or finding is made of the reading: `uncheckedRow`, `askRow`, the
   name-only and age rules, a line beside a finding, the device's own OS row, the chosen product's numbering). The sentence ("Java 8

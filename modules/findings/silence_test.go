@@ -147,8 +147,9 @@ func silKEV(cve, vendor, product string, rows []DistroFix, aff ...Affected) Vuln
 
 // The distribution's data decides its own build alone (INV-14): a CVE its fresh files list for no package of the device's release is
 // not matched, exploited or not, and NVD's upstream ranges never raise a finding on such a build. Silence decides nothing while the data
-// is stale, while a file does not list the release, for a CVE published after the files' content or on an unknown day; a CVE the files
-// list for the release in another package (rows kept or not: the package may be named otherwise) and a triage keep the pair asked; the
+// is stale or while a file does not list the release; a CVE published after the files' content or on an unknown day, or one the files
+// list for the release in another package, is ruled out only where the package's upstream release is past the fix (INV-14y); a triage
+// keeps the pair asked; the
 // Red Hat family's data (fixed rows only) keeps asking. Every case runs again on a made-up package of the same shape.
 func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.T) {
 	t.Parallel()
@@ -268,16 +269,16 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 		{"a triage row of 26.04 the listing missed", silUbuntu, kernel, triageMissed, "asked distro_triage"},
 		{"an exploited open row of 26.04 the listing missed", silUbuntu, kernel, openMissed, "finding"},
 		{"another package's row of 26.04 the listing missed", silUbuntu, kernel, otherMissed, "asked distro_other_packages"},
-		{"published within the triage grace before the files' content", silUbuntu, kernel, graceIn, "asked distro_other_releases"},
+		{"published within the triage grace before the files' content", silUbuntu, kernel, graceIn, "ruled out line_after_fix"},
 		{"published just past the triage grace before the files' content", silUbuntu, kernel, graceOut, "ruled out distro_unlisted"},
-		{"the files' content time is not known", silUbuntu, kernel, undated, "asked distro_other_releases"},
-		{"a CVE id from before 1999 no listing holds", silUbuntu, kernel, uncoded, "asked distro_other_releases"},
-		{"a CVE id of more than 12 digits no listing holds", silUbuntu, kernel, uncodedLong, "asked distro_other_releases"},
+		{"the files' content time is not known", silUbuntu, kernel, undated, "ruled out line_after_fix"},
+		{"a CVE id from before 1999 no listing holds", silUbuntu, kernel, uncoded, "ruled out line_after_fix"},
+		{"a CVE id of more than 12 digits no listing holds", silUbuntu, kernel, uncodedLong, "ruled out line_after_fix"},
 		{"Kernel 7.0.0 on Ubuntu 26.04, CVE-2010-3904 (exploited, Ubuntu lists 10.04 only)", silUbuntu, kernel, rds, "ruled out distro_unlisted"},
 		{"Kernel 7.0.0, CVE-2022-0847 (rows of 18.04 and 20.04 only)", silUbuntu, kernel, dirtyPipe, "ruled out distro_unlisted"},
 		{"OpenSSL 3.5.5 of Ubuntu, CVE-2014-0160", silUbuntu, ssl, heartbleed, "ruled out distro_unlisted"},
 		{"OpenSSH 10.2p1, CVE-2023-48795 (openssh listed in 14.04 to 24.04 only)", silUbuntu, ssh, terrapin, "ruled out distro_unlisted"},
-		{"OpenSSH 10.2p1, the same CVE with libssh2 listed in 26.04 (another package of the release)", silUbuntu, ssh, terrapinLib, "asked distro_other_packages"},
+		{"OpenSSH 10.2p1, the same CVE with libssh2 listed in 26.04 (another package of the release)", silUbuntu, ssh, terrapinLib, "ruled out line_after_fix"},
 		{"Ubuntu still triaging the CVE for the package and release", silUbuntu, kernel, triage, "asked distro_triage"},
 		{"the Ubuntu data is stale", silUbuntu, kernel, stale, "asked distro_other_releases"},
 		{"no Ubuntu file lists 26.04", silUbuntu, kernel, newRelease, "asked distro_other_releases"},
@@ -288,11 +289,11 @@ func TestSilence_ADistributionsDataThatNeverListsTheCVEForTheRelease(t *testing.
 		{"Debian 13's OpenSSL, a CVE Debian lists for 11 only", silDebian, debSSL, debian, "ruled out distro_unlisted"},
 		{"Rocky Linux 9: the fixed-only data's silence asks", silRocky, rockySSL, rocky, "asked distro_not_listed"},
 		{"a build left from 24.04 on 26.04, a CVE Ubuntu lists for 24.04 only", silUbuntu, leftover, leftoverCVE, "asked distro_other_releases"},
-		{"a CVE published after the files' content", silUbuntu, kernel, published, "asked distro_other_releases"},
-		{"a CVE whose publication day is not known", silUbuntu, kernel, unknown, "asked distro_other_releases"},
-		{"an old CVE a new public exploit brought into the window, the files list it for 26.04", silUbuntu, kernel, newSignal, "asked distro_other_packages"},
+		{"a CVE published after the files' content", silUbuntu, kernel, published, "ruled out line_after_fix"},
+		{"a CVE whose publication day is not known", silUbuntu, kernel, unknown, "ruled out line_after_fix"},
+		{"an old CVE a new public exploit brought into the window, the files list it for 26.04", silUbuntu, kernel, newSignal, "ruled out line_after_fix"},
 		{"an old CVE a new public exploit brought into the window, no file lists it for 26.04", silUbuntu, kernel, newSignalUnlisted, "ruled out distro_unlisted"},
-		{"an old CVE the CISA list added since the last parse, the files list it for 26.04", silUbuntu, kernel, listedSince, "asked distro_other_packages"},
+		{"an old CVE the CISA list added since the last parse, the files list it for 26.04", silUbuntu, kernel, listedSince, "ruled out line_after_fix"},
 		{"kernel 6.8.0-49 left from 24.04 (no release mark), below 24.04's fix", silUbuntu, oldKernel, below, "asked distro_other_releases"},
 		{"kernel 7.0.0 past 24.04's fix, 22.04 still affected and 20.04 triaging", silUbuntu, kernel, openElsewhere, "ruled out distro_unlisted"},
 		{"Alpine 3.23: data of fixed releases only, NVD's range decides", "Alpine Linux v3.23", apk, alpineCVE, "finding"},
@@ -634,10 +635,10 @@ func TestSilence_APlatformQuestionIsNeverRuledOut(t *testing.T) {
 		v.Vendor, v.Product, v.Source = sw.Vendor, sw.Product, "cisa-kev"
 		a := Asset{ID: "d-1", Name: "host-01", Software: []Software{sw}}
 		in := rowInfo(sw, a)
-		if _, ok := pastAffected(a, sw, in, v, true, Match{}, outNone); !ok {
+		if _, _, ok := pastAffected(a, sw, in, v, true, Match{}, outNone); !ok {
 			t.Fatalf("%s: the rule does not apply to the pair itself", sw.Display)
 		}
-		if note, ok := pastAffected(a, sw, in, v, true, Match{ask: askPlatform}, outQuestion); ok {
+		if _, note, ok := pastAffected(a, sw, in, v, true, Match{ask: askPlatform}, outQuestion); ok {
 			t.Errorf("%s: a platform question was ruled out: %s", sw.Display, note)
 		}
 	}

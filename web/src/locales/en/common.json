@@ -221,7 +221,7 @@
       "hardware_unproved": "the vendor lists it only on other hardware than the model this device states, which is not proof",
       "community_only": "only research other Vedette boxes shared says it is not affected",
       "distro_unlisted": "the distribution's data lists it for no build of this release, which is not proof",
-      "line_after_fix": "this version is later than every affected version and a fix exists, which is not proof",
+      "line_after_fix": "this version is later than every affected version, which is not proof",
       "evidence_aged": "the latest evidence of exploitation is more than ten years old, which is not proof"
     }
   },

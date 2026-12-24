@@ -284,6 +284,9 @@ func fixedInSoftware(in swInfo, v Vuln, key []identity) *FixedIn {
 		return &FixedIn{Kind: "distro", Version: clean(in.pkgVer), Distro: d.name, DistroFixed: clean(d.fixed), DistroRelease: d.release,
 			DistroPro: d.pro, Branches: []FixedBranch{}, Source: DistroSource(d.name)}
 	}
+	if r, ok := releaseListRead(in, v); ok && r.verdict != listOlder { // the listed release ends its line's affected range
+		v = r.read
+	}
 	p := fixedPartsOf(in, v, key)
 	usable, outside := p.usable, p.outside
 	// A package of the distribution: an agent read it from the package database, a person gave its package release, or its version

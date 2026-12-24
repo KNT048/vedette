@@ -406046,6 +406046,14 @@ func (s *NotifyGetNotifyChannelsOK) encodeFields(e *jx.Encoder) {
 		s.Quiet.Encode(e)
 	}
 	{
+		e.FieldStart("system_problems")
+		e.ArrStart()
+		for _, elem := range s.SystemProblems {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("triggers")
 		e.ArrStart()
 		for _, elem := range s.Triggers {
@@ -406059,12 +406067,13 @@ func (s *NotifyGetNotifyChannelsOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyChannelsOK = [5]string{
+var jsonFieldsNameOfNotifyGetNotifyChannelsOK = [6]string{
 	0: "channels",
 	1: "email_code_users",
 	2: "quiet",
-	3: "triggers",
-	4: "vulnerability_trigger",
+	3: "system_problems",
+	4: "triggers",
+	5: "vulnerability_trigger",
 }
 
 // Decode decodes NotifyGetNotifyChannelsOK from json.
@@ -406116,8 +406125,26 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"quiet\"")
 			}
-		case "triggers":
+		case "system_problems":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.SystemProblems = make([]NotifyGetNotifyChannelsOKSystemProblemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem NotifyGetNotifyChannelsOKSystemProblemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SystemProblems = append(s.SystemProblems, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"system_problems\"")
+			}
+		case "triggers":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Triggers = make([]NotifyGetNotifyChannelsOKTriggersItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -406135,7 +406162,7 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"triggers\"")
 			}
 		case "vulnerability_trigger":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.VulnerabilityTrigger.Decode(d); err != nil {
 					return err
@@ -406154,7 +406181,7 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -407277,6 +407304,178 @@ func (s *NotifyGetNotifyChannelsOKQuiet) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		if s.When.Set {
+			e.FieldStart("when")
+			s.When.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem = [3]string{
+	0: "level",
+	1: "title",
+	2: "when",
+}
+
+// Decode decodes NotifyGetNotifyChannelsOKSystemProblemsItem from json.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyGetNotifyChannelsOKSystemProblemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "level":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "when":
+			if err := func() error {
+				s.When.Reset()
+				if err := s.When.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"when\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NotifyGetNotifyChannelsOKSystemProblemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem) {
+					name = jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes NotifyGetNotifyChannelsOKSystemProblemsItemLevel as json.
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes NotifyGetNotifyChannelsOKSystemProblemsItemLevel from json.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyGetNotifyChannelsOKSystemProblemsItemLevel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch NotifyGetNotifyChannelsOKSystemProblemsItemLevel(v) {
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow
+	default:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItemLevel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *NotifyGetNotifyChannelsOKTriggersItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -407504,6 +407703,8 @@ func (s *NotifyGetNotifyChannelsOKTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly
 	case NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice:
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice
+	case NotifyGetNotifyChannelsOKTriggersItemIDSystem:
+		*s = NotifyGetNotifyChannelsOKTriggersItemIDSystem
 	default:
 		*s = NotifyGetNotifyChannelsOKTriggersItemID(v)
 	}
@@ -421166,6 +421367,8 @@ func (s *NotifyPutNotifyTriggersOKTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly
 	case NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice
+	case NotifyPutNotifyTriggersOKTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersOKTriggersItemIDSystem
 	default:
 		*s = NotifyPutNotifyTriggersOKTriggersItemID(v)
 	}
@@ -421618,6 +421821,8 @@ func (s *NotifyPutNotifyTriggersReqTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly
 	case NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice
+	case NotifyPutNotifyTriggersReqTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersReqTriggersItemIDSystem
 	default:
 		*s = NotifyPutNotifyTriggersReqTriggersItemID(v)
 	}

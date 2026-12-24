@@ -41,7 +41,7 @@ func TestAlertTriggersDefaultsKeepTheNoiseOut(t *testing.T) {
 	if !v.Vulnerability.On || !v.Vulnerability.DefaultOn {
 		t.Fatalf("vulnerability trigger = %+v", v.Vulnerability)
 	}
-	want := map[string]string{"trap": "on low", "intrusion": "on high", "bad_address": "on high", "log_anomaly": "on high", "unknown_device": "off medium"}
+	want := map[string]string{"trap": "on low", "intrusion": "on high", "bad_address": "on high", "log_anomaly": "on high", "unknown_device": "off medium", "system": "on high"}
 	if len(v.Triggers) != len(want) {
 		t.Fatalf("triggers = %+v", v.Triggers)
 	}

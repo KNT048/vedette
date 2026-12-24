@@ -95877,6 +95877,37 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "system_problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "when": {
+                            "description": "Which case has this level, for a condition with several",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "title"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One condition of Vedette itself that alerts, at one of its levels"
+                      },
+                      "description": "What the trigger \"system\" holds, from the catalogue of the box, most serious first"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -96097,7 +96128,8 @@
                               "intrusion",
                               "bad_address",
                               "log_anomaly",
-                              "unknown_device"
+                              "unknown_device",
+                              "system"
                             ],
                             "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                           },
@@ -96164,6 +96196,7 @@
                     }
                   },
                   "required": [
+                    "system_problems",
                     "channels",
                     "quiet",
                     "triggers",
@@ -99168,7 +99201,8 @@
                             "intrusion",
                             "bad_address",
                             "log_anomaly",
-                            "unknown_device"
+                            "unknown_device",
+                            "system"
                           ],
                           "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                         },
@@ -99238,7 +99272,8 @@
                               "intrusion",
                               "bad_address",
                               "log_anomaly",
-                              "unknown_device"
+                              "unknown_device",
+                              "system"
                             ],
                             "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                           },

@@ -262120,6 +262120,8 @@ type NotifyGetNotifyChannelsOK struct {
 	// removed.
 	EmailCodeUsers int                            `json:"email_code_users"`
 	Quiet          NotifyGetNotifyChannelsOKQuiet `json:"quiet"`
+	// What the trigger "system" holds, from the catalogue of the box, most serious first.
+	SystemProblems []NotifyGetNotifyChannelsOKSystemProblemsItem `json:"system_problems"`
 	// Which kinds of incident send an alert, and from which severity.
 	Triggers             []NotifyGetNotifyChannelsOKTriggersItem       `json:"triggers"`
 	VulnerabilityTrigger NotifyGetNotifyChannelsOKVulnerabilityTrigger `json:"vulnerability_trigger"`
@@ -262138,6 +262140,11 @@ func (s *NotifyGetNotifyChannelsOK) GetEmailCodeUsers() int {
 // GetQuiet returns the value of Quiet.
 func (s *NotifyGetNotifyChannelsOK) GetQuiet() NotifyGetNotifyChannelsOKQuiet {
 	return s.Quiet
+}
+
+// GetSystemProblems returns the value of SystemProblems.
+func (s *NotifyGetNotifyChannelsOK) GetSystemProblems() []NotifyGetNotifyChannelsOKSystemProblemsItem {
+	return s.SystemProblems
 }
 
 // GetTriggers returns the value of Triggers.
@@ -262163,6 +262170,11 @@ func (s *NotifyGetNotifyChannelsOK) SetEmailCodeUsers(val int) {
 // SetQuiet sets the value of Quiet.
 func (s *NotifyGetNotifyChannelsOK) SetQuiet(val NotifyGetNotifyChannelsOKQuiet) {
 	s.Quiet = val
+}
+
+// SetSystemProblems sets the value of SystemProblems.
+func (s *NotifyGetNotifyChannelsOK) SetSystemProblems(val []NotifyGetNotifyChannelsOKSystemProblemsItem) {
+	s.SystemProblems = val
 }
 
 // SetTriggers sets the value of Triggers.
@@ -262670,6 +262682,99 @@ func (s *NotifyGetNotifyChannelsOKQuiet) SetTo(val string) {
 	s.To = val
 }
 
+// One condition of Vedette itself that alerts, at one of its levels.
+type NotifyGetNotifyChannelsOKSystemProblemsItem struct {
+	Level NotifyGetNotifyChannelsOKSystemProblemsItemLevel `json:"level"`
+	Title string                                           `json:"title"`
+	// Which case has this level, for a condition with several.
+	When OptString `json:"when"`
+}
+
+// GetLevel returns the value of Level.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) GetLevel() NotifyGetNotifyChannelsOKSystemProblemsItemLevel {
+	return s.Level
+}
+
+// GetTitle returns the value of Title.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetWhen returns the value of When.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) GetWhen() OptString {
+	return s.When
+}
+
+// SetLevel sets the value of Level.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) SetLevel(val NotifyGetNotifyChannelsOKSystemProblemsItemLevel) {
+	s.Level = val
+}
+
+// SetTitle sets the value of Title.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetWhen sets the value of When.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) SetWhen(val OptString) {
+	s.When = val
+}
+
+type NotifyGetNotifyChannelsOKSystemProblemsItemLevel string
+
+const (
+	NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical NotifyGetNotifyChannelsOKSystemProblemsItemLevel = "critical"
+	NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh     NotifyGetNotifyChannelsOKSystemProblemsItemLevel = "high"
+	NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium   NotifyGetNotifyChannelsOKSystemProblemsItemLevel = "medium"
+	NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow      NotifyGetNotifyChannelsOKSystemProblemsItemLevel = "low"
+)
+
+// AllValues returns all NotifyGetNotifyChannelsOKSystemProblemsItemLevel values.
+func (NotifyGetNotifyChannelsOKSystemProblemsItemLevel) AllValues() []NotifyGetNotifyChannelsOKSystemProblemsItemLevel {
+	return []NotifyGetNotifyChannelsOKSystemProblemsItemLevel{
+		NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical,
+		NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh,
+		NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium,
+		NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical:
+		return []byte(s), nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh:
+		return []byte(s), nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium:
+		return []byte(s), nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItemLevel) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyChannelsOKSystemProblemsItemLevel(data) {
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical
+		return nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh
+		return nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium
+		return nil
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type NotifyGetNotifyChannelsOKTriggersItem struct {
 	DefaultMin NotifyGetNotifyChannelsOKTriggersItemDefaultMin `json:"default_min"`
 	DefaultOn  bool                                            `json:"default_on"`
@@ -262795,6 +262900,7 @@ const (
 	NotifyGetNotifyChannelsOKTriggersItemIDBadAddress    NotifyGetNotifyChannelsOKTriggersItemID = "bad_address"
 	NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly    NotifyGetNotifyChannelsOKTriggersItemID = "log_anomaly"
 	NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice NotifyGetNotifyChannelsOKTriggersItemID = "unknown_device"
+	NotifyGetNotifyChannelsOKTriggersItemIDSystem        NotifyGetNotifyChannelsOKTriggersItemID = "system"
 )
 
 // AllValues returns all NotifyGetNotifyChannelsOKTriggersItemID values.
@@ -262805,6 +262911,7 @@ func (NotifyGetNotifyChannelsOKTriggersItemID) AllValues() []NotifyGetNotifyChan
 		NotifyGetNotifyChannelsOKTriggersItemIDBadAddress,
 		NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly,
 		NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice,
+		NotifyGetNotifyChannelsOKTriggersItemIDSystem,
 	}
 }
 
@@ -262820,6 +262927,8 @@ func (s NotifyGetNotifyChannelsOKTriggersItemID) MarshalText() ([]byte, error) {
 	case NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly:
 		return []byte(s), nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice:
+		return []byte(s), nil
+	case NotifyGetNotifyChannelsOKTriggersItemIDSystem:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -262843,6 +262952,9 @@ func (s *NotifyGetNotifyChannelsOKTriggersItemID) UnmarshalText(data []byte) err
 		return nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice:
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice
+		return nil
+	case NotifyGetNotifyChannelsOKTriggersItemIDSystem:
+		*s = NotifyGetNotifyChannelsOKTriggersItemIDSystem
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -270413,6 +270525,7 @@ const (
 	NotifyPutNotifyTriggersOKTriggersItemIDBadAddress    NotifyPutNotifyTriggersOKTriggersItemID = "bad_address"
 	NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly    NotifyPutNotifyTriggersOKTriggersItemID = "log_anomaly"
 	NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice NotifyPutNotifyTriggersOKTriggersItemID = "unknown_device"
+	NotifyPutNotifyTriggersOKTriggersItemIDSystem        NotifyPutNotifyTriggersOKTriggersItemID = "system"
 )
 
 // AllValues returns all NotifyPutNotifyTriggersOKTriggersItemID values.
@@ -270423,6 +270536,7 @@ func (NotifyPutNotifyTriggersOKTriggersItemID) AllValues() []NotifyPutNotifyTrig
 		NotifyPutNotifyTriggersOKTriggersItemIDBadAddress,
 		NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly,
 		NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice,
+		NotifyPutNotifyTriggersOKTriggersItemIDSystem,
 	}
 }
 
@@ -270438,6 +270552,8 @@ func (s NotifyPutNotifyTriggersOKTriggersItemID) MarshalText() ([]byte, error) {
 	case NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice:
+		return []byte(s), nil
+	case NotifyPutNotifyTriggersOKTriggersItemIDSystem:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -270461,6 +270577,9 @@ func (s *NotifyPutNotifyTriggersOKTriggersItemID) UnmarshalText(data []byte) err
 		return nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice
+		return nil
+	case NotifyPutNotifyTriggersOKTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersOKTriggersItemIDSystem
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -270623,6 +270742,7 @@ const (
 	NotifyPutNotifyTriggersReqTriggersItemIDBadAddress    NotifyPutNotifyTriggersReqTriggersItemID = "bad_address"
 	NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly    NotifyPutNotifyTriggersReqTriggersItemID = "log_anomaly"
 	NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice NotifyPutNotifyTriggersReqTriggersItemID = "unknown_device"
+	NotifyPutNotifyTriggersReqTriggersItemIDSystem        NotifyPutNotifyTriggersReqTriggersItemID = "system"
 )
 
 // AllValues returns all NotifyPutNotifyTriggersReqTriggersItemID values.
@@ -270633,6 +270753,7 @@ func (NotifyPutNotifyTriggersReqTriggersItemID) AllValues() []NotifyPutNotifyTri
 		NotifyPutNotifyTriggersReqTriggersItemIDBadAddress,
 		NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly,
 		NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice,
+		NotifyPutNotifyTriggersReqTriggersItemIDSystem,
 	}
 }
 
@@ -270648,6 +270769,8 @@ func (s NotifyPutNotifyTriggersReqTriggersItemID) MarshalText() ([]byte, error) 
 	case NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice:
+		return []byte(s), nil
+	case NotifyPutNotifyTriggersReqTriggersItemIDSystem:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -270671,6 +270794,9 @@ func (s *NotifyPutNotifyTriggersReqTriggersItemID) UnmarshalText(data []byte) er
 		return nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice
+		return nil
+	case NotifyPutNotifyTriggersReqTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersReqTriggersItemIDSystem
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

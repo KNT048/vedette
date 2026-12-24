@@ -92,6 +92,15 @@ type ChannelsView struct {
 	// Vulnerability is the vulnerability trigger: on or off, no minimum (INV-32: a finding alerts only when exploited, always critical)
 	Vulnerability  VulnTriggerView `json:"vulnerability_trigger"`
 	EmailCodeUsers int             `json:"email_code_users"`
+	// SystemProblems is what the trigger "Vedette's own problems" holds, from the catalogue of core/health.
+	SystemProblems []SystemProblem `json:"system_problems"`
+}
+
+// SystemProblem is one condition of Vedette itself that alerts, at one of its levels; When says which case has the level.
+type SystemProblem struct {
+	Level Severity `json:"level"`
+	Title string   `json:"title"`
+	When  string   `json:"when,omitempty"`
 }
 
 // SendView is one delivery attempt as the API shows it.

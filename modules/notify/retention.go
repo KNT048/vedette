@@ -55,6 +55,11 @@ func (s *Service) RunRetention(ctx context.Context) error {
 				return fmt.Errorf("notify: retention: %w", err)
 			}
 		}
+		if incidents > 0 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM notify_system_notice WHERE incident_id NOT IN (SELECT id FROM notify_incident)`); err != nil {
+				return fmt.Errorf("notify: retention: %w", err)
+			}
+		}
 		if sends+incidents+notices+summaries == 0 {
 			return nil
 		}

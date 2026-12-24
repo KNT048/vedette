@@ -244,6 +244,9 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 	}
 	local := now.In(s.loc(ctx))
 	for _, tg := range targets {
+		if len(n.Only) > 0 && !slices.Contains(n.Only, tg.t) {
+			continue
+		}
 		verdict, release := Decide(local, tg.floor, rules.Quiet, n.Severity)
 		reason, due := "now", now
 		switch {
@@ -259,6 +262,8 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 			}
 		case n.Event == NoticeFirstRun: // waits for the next pass of the same load (firstrun.go)
 			reason, due = "settle", settleDue(now, n.At)
+		case n.After > 0:
+			due = now.Add(n.After)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_pending (id, channel, notice_id, notice, reason, due_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (channel, notice_id) DO NOTHING`, store.NewID("pq"), string(tg.t), n.ID, string(raw), reason, store.FormatTS(due), store.FormatTS(now)); err != nil {
@@ -274,6 +279,13 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 // markUnsent keeps why an incident or a vulnerability notice went to no channel, or that one took it (INV-24); ch is the channel to fix,
 // if one. An id that is neither (a test notice, a system message) changes nothing.
 func markUnsent(ctx context.Context, tx *sql.Tx, id string, why NotSentReason, floor Severity, ch channel.Type) error {
+	if strings.HasPrefix(id, overPrefix) { // "it works again" says nothing about whether the problem was told
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET unsent = ?, unsent_floor = ?, unsent_channel = ? WHERE id IN
+		(SELECT incident_id FROM notify_system_notice WHERE notice_id = ?)`, string(why), nullable(string(floor)), nullable(string(ch)), id); err != nil {
+		return fmt.Errorf("notify: keep why a system alert was not sent: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET unsent = ?, unsent_floor = ?, unsent_channel = ? WHERE id = ?`,
 		string(why), nullable(string(floor)), nullable(string(ch)), incidentOfNotice(id)); err != nil { // a raise's notice is the incident's
 		return fmt.Errorf("notify: keep why an incident was not sent: %w", err)
@@ -309,6 +321,7 @@ type pendingRow struct {
 func (s *Service) Flush(ctx context.Context) error {
 	now := s.now()
 	s.sealLegacyURL(ctx)
+	s.keepDirect(ctx) // before any write: it is for when writing fails
 	if s.reenabled.CompareAndSwap(true, false) {
 		if err := s.dropStale(ctx, now); err != nil {
 			s.reenabled.Store(true) // try again at the next run
@@ -390,6 +403,8 @@ func (s *Service) dropStale(ctx context.Context, now time.Time) error {
 	cut := store.FormatTS(now.Add(-staleAfter))
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, q := range []string{
+			`UPDATE notify_incident SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT m.incident_id FROM notify_system_notice m
+				JOIN notify_pending p ON p.notice_id = m.notice_id WHERE m.level <> 'over' AND p.state = 'pending' AND p.created_at < ?)`,
 			`UPDATE notify_incident SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT notice_id FROM notify_pending WHERE state = 'pending' AND created_at < ?)`,
 			`UPDATE notify_notice SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT notice_id FROM notify_pending WHERE state = 'pending' AND created_at < ?)`,
 		} {
@@ -600,6 +615,14 @@ func (s *Service) claim(ctx context.Context, now time.Time) ([]claim, error) {
 
 // refOf is the (kind, ref_id, history link) of the first notice of a send.
 func refOf(n Notice) (kind, ref, link string) {
+	if n.Kind == KindIncident && n.IncidentKind == string(IncidentSystem) && (n.IncidentID != "" || strings.HasPrefix(n.ID, groupPrefix) || strings.HasPrefix(n.ID, overPrefix)) {
+		// The send is kept under the message's own id, so that each level and each grouped message is told apart
+		// (notify_system_notice ties it to its incidents).
+		if n.IncidentID != "" {
+			return "incident", n.ID, "/incidents/" + n.IncidentID
+		}
+		return "incident", n.ID, systemLink
+	}
 	if n.Kind == KindIncident {
 		id := incidentOfNotice(n.ID) // the notice of a raised intrusion incident (raiseIntrusion) is a send of that incident
 		return "incident", id, "/incidents/" + id
@@ -776,8 +799,8 @@ func insertSend(ctx context.Context, tx *sql.Tx, rec SendRecord, kind, ref, what
 	if len(raw) > 16000 {
 		return fmt.Errorf("notify: message of %s is too large to keep", rec.ID)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO notify_send (id, kind, ref_id, channel, "to", at, ok, error, what, link, message, recipient, delayed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rec.ID, kind, ref, string(rec.Channel), clip(rec.To, 600), store.FormatTS(rec.At), boolInt(rec.OK), nullable(clip(rec.Error, 1000)), clip(what, 400), clip(link, 400), string(raw), nullable(recipient), boolInt(rec.Delayed)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO notify_send (id, kind, ref_id, channel, "to", at, ok, error, what, link, message, recipient, delayed, signin_refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.ID, kind, ref, string(rec.Channel), clip(rec.To, 600), store.FormatTS(rec.At), boolInt(rec.OK), nullable(clip(rec.Error, 1000)), clip(what, 400), clip(link, 400), string(raw), nullable(recipient), boolInt(rec.Delayed), boolInt(rec.Refused)); err != nil {
 		return fmt.Errorf("notify: save send record: %w", err)
 	}
 	return nil

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
@@ -316,7 +317,7 @@ func (s *Service) takeSlackPress(ctx context.Context, bot *channel.SlackBot, c c
 
 func (s *Service) decideSlackPress(ctx context.Context, bot *channel.SlackBot, p channel.SlackPress) {
 	dctx, cancel := context.WithTimeout(ctx, decideBudget)
-	res, err := s.cfg.Decisions.Decide(dctx, Decision{Channel: channel.Slack, ExternalID: p.UserID, RequestID: p.RequestID, Approve: p.Approve})
+	res, err := s.cfg.Decisions.Decide(audit.WithOrigin(dctx, audit.Origin{Via: audit.ViaApproval}), Decision{Channel: channel.Slack, ExternalID: p.UserID, RequestID: p.RequestID, Approve: p.Approve})
 	cancel()
 	text := res.Message
 	switch {

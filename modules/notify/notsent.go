@@ -45,6 +45,14 @@ func (s *Service) withNotSent(ctx context.Context, q dbtx, list []Incident) erro
 			noticeIDs = append(noticeIDs, raisedNoticeID(id.(string), sev))
 		}
 	}
+	// The messages about Vedette's own problems may name several incidents (notify_system_notice).
+	named, err := systemNoticesOf(ctx, q, in, ids)
+	if err != nil {
+		return err
+	}
+	for notice := range named {
+		noticeIDs = append(noticeIDs, notice)
+	}
 	nin := "(" + strings.TrimSuffix(strings.Repeat("?,", len(noticeIDs)), ",") + ")"
 	rows, err := q.QueryContext(ctx, `SELECT notice_id, reason, MIN(due_at) FROM notify_pending WHERE notice_id IN `+nin+` GROUP BY notice_id, reason`, noticeIDs...)
 	if err != nil {
@@ -56,18 +64,23 @@ func (s *Service) withNotSent(ctx context.Context, q dbtx, list []Incident) erro
 			_ = rows.Close()
 			return fmt.Errorf("notify: read queued incidents: %w", err)
 		}
-		id = incidentOfNotice(id)
-		w := queue[id]
-		if w == nil {
-			w = &waiting{}
-			queue[id] = w
+		owners, ok := named[id]
+		if !ok {
+			owners = []string{incidentOfNotice(id)}
 		}
-		if reason == "quiet" {
-			if w.quiet == "" || due < w.quiet {
-				w.quiet = due
+		for _, id := range owners {
+			w := queue[id]
+			if w == nil {
+				w = &waiting{}
+				queue[id] = w
 			}
-		} else {
-			w.now = true
+			if reason == "quiet" {
+				if w.quiet == "" || due < w.quiet {
+					w.quiet = due
+				}
+			} else {
+				w.now = true
+			}
 		}
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
@@ -468,4 +481,22 @@ func noticeLink(event string, finding sql.NullString) string {
 		return findingsList
 	}
 	return "/findings/" + finding.String
+}
+
+// systemNoticesOf is, for the problem messages that name these incidents, each message and the incidents it names.
+func systemNoticesOf(ctx context.Context, q dbtx, in string, ids []any) (map[string][]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT notice_id, incident_id FROM notify_system_notice WHERE level <> 'over' AND incident_id IN `+in, ids...)
+	if err != nil {
+		return nil, fmt.Errorf("notify: read what messages name: %w", err)
+	}
+	out := map[string][]string{}
+	for rows.Next() {
+		var notice, id string
+		if err := rows.Scan(&notice, &id); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("notify: read what messages name: %w", err)
+		}
+		out[notice] = append(out[notice], id)
+	}
+	return out, errors.Join(rows.Err(), rows.Close())
 }

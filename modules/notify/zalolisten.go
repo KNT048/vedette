@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
@@ -153,7 +154,7 @@ func (s *Service) takeZaloText(ctx context.Context, snd channel.Sender, c channe
 
 func (s *Service) decideZaloCode(ctx context.Context, snd channel.Sender, from, code string, approve, listed bool) {
 	dctx, cancel := context.WithTimeout(ctx, decideBudget)
-	res, err := s.cfg.Decisions.Decide(dctx, Decision{Channel: channel.ZaloPersonal, ExternalID: from, Approve: approve, Code: code})
+	res, err := s.cfg.Decisions.Decide(audit.WithOrigin(dctx, audit.Origin{Via: audit.ViaApproval}), Decision{Channel: channel.ZaloPersonal, ExternalID: from, Approve: approve, Code: code})
 	cancel()
 	text := res.Message
 	switch {

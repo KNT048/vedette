@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -300,7 +301,7 @@ func (s *Service) takePress(ctx context.Context, bot *channel.TelegramBot, chat 
 // text, never the error.
 func (s *Service) decidePress(ctx context.Context, bot *channel.TelegramBot, p channel.Callback, requestID string, approve bool) {
 	dctx, cancel := context.WithTimeout(ctx, decideBudget)
-	res, err := s.cfg.Decisions.Decide(dctx, Decision{Channel: channel.Telegram, ExternalID: p.FromID, RequestID: requestID, Approve: approve})
+	res, err := s.cfg.Decisions.Decide(audit.WithOrigin(dctx, audit.Origin{Via: audit.ViaApproval}), Decision{Channel: channel.Telegram, ExternalID: p.FromID, RequestID: requestID, Approve: approve})
 	cancel()
 	text := res.Message
 	switch {

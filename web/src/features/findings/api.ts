@@ -178,14 +178,14 @@ export const useUnverify = () => useModelWrite((v: { id: string }) => api.post<V
 export const useAnswer = () => useModelWrite((v: { id: string; answer: 'affected' | 'not_affected'; note: string }) =>
   api.post<WithOutcome<{ finding: string | null }>>(`/findings/questions/${encodeURIComponent(v.id)}/answer`, { answer: v.answer, note: v.note }).then(follow))
 /** Ignore (bypass): every open question of a device, or of one software line of it, answered "not affected" at once. */
-export const useIgnoreQuestions = () => useModelWrite((v: { device: string; software?: string; note: string }) =>
+export const useIgnoreQuestions = () => useModelWrite((v: { device: string; software?: string; questions?: string[]; note: string }) =>
   api.post<WithOutcome<{ answered: number }>>('/findings/questions/ignore', v).then(follow))
-/** Accept the risk of a device, a software line of it or one question of that line, until a day (the findings open again after it). */
-export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; until: string }) =>
+/** Accept the risk of a device, a software line of it or the named questions there, until a day (the findings open again after it). */
+export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; software?: string; questions?: string[]; note: string; until: string }) =>
   api.post<WithOutcome<{ questions: number; findings: number }>>('/findings/questions/accept-risk', v).then(follow))
-/** Mark a device, a software line of it or one question of that line mitigated, with the measure and a review day: the CVEs are recorded
+/** Mark a software line of a device or the named questions there mitigated, with the measure and a review day: the CVEs are recorded
  *  as affecting it, handled as mitigated (still affected, not closed). */
-export const useMitigateQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; review?: string }) =>
+export const useMitigateQuestions = () => useModelWrite((v: { device: string; software?: string; questions?: string[]; note: string; review?: string }) =>
   api.post<WithOutcome<{ questions: number; findings: number; review: string }>>('/findings/questions/mitigate', v).then(follow))
 export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ id: string }>>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}).then(follow))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
@@ -217,17 +217,9 @@ export const useAllPossible = (f: { device?: string; state?: 'possible' | 'propo
 /** The possible counts of one device (or of every device) only: one small request. */
 export const usePossibleCounts = (device: string | undefined, enabled = true) =>
   useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts, refetchInterval: keptPoll })
-/** The CVE rows Needs review lists for these counts (its state chips together): the possible CVEs with the AI's suggestions among them,
- *  those reported only for an older build, those waiting for the distribution (the ones the distribution is still triaging as one line
- *  per release, their exploited CVEs one by one), those an update their line already needs covers, and one item per line with no version.
- *  The tab's badge on Findings and on a device page is this number, so it never says less than the list below it shows. */
-export const reviewRows = (c: PossibleCounts) => {
-  // the items a count line stands for are one row (a line per distribution and release); the exploited ones, and the other waiting items, are rows of their own
-  const inLines = c.distro_waiting.reduce((n, g) => n + g.rows, 0)
-  const lines = c.distro_waiting.filter((g) => g.rows > 0).length
-  // a line with no version is one item, whatever the CVEs its version would decide
-  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines + c.version_waiting.filter((w) => !w.skipped).length
-}
+/** How many items of Needs review need a person (questions, exploited CVEs no source decides, programs out of support, AI answers to
+ *  accept): the number of the tab on Findings and on a device page. */
+export const needsPerson = (c: PossibleCounts) => c.groups.you + c.groups.confirm
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>
   useQuery({
@@ -251,19 +243,16 @@ export const useConfirmIdentity = () => useModelWrite((v: { id: string }) => api
 /** Undo of Confirm product. */
 export const useUnconfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ ok: true }>>(`/findings/${encodeURIComponent(v.id)}/identity/unconfirm`, {}).then(follow))
 
-// ---- Review AI answers: the AI's "not affected" answers, which close nothing until a person confirms them.
+// ---- Review AI answers: the AI's answers, affected or not, which change nothing until a person accepts them.
 
-/** Every AI "not affected" answer waiting for a person, every page (the screen filters them in place, so its filters list every
- *  device and software line that has one). */
+/** Every AI answer waiting for a person, every page (the screen filters them in place, so its filters list every device and software
+ *  line that has one). */
 export const useReview = (enabled = true) =>
   useQuery({
     queryKey: model('review', 'all'), enabled,
     queryFn: () => allPages<ReviewList>((p) => `/findings/review${qs({ offset: p.offset, limit: p.limit })}`),
     refetchInterval: keptPoll,
   })
-/** How many AI answers wait for review (one small request): the count Maybe affected leaves out and Review AI answers lists. */
-export const useReviewTotal = (enabled = true) =>
-  useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total, refetchInterval: keptPoll })
 /** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */
 export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<WithOutcome<ReviewConfirmed>>('/findings/review/confirm', v).then(follow))
 
@@ -274,9 +263,10 @@ export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings',
 export const useFirstMatch = (device: string, enabled = true) =>
   useQuery({ queryKey: ['findings', 'first-match', device], enabled, queryFn: () => api.get<{ checks: FirstMatchCheck[] }>(`/findings/devices/${encodeURIComponent(device)}/first-match`) })
 
-/** Skip (true) or bring back the version prompt of one line (POST /findings/version-skip, operator); software '' is the firmware. */
+/** Skip (true) or bring back the prompts of software lines, a version to give or a move to a supported release (POST
+ *  /findings/version-skip, operator); software '' is the firmware. */
 export const useSkipVersion = () =>
-  useModelWrite((v: { device: string; software: string; skip: boolean }) => api.post<{ skipped: boolean }>('/findings/version-skip', v))
+  useModelWrite((v: { lines: { device: string; software: string }[]; skip: boolean }) => api.post<{ skipped: boolean }>('/findings/version-skip', v))
 
 /** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
  *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */

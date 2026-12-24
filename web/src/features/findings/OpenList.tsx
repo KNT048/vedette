@@ -40,7 +40,8 @@ import { rowOrder } from './order'
 import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { useStepWords } from './rest'
 import { when } from './sections'
-import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
+import { fmtDate } from '@/lib/format'
+import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, PossibleCounts, SeverityCounts } from './types'
 
 export type Grouping = 'fix' | 'device'
 /** One CVE on one device under one fix: what a CVE row shows. */
@@ -175,6 +176,8 @@ function useOpenSet() {
   return { isOpen: (k: string) => open.has(k), toggle }
 }
 
+type Ended = PossibleCounts['support_ended'][number]
+
 function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListProps) {
   const { t } = useTranslation('findings')
   const pages = useFixPages({ q: state.q, status: state.status, severity: state.severity }, FIX_PAGE)
@@ -184,7 +187,8 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
   const { isOpen, toggle } = useOpenSet()
   const pairs = usePossibleSame().data?.items // decoration only: without it (module off, no right) no device says "possibly the same"
   // the CVEs an update covers, by that update's fix key (read only when a count says there are some, and not under a search or filter)
-  const deferred = usePossibleCounts(undefined, !filtered).data?.deferred ?? 0
+  const counts = usePossibleCounts(undefined).data
+  const deferred = counts?.deferred ?? 0
   const covered = useAllPossible({}, !filtered && deferred > 0).data?.items
   const coveredBy = useMemo(() => {
     const m = new Map<string, number>()
@@ -200,7 +204,7 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
           {cards.map((c, i) => (
             <Fragment key={c.fix.key}>
               {i === 0 || cards[i - 1]!.status !== c.status ? <ListSection status={c.status} /> : null}
-              <FixCardRow card={c} state={state} open={isOpen(c.fix.key)} onToggle={() => toggle(c.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(c.fix.key) ?? 0} />
+              <FixCardRow card={c} state={state} open={isOpen(c.fix.key)} onToggle={() => toggle(c.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(c.fix.key) ?? 0} ended={counts?.support_ended} />
             </Fragment>
           ))}
           {pages.hasNextPage && rest > 0 ? (
@@ -226,9 +230,9 @@ function useInstalled() {
   }
 }
 
-function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, pairs, covered }: {
+function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, pairs, covered, ended }: {
   card: FixCard; state: OpenState; open: boolean; onToggle: () => void; activeId: string; onOpen: (id: string) => void; onHandle: (h: Handling) => void
-  pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number
+  pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number; ended?: Ended[]
 }) {
   const { t } = useTranslation('findings')
   const title = useFixTitle()(card.fix, null)
@@ -239,17 +243,19 @@ function FixCardRow({ card, state, open, onToggle, activeId, onOpen, onHandle, p
   return (
     <FixRow title={title} note={installed} tag={card.items.some((d) => d.device.public) ? <ExternalTag /> : undefined} status={card.status} severity={worst(card.severity)} devices={devices.map((d) => d.name)}
       deviceMark={<NotAddedMark devices={devices} />} count={card.findings} open={open} onToggle={onToggle}>
-      <FixCardBody card={card} title={title} state={state} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={covered} />
+      <FixCardBody card={card} title={title} state={state} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={covered} ended={ended} />
     </FixRow>
   )
 }
 
 /** The CVE rows of a fix that is open, from its devices' cards, then what acts on the whole fix. */
-function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, covered }: {
+function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, covered, ended }: {
   card: FixCard; title: string; state: OpenState; activeId: string; onOpen: (id: string) => void; onHandle: (h: Handling) => void
-  pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number
+  pairs?: { a: { id: string; name: string }; b: { id: string; name: string } }[]; covered: number; ended?: Ended[]
 }) {
   const { t } = useTranslation('findings')
+  // the programs of this fix whose release line is out of support on a device it covers
+  const past = (ended ?? []).filter((e) => e.devices.some((d) => card.items.some((x) => x.device.id === d.device.id && x.software?.id === d.software.id)))
   const words = useStepWords()
   const ids = useMemo(() => [...new Set(card.items.map((d) => d.device.id))], [card.items])
   // a device of this fix nobody added yet: its Add device and Ignore, as By device offers them (the row's mark says how many)
@@ -286,6 +292,12 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         <OlderCount count={card.older} />
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
         {covered ? <Link to={NOT_DECIDED} className="link" data-testid="fix-covered">{t('possible.covered.more', { count: covered })}</Link> : null}
+        {/* an update does not bring the support back: install it, then move */}
+        {past.map((e) => (
+          <span key={`ended-${e.software}|${e.line}`} data-testid="fix-support-ended">
+            {e.ended ? t('byFix.supportEnded', { software: e.line ? `${e.software} ${e.line}` : e.software, day: fmtDate(e.ended) }) : t('byFix.unsupported', { software: e.line ? `${e.software} ${e.line}` : e.software })}
+          </span>
+        ))}
         {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}
         {card.items.filter((d) => d.rest.length || d.line_change).map((d) => (
           <span key={`rest-${d.device.id}/${d.software?.id ?? ''}`} className="[overflow-wrap:anywhere]" data-testid="step-rest">

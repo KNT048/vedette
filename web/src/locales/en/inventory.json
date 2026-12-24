@@ -186,7 +186,7 @@
     "lateNever": "It takes longer than usual. It has not been checked yet.",
     "waitingTitle": "Waiting for vulnerability data",
     "waitingBody": "Vedette is still loading {{sources}}. It checks this device as soon as that is in.",
-    "missingBody": "This check does not include {{sources}}: Vedette could not load it. It adds it when it loads.",
+    "missingBody": "This check does not include {{sources}} yet. Vedette adds it when it loads.",
     "dataSource": {
       "cisa-kev": "the CISA exploited list",
       "vulncheck-kev": "the VulnCheck exploited list",
@@ -194,6 +194,13 @@
       "nvd-recent": "NVD records",
       "cve-org": "the CVE records",
       "older-cves": "the older CVEs of its software",
+      "ubuntu-osv": "Ubuntu's security data",
+      "ubuntu-vex": "Ubuntu's security data",
+      "debian-tracker": "Debian's security data",
+      "alpine-osv": "Alpine's security data",
+      "redhat-osv": "Red Hat's security data",
+      "alma-osv": "AlmaLinux's security data",
+      "redhat-vex": "Red Hat's security data",
       "other": "vulnerability data"
     },
     "firstMatch": {

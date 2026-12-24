@@ -33,7 +33,7 @@ export type DeviceFindingsSummary = {
   possible: number
   /** Possible CVEs reported only for an older build (0 when none or not known): counted apart from possible. */
   olderBuild: number
-  /** Possible CVEs waiting for the distribution (0 when none or not known): counted apart, not in the badge. */
+  /** CVEs the distribution is still triaging (0 when none or not known): counted apart, not in the badge. */
   distroPending: number
   /** The distribution and release those wait on (one entry per release on the device; empty when none is named). */
   distroWaitingOn: { distribution: string; release: string }[]
@@ -51,16 +51,20 @@ export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary
   const card = cards.data.items.find((c) => c.device.id === assetId) ?? null
   const possible = counts.data?.possible ?? 0
   const olderBuild = counts.data?.older_build ?? 0
+  const versionWaiting = counts.data?.version_waiting.filter((w) => !w.skipped).length ?? 0
+  const triaged = counts.data?.distro_waiting ?? []
   return {
     // never hidden: a device whose only possible CVEs are reported for an older build keeps a badge that says so
-    badge: card?.status ?? (possible + olderBuild ? { code: 'possible', count: possible + olderBuild, ...(olderBuild ? { older_build: olderBuild } : {}) } : null),
+    // as the server counts it: a line waiting for its version is one item
+    badge: card?.status ?? (possible + olderBuild + versionWaiting ? { code: 'possible', count: possible + olderBuild + versionWaiting, ...(olderBuild ? { older_build: olderBuild } : {}) } : null),
     open: card?.findings ?? 0,
     counts: card?.counts ?? Object.fromEntries(OPEN_FINDING_STATUSES.map((s) => [s, 0])) as Record<OpenFindingStatus, number>,
     possible,
     olderBuild,
-    distroPending: counts.data?.distro_pending ?? 0,
-    distroWaitingOn: (counts.data?.distro_waiting ?? []).map((g) => ({ distribution: g.distribution, release: g.release })),
-    versionWaiting: counts.data?.version_waiting.filter((w) => !w.skipped).length ?? 0,
+    // "waiting on" is said only of what the distribution is working on
+    distroPending: triaged.reduce((n, g) => n + g.count, 0),
+    distroWaitingOn: triaged.map((g) => ({ distribution: g.distribution, release: g.release })),
+    versionWaiting,
   }
 }
 

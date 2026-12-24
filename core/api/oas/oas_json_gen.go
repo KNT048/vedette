@@ -33582,9 +33582,25 @@ func (s *CoreGetCoreAuditOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CoreGetCoreAuditOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("actions")
+		e.ArrStart()
+		for _, elem := range s.Actions {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("groups")
 		e.ArrStart()
 		for _, elem := range s.Groups {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("ips")
+		e.ArrStart()
+		for _, elem := range s.Ips {
 			e.Str(elem)
 		}
 		e.ArrEnd()
@@ -33615,12 +33631,14 @@ func (s *CoreGetCoreAuditOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreAuditOK = [5]string{
-	0: "groups",
-	1: "items",
-	2: "names",
-	3: "total",
-	4: "users",
+var jsonFieldsNameOfCoreGetCoreAuditOK = [7]string{
+	0: "actions",
+	1: "groups",
+	2: "ips",
+	3: "items",
+	4: "names",
+	5: "total",
+	6: "users",
 }
 
 // Decode decodes CoreGetCoreAuditOK from json.
@@ -33632,8 +33650,28 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "groups":
+		case "actions":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Actions = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Actions = append(s.Actions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actions\"")
+			}
+		case "groups":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Groups = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33652,8 +33690,28 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
+		case "ips":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Ips = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Ips = append(s.Ips, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ips\"")
+			}
 		case "items":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Items = make([]CoreGetCoreAuditOKItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33671,7 +33729,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "names":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Names.Decode(d); err != nil {
 					return err
@@ -33681,7 +33739,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"names\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Float64()
 				s.Total = float64(v)
@@ -33693,7 +33751,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "users":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Users = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33722,7 +33780,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -33792,6 +33850,18 @@ func (s *CoreGetCoreAuditOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
+		if s.IP.Set {
+			e.FieldStart("ip")
+			s.IP.Encode(e)
+		}
+	}
+	{
+		if s.NewAddress.Set {
+			e.FieldStart("new_address")
+			s.NewAddress.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("target")
 		e.Str(s.Target)
 	}
@@ -33803,15 +33873,31 @@ func (s *CoreGetCoreAuditOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("user")
 		e.Str(s.User)
 	}
+	{
+		if s.Via.Set {
+			e.FieldStart("via")
+			s.Via.Encode(e)
+		}
+	}
+	{
+		if s.ViaGateway.Set {
+			e.FieldStart("via_gateway")
+			s.ViaGateway.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCoreGetCoreAuditOKItemsItem = [6]string{
+var jsonFieldsNameOfCoreGetCoreAuditOKItemsItem = [10]string{
 	0: "action",
 	1: "detail",
 	2: "id",
-	3: "target",
-	4: "ts",
-	5: "user",
+	3: "ip",
+	4: "new_address",
+	5: "target",
+	6: "ts",
+	7: "user",
+	8: "via",
+	9: "via_gateway",
 }
 
 // Decode decodes CoreGetCoreAuditOKItemsItem from json.
@@ -33819,7 +33905,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CoreGetCoreAuditOKItemsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -33857,8 +33943,28 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
+		case "ip":
+			if err := func() error {
+				s.IP.Reset()
+				if err := s.IP.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ip\"")
+			}
+		case "new_address":
+			if err := func() error {
+				s.NewAddress.Reset()
+				if err := s.NewAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"new_address\"")
+			}
 		case "target":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Target = string(v)
@@ -33870,7 +33976,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target\"")
 			}
 		case "ts":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.Ts = v
@@ -33882,7 +33988,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ts\"")
 			}
 		case "user":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.User = string(v)
@@ -33893,6 +33999,26 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"user\"")
 			}
+		case "via":
+			if err := func() error {
+				s.Via.Reset()
+				if err := s.Via.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"via\"")
+			}
+		case "via_gateway":
+			if err := func() error {
+				s.ViaGateway.Reset()
+				if err := s.ViaGateway.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"via_gateway\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -33902,8 +34028,9 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00111101,
+	for i, mask := range [2]uint8{
+		0b11100101,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

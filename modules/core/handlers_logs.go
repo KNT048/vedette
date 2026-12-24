@@ -264,7 +264,10 @@ func parseDay(s string, loc *time.Location, end bool) (time.Time, error) {
 
 // exportAudit is the source of the "audit" category: core_audit in order, with its chain fields as stored
 // (id, prev_hash, hash and the columns the hash covers), so the file verifies offline (core INV-2, INV-13), and
-// the anchor and head of the chain read in the same transaction (logexport.ChainInfo).
+// the anchor and head of the chain read in the same transaction (logexport.ChainInfo). ip, via and session are left out of a row
+// that has none: its hash does not cover them.
 func (h *APIHandlers) exportAudit(ctx context.Context, from, to time.Time, w io.Writer) error {
-	return logexport.ChainRows("core_audit", "core_audit", "id, prev_hash, hash, ts, user, action, target, detail", from, to).Write(ctx, h.db.Reader(), w)
+	q := logexport.ChainRows("core_audit", "core_audit", "id, prev_hash, hash, ts, user, action, target, detail, ip, via, session", from, to)
+	q.OmitNull = []string{"ip", "via", "session"}
+	return q.Write(ctx, h.db.Reader(), w)
 }

@@ -405,7 +405,12 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 			return err
 		}
 		// The administrator is signed in as a password sign-in does (same session, same audit row).
-		if err := h.audit.Append(ctx, tx, audit.Entry{User: email, Action: "auth.login", Target: email}); err != nil {
+		signedIn := ctx
+		if o, ok := audit.OriginFrom(ctx); ok {
+			o.Session = sess.SessionID
+			signedIn = audit.WithOrigin(ctx, o)
+		}
+		if err := h.audit.Append(signedIn, tx, audit.Entry{User: email, Action: "auth.login", Target: email}); err != nil {
 			return err
 		}
 		detail := fmt.Sprintf("bundle %s, %d ranges, time zone %s", req.Bundle.Or(""), len(lan), tz)

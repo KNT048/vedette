@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -215,6 +216,7 @@ func (s *Service) matchCode(ctx context.Context, ext string, u User, decision, n
 // then the same approve or reject as the app with via set to the channel. A refusal is an *apierr.Error and is logged as "refused" with the
 // sender; a decision a gate refuses does not burn the code.
 func (s *Service) DecideFromChat(ctx context.Context, d ChatDecision) (ChatOutcome, error) {
+	ctx = audit.WithOrigin(ctx, audit.Origin{Via: audit.ViaApproval}) // an answer on a chat channel: no address of the person is known
 	if !s.on() {
 		return ChatOutcome{}, fail(http.StatusForbidden, "channel_not_allowed", "Response is turned off.")
 	}

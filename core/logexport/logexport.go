@@ -99,7 +99,7 @@ const (
 )
 
 // ChainNote is the `verification` field of the JSON envelope (same text as the mock).
-const ChainNote = "Chained categories (audit, response, ai_activity): hash = lowercase hex SHA-256(prev_hash + \"\\n\" + canonical JSON of the entry without hash and seq, keys sorted; prev_hash is part of the entry). Rows are exported as stored; chains says where each chain starts (anchor) and ends (head_hash, count)."
+const ChainNote = "Chained categories (audit, response, ai_activity): hash = lowercase hex SHA-256(prev_hash + \"\\n\" + canonical JSON of the entry without hash and seq, keys sorted; prev_hash is part of the entry). A key an entry leaves out (ip, via and session of an audit entry without them) is not part of its hash. Rows are exported as stored; chains says where each chain starts (anchor) and ends (head_hash, count)."
 
 // Request is one export. Categories are distinct valid ids in the order of the file.
 type Request struct {

@@ -10231,6 +10231,17 @@ func (s *CoreGetCoreAuditOK) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if s.Actions == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "actions",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Groups == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -10238,6 +10249,17 @@ func (s *CoreGetCoreAuditOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "groups",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Ips == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ips",
 			Error: err,
 		})
 	}

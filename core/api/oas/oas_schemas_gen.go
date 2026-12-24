@@ -16064,8 +16064,12 @@ func (s CoreGetCoreAuditExportOK) Read(p []byte) (n int, err error) {
 }
 
 type CoreGetCoreAuditOK struct {
-	Groups []string                      `json:"groups"`
-	Items  []CoreGetCoreAuditOKItemsItem `json:"items"`
+	// The action codes present in the log.
+	Actions []string `json:"actions"`
+	Groups  []string `json:"groups"`
+	// The addresses present in the log.
+	Ips   []string                      `json:"ips"`
+	Items []CoreGetCoreAuditOKItemsItem `json:"items"`
 	// Display names of the devices and findings whose ids appear in the target or detail of these rows (id
 	// to name); an id the box no longer has is left out.
 	Names CoreGetCoreAuditOKNames `json:"names"`
@@ -16073,9 +16077,19 @@ type CoreGetCoreAuditOK struct {
 	Users []string                `json:"users"`
 }
 
+// GetActions returns the value of Actions.
+func (s *CoreGetCoreAuditOK) GetActions() []string {
+	return s.Actions
+}
+
 // GetGroups returns the value of Groups.
 func (s *CoreGetCoreAuditOK) GetGroups() []string {
 	return s.Groups
+}
+
+// GetIps returns the value of Ips.
+func (s *CoreGetCoreAuditOK) GetIps() []string {
+	return s.Ips
 }
 
 // GetItems returns the value of Items.
@@ -16098,9 +16112,19 @@ func (s *CoreGetCoreAuditOK) GetUsers() []string {
 	return s.Users
 }
 
+// SetActions sets the value of Actions.
+func (s *CoreGetCoreAuditOK) SetActions(val []string) {
+	s.Actions = val
+}
+
 // SetGroups sets the value of Groups.
 func (s *CoreGetCoreAuditOK) SetGroups(val []string) {
 	s.Groups = val
+}
+
+// SetIps sets the value of Ips.
+func (s *CoreGetCoreAuditOK) SetIps(val []string) {
+	s.Ips = val
 }
 
 // SetItems sets the value of Items.
@@ -16127,9 +16151,19 @@ type CoreGetCoreAuditOKItemsItem struct {
 	Action string    `json:"action"`
 	Detail OptString `json:"detail"`
 	ID     string    `json:"id"`
-	Target string    `json:"target"`
-	Ts     time.Time `json:"ts"`
-	User   string    `json:"user"`
+	// The address the action came from; absent for the box's own actions, the command line and lines of
+	// older versions.
+	IP OptString `json:"ip"`
+	// The first line of this person from this address, while the log already had them coming from another.
+	NewAddress OptBool   `json:"new_address"`
+	Target     string    `json:"target"`
+	Ts         time.Time `json:"ts"`
+	User       string    `json:"user"`
+	// How it reached the box: web, sso, token, mcp, approval, cli or system; absent on lines of older
+	// versions.
+	Via OptString `json:"via"`
+	// Ip is the gateway of the container's network, so it does not name the machine that acted.
+	ViaGateway OptBool `json:"via_gateway"`
 }
 
 // GetAction returns the value of Action.
@@ -16147,6 +16181,16 @@ func (s *CoreGetCoreAuditOKItemsItem) GetID() string {
 	return s.ID
 }
 
+// GetIP returns the value of IP.
+func (s *CoreGetCoreAuditOKItemsItem) GetIP() OptString {
+	return s.IP
+}
+
+// GetNewAddress returns the value of NewAddress.
+func (s *CoreGetCoreAuditOKItemsItem) GetNewAddress() OptBool {
+	return s.NewAddress
+}
+
 // GetTarget returns the value of Target.
 func (s *CoreGetCoreAuditOKItemsItem) GetTarget() string {
 	return s.Target
@@ -16160,6 +16204,16 @@ func (s *CoreGetCoreAuditOKItemsItem) GetTs() time.Time {
 // GetUser returns the value of User.
 func (s *CoreGetCoreAuditOKItemsItem) GetUser() string {
 	return s.User
+}
+
+// GetVia returns the value of Via.
+func (s *CoreGetCoreAuditOKItemsItem) GetVia() OptString {
+	return s.Via
+}
+
+// GetViaGateway returns the value of ViaGateway.
+func (s *CoreGetCoreAuditOKItemsItem) GetViaGateway() OptBool {
+	return s.ViaGateway
 }
 
 // SetAction sets the value of Action.
@@ -16177,6 +16231,16 @@ func (s *CoreGetCoreAuditOKItemsItem) SetID(val string) {
 	s.ID = val
 }
 
+// SetIP sets the value of IP.
+func (s *CoreGetCoreAuditOKItemsItem) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetNewAddress sets the value of NewAddress.
+func (s *CoreGetCoreAuditOKItemsItem) SetNewAddress(val OptBool) {
+	s.NewAddress = val
+}
+
 // SetTarget sets the value of Target.
 func (s *CoreGetCoreAuditOKItemsItem) SetTarget(val string) {
 	s.Target = val
@@ -16190,6 +16254,16 @@ func (s *CoreGetCoreAuditOKItemsItem) SetTs(val time.Time) {
 // SetUser sets the value of User.
 func (s *CoreGetCoreAuditOKItemsItem) SetUser(val string) {
 	s.User = val
+}
+
+// SetVia sets the value of Via.
+func (s *CoreGetCoreAuditOKItemsItem) SetVia(val OptString) {
+	s.Via = val
+}
+
+// SetViaGateway sets the value of ViaGateway.
+func (s *CoreGetCoreAuditOKItemsItem) SetViaGateway(val OptBool) {
+	s.ViaGateway = val
 }
 
 // Display names of the devices and findings whose ids appear in the target or detail of these rows (id

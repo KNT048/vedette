@@ -17,6 +17,9 @@ type Principal struct {
 	// PasswordChangeRequired: the session was opened with a password an administrator set. Every
 	// operation except those in limitedSessionOps answers 403 password_change_required.
 	PasswordChangeRequired bool
+	// SessionID is the id of the session, never its token; SSO says the account signs in through the identity provider.
+	SessionID string
+	SSO       bool
 }
 
 // limitedSessionOps are the operations a session with PasswordChangeRequired may use: read who it

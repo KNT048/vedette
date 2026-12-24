@@ -9852,6 +9852,24 @@
             }
           },
           {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines from this IP address",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines of this action code",
+              "type": "string"
+            }
+          },
+          {
             "name": "group",
             "in": "query",
             "required": false,
@@ -9940,6 +9958,22 @@
                           },
                           "detail": {
                             "type": "string"
+                          },
+                          "ip": {
+                            "description": "The address the action came from; absent for the box's own actions, the command line and lines of older versions",
+                            "type": "string"
+                          },
+                          "via": {
+                            "description": "How it reached the box: web, sso, token, mcp, approval, cli or system; absent on lines of older versions",
+                            "type": "string"
+                          },
+                          "via_gateway": {
+                            "description": "ip is the gateway of the container's network, so it does not name the machine that acted",
+                            "type": "boolean"
+                          },
+                          "new_address": {
+                            "description": "The first line of this person from this address, while the log already had them coming from another",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -9967,6 +10001,20 @@
                         "type": "string"
                       }
                     },
+                    "ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The addresses present in the log"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The action codes present in the log"
+                    },
                     "names": {
                       "type": "object",
                       "propertyNames": {
@@ -9983,6 +10031,8 @@
                     "total",
                     "users",
                     "groups",
+                    "ips",
+                    "actions",
                     "names"
                   ],
                   "additionalProperties": false
@@ -10037,6 +10087,24 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines from this IP address",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines of this action code",
               "type": "string"
             }
           },

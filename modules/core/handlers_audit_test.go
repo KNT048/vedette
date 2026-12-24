@@ -194,7 +194,7 @@ func TestContract_INV17_AuditExportIsCSVAndIsAudited(t *testing.T) {
 	if ct, cc := r.Header.Get("Content-Type"), r.Header.Get("Cache-Control"); ct != "text/csv; charset=utf-8" || cc != "no-store" {
 		t.Fatalf("Content-Type = %q, Cache-Control = %q", ct, cc)
 	}
-	if !strings.HasPrefix(r.Raw, "\ufefftime,user,action,target,detail\r\n") {
+	if !strings.HasPrefix(r.Raw, "\ufefftime,user,action,target,detail,ip,via,session\r\n") {
 		t.Fatalf("export does not start with the BOM and the header: %q", r.Raw[:40])
 	}
 	recs, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(r.Raw, "\ufeff"))).ReadAll()

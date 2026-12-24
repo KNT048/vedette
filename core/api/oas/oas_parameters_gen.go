@@ -1937,6 +1937,8 @@ type CoreGetCoreAuditParams struct {
 	Q       OptString                `json:",omitempty,omitzero"`
 	Actions OptString                `json:",omitempty,omitzero"`
 	User    OptString                `json:",omitempty,omitzero"`
+	IP      OptString                `json:",omitempty,omitzero"`
+	Action  OptString                `json:",omitempty,omitzero"`
 	Group   OptString                `json:",omitempty,omitzero"`
 	From    OptString                `json:",omitempty,omitzero"`
 	To      OptString                `json:",omitempty,omitzero"`
@@ -1971,6 +1973,24 @@ func unpackCoreGetCoreAuditParams(packed middleware.Parameters) (params CoreGetC
 		}
 		if v, ok := packed[key]; ok {
 			params.User = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ip",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.IP = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "action",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Action = v.(OptString)
 		}
 	}
 	{
@@ -2151,6 +2171,88 @@ func decodeCoreGetCoreAuditParams(args [0]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "user",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ip.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ip",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIPVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIPVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IP.SetTo(paramsDotIPVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ip",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: action.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "action",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotActionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotActionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Action.SetTo(paramsDotActionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "action",
 			In:   "query",
 			Err:  err,
 		}
@@ -2478,6 +2580,8 @@ type CoreGetCoreAuditExportParams struct {
 	Q       OptString                      `json:",omitempty,omitzero"`
 	Actions OptString                      `json:",omitempty,omitzero"`
 	User    OptString                      `json:",omitempty,omitzero"`
+	IP      OptString                      `json:",omitempty,omitzero"`
+	Action  OptString                      `json:",omitempty,omitzero"`
 	Group   OptString                      `json:",omitempty,omitzero"`
 	From    OptString                      `json:",omitempty,omitzero"`
 	To      OptString                      `json:",omitempty,omitzero"`
@@ -2510,6 +2614,24 @@ func unpackCoreGetCoreAuditExportParams(packed middleware.Parameters) (params Co
 		}
 		if v, ok := packed[key]; ok {
 			params.User = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ip",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.IP = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "action",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Action = v.(OptString)
 		}
 	}
 	{
@@ -2672,6 +2794,88 @@ func decodeCoreGetCoreAuditExportParams(args [0]string, argsEscaped bool, r *htt
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "user",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ip.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ip",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIPVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIPVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IP.SetTo(paramsDotIPVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ip",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: action.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "action",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotActionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotActionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Action.SetTo(paramsDotActionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "action",
 			In:   "query",
 			Err:  err,
 		}

@@ -8428,6 +8428,14 @@ func (s *Server) handleCoreGetCoreAuditRequest(args [0]string, argsEscaped bool,
 					In:   "query",
 				}: params.User,
 				{
+					Name: "ip",
+					In:   "query",
+				}: params.IP,
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
+				{
 					Name: "group",
 					In:   "query",
 				}: params.Group,
@@ -8600,6 +8608,14 @@ func (s *Server) handleCoreGetCoreAuditExportRequest(args [0]string, argsEscaped
 					Name: "user",
 					In:   "query",
 				}: params.User,
+				{
+					Name: "ip",
+					In:   "query",
+				}: params.IP,
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
 				{
 					Name: "group",
 					In:   "query",

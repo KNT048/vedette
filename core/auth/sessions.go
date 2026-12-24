@@ -163,7 +163,9 @@ type Found struct {
 	ExpiresAt time.Time
 	// PasswordChangeRequired: the user's password was set by an administrator and not replaced yet.
 	PasswordChangeRequired bool
-	csrfHash               string
+	// SSO: the account signs in through the identity provider.
+	SSO      bool
+	csrfHash string
 }
 
 // Lookup resolves a session cookie value. An unknown, malformed, revoked, expired or idle session is
@@ -199,7 +201,7 @@ func (s *Sessions) Lookup(ctx context.Context, token string) (Found, error) {
 	}
 	return Found{
 		ID: r.ID, UserID: r.UserID, Email: r.Email, Role: role,
-		StartedAt: parseTS(r.StartedAt), LastSeen: parseTS(r.LastSeen), ExpiresAt: parseTS(r.ExpiresAt), PasswordChangeRequired: r.TempPasswordExpiresAt != nil, csrfHash: r.CsrfHash,
+		StartedAt: parseTS(r.StartedAt), LastSeen: parseTS(r.LastSeen), ExpiresAt: parseTS(r.ExpiresAt), PasswordChangeRequired: r.TempPasswordExpiresAt != nil, SSO: r.Sso != 0, csrfHash: r.CsrfHash,
 	}, nil
 }
 
@@ -249,7 +251,8 @@ func (s *Sessions) Authenticate(r *http.Request) (server.Principal, error) {
 	if err != nil {
 		return server.Principal{}, err
 	}
-	return server.Principal{ID: f.UserID, Email: f.Email, Role: f.Role, PasswordChangeRequired: f.PasswordChangeRequired}, nil
+	return server.Principal{ID: f.UserID, Email: f.Email, Role: f.Role, PasswordChangeRequired: f.PasswordChangeRequired,
+		SessionID: f.ID, SSO: f.SSO}, nil
 }
 
 // CheckCSRF implements server.Authenticator: the X-CSRF-Token header must hash to the session's csrf_hash
@@ -398,7 +401,7 @@ func (s *Sessions) Logout(ctx context.Context, token string) error {
 		if err != nil || n == 0 {
 			return err
 		}
-		return s.audit.Append(ctx, tx, audit.Entry{User: r.Email, Action: "auth.logout", Target: r.Email})
+		return s.audit.Append(inSession(ctx, r.ID), tx, audit.Entry{User: r.Email, Action: "auth.logout", Target: r.Email})
 	})
 }
 

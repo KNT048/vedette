@@ -51,7 +51,7 @@ Source of behaviour: `web/src/features/scan/{contract,mocks}.ts`. The `/scans/cr
 
 | Route | Vai |
 |---|---|
-| `GET /scans/config`, `/scans/targets`, `/scans/runs`, `/scans/probes`, `/scans/probes.csv`, `/scans/events` | viewer |
+| `GET /scans/config`, `/scans/targets`, `/scans/runs`, `/scans/probes`, `/scans/probes.csv` (the download writes `scan.probes_export`), `/scans/events` | viewer |
 | `POST /scans/runs`, `POST /scans/runs/{id}/stop` | operator |
 | `PUT /scans/config` | admin |
 

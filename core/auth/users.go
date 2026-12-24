@@ -254,6 +254,7 @@ func (s *Service) ResetPassword(ctx context.Context, actorID, actorEmail, actorS
 // administrator who signs in with a password qualifies: others are reset by an administrator in Settings -> Users,
 // and an SSO account signs in at its identity provider. The errors are sentences for the console.
 func (s *Service) ConsoleReset(ctx context.Context, email string) (temp string, sessionsEnded int, err error) {
+	ctx = audit.WithOrigin(ctx, audit.Origin{Via: audit.ViaCLI}) // only the reset-admin command calls this
 	email = normalizeEmail(email)
 	t, err := coredb.New(s.db.Reader()).GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) {

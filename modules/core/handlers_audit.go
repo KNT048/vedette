@@ -6,7 +6,9 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,7 +43,7 @@ const (
 	tsLayout         = "2006-01-02T15:04:05.000Z"
 	dateLayout       = "2006-01-02"
 	auditExportBOM   = "\ufeff"
-	auditExportTitle = "time,user,action,target,detail"
+	auditExportTitle = "time,user,action,target,detail,ip,via,session"
 )
 
 // cutAtRune shortens s to at most n bytes without splitting a UTF-8 character: audit.Append refuses invalid UTF-8.
@@ -60,6 +62,7 @@ var dateOnlyRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // auditFilter is the SQL form of the query of GET /core/audit and /core/audit/export: nil or a string each.
 type auditFilter struct {
 	from, to, who, grp, needle, people any
+	ip, act                            any
 	actions                            any    // with needle: ",code,code," of the actions whose label holds it, or nil
 	text                               string // the filters as typed, for the audit row of an export
 }
@@ -127,7 +130,7 @@ func auditActions(v oas.OptString) (any, error) {
 	return "," + s + ",", nil
 }
 
-func (h *APIHandlers) auditFilter(ctx context.Context, q, actions, user, group, from, to oas.OptString, people bool) (auditFilter, error) {
+func (h *APIHandlers) auditFilter(ctx context.Context, q, actions, user, ip, action, group, from, to oas.OptString, people bool) (auditFilter, error) {
 	var f auditFilter
 	var parts []string
 	if people { // Leave out the automatic lines (user "system" or "system:<part>")
@@ -157,6 +160,19 @@ func (h *APIHandlers) auditFilter(ctx context.Context, q, actions, user, group, 
 			return f, apierr.Invalid("The user filter is too long (at most 200 characters).")
 		}
 		f.who = s
+	}
+	if s := set("ip", ip); s != "" {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			return f, apierr.Invalid("The address filter is not an IP address.")
+		}
+		f.ip = a.Unmap().WithZone("").String()
+	}
+	if s := set("action", action); s != "" {
+		if len(s) > 100 || !auditActionRE.MatchString(s) {
+			return f, apierr.Invalid("The action filter is not an action code, like core.general.")
+		}
+		f.act = s
 	}
 	if s := set("group", group); s != "" {
 		if len(s) > auditMaxNeedle {
@@ -190,7 +206,7 @@ func (h *APIHandlers) auditFilter(ctx context.Context, q, actions, user, group, 
 }
 
 func (f auditFilter) list(ctx context.Context, q *coredb.Queries, before, skip, limit int64) ([]coredb.ListAuditFilteredRow, error) {
-	return q.ListAuditFiltered(ctx, coredb.ListAuditFilteredParams{BeforeSeq: before, FromTs: f.from, ToTs: f.to, Who: f.who, Grp: f.grp, People: f.people, Needle: f.needle, Actions: f.actions, SkipRows: skip, MaxRows: limit})
+	return q.ListAuditFiltered(ctx, coredb.ListAuditFilteredParams{BeforeSeq: before, FromTs: f.from, ToTs: f.to, Who: f.who, Ip: f.ip, Act: f.act, Grp: f.grp, People: f.people, Needle: f.needle, Actions: f.actions, SkipRows: skip, MaxRows: limit})
 }
 
 // auditPage reads offset and limit of GET /core/audit (the contract allows digits only): the rows to skip and the rows of the page,
@@ -209,7 +225,7 @@ func auditPage(offset, limit oas.OptString) (skip, rows int64) {
 // CoreGetCoreAudit implements GET /core/audit (admin): one page of the rows that match, newest first, at most 200 (offset and
 // limit), with the total number of matches and the users and groups present in the log (for the filter lists).
 func (h *APIHandlers) CoreGetCoreAudit(ctx context.Context, params oas.CoreGetCoreAuditParams) (*oas.CoreGetCoreAuditOK, error) {
-	f, err := h.auditFilter(ctx, params.Q, params.Actions, params.User, params.Group, params.From, params.To, params.Actor.Set && params.Actor.Value == oas.CoreGetCoreAuditActorPeople)
+	f, err := h.auditFilter(ctx, params.Q, params.Actions, params.User, params.IP, params.Action, params.Group, params.From, params.To, params.Actor.Set && params.Actor.Value == oas.CoreGetCoreAuditActorPeople)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +245,7 @@ func (h *APIHandlers) CoreGetCoreAudit(ctx context.Context, params oas.CoreGetCo
 	if err != nil {
 		return nil, fmt.Errorf("core: list audit: %w", err)
 	}
-	total, err := q.CountAuditFiltered(ctx, coredb.CountAuditFilteredParams{UptoSeq: top, FromTs: f.from, ToTs: f.to, Who: f.who, Grp: f.grp, People: f.people, Needle: f.needle, Actions: f.actions})
+	total, err := q.CountAuditFiltered(ctx, coredb.CountAuditFilteredParams{UptoSeq: top, FromTs: f.from, ToTs: f.to, Who: f.who, Ip: f.ip, Act: f.act, Grp: f.grp, People: f.people, Needle: f.needle, Actions: f.actions})
 	if err != nil {
 		return nil, fmt.Errorf("core: count audit: %w", err)
 	}
@@ -241,7 +257,20 @@ func (h *APIHandlers) CoreGetCoreAudit(ctx context.Context, params oas.CoreGetCo
 	if err != nil {
 		return nil, fmt.Errorf("core: audit groups: %w", err)
 	}
-	out := &oas.CoreGetCoreAuditOK{Items: make([]oas.CoreGetCoreAuditOKItemsItem, 0, len(rows)), Total: float64(total), Users: users, Groups: groups, Names: h.auditNames(ctx, rows)}
+	ips, err := q.ListAuditIPs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("core: audit addresses: %w", err)
+	}
+	actions, err := q.ListAuditActions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("core: audit actions: %w", err)
+	}
+	fresh, err := newAddressLines(ctx, q, rows)
+	if err != nil {
+		return nil, err
+	}
+	out := &oas.CoreGetCoreAuditOK{Items: make([]oas.CoreGetCoreAuditOKItemsItem, 0, len(rows)), Total: float64(total), Users: users, Groups: groups,
+		Ips: ips, Actions: actions, Names: h.auditNames(ctx, rows)}
 	for _, r := range rows {
 		ts, perr := time.Parse(tsLayout, r.Ts)
 		if perr != nil {
@@ -250,6 +279,18 @@ func (h *APIHandlers) CoreGetCoreAudit(ctx context.Context, params oas.CoreGetCo
 		it := oas.CoreGetCoreAuditOKItemsItem{ID: r.ID, Ts: ts, User: r.User, Action: r.Action, Target: r.Target}
 		if r.Detail != nil {
 			it.Detail = oas.NewOptString(*r.Detail)
+		}
+		if r.Via != nil {
+			it.Via = oas.NewOptString(*r.Via)
+		}
+		if r.Ip != nil {
+			it.IP = oas.NewOptString(*r.Ip)
+			if a, err := netip.ParseAddr(*r.Ip); err == nil && audit.ContainerGateway(a) {
+				it.ViaGateway = oas.NewOptBool(true)
+			}
+		}
+		if fresh[r.Seq] {
+			it.NewAddress = oas.NewOptBool(true)
 		}
 		out.Items = append(out.Items, it)
 	}
@@ -265,7 +306,7 @@ func (h *APIHandlers) CoreGetCoreAuditExport(ctx context.Context, params oas.Cor
 	if err != nil {
 		return oas.CoreGetCoreAuditExportOK{}, err
 	}
-	f, err := h.auditFilter(ctx, params.Q, params.Actions, params.User, params.Group, params.From, params.To, params.Actor.Set && params.Actor.Value == oas.CoreGetCoreAuditExportActorPeople)
+	f, err := h.auditFilter(ctx, params.Q, params.Actions, params.User, params.IP, params.Action, params.Group, params.From, params.To, params.Actor.Set && params.Actor.Value == oas.CoreGetCoreAuditExportActorPeople)
 	if err != nil {
 		return oas.CoreGetCoreAuditExportOK{}, err
 	}
@@ -316,11 +357,8 @@ func (a *auditCSV) Read(p []byte) (int, error) {
 			return 0, fmt.Errorf("core: read audit page: %w", err)
 		}
 		for _, r := range rows {
-			d := ""
-			if r.Detail != nil {
-				d = *r.Detail
-			}
-			a.buf.WriteString(strings.Join([]string{csvCell(r.Ts), csvCell(r.User), csvCell(r.Action), csvCell(r.Target), csvCell(d)}, ","))
+			a.buf.WriteString(strings.Join([]string{csvCell(r.Ts), csvCell(r.User), csvCell(r.Action), csvCell(r.Target), csvCell(str(r.Detail)),
+				csvCell(str(r.Ip)), csvCell(str(r.Via)), csvCell(str(r.Session))}, ","))
 			a.buf.WriteString("\r\n")
 			a.next = r.Seq
 		}
@@ -329,6 +367,44 @@ func (a *auditCSV) Read(p []byte) (int, error) {
 		}
 	}
 	return a.buf.Read(p)
+}
+
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// newAddressLines returns the seq of the rows that are a person's first from their address, when the log already had that person
+// coming from another one.
+func newAddressLines(ctx context.Context, q *coredb.Queries, rows []coredb.ListAuditFilteredRow) (map[int64]bool, error) {
+	var users []string
+	for _, r := range rows {
+		if r.Ip != nil && r.User != "unknown" && !slices.Contains(users, r.User) {
+			users = append(users, r.User)
+		}
+	}
+	if len(users) == 0 {
+		return nil, nil
+	}
+	seen, err := q.ListAuditFirstSeen(ctx, users)
+	if err != nil {
+		return nil, fmt.Errorf("core: audit first seen: %w", err)
+	}
+	earliest := map[string]int64{}
+	for _, s := range seen {
+		if e, ok := earliest[s.User]; !ok || s.FirstSeq < e {
+			earliest[s.User] = s.FirstSeq
+		}
+	}
+	out := map[int64]bool{}
+	for _, s := range seen {
+		if s.FirstSeq > earliest[s.User] {
+			out[s.FirstSeq] = true
+		}
+	}
+	return out, nil
 }
 
 // csvCell quotes a CSV field and defuses spreadsheet formulas: a cell that starts with = + - @ tab or CR is

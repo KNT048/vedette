@@ -72,6 +72,7 @@ func (s *Service) SSOSignIn(ctx context.Context, in SSOIdentity) (Issued, error)
 			return Issued{}, fmt.Errorf("auth: look up SSO user: %w", err)
 		}
 	}
+	ctx = viaSSO(ctx)
 	return write(ctx, s.db, func(tx *sql.Tx) (Issued, *apierr.Error, error) {
 		q := coredb.New(tx)
 		refuse := func(who, why string, e *apierr.Error) (Issued, *apierr.Error, error) {
@@ -165,7 +166,7 @@ func (s *Service) SSOSignIn(ctx context.Context, in SSOIdentity) (Issued, error)
 		if err != nil {
 			return Issued{}, nil, err
 		}
-		if err := s.audit.Append(ctx, tx, audit.Entry{User: u.Email, Action: "auth.login", Target: u.Email, Detail: "SSO"}); err != nil {
+		if err := s.audit.Append(inSession(ctx, sess.SessionID), tx, audit.Entry{User: u.Email, Action: "auth.login", Target: u.Email, Detail: "SSO"}); err != nil {
 			return Issued{}, nil, err
 		}
 		return sess, nil, nil
@@ -179,7 +180,7 @@ func (s *Service) RefuseSSO(ctx context.Context, issuer, why string) error {
 	if len(target) > 500 || !utf8.ValidString(target) || HasInvisible(target) {
 		target = "sso"
 	}
-	return s.auditFailure(ctx, "unknown", target, "SSO: "+why)
+	return s.auditFailure(viaSSO(ctx), "unknown", target, "SSO: "+why)
 }
 
 // auditWho is the audit user of an SSO refusal: the email when it is a valid one, else "unknown". The claim comes from the identity

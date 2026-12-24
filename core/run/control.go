@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
@@ -136,6 +137,9 @@ func (m *Manager) resume(ctx context.Context, id, by string, onlyWaiting bool) e
 			return nil
 		}
 		if err := raise(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := keepOrigin(ctx, tx, id); err != nil { // the run now works for the person who resumed it
 			return err
 		}
 		if m.cfg.Audit != nil {
@@ -344,39 +348,60 @@ func (m *Manager) ModuleChanged(id string, enabled bool) {
 // moduleOn reads a module's switch now.
 func (m *Manager) moduleOn(id string) bool { return m.cfg.Gate != nil && m.cfg.Gate.Enabled(id) }
 
-// stopModule stops the runs of a module that is off, as long as it stays off.
+// stopModule stops the runs of a module that is off, as long as it stays off. What cannot be read or stopped (the database busy
+// or full) is tried again until it is done, the module is on again or the manager closes: nothing else would stop those runs.
 func (m *Manager) stopModule(ctx context.Context, id string) {
+	wait := recordEndFirstRetry
+	for {
+		if m.stopModuleOnce(ctx, id) {
+			return
+		}
+		select {
+		case <-m.closing:
+			return
+		case <-time.After(wait):
+		}
+		wait = min(2*wait, retryEvery)
+	}
+}
+
+// stopModuleOnce is one pass of stopModule; false asks for another.
+func (m *Manager) stopModuleOnce(ctx context.Context, id string) bool {
 	if m.moduleOn(id) {
-		return
+		return true
 	}
 	rows, err := m.cfg.DB.Reader().QueryContext(ctx, `SELECT id FROM core_run WHERE module = ? AND status IN (?, ?, ?, ?)`,
 		id, string(Queued), string(Waiting), string(Running), string(Stopping))
 	if err != nil {
 		m.cfg.Log.ErrorContext(ctx, "runs: could not read the runs of a module turned off", "module", id, "error", err)
-		return
+		return false
 	}
+	defer func() { _ = rows.Close() }()
 	var ids []string
 	for rows.Next() {
 		var rid string
 		if err := rows.Scan(&rid); err != nil {
-			_ = rows.Close()
 			m.cfg.Log.ErrorContext(ctx, "runs: could not read the runs of a module turned off", "module", id, "error", err)
-			return
+			return false
 		}
 		ids = append(ids, rid)
 	}
 	if err := rows.Err(); err != nil {
 		m.cfg.Log.ErrorContext(ctx, "runs: could not read the runs of a module turned off", "module", id, "error", err)
-		return
+		return false
 	}
+	_ = rows.Close()
+	done := true
 	for _, rid := range ids {
 		if m.moduleOn(id) {
-			return // turned on again meanwhile: its runs go on
+			return true // turned on again meanwhile: its runs go on
 		}
 		if err := m.Stop(ctx, rid, System, ModuleOffReason); err != nil && !errors.Is(err, ErrEnded) {
 			m.cfg.Log.ErrorContext(ctx, "runs: could not stop a run of a module turned off", "run", rid, "error", err)
+			done = false
 		}
 	}
+	return done
 }
 
 // Prune deletes the runs that ended more than KeepRuns ago (with their steps, items, log and child runs) and the log lines

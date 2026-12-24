@@ -242,7 +242,8 @@ func (q *Queries) GetLiveSession(ctx context.Context, arg GetLiveSessionParams) 
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
 SELECT s.id, s.user_id, s.csrf_hash, s.started_at, s.last_seen, s.expires_at, s.revoked_at,
-       u.email, u.role, u.disabled, u.temp_password_expires_at
+       u.email, u.role, u.disabled, u.temp_password_expires_at,
+       CAST(u.sso_issuer IS NOT NULL AS INTEGER) AS sso
 FROM core_session s JOIN core_user u ON u.id = s.user_id
 WHERE s.token_hash = ?
 `
@@ -259,6 +260,7 @@ type GetSessionByTokenHashRow struct {
 	Role                  string
 	Disabled              int64
 	TempPasswordExpiresAt *string
+	Sso                   int64
 }
 
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (GetSessionByTokenHashRow, error) {
@@ -276,6 +278,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (
 		&i.Role,
 		&i.Disabled,
 		&i.TempPasswordExpiresAt,
+		&i.Sso,
 	)
 	return i, err
 }

@@ -386,6 +386,7 @@ func (m *Manager) launch(s starting) {
 		if err := m.cfg.DB.Reader().QueryRowContext(ctx, `SELECT status FROM core_run WHERE id = ?`, s.id).Scan(&st); err == nil && !st.Live() {
 			cancel(errStopAsked)
 		}
+		ctx := m.originContext(ctx, s.id) // what the work records keeps the origin of who asked
 		x := &Exec{m: m, id: s.id, Resumed: s.resumed}
 		res, err := m.execute(ctx, s.kind, x)
 		res.NotBegun = res.NotBegun && !s.resumed // a run that began before keeps its start

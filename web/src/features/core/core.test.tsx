@@ -1498,13 +1498,15 @@ describe('core: audit log (S-CORE-3)', () => {
     ])
     renderApp('/settings/audit')
     expect(await screen.findByText(/keeps the lines of the last 365 days, at most 200,000/)).toBeInTheDocument()
+    expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument() // people's actions by default
+    await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     const table = await screen.findByRole('table', { name: 'Audit log' })
     await within(table).findByText(asset.hostname!)
     expect(within(table).getByText(asset.hostname!)).toBeInTheDocument() // the target, by name
     expect(within(table).getAllByText(asset.id).length).toBeGreaterThan(0) // the id, below it
     expect(within(table).getByText(`CVE-2026-0001 on ${asset.hostname}, basis product, high`)).toBeInTheDocument()
     expect(within(table).getByText('f-gone')).toBeInTheDocument() // an id the box no longer has stays as it is
-    await u.selectOptions(screen.getByLabelText('Who'), 'Not the system (people and tools)')
+    await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument() // the list's toolbar line; the title names the page
     expect(within(screen.getByRole('table', { name: 'Audit log' })).queryByText('Finding created')).toBeNull()
     await expectNoA11yViolations()
@@ -1517,6 +1519,7 @@ describe('core: audit log (S-CORE-3)', () => {
       { id: 'a3', ts: new Date().toISOString(), user: 'system', action: 'inventory.brand_new_thing', target: 'web-01', detail: null, ...NOHASH },
     ])
     renderApp('/settings/audit')
+    await user().click(await screen.findByRole('checkbox', { name: "Show the system's own" }))
     const table = await screen.findByRole('table', { name: 'Audit log' })
     await within(table).findByText('Change a schedule')
     expect(within(table).getByText('Software list synced')).toBeInTheDocument()
@@ -1527,6 +1530,19 @@ describe('core: audit log (S-CORE-3)', () => {
     await user().type(screen.getByLabelText('Search text'), 'synced')
     expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: 'Audit log' })).getByText('Software list synced')).toBeInTheDocument()
+  })
+
+  it('shows where each action came from, marks a new address and opens filtered by one', async () => {
+    const line = { ts: new Date().toISOString(), user: 'it@acme.example', action: 'auth.login', target: 'it@acme.example', detail: null, ...NOHASH }
+    auditStore.set([{ ...line, id: 'a1', ip: '192.0.2.5', via: 'web' }, { ...line, id: 'a2', ip: '192.0.2.9', via: 'sso' }])
+    renderApp('/settings/audit?audit.ip=192.0.2.9')
+    expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Audit log' })
+    expect(within(table).getByText('192.0.2.9')).toBeInTheDocument()
+    expect(within(table).getByText('Single sign-on')).toBeInTheDocument()
+    await user().selectOptions(screen.getByLabelText('IP address'), 'Any address')
+    expect(await screen.findByText('2 log lines match the filters')).toBeInTheDocument()
+    await expectNoA11yViolations()
   })
 
   it('CSV export resists formulas and has correct quoting', async () => {

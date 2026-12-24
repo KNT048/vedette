@@ -1,4 +1,5 @@
 import { useDeferredValue, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
@@ -10,6 +11,8 @@ import { QueryState } from '@/components/common/States'
 import { DownloadButton } from '@/components/common/DownloadButton'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Chip } from '@/components/common/StatusChip'
 import { DateField } from '@/components/ui/date-field'
 import { fmtNumber, fmtDateTime } from '@/lib/format'
 import { auditExportPath, useAudit } from './api'
@@ -20,8 +23,6 @@ import { errorText } from '@/lib/errorText'
 /** Rows of a page of the audit log by default. */
 const AUDIT_PAGE = 50
 
-/** The Who option "Not the system": sends actor=people. No user value can be it: user values never hold a NUL. */
-const PEOPLE = '\u0000people'
 /** An action in words: its label, else (an action written before its label existed) its kind's name and what was done, in words —
  *  never the stored code, which stays in the CSV export and in the cell's tooltip. */
 export function actionLabel(t: TFunction<'core'>, action: string): string {
@@ -66,22 +67,45 @@ function Named({ text, names }: { text: string; names: Record<string, string> })
   return <div className="grid"><span>{shown}</span><span className="break-all font-mono text-caption text-muted">{text}</span></div>
 }
 
+/** The address a line came from, with what the box knows about it: a person's first time from it, or a container gateway. */
+function From({ row }: { row: AuditRow }) {
+  const { t } = useTranslation('core')
+  if (!row.ip) return <span className="text-muted">–</span>
+  return (
+    <div className="grid">
+      <span className="whitespace-nowrap font-mono">{row.ip}</span>
+      {row.new_address ? <Chip tone="warn" className="justify-self-start">{t('audit.newAddress')}</Chip> : null}
+      {row.via_gateway ? <span className="text-caption text-muted" title={t('audit.gatewayInfo')}>{t('audit.gateway')}</span> : null}
+    </div>
+  )
+}
+
+const NO_FILTERS = { user: '', action: '', group: '', from: '', to: '' }
+
 export default function AuditSection() {
   const { t, i18n } = useTranslation('core')
   // The box pages the log (offset, limit) and searches it (q): the text and the page are in the URL (audit.q, audit.page, audit.size)
   const list = useListParams('audit')
-  const [other, setOther] = useState<Omit<AuditQuery, 'q'>>({ user: '', group: '', from: '', to: '', actor: '' })
+  const [params, setParams] = useSearchParams()
+  const ip = params.get('audit.ip') ?? '' // in the URL: an alert about an address opens its lines
+  const setIp = (v: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (v) p.set('audit.ip', v); else p.delete('audit.ip'); p.delete('audit.page'); return p }, { replace: true })
+  const [other, setOther] = useState(NO_FILTERS)
+  // People's actions by default; the box's own lines come with the switch (or by picking "system" as the user)
+  const [system, setSystem] = useState(false)
+  const actor = system || other.user ? '' : 'people'
   const actions = actionsLabelled((i18n.getResourceBundle(i18n.resolvedLanguage ?? 'en', 'core') as { audit?: { action?: unknown } } | undefined)?.audit?.action, list.q)
-  const f: AuditQuery = { ...other, q: list.q, actions }
+  const f: AuditQuery = { ...other, ip, actor, q: list.q, actions }
   const deferred = useDeferredValue(other)
   const size = list.size ?? AUDIT_PAGE
-  const q = useAudit({ ...deferred, q: list.q, actions }, { offset: list.page * size, limit: size })
-  const set = (patch: Partial<Omit<AuditQuery, 'q'>>) => { setOther({ ...other, ...patch }); if (list.page) list.set({ page: 0 }) }
-  const filtered = Object.entries(f).some(([k, v]) => k !== 'actions' && !!v)
-  const clear = () => { setOther({ user: '', group: '', from: '', to: '', actor: '' }); list.set({ q: '', page: 0 }) }
+  const q = useAudit({ ...deferred, ip, actor, q: list.q, actions }, { offset: list.page * size, limit: size })
+  const firstPage = () => { if (list.page) list.set({ page: 0 }) }
+  const set = (patch: Partial<typeof NO_FILTERS>) => { setOther({ ...other, ...patch }); firstPage() }
+  const filtered = !!(list.q || ip || Object.values(other).some(Boolean))
+  const clear = () => { setOther(NO_FILTERS); setIp(''); list.set({ q: '', page: 0 }) }
 
   const names = q.data?.names ?? {}
   const named = (s: string) => s.replace(ID_RE, (id) => names[id] ?? id)
+  const via = (v: string | undefined) => (v ? t(`audit.via.${v}`, { defaultValue: v }) : '')
   const columns: ColumnDef<AuditRow>[] = [
     { id: 'ts', header: t('audit.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.ts)}</span> },
     { id: 'user', header: t('audit.col.user'), accessorFn: (r) => r.user },
@@ -90,20 +114,31 @@ export default function AuditSection() {
     ) },
     { id: 'target', header: t('audit.col.target'), accessorFn: (r) => named(r.target), cell: ({ row }) => <Named text={row.original.target} names={names} /> },
     { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (!row.original.detail ? <span className="text-muted">–</span> : CODE.test(row.original.detail) ? <span title={row.original.detail}>{detailText(row.original.detail)}</span> : <Named text={row.original.detail} names={names} />) },
+    { id: 'ip', header: t('audit.col.ip'), accessorFn: (r) => r.ip ?? '', cell: ({ row }) => <From row={row.original} /> },
+    { id: 'via', header: t('audit.col.via'), accessorFn: (r) => via(r.via), cell: ({ row }) => (row.original.via ? <span className="whitespace-nowrap">{via(row.original.via)}</span> : <span className="text-muted">–</span>) },
   ]
 
   return (
     <>
       <PageHeader title={t('settings.audit')} meta={t('audit.meta')} info={t('audit.metaInfo')} stories={['S-CORE-3']} />
       <ListToolbar className="mb-3" label={t('audit.filter.label')} search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('audit.filter.text') }}>
-        <Select className="w-full sm:w-auto" aria-label={t('audit.filter.user')} value={f.actor === 'people' ? PEOPLE : f.user} onChange={(e) => set(e.target.value === PEOPLE ? { actor: 'people', user: '' } : { actor: '', user: e.target.value })}>
+        <Select className="w-full sm:w-auto" aria-label={t('audit.filter.user')} value={other.user} onChange={(e) => set({ user: e.target.value })}>
           <option value="">{t('audit.filter.anyUser')}</option>
-          <option value={PEOPLE}>{t('audit.filter.people')}</option>
-          {q.data?.users.length ? <optgroup label={t('audit.filter.users')}>{q.data.users.map((u) => <option key={u} value={u}>{u}</option>)}</optgroup> : null}
+          {q.data?.users.map((u) => <option key={u} value={u}>{u}</option>)}
         </Select>
-        <Select className="w-full sm:w-auto" aria-label={t('audit.filter.group')} value={f.group} onChange={(e) => set({ group: e.target.value })}><option value="">{t('audit.filter.anyGroup')}</option>{q.data?.groups.map((g) => <option key={g} value={g}>{t(`audit.group.${g}`, { defaultValue: g })}</option>)}</Select>
-        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.from')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={f.from} max={f.to || undefined} onChange={(v) => set({ from: v })} /></label>
-        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.to')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={f.to} min={f.from || undefined} onChange={(v) => set({ to: v })} /></label>
+        <Select className="w-full sm:w-auto" aria-label={t('audit.filter.ip')} value={ip} onChange={(e) => setIp(e.target.value)}>
+          <option value="">{t('audit.filter.anyIp')}</option>
+          {ip && !q.data?.ips.includes(ip) ? <option value={ip}>{ip}</option> : null}
+          {q.data?.ips.map((a) => <option key={a} value={a}>{a}</option>)}
+        </Select>
+        <Select className="w-full sm:w-auto" aria-label={t('audit.filter.group')} value={other.group} onChange={(e) => set({ group: e.target.value, action: '' })}><option value="">{t('audit.filter.anyGroup')}</option>{q.data?.groups.map((g) => <option key={g} value={g}>{t(`audit.group.${g}`, { defaultValue: g })}</option>)}</Select>
+        <Select className="w-full sm:w-auto sm:max-w-64" aria-label={t('audit.filter.action')} value={other.action} onChange={(e) => set({ action: e.target.value })}>
+          <option value="">{t('audit.filter.anyAction')}</option>
+          {q.data?.actions.filter((a) => !other.group || a.startsWith(`${other.group}.`)).map((a) => <option key={a} value={a}>{actionLabel(t, a)}</option>)}
+        </Select>
+        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.from')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={other.from} max={other.to || undefined} onChange={(v) => set({ from: v })} /></label>
+        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.to')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={other.to} min={other.from || undefined} onChange={(v) => set({ to: v })} /></label>
+        <label htmlFor="audit-system" className="flex items-center gap-2 text-meta"><Checkbox id="audit-system" checked={system} onCheckedChange={(v) => { setSystem(v === true); firstPage() }} />{t('audit.filter.system')}</label>
       </ListToolbar>
       {/* the count of the lines that match (the cut-off said in it) and Export CSV of them */}
       <ListSummary id="audit" className="mb-2"
@@ -118,7 +153,7 @@ export default function AuditSection() {
                 <div className="grid gap-0.5 text-meta">
                   <span className="font-medium">{actionLabel(t, r.action)}</span>
                   <span className="break-words">{named(r.target)}{r.detail ? `: ${CODE.test(r.detail) ? detailText(r.detail) : named(r.detail)}` : ''}</span>
-                  <span className="text-caption text-muted">{fmtDateTime(r.ts)}, {r.user}</span>
+                  <span className="text-caption text-muted">{[fmtDateTime(r.ts), r.user, r.ip, via(r.via), r.new_address ? t('audit.newAddress') : ''].filter(Boolean).join(', ')}</span>
                 </div>
               )}
               empty={t('audit.empty')} filtered={filtered} onClearFilters={clear}

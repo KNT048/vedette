@@ -274,7 +274,7 @@ var catalogue = []Entry{
 		Title:    "The mirror port receives no traffic",
 		Meaning:  "Attacks between your devices are not seen.",
 		Action:   "Check the cable and the mirror setting of the switch.",
-		Counts:   "no link, no traffic or only the box's own, at hours the port usually has traffic; not while the sensor is offline",
+		Counts:   "no link, no traffic or only the box's own; not while the sensor is offline",
 		EndsWhen: "Traffic arrives."},
 	{Code: "agent.quiet", Area: AreaAgents, Alert: true, SelfEnds: true,
 		Levels:   []Step{{Level: High, When: "a server, an hour past its usual interval"}, {Level: Low, When: "a computer or an unknown kind, after 14 days"}},

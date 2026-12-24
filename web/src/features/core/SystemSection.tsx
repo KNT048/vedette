@@ -157,13 +157,18 @@ function useRows(): { rows: Row[]; loading: boolean } {
 
 const MORE_ROWS = 6
 
+// How much a row asks of a person, the most first.
+const RANK: Record<StateTone, number> = { danger: 0, warn: 1, accent: 2, ok: 3, off: 4 }
+
 /** The rows with the open problems of the System log laid over them. `problems` comes most serious first. */
 function withProblems(rows: Row[], problems: HealthProblem[], t: TFunction<'core'>): Row[] {
   const byRow = new Map<string, HealthProblem[]>()
   const alone: HealthProblem[] = []
   for (const p of problems) {
     const id = healthRowOf(p.code)
-    if (id && rows.some((r) => r.id === id)) byRow.set(id, [...(byRow.get(id) ?? []), p])
+    const row = rows.find((r) => r.id === id)
+    // A lesser problem never takes the place of a row's own worse warning: it gets a row of its own.
+    if (row && !((row.tone === 'danger' || row.tone === 'warn') && RANK[levelTone(p.level)] > RANK[row.tone])) byRow.set(row.id, [...(byRow.get(row.id) ?? []), p])
     else alone.push(p)
   }
   const out = rows.map((r): Row => {
@@ -214,9 +219,8 @@ export default function SystemSection() {
   // what a row says by its own facts, with no problem in the log behind it
   const attention = (checked ? withProblems(facts, health.data!.items.filter((p) => p.alert), t).filter((r) => facts.includes(r)) : rows).filter((r) => r.tone === 'warn' || r.tone === 'danger').length
   const summary = [problems ? t('system.meta.problems', { count: problems }) : null, attention ? t('system.meta.attention', { count: attention }) : null].filter(Boolean).join(' ')
-  const order: Record<StateTone, number> = { danger: 0, warn: 1, accent: 2, ok: 3, off: 4 }
   // What needs a person first; the rest in the fixed order above
-  const sorted = [...rows].sort((a, b) => Math.min(order[a.tone], 2) - Math.min(order[b.tone], 2))
+  const sorted = [...rows].sort((a, b) => Math.min(RANK[a.tone], 2) - Math.min(RANK[b.tone], 2))
   return (
     <>
       <PageHeader title={t('settings.system')} meta={loading ? t('system.meta.loading') : <>

@@ -6,7 +6,7 @@ import { peek } from '@/mocks/db'
 import { auditStore } from '@/mocks/stores'
 import { LOG_CATEGORIES, type LogCategory } from './logCategories'
 
-export const CHAIN_NOTE = 'Chained categories (audit, response, ai_activity): hash = lowercase hex SHA-256(prev_hash + "\\n" + canonical JSON of the entry without hash and seq, keys sorted; prev_hash is part of the entry). Rows are exported as stored; chains says where each chain starts (anchor) and ends (head_hash, count).'
+export const CHAIN_NOTE = 'Chained categories (audit, response, ai_activity): hash = lowercase hex SHA-256(prev_hash + "\\n" + canonical JSON of the entry without hash and seq, keys sorted; prev_hash is part of the entry). A key an entry leaves out (ip, via and session of an audit entry without them) is not part of its hash. Rows are exported as stored; chains says where each chain starts (anchor) and ends (head_hash, count).'
 const GENESIS = '0'.repeat(64)
 
 // A key is secret when, lower-cased and without - or _, it contains one of these words (or is `key`). Hash fields and the

@@ -46,7 +46,7 @@ func TestAuthenticate(t *testing.T) {
 	}
 
 	p, err := env.Svc.Sessions.Authenticate(reqWith(res, "GET", ""))
-	if err != nil || p != (server.Principal{ID: u.ID, Email: u.Email, Role: routes.Viewer}) {
+	if err != nil || p != (server.Principal{ID: u.ID, Email: u.Email, Role: routes.Viewer, SessionID: res.Session.SessionID}) {
 		t.Fatalf("principal = %+v, %v", p, err)
 	}
 	// The role comes from the database on every request, not from the cookie.

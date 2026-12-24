@@ -35,7 +35,8 @@ const (
 	maxDetail = 2000 // characters
 )
 
-// Entry is what a handler records. User is an email or "system".
+// Entry is what a handler records. User is an email or "system". Where the action came from is not part of it: Append reads it
+// from the context (Origin).
 type Entry struct {
 	User   string
 	Action string // "<module>.<what>"; the part before the first dot is the group
@@ -89,15 +90,43 @@ func New(clock func() time.Time) *Log {
 	return &Log{now: clock}
 }
 
-// hashEntry computes a row's hash (chain.HashCanonical adds prev_hash to the entry). The hashed
-// entry is every column except hash and seq; a NULL detail is hashed as null. Append stores NULL
-// for an empty detail, so an empty detail and a missing one are the same thing.
-func hashEntry(prev, id, ts, user, action, target string, detail *string) (string, error) {
+// hashEntry computes a row's hash (chain.HashCanonical adds prev_hash to the entry). The hashed entry is every column except hash
+// and seq. A NULL detail is hashed as null (Append stores NULL for an empty detail, so an empty detail and a missing one are the
+// same thing). The origin columns (ip, via, session) are hashed only when they hold a value, so a row written before they existed
+// keeps its hash, and a row whose value was removed afterwards no longer matches it.
+func hashEntry(prev, id, ts, user, action, target string, detail, ip, via, session *string) (string, error) {
 	m := map[string]any{"id": id, "ts": ts, "user": user, "action": action, "target": target, "detail": nil}
 	if detail != nil {
 		m["detail"] = *detail
 	}
+	for k, v := range map[string]*string{"ip": ip, "via": via, "session": session} {
+		if v != nil {
+			m[k] = *v
+		}
+	}
 	return chain.HashCanonical(prev, m)
+}
+
+// originOf is what a row written under ctx records: the origin set where the request entered, and for an action of the box's own
+// ("system", "system:<part>") without one, via system. An action of a person without an origin records nothing.
+func originOf(ctx context.Context, user string) (ip, via, session *string) {
+	o, ok := OriginFrom(ctx)
+	if !ok {
+		if user != "system" && !strings.HasPrefix(user, "system:") {
+			return nil, nil, nil
+		}
+		o = Origin{Via: ViaSystem}
+	}
+	str := func(s string) *string {
+		if s == "" {
+			return nil
+		}
+		return &s
+	}
+	if o.IP.IsValid() {
+		ip = str(o.IP.Unmap().WithZone("").String())
+	}
+	return ip, str(string(o.Via)), str(o.Session)
 }
 
 // Append adds one row inside the caller's transaction, so a failure here rolls the caller's change back (POST-3).
@@ -128,12 +157,14 @@ func (l *Log) Append(ctx context.Context, tx *sql.Tx, e Entry) error {
 	if e.Detail != "" {
 		detail = &e.Detail
 	}
-	hash, err := hashEntry(prev, id, ts, e.User, e.Action, e.Target, detail)
+	ip, via, session := originOf(ctx, e.User)
+	hash, err := hashEntry(prev, id, ts, e.User, e.Action, e.Target, detail, ip, via, session)
 	if err != nil {
 		return fmt.Errorf("audit: hash entry: %w", err)
 	}
 	err = q.InsertAudit(ctx, coredb.InsertAuditParams{
 		ID: id, PrevHash: prev, Hash: hash, Ts: ts, User: e.User, Action: e.Action, Target: e.Target, Detail: detail,
+		Ip: ip, Via: via, Session: session,
 	})
 	if err != nil {
 		return fmt.Errorf("audit: insert: %w", err)
@@ -180,7 +211,7 @@ func verify(ctx context.Context, db *sql.DB, page int64, afterPage func()) (chai
 		}
 		for _, r := range rows {
 			// A hash that cannot be recomputed (a column holding invalid UTF-8) counts as a broken row.
-			recomputed, herr := hashEntry(r.PrevHash, r.ID, r.Ts, r.User, r.Action, r.Target, r.Detail)
+			recomputed, herr := hashEntry(r.PrevHash, r.ID, r.Ts, r.User, r.Action, r.Target, r.Detail, r.Ip, r.Via, r.Session)
 			if herr != nil {
 				recomputed = ""
 			}

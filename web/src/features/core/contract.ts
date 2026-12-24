@@ -124,16 +124,22 @@ export const OidcCallback = z.object({ code: z.string(), state: z.string(), bind
 export const OidcTest = z.object({ ok: z.literal(true), endpoints: z.record(z.string(), z.string()) })
 
 // ---- audit ----
-export const AuditRow = z.object({ id: z.string(), ts, user: z.string(), action: z.string(), target: z.string(), detail: z.string().optional() })
+export const AuditRow = z.object({ id: z.string(), ts, user: z.string(), action: z.string(), target: z.string(), detail: z.string().optional(),
+  ip: z.string().optional().describe('The address the action came from; absent for the box\'s own actions, the command line and lines of older versions'),
+  via: z.string().optional().describe('How it reached the box: web, sso, token, mcp, approval, cli or system; absent on lines of older versions'),
+  via_gateway: z.boolean().optional().describe('ip is the gateway of the container\'s network, so it does not name the machine that acted'),
+  new_address: z.boolean().optional().describe('The first line of this person from this address, while the log already had them coming from another') })
 export const AuditQuery = z.object({ q: z.string().optional(),
   actions: z.string().optional().describe('With q: comma-separated action codes whose label on the screen contains the search text; a line of one of these actions matches q too (the box stores codes, the screen shows labels). At most 400 codes'),
-  user: z.string().optional(), group: z.string().optional(), from: z.string().optional(), to: z.string().optional(),
+  user: z.string().optional(), ip: z.string().optional().describe('Only lines from this IP address'), action: z.string().optional().describe('Only lines of this action code'),
+  group: z.string().optional(), from: z.string().optional(), to: z.string().optional(),
   actor: z.enum(['people']).optional().describe('people: leave out the automatic lines (user "system" or "system:<part>"), so what people and tools did stands out') })
 export const AuditListQuery = AuditQuery.extend({
   offset: z.string().regex(/^[0-9]{1,7}$/).optional().describe('Matching rows to skip, newest first (default 0): the page of the list'),
   limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),
 })
 export const AuditResult = z.object({ items: z.array(AuditRow), total: z.number(), users: z.array(z.string()), groups: z.array(z.string()),
+  ips: z.array(z.string()).describe('The addresses present in the log'), actions: z.array(z.string()).describe('The action codes present in the log'),
   names: z.record(z.string(), z.string()).describe('Display names of the devices and findings whose ids appear in the target or detail of these rows (id to name); an id the box no longer has is left out') })
 
 // ---- updates ----

@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
@@ -299,9 +300,13 @@ func TestContract_INV2_EveryCoreMutationIsAudited(t *testing.T) {
 			sw = w
 		}
 		before := sw.env.Count(t, "SELECT count(*) FROM core_audit")
+		last := sw.env.Count(t, "SELECT COALESCE(MAX(seq), 0) FROM core_audit")
 		r := st.run()
 		if r.Code >= 400 {
 			t.Fatalf("%s = %d %s", st.op, r.Code, r.Raw)
+		}
+		if n := sw.env.Count(t, fmt.Sprintf("SELECT count(*) FROM core_audit WHERE seq > %d AND via IS NULL", last)); n != 0 {
+			t.Errorf("%s left %d core_audit rows that do not say how the action reached the box", st.op, n)
 		}
 		if wrote := wroteRow[st.op]; wrote != nil {
 			if !wrote(sw) {

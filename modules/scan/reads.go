@@ -3,10 +3,13 @@ package scan
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/knt048/vedette/core/audit"
 )
 
 // RetentionDays is how long the probe log is kept (INV-7: at least 90 days; the GUI says 90).
@@ -53,6 +56,17 @@ func csvCell(s string) string {
 		return "'" + s
 	}
 	return s
+}
+
+// auditProbeExport records that user downloaded the probe log.
+func (s *Service) auditProbeExport(ctx context.Context, user string) error {
+	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "scan.probes_export", Target: "probes.csv"})
+	})
+	if err != nil {
+		return fmt.Errorf("scan: recording the download: %w", err)
+	}
+	return nil
 }
 
 // ProbesCSV is the whole probe log as CSV, newest first: time, target, name, template, request, result.

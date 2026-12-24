@@ -26,6 +26,8 @@ type Rows struct {
 	SQL  string
 	Args []any
 	JSON []string // columns that hold JSON text: embedded as JSON, not as a string
+	// OmitNull are columns left out of a row where they are NULL: columns a chained row's hash covers only when they hold a value.
+	OmitNull []string
 	// Chain is the name of the hash chain (core_chain_head.chain: core_audit, ai_activity, resp_log) when the rows are
 	// that chain: Write then reads the anchor and the head in the same transaction and calls ReportChain. The SELECT
 	// must return prev_hash and hash.
@@ -85,17 +87,22 @@ func (q Rows) Write(ctx context.Context, db *sql.DB, w io.Writer) error {
 		if err := rows.Scan(ptrs...); err != nil {
 			return fmt.Errorf("logexport: scan: %w", err)
 		}
-		o := &object{keys: cols, vals: make([]any, len(cols))}
+		o := &object{keys: make([]string, 0, len(cols)), vals: make([]any, 0, len(cols))}
 		for i, v := range vals {
-			if o.vals[i], err = jsonValue(v, isJSON[i]); err != nil {
+			if v == nil && slices.Contains(q.OmitNull, cols[i]) {
+				continue
+			}
+			val, err := jsonValue(v, isJSON[i])
+			if err != nil {
 				return fmt.Errorf("logexport: column %s: %w", cols[i], err)
 			}
+			o.keys, o.vals = append(o.keys, cols[i]), append(o.vals, val)
 		}
 		if q.Chain != "" {
 			if n == 0 {
-				firstPrev, _ = o.vals[prevAt].(string)
+				firstPrev = text(vals[prevAt])
 			}
-			lastHash, _ = o.vals[hashAt].(string)
+			lastHash = text(vals[hashAt])
 		}
 		n++
 		line.Reset()
@@ -118,6 +125,17 @@ func (q Rows) Write(ctx context.Context, db *sql.DB, w io.Writer) error {
 	}
 	ReportChain(ctx, info)
 	return nil
+}
+
+// text is a column value as a string, "" when it holds none.
+func text(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case []byte:
+		return string(x)
+	}
+	return ""
 }
 
 // chainInfo reads the anchor and the head of the chain in tx and compares them with what was exported.

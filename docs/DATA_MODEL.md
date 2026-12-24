@@ -301,7 +301,9 @@ A finding is one CVE on one software line of one device. Its columns fall in thr
 
 - **Formula** (`core/chain`): `hash` = lowercase hex SHA-256 of `prev_hash` + `"\n"` + `canon(entry)`, where `entry` is every
   field of the row except `hash` and `seq`, and `canon` is JSON with keys sorted by code point, no whitespace, no HTML escaping.
-  The first row's `prev_hash` is 64 zeros. Shared test vectors: `modules/core/testdata/chain_vectors.json`.
+  The first row's `prev_hash` is 64 zeros. Shared test vectors: `modules/core/testdata/chain_vectors.json`. One exception:
+  `core_audit.ip`, `via` and `session` are part of `entry` only when they hold a value, so rows written before those columns
+  keep their hash, and a row whose value was removed no longer verifies.
 - **Writing.** A row is appended in the same transaction as the change it records, and `chainhead.Advance` moves
   `core_chain_head` (newest hash and row count) in that transaction. Triggers refuse updates and `INSERT OR REPLACE`.
 - **Verification** reads the chain from the anchor or the genesis value and checks every link and the head; deleting the newest

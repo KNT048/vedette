@@ -242,6 +242,9 @@ func TestContract_INV2_ScopeIsEnforced(t *testing.T) {
 		t.Fatal("a refused call read the source")
 	}
 	audits := w.auditRows("mcp.call")
+	if v := w.scalar(`SELECT group_concat(DISTINCT via || ' ' || ip) FROM core_audit WHERE action = 'mcp.call'`); v != "mcp 192.0.2.1" {
+		t.Fatalf("where the calls came from = %q", v)
+	}
 	if len(audits) != 4 || audits[0] != "mcp:feeds only|feeds only|tool list_assets, refused, scope assets missing, token …"+last4(w) {
 		t.Fatalf("audit = %v", audits)
 	}
@@ -291,6 +294,9 @@ func TestContract_INV6_INV8_ArgumentsCheckedAndNotAudited(t *testing.T) {
 	}
 	structured(t, c.call("lookup_cve", map[string]any{"cve": "cve-2024-21762"}))
 	audits := w.auditRows("mcp.call")
+	if v := w.scalar(`SELECT group_concat(DISTINCT via || ' ' || ip) FROM core_audit WHERE action = 'mcp.call'`); v != "mcp 192.0.2.1" {
+		t.Fatalf("where the calls came from = %q", v)
+	}
 	if len(audits) != len(bad)+2 {
 		t.Fatalf("%d audit rows for %d calls", len(audits), len(bad)+2)
 	}

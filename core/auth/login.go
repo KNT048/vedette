@@ -275,7 +275,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (LoginResult, err
 		if err != nil {
 			return LoginResult{}, nil, err
 		}
-		if err := s.audit.Append(ctx, tx, audit.Entry{User: row.Email, Action: "auth.login", Target: row.Email}); err != nil {
+		if err := s.audit.Append(inSession(ctx, sess.SessionID), tx, audit.Entry{User: row.Email, Action: "auth.login", Target: row.Email}); err != nil {
 			return LoginResult{}, nil, err
 		}
 		u := userFrom(row)

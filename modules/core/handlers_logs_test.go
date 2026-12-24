@@ -275,6 +275,11 @@ func TestLogsExport_TheDownloadIsAuditedAndTheChainVerifiesOffline(t *testing.T)
 		if d, ok := e["detail"].(string); ok {
 			entry["detail"] = d
 		}
+		for _, k := range []string{"ip", "via", "session"} { // hashed only when the row holds them
+			if v, ok := e[k]; ok {
+				entry[k] = v
+			}
+		}
 		sum, err := chain.HashCanonical(str("prev_hash"), entry)
 		if err != nil {
 			t.Fatal(err)
@@ -292,6 +297,11 @@ func TestLogsExport_TheDownloadIsAuditedAndTheChainVerifiesOffline(t *testing.T)
 		entry := map[string]any{"id": str("id"), "ts": str("ts"), "user": str("user"), "action": str("action"), "target": str("target"), "detail": nil}
 		if d, ok := e["detail"].(string); ok {
 			entry["detail"] = d
+		}
+		for _, k := range []string{"ip", "via", "session"} { // hashed only when the row holds them
+			if v, ok := e[k]; ok {
+				entry[k] = v
+			}
 		}
 		sum, _ := chain.HashCanonical(str("prev_hash"), entry)
 		v.Add(str("id"), str("prev_hash"), str("hash"), sum)
@@ -550,7 +560,7 @@ func TestLogsExport_TheAuditRowsOfARealSessionHoldNoSecret(t *testing.T) {
 	}
 	for _, row := range f.Categories.Audit {
 		for k, v := range row {
-			if logexport.IsSecretKey(k) {
+			if k != "session" && logexport.IsSecretKey(k) { // the session's id, never its token
 				t.Errorf("audit row has a secret-looking key %q: %v", k, row)
 			}
 			if s, ok := v.(string); ok {

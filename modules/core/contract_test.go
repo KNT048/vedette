@@ -401,7 +401,7 @@ func TestContract_AuditHashPreimage(t *testing.T) {
 		}
 	}
 	prev := chain.Genesis
-	rows, err := db.Reader().QueryContext(t.Context(), "SELECT id, prev_hash, hash, ts, user, action, target, detail FROM core_audit ORDER BY seq")
+	rows, err := db.Reader().QueryContext(t.Context(), "SELECT id, prev_hash, hash, ts, user, action, target, detail, ip, via, session FROM core_audit ORDER BY seq")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,8 +409,8 @@ func TestContract_AuditHashPreimage(t *testing.T) {
 	n := 0
 	for rows.Next() {
 		var id, p, hash, ts, user, action, target string
-		var detail sql.NullString
-		if err := rows.Scan(&id, &p, &hash, &ts, &user, &action, &target, &detail); err != nil {
+		var detail, ip, via, session sql.NullString
+		if err := rows.Scan(&id, &p, &hash, &ts, &user, &action, &target, &detail, &ip, &via, &session); err != nil {
 			t.Fatal(err)
 		}
 		var d any
@@ -418,6 +418,11 @@ func TestContract_AuditHashPreimage(t *testing.T) {
 			d = detail.String
 		}
 		entry := map[string]any{"id": id, "ts": ts, "user": user, "action": action, "target": target, "detail": d, "prev_hash": p}
+		for k, v := range map[string]sql.NullString{"ip": ip, "via": via, "session": session} {
+			if v.Valid { // the origin is hashed only when the row holds it
+				entry[k] = v.String
+			}
+		}
 		canon, err := chain.Canon(entry)
 		if err != nil {
 			t.Fatal(err)

@@ -70,6 +70,34 @@ describe('the search of the shell', () => {
     expect(await names()).toEqual(['Look up “logs” on this box'])
   })
 
+  it('typed words answer Enter after the list has closed', async () => {
+    const u = userEvent.setup()
+    renderApp('/')
+    const box = await field()
+    await u.type(box, 'qnap{Tab}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await u.tab({ shift: true })
+    expect(box).toHaveFocus()
+    await u.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: /search/i })).toBeInTheDocument()
+  })
+
+  it('an operator is not offered the network scan, which only an administrator starts', async () => {
+    const u = userEvent.setup()
+    renderApp('/', { role: 'operator' })
+    await u.type(await field(), 'scan')
+    expect(await names()).not.toContain('Scan now')
+    expect(await names()).toContain('ScansAssets')
+  })
+
+  it('an action works from its own page too', async () => {
+    const u = userEvent.setup()
+    renderApp('/devices')
+    await screen.findByRole('heading', { level: 1, name: 'Devices' })
+    await u.type(await field(), 'add a dev{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'Add a device' })).toBeInTheDocument()
+  })
+
   it('a press outside closes the list and keeps what was typed', async () => {
     const u = userEvent.setup()
     renderApp('/')

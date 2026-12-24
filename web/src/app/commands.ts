@@ -22,7 +22,7 @@ export interface Command {
 
 const ACTIONS: { id: string; to: string; icon: LucideIcon; module: ModuleId; min: 'viewer' | 'operator' | 'admin' }[] = [
   { id: 'addDevice', to: '/devices?add=manual', icon: Plus, module: 'inventory', min: 'operator' },
-  { id: 'scan', to: '/scans', icon: ScanSearch, module: 'inventory', min: 'operator' },
+  { id: 'scan', to: '/scans', icon: ScanSearch, module: 'inventory', min: 'admin' },
   { id: 'addLogSource', to: '/logs?tab=sources&add=source', icon: Cable, module: 'logs', min: 'admin' },
   { id: 'backup', to: '/settings/data#backup', icon: Archive, module: 'core', min: 'admin' },
 ]

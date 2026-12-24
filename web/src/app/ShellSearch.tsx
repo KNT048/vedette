@@ -50,7 +50,7 @@ export function ShellSearch() {
 
   const typed = q.trim()
   const rows = useMemo((): Row[] => {
-    if (!open) return []
+    if (!open && !typed) return [] // closed over typed words, Enter still answers them
     const row = (group: Row['group']) => (c: Command): Row => ({ id: `${group}:${c.kind}:${c.to}`, to: c.to, label: c.label, place: c.place, icon: c.icon, group })
     if (!typed) {
       const recent = recentPages(me?.id).filter((to) => to !== pathname).map((to) => commands.find((c) => c.kind === 'page' && c.to === to)).filter((c): c is Command => !!c)
@@ -64,7 +64,7 @@ export function ShellSearch() {
   }, [open, typed, commands, me?.id, pathname, t])
   const active = rows[Math.min(at, rows.length - 1)]
 
-  useEffect(() => { if (active) document.getElementById(`${id}-${active.id}`)?.scrollIntoView?.({ block: 'nearest' }) }, [active, id])
+  useEffect(() => { if (open && active) document.getElementById(`${id}-${active.id}`)?.scrollIntoView?.({ block: 'nearest' }) }, [open, active, id])
 
   function go(r: Row) {
     setOpen(false); setQ(''); setAt(0)
@@ -73,7 +73,7 @@ export function ShellSearch() {
   }
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (active && (open || typed)) go(active)
+    if (active) go(active)
   }
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return // a word still being composed (an input method) owns its keys

@@ -1067,7 +1067,8 @@ type DistroPackage struct{ Distro, Release, Package string }
 // not affected, affected with no fix yet (open) and being triaged, of the CVEs the catalogue holds (the stored rows are of every
 // CVE; one the catalogue lacks reaches nothing until it is in). Each such statement decides the pair of an installation of the
 // distribution's own build, or names why it stays undecided, so every one reaches the match pass, before or without NVD naming the
-// upstream product (a CVE only the distribution lists for its package is a pair all the same). Sorted.
+// upstream product (a CVE only the distribution lists for its package is a pair all the same). The catalogue is asked row by row
+// (EXISTS): with IN the planner starts from every CVE of the catalogue instead of the packages. Sorted.
 func (s *Store) DistroCVEs(ctx context.Context, pkgs []DistroPackage) ([]string, error) {
 	cves := map[string]bool{}
 	if err := s.triageCVEs(ctx, pkgs, cves); err != nil {
@@ -1085,7 +1086,7 @@ func (s *Store) DistroCVEs(ctx context.Context, pkgs []DistroPackage) ([]string,
 		got, err := stringSet(ctx, s.db.Reader(), `SELECT DISTINCT d.cve FROM json_each(?) j
 JOIN feeds_distro_fix d ON d.distro = json_extract(j.value, '$[0]') AND d.package = json_extract(j.value, '$[2]')
   AND (json_extract(j.value, '$[1]') = '' OR d.release = json_extract(j.value, '$[1]'))
-JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (SELECT cve FROM feeds_cve)`, string(part))
+JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = d.cve)`, string(part))
 		if err != nil {
 			return nil, err
 		}
@@ -1107,7 +1108,7 @@ func (s *Store) triageCVEs(ctx context.Context, pkgs []DistroPackage, cves map[s
 		want[p] = true
 	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_triage d
-JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (SELECT cve FROM feeds_cve)`)
+JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = d.cve)`)
 	if err != nil {
 		return fmt.Errorf("feeds: distribution CVEs: %w", err)
 	}
@@ -1146,9 +1147,9 @@ func (s *Store) DistroCVEsOf(ctx context.Context, pkgs []DistroPackage, cves []s
 			return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
 		}
 		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_fix d JOIN feeds_source s ON s.id = d.source_id
-WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1)) AND d.cve IN (SELECT cve FROM feeds_cve)
+WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = d.cve)
 UNION SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_triage d JOIN feeds_source s ON s.id = d.source_id
-WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1)) AND d.cve IN (SELECT cve FROM feeds_cve)`, string(part))
+WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = d.cve)`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
 		}

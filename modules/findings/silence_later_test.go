@@ -108,3 +108,18 @@ func TestSilence_AReleaseLineOutLongAfterTheCVE(t *testing.T) {
 		t.Fatalf("an open finding is held, never closed: %+v (held %q)", fs, fs[0].held())
 	}
 }
+
+// An end names a whole release: Java 8 Update 340 is not past "1.8.0" because the row beside it names update 333.
+func TestLineCameLater_AnEndIsAWholeRelease(t *testing.T) {
+	t.Parallel()
+	published := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	v := Vuln{Published: published, Ends: []ProductEnds{{Product: ProductRef{Vendor: "oracle", Product: "jre"}, UpTo: []string{"1.7.0", "1.8.0"}}},
+		Releases: relLines("oracle", "jre", ReleaseLine{Line: "8", Released: published.AddDate(1, 0, 0)}, ReleaseLine{Line: "21", Released: published.AddDate(1, 0, 0)})}
+	own := silExact(false, "cpe:2.3:a:oracle:jre:1.8.0:update333:*:*:*:*:*:*")
+	if _, _, ok := lineCameLater(v, own, "8.0.3400.10"); ok {
+		t.Error("Java 8 Update 340 was ruled out by a row of Java 8")
+	}
+	if line, _, ok := lineCameLater(v, own, "21.0.8"); !ok || line != "21" {
+		t.Errorf("Java 21: line %q, ok %v", line, ok)
+	}
+}

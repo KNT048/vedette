@@ -424,14 +424,15 @@ func lineCameLater(v Vuln, own []Affected, ver string) (line string, released ti
 			}
 			line, released, ok = l.Line, l.Released, true
 		}
-		read := false
+		read, whole := false, c
+		whole.Update = Attr{Kind: Any} // an end names a whole release (feeds ProductEnds), not the update the row c names
 		for _, e := range v.Ends {
 			if !e.Product.same(ref) {
 				continue
 			}
 			read = true
-			if e.Open || slices.ContainsFunc(e.Before, func(b string) bool { return !laterThan(c, b, ver) && !atFix(b, ver) }) ||
-				slices.ContainsFunc(e.UpTo, func(b string) bool { return !laterThan(c, b, ver) }) {
+			if e.Open || slices.ContainsFunc(e.Before, func(b string) bool { return !laterThan(whole, b, ver) && !atFix(b, ver) }) ||
+				slices.ContainsFunc(e.UpTo, func(b string) bool { return !laterThan(whole, b, ver) }) {
 				return "", time.Time{}, false
 			}
 		}

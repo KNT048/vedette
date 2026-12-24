@@ -109671,27 +109671,29 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// (distro_other_packages, distro_other_releases: the distribution lists the CVE for other packages or
 	// releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the
 	// CVE; distro_triage: the distribution states it is still triaging the CVE for this package;
-	// distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or
-	// unproved: the matcher decided the pair not affected (or ruled it out) and the closing gate does not
-	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
-	// pre_release_channel, kind_not_allowed, product_unproved, identity_rule or others_named;
-	// affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the
-	// vendor's advisory text, which the gate takes no proof from), or why the matcher left a pair it
-	// relates with no outcome (reading_untrusted: the version was read from the network and the CVE is on
-	// no exploited list; list_incomplete: a third party's list, or one that does not state every version's
-	// status, and the version is outside it; rows_name_other_release, rows_name_other_hardware,
-	// rows_name_other_product: the rows name other releases, hardware or products only; every_version_row:
-	// the row that names the line holds every version; exact_version_row: the data lists exactly this
-	// version as affected and no fixed release is known; vendor_rows_elsewhere: the vendor's rows place no
-	// release of the line; version_missing: the line has no version; windows_revision_missing: a Windows
-	// build without its update revision; version_not_comparable: the version cannot be compared with the
-	// rows; platform_unknown: the CVE affects some systems only and nothing tells which one the line runs
-	// on; no_proof: the version is outside the rows, with nothing that proves it not affected; guess: a
-	// sensor's guess, never matched), or an unnamed class: pairs the matcher reached and neither decided
-	// nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has
-	// no word on; other_record_unread: the rows name the product and give nothing the matcher compares;
-	// other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes
-	// were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
+	// distro_no_data: no data of that distribution; distro_loading: the distribution's data for the
+	// package has not arrived on the box yet (details: the feeds waited for), its CVEs are decided when it
+	// does; version_needed: the agent gave no package release), or unproved: the matcher decided the pair
+	// not affected (or ruled it out) and the closing gate does not prove it (details: the gate's cause,
+	// such as no_proof, line_not_stated, origin_other_build, pre_release_channel, kind_not_allowed,
+	// product_unproved, identity_rule or others_named; affected_stated: the gate reads a statement that it
+	// is affected; vendor_advisory: settled from the vendor's advisory text, which the gate takes no proof
+	// from), or why the matcher left a pair it relates with no outcome (reading_untrusted: the version was
+	// read from the network and the CVE is on no exploited list; list_incomplete: a third party's list, or
+	// one that does not state every version's status, and the version is outside it;
+	// rows_name_other_release, rows_name_other_hardware, rows_name_other_product: the rows name other
+	// releases, hardware or products only; every_version_row: the row that names the line holds every
+	// version; exact_version_row: the data lists exactly this version as affected and no fixed release is
+	// known; vendor_rows_elsewhere: the vendor's rows place no release of the line; version_missing: the
+	// line has no version; windows_revision_missing: a Windows build without its update revision;
+	// version_not_comparable: the version cannot be compared with the rows; platform_unknown: the CVE
+	// affects some systems only and nothing tells which one the line runs on; no_proof: the version is
+	// outside the rows, with nothing that proves it not affected; guess: a sensor's guess, never matched),
+	// or an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is
+	// told why (other_distro_silent: a distribution's package its data has no word on;
+	// other_record_unread: the rows name the product and give nothing the matcher compares; other_dropped:
+	// matched on the name alone or an old entry, not listed). A pass counted before causes were kept names
+	// an undecided reason (Undecided.reason), ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a
@@ -135033,11 +135035,12 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
 	// distribution was recorded on it waits for the next match to be counted here.
 	DistroWaiting []FindingsGetFindingsOverviewOKPossibleDistroWaitingItem `json:"distro_waiting"`
-	// What Needs review lists in each group, as it lists it: a row per CVE and software line of a device;
-	// the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one);
-	// a line waiting for its version and a program out of support (support_ended) are one item each under
-	// you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a
-	// person, the number of the Needs review tab, is you and confirm together.
+	// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+	// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+	// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+	// version, system or package release), a line with no version and a program out of support
+	// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+	// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
 	Groups FindingsGetFindingsOverviewOKPossibleGroups `json:"groups"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
@@ -135527,11 +135530,12 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 	s.Name = val
 }
 
-// What Needs review lists in each group, as it lists it: a row per CVE and software line of a device;
-// the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one);
-// a line waiting for its version and a program out of support (support_ended) are one item each under
-// you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a
-// person, the number of the Needs review tab, is you and confirm together.
+// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+// version, system or package release), a line with no version and a program out of support
+// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
 type FindingsGetFindingsOverviewOKPossibleGroups struct {
 	Checking  int `json:"checking"`
 	Confirm   int `json:"confirm"`
@@ -138260,11 +138264,12 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
 	// distribution was recorded on it waits for the next match to be counted here.
 	DistroWaiting []FindingsGetFindingsPossibleOKCountsDistroWaitingItem `json:"distro_waiting"`
-	// What Needs review lists in each group, as it lists it: a row per CVE and software line of a device;
-	// the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one);
-	// a line waiting for its version and a program out of support (support_ended) are one item each under
-	// you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a
-	// person, the number of the Needs review tab, is you and confirm together.
+	// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+	// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+	// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+	// version, system or package release), a line with no version and a program out of support
+	// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+	// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
 	Groups FindingsGetFindingsPossibleOKCountsGroups `json:"groups"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
@@ -138754,11 +138759,12 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetNa
 	s.Name = val
 }
 
-// What Needs review lists in each group, as it lists it: a row per CVE and software line of a device;
-// the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one);
-// a line waiting for its version and a program out of support (support_ended) are one item each under
-// you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a
-// person, the number of the Needs review tab, is you and confirm together.
+// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+// version, system or package release), a line with no version and a program out of support
+// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
 type FindingsGetFindingsPossibleOKCountsGroups struct {
 	Checking  int `json:"checking"`
 	Confirm   int `json:"confirm"`
@@ -196645,7 +196651,8 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	Late bool `json:"late"`
 	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
 	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
-	// without them; empty otherwise.
+	// without them, and the feeds of its distribution ("ubuntu-osv") whose data for its packages has not
+	// arrived yet: those packages wait, undecided, and are decided when it does; empty otherwise.
 	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
@@ -201679,7 +201686,8 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	Late bool `json:"late"`
 	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
 	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
-	// without them; empty otherwise.
+	// without them, and the feeds of its distribution ("ubuntu-osv") whose data for its packages has not
+	// arrived yet: those packages wait, undecided, and are decided when it does; empty otherwise.
 	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.

@@ -96,8 +96,9 @@ func laterEnd(a, b string) string {
 }
 
 // askLineEnds asks, once per start, for a pull of the support source when it is on, pulled before and no stored release line has an
-// end day: the rows were written before the column existed (migration 0024), and the next scheduled pull may be a day away. The
-// source is asked without validators, so the pull reads the whole file. A failure to read is logged: the schedule pulls it.
+// end day: the rows were written before the column existed (migration 0024), and the next scheduled pull may be a day away. The line
+// sources that are on are asked with it: the same older release kept their statements of the catalogue's CVEs only. After a start every
+// one of them reads its whole file, whatever it read before. A failure to read is logged: the schedule pulls them.
 func (s *Service) askLineEnds(ctx context.Context) {
 	var owed bool
 	err := s.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_source f WHERE f.id = ?1 AND f.builtin = 1 AND f.enabled = 1 AND f.last_success IS NOT NULL
@@ -107,8 +108,23 @@ AND EXISTS (SELECT 1 FROM feeds_release_line r WHERE r.source_id = f.id) AND NOT
 		s.Log.WarnContext(ctx, "reading whether the release lines owe their end days failed", "error", err)
 		return
 	}
-	if owed {
-		s.request(eolFeedID, false)
+	if !owed {
+		return
+	}
+	s.request(eolFeedID, false)
+	srcs, err := s.st.sources(ctx)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading which line sources owe their other statements failed", "error", err)
+		return
+	}
+	cat, err := lineCat()
+	if err != nil {
+		return // logged where the sources are pulled
+	}
+	for _, r := range srcs {
+		if src, ok := cat.sources[r.ID]; ok && !src.ByName && r.Enabled && r.LastSuccess != nil { // a by-name source kept every statement
+			s.request(r.ID, false)
+		}
 	}
 }
 

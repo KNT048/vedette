@@ -123,7 +123,7 @@ func endedAt(l ReleaseLine, now time.Time) bool { return !l.EOL.IsZero() && !l.E
 // fixLeaves says the anchor's fix is a release on another line than the ended one, which its maker still supports: that update is the
 // action for the line, and it moves off it.
 func fixLeaves(a anchor, r installedRelease, rs []ProductReleases, ended ReleaseLine, now time.Time) bool {
-	if a.kind != AnchorFinding || !versioned(a.fix) {
+	if !versioned(a.fix) {
 		return false
 	}
 	ver := r.product.Canonical(a.fix.Version)

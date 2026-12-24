@@ -357,7 +357,8 @@ function olderBuildQuestions(): QuestionRecord[] {
 }
 
 /** CVEs an update their line already needs covers: five on the web server's WordPress (the update to 7.1.5 is By fix's step, the
- *  finding behind it is the anchor); and three on the recorder, whose release line the vendor no longer supports. */
+ *  finding behind it is the anchor) and three on the recorder, whose finding is fixed only by moving to another release. And the CVEs of
+ *  a program whose release line is out of support, on two computers. */
 function deferredQuestions(): QuestionRecord[] {
   const wp = { id: 's-web01-wp', name: 'WordPress website', version: '7.1.x' }
   const fw = { id: 's-nvr01-fw', name: 'Video Recorder Firmware', version: '4.2.0' }
@@ -365,9 +366,14 @@ function deferredQuestions(): QuestionRecord[] {
     id, kind: 'no_range_data', asset_id, software, cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], undecided: { reason: 'no_ranges' }, ...over,
   })
   const update: PossibleDeferred = { anchor: 'fv-web01-wp-1', anchor_cve: 'CVE-2026-119977', fix_key: 'wordpress:wordpress|update|7.1.5', kind: 'update', version: '7.1.5', raised: false }
+  const move: PossibleDeferred = { anchor: 'fv-nvr01-fw-1', anchor_cve: 'CVE-2020-900106', fix_key: null, kind: 'feature_update', version: null, raised: false }
+  const net = (id: string) => ({ id, name: '.NET Runtime', version: '6.0.25' })
+  const ended = { line: '6', ended: '2024-11-12', cve: null }
   return [
     ...[1, 2, 3, 4, 5].map((n) => q(`fq-web01-wp-${n}`, 'a-web01', wp, `CVE-2026-9003${String(n).padStart(2, '0')}`, { deferred: update })),
-    ...[1, 2, 3].map((n) => q(`fq-nvr01-fw-${n}`, 'a-nvr01', fw, `CVE-2021-9004${String(n).padStart(2, '0')}`, { ended: { line: '4', ended: null, cve: 'CVE-2020-900106' } })),
+    ...[1, 2, 3].map((n) => q(`fq-nvr01-fw-${n}`, 'a-nvr01', fw, `CVE-2021-9004${String(n).padStart(2, '0')}`, { deferred: move })),
+    ...[1, 2, 3, 4].map((n) => q(`fq-pc01-net-${n}`, 'a-pc01', net('s-pc01-net'), `CVE-2026-9005${String(n).padStart(2, '0')}`, { ended })),
+    ...[1, 2].map((n) => q(`fq-srvad-net-${n}`, 'a-srvad', net('s-srvad-net'), `CVE-2026-9005${String(n).padStart(2, '0')}`, { ended })),
   ]
 }
 

@@ -883,7 +883,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (no request of its own) it fills `feeds_release_line`: for every product the file names by a CPE of an application or an operating
   system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day, and `eol`, the day
   nobody maintains it any more (only when the source says it is not maintained: the later of its end of life and end of extended
-  support; a box that stored its lines before the column asks one pull at start, `TestReleaseLinesPull_StoredWithoutEndsAsksOneRead`); a CPE two
+  support; a box that stored its lines before the column asks one pull at start, and one of each line source that is on, whose older rows were kept for the catalogue's CVEs only: `TestReleaseLinesPull_StoredWithoutEndsAsksOneRead`); a CPE two
   products name (a core and its community package, a product and its fork: numbered differently) is ambiguous and gives none. Replaced
   whole with the support by each successful pull, which writes only the rows that differ (`TestApplyReleaseLines_SameResultAsReplacingEveryRow`, `TestApplySupport_SameResultAsReplacingEveryRow`), kept while the feed is off. `ReleaseLines` gives findings the lines of the products
   asked for while the feed is on (matched by normalised names, `productid.NormKey`, so what a product gets never depends on its spelling

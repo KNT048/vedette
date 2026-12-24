@@ -50,7 +50,7 @@ function items(device?: string | null): Item[] {
     || Number(POSSIBLE_EXPLOITED.has(b.cve)) - Number(POSSIBLE_EXPLOITED.has(a.cve)) || a.cve.localeCompare(b.cve))
 }
 
-const checkable = (it: Item) => !!it.key && !it.check
+const checkable = (it: Item) => !!it.key && !it.check && !endedOf(it) // a program out of support is not read one by one
 
 /** Waiting for the version of a line that has none (the server's PossibleItem.VersionWaiting): the line is one item (version_waiting),
  *  never a possible CVE of its own. */

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // The release lines come from the same products/full answer as the line support: every product it names by a CPE of an application or
@@ -168,13 +170,23 @@ func TestReleaseLinesPull_StoredWithoutEndsAsksOneRead(t *testing.T) {
 	if owed() {
 		t.Error("rows stored with their ends ask for no read")
 	}
-	write(t, e.db, func(tx *sql.Tx) error {
+	write(t, e.db, func(tx *sql.Tx) error { // as an older release left them, with one line source pulled and one never on
+		if _, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET enabled = 1, last_success = ? WHERE id = ?`, store.FormatTS(e.clock()), nodeLineFeedID); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_release_line SET eol = NULL`)
 		return err
 	})
 	if !owed() {
 		t.Fatal("rows without ends ask for no read")
 	}
+	if _, asked := e.svc.requestFor(nodeLineFeedID); !asked {
+		t.Error("the line source that kept the catalogue's CVEs only is not read again")
+	}
+	if _, asked := e.svc.requestFor(dotnetFeedID); asked {
+		t.Error("a line source that is off is asked")
+	}
+	e.only(eolFeedID)
 	if err := e.runPull(t.Context()); err != nil {
 		t.Fatal(err)
 	}

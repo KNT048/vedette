@@ -554,7 +554,7 @@ func isDay(s string) bool {
 }
 
 // buildLines pulls a line source (Node.js's index) or the support source (endoflife.date). The whole file every time (145 kB and
-// 3 MB, once a day): the stored rows keep only the catalogue's CVEs (INV-34), so a CVE that entered it since is read at the next pull.
+// 3 MB, once a day): what is stored is what this build reads of the file, never what an older one left.
 func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec Decoder) (pullPlan, error) {
 	switch dec {
 	case DecoderOracleCSAF:

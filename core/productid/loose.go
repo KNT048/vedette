@@ -60,7 +60,7 @@ func (c *keyCache) get(k string, f func() string) string {
 	return v
 }
 
-var makerKeys, looseKeys keyCache
+var makerKeys, makerBrands, looseKeys keyCache
 
 // MakerKey is the one comparison key of a maker's name: two names whose keys are equal are one maker (SameMaker also reads a whole-word
 // run of a longer legal name). It reads the organisation of a certificate subject ("CN=…, O=Microsoft Corporation, …"), drops an

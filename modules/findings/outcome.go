@@ -28,7 +28,7 @@ import (
 
 // MatchWait is how long a person's write waits in the request for the matches of its devices (Settle). A small device matches in well
 // under a second, so its result is in the answer; a device of a thousand findings takes seconds on a small box: it is answered pending,
-// and the page reads the result later, so nobody waits in front of a form.
+// at once when its last match ran longer than this, and the page reads the result later, so nobody waits in front of a form.
 const MatchWait = 1500 * time.Millisecond
 
 // SetMatchWait replaces MatchWait for this service: a test that reads a settled answer must not depend on how fast its machine is.
@@ -191,6 +191,12 @@ func (l *matchLedger) state(id string) (inflight bool, m matchMark, ok bool) {
 	l.init()
 	m, ok = l.last[id]
 	return l.inflight[id] > 0, m, ok
+}
+
+// took is how long the device's last match ran, 0 when none is known.
+func (l *matchLedger) took(id string) time.Duration {
+	_, m, _ := l.state(id)
+	return m.ended.Sub(m.started)
 }
 
 // waitIdle returns once no match a person's write asked for is running (tests).
@@ -437,7 +443,7 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 
 // matchNow matches devices for a person's write done at done, each in a goroutine of its own cut loose from the request (eventContext),
 // at most PersonMatchSlots at once on the box: it returns when every one ended or MatchWait passed (pending: one still runs, or waits
-// for a slot, and goes on), with the first failure that is not the device being gone. A device's match is skipped when one that read the write already ran: one that started after done, or, for a
+// for a slot, and goes on; at once when a device's last match ran longer than that), with the first failure that is not the device being gone. A device's match is skipped when one that read the write already ran: one that started after done, or, for a
 // device the write's events named (byEvents), one that read the event log past head (the reader, which picks the events up as the
 // write commits). A device only findings' own change named has no event to tell by: its match is skipped only by time.
 func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time, head int64, byEvents map[string]bool) (pending bool, failed error) {
@@ -466,6 +472,9 @@ func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time
 		wait := s.matchWait
 		if wait == 0 {
 			wait = MatchWait
+		}
+		if slices.ContainsFunc(devices, func(d string) bool { return s.matches.took(d) > wait }) {
+			wait = 0 // its last match ran past the wait: the result will be read later, so nobody waits for nothing
 		}
 		timer := time.NewTimer(wait)
 		defer timer.Stop()

@@ -444,6 +444,31 @@ func TestSettle_ASavedWriteWhoseResultCannotBeReadIsAnOutcome(t *testing.T) {
 	}
 }
 
+// A device whose last match ran past the wait is answered at once: its result would not be in the answer, so the person does not wait for it.
+func TestSettle_ADeviceThatMatchesSlowlyIsAnsweredAtOnce(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.SetMatchWait(time.Hour)
+	e.svc.matches.mark("a-1", matchMark{started: time.Now().Add(-2 * time.Hour)})
+	if err := e.svc.matches.acquire(t.Context(), "a-1"); err != nil { // its match does not end before the answer
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second) // a save that waits ends here, failed
+	defer cancel()
+	o, err := e.svc.Settle(ctx, []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	e.svc.matches.release("a-1")
+	if err != nil || o.State != oc.Pending || o.Follow == nil {
+		t.Fatalf("outcome %+v (%v), want pending at once, with how to follow it", o, err)
+	}
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// that match was quick: the next save waits for its result again
+	if o, err = e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.1.1")); err != nil || o.State != oc.Settled {
+		t.Fatalf("the next save: outcome %+v (%v), want settled", o, err)
+	}
+}
+
 // One device failing while another still matches is failed, with how to follow the other: the failure is not hidden by pending.
 func TestSettle_AFailureIsNotHiddenByAPendingMatch(t *testing.T) {
 	t.Parallel()

@@ -3,7 +3,11 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -173,6 +177,138 @@ func TestKeptLists_APullOrADeviceChangeComputesThemAgainUnasked(t *testing.T) {
 		if n, stale := mustByDevice(t, fh); n != 1 || stale {
 			t.Fatalf("after a device's change: open %d stale %v, want the new 1", n, stale)
 		}
+	})
+}
+
+// openList is By fix's first page narrowed by a status, as the Findings page asks for it when it opens.
+func openList(t *testing.T, fh *FindingHandlers, status string, offset int) (findings int, stale bool) {
+	t.Helper()
+	out, err := fh.FindingsGetFindingsFixes(t.Context(), oas.FindingsGetFindingsFixesParams{Status: oas.NewOptString(status),
+		Offset: oas.NewOptString(strconv.Itoa(offset)), Limit: oas.NewOptString("30")})
+	if err != nil {
+		t.Fatalf("the list of %s: %v", status, err)
+	}
+	return out.Findings, out.Stale.Or(false)
+}
+
+// The Findings page opens on the most urgent status with something in it, a list no default names. Its first answer is computed on the
+// request, never "being prepared"; from then on it is kept like the defaults: at once after a system's change and after a restart, and
+// computed anew for a person's own action.
+func TestKeptLists_TheListThePageOpensOnIsKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		if n, stale := openList(t, fh, "exploited", 0); n != 1 || stale {
+			t.Fatalf("the first opening: %d findings, stale %v, want 1 computed on the request", n, stale)
+		}
+		<-time.After(overviewQuiet) // the box keeps it once things are quiet
+		synctest.Wait()
+		ignoreSeeded(e)
+		e.svc.changed(t.Context()) // a match pass's write: no person
+		start := time.Now()
+		if n, stale := openList(t, fh, "exploited", 0); n != 1 || !stale || time.Since(start) != 0 {
+			t.Fatalf("after the system's change: %d findings, stale %v after %v, want the kept 1, stale, at once", n, stale, time.Since(start))
+		}
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil) // nothing kept in memory
+		if n, stale := openList(t, restarted, "exploited", 0); n != 1 || !stale || time.Since(start) != 0 {
+			t.Fatalf("after a restart: %d findings, stale %v after %v, want the kept 1, stale, at once", n, stale, time.Since(start))
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		if n, stale := openList(t, restarted, "exploited", 0); n != 0 || stale {
+			t.Fatalf("after the background pass: %d findings, stale %v, want the new 0", n, stale)
+		}
+		e.inv.mu.Lock()
+		e.inv.ignored = nil
+		e.inv.mu.Unlock()
+		e.svc.changed(personCtx(t)) // the person's own action: a device back in the lists
+		if n, stale := openList(t, restarted, "exploited", 0); n != 1 || stale {
+			t.Fatalf("after the person's action: %d findings, stale %v, want the new 1", n, stale)
+		}
+		synctest.Wait()
+	})
+}
+
+// Of the lists people opened only the last few stay, for a week after the last opening; another page of one, a search or a severity is
+// never kept.
+func TestKeptLists_OnlyTheLastListsOpenedStay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		opened := func() (out []string) {
+			<-time.After(overviewQuiet)
+			synctest.Wait()
+			fh.kept.mu.Lock()
+			defer fh.kept.mu.Unlock()
+			for _, o := range fh.kept.order[len(keptDefaults):] {
+				var a listArgs
+				if err := json.Unmarshal(o.args, &a); err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, fmt.Sprint(a.F.Layers))
+			}
+			if got := e.count(`SELECT count(*) FROM fnd_reads_kept`); got != len(keptDefaults)+len(out) {
+				t.Errorf("%d kept rows, want the %d defaults and the %d lists opened", got, len(keptDefaults), len(out))
+			}
+			return out
+		}
+		openList(t, fh, "exploited", 30)
+		if _, err := fh.FindingsGetFindingsFixes(t.Context(), oas.FindingsGetFindingsFixesParams{Q: oas.NewOptString("nas")}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fh.FindingsGetFindingsFixes(t.Context(), oas.FindingsGetFindingsFixesParams{Severity: oas.NewOptString("low")}); err != nil {
+			t.Fatal(err)
+		}
+		fh.StartKept(t.Context())
+		if got := opened(); got != nil {
+			t.Errorf("another page, a search and a severity are kept: %q", got)
+		}
+		for _, s := range []string{"under_attack", "exploited", "public_exploit", "under_attack", "critical_edge"} { // "exploited" was opened longest ago
+			*e.clock = e.clock.Add(time.Minute)
+			openList(t, fh, s, 0)
+		}
+		if got, want := opened(), []string{"[1]", "[3]", "[4]"}; !slices.Equal(got, want) {
+			t.Errorf("the lists kept after five openings: %q, want the last three %q", got, want)
+		}
+		*e.clock = e.clock.Add(keptOpenedFor - time.Hour)
+		openList(t, fh, "critical_edge", 0)
+		*e.clock = e.clock.Add(2 * time.Hour)
+		openList(t, fh, "critical_edge", 0)
+		if got, want := opened(), []string{"[4]"}; !slices.Equal(got, want) {
+			t.Errorf("the lists kept a week later: %q, want only the one opened since %q", got, want)
+		}
+	})
+}
+
+// A list opened every day stays, whatever its answer: one that did not change for days is still there after a restart. A request that
+// ends before its answer leaves nothing: no list kept, no computation running.
+func TestKeptLists_AnUnchangedListStaysAnAbandonedRequestLeavesNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		gone, cancel := context.WithCancel(t.Context())
+		cancel()
+		for limit := 1; limit <= 40; limit++ {
+			if _, err := fh.FindingsGetFindingsFixes(gone, oas.FindingsGetFindingsFixesParams{Status: oas.NewOptString("exploited"), Limit: oas.NewOptString(strconv.Itoa(limit))}); err == nil {
+				t.Fatal("an answer for a request that ended")
+			}
+		}
+		if n := len(fh.kept.order) - len(keptDefaults); n != 0 {
+			t.Fatalf("%d lists kept from requests that ended before their answer", n)
+		}
+		for range 9 {
+			openList(t, fh, "exploited", 0)
+			<-time.After(overviewQuiet)
+			synctest.Wait()
+			*e.clock = e.clock.Add(24 * time.Hour)
+		}
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
+		restarted.StartKept(t.Context())
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		e.svc.changed(t.Context()) // a match pass's write: a kept list answers stale, one computed on the request does not
+		if n, stale := openList(t, restarted, "exploited", 0); n != 1 || !stale {
+			t.Fatalf("a list opened every day for nine days, after a restart: %d findings, stale %v, want the kept 1", n, stale)
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
 	})
 }
 

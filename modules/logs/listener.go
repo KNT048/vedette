@@ -137,7 +137,11 @@ func (s *Service) runSyslog(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- srv.Run(runCtx) }()
 	s.listening.Store(srv)
-	defer s.listening.Store(nil)
+	s.listenSince.Store(s.now().UnixNano())
+	defer func() {
+		s.listening.Store(nil)
+		s.listenSince.Store(0)
+	}()
 	again := true // Run may not have opened the sockets yet: look once after the retry time whether it could
 	var tick <-chan time.Time
 	arm := func() {

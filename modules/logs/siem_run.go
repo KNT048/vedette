@@ -133,6 +133,9 @@ func (s *Service) siemChanged() {
 	s.siemCache.Store(nil) // first: a handler that reads the new generation then reads no configuration
 	s.siemQ.reset()        // records queued for the old setting are not sent to a new destination, and none built for it is added
 	s.siemMu.Unlock()
+	s.healthMu.Lock()
+	s.siem = siemState{tried: true} // a new setting has not failed yet
+	s.healthMu.Unlock()
 	select {
 	case s.siemReload <- struct{}{}:
 	default:
@@ -342,6 +345,7 @@ func (s *Service) runSiem(ctx context.Context) error {
 		_, err := s.sendOut(sctx, *cfg, recs)
 		cancel()
 		if err == nil {
+			s.noteSiem("")
 			s.siemQ.ack(upTo)
 			backoff = 0
 			continue
@@ -349,6 +353,7 @@ func (s *Service) runSiem(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		s.noteSiem(siemFailure(err, *cfg))
 		if backoff == 0 {
 			backoff = siemBackoff0
 		} else {

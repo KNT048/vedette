@@ -5,30 +5,15 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react
 import { SETTINGS_GROUPS, settingsSections, type SettingsGroupId, type SettingsSection } from '@/app/feature'
 import { EmptyState, Loading, ModuleOff } from '@/components/common/States'
 import { Input } from '@/components/ui/input'
-import { useModules } from '@/lib/modules'
-import { PageModule, scopeOf } from '@/lib/v1'
-import { useMe, type Role } from '@/lib/session'
+import { RANK, ownerOf, useAllowedSettings } from '@/app/allowed'
+import { PageModule } from '@/lib/v1'
 import { cn } from '@/lib/utils'
 
 // Settings: five labelled groups (Organization, Detection and data, Alerts and response, Integrations, System), a search that
 // filters them by name, description and the words people use for a setting ("backup", "2FA", "SPAN"), and one page per section.
 // From lg the groups are a sticky nav beside the page; on a phone /settings is an index of rows and a section page leads back to it.
 
-const RANK: Record<Role, number> = { viewer: 0, operator: 1, admin: 2 }
 const WIDE = '(min-width: 64rem)'
-
-/** The module a section belongs to for the v1 scope: the one whose switch it holds (switchOf), else its own. */
-const ownerOf = (s: SettingsSection) => s.switchOf ?? s.module
-
-/** The settings sections this person may see: the role is enough, the section's module is on, and it does not belong to a module this release does not offer. */
-function useAllowed() {
-  const me = useMe()
-  const mods = useModules()
-  if (!me.data || !mods.data) return { ready: false as const, list: [] }
-  const on = new Set(mods.data.modules.filter((m) => m.enabled).map((m) => m.id))
-  const hidden = (s: SettingsSection) => scopeOf(ownerOf(s), on.has(ownerOf(s))) === 'hidden'
-  return { ready: true as const, role: me.data.role, list: settingsSections.filter((s) => RANK[me.data!.role] >= RANK[s.minRole] && on.has(s.module) && !hidden(s)), on, hidden }
-}
 
 /** True from lg (the nav beside the page); true where the browser cannot tell (tests), so /settings keeps opening the first section. */
 function useWide() {
@@ -172,7 +157,7 @@ function SettingsHome({ list }: { list: SettingsSection[] }) {
 
 export function SettingsLayout() {
   const { t } = useTranslation('core')
-  const a = useAllowed()
+  const a = useAllowedSettings()
   const wide = useWide()
   const { section } = useParams()
   return (
@@ -192,7 +177,7 @@ export function SettingsLayout() {
 }
 
 export function SettingsIndex() {
-  const a = useAllowed()
+  const a = useAllowedSettings()
   const wide = useWide()
   if (!a.ready) return <Loading />
   const first = a.list.find((s) => !s.to)
@@ -202,7 +187,7 @@ export function SettingsIndex() {
 
 function SettingsNotFound() {
   const { t } = useTranslation('core')
-  const a = useAllowed()
+  const a = useAllowedSettings()
   const first = a.list.find((s) => !s.to)
   return (
     <EmptyState title={t('settings.notFound.title')} action={first ? <Link className="link" to={`/settings/${first.id}`}>{t('settings.notFound.back', { name: t(first.label) })}</Link> : undefined}>
@@ -222,7 +207,7 @@ export function SettingsRoute() {
   const { t } = useTranslation('core')
   const { section } = useParams()
   const Page = useLoaderData<typeof loadSection>()
-  const a = useAllowed()
+  const a = useAllowedSettings()
   if (!a.ready) return <Loading />
   const s = settingsSections.find((x) => x.id === section)
   if (!s) return <SettingsNotFound />

@@ -8,7 +8,7 @@ test('home, lookup, CVE, 404: readable and clickable', async ({ page }, info) =>
   await startWithSample(page)
   await shot(page, 'shell', `${tag}-home`)
   // lookup from the search box on the home page (on a phone the search box must still work)
-  await page.getByRole('searchbox').or(page.getByPlaceholder('CVE, product, IP or domain')).first().fill('qnap')
+  await page.getByRole('combobox', { name: 'Search this box' }).fill('qnap')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/lookup\?q=qnap/)
   const result = page.getByRole('region', { name: 'Results for qnap' }).getByRole('button', { name: /CVE-2022-27593/ })

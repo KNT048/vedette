@@ -46,7 +46,7 @@ const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/scanning/SafetyTab.tsx', count: 1, why: 'edits the one scan-scope settings object in place; adding and editing a range or an exclusion opens a dialog' },
   { file: 'components/common/Pager.tsx', count: 1, why: SEARCH },
   { file: 'app/LoginPage.tsx', count: 1, why: OWN_PAGE },
-  { file: 'app/Layout.tsx', count: 1, why: SEARCH },
+  { file: 'app/ShellSearch.tsx', count: 1, why: SEARCH },
 ]
 
 type Src = { file: string; text: string }

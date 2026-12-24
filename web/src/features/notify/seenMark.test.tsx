@@ -40,4 +40,14 @@ it('Delivery history marks one message, says who, and takes it back', async () =
   await waitFor(() => expect(screen.queryByText(/^Marked as seen by /)).toBeNull(), T)
   await u.click(screen.getByRole('button', { name: /^Mark \d+ failed as seen$/ }))
   await waitFor(() => expect(screen.queryAllByRole('button', { name: /^Mark as seen: / })).toHaveLength(0), T)
+  await u.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!) // the sample data keeps marks between tests
+  await waitFor(() => expect(screen.queryAllByRole('button', { name: /^Mark as seen: / })).not.toHaveLength(0), T)
+})
+
+it('the button for all marks only what is on screen: none while a search narrows the table', async () => {
+  const u = userEvent.setup()
+  renderApp('/settings/channels/history?result=failed', { role: 'admin' })
+  expect(await screen.findByRole('button', { name: /^Mark \d+ failed as seen$/ }, T)).toBeInTheDocument()
+  await u.type(screen.getByRole('searchbox', { name: 'Search messages and recipients' }), 'nothing like this')
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Mark \d+ failed as seen$/ })).toBeNull())
 })

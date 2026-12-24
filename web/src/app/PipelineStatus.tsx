@@ -90,7 +90,7 @@ export function PipelineStatus() {
             <Step tone={feedTone} name={t('layout.pipeline.feed')} to="/settings/feeds" onGo={() => setOpen(false)}>{feedLine}</Step>
             {findingsOn ? <Step tone={pass ? 'ok' : 'off'} name={t('layout.pipeline.match')}>{matchLine}</Step> : null}
             {alertLine ? <Step tone={alerts === null ? 'off' : failed ? 'warn' : 'ok'} name={t('layout.pipeline.alerts')} to="/settings/channels/history" onGo={() => setOpen(false)}
-              action={failed && canMark && alerts?.last_failed_at ? <Button size="sm" className="mt-1.5 w-fit" busy={mark.isPending} title={t('notify:history.seen.hint')} onClick={() => run({ until: alerts.last_failed_at! })}>{t('notify:history.seen.mark')}</Button> : null}>{alertLine}</Step> : null}
+              action={failed && canMark && alerts?.last_failed_at ? <Button size="sm" className="mt-1.5 w-fit" busy={mark.isPending} busyLabel={t('busy.saving')} title={t('notify:history.seen.hint')} onClick={() => run({ until: alerts.last_failed_at! })}>{t('notify:history.seen.mark')}</Button> : null}>{alertLine}</Step> : null}
           </ol>
         </Popover.Content>
       </Popover.Portal>

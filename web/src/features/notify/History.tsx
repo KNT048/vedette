@@ -89,6 +89,9 @@ function useFilters() {
   return { f, set, clear, on: !!(f.channel || f.result || f.kind) }
 }
 
+/** The running mark is of this one message (its own button is busy, not every row's). */
+const isOnly = (v: { ids: string[] } | { until: string } | undefined, id: string) => !!v && 'ids' in v && v.ids.length === 1 && v.ids[0] === id
+
 /** Every message sent, all kinds, newest first, with filters by channel, result and kind on top of the table's own search. */
 function SentMessages({ items }: { items: HistoryItem[] }) {
   const { t } = useTranslation('notify')
@@ -97,6 +100,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   const { mark, run } = useSeenAction()
   const { f, set, clear, on } = useFilters()
   const rows = items.filter((r) => (!f.channel || r.channel === f.channel) && (!f.result || resultOf(r) === f.result) && (!f.kind || r.kind === f.kind))
+  const searching = !!useSearchParams()[0].get(`${SENT_KEY}.q`)?.trim() // the table's own search hides rows this list still holds
   const unseen = rows.filter((r) => !r.ok && !r.delayed && !r.seen_at).map((r) => r.id) // what the filters show, no hidden one
   // The channels the list holds (in the app's order), and the one a link asked for even when none of its messages is left
   const channels = CHANNEL_TYPES.filter((c) => c === f.channel || items.some((r) => r.channel === c))
@@ -114,8 +118,8 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
       {t('history.resend')}
     </Button>
     {r.ok ? null : r.seen_at
-      ? <Button size="sm" variant="ghost" disabled={!can || mark.isPending} aria-label={t('history.seen.unmarkFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => mark.mutate({ ids: [r.id], seen: false }, { onError: (e) => toast.error(errorText(e)) })}>{t('history.seen.unmark')}</Button>
-      : <Button size="sm" variant="ghost" disabled={!can || mark.isPending} title={t('history.seen.hint')} aria-label={t('history.seen.markFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => run({ ids: [r.id] })}>{t('history.seen.mark')}</Button>}
+      ? <Button size="sm" variant="ghost" disabled={!can} busy={mark.isPending && isOnly(mark.variables, r.id)} busyLabel={t('common:busy.saving')} aria-label={t('history.seen.unmarkFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => mark.mutate({ ids: [r.id], seen: false }, { onError: (e) => toast.error(errorText(e)) })}>{t('history.seen.unmark')}</Button>
+      : <Button size="sm" variant="ghost" disabled={!can} busy={mark.isPending && isOnly(mark.variables, r.id)} busyLabel={t('common:busy.saving')} title={t('history.seen.hint')} aria-label={t('history.seen.markFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => run({ ids: [r.id] })}>{t('history.seen.mark')}</Button>}
     {/* The box sends the message again through the channel and waits for its answer */}
     <BusyNote busy={resend.isPending && resend.variables === r.id}>{t('history.resendWaiting')}</BusyNote>
   </div>)
@@ -158,7 +162,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
     <Section id="sent" title={t('history.sent.title')} description={t('history.sent.description')}>
       <DataTable urlKey={SENT_KEY} caption={t('history.caption')} data={rows} columns={columns} mobileRow={mobileRow} hiddenColumns={['where']} initialSort={[{ id: 'time', desc: true }]} summary={t('history.summary', { count: rows.length })}
         filterPlaceholder={t('history.filter.search')} toolbar={toolbar} filtered={on} onClearFilters={clear} resetPageOn={f}
-        actions={can && unseen.length ? <Button busy={mark.isPending} title={t('history.seen.hint')} onClick={() => run({ ids: unseen })}>{t('history.seen.all', { count: unseen.length })}</Button> : undefined}
+        actions={can && unseen.length && !searching ? <Button busy={mark.isPending} busyLabel={t('common:busy.saving')} title={t('history.seen.hint')} onClick={() => run({ ids: unseen })}>{t('history.seen.all', { count: unseen.length })}</Button> : undefined}
         empty={<EmptyState title={t('history.emptyTitle')} info={t('history.emptyBodyInfo')}>{t('history.emptyBody')}</EmptyState>} />
     </Section>
   )

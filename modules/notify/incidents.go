@@ -486,7 +486,7 @@ func (s *Service) topNames(ctx context.Context, db dbtx, top []IncidentTop, ids 
 // the 500 seen last, while Home and the nav badge count every open one with OpenIncidents).
 func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	db := s.cfg.DB.Reader()
-	rows, err := db.QueryContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE `+visible(ctx)+` ORDER BY `+incidentsOrder+` LIMIT ?`, incidentsLimit)
+	rows, err := db.QueryContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE `+visible+` ORDER BY `+incidentsOrder+` LIMIT ?`, seesAccounts(ctx), incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: list incidents: %w", err)
 	}
@@ -508,8 +508,8 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 		return out, nil
 	}
 	// Two queries for all the incidents of the page, not two per incident.
-	page := `(SELECT id FROM notify_incident WHERE ` + visible(ctx) + ` ORDER BY ` + incidentsOrder + ` LIMIT ?)` // the same rows as the list (#931 r1 H)
-	drows, err := db.QueryContext(ctx, `SELECT incident_id, asset_id, name FROM notify_incident_device WHERE incident_id IN `+page+` ORDER BY rowid`, incidentsLimit)
+	const page = `(SELECT id FROM notify_incident WHERE ` + visible + ` ORDER BY ` + incidentsOrder + ` LIMIT ?)` // the same rows as the list (#931 r1 H)
+	drows, err := db.QueryContext(ctx, `SELECT incident_id, asset_id, name FROM notify_incident_device WHERE incident_id IN `+page+` ORDER BY rowid`, seesAccounts(ctx), incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident devices: %w", err)
 	}
@@ -527,7 +527,7 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	if err := errors.Join(drows.Err(), drows.Close()); err != nil {
 		return nil, fmt.Errorf("notify: read incident devices: %w", err)
 	}
-	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, incidentsLimit)
+	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, seesAccounts(ctx), incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident sends: %w", err)
 	}
@@ -614,7 +614,7 @@ func (s *Service) detailConnections(ctx context.Context, d *IncidentDetail) {
 }
 
 func (s *Service) incidentDetail(ctx context.Context, q dbtx, id string) (IncidentDetail, error) {
-	i, err := scanIncident(q.QueryRowContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE id = ? AND `+visible(ctx), id))
+	i, err := scanIncident(q.QueryRowContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE id = ? AND `+visible, id, seesAccounts(ctx)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return IncidentDetail{}, notFound("No such incident. It may have been removed.")
 	}
@@ -668,7 +668,7 @@ func (s *Service) HandleIncident(ctx context.Context, actor, id string, status I
 	var d IncidentDetail
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		var title, cur, key string
-		if err := tx.QueryRowContext(ctx, `SELECT title, status, dedupe_key FROM notify_incident WHERE id = ? AND `+visible(ctx), id).Scan(&title, &cur, &key); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT title, status, dedupe_key FROM notify_incident WHERE id = ? AND `+visible, id, seesAccounts(ctx)).Scan(&title, &cur, &key); errors.Is(err, sql.ErrNoRows) {
 			return notFound("No such incident.")
 		} else if err != nil {
 			return fmt.Errorf("notify: read incident: %w", err)
@@ -755,7 +755,7 @@ func (s *Service) History(ctx context.Context) (HistoryView, error) {
 // OpenIncidents counts the open incidents (new or acknowledged, the Incidents page's Open tab) and, of them, the urgent ones (high or
 // critical and still new: an acknowledged one is in someone's hands and raises no red number; its "?severity=urgent" filter): the shell's nav badge and Home (#825). One read on notify_incident_status_ix.
 func (s *Service) OpenIncidents(ctx context.Context) (open, urgent int, err error) {
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(status = 'new' AND severity IN ('high', 'critical')), 0) FROM notify_incident WHERE status IN ('new', 'acknowledged') AND `+visible(ctx)).
+	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(status = 'new' AND severity IN ('high', 'critical')), 0) FROM notify_incident WHERE status IN ('new', 'acknowledged') AND `+visible, seesAccounts(ctx)).
 		Scan(&open, &urgent)
 	if err != nil {
 		return 0, 0, fmt.Errorf("notify: count open incidents: %w", err)
@@ -874,7 +874,7 @@ func (s *Service) AlertTarget(ctx context.Context, id string) (string, error) {
 		return "/findings/" + first.String, nil
 	}
 	var one int
-	switch err := db.QueryRowContext(ctx, `SELECT 1 FROM notify_incident WHERE id = ? AND `+visible(ctx), id).Scan(&one); {
+	switch err := db.QueryRowContext(ctx, `SELECT 1 FROM notify_incident WHERE id = ? AND `+visible, id, seesAccounts(ctx)).Scan(&one); {
 	case err == nil:
 		return "/incidents/" + id, nil
 	case !errors.Is(err, sql.ErrNoRows):
@@ -977,7 +977,7 @@ type KindCount struct {
 // hours. A kind without activity is absent.
 func (s *Service) KindDays(ctx context.Context, now time.Time) (map[IncidentKind][7]int, error) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind, 6 - max(0, min(6, cast(julianday(?1) - julianday(CASE WHEN first_seen >= ?2 THEN first_seen ELSE last_seen END) AS INTEGER))) AS day, count(*)
-		FROM notify_incident WHERE last_seen >= ?2 AND `+visible(ctx)+` GROUP BY kind, day`, store.FormatTS(now), store.FormatTS(now.AddDate(0, 0, -7)))
+		FROM notify_incident WHERE last_seen >= ?2 AND (?3 OR `+notOfAccounts+`) GROUP BY kind, day`, store.FormatTS(now), store.FormatTS(now.AddDate(0, 0, -7)), seesAccounts(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("notify: count incidents by day: %w", err)
 	}
@@ -1002,7 +1002,7 @@ func (s *Service) KindDays(ctx context.Context, now time.Time) (map[IncidentKind
 // KindCounts counts the incidents of every kind with activity (last_seen) at or after since: the kinds of IncidentKinds in their order,
 // then any other kind that has incidents. The kind is an open vocabulary.
 func (s *Service) KindCounts(ctx context.Context, since time.Time) ([]KindCount, error) {
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind, count(*), sum(status = 'new'), max(last_seen) FROM notify_incident WHERE last_seen >= ? AND `+visible(ctx)+` GROUP BY kind`, store.FormatTS(since))
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind, count(*), sum(status = 'new'), max(last_seen) FROM notify_incident WHERE last_seen >= ? AND `+visible+` GROUP BY kind`, store.FormatTS(since), seesAccounts(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("notify: count incidents by kind: %w", err)
 	}

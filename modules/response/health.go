@@ -41,7 +41,7 @@ const hasFailedItem = `EXISTS (SELECT 1 FROM json_each(resp_actions.items) WHERE
 
 func (s *Service) checkFailed(ctx context.Context) ([]health.Problem, bool, error) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT id, title, asset_id, asset_name FROM resp_actions
-		WHERE status IN ('failed', 'executed') AND requested_at >= ? AND `+hasFailedItem+` ORDER BY requested_at DESC LIMIT ?`, //nolint:gosec // G202: a constant of this file
+		WHERE status IN ('failed', 'executed') AND requested_at >= ? AND `+hasFailedItem+` ORDER BY requested_at DESC LIMIT ?`,
 		s.now().Add(-failedFor).UTC().Format(time.RFC3339), failedShown)
 	if err != nil {
 		return nil, false, fmt.Errorf("response: read the failed requests: %w", err)

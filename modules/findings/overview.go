@@ -169,7 +169,7 @@ func (c overviewCache) fresh(gen uint64, notifyOn bool, now time.Time) bool {
 }
 
 // Overview returns Home's answer: the kept one, at once (Stale when the findings changed since, renewed in the background when it is
-// due); the first answer of a box that has none is computed now. The incidents are read now.
+// due); the first answer of a box that has none is computed now. The alert messages and the incidents are read now: a person who marks a failure as seen sees it gone at once.
 func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	now := h.svc.now()
 	gen := h.ovGen()
@@ -206,6 +206,16 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	if !notifyOn { // a kept answer counted while notify was on carries its data: never shown once notify is off (INV-23)
 		o.Alerts = nil
 	}
+	if src.Alerts != nil && notifyOn {
+		sent, failed, seen, last, err := src.Alerts(ctx, now.Add(-alertDays*24*time.Hour))
+		if err != nil {
+			return nil, fmt.Errorf("findings: overview: counting alerts: %w", err)
+		}
+		o.Alerts = &SummaryAlerts{Sent: sent, Failed: failed, Seen: seen, Days: alertDays}
+		if last != "" {
+			o.Alerts.LastFailedAt = &last
+		}
+	}
 	if src.Incidents != nil && notifyOn {
 		open, urgent, err := src.Incidents(ctx)
 		if err != nil {
@@ -234,7 +244,7 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 		return c, nil
 	}
 	pctx, partial := notePartial(ctx)
-	o, err := h.computeOverview(pctx, src, notifyOn, now)
+	o, err := h.computeOverview(pctx, src, now)
 	h.mu.Lock()
 	if err == nil && partial.Load() && h.failures < partialTries {
 		if c.val == nil { // nothing kept before: this request's answer, kept for nobody
@@ -418,18 +428,18 @@ func (h *FindingHandlers) saveKept(ctx context.Context, c overviewCache) {
 	}
 }
 
-func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
+func (h *FindingHandlers) computeOverview(ctx context.Context, src HomeSources, now time.Time) (*Overview, error) {
 	ctx = withPublic(ctx, h.kept.publicSource()) // one read of the public issues for the whole answer
 	var out *Overview
 	err := h.svc.displayTx(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = h.overviewIn(ctx, src, notifyOn, now)
+		out, err = h.overviewIn(ctx, src, now)
 		return err
 	})
 	return out, err
 }
 
-func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notifyOn bool, now time.Time) (*Overview, error) {
+func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now time.Time) (*Overview, error) {
 	s := h.svc
 	o := &Overview{First: []FirstItem{}, GeneratedAt: store.FormatTS(now)}
 	ignored, err := s.ignoredDevices(ctx)
@@ -558,13 +568,6 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		o.Devices.Total = len(all)
 	}
 	o.Devices.Total += publicDevices // affected never counts more devices than the total
-	if src.Alerts != nil && notifyOn {
-		sent, failed, err := src.Alerts(ctx, now.Add(-alertDays*24*time.Hour))
-		if err != nil {
-			return nil, fmt.Errorf("findings: overview: counting alerts: %w", err)
-		}
-		o.Alerts = &SummaryAlerts{Sent: sent, Failed: failed, Days: alertDays}
-	}
 	return o, nil
 }
 

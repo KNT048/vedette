@@ -852,6 +852,8 @@
       "notify.incident_open": "Open incident",
       "notify.incident_status": "Change incident status",
       "notify.resend": "Send alert again",
+      "notify.failed_seen": "Mark failed alerts as seen",
+      "notify.failed_unseen": "Take back the seen mark",
       "notify.notice_send_now": "Send an alert that was not sent",
       "notify.rules_save": "Save alert rules",
       "notify.triggers_save": "Change alert triggers",

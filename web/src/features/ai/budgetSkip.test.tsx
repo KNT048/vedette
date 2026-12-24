@@ -1,6 +1,6 @@
-// S-AI-4: the 80 % budget warning can be skipped until the budget renews; the "used up" notice cannot.
+// S-AI-4: the 80 % budget warning can be skipped until the budget renews; so can the "used up" notice, each on its own.
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { aiConfigStore, aiRunsStore, sessionStore } from '@/mocks/stores'
@@ -15,21 +15,24 @@ function budget(used: number) {
 const renewsOn = async () => ((await (await fetch(`${location.origin}/api/v1/ai/config`)).json()) as { renews_on: string }).renews_on
 const T = { timeout: 8000 }
 const raise = () => screen.findByRole('link', { name: 'Raise the AI budget' }, T)
+/** The Skip beside that link: a profile at its own limit has one too. */
+const skip = async () => within((await raise()).parentElement!).getByRole('button', { name: 'Skip' })
 
 describe('skipping the AI budget warning', () => {
   it('at 80 % Skip hides it', async () => {
     budget(85_000_000)
     renderApp('/')
     await raise()
-    await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    await userEvent.click(await skip())
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Raise the AI budget' })).toBeNull())
   })
 
-  it('at 100 % there is no Skip, and a skipped warning does not hide it', async () => {
+  it('at 100 % a skipped warning does not hide it; its own Skip does', async () => {
     budget(100_000_000)
     await fetch(`${location.origin}/api/v1/core/skips`, { method: 'POST', body: JSON.stringify({ key: `ai_budget:box:${await renewsOn()}`, skip: true }) })
     renderApp('/')
     await raise()
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    await userEvent.click(await skip())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Raise the AI budget' })).toBeNull())
   })
 })

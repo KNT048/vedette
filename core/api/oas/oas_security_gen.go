@@ -356,6 +356,7 @@ var operationRolesSession = map[string][]string{
 	NotifyPostNotifyEmailSigninOperation:                             []string{},
 	NotifyPostNotifyEmailSigninIDOperation:                           []string{},
 	NotifyPostNotifyHistoryIDResendOperation:                         []string{},
+	NotifyPostNotifyHistorySeenOperation:                             []string{},
 	NotifyPostNotifyIncidentsStatusOperation:                         []string{},
 	NotifyPostNotifyNoticesIDSendOperation:                           []string{},
 	NotifyPostNotifyTelegramApproversUserIDCodeOperation:             []string{},

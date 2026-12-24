@@ -13,6 +13,7 @@ export const Delivery = z.object({
   at: iso,
   ok: z.boolean().describe('The message arrived'),
   delayed: z.boolean().describe('The provider asked to slow down; the message waits and is sent again by itself (not a failure)'),
+  seen: z.boolean().describe('It did not arrive, and a person marked it as seen'),
 })
 export const Approver = z.object({ user_id: z.string(), address: z.string().describe('Slack member ID · Telegram user ID · sign-in email · Zalo user ID (digits, not a phone number); unique per channel'), name: z.string().optional().describe('Zalo personal: the shown name of the approver\'s Zalo account, from the picker') })
 export const Channel = z.object({
@@ -74,7 +75,8 @@ export const ChannelsResponse = z.object({ channels: z.array(Channel), quiet: Qu
 export const IncidentKind = z.string().regex(/^[a-z0-9_]{1,40}$/).describe('What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label')
 export const IncidentStatus = z.enum(['new', 'acknowledged', 'resolved'])
 export const SendRecord = z.object({ id: z.string(), channel: ChannelType, to: z.string(), at: iso, ok: z.boolean(), error: z.string().optional(),
-  delayed: z.boolean().describe('The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend') })
+  delayed: z.boolean().describe('The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend'),
+  seen_at: iso.nullable().describe('When a person marked this message, which did not arrive, as seen; null: nobody did') })
 export const NotSentReason = z.enum(['queued', 'quiet_hours', 'no_channel', 'channels_off', 'channel_off', 'channel_removed', 'below_min_severity', 'failed', 'dropped_stale', 'first_run_summary', 'line_left_out', 'unknown', 'trigger_off', 'not_exploited'])
 export const NotSent = z.object({
   reason: NotSentReason.describe('Why no channel has it (INV-24): the decision kept when it was opened; queued and quiet_hours still go out by themselves; line_left_out = a vulnerability notice that was queued and sent, but its line was past what the message could hold; unknown = opened before the reason was kept and today\'s channels would take it; trigger_off = its kind of event is turned off in the alert settings, or below the lowest severity set there; not_exploited = a finding whose CVE is not exploited in the wild: it sends no alert and is told in the daily summary (schedule notify.summary)'),
@@ -114,7 +116,10 @@ export const HistoryItem = z.object({
   delayed: z.boolean().describe('A "Delayed (rate limited)" row: the message is sent again by itself after the wait the provider asked for'),
   kind: z.enum(['incident', 'vuln', 'approval']), what: z.string(), link: z.string(),
   resent: z.boolean().describe('A copy a person sent with Send again: same words as the message it copies, not a new alert'),
+  seen_at: iso.nullable().describe('When a person marked this message, which did not arrive, as seen; null: nobody did'), seen_by: z.string().nullable(),
 })
+/** Most messages one call marks as seen, or takes back: what one bad week can hold. */
+export const MAX_SEEN = 5000
 export const UnsentNotice = z.object({
   id: z.string(), at: iso.describe('When the notice was made'), what: z.string().describe('Its title: "<product> on <device>: <status> (<CVE>)"'),
   link: z.string().describe('The finding it is about, or the list of urgent findings for a first-run summary'), not_sent: NotSent,
@@ -165,6 +170,13 @@ export const endpoints = defineEndpoints([
     response: z.object({ updated: z.number().int().describe('Incidents changed'), already_resolved: z.number().int().describe('Resolved incidents, left as they were'), already_acknowledged: z.number().int().describe('Acknowledge only: incidents already acknowledged, left as they were') }) },
   { method: 'get', path: '/notify/history', summary: 'Every message sent (incidents, vulnerability notices, approval requests) and the count of new vulnerabilities matching no device (not sent)', stories: ['S-ALERT-1', 'S-NOT-1'], role: 'admin', response: HistoryResponse },
   { method: 'post', path: '/notify/history/{id}/resend', summary: 'Send a message again through the same channel', stories: ['S-NOT-1'], role: 'operator', params: id, response: HistoryItem },
+  { method: 'post', path: '/notify/history/seen', summary: 'Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as failed on Home and in the top bar (INV-37)', stories: ['S-NOT-1'], role: 'operator',
+    body: z.object({
+      ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_SEEN).optional().describe('The messages; one that arrived or waits to be sent again is left as it is'),
+      until: iso.optional().describe('Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up to this time (last_failed_at of the overview the person looked at), so a later failure stays counted'),
+      seen: z.boolean(),
+    }),
+    response: z.object({ ids: z.array(z.string()).describe('The messages changed, to take the same step back') }) },
   { method: 'post', path: '/notify/notices/{id}/send', summary: 'Send now a vulnerability alert that no channel delivered (History, Not sent): written again from its findings as they are now, queued on every channel that is on whatever its minimum severity or quiet hours; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent) or channel_not_ready', stories: ['S-ALERT-1', 'S-NOT-1'], role: 'operator', params: id, response: UnsentNotice },
   { method: 'get', path: '/notify/findings/{id}/notices', summary: 'Who was notified about this finding, on which channel, and whether it arrived', stories: ['S-ALERT-1'], role: 'viewer', params: id, response: FindingNotices, example: { params: { id: 'f-1' } } },
   { method: 'get', path: '/notify/alerts/{id}/target', summary: 'Old alert link: the incident or the finding it became', stories: ['S-ALERT-3'], role: 'viewer', params: id, response: LegacyTarget, example: { params: { id: 'al-1' } } },

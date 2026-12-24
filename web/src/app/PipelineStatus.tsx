@@ -9,6 +9,9 @@ import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 import { useBoxStatus } from '@/features/core/api'
+import { useSeenAction } from '@/features/notify/api'
+import { Button } from '@/components/ui/button'
+import { useCan } from '@/lib/session'
 import type { Overview } from '@/features/findings/types'
 
 type FeedHealth = {
@@ -26,13 +29,13 @@ function nextAt(checked: string | null | undefined, hours: number | undefined): 
 
 /**
  * How the box keeps watch, in the top bar: a chip that says whether the threat data is fresh (green when the exploited list loaded
- * recently, amber when it is off, failing, never loaded, 3 days old, or an alert failed this week). It opens three plain lines, the
+ * recently, amber when it is off, failing, never loaded, 3 days old, or an alert failed this week and nobody marked it as seen). It opens three plain lines, the
  * steps the box runs on its own: the threat data it pulls every hour, the devices it matches against it (every hour, and a changed
  * device at once), and the alerts it sent. Nothing while the feed state loads, when the box does not answer it, or when the feeds
  * module is off.
  */
 export function PipelineStatus() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'notify'])
   const feedsOn = useModuleEnabled('feeds')
   const findingsOn = useModuleEnabled('findings')
   const [open, setOpen] = useState(false)
@@ -40,6 +43,8 @@ export function PipelineStatus() {
   // The overview the nav badges and Home read (same key, one request); the last match pass from the box's status, for every role, once open
   const overview = useQuery({ queryKey: ['findings', 'model', 'overview'], queryFn: () => api.get<Overview>('/findings/overview'), enabled: findingsOn === true, staleTime: 60_000, retry: false })
   const status = useBoxStatus(findingsOn === true && open)
+  const canMark = useCan('operator')
+  const { mark, run } = useSeenAction()
   const d = feeds.data
   if (!feedsOn || !d) return null
 
@@ -49,6 +54,7 @@ export function PipelineStatus() {
   const state = kev?.state === 'off' ? 'off' : kev?.state === 'never_loaded' || !newest ? 'never' : kev?.error ? 'failed' : days !== null && days >= 3 ? 'old' : 'ok'
   const alerts = overview.data?.alerts
   const failed = alerts?.failed ?? 0
+  const seen = alerts?.seen ?? 0
   const chipTone: Tone = state === 'ok' && failed === 0 ? 'ok' : 'warn'
   const chip = state === 'ok' && failed > 0 ? t('layout.fresh.alertsFailed', { count: failed }) : t(`layout.fresh.${state}`, { count: days ?? 0 })
 
@@ -66,7 +72,7 @@ export function PipelineStatus() {
   const pass = status.data?.match?.last_at
   const matchLine = pass ? t('layout.pipeline.matchLast', { ago: ago(pass) }) : t('layout.pipeline.matchEvery')
   const alertLine = !findingsOn || overview.isError ? null : alerts === null ? t('layout.pipeline.alertsOff')
-    : alerts ? `${t('layout.pipeline.alertsSent', { count: alerts.sent, days: alerts.days })}${failed ? `, ${t('layout.pipeline.alertsFailed', { count: failed })}` : ''}` : null
+    : alerts ? `${t('layout.pipeline.alertsSent', { count: alerts.sent, days: alerts.days })}${failed ? `, ${t('layout.pipeline.alertsFailed', { count: failed })}` : ''}${seen ? `, ${t('layout.pipeline.alertsSeen', { count: seen })}` : ''}` : null
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -83,7 +89,8 @@ export function PipelineStatus() {
           <ol className="grid">
             <Step tone={feedTone} name={t('layout.pipeline.feed')} to="/settings/feeds" onGo={() => setOpen(false)}>{feedLine}</Step>
             {findingsOn ? <Step tone={pass ? 'ok' : 'off'} name={t('layout.pipeline.match')}>{matchLine}</Step> : null}
-            {alertLine ? <Step tone={alerts === null ? 'off' : failed ? 'warn' : 'ok'} name={t('layout.pipeline.alerts')} to="/settings/channels/history" onGo={() => setOpen(false)}>{alertLine}</Step> : null}
+            {alertLine ? <Step tone={alerts === null ? 'off' : failed ? 'warn' : 'ok'} name={t('layout.pipeline.alerts')} to="/settings/channels/history" onGo={() => setOpen(false)}
+              action={failed && canMark && alerts?.last_failed_at ? <Button size="sm" className="mt-1.5 w-fit" busy={mark.isPending} busyLabel={t('busy.saving')} title={t('notify:history.seen.hint')} onClick={() => run({ until: alerts.last_failed_at! })}>{t('notify:history.seen.mark')}</Button> : null}>{alertLine}</Step> : null}
           </ol>
         </Popover.Content>
       </Popover.Portal>
@@ -96,7 +103,7 @@ function Dot({ tone }: { tone: Tone }) {
 }
 
 /** One step: its state dot, its name (a link to where it is set up), and one line of what it last did and does next. */
-function Step({ tone, name, to, onGo, children }: { tone: Tone; name: string; to?: string; onGo?: () => void; children: ReactNode }) {
+function Step({ tone, name, to, onGo, action, children }: { tone: Tone; name: string; to?: string; onGo?: () => void; action?: ReactNode; children: ReactNode }) {
   const title = <span className="text-sm font-medium text-ink">{name}</span>
   return (
     <li className="grid grid-cols-[16px_minmax(0,1fr)] items-baseline gap-x-2 rounded-md px-2.5 py-2">
@@ -104,6 +111,7 @@ function Step({ tone, name, to, onGo, children }: { tone: Tone; name: string; to
       <span className="grid gap-0.5">
         {to ? <Link to={to} onClick={onGo} className="w-fit no-underline underline-offset-3 hover:underline">{title}</Link> : title}
         <span className="text-meta text-muted">{children}</span>
+        {action}
       </span>
     </li>
   )

@@ -15,7 +15,7 @@ import { Field, Textarea } from '@/components/ui/input'
 import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useBulkIncidents, useSetStatus } from './api'
-import { MessagePreview, NotSentFix, kindKey, waitingReason } from './shared'
+import { MessagePreview, NotSentFix, kindKey, needsFix, waitingReason } from './shared'
 import { knownKind, type Incident, type IncidentDetail, type IncidentStatus, type NotSent, type SendRecord } from './types'
 import { errorText } from '@/lib/errorText'
 
@@ -87,6 +87,9 @@ function lastPerChannel(sends: SendRecord[]) {
   return [...last.values()]
 }
 
+/** An open incident no channel has, that will not go out by itself, and whose failure nobody marked as seen: the header's "not sent". */
+export const unsent = (i: Incident) => needsFix(i.not_sent) && !(i.not_sent?.reason === 'failed' && lastPerChannel(i.sends).every((s) => s.ok || s.delayed || s.seen_at))
+
 /** The alert of a row in a few words: "Sent" (the channels on hover), "Email failed", "Waiting" or "Not sent" (the box's reason on
  *  hover). The fixes and the exact messages are in the incident. */
 export function DeliveryLine({ items }: { items: Incident[] }) {
@@ -94,7 +97,8 @@ export function DeliveryLine({ items }: { items: Incident[] }) {
   const sends = items.flatMap((i) => i.sends)
   const last = lastPerChannel(sends)
   const failed = last.filter((s) => !s.ok && !s.delayed)
-  if (failed.length) return <StateDot tone="warn" title={failed.map((s) => s.error).filter(Boolean).join('\n')}>{t('incidents.sentFailed', { channel: failed.map((s) => t(`ch.${s.channel}`)).join(', ') })}</StateDot>
+  const known = failed.length > 0 && failed.every((s) => s.seen_at) // a person said they know
+  if (failed.length) return <StateDot tone={known ? 'off' : 'warn'} title={failed.map((s) => s.error).filter(Boolean).join('\n')}>{t('incidents.sentFailed', { channel: failed.map((s) => t(`ch.${s.channel}`)).join(', ') })}{known ? `, ${t('history.seen.word')}` : ''}</StateDot>
   if (last.some((s) => s.delayed)) return <StateDot tone="accent">{t('incidents.delayed')}</StateDot>
   if (last.length) return <span className="text-meta text-muted" title={last.map((s) => t('incidents.sentAt', { channel: t(`ch.${s.channel}`), time: fmtDateTime(s.at) })).join('\n')}>{t('incidents.sent')}</span>
   const why: NotSent | null = items.map((i) => i.not_sent).find(Boolean) ?? null

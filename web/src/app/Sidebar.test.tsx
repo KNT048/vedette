@@ -12,7 +12,7 @@ import { modulesStore } from '@/mocks/stores'
 
 const mainNav = () => screen.findByRole('navigation', { name: 'Main navigation' })
 const off = (...ids: string[]) => modulesStore.update((l) => l.map((m) => (ids.includes(m.id) ? { ...m, enabled: false } : m)))
-// A nav link's name, its count badge allowed after it ("Incidents 2 high or critical"): the mock box answers GET /findings/overview.
+// A nav link's name, its count badge allowed after it ("Incidents 2 new, high or critical"): the mock box answers GET /findings/overview.
 const named = (label: string) => new RegExp(`^${label}( \\d+ .+)?$`)
 const region = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls')!)!
 
@@ -196,7 +196,7 @@ describe('badges from the one overview read', () => {
     // WCAG 2.5.3: every name starts with its visible text (axe's label-content-name-mismatch, off by default, is turned on here).
     const r = await axe.run(await mainNav(), { runOnly: ['label-content-name-mismatch'] })
     expect(r.violations.map((v) => v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([])
-    expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 high or critical')
+    expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 new, high or critical')
   })
 })
 

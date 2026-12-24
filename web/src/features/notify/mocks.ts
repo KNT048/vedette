@@ -45,7 +45,7 @@ const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
 interface Notice { id: string; finding_ids: string[]; cves: string[]; product: string; created_at: string; sends: SendRecord[] }
-const s = (id: string, channel: ChannelType, to: string, at: string, ok = true, error?: string, delayed = false): SendRecord => ({ id, channel, to, at, ok, error, delayed })
+const s = (id: string, channel: ChannelType, to: string, at: string, ok = true, error?: string, delayed = false): SendRecord => ({ id, channel, to, at, ok, error, delayed, seen_at: null })
 const plus = (iso: string, sec: number) => new Date(new Date(iso).getTime() + sec * 1000).toISOString()
 const notices = collection<Notice[]>('notify_alerts', () => {
   const t1 = daysAgo(0, 4), t2 = daysAgo(3), t3 = daysAgo(24)
@@ -114,7 +114,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
 
 const withDevices = (a: StoredIncident): Incident => {
   const { asset_ids, ...rest } = a
-  return { ...rest, not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
+  return { ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
 }
 
 function compose(a: Incident, type: ChannelType): Preview {
@@ -143,26 +143,36 @@ function suppressed(all: Notice[]) {
 }
 /** The sends made with Send again (the box keeps notify_send.resend_of): History marks them "Sent again". */
 const resentIds = new Set<string>()
+/** The failed sends a person marked as seen (notify_send.seen_at, seen_by). */
+const seenMarks = new Map<string, { seen_at: string; seen_by: string }>()
+const seenOf = (id: string) => seenMarks.get(id) ?? { seen_at: null, seen_by: null }
 function history(): HistoryItem[] {
   const resent = (id: string) => resentIds.has(id)
-  const inc = incidents.get().flatMap((i) => i.sends.map((x): HistoryItem => ({ ...x, kind: 'incident', what: i.title, link: `/incidents/${i.id}`, resent: resent(x.id) })))
-  const vul = notices.get().flatMap((n) => n.sends.map((x): HistoryItem => ({ ...x, kind: 'vuln', what: `${n.product} is being exploited (${n.cves.join(', ')})`, link: `/findings/${n.finding_ids[0]}`, resent: resent(x.id) })))
-  const apr = approvalSends.get().map((x): HistoryItem => ({ ...x.send, kind: 'approval', what: x.what, link: '/response', resent: resent(x.send.id) }))
+  const inc = incidents.get().flatMap((i) => i.sends.map((x): HistoryItem => ({ ...x, kind: 'incident', what: i.title, link: `/incidents/${i.id}`, resent: resent(x.id), ...seenOf(x.id) })))
+  const vul = notices.get().flatMap((n) => n.sends.map((x): HistoryItem => ({ ...x, kind: 'vuln', what: `${n.product} is being exploited (${n.cves.join(', ')})`, link: `/findings/${n.finding_ids[0]}`, resent: resent(x.id), ...seenOf(x.id) })))
+  const apr = approvalSends.get().map((x): HistoryItem => ({ ...x.send, kind: 'approval', what: x.what, link: '/response', resent: resent(x.send.id), ...seenOf(x.send.id) }))
   return [...inc, ...vul, ...apr].sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** The alerts that did not arrive since a time, wait for no resend and were not resent with success (notify's waitingFailure). */
+function waitingFailures(since: string): HistoryItem[] {
+  const rows = history().filter((h) => h.at >= since && (h.kind === 'incident' || h.kind === 'vuln'))
+  return rows.filter((h) => !h.ok && !h.delayed && !rows.some((r) => r.ok && r.kind === h.kind && r.link === h.link && r.channel === h.channel && r.at >= h.at))
 }
 
 /** #825: Home's "Alerts sent" count, as notify.SentSince: alert messages (incident, vuln; not approval requests) of the history sent and
  *  failed since a time. Not a failure: a delayed row, or one resent later with success to the same channel for the same item. */
-export function sentSince(since: string): { sent: number; failed: number } {
+export function sentSince(since: string): { sent: number; failed: number; seen: number; last_failed_at: string | null } {
   const rows = history().filter((h) => h.at >= since && (h.kind === 'incident' || h.kind === 'vuln'))
-  const resent = (h: HistoryItem) => rows.some((r) => r.ok && r.kind === h.kind && r.link === h.link && r.channel === h.channel && r.at >= h.at)
-  return { sent: rows.filter((h) => h.ok).length, failed: rows.filter((h) => !h.ok && !h.delayed && !resent(h)).length }
+  const bad = waitingFailures(since)
+  const failed = bad.filter((h) => !h.seen_at) // newest first, as history() is
+  return { sent: rows.filter((h) => h.ok).length, failed: failed.length, seen: bad.length - failed.length, last_failed_at: failed[0]?.at ?? null }
 }
 
 /** #825: the open incidents (new, acknowledged) and the urgent ones (high, critical), as notify.OpenIncidents. */
 export function openIncidents(): { open: number; urgent: number } {
   const open = incidents.get().filter((i) => i.status !== 'resolved')
-  return { open: open.length, urgent: open.filter((i) => i.severity === 'high' || i.severity === 'critical').length }
+  return { open: open.length, urgent: open.filter((i) => i.status === 'new' && (i.severity === 'high' || i.severity === 'critical')).length }
 }
 
 /** A saved secret is returned as a mark, never a character of it (as the box does). */
@@ -171,7 +181,7 @@ const shownUrl = (u?: string) => { try { const x = new URL(u ?? ''); return `${x
 /** The newest message the channel sent: the first row of it in the history (the box reads it the same way). */
 function lastDelivery(type: ChannelType): Channel['last_delivery'] {
   const h = history().find((x) => x.channel === type)
-  return h ? { at: h.at, ok: h.ok, delayed: h.delayed } : null
+  return h ? { at: h.at, ok: h.ok, delayed: h.delayed, seen: !!h.seen_at } : null
 }
 const pub = (c: StoredChannel): Channel => { const { secret, url, app_token, bot_token, approvals, approvers, secret_key: _k, refresh_token, ...r } = c; return { ...r, fields: c.type === 'webhook' && url ? { url: shownUrl(url) } : r.fields, secret_last4: last4(refresh_token || secret), approvals: approvals === true, approvers: approvers ?? [], approval_last4: { app_token: last4(app_token), bot_token: last4(bot_token) }, last_delivery: lastDelivery(c.type) } }
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -637,6 +647,16 @@ export const handlers = [
     return HttpResponse.json({ id: String(params.id), at: nowIso(), what: 'Alert', link: '/findings?tab=device', not_sent: { reason: 'queued', text: 'Waiting to be sent: it goes out within a minute.' } })
   }),
 
+  http.post(`${API}/notify/history/seen`, async ({ request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const b = (await request.json()) as { ids?: string[]; until?: string; seen: boolean }
+    if (!b.ids?.length === !b.until || (b.until && !b.seen)) return fail(400, 'invalid', 'Name the messages, or the time up to which every failed one is seen.')
+    const ids = history().filter((h) => !h.ok && !h.delayed && !!h.seen_at !== b.seen && (b.ids ? b.ids.includes(h.id) : waitingFailures(daysAgo(7)).some((x) => x.id === h.id) && h.at <= b.until!)).map((h) => h.id)
+    for (const id of ids) { if (b.seen) seenMarks.set(id, { seen_at: nowIso(), seen_by: currentUser()?.email ?? 'admin@acme.example' }); else seenMarks.delete(id) }
+    if (ids.length) audit(b.seen ? 'notify.failed_seen' : 'notify.failed_unseen', `Messages that did not arrive: ${ids.length}`, '')
+    return HttpResponse.json({ ids })
+  }),
+
   http.post(`${API}/notify/history/:id/resend`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const id = String(params.id)
@@ -645,7 +665,7 @@ export const handlers = [
     const c = channels.get().find((x) => x.type === old.channel)
     if (!c || !c.configured || !c.enabled) return fail(409, 'channel_not_ready', 'This channel is not set up or is turned off. An administrator can turn it on in Settings, Alert channels.')
     const r = deliver(c)
-    const rec: SendRecord = { id: newId('sd'), channel: c.type, to: destOf(c), at: nowIso(), ok: r.ok, error: r.ok ? undefined : r.detail, delayed: false }
+    const rec: SendRecord = { id: newId('sd'), channel: c.type, to: destOf(c), at: nowIso(), ok: r.ok, error: r.ok ? undefined : r.detail, delayed: false, seen_at: null }
     if (old.kind === 'incident') incidents.update((l) => l.map((x) => (x.sends.some((y) => y.id === id) ? { ...x, sends: [...x.sends, rec] } : x)))
     else if (old.kind === 'vuln') notices.update((l) => l.map((x) => (x.sends.some((y) => y.id === id) ? { ...x, sends: [...x.sends, rec] } : x)))
     else approvalSends.update((l) => [...l, { id: newId('ap'), at: rec.at, what: old.what, send: rec }])
@@ -656,7 +676,7 @@ export const handlers = [
 
   http.get(`${API}/notify/findings/:id/notices`, ({ params }) => {
     const denied = guard('viewer'); if (denied) return denied
-    const sends = notices.get().filter((n) => n.finding_ids.includes(String(params.id))).flatMap((n) => n.sends).sort((a, b) => a.at.localeCompare(b.at))
+    const sends = notices.get().filter((n) => n.finding_ids.includes(String(params.id))).flatMap((n) => n.sends).map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })).sort((a, b) => a.at.localeCompare(b.at))
     return HttpResponse.json({ sends })
   }),
 

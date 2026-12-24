@@ -449,12 +449,15 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
 /** What is wrong with a channel that is on, as a dot and its words: its newest message failed, or its last test failed after it.
  *  Nothing when all is well: the switch already says on or off, and Set up says a channel is not set up. */
 const lastSendFailed = (last: Channel['last_delivery']) => !!last && !last.ok && !last.delayed
+/** The newest message failed and no test arrived since: a test that did says the channel works again. */
+const stillFailing = (c: Channel) => lastSendFailed(c.last_delivery) && !(c.last_test?.ok && c.last_test.at > c.last_delivery!.at)
 function ChannelState({ channel: c }: { channel: Channel }) {
   const { t } = useTranslation('notify')
   const last = c.last_delivery
   if (!c.configured || !c.enabled) return null
   if (c.last_test && !c.last_test.ok && (!last || c.last_test.at > last.at)) return <StateDot tone="danger">{t('channels.state.failing')}</StateDot>
-  if (lastSendFailed(last)) return <StateDot tone="danger"><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}</span></StateDot>
+  // a failure a person marked as seen stays readable, without the red
+  if (stillFailing(c)) return <StateDot tone={last!.seen ? 'off' : 'danger'}><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}{last!.seen ? `, ${t('history.seen.word')}` : ''}</span></StateDot>
   return null
 }
 
@@ -513,8 +516,8 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
   const value = (c: Channel) => {
     if (test.isPending && test.variables === c.type) return <span className="text-accent">{t('channels.testing')}</span>
     const h = c.last_delivery
-    if (c.enabled && lastSendFailed(h)) return null // the state says it, in danger
-    if (h) return <span title={fmtDateTime(h.at)} className={h.ok || h.delayed ? undefined : 'text-danger'}>{t(h.ok ? 'channels.lastSent' : h.delayed ? 'channels.lastDelayed' : 'channels.lastFailed', { when: fmtAgo(h.at) })}</span>
+    if (c.enabled && stillFailing(c)) return null // the state says it, in danger
+    if (h && !(lastSendFailed(h) && !stillFailing(c))) return <span title={fmtDateTime(h.at)} className={h.ok || h.delayed ? undefined : 'text-danger'}>{t(h.ok ? 'channels.lastSent' : h.delayed ? 'channels.lastDelayed' : 'channels.lastFailed', { when: fmtAgo(h.at) })}</span>
     if (c.last_test) return <span title={fmtDateTime(c.last_test.at)}>{t('channels.lastTested', { when: fmtAgo(c.last_test.at) })}</span>
     return c.configured ? t('channels.nothingSent') : null
   }

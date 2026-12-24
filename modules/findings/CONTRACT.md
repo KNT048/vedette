@@ -2343,7 +2343,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   of that band (`unscored` also holds `none`, as Home's "No score" does), counted with the same function, public targets included, the
   blocks combined as without it (`severityfilter.go`, `TestSeverityFilter_ListsHoldWhatHomeCounts`); `fixes.total` equals By fix's `total` with no filter and `fixes.exploited` its cards under attack or exploited;
   `exploited` counts the open findings of layers 1–2, each source of their reasons line (layers 1–2) once per finding, and names the
-  newest such reason. A request never waits for the counting once one answer exists:
+  newest such reason. `alerts` (a failure a person marked as seen is in `seen`, not in `failed`) and `incidents` are read at every request,
+  never kept, so a mark or an acknowledgement shows at once. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
   The public targets' findings (INV-60) are in `open`, `by_status`, `by_severity`, `exploited`, `fixes`, `first`, `devices.affected`

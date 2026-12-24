@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { errorText } from '@/lib/errorText'
+import { MAX_SEEN } from './contract'
 import type { AlertTrigger, AlertTriggerView, VulnerabilityTriggerView, EmailSignin, EmailSigninStart, FindingNotices, HistoryItem, HistoryResponse, IncidentDetail, IncidentsResponse, IncidentStatus, Channel, ChannelInput, ChannelsResponse, ChannelType, Quiet, TestResult, LinkApprover, LinkApprovers, ZaloContacts, ZaloFound, ZaloLogin, TelegramChat, UnsentNotice } from './types'
 
 export const INCIDENTS_KEY = ['notify', 'incidents']
@@ -25,6 +29,27 @@ export const useBulkIncidents = () => useInvalidating((v: { ids: string[]; statu
   api.post<{ updated: number; already_resolved: number; already_acknowledged: number }>('/notify/incidents/status', v))
 export const useSetStatus = () => useInvalidating(({ id, status, note }: { id: string; status: IncidentStatus; note?: string }) => api.patch<IncidentDetail>(`/notify/incidents/${encodeURIComponent(id)}`, { status, note }))
 export const useResend = () => useInvalidating((id: string) => api.post<HistoryItem>(`/notify/history/${encodeURIComponent(id)}/resend`))
+/** Marks messages that did not arrive as seen, or takes the mark back; Home and the top bar count them again from the box. */
+export function useMarkSeen() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { ids: string[]; seen: boolean } | { until: string; seen: true }) => api.post<{ ids: string[] }>('/notify/history/seen', v),
+    onSettled: () => { for (const k of [['notify'], ['findings', 'model', 'overview']]) void qc.invalidateQueries({ queryKey: k }) },
+  })
+}
+/** The mark with its toast, which offers the way back. */
+export function useSeenAction() {
+  const { t } = useTranslation('notify')
+  const mark = useMarkSeen()
+  const run = (v: { ids: string[] } | { until: string }) => mark.mutate({ ...v, seen: true }, {
+    onSuccess: ({ ids }) => {
+      if (!ids.length) return
+      toast.success(t('history.seen.done', { count: ids.length }), ids.length > MAX_SEEN ? undefined : { action: { label: t('history.seen.undo'), onClick: () => mark.mutate({ ids, seen: false }, { onError: (e) => toast.error(errorText(e)) }) } })
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return { mark, run }
+}
 export const useSendNow = () => useInvalidating((id: string) => api.post<UnsentNotice>(`/notify/notices/${encodeURIComponent(id)}/send`))
 export const useSaveChannel = () => useInvalidating(({ type, ...v }: ChannelInput & { type: ChannelType }) => api.put<Channel>(`/notify/channels/${type}`, v))
 export const useRemoveChannel = () => useInvalidating((type: ChannelType) => api.del<void>(`/notify/channels/${type}`))

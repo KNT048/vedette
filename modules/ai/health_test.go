@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
@@ -44,9 +45,9 @@ func alertingService(t *testing.T, a *api, alerts *[]sentAlert) (*ai.Service, fu
 }
 
 // A profile can pass its connection test and still fail every real call (a gateway that cuts a long answer): GET /ai/profiles says
-// what its real calls of the last 24 hours did, the failed call's activity row names the profile, and the budget watch raises one
-// notice (one id a day) when every background call of the last hour failed.
-func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T) {
+// what its real calls of the last 24 hours did, the failed call's activity row names the profile, and the system log has
+// one problem when every call of the last hour failed.
+func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 	a := newAPI(t)
 	id := a.withProfile()
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":200}`, 200, "")
@@ -109,15 +110,42 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 		a.clock.Add(61 * time.Second)
 		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(5))
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 1 {
-		t.Fatalf("every request of the hour failed: one notice: %v %+v", err, alerts)
+	// Told as one problem, however often the watch runs: before, the watch sent a notice every 5 minutes, and notify sends a
+	// system notice again once its first message has left.
+	for range 2 {
+		if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
+			t.Fatalf("no notice beside the system log: %v %+v", err, alerts)
+		}
+		a.clock.Add(5 * time.Minute)
 	}
-	n := alerts[0]
-	if n.high || !strings.HasPrefix(n.id, "ai-profile-failing-") || !strings.HasSuffix(n.id, "-"+id) || !strings.Contains(n.title, `"Claude"`) ||
-		!strings.Contains(n.text, "HTTP 524") || !strings.Contains(n.text, "Settings, AI") {
-		t.Fatalf("notice %+v", n)
+	p := checked(t, svc, "ai/models")
+	if len(p) != 1 || p[0].Unknown || p[0].Object != "Claude" || !strings.Contains(p[0].Detail, "HTTP 524") {
+		t.Fatalf("problem %+v", p)
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 2 || alerts[1].id != n.id {
-		t.Fatalf("the next watch sends the same id (notify keeps one a day): %+v", alerts)
+	a.clock.Add(2 * time.Hour) // nothing asked since: nothing says it works
+	if p := checked(t, svc, "ai/models"); len(p) != 1 || !p[0].Unknown {
+		t.Fatalf("a quiet hour: %+v", p)
 	}
+}
+
+// checked runs one health check of the service.
+func checked(t *testing.T, svc *ai.Service, name string) []health.Problem {
+	t.Helper()
+	reg := health.NewRegistry()
+	for _, c := range svc.HealthChecks() {
+		if err := reg.Add(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range reg.Checks() {
+		if c.Name == name {
+			p, known, err := c.Run(t.Context())
+			if err != nil || !known {
+				t.Fatal(known, err)
+			}
+			return p
+		}
+	}
+	t.Fatal("no check " + name)
+	return nil
 }

@@ -22,7 +22,6 @@ func (r *refusals) Refused(ctx context.Context, user, op string) {
 	r.got = append(r.got, user+" "+op+" "+string(o.Via)+" "+o.IP.String())
 }
 
-
 func TestARefusedWriteIsRecordedWithItsOrigin(t *testing.T) {
 	t.Parallel()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

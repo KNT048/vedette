@@ -1,4 +1,6 @@
-import { createContext, useContext, type ComponentProps } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type FocusEvent, type MouseEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Check, Copy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/common/InfoTip'
 
@@ -76,5 +78,63 @@ export function Field({ label, hint, info, error, htmlFor, children, className, 
       <FieldCtx.Provider value={{ htmlFor, describedBy, invalid: !!error }}>{children}</FieldCtx.Provider>
       {error ? <FieldHint tone="danger" id={`${htmlFor}-error`}>{error}</FieldHint> : hint ? <FieldHint id={`${htmlFor}-hint`}>{hint}</FieldHint> : null}
     </div>
+  )
+}
+
+/** Spread on a Cancel or Close button that is not a `DialogClose` (a drawer's footer): the press leaves focus in the field. */
+export const cancelProps = { onMouseDown: (e: MouseEvent) => e.preventDefault(), 'data-dialog-cancel': '' }
+
+/**
+ * A format check said when the field is left: `error` after a blur on a value that is filled in and wrong, gone as soon as it is
+ * right or empty, never while it is typed the first time. `check` is the one submit runs: the message, or nothing when it is right.
+ * A field left for Cancel, Close or the discard question is not checked.
+ */
+export function useBlurCheck(value: string, check: (v: string) => string | null | undefined) {
+  const [shown, setShown] = useState(false)
+  const problem = value.trim() ? (check(value) ?? null) : null
+  if (shown && !problem) setShown(false)
+  return {
+    error: shown ? problem : null,
+    onBlur: (e: FocusEvent) => {
+      if (e.relatedTarget instanceof Element && e.relatedTarget.closest('[data-dialog-cancel],[role="alertdialog"]')) return
+      setShown(!!problem)
+    },
+  }
+}
+
+/** Puts text on the clipboard, also on plain http, where the browser has no `navigator.clipboard`: there the copy event is filled
+ *  by hand, so the text is never put into the page. False when the browser refuses both. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard) { await navigator.clipboard.writeText(text); return true }
+  } catch { /* refused: try the older way */ }
+  let done = false
+  const fill = (e: ClipboardEvent) => { e.clipboardData?.setData('text/plain', text); e.preventDefault(); done = true }
+  document.addEventListener('copy', fill, true)
+  try { document.execCommand?.('copy') } finally { document.removeEventListener('copy', fill, true) }
+  return done
+}
+
+const COPIED_MS = 1500
+
+/** An icon button that copies `value`. `label` names what is copied ("Copy IP address"); the result is read out. */
+export function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {
+  const { t } = useTranslation()
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  async function copy() {
+    const ok = await copyText(value)
+    setState(ok ? 'done' : 'failed')
+    clearTimeout(timer.current)
+    if (ok) timer.current = setTimeout(() => setState('idle'), COPIED_MS)
+  }
+  return (
+    <span className={cn('inline-flex items-center gap-1.5', className)}>
+      <button type="button" aria-label={label} title={label} onClick={() => void copy()} className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink">
+        {state === 'done' ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+      </button>
+      <span role="status" className={cn('text-caption', state === 'failed' ? 'text-danger' : 'text-muted')}>{state === 'done' ? t('copied') : state === 'failed' ? t('form.copyFailed') : ''}</span>
+    </span>
   )
 }

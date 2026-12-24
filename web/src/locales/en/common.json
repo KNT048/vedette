@@ -692,5 +692,14 @@
     "outdated": "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again to update it (the same command and token, or a new token for this machine); it then reports within five minutes of an ask.",
     "askOff": "Update the reporter first",
     "openAgent": "Open the device's agent"
+  },
+  "form": {
+    "discardTitle": "Discard what you typed?",
+    "discardBody": "It has not been saved.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "showSecret": "Show what you typed",
+    "hideSecret": "Hide what you typed",
+    "copyFailed": "Could not copy. Select the text and copy it by hand."
   }
 }

@@ -1,18 +1,141 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { AlertDialog, Dialog as DialogPrimitive } from 'radix-ui'
+import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, useHref, useLocation, useNavigate, type BlockerFunction } from 'react-router'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
+import { cancelProps } from './input'
 import { InfoTip } from '@/components/common/InfoTip'
 import { errorText } from '@/lib/errorText'
 
-export const Dialog = DialogPrimitive.Root
+/** Asks before typed input is thrown away. Keep editing has the focus: Enter or Esc never loses anything. */
+function DiscardConfirm({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  const { t } = useTranslation()
+  const [from] = useState(() => document.activeElement as HTMLElement | null)
+  const discarded = useRef(false)
+  return (
+    <AlertDialog.Root open onOpenChange={(o) => { if (!o && !discarded.current) onKeep() }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-[70] bg-scrim animate-fade" />
+        <AlertDialog.Content
+          // Keep editing returns to the field the person was in; after Discard the closing form returns focus to its own opener
+          onCloseAutoFocus={(e) => { e.preventDefault(); if (!discarded.current && from && document.contains(from)) from.focus() }}
+          className="fixed left-1/2 top-1/2 z-[70] grid w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-surface p-5 shadow-lg animate-dialog-in">
+          <div className="grid gap-1">
+            <AlertDialog.Title className="text-lg font-semibold">{t('form.discardTitle')}</AlertDialog.Title>
+            <AlertDialog.Description className="text-sm text-muted">{t('form.discardBody')}</AlertDialog.Description>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="danger" onClick={() => { discarded.current = true; onDiscard() }}>{t('form.discard')}</Button>
+            <AlertDialog.Cancel asChild><Button variant="primary">{t('form.keepEditing')}</Button></AlertDialog.Cancel>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  )
+}
+
+/** While a form holds typing: the browser's Back and Forward, and a link inside the dialog, ask first. Code that navigates after a
+ *  successful save is not a person leaving and is never stopped. Mounted only while dirty (a router takes one blocker at a time). */
+function LeaveGuard({ close }: { close: () => void }) {
+  const back = useBlocker(useCallback<BlockerFunction>(({ historyAction }) => historyAction === 'POP', []))
+  const location = useLocation()
+  const navigate = useNavigate()
+  const base = useHref('/').replace(/\/$/, '')
+  const [link, setLink] = useState<string | null>(null)
+  const leftFrom = useRef<string | null>(null)
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // a new tab leaves the form as it is
+      const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+      if (!(a instanceof HTMLAnchorElement) || !a.closest('[role="dialog"]') || a.target === '_blank' || a.origin !== window.location.origin) return
+      if (a.getAttribute('href')!.startsWith('#')) return
+      e.preventDefault()
+      e.stopPropagation()
+      const path = base && a.pathname.startsWith(`${base}/`) ? a.pathname.slice(base.length) : a.pathname
+      setLink(path + a.search + a.hash)
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [base])
+  // Back was let through: the form closes once the page has moved, if it is still there
+  useEffect(() => {
+    if (leftFrom.current !== null && leftFrom.current !== location.key) { leftFrom.current = null; close() }
+  }, [location.key, close])
+  if (back.state === 'blocked') return <DiscardConfirm onKeep={() => back.reset()} onDiscard={() => { leftFrom.current = location.key; back.proceed() }} />
+  if (link !== null) return <DiscardConfirm onKeep={() => setLink(null)} onDiscard={() => { setLink(null); close(); void navigate(link) }} />
+  return null
+}
+
+/** The guard of a form that holds unsaved typing. `requestClose` is what every way of closing calls (Esc, a press outside, X,
+ *  Cancel): it closes at once when `dirty` is false, and asks first when it is true. Draw `confirm` beside the form. `Dialog` uses
+ *  it by itself (see `dirty` on DialogContent); a `Drawer` calls it. */
+export function useDiscardGuard(dirty: boolean, close: () => void): { requestClose: () => void; confirm: ReactNode } {
+  const router = useContext(DataRouterContext)
+  const [asking, setAsking] = useState(false)
+  if (asking && !dirty) setAsking(false) // saved meanwhile: nothing left to ask about
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault() // reload and closing the tab: the browser asks in its own words
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  const latest = useRef(close)
+  useEffect(() => { latest.current = close })
+  const stable = useCallback(() => latest.current(), [])
+  return {
+    requestClose: () => { if (dirty) setAsking(true); else close() },
+    confirm: (
+      <>
+        {dirty && router ? <LeaveGuard close={stable} /> : null}
+        {asking ? <DiscardConfirm onKeep={() => setAsking(false)} onDiscard={() => { setAsking(false); close() }} /> : null}
+      </>
+    ),
+  }
+}
+
+const DirtyCtx = createContext<((id: string, dirty: boolean) => void) | null>(null)
+
+/** A form inside a dialog says it holds unsaved typing: the dialog then asks before it closes. Nothing happens outside a `Dialog`. */
+export function useDialogDirty(dirty: boolean) {
+  const report = useContext(DirtyCtx)
+  const id = useId()
+  useEffect(() => {
+    if (!report || !dirty) return
+    report(id, true)
+    return () => report(id, false)
+  }, [report, id, dirty])
+}
+
+/** Radix's dialog root, which asks before it closes over unsaved typing. A close the code does itself (after a save) never asks:
+ *  only what goes through `onOpenChange` does, so a Cancel button is a `DialogClose`. */
+export function Dialog({ open: openProp, defaultOpen = false, onOpenChange, ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
+  const [inner, setInner] = useState(defaultOpen)
+  const open = openProp ?? inner
+  const [dirty, setDirty] = useState<readonly string[]>([])
+  const report = useCallback((id: string, on: boolean) => setDirty((l) => (on ? [...l.filter((x) => x !== id), id] : l.filter((x) => x !== id))), [])
+  const set = (o: boolean) => { setInner(o); onOpenChange?.(o) }
+  const guard = useDiscardGuard(open && dirty.length > 0, () => set(false))
+  return (
+    <DirtyCtx.Provider value={report}>
+      <DialogPrimitive.Root {...props} open={open} onOpenChange={(o) => { if (o) set(true); else guard.requestClose() }} />
+      {guard.confirm}
+    </DirtyCtx.Provider>
+  )
+}
 export const DialogTrigger = DialogPrimitive.Trigger
-export const DialogClose = DialogPrimitive.Close
+/** Cancel and Close: pressing it does not move focus off the field, so the press never shows a field's format error on the way out. */
+export function DialogClose(props: ComponentProps<typeof DialogPrimitive.Close>) {
+  return <DialogPrimitive.Close {...cancelProps} {...props} />
+}
 
 /** `description`: one short line (about 12 words); a long explanation goes into `info` (ⓘ next to the heading, #824). */
-export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean }) {
+export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, dirty = false, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean
+  /** The form holds unsaved typing: Esc, a press outside, X and Cancel ask before closing. A form deeper inside may say it with `useDialogDirty`. */
+  dirty?: boolean }) {
   const { t } = useTranslation()
+  useDialogDirty(dirty)
   // A dialog opened by state (no DialogTrigger): Radix does not know where to return focus when it closes.
   // Remember the element that had focus when it opened and return focus to it (WCAG 2.4.3). It is read when the content opens, not
   // when this component first renders: `<Dialog open={x}><DialogContent>` renders it long before the dialog is opened.
@@ -22,7 +145,8 @@ export function DialogContent({ className, children, title, description, info, w
   const opener = useRef<HTMLElement | null>(null)
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
+      {/* a press outside keeps the focus in the field, as Cancel does */}
+      <DialogPrimitive.Overlay onMouseDown={(e) => e.preventDefault()} className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         onOpenAutoFocus={(e) => {
           const now = document.activeElement as HTMLElement | null
@@ -49,9 +173,9 @@ export function DialogContent({ className, children, title, description, info, w
           {description ? <DialogPrimitive.Description className="text-sm text-muted">{description}</DialogPrimitive.Description> : null}
         </div>
         {children}
-        <DialogPrimitive.Close className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink sm:right-3 sm:top-3 sm:size-8" aria-label={t('close')}>
+        <DialogClose className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink sm:right-3 sm:top-3 sm:size-8" aria-label={t('close')}>
           <X className="size-4" />
-        </DialogPrimitive.Close>
+        </DialogClose>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   )

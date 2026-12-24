@@ -17,7 +17,8 @@ What worked and has turned bad is known: one episode per problem, told when a pe
   Unknown for 30 minutes is itself a problem.
 - HINV-5: only the check that opened an episode ends it by not reporting it, and only for a condition that ends by itself.
 - HINV-6: an episode opens after its grace without a break. The start of the grace is stored. A gap of more than 5 minutes
-  between passes (sleep, clock jump, restart) starts it again; restarts are counted on their own (box.restarting).
+  between passes (sleep, clock jump, restart) starts it again; restarts are counted on their own (box.restarting): a start is recorded as soon as the
+  engine runs, not at the first pass, and a box with too many checks and tells at once, quiet time or not.
 - HINV-7: nothing opens before setup is complete, or for 30 minutes after an update or a restore.
 - HINV-8: a module or part that is off or gone ends its episodes silently. A restore ends all of them silently (restored).
 - HINV-9: while a parent (box, internet, module) lasts, its children do not open and send nothing.

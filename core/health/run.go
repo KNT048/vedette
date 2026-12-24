@@ -29,7 +29,7 @@ func (e *Engine) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() { e.watch(ctx) })
 	defer wg.Wait()
-	t := time.NewTimer(firstPass)
+	t := time.NewTimer(e.begin(ctx))
 	defer t.Stop()
 	for {
 		select {

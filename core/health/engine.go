@@ -32,6 +32,9 @@ const (
 	burstAt      = 4 // this many new alerts in one pass go as one message
 )
 
+// codeRestarting is told at once: waiting is what a box that keeps dying cannot do.
+const codeRestarting Code = "box.restarting"
+
 // Keys of core_health_state.
 const (
 	keyLastPass     = "last_pass"
@@ -64,6 +67,7 @@ type Engine struct {
 	// mu serialises passes.
 	mu       sync.Mutex
 	started  bool // the first pass has read what outlives a restart
+	noted    bool // this start is recorded (begin, or the first pass when that could not be)
 	lastPass time.Time
 	lastBeat time.Time
 	lastTidy time.Time
@@ -168,7 +172,8 @@ func (e *Engine) pass(ctx context.Context, now time.Time) error {
 		}
 		return e.commit(ctx, w, now)
 	}
-	quiet := now.Before(parseTime(st.value(w, keyQuietUntil))) || (e.cfg.Busy != nil && e.cfg.Busy(ctx))
+	busy := e.cfg.Busy != nil && e.cfg.Busy(ctx)
+	quiet := now.Before(parseTime(st.value(w, keyQuietUntil))) || busy
 	if quiet || gap {
 		for _, r := range rows {
 			if r.opened.IsZero() { // the grace starts again
@@ -180,10 +185,68 @@ func (e *Engine) pass(ctx context.Context, now time.Time) error {
 
 	results := e.runChecks(ctx)
 	results = append(results, e.ownChecks(results, parentsOf(rows, results), now)...)
-	if err := e.apply(ctx, w, rows, results, now, quiet); err != nil {
+	if err := e.apply(ctx, w, rows, results, now, quiet, busy); err != nil {
 		return err
 	}
 	return e.commit(ctx, w, now)
+}
+
+// begin records this start at once and returns how long the first pass waits. A process that dies before its first pass must
+// still count; one that has started too often checks and tells at once, or it never gets that far.
+func (e *Engine) begin(ctx context.Context) time.Duration {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := e.cfg.Clock().UTC().Truncate(time.Millisecond)
+	err := func() error {
+		setup, err := setupComplete(ctx, e.cfg.DB.Reader())
+		if err != nil {
+			return err
+		}
+		st, err := loadState(ctx, e.cfg.DB.Reader())
+		if err != nil {
+			return err
+		}
+		w := &changes{state: map[string]string{}}
+		e.noteStart(st, w, now, setup)
+		b, err := json.Marshal(e.starts)
+		if err != nil {
+			return err
+		}
+		w.state[keyStarts] = string(b)
+		return e.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+			for k, v := range w.state {
+				if err := setState(ctx, tx, k, v, now); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	}()
+	if err != nil {
+		e.noted = false // the first pass records it
+		e.cfg.Log.WarnContext(ctx, "health: this start could not be recorded yet", "error", err)
+		return firstPass
+	}
+	if len(e.starts) >= restartLimit {
+		return 0
+	}
+	return firstPass
+}
+
+// noteStart adds this start to those of the last hour. A change of version is an update: a quiet time, and no start counted
+// before it.
+func (e *Engine) noteStart(st state, w *changes, now time.Time, setup bool) {
+	var starts []time.Time
+	_ = json.Unmarshal([]byte(st[keyStarts]), &starts) // a damaged value counts as no earlier start
+	if v, known := st[keyVersion], st[keyVersion] != ""; v != e.cfg.Version {
+		w.state[keyVersion] = e.cfg.Version
+		if known || setup { // an update (also from a build without this engine), not a new box
+			w.settle(now)
+			starts = nil
+		}
+	}
+	e.starts = append(slices.DeleteFunc(starts, func(t time.Time) bool { return now.Sub(t) >= restartSpan }), now)
+	e.noted = true
 }
 
 // open reads what outlives a restart on the first pass, and reports whether the passes were interrupted long enough to
@@ -199,16 +262,9 @@ func (e *Engine) open(st state, w *changes, now time.Time, setup bool) (gap bool
 	if last := parseTime(st[keyLastPass]); !last.IsZero() {
 		gap = now.Sub(last) > clockGap+beatEvery // the stored time is up to beatEvery old
 	}
-	var starts []time.Time
-	_ = json.Unmarshal([]byte(st[keyStarts]), &starts) // a damaged value counts as no earlier start
-	if v, known := st[keyVersion], st[keyVersion] != ""; v != e.cfg.Version {
-		w.state[keyVersion] = e.cfg.Version
-		if known || setup { // an update (also from a build without this engine), not a new box
-			w.settle(now)
-			starts = nil
-		}
+	if !e.noted {
+		e.noteStart(st, w, now, setup)
 	}
-	e.starts = append(slices.DeleteFunc(starts, func(t time.Time) bool { return now.Sub(t) >= restartSpan }), now)
 	return gap
 }
 
@@ -295,7 +351,7 @@ func (e *Engine) ownChecks(results []found, up parents, now time.Time) []found {
 	restarts := found{check: Check{Name: "core/health-restarts", Module: "core", Codes: []Code{"box.restarting"}}}
 	e.starts = slices.DeleteFunc(e.starts, func(t time.Time) bool { return now.Sub(t) >= restartSpan })
 	if len(e.starts) >= restartLimit {
-		restarts.problems = []Problem{{Code: "box.restarting", Detail: fmt.Sprintf("%d starts within an hour.", len(e.starts))}}
+		restarts.problems = []Problem{{Code: codeRestarting, Detail: fmt.Sprintf("%d starts within an hour.", len(e.starts))}}
 	}
 	return []found{unknown, restarts}
 }
@@ -348,7 +404,7 @@ func parentsOf(rows []*episode, results []found) parents {
 }
 
 // apply turns what the checks said into changes to the open episodes.
-func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results []found, now time.Time, quiet bool) error {
+func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results []found, now time.Time, quiet, busy bool) error {
 	open := map[objectKey]*episode{}
 	for _, r := range rows {
 		open[objectKey{r.code, r.objectID}] = r
@@ -380,6 +436,9 @@ func (e *Engine) apply(ctx context.Context, w *changes, rows []*episode, results
 				continue
 			}
 			silenced := quiet || up.silences(entry, f.check)
+			if p.Code == codeRestarting {
+				silenced = busy // a box that dies again and again after an update must not wait out the quiet time it never survives
+			}
 			if r == nil {
 				if silenced {
 					continue

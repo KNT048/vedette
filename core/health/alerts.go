@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -124,7 +125,7 @@ func (e *Engine) Reconcile(ctx context.Context) error {
 	}
 	summary := parseTime(st[keySummaryUntil])
 	if now.Before(summary) { // what is found just after an update or a restore waits, to go as one message
-		opening = nil
+		opening = slices.DeleteFunc(opening, func(r *episode) bool { return r.code != codeRestarting })
 	}
 	clearSummary := !summary.IsZero() && !now.Before(summary)
 	if len(opening) > 0 {

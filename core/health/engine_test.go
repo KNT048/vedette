@@ -341,6 +341,33 @@ func TestThreeStartsInAnHourAreARestartLoop(t *testing.T) {
 	want(t, "starts that updates ask for", b.open(), "")
 }
 
+// A process that dies before its first pass, again and again, is still counted and told: the start is recorded at once, and
+// a box that started too often does not wait to check. Also right after an update, whose quiet time it never survives.
+func TestABoxThatDiesBeforeItsFirstPassIsTold(t *testing.T) {
+	for _, updated := range []bool{false, true} {
+		b := newBox(t, true)
+		b.pass()
+		b.minutes(46)
+		b.sink.took()
+		b.now = b.now.Add(2 * time.Hour)
+		if updated {
+			b.version = "1.1.0"
+		}
+		for range 5 {
+			b.start()
+			if wait := b.engine.Begin(t.Context()); wait < 90*time.Second {
+				b.now = b.now.Add(wait)
+				b.pass()
+				b.now = b.now.Add(90*time.Second - wait)
+			} else {
+				b.now = b.now.Add(90 * time.Second) // it dies before its first pass
+			}
+		}
+		want(t, "open", b.open(), "box.restarting  high")
+		want(t, "calls", b.sink.took(), "open box.restarting  high")
+	}
+}
+
 func TestARestoreEndsEverythingSilently(t *testing.T) {
 	b := newBox(t, true)
 	b.pass()

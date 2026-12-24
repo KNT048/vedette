@@ -35,13 +35,17 @@ func (h *FindingHandlers) FindingsPostFindingsDevicesIDCheckMute(ctx context.Con
 	return Into[oas.FindingsPostFindingsDevicesIDCheckMuteOK](map[string]any{"muted": req.Muted})
 }
 
-// FindingsPostFindingsVersionSkip implements findings_post_findings_version_skip (operator): skips or brings back a version prompt.
+// FindingsPostFindingsVersionSkip implements findings_post_findings_version_skip (operator): skips or brings back the prompts of lines.
 func (h *FindingHandlers) FindingsPostFindingsVersionSkip(ctx context.Context, req *oas.FindingsPostFindingsVersionSkipReq) (*oas.FindingsPostFindingsVersionSkipOK, error) {
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	if err := h.svc.SkipVersion(ctx, p.Email, req.Device, req.Software, req.Skip); err != nil {
+	lines := make([]versionLine, len(req.Lines))
+	for i, l := range req.Lines {
+		lines[i] = versionLine{l.Device, l.Software}
+	}
+	if err := h.svc.SkipVersion(ctx, p.Email, lines, req.Skip); err != nil {
 		return nil, ToAPIError(err)
 	}
 	return Into[oas.FindingsPostFindingsVersionSkipOK](map[string]any{"skipped": req.Skip})

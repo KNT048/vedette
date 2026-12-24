@@ -44,6 +44,9 @@ type PossibleItem struct {
 	// Deferred says an update its line already needs covers it (markDeferred): grouped under that fix, counted apart and left out of
 	// the automatic research; nil otherwise.
 	Deferred *Deferred
+	// SupportEnded says its program is on a release line out of support: the program is one item (PossibleCounts.SupportEnded), the
+	// CVE never one of its own, counted nowhere as one and left out of the automatic research; nil otherwise.
+	SupportEnded *SupportEndedLine
 	// VersionWaiting says the CVE waits for the version of a line that has none (versionWaitingQuestion): the line is one item
 	// (PossibleCounts.VersionWaiting), never a possible CVE of its own, counted nowhere as one.
 	VersionWaiting bool
@@ -295,6 +298,10 @@ func questionCVEs(qs []Question) []string {
 // those waiting for the distribution and those an update their line needs covers, each group apart, the AI proposals waiting, the ones a check can still look at, and the ones the
 // box settled from an advisory.
 type PossibleCounts struct {
+	// Groups is what Needs review lists in each of its groups (reviewgroup.go); SupportEnded the programs out of support, one entry each:
+	// their CVEs are in no count below
+	Groups       ReviewGroups     `json:"groups"`
+	SupportEnded []SupportEndedJS `json:"support_ended"`
 	Possible   int `json:"possible"`
 	OlderBuild int `json:"older_build"` // reported only for an older build (OlderBuild), not in Possible
 	// DistroPending: waiting for the distribution's word on its own package (DistroPending), not in Possible or its causes;
@@ -469,12 +476,12 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
-	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}}
+	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}, SupportEnded: []SupportEndedJS{}}
 	for _, k := range PossibleCauses {
 		c.Causes[k] = 0
 	}
 	for _, it := range items {
-		if it.VersionWaiting { // one item per line, apart (versionWaiting)
+		if it.VersionWaiting || it.SupportEnded != nil { // one item per line or program, apart (versionWaiting, supportEnded)
 			continue
 		}
 		switch it.State {
@@ -551,6 +558,7 @@ type PossibleRowJS struct {
 	Software  *softwareRefJS `json:"software"`
 	Severity  *cveSeverityJS `json:"severity"`
 	Exploited bool           `json:"exploited"`
+	Group     *string        `json:"group"` // reviewGroup; null for a settled row
 	State     string         `json:"state"`
 	Undecided *Undecided     `json:"undecided"`
 	Line      *string        `json:"line"`
@@ -699,11 +707,7 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		}
 		rs := s.ReadState(ctx)
 		s.markOlderBuilds(ctx, items, rs)
-		out.Counts = countPossible(items, rs)
-		if err := s.nameDistroDevices(ctx, &out.Counts); err != nil {
-			return err
-		}
-		if out.Counts.VersionWaiting, err = s.versionWaiting(ctx, items); err != nil {
+		if out.Counts, err = s.possibleCounts(ctx, f.Device, items, rs); err != nil {
 			return err
 		}
 		var assets, lines, cves []string
@@ -717,7 +721,7 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		q := strings.ToLower(strings.TrimSpace(f.Q))
 		var rows []PossibleRowJS
 		for _, it := range items {
-			if it.VersionWaiting || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
+			if it.VersionWaiting || it.SupportEnded != nil || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
 				continue
 			}
 			r := possibleRow(it, ref, rs)
@@ -745,6 +749,9 @@ func possibleRow(it PossibleItem, ref refs, rs ReadState) PossibleRowJS {
 		DistroPending: it.DistroPending(), Deferred: deferredJS(it.Deferred)}
 	if r.Fixes == nil {
 		r.Fixes = []string{}
+	}
+	if g := reviewGroup(it, rs); g != "" {
+		r.Group = &g
 	}
 	if d := q.Detail.Distro; d != nil {
 		r.Distro = &PossibleDistroJS{Distribution: d.Distribution, Release: d.Release}

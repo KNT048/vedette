@@ -1125,7 +1125,7 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 	for k, ls := range lines {
 		rl := make([]findings.ReleaseLine, len(ls))
 		for i, l := range ls {
-			rl[i] = findings.ReleaseLine{Line: l.Line, Released: l.Released}
+			rl[i] = findings.ReleaseLine{Line: l.Line, Released: l.Released, EOL: l.EOL}
 		}
 		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
 	}

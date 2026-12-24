@@ -69061,6 +69061,335 @@
                     "possible": {
                       "type": "object",
                       "properties": {
+                        "groups": {
+                          "type": "object",
+                          "properties": {
+                            "you": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "confirm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "checking": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "waiting": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "undecided": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "update": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "you",
+                            "confirm",
+                            "checking",
+                            "waiting",
+                            "undecided",
+                            "update"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What Needs review lists in each group, as it lists it: a row per CVE and software line of a device; the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one); a line waiting for its version and a program out of support (support_ended) are one item each under you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a person, the number of the Needs review tab, is you and confirm together"
+                        },
+                        "support_ended": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "software": {
+                                "type": "string",
+                                "description": "The program, as the lists name it"
+                              },
+                              "line": {
+                                "type": "string",
+                                "description": "Its release line, as the source that dates it writes it (\"6.0\"); empty when the CVE record says so for the installed release (cve)"
+                              },
+                              "ended": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The day the last support of the line ended; null when only the CVE record says it is unsupported"
+                              },
+                              "cve": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)"
+                              },
+                              "devices": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "device": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "description": "The name the Devices page shows; never the internal id"
+                                        },
+                                        "ip": {
+                                          "description": "null when the device has no IP address",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "router",
+                                            "switch",
+                                            "modem",
+                                            "sd_wan",
+                                            "load_balancer",
+                                            "network_controller",
+                                            "firewall",
+                                            "vpn_gateway",
+                                            "ids_sensor",
+                                            "proxy",
+                                            "ap",
+                                            "wireless_controller",
+                                            "wifi_extender",
+                                            "mesh_node",
+                                            "server",
+                                            "virtual_machine",
+                                            "hypervisor",
+                                            "bmc",
+                                            "domain_controller",
+                                            "mail_server",
+                                            "database_server",
+                                            "backup_server",
+                                            "pc",
+                                            "laptop",
+                                            "workstation",
+                                            "thin_client",
+                                            "pos_terminal",
+                                            "kiosk",
+                                            "smartphone",
+                                            "tablet",
+                                            "smartwatch",
+                                            "printer",
+                                            "mfp",
+                                            "scanner",
+                                            "label_printer",
+                                            "receipt_printer",
+                                            "plotter",
+                                            "3d_printer",
+                                            "camera",
+                                            "nvr",
+                                            "dvr",
+                                            "video_encoder",
+                                            "doorbell",
+                                            "video_conferencing",
+                                            "ip_phone",
+                                            "pbx",
+                                            "voip_adapter",
+                                            "voip_gateway",
+                                            "conference_phone",
+                                            "intercom",
+                                            "nas",
+                                            "san",
+                                            "backup_appliance",
+                                            "tape_library",
+                                            "iot",
+                                            "smart_tv",
+                                            "media_player",
+                                            "smart_speaker",
+                                            "game_console",
+                                            "smart_plug",
+                                            "smart_light",
+                                            "smart_hub",
+                                            "thermostat",
+                                            "projector",
+                                            "digital_signage",
+                                            "single_board_computer",
+                                            "smart_appliance",
+                                            "robot_vacuum",
+                                            "wireless_bridge",
+                                            "plc",
+                                            "hmi",
+                                            "rtu",
+                                            "scada_server",
+                                            "industrial_switch",
+                                            "ups",
+                                            "pdu",
+                                            "access_control",
+                                            "time_clock",
+                                            "alarm_panel",
+                                            "hvac_controller",
+                                            "building_controller",
+                                            "power_meter",
+                                            "environment_monitor",
+                                            "ev_charger",
+                                            "solar_inverter",
+                                            "medical_device",
+                                            "web",
+                                            "cloud_service",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "added": {
+                                          "type": "boolean",
+                                          "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                        },
+                                        "ignored": {
+                                          "type": "boolean",
+                                          "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                        },
+                                        "public": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "target_id": {
+                                                  "type": "string",
+                                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "ip",
+                                                    "domain"
+                                                  ]
+                                                },
+                                                "parent": {
+                                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "target_id",
+                                                "kind",
+                                                "parent"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "ip",
+                                        "kind",
+                                        "added",
+                                        "ignored",
+                                        "public"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "software": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "description": "The software line of the device (inventory)"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "description": "Display name, as on the device page"
+                                        },
+                                        "version": {
+                                          "description": "The version the match compared",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "version"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "The CVEs nothing decides on this device"
+                                    },
+                                    "skipped": {
+                                      "type": "boolean",
+                                      "description": "A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the line that was not there at the skip"
+                                    }
+                                  },
+                                  "required": [
+                                    "device",
+                                    "software",
+                                    "count",
+                                    "skipped"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The installations, the most CVEs first"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "Every installation is skipped: it counts nowhere and the list shows it only on request"
+                              }
+                            },
+                            "required": [
+                              "software",
+                              "line",
+                              "ended",
+                              "cve",
+                              "count",
+                              "devices",
+                              "skipped"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One program on a release line its vendor no longer supports: nobody says any more whether new CVEs affect it, so its undecided CVEs are one item, \"move to a supported release\", over every device that runs it. Exploited CVEs keep their own rows. Derived when read"
+                          },
+                          "description": "The programs on a release line out of support with CVEs nothing decides, the most CVEs first; the skipped ones last"
+                        },
                         "possible": {
                           "type": "integer",
                           "minimum": 0,
@@ -69582,6 +69911,8 @@
                         }
                       },
                       "required": [
+                        "groups",
+                        "support_ended",
                         "possible",
                         "older_build",
                         "distro_pending",
@@ -71222,6 +71553,26 @@
                             "type": "boolean",
                             "description": "The CVE is on an exploited list"
                           },
+                          "group": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "you",
+                                  "confirm",
+                                  "checking",
+                                  "waiting",
+                                  "undecided",
+                                  "update"
+                                ],
+                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = no published source says whether this version is affected and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "null for a settled row"
+                          },
                           "state": {
                             "type": "string",
                             "enum": [
@@ -72152,6 +72503,7 @@
                           "software",
                           "severity",
                           "exploited",
+                          "group",
                           "state",
                           "undecided",
                           "line",
@@ -72180,6 +72532,335 @@
                     "counts": {
                       "type": "object",
                       "properties": {
+                        "groups": {
+                          "type": "object",
+                          "properties": {
+                            "you": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "confirm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "checking": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "waiting": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "undecided": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "update": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "you",
+                            "confirm",
+                            "checking",
+                            "waiting",
+                            "undecided",
+                            "update"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What Needs review lists in each group, as it lists it: a row per CVE and software line of a device; the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one); a line waiting for its version and a program out of support (support_ended) are one item each under you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a person, the number of the Needs review tab, is you and confirm together"
+                        },
+                        "support_ended": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "software": {
+                                "type": "string",
+                                "description": "The program, as the lists name it"
+                              },
+                              "line": {
+                                "type": "string",
+                                "description": "Its release line, as the source that dates it writes it (\"6.0\"); empty when the CVE record says so for the installed release (cve)"
+                              },
+                              "ended": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The day the last support of the line ended; null when only the CVE record says it is unsupported"
+                              },
+                              "cve": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)"
+                              },
+                              "devices": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "device": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "description": "The name the Devices page shows; never the internal id"
+                                        },
+                                        "ip": {
+                                          "description": "null when the device has no IP address",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "router",
+                                            "switch",
+                                            "modem",
+                                            "sd_wan",
+                                            "load_balancer",
+                                            "network_controller",
+                                            "firewall",
+                                            "vpn_gateway",
+                                            "ids_sensor",
+                                            "proxy",
+                                            "ap",
+                                            "wireless_controller",
+                                            "wifi_extender",
+                                            "mesh_node",
+                                            "server",
+                                            "virtual_machine",
+                                            "hypervisor",
+                                            "bmc",
+                                            "domain_controller",
+                                            "mail_server",
+                                            "database_server",
+                                            "backup_server",
+                                            "pc",
+                                            "laptop",
+                                            "workstation",
+                                            "thin_client",
+                                            "pos_terminal",
+                                            "kiosk",
+                                            "smartphone",
+                                            "tablet",
+                                            "smartwatch",
+                                            "printer",
+                                            "mfp",
+                                            "scanner",
+                                            "label_printer",
+                                            "receipt_printer",
+                                            "plotter",
+                                            "3d_printer",
+                                            "camera",
+                                            "nvr",
+                                            "dvr",
+                                            "video_encoder",
+                                            "doorbell",
+                                            "video_conferencing",
+                                            "ip_phone",
+                                            "pbx",
+                                            "voip_adapter",
+                                            "voip_gateway",
+                                            "conference_phone",
+                                            "intercom",
+                                            "nas",
+                                            "san",
+                                            "backup_appliance",
+                                            "tape_library",
+                                            "iot",
+                                            "smart_tv",
+                                            "media_player",
+                                            "smart_speaker",
+                                            "game_console",
+                                            "smart_plug",
+                                            "smart_light",
+                                            "smart_hub",
+                                            "thermostat",
+                                            "projector",
+                                            "digital_signage",
+                                            "single_board_computer",
+                                            "smart_appliance",
+                                            "robot_vacuum",
+                                            "wireless_bridge",
+                                            "plc",
+                                            "hmi",
+                                            "rtu",
+                                            "scada_server",
+                                            "industrial_switch",
+                                            "ups",
+                                            "pdu",
+                                            "access_control",
+                                            "time_clock",
+                                            "alarm_panel",
+                                            "hvac_controller",
+                                            "building_controller",
+                                            "power_meter",
+                                            "environment_monitor",
+                                            "ev_charger",
+                                            "solar_inverter",
+                                            "medical_device",
+                                            "web",
+                                            "cloud_service",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "added": {
+                                          "type": "boolean",
+                                          "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                        },
+                                        "ignored": {
+                                          "type": "boolean",
+                                          "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                        },
+                                        "public": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "target_id": {
+                                                  "type": "string",
+                                                  "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "ip",
+                                                    "domain"
+                                                  ]
+                                                },
+                                                "parent": {
+                                                  "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "target_id",
+                                                "kind",
+                                                "parent"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "ip",
+                                        "kind",
+                                        "added",
+                                        "ignored",
+                                        "public"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "software": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "description": "The software line of the device (inventory)"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "description": "Display name, as on the device page"
+                                        },
+                                        "version": {
+                                          "description": "The version the match compared",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name",
+                                        "version"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "The CVEs nothing decides on this device"
+                                    },
+                                    "skipped": {
+                                      "type": "boolean",
+                                      "description": "A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the line that was not there at the skip"
+                                    }
+                                  },
+                                  "required": [
+                                    "device",
+                                    "software",
+                                    "count",
+                                    "skipped"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "The installations, the most CVEs first"
+                              },
+                              "skipped": {
+                                "type": "boolean",
+                                "description": "Every installation is skipped: it counts nowhere and the list shows it only on request"
+                              }
+                            },
+                            "required": [
+                              "software",
+                              "line",
+                              "ended",
+                              "cve",
+                              "count",
+                              "devices",
+                              "skipped"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One program on a release line its vendor no longer supports: nobody says any more whether new CVEs affect it, so its undecided CVEs are one item, \"move to a supported release\", over every device that runs it. Exploited CVEs keep their own rows. Derived when read"
+                          },
+                          "description": "The programs on a release line out of support with CVEs nothing decides, the most CVEs first; the skipped ones last"
+                        },
                         "possible": {
                           "type": "integer",
                           "minimum": 0,
@@ -72701,6 +73382,8 @@
                         }
                       },
                       "required": [
+                        "groups",
+                        "support_ended",
                         "possible",
                         "older_build",
                         "distro_pending",
@@ -73949,10 +74632,16 @@
                     "type": "string",
                     "maxLength": 96
                   },
-                  "question": {
-                    "description": "One open question (one CVE row of a software line): only its CVEs are accepted",
-                    "type": "string",
-                    "maxLength": 96
+                  "questions": {
+                    "description": "Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line's questions always names them. With it only their CVEs are accepted, no other finding",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 96
+                    }
                   },
                   "note": {
                     "type": "string",
@@ -74051,6 +74740,17 @@
                     "type": "string",
                     "maxLength": 96
                   },
+                  "questions": {
+                    "description": "Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line's questions always names them",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 96
+                    }
+                  },
                   "note": {
                     "type": "string",
                     "maxLength": 500
@@ -74129,14 +74829,20 @@
                     "maxLength": 96
                   },
                   "software": {
-                    "description": "One software line of the device: its open questions and open findings (software or question is required)",
+                    "description": "One software line of the device: its open questions and open findings (software or questions is required)",
                     "type": "string",
                     "maxLength": 96
                   },
-                  "question": {
-                    "description": "One open question (one CVE row of a software line): only its CVEs are marked",
-                    "type": "string",
-                    "maxLength": 96
+                  "questions": {
+                    "description": "Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line's questions always names them. With it only their CVEs are marked, no other finding",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 96
+                    }
                   },
                   "note": {
                     "type": "string",
@@ -74277,7 +74983,7 @@
     "/findings/review": {
       "get": {
         "operationId": "findings_get_findings_review",
-        "summary": "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
+        "summary": "Review AI answers: the AI's answers for possible CVEs, affected and not affected, which open and close nothing by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -74651,6 +75357,26 @@
                           "exploited": {
                             "type": "boolean",
                             "description": "The CVE is on an exploited list"
+                          },
+                          "group": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "you",
+                                  "confirm",
+                                  "checking",
+                                  "waiting",
+                                  "undecided",
+                                  "update"
+                                ],
+                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = no published source says whether this version is affected and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "null for a settled row"
                           },
                           "state": {
                             "type": "string",
@@ -75582,6 +76308,7 @@
                           "software",
                           "severity",
                           "exploited",
+                          "group",
                           "state",
                           "undecided",
                           "line",
@@ -75599,7 +76326,7 @@
                         "additionalProperties": false,
                         "description": "One possible CVE of one software line of one device"
                       },
-                      "description": "The AI's \"not affected\" answers waiting for a person (state proposal, verdict not_affected), exploited CVEs first"
+                      "description": "The AI's answers waiting for a person (state proposal, verdict affected or not_affected), exploited CVEs first"
                     },
                     "total": {
                       "type": "integer",
@@ -75643,7 +76370,7 @@
     "/findings/review/confirm": {
       "post": {
         "operationId": "findings_post_findings_review_confirm",
-        "summary": "Confirm AI \"not affected\" answers at once, at most 500, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed",
+        "summary": "Confirm AI answers at once, at most 500, in one transaction: not affected answers the question not affected (Handled, reopenable); affected records the finding, as confirming one proposal does, and needs an admin (an operator's request leaves those rows waiting: skipped needs_admin). A not affected row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed",
         "tags": [
           "findings"
         ],
@@ -75699,7 +76426,13 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "AI answers confirmed: each question answered not affected (listed under Handled, can be reopened)"
+                      "description": "AI answers confirmed: each question answered as the AI read it (not affected: listed under Handled, can be reopened; affected: an open finding)"
+                    },
+                    "findings": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of them, the affected ones: the findings recorded"
                     },
                     "skipped": {
                       "type": "array",
@@ -75716,9 +76449,10 @@
                             "type": "string",
                             "enum": [
                               "not_waiting",
-                              "exploited"
+                              "exploited",
+                              "needs_admin"
                             ],
-                            "description": "not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: its CVE is exploited and the request did not name it"
+                            "description": "not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: not affected, its CVE is exploited and the request did not name it; needs_admin: affected, and the person is not an admin"
                           }
                         },
                         "required": [
@@ -75736,6 +76470,7 @@
                   },
                   "required": [
                     "confirmed",
+                    "findings",
                     "skipped"
                   ],
                   "additionalProperties": false
@@ -75759,7 +76494,7 @@
     "/findings/version-skip": {
       "post": {
         "operationId": "findings_post_findings_version_skip",
-        "summary": "Skip (skip true) or bring back the version prompt of one software line of a device (software empty: its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped / findings.version_unskipped",
+        "summary": "Skip (skip true) or bring back the prompt of software lines: the version a line waits for, or the move of a program out of support (support_ended). Matching is untouched; an exploited CVE that reaches a line later brings its prompt back. 409 not_applicable when a line has neither prompt; nothing is written then. One audit row per line: findings.version_skipped / findings.version_unskipped",
         "tags": [
           "findings"
         ],
@@ -75774,22 +76509,37 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "device": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 96
-                  },
-                  "software": {
-                    "type": "string",
-                    "maxLength": 96
+                  "lines": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "device": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 96
+                        },
+                        "software": {
+                          "type": "string",
+                          "maxLength": 96,
+                          "description": "Empty: the device's firmware"
+                        }
+                      },
+                      "required": [
+                        "device",
+                        "software"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "skip": {
                     "type": "boolean"
                   }
                 },
                 "required": [
-                  "device",
-                  "software",
+                  "lines",
                   "skip"
                 ],
                 "additionalProperties": false

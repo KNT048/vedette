@@ -77,7 +77,7 @@ func TestLaterLine_ACheckedReleaseDateIsAProposal(t *testing.T) {
 		ev.Line != "9" || ev.Fix != "7.7" || ev.QuoteCheck != QuoteTool {
 		t.Errorf("release check %+v", ev)
 	}
-	if got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com"); err != nil || got.Confirmed != 1 {
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com", false); err != nil || got.Confirmed != 1 {
 		t.Fatalf("a person's confirmation: %+v %v", got, err)
 	}
 }
@@ -141,10 +141,10 @@ func TestLaterLine_AnExploitedProposalNeedsItsName(t *testing.T) {
 		t.Fatalf("review %+v %v: want the exploited proposal", rev, err)
 	}
 	id := rev.Items[0].ID
-	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, nil, "ana@example.com"); err != nil || got.Confirmed != 0 || got.Skipped[0].Reason != "exploited" {
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, nil, "ana@example.com", false); err != nil || got.Confirmed != 0 || got.Skipped[0].Reason != "exploited" {
 		t.Fatalf("without naming it: %+v %v", got, err)
 	}
-	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, []string{cveQuill}, "ana@example.com"); err != nil || got.Confirmed != 1 {
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, []string{cveQuill}, "ana@example.com", false); err != nil || got.Confirmed != 1 {
 		t.Fatalf("naming it: %+v %v", got, err)
 	}
 }

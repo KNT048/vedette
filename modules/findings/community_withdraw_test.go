@@ -293,7 +293,7 @@ func TestConfirm_PersonAnswerStaysAfterWithdrawalAndRecordChange(t *testing.T) {
 	t.Parallel()
 	b, fc, item := boxPastTheFix(t)
 	rev, _ := reviewTotal(t, b)
-	if res, err := b.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com"); err != nil || len(res.Skipped) != 0 {
+	if res, err := b.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com", false); err != nil || len(res.Skipped) != 0 {
 		t.Fatalf("confirm: %+v %v", res, err)
 	}
 	answered := func() int {

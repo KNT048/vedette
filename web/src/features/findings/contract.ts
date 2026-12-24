@@ -232,6 +232,8 @@ export const EventKind = z.enum(['created', 'confirmed', 'unconfirmed', 'handled
   .describe('held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why); mitigation_not_seen = a network reading after a person\'s mitigation still reached the flaw (note: what saw it), the finding stays mitigated; review_due = a mitigation\'s review day came, the finding stays mitigated')
 /** Most findings one handle request may touch. */
 export const MAX_HANDLE = 500
+/** How many open questions one bulk answer can name (the rows of one device a person sees at once). */
+export const MAX_QUESTIONS = 5000
 /** Cards (By device, By fix) or rows (Needs your input, Handled) of one page: the default and the largest. */
 export const PAGE_DEFAULT = 20
 export const PAGE_MAX = 100
@@ -729,10 +731,13 @@ export const PossibleDistro = z.object({
   distribution: z.string().describe('The distribution, as the lists name it ("Ubuntu", "Debian")'),
   release: z.string().describe('The release of the device, as the distribution\'s data names it ("26.04", "12")'),
 }).describe('The distribution a possible CVE waits for, and the device\'s release')
+export const ReviewGroup = z.enum(['you', 'confirm', 'checking', 'waiting', 'undecided', 'update'])
+  .describe('The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = no published source says whether this version is affected and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)')
 export const PossibleRow = z.object({
   id: z.string().describe('The question (confirm: POST /findings/possible/{id}/confirm; answer: POST /findings/questions/{id}/answer)'),
   cve, kind: QuestionKind, device: DeviceRef, software: SoftwareRef.nullable(), severity: CveSeverity.nullable(),
   exploited: z.boolean().describe('The CVE is on an exploited list'),
+  group: ReviewGroup.nullable().describe('null for a settled row'),
   state: z.enum(['possible', 'proposal', 'settled']).describe('possible: undecided; proposal: an AI proposal waits for a person; settled: the box settled it not affected from the vendor\'s advisory (not counted)'),
   undecided: Undecided, line: z.string().nullable().describe('older_line: the device\'s release line'), fixes: z.array(z.string()).describe('older_line: the newest fixed release of each newer line'),
   check: PossibleCheck.nullable(), checkable: z.boolean().describe('A check of its advisories can still run for it'),
@@ -772,7 +777,22 @@ export const VersionWaiting = z.object({
   every_version: z.array(cve).describe('Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV\'s first, then VulnCheck KEV\'s, each by id; empty when none'),
   skipped: z.boolean().describe('A person skipped the prompt (POST /findings/version-skip): it counts nowhere and the list shows it only on request. false again once an exploited CVE reaches the line that was not there at the skip'),
 }).describe('One software line waiting for its version (or a Windows line for its monthly update revision): one item ("add its version"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored')
+export const SupportEnded = z.object({
+  software: z.string().describe('The program, as the lists name it'),
+  line: z.string().describe('Its release line, as the source that dates it writes it ("6.0"); empty when the CVE record says so for the installed release (cve)'),
+  ended: z.iso.date().nullable().describe('The day the last support of the line ended; null when only the CVE record says it is unsupported'),
+  cve: cve.nullable().describe('The CVE whose record states the line unsupported by its vendor; null when the release dates say it (ended)'),
+  count: z.number().int().min(1).describe('The CVEs nothing decides for this line, each once: none of them is a possible CVE of its own (not in possible, its causes, the lists or the device badge)'),
+  devices: z.array(z.object({ device: DeviceRef, software: SoftwareRef, count: z.number().int().min(1).describe('The CVEs nothing decides on this device'),
+    skipped: z.boolean().describe('A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the line that was not there at the skip') })).min(1).describe('The installations, the most CVEs first'),
+  skipped: z.boolean().describe('Every installation is skipped: it counts nowhere and the list shows it only on request'),
+}).describe('One program on a release line its vendor no longer supports: nobody says any more whether new CVEs affect it, so its undecided CVEs are one item, "move to a supported release", over every device that runs it. Exploited CVEs keep their own rows. Derived when read')
+const ReviewCount = z.number().int().min(0)
+export const ReviewGroups = z.object({ you: ReviewCount, confirm: ReviewCount, checking: ReviewCount, waiting: ReviewCount, undecided: ReviewCount, update: ReviewCount })
+  .describe('What Needs review lists in each group, as it lists it: a row per CVE and software line of a device; the CVEs a distribution is still triaging are one row per release (their exploited CVEs one by one); a line waiting for its version and a program out of support (support_ended) are one item each under you, a skipped one none. confirm counts every answer GET /findings/review lists. What needs a person, the number of the Needs review tab, is you and confirm together')
 export const PossibleCounts = z.object({
+  groups: ReviewGroups,
+  support_ended: z.array(SupportEnded).describe('The programs on a release line out of support with CVEs nothing decides, the most CVEs first; the skipped ones last'),
   possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)'),
   older_build: z.number().int().min(0).describe('Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from possible'),
   distro_pending: z.number().int().min(0).describe('Possible CVEs waiting for the distribution\'s word on its own package (PossibleRow.cause distro_silent), counted apart from possible and its causes and left out of the device badge'),
@@ -806,14 +826,15 @@ export const PossibleCheckState = z.object({
   paused_until: iso.nullable().describe('The research worker rests until then after a stop (AI calls failed in a row, a budget reached); a person\'s check still runs. null when it does not rest'),
 })
 export const ReviewList = z.object({
-  items: z.array(PossibleRow).describe('The AI\'s "not affected" answers waiting for a person (state proposal, verdict not_affected), exploited CVEs first'),
+  items: z.array(PossibleRow).describe('The AI\'s answers waiting for a person (state proposal, verdict affected or not_affected), exploited CVEs first'),
   total: z.number().int().min(0),
   exploited: z.number().int().min(0).describe('Rows of the filter whose CVE is exploited: a bulk confirmation includes them only when it names their CVE'),
   stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const ReviewConfirmed = z.object({
-  confirmed: z.number().int().min(0).describe('AI answers confirmed: each question answered not affected (listed under Handled, can be reopened)'),
-  skipped: z.array(z.object({ id: z.string(), cve: z.string(), reason: z.enum(['not_waiting', 'exploited']).describe('not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: its CVE is exploited and the request did not name it') })),
+  confirmed: z.number().int().min(0).describe('AI answers confirmed: each question answered as the AI read it (not affected: listed under Handled, can be reopened; affected: an open finding)'),
+  findings: z.number().int().min(0).describe('Of them, the affected ones: the findings recorded'),
+  skipped: z.array(z.object({ id: z.string(), cve: z.string(), reason: z.enum(['not_waiting', 'exploited', 'needs_admin']).describe('not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: not affected, its CVE is exploited and the request did not name it; needs_admin: affected, and the person is not an admin') })),
 })
 export const PossibleList = z.object({
   items: z.array(PossibleRow).describe('Grouped by device, then software line, exploited CVEs first'),
@@ -968,16 +989,16 @@ export const endpoints = defineEndpoints([
     params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ checks: z.array(FirstMatchCheck).max(3) }) },
   { method: 'post', path: '/findings/devices/{id}/check-mute', summary: 'Hide (muted true) or show again the "can\'t check yet" marker of a device, and its count on Home. A light mute: matching is untouched, it is never ignore; it clears itself when a version or another software line arrives. 409 not_applicable when the device is not in that state. Audit findings.check_muted / findings.check_unmuted', stories: ['S-INV-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), body: z.object({ muted: z.boolean() }), response: z.object({ muted: z.boolean() }) },
-  { method: 'post', path: '/findings/version-skip', summary: 'Skip (skip true) or bring back the version prompt of one software line of a device (software empty: its firmware). Matching is untouched; an exploited CVE that reaches the line later brings the prompt back. 409 not_applicable when the line does not wait for a version. Audit findings.version_skipped / findings.version_unskipped', stories: ['S-MIT-1'], role: 'operator',
-    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96), skip: z.boolean() }), response: z.object({ skipped: z.boolean() }) },
+  { method: 'post', path: '/findings/version-skip', summary: 'Skip (skip true) or bring back the prompt of software lines: the version a line waits for, or the move of a program out of support (support_ended). Matching is untouched; an exploited CVE that reaches a line later brings its prompt back. 409 not_applicable when a line has neither prompt; nothing is written then. One audit row per line: findings.version_skipped / findings.version_unskipped', stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ lines: z.array(z.object({ device: z.string().min(1).max(96), software: z.string().max(96).describe('Empty: the device\'s firmware') })).min(1).max(MAX_HANDLE), skip: z.boolean() }), response: z.object({ skipped: z.boolean() }) },
   { method: 'post', path: '/findings/possible/{id}/confirm', summary: 'Confirm the AI proposal of one possible CVE (the question): affected records the finding, its confirmation from who stated the version, never from the AI (admin, as answering affected); not affected answers the question not affected (operator). 404 not_found when there is no waiting proposal. Audit findings.proposal_confirmed', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ finding: z.string().nullable().describe('affected: the finding'), ...withOutcome }) },
-  { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s "not affected" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
+  { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s answers for possible CVEs, affected and not affected, which open and close nothing by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, software: z.string().max(96).optional().describe('One software line'),
       confidence: z.enum(['high', 'medium', 'low']).optional().describe('The AI\'s own confidence'),
       evidence: z.enum(['checked', 'unchecked']).optional().describe('checked: the box found the quote; unchecked: it did not'), offset, limit }),
     response: ReviewList, example: { query: {} } },
-  { method: 'post', path: '/findings/review/confirm', summary: `Confirm AI "not affected" answers at once, at most ${MAX_HANDLE}, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed`, stories: ['S-MIT-1'], role: 'operator',
+  { method: 'post', path: '/findings/review/confirm', summary: `Confirm AI answers at once, at most ${MAX_HANDLE}, in one transaction: not affected answers the question not affected (Handled, reopenable); affected records the finding, as confirming one proposal does, and needs an admin (an operator\'s request leaves those rows waiting: skipped needs_admin). A not affected row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed`, stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_HANDLE).describe('The questions (PossibleRow.id)'),
       include_exploited: z.array(cve).max(MAX_HANDLE).optional().describe('The exploited CVEs the person ticked by name; absent: no exploited CVE is confirmed') }),
     response: ReviewConfirmed.extend(withOutcome) },
@@ -1042,16 +1063,17 @@ export const endpoints = defineEndpoints([
     params: z.object({ id: z.string().min(1).max(96) }), body: z.object({ answer: z.enum(['affected', 'not_affected']), note: z.string().max(500) }),
     response: z.object({ finding: z.string().nullable().describe('affected: the finding'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/ignore', summary: 'Ignore (bypass) every open question of one device, or of one software line of it: each is answered "not affected" in one transaction with one audit row; each is listed under Answered and can be asked again one by one. "Vedette cannot check this device" is left (operator)', stories: ['S-MIT-1'], role: 'operator',
-    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; every open question of the device when left out'), note: z.string().max(500) }),
+    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; every open question of the device when left out'),
+      questions: z.array(z.string().min(1).max(96)).min(1).max(MAX_QUESTIONS).optional().describe('Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line\'s questions always names them'), note: z.string().max(500) }),
     response: z.object({ answered: z.number().int().min(1).describe('Questions answered'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/accept-risk', summary: 'Accept the risk of one device, or of one software line of it, until a day, on your word: every open question there is answered "affected", the finding of each CVE it asks about is recorded and accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one transaction, one summary audit row plus one history row per finding. The findings open again after the day; a CVE that matches later is a new question. "Vedette cannot check this device" is left. It records "affected" on your word, so it needs an admin as answering affected does (an operator gets 403 forbidden)', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; the whole device when left out'),
-      question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are accepted'), note: z.string().max(500).describe('Why you accept it: at least 3 characters'),
+      questions: z.array(z.string().min(1).max(96)).min(1).max(MAX_QUESTIONS).optional().describe('Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line\'s questions always names them. With it only their CVEs are accepted, no other finding'), note: z.string().max(500).describe('Why you accept it: at least 3 characters'),
       until: z.iso.date().describe('The last day of the acceptance, from tomorrow to 365 days ahead (else 400 bad_until)') }),
     response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings accepted until the day'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/mitigate', summary: `Mark one software line of a device, or one question, mitigated, on your word, with the measure that blocks the attack ("SSH turned off, managed from the console only"): every open question there is answered "affected", the finding of each CVE it asks about is recorded and handled as mitigated, and so is every open finding of a line scope; one transaction, one summary audit row (findings.mitigated_in_bulk) plus one history row per finding. A mitigation is not a close: the findings stay detected, a network reading newer than the mark that still reaches the flaw marks them "mitigation not seen" (notified once), and the review day reminds (notified once); nothing reopens or closes them by itself. It records "affected" on your word, so it needs an admin (an operator gets 403 forbidden). A whole device is refused (400 invalid: a measure blocks one service; name a line or a question). 404 not_found when nothing is open there`, stories: ['S-MIT-1'], role: 'operator',
-    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device: its open questions and open findings (software or question is required)'),
-      question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are marked'),
+    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device: its open questions and open findings (software or questions is required)'),
+      questions: z.array(z.string().min(1).max(96)).min(1).max(MAX_QUESTIONS).optional().describe('Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a list that hides or folds some of a line\'s questions always names them. With it only their CVEs are marked, no other finding'),
       note: z.string().max(500).describe('The measure that blocks the attack: at least 3 characters (else 400 measure_required)'),
       review: z.iso.date().optional().describe(`The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); ${MITIGATION_REVIEW_DAYS} days ahead when left out`) }),
     response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings marked mitigated'),

@@ -168,10 +168,11 @@ ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded
 	return len(gone) > 0 || len(want) > 0, nil
 }
 
-// ReleaseLine is one release line of a product and the day it was first released (feeds_release_line).
+// ReleaseLine is one release line of a product, the day it was first released (feeds_release_line) and the day its last support ended.
 type ReleaseLine struct {
 	Line     string
 	Released time.Time
+	EOL      time.Time // zero while someone still maintains the line, or when no source says
 }
 
 // ReleaseLines is, for each of keys (a CPE's vendor and product) that a release-date source which is on names, its release lines with

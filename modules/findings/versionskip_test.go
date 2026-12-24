@@ -22,10 +22,10 @@ func TestSkipVersion(t *testing.T) {
 		}
 		return l.Counts.VersionWaiting[0].Skipped, dc["a-1"].VersionWaiting
 	}
-	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", "a-1", "s-2", true); !errors.Is(err, ErrNoVersionPrompt) {
+	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", []versionLine{{"a-1", "s-2"}}, true); !errors.Is(err, ErrNoVersionPrompt) {
 		t.Fatalf("skipping a line with a version: %v", err)
 	}
-	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", "a-1", "s-1", true); err != nil {
+	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", []versionLine{{"a-1", "s-1"}}, true); err != nil {
 		t.Fatal(err)
 	}
 	if in, err := e.svc.inputItems(t.Context(), "", false); err != nil || len(in) != 0 {
@@ -39,7 +39,7 @@ func TestSkipVersion(t *testing.T) {
 	if skipped, badge := state(); skipped || badge != 1 {
 		t.Fatalf("after a new exploited CVE: skipped %v, badge %d", skipped, badge)
 	}
-	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", "a-1", "s-1", false); err != nil {
+	if err := e.svc.SkipVersion(t.Context(), "ana@example.com", []versionLine{{"a-1", "s-1"}}, false); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_version_skip`); n != 0 {

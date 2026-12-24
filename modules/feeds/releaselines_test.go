@@ -88,7 +88,7 @@ func TestReleaseLinesPull(t *testing.T) {
 	}
 	lines := got[ProductKey{Vendor: "acme", Product: "widget_server"}]
 	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
-	want := []ReleaseLine{{"157", day("2026-08-18")}, {"160", day("2026-11-10")}, {"17.5", day("2026-05-05")}}
+	want := []ReleaseLine{{Line: "157", Released: day("2026-08-18")}, {Line: "160", Released: day("2026-11-10")}, {Line: "17.5", Released: day("2026-05-05")}}
 	if len(got) != 1 || !slices.Equal(lines, want) {
 		t.Errorf("release lines %+v, want acme widget_server's %+v", got, want)
 	}
@@ -129,7 +129,7 @@ func TestReleaseLines_ByNormalisedNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
-	want := []ReleaseLine{{"17", day("2023-09-18")}, {"18", day("2024-09-10")}}
+	want := []ReleaseLine{{Line: "17", Released: day("2023-09-18")}, {Line: "18", Released: day("2024-09-10")}}
 	ipad, widget := ProductKey{Vendor: "apple", Product: "ipad_os"}, ProductKey{Vendor: "acme", Product: "widget_server"}
 	for _, c := range []struct {
 		keys []ProductKey

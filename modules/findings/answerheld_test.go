@@ -115,7 +115,7 @@ func TestHeld_AnAnswerThroughThePageDecidesTheHeldFindingAtOnce(t *testing.T) {
 		{"a person's not affected", answer, true},
 		{"the line's questions ignored", func(t *testing.T, e *env) {
 			settle(t, e, func(ctx context.Context) error {
-				_, err := e.svc.IgnoreQuestions(ctx, "a-1", "s-h", "", "qa@example.com")
+				_, err := e.svc.IgnoreQuestions(ctx, "a-1", "s-h", nil, "", "qa@example.com")
 				return err
 			})
 		}, false},

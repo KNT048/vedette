@@ -904,7 +904,7 @@ func onPages(st *LineStatement, pages []FetchedPage) bool {
 	return slices.ContainsFunc(pages, func(p FetchedPage) bool { return p.URL == st.URL })
 }
 
-// ---- the review queue (P-12): the AI's "not affected" answers, which wait for a person ----
+// ---- the review queue (P-12): the AI's answers, affected and not affected, which wait for a person ----
 
 // ReviewFilter selects the rows of GET /findings/review.
 type ReviewFilter struct {
@@ -920,9 +920,9 @@ type ReviewList struct {
 	Exploited int             `json:"exploited"` // rows of the filter whose CVE is exploited: confirmed in bulk only when the request names them
 }
 
-// reviewable says the possible CVE is an AI "not affected" answer waiting for a person.
+// reviewable says the possible CVE is an AI answer, affected or not affected, waiting for a person.
 func reviewable(it PossibleItem) bool {
-	return it.State == PossibleProposal && it.Check != nil && it.Check.DecidedBy == DecidedAI && it.Check.Verdict == VerdictNotAffected && it.Check.RejectedBy == ""
+	return it.State == PossibleProposal && it.Check != nil && it.Check.DecidedBy == DecidedAI && it.Check.RejectedBy == ""
 }
 
 // aiConfidence is the AI's own confidence of the reading behind a check ("" for a reading made before research).
@@ -933,7 +933,7 @@ func aiConfidence(c *Check) string {
 	return c.Reading.Research.Detail.Confidence
 }
 
-// Review reads one page of the review queue: the AI's "not affected" answers (of one device, one software line, a confidence, an
+// Review reads one page of the review queue: the AI's answers (of one device, one software line, a confidence, an
 // evidence class, a search), exploited CVEs first.
 func (s *Service) Review(ctx context.Context, f ReviewFilter, p Page) (ReviewList, error) {
 	out := ReviewList{Items: []PossibleRowJS{}}
@@ -1002,16 +1002,18 @@ type ReviewSkip struct {
 // ReviewConfirmed is contract.ts ReviewConfirmed.
 type ReviewConfirmed struct {
 	Confirmed int          `json:"confirmed"`
+	Findings  int          `json:"findings"` // of them, the affected ones: a finding each
 	Skipped   []ReviewSkip `json:"skipped"`
 }
 
 // ErrReviewIDs is a bulk confirmation with no row or too many.
 var ErrReviewIDs = &APIError{"invalid", 400, fmt.Sprintf("Tick from 1 to %d AI answers to confirm.", MaxBulk)}
 
-// ConfirmReview confirms the AI's "not affected" answers of the questions ids in one transaction: each answers its question "not
-// affected" as ConfirmProposal does (listed under Handled and Answered, reopenable). A row whose CVE is exploited is confirmed only
-// when its CVE is in includeExploited (the person ticked it by name); an exploited list that cannot be read confirms nothing.
-func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []string, user string) (ReviewConfirmed, error) {
+// ConfirmReview confirms the AI's answers of the questions ids in one transaction, each as ConfirmProposal does: "not affected" answers
+// its question (listed under Handled and Answered, reopenable), "affected" records the finding, which only an admin may (admin: else the
+// row stays, skipped needs_admin). A "not affected" row whose CVE is exploited is confirmed only when its CVE is in includeExploited (the
+// person ticked it by name); an exploited list that cannot be read confirms nothing.
+func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []string, user string, admin bool) (ReviewConfirmed, error) {
 	out := ReviewConfirmed{Skipped: []ReviewSkip{}}
 	if err := ValidUser(user); err != nil {
 		return out, err
@@ -1037,7 +1039,9 @@ func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []str
 		switch {
 		case !ok || !reviewable(it):
 			out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: it.CVE, Reason: "not_waiting"})
-		case it.Exploited && !slices.Contains(includeExploited, it.CVE):
+		case it.Check.Verdict == VerdictAffected && !admin:
+			out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: it.CVE, Reason: "needs_admin"})
+		case it.Check.Verdict == VerdictNotAffected && it.Exploited && !slices.Contains(includeExploited, it.CVE):
 			out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: it.CVE, Reason: "exploited"})
 		default:
 			confirm = append(confirm, id)
@@ -1048,7 +1052,7 @@ func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []str
 	}
 	before := len(out.Skipped)
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
-		out.Confirmed, out.Skipped = 0, out.Skipped[:before]
+		out.Confirmed, out.Findings, out.Skipped = 0, 0, out.Skipped[:before]
 		// the exploited lists are read again inside the write that answers: a CVE listed since the read above is confirmed only when
 		// named; a list that cannot be read confirms nothing
 		exploited, err := s.exploitedSet(ctx)
@@ -1062,7 +1066,8 @@ func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []str
 			}
 		}
 		for _, id := range confirm {
-			if _, err := s.confirmOne(ctx, tx, id, user, now, emit, unnamed, false); err != nil {
+			found, err := s.confirmOne(ctx, tx, id, user, now, emit, unnamed, admin)
+			if err != nil {
 				switch {
 				case errors.Is(err, ErrNoProposal):
 					out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: byID[id].CVE, Reason: "not_waiting"})
@@ -1070,10 +1075,16 @@ func (s *Service) ConfirmReview(ctx context.Context, ids, includeExploited []str
 				case errors.Is(err, ErrProposalPerRow):
 					out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: byID[id].CVE, Reason: "exploited"})
 					continue
+				case errors.Is(err, ErrNeedsAdmin): // the answer changed to affected since it was read above
+					out.Skipped = append(out.Skipped, ReviewSkip{ID: id, CVE: byID[id].CVE, Reason: "needs_admin"})
+					continue
 				}
 				return err
 			}
 			out.Confirmed++
+			if found != "" {
+				out.Findings++
+			}
 		}
 		return nil
 	})

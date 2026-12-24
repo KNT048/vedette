@@ -255,11 +255,11 @@ func TestMitigateQuestions(t *testing.T) {
 		user, body, code string
 		status           int
 	}{
-		"no measure":    {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":" "}`, "measure_required", 400},
-		"short measure": {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"x"}`, "measure_required", 400},
-		"yesterday":     {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(-1) + `"}`, "bad_review", 400},
-		"too far":       {"admin", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off","review":"` + day(400) + `"}`, "bad_review", 400},
-		"operator":      {"operator", `{"device":"a-fw","question":"q-s-j21-0","note":"web start off"}`, "", 403},
+		"no measure":    {"admin", `{"device":"a-fw","questions":["q-s-j21-0"],"note":" "}`, "measure_required", 400},
+		"short measure": {"admin", `{"device":"a-fw","questions":["q-s-j21-0"],"note":"x"}`, "measure_required", 400},
+		"yesterday":     {"admin", `{"device":"a-fw","questions":["q-s-j21-0"],"note":"web start off","review":"` + day(-1) + `"}`, "bad_review", 400},
+		"too far":       {"admin", `{"device":"a-fw","questions":["q-s-j21-0"],"note":"web start off","review":"` + day(400) + `"}`, "bad_review", 400},
+		"operator":      {"operator", `{"device":"a-fw","questions":["q-s-j21-0"],"note":"web start off"}`, "", 403},
 		"unknown scope": {"admin", `{"device":"a-nope","software":"s-nope","note":"web start off"}`, "not_found", 404},
 		"whole device":  {"admin", `{"device":"a-fw","note":"web start off"}`, "invalid", 400},
 	} {
@@ -267,7 +267,7 @@ func TestMitigateQuestions(t *testing.T) {
 			t.Errorf("%s: %d %v, want %d %s", name, status, b, c.status, c.code)
 		}
 	}
-	status, b := post("admin", `{"device":"a-fw","software":"s-j21","question":"q-s-j21-0","note":"Java web start turned off"}`)
+	status, b := post("admin", `{"device":"a-fw","software":"s-j21","questions":["q-s-j21-0"],"note":"Java web start turned off"}`)
 	if status != 200 || b["questions"] != 1.0 || b["findings"] != 1.0 || b["review"] != day(MitigationReviewDays) {
 		t.Fatalf("mitigate one question: %d %v", status, b)
 	}
@@ -290,7 +290,7 @@ func TestMitigateQuestions(t *testing.T) {
 	if status != 200 || h["resolution"] != "mitigated" || h["review_at"] != day(MitigationReviewDays) || h["review_due"] != false || h["mitigation_seen"] != nil {
 		t.Fatalf("the finding's handling: %d %v", status, v["handled"])
 	}
-	if status, b := post("admin", `{"device":"a-fw","question":"q-s-j21-0","note":"again"}`); status != 404 {
+	if status, b := post("admin", `{"device":"a-fw","questions":["q-s-j21-0"],"note":"again"}`); status != 404 {
 		t.Errorf("the question again: %d %v", status, b)
 	}
 	// Home counts it as a mitigation, never as closed; once its review day came it is one to check

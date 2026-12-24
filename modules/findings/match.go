@@ -491,10 +491,11 @@ type FixBound struct {
 	Fixes   []string
 }
 
-// ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.
+// ReleaseLine is one release line of a product ("160", "17.5"), the day it was first released and the day its last support ended.
 type ReleaseLine struct {
 	Line     string
 	Released time.Time
+	EOL      time.Time // zero while someone still maintains the line, or when no source says
 }
 
 // ProductReleases is the release lines of one product, as the release-date source names it by CPE (endoflife.date).

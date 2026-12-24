@@ -269,6 +269,19 @@
     "w7d": "7 days",
     "source": "Source",
     "allSources": "All sources",
+    "onlySource": "Show only lines from {{name}}",
+    "searchHost": "Search for host {{host}}",
+    "searchProgram": "Search for program {{program}}",
+    "line": {
+      "open": "Open the line of {{time}}",
+      "title": "Log line",
+      "facts": "Details",
+      "host": "Host",
+      "program": "Program",
+      "stored": "Stored line",
+      "unnamed": "Not named in the line",
+      "copyFailed": "The browser did not allow copying. Select the text to copy it."
+    },
     "q": "Keyword",
     "qPlaceholder": "IP, account name, port",
     "col": {

@@ -2,6 +2,7 @@ package sensoractive_test
 
 import (
 	"database/sql"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -98,6 +99,10 @@ func TestHealthSweep(t *testing.T) {
 	healthIs(t, checks, "sensor-active/scans")
 	found("s4", 1, 4)
 	healthIs(t, checks, "sensor-active/scans", "scan.empty inventory.sweep")
+	for i := range 6 { // the empty sweeps go on: they do not become what is usual
+		found(fmt.Sprintf("s%d", 5+i), 1, 5+i)
+		healthIs(t, checks, "sensor-active/scans", "scan.empty inventory.sweep")
+	}
 }
 
 // One device that fails, or SNMP devices that are silent, say nothing about the scanner.

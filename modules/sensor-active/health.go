@@ -225,28 +225,39 @@ func (s *Service) sweepEmpty(ctx context.Context, runs []schedule.Ended) (string
 	if err != nil {
 		return "", err
 	}
+	// The usual count is of the passes before, oldest first, leaving out those that were themselves almost empty: a row of
+	// empty sweeps must not become the usual and read as a recovery.
 	var before []int
-	for _, id := range done[1:] {
+	for _, id := range slices.Backward(done[1:]) { // done is newest first
 		r, n, err := s.sweepFound(ctx, id)
 		if err != nil {
 			return "", err
 		}
-		if r == ranges {
-			before = append(before, n)
+		if r != ranges || almostNone(n, before) {
+			continue
 		}
-		if len(before) == emptyHistory {
-			break
-		}
+		before = append(before, n)
+		before = before[max(0, len(before)-emptyHistory):]
 	}
-	if len(before) < 2 {
+	if !almostNone(found, before) {
 		return "", nil
 	}
-	slices.Sort(before)
-	usual := before[len(before)/2]
-	if usual < emptyUsual || found*emptyShare >= usual {
-		return "", nil
-	}
+	usual := median(before)
 	return fmt.Sprintf("The last sweep found %d devices; it usually finds about %d.", found, usual), nil
+}
+
+func median(counts []int) int {
+	sorted := slices.Sorted(slices.Values(counts))
+	return sorted[len(sorted)/2]
+}
+
+// almostNone says n devices are almost none next to the passes before.
+func almostNone(n int, before []int) bool {
+	if len(before) < 2 {
+		return false
+	}
+	usual := median(before)
+	return usual >= emptyUsual && n*emptyShare < usual
 }
 
 // sweepFound returns the ranges a pass swept (its steps) and how many hosts it found (its items).

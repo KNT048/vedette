@@ -82,18 +82,18 @@ func TestBudgetWatchWarnsAt80AndStopsAt100(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(alerts) != 2 || !alerts[1].high || !strings.Contains(alerts[1].title, "is used up") || !strings.Contains(alerts[1].text, "AI jobs are stopped until the budget renews") {
-		t.Fatalf("alerts at 105 %% = %+v", alerts)
+	if len(alerts) != 1 {
+		t.Fatalf("at 105 %% the system log tells it, not a second notice: %+v", alerts)
 	}
 	// a higher budget arms its alerts again: at 105 % of 10,000 that is 42 % of 25,000, so nothing yet
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":25000,"redact_pii":true}`, 200, "")
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 2 {
+	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 1 {
 		t.Fatalf("after raising: %v %+v", err, alerts)
 	}
 	// a new month starts again from nothing
 	a.clock.Add(31 * 24 * time.Hour)
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":10000,"redact_pii":true}`, 200, "")
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 2 {
+	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 1 {
 		t.Fatalf("new month: %v %+v", err, alerts)
 	}
 }

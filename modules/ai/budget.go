@@ -235,7 +235,7 @@ func (s *Service) budgetJobs() []jobs.Job {
 	return []jobs.Job{{Module: "ai", Name: "budget-watch", Every: budgetWatch, Run: s.watchBudget}}
 }
 
-// watchBudget sends one notice per budget and threshold and month: medium at 80 %, high at 100 %. A notice that could not be sent is
+// watchBudget sends one warning per budget and month at 80 %, medium. A notice that could not be sent is
 // tried again at the next run (notify off: quietly, ErrAlertOff); one that was sent is remembered in ai_setting, so a restart does not
 // send it again.
 func (s *Service) watchBudget(ctx context.Context) error {
@@ -257,33 +257,26 @@ func (s *Service) watchBudget(ctx context.Context) error {
 	var sendErr error
 	sent := false
 	for _, b := range s.budgets() {
-		pct := b.pct()
-		for _, th := range []int{100, budgetWarnPct} {
-			if pct < th {
-				continue
-			}
-			who := "box"
-			if b.Scope == "profile" {
-				who = b.ID
-			}
-			key := fmt.Sprintf("%s:%d:%d", who, th, b.Budget)
-			if slices.Contains(st.Sent, key) {
-				break // the higher threshold was sent: the lower one adds nothing
-			}
-			title, text := budgetNotice(b, th, renew)
-			if err := s.cfg.Alert(ctx, "ai-budget-"+month+"-"+key, title, text, th >= 100); err != nil {
-				if !errors.Is(err, ErrAlertOff) { // notify off: nothing to send, not an error of the job every 5 minutes
-					sendErr = err
-				}
-				break
-			}
-			st.Sent = append(st.Sent, key)
-			if th == 100 { // 100 % says all that 80 % would: do not send both
-				st.Sent = append(st.Sent, fmt.Sprintf("%s:%d:%d", who, budgetWarnPct, b.Budget))
-			}
-			sent = true
-			break
+		if pct := b.pct(); pct < budgetWarnPct || pct >= 100 { // a used up budget is a problem of the system log (healthchecks.go)
+			continue
 		}
+		who := "box"
+		if b.Scope == "profile" {
+			who = b.ID
+		}
+		key := fmt.Sprintf("%s:%d:%d", who, budgetWarnPct, b.Budget)
+		if slices.Contains(st.Sent, key) {
+			continue
+		}
+		title, text := budgetNotice(b, renew)
+		if err := s.cfg.Alert(ctx, "ai-budget-"+month+"-"+key, title, text, false); err != nil {
+			if !errors.Is(err, ErrAlertOff) { // notify off: nothing to send, not an error of the job every 5 minutes
+				sendErr = err
+			}
+			continue
+		}
+		st.Sent = append(st.Sent, key)
+		sent = true
 	}
 	if sent {
 		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
@@ -292,33 +285,19 @@ func (s *Service) watchBudget(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := s.watchFailing(ctx); err != nil && !errors.Is(err, ErrAlertOff) {
-		sendErr = errors.Join(sendErr, err)
-	}
 	if sendErr != nil {
 		return fmt.Errorf("ai: send the budget alert: %w", sendErr)
 	}
 	return nil
 }
 
-// budgetNotice is the title and text of a budget alert. Names of profiles are the administrator's own; no key, no content.
-func budgetNotice(b BudgetView, th int, renew string) (title, text string) {
+// budgetNotice is the title and text of the warning at 80 %. Names of profiles are the administrator's own; no key, no content.
+func budgetNotice(b BudgetView, renew string) (title, text string) {
 	what := "The box's monthly AI budget"
 	if b.Scope == "profile" {
 		what = fmt.Sprintf("The own monthly limit of the AI model %q", clipRunes(b.Name, 60))
 	}
 	use := fmt.Sprintf("%s of %s tokens used this month (%d %%)", number(b.Used), number(b.Budget), b.pct())
-	if th >= 100 {
-		stop := "AI jobs are stopped"
-		if b.Scope == "profile" {
-			stop = "Jobs of this profile go to their fallback profile, or stop when they have none"
-		}
-		how := "An administrator can raise it in Settings, AI."
-		if b.Scope == "profile" {
-			how = "This is the model's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI, AI models (Edit)."
-		}
-		return what + " is used up", fmt.Sprintf("%s is used up: %s. %s until the %s renews on %s. %s", what, use, stop, map[bool]string{true: "limit", false: "budget"}[b.Scope == "profile"], renew, how)
-	}
 	if b.Scope == "box" {
 		return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. Response plans are paused, so questions and explanations keep the rest; at 100 %% every AI job stops until the budget renews on %s. An administrator can raise it in Settings, AI.", what, use, renew)
 	}

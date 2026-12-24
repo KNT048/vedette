@@ -2,6 +2,7 @@ package ops
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -554,6 +555,27 @@ func TestOnlyCorruptionIsSetAsideAndOnlyTheLastFewAreKept(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("the newest corrupt file was not kept")
+	}
+}
+
+// A decoy state that cannot be read is not answered as success to what asked for the decoys to be built.
+func TestAnUnreadableDecoyStateIsNotSuccess(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	o, _ := newNetOps(t)
+	if err := o.saveDecoys(nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(o.decoysPath(), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.reconcile(t.Context(), nil, true); !errors.Is(err, errDecoyState) {
+		t.Fatalf("reconcile = %v", err)
+	}
+	if err := o.reapplyDecoys(t.Context(), nil); err != nil {
+		t.Fatalf("a network change is not failed for a decoy: %v", err)
 	}
 }
 

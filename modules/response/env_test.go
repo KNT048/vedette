@@ -54,6 +54,7 @@ type fakeNotifier struct {
 	onSend    func()                         // runs inside RequestApproval (what is open while a send runs)
 	block     chan struct{}                  // RequestApproval waits for it to close (or for its context to end)
 	onList    func(ch string)                // runs at the start of Approvers, outside the lock
+	chErr     error                          // what Channels fails with
 }
 
 func (f *fakeNotifier) Approvers(_ context.Context, ch string) ([]response.Approver, error) {
@@ -92,7 +93,9 @@ func (f *fakeNotifier) requests() []response.ApprovalMessage {
 	return slices.Clone(f.asked)
 }
 
-func (f *fakeNotifier) Channels(context.Context) ([]response.NotifyChannel, error) { return f.chs, nil }
+func (f *fakeNotifier) Channels(context.Context) ([]response.NotifyChannel, error) {
+	return f.chs, f.chErr
+}
 func (f *fakeNotifier) Message(_ context.Context, id, title, text string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

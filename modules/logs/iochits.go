@@ -384,6 +384,7 @@ func (s *Service) noteLookupFailure(ctx context.Context, err error) {
 	if errors.Is(err, ErrFeedsOff) {
 		return
 	}
+	s.iocFailed.Store(s.now().UnixNano())
 	msg := err.Error()
 	if prev := s.iocWarned.Load(); prev != nil && *prev == msg {
 		return

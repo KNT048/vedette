@@ -422,8 +422,10 @@ func (s *Service) FetchBlocklist(ctx context.Context, token, from string) ([]byt
 	})
 	if err != nil {
 		s.cfg.Log.ErrorContext(ctx, "response: serve the block list", "error", err)
+		s.blocklistFailed.Store(true)
 		return nil, errListUnavailable()
 	}
+	s.blocklistFailed.Store(false)
 	return out, nil
 }
 

@@ -100,10 +100,8 @@ func (s *Service) Jobs() []jobs.Job {
 	return append(out, s.budgetJobs()...)
 }
 
-// verifyAndAlert checks the chain (INV-18) and, when it is broken, raises one incident notice (S-AI-8). The text names the
-// count and the first bad row, never the content of a row. The same break (the first bad row, or "tail" when rows are missing at the end) is raised once per process: the
-// box does not repeat a notice every day, and a restart raises a break that is still there once more. A chain that verifies again
-// (the log was restored) clears the memory, so a new break is raised.
+// verifyAndAlert checks the chain (INV-18) and keeps the break it finds (the first bad row, or "tail" when rows are missing at the
+// end) for the system log (healthchecks.go). A chain that verifies again (the log was restored) clears it.
 func (s *Service) verifyAndAlert(ctx context.Context) error {
 	res, err := s.VerifyActivity(ctx)
 	if err != nil {
@@ -116,16 +114,6 @@ func (s *Service) verifyAndAlert(ctx context.Context) error {
 	key := res.EntryID // the first bad row; rows added after the break change Count, not this
 	if key == "" {
 		key = "tail" // rows missing at the end of the log
-	}
-	if last := s.alerted.Load(); last != nil && *last == key {
-		return nil
-	}
-	text := fmt.Sprintf("The hash chain of the AI activity log is broken at row %d of %d (entry %s). Someone may have edited or removed rows of the log. Open AI, Activity and use Verify to see it.", res.BrokenAt, res.Count, res.EntryID)
-	if res.EntryID == "" {
-		text = fmt.Sprintf("The hash chain of the AI activity log does not match what the box recorded (%d rows). Rows at the end of the log may have been removed. Open AI, Activity and use Verify to see it.", res.Count)
-	}
-	if err := s.cfg.Alert(ctx, "ai-activity-chain-"+key, "The AI activity log failed its check", text, true); err != nil {
-		return fmt.Errorf("ai: raise the broken chain: %w", err)
 	}
 	s.alerted.Store(&key)
 	return nil

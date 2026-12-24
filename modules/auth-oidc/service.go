@@ -47,6 +47,11 @@ type Service struct {
 
 	mu    sync.Mutex
 	cache *idp
+	// What the provider did at the last sign-ins (health.go): whether one was tried since the start, how many failed in a row.
+	healthMu sync.Mutex
+	tried    bool
+	failed   int
+	failure  string
 }
 
 // New builds the module service.

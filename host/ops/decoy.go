@@ -266,7 +266,10 @@ func (o *Ops) ensureHPLinks(ctx context.Context) error {
 	}
 	if !wasOK {
 		o.log.WarnContext(ctx, "the honeypot namespace is proven again; rebuilding the decoy links")
-		return o.reconcile(ctx, nil, true)
+		if err := o.reconcile(ctx, nil, true); err != nil {
+			o.hpOK.Store(false) // nothing was rebuilt: the next write tries again
+			return err
+		}
 	}
 	return nil
 }
@@ -694,8 +697,14 @@ func (o *Ops) reapplyDecoys(ctx context.Context, hint *NetplanConfig) error {
 		ctx, cancel = context.WithTimeout(ctx, decoyReapplyTime)
 		defer cancel()
 	}
-	return o.reconcile(ctx, hint, false)
+	if err := o.reconcile(ctx, hint, false); !errors.Is(err, errDecoyState) {
+		return err
+	}
+	return nil // logged; a network change is never failed, or undone, for a decoy
 }
+
+// errDecoyState is reconcile's answer when hp/decoys.json cannot be read, so nothing was brought in line with it.
+var errDecoyState = errors.New("ops: the decoy state cannot be read")
 
 type droppedDecoy struct {
 	d      decoyEntry
@@ -708,7 +717,7 @@ func (o *Ops) reconcile(ctx context.Context, hint *NetplanConfig, ensured bool) 
 	list, err := o.loadDecoysNoted()
 	if err != nil {
 		o.log.ErrorContext(ctx, "the decoy state could not be read", "error", err.Error())
-		return nil
+		return fmt.Errorf("%w: %w", errDecoyState, err)
 	}
 	if len(list) == 0 && !ensured {
 		return nil // nothing to put back; the start removes leftovers

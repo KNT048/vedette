@@ -200,9 +200,9 @@ type Config struct {
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
-	// Alert raises an incident notice (notify: every enabled channel whose minimum severity it meets). The daily verify of the
-	// activity log calls it when the chain is broken (S-AI-8), the budget watch at 80 % and 100 % of a monthly budget; high
-	// = severity high, otherwise medium. nil = neither job is offered. The adapter is in cmd/vedette.
+	// Alert raises an incident notice (notify: every enabled channel whose minimum severity it meets): the warning at 80 % of a
+	// monthly budget. Every state that is wrong now is a check of the system log (healthchecks.go). nil = neither the budget watch
+	// nor the daily verify of the activity log is offered. The adapter is in cmd/vedette.
 	Alert func(ctx context.Context, id, title, text string, high bool) error
 	// AskTimeout bounds one question in all: every model turn and every tool call. 0 = 2 minutes. Tests set a tiny one.
 	AskTimeout time.Duration

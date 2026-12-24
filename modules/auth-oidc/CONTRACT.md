@@ -63,3 +63,7 @@ No SSO routes (`/auth/oidc/*`, `/core/oidc*`), the SSO button disappears (`auth-
 
 ## Open questions
 None left (answered). RP-initiated logout: not done.
+
+## System log (`health.go`)
+
+`sso.failing`: three sign-ins in a row failed at the provider (unreachable, a refused client, an ID token that does not verify). A wrong or used code is not counted. Kept in memory: unknown until somebody signs in after a restart.

@@ -307,7 +307,8 @@ type HostInfra struct {
 // Service is the response module. Create it once with New and share it between the handlers, the jobs and the event
 // subscriptions.
 type Service struct {
-	cfg Config
+	blocklistFailed atomic.Bool // the last request for the block list could not be served (health.go)
+	cfg             Config
 
 	// mu serialises the engine and the request lifecycle (plan, create, approve, expire) in this process; execMu serialises the
 	// steps that touch a device, so the hourly limit cannot be passed by two approvals at once. The emergency stop takes neither:

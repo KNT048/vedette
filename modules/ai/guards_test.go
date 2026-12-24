@@ -118,7 +118,7 @@ func TestTheSameBackgroundRunIsRefusedPastTheRepeatLimit(t *testing.T) {
 	}
 }
 
-// Past the hourly limit background jobs pause (one alert, one audit line), on an unlimited box too; a person's question still runs;
+// Past the hourly limit background jobs pause (one problem, one audit line), on an unlimited box too; a person's question still runs;
 // an administrator resumes them and they run at once, the hour that paused them not counted again.
 func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
 	a := newAPI(t)
@@ -147,8 +147,11 @@ func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
 			t.Fatalf("past the hourly limit: %v", err)
 		}
 	}
-	if a.fake.total() != calls || len(alerts) != 1 || !alerts[0].high || !strings.Contains(alerts[0].text, "34 AI tokens in the last hour, more than the hourly limit of 30") {
+	if a.fake.total() != calls || len(alerts) != 0 {
 		t.Fatalf("calls %d -> %d, alerts = %+v", calls, a.fake.total(), alerts)
+	}
+	if p := checked(t, svc, "ai/pause"); len(p) != 1 || p[0].Code != "ai.paused" {
+		t.Fatalf("the system log says AI is paused: %+v", p)
 	}
 	got := a.want("GET", "/ai/config", "viewer", "", 200, "")
 	if p, _ := got["paused"].(map[string]any); p == nil || p["tokens"] != float64(34) || p["limit"] != float64(30) {

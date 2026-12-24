@@ -268,11 +268,49 @@ func TestANewSourceThatSendsAllTheTimeIsSteady(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	fw := e.add("FW", "192.168.10.1")
-	e.age(fw.ID, 20*time.Hour)
-	e.hourly(fw.ID, 13)
+	e.age(fw.ID, 30*time.Hour)
+	e.hourly(fw.ID, 21)
 	e.listening(30 * 24 * time.Hour)
 	e.advance(2 * time.Hour)
 	if got := found(t, e.svc.checkSources); got["logs.source_silent "+fw.ID] != health.High {
 		t.Fatalf("a new source gone silent: %v", got)
+	}
+}
+
+// Pruning the counters does not take back that a source was steady: a silent firewall stays reported.
+func TestPruningDoesNotEndTheReportOfASilentSource(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	fw := e.add("FW", "192.168.10.1")
+	e.age(fw.ID, 30*24*time.Hour)
+	e.hourly(fw.ID, 48)
+	e.advance(10 * time.Hour) // off
+	e.hourly(fw.ID, 1)
+	e.advance(2 * time.Hour)
+	e.hourly(fw.ID, 3)
+	e.listening(30 * 24 * time.Hour)
+	key := "logs.source_silent " + fw.ID
+	for h := 2; h <= 90; h += 2 {
+		e.advance(2 * time.Hour)
+		if _, err := e.svc.Purge(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := found(t, e.svc.checkSources); got[key] != health.High {
+			t.Fatalf("%d hours silent: %v", h, got)
+		}
+	}
+}
+
+// A new office server that is switched off every night is never called steady.
+func TestANewSourceThatIsOffAtNightIsNotSteady(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src := e.add("FW", "192.168.10.1")
+	e.age(src.ID, 14*time.Hour)
+	e.hourly(src.ID, 13)
+	e.listening(30 * 24 * time.Hour)
+	e.advance(8 * time.Hour)
+	if got := found(t, e.svc.checkSources); len(got) != 0 {
+		t.Fatalf("the first night: %v", got)
 	}
 }

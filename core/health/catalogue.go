@@ -305,7 +305,7 @@ var catalogue = []Entry{
 		Title:    "A log source went silent",
 		Meaning:  "What happens on it is not seen.",
 		Action:   "Check the device is on and still sends its logs to this box.",
-		Counts:   "a source with lines in 90% of the last 48 hours: firewall 1 hour, other 4 hours; any other source 72 hours",
+		Counts:   "a source that sends all day (lines in 90% of 48 hours of the last three days; a new one, 20 hours in a row): firewall 1 hour, other 4 hours; any other source 72 hours",
 		EndsWhen: "A line arrives."},
 	{Code: "logs.source_never_sent", Area: AreaLogs, Levels: one(Medium), Alert: true, SelfEnds: true,
 		Title:    "A new log source has sent nothing",

@@ -18,15 +18,18 @@ const (
 	silentWindow = 48
 	steadyHours  = 44 // 90% of silentWindow, rounded up
 	// newSteadyHours in a row make a source that is not yet silentWindow old a steady one.
-	newSteadyHours = 12
+	// An office machine that is switched off at night does not reach it.
+	newSteadyHours = 20
 	silentFW       = time.Hour
 	silentOther    = 4 * time.Hour
 	silentAny      = 72 * time.Hour
 	neverAfter     = 24 * time.Hour
 	// warmup is the longest the listener has to be up before a silence counts: a box that was off has heard nobody.
 	warmup = 4 * time.Hour
-	// bucketKeep is how long the 5-minute counters stay: the 48 hours before the last line of a source silent for up to 72.
-	bucketKeep = silentAny + silentWindow*time.Hour
+	// bucketKeep is how long the 5-minute counters stay. A source silent for less than silentAny is judged by windows that
+	// ended up to silentAny before its last line: the counters that called it steady must still be there, or pruning would
+	// read as a recovery.
+	bucketKeep = 2*silentAny + silentWindow*time.Hour
 	// linesDroppedFor is how long after the last rise of a drop counter lines count as being lost.
 	linesDroppedFor = 3 * time.Minute
 	// threatMatchFresh is how old the last failed lookup may be to say that lines are not checked.

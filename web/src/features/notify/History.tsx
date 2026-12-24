@@ -108,7 +108,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
       {r.seen_at ? <span className="text-meta text-muted">{t('history.seen.by', { who: r.seen_by, when: fmtDateTime(r.seen_at) })}</span> : null}</div>
   )
   // A delayed message is sent again by the box itself once the provider's wait is over: no Send again.
-  const again = (r: HistoryItem) => (r.delayed ? null : <>
+  const again = (r: HistoryItem) => (r.delayed ? null : <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     <Button size="sm" variant="ghost" className="-ml-2" disabled={!can || resend.isPending} busy={resend.isPending && resend.variables === r.id} busyLabel={t('common:busy.sending')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('history.resendFor', { channel: t(`ch.${r.channel}`), what: r.what, time: fmtDateTime(r.at) })}
       onClick={() => resend.mutate(r.id, { onSuccess: (res) => { if (res.ok) toast.success(t('history.resendOk', { channel: t(`ch.${r.channel}`) })); else toast.error(res.error ?? t('history.failed')) }, onError: (e) => toast.error(errorText(e)) })}>
       {t('history.resend')}
@@ -118,7 +118,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
       : <Button size="sm" variant="ghost" disabled={!can || mark.isPending} title={t('history.seen.hint')} aria-label={t('history.seen.markFor', { what: r.what, time: fmtDateTime(r.at) })} onClick={() => run({ ids: [r.id] })}>{t('history.seen.mark')}</Button>}
     {/* The box sends the message again through the channel and waits for its answer */}
     <BusyNote busy={resend.isPending && resend.variables === r.id}>{t('history.resendWaiting')}</BusyNote>
-  </>)
+  </div>)
   // Three columns, the channel and its recipients under the time and Send again under the result, so nothing is cut off at 1024 px
   // next to the app sidebar; under 768 px each message is a card.
   const columns: ColumnDef<HistoryItem>[] = [

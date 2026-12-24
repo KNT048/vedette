@@ -13,6 +13,12 @@ export function statusesOf(v: string | null): OpenFindingStatus[] {
   return OPEN_FINDING_STATUSES.filter((s) => asked.has(s))
 }
 
+/** The bands of Home's "By severity", which its entries open the lists narrowed to (`severity=`). */
+export const SEVERITY_BANDS = ['critical', 'high', 'medium', 'low', 'unscored'] as const
+export type SeverityBand = (typeof SEVERITY_BANDS)[number]
+/** The severity of the URL's filter; anything else is none. */
+export const severityOf = (v: string | null): SeverityBand | '' => SEVERITY_BANDS.find((b) => b === v) ?? ''
+
 /** `counts`: the numbers beside the toggles when the list is one device's (its card's); else the whole box's, from the overview. */
 export function StatusFilter({ counts: own }: { counts?: Record<OpenFindingStatus, number> } = {}) {
   const { t } = useTranslation('findings')

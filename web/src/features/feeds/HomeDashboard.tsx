@@ -225,7 +225,7 @@ function Posture({ o, signals, said = [] }: { o: Overview; signals: boolean; sai
         {signals && !s ? <p className="text-meta text-faint">{t('home.stat.notYet')}</p> : (
           <>
             <DistributionBar label={t('home.bySeverity')} parts={bands} />
-            <Legend grid parts={bands} />
+            <Legend grid parts={bands} onPick={(k) => navigate(`/findings?tab=open&status=all&severity=${k}`)} />
           </>
         )}
       </Stat>

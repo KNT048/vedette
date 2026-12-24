@@ -65390,6 +65390,16 @@
             }
           },
           {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings Home's \"By severity\" counts in one band: critical, high, medium, low, or unscored (no score, and a score of 0.0); an unknown value: 400 bad_filter. A list narrowed by it is computed on the request",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          {
             "name": "device",
             "in": "query",
             "required": false,
@@ -66976,6 +66986,16 @@
               "description": "Comma-separated open statuses (OpenStatus); an unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings Home's \"By severity\" counts in one band: critical, high, medium, low, or unscored (no score, and a score of 0.0); an unknown value: 400 bad_filter. A list narrowed by it is computed on the request",
+              "type": "string",
+              "maxLength": 20
             }
           },
           {

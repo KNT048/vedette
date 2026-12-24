@@ -22,10 +22,10 @@ import { HandledTab } from './HandledTab'
 import { IgnoredTab } from './IgnoredTab'
 import { OpenList, type Grouping, type OpenState } from './OpenList'
 import { usePossibleCheckWatch } from './Possible'
-import { statusesOf } from './StatusFilter'
+import { statusesOf, severityOf } from './StatusFilter'
 import { NeedsReview } from './NeedsReview'
 
-const KEEP_OUT = ['severity', 'product', 'fix', 'notrelevant', 'input.q', 'input.page', 'input.size', 'by-device.page', 'by-device.size', 'by-fix.page', 'by-fix.size']
+const KEEP_OUT = ['product', 'fix', 'notrelevant', 'input.q', 'input.page', 'input.size', 'by-device.page', 'by-device.size', 'by-fix.page', 'by-fix.size']
 
 /**
  * The query of an older link in this screen's words, or null when it already is. The six tabs of before map to three: By device and
@@ -53,6 +53,8 @@ export function newQuery(p: URLSearchParams): URLSearchParams | null {
     if (p.has(k)) { if (p.get(k) && !n.get('q')) put('q', p.get(k)); put(k, null) }
   }
   for (const k of KEEP_OUT) if (p.has(k)) put(k, null)
+  // an old link's severity word the lists do not have says nothing
+  if (p.has('severity') && !severityOf(p.get('severity'))) put('severity', null)
   const s = p.get('status')
   // an alert's link may name several statuses (`status=under_attack,exploited`): every one is kept, so the list shows what the mail counted
   if (s !== null && s !== 'all' && statusesOf(s).join(',') !== s) put('status', statusesOf(s).join(',') || null)
@@ -71,12 +73,14 @@ function Screen() {
   const counted = useOverview()
   const byStatus = counted.data?.open.by_status
   const has = (s: OpenFindingStatus) => (byStatus?.[s] ?? 0) > 0
-  const auto = q || device || counted.isError ? 'all' : byStatus ? (OPEN_FINDING_STATUSES.find(has) ?? 'all') : undefined
+  const severity = severityOf(params.get('severity'))
+  const auto = q || device || severity || counted.isError ? 'all' : byStatus ? (OPEN_FINDING_STATUSES.find(has) ?? 'all') : undefined
   const state: OpenState = {
     group: (params.get('group') === 'device' || device ? 'device' : 'fix') as Grouping,
     status: params.get('status') ?? auto ?? '',
     q,
     device,
+    severity,
   }
   const patch = (kv: Record<string, string | null>, replace = true) => setParams((prev) => {
     const p = new URLSearchParams(prev)
@@ -128,7 +132,7 @@ function Screen() {
         {
           id: 'open', label: t('tabs.open'),
           panel: <OpenList state={state} pending={!params.get('status') && auto === undefined} deviceName={named} activeId={finding} onOpen={(id) => patch({ finding: id })}
-            set={(s) => patch({ ...(s.q !== undefined ? { q: s.q } : {}), ...(s.status !== undefined ? { status: s.status } : {}), ...(s.device !== undefined ? { device: s.device } : {}) })} />,
+            set={(s) => patch({ ...(s.q !== undefined ? { q: s.q } : {}), ...(s.status !== undefined ? { status: s.status } : {}), ...(s.device !== undefined ? { device: s.device } : {}), ...(s.severity !== undefined ? { severity: s.severity } : {}) })} />,
         },
         {
           id: 'review', label: t('tabs.review'), badge: needs ? { count: needs, label: t('tabs.reviewBadge'), tone: 'off' } : undefined,

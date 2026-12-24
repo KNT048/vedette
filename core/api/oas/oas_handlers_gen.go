@@ -27136,6 +27136,10 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 					In:   "query",
 				}: params.Status,
 				{
+					Name: "severity",
+					In:   "query",
+				}: params.Severity,
+				{
 					Name: "device",
 					In:   "query",
 				}: params.Device,
@@ -27452,6 +27456,10 @@ func (s *Server) handleFindingsGetFindingsFixesRequest(args [0]string, argsEscap
 					Name: "status",
 					In:   "query",
 				}: params.Status,
+				{
+					Name: "severity",
+					In:   "query",
+				}: params.Severity,
 				{
 					Name: "offset",
 					In:   "query",

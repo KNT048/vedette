@@ -6570,14 +6570,15 @@ func decodeFindingsGetFindingsAnsweredParams(args [0]string, argsEscaped bool, r
 
 // FindingsGetFindingsDevicesParams is parameters of findings_get_findings_devices operation.
 type FindingsGetFindingsDevicesParams struct {
-	Q       OptString                            `json:",omitempty,omitzero"`
-	Status  OptString                            `json:",omitempty,omitzero"`
-	Device  OptString                            `json:",omitempty,omitzero"`
-	Devices OptString                            `json:",omitempty,omitzero"`
-	Cve     OptString                            `json:",omitempty,omitzero"`
-	Ignored OptFindingsGetFindingsDevicesIgnored `json:",omitempty,omitzero"`
-	Offset  OptString                            `json:",omitempty,omitzero"`
-	Limit   OptString                            `json:",omitempty,omitzero"`
+	Q        OptString                            `json:",omitempty,omitzero"`
+	Status   OptString                            `json:",omitempty,omitzero"`
+	Severity OptString                            `json:",omitempty,omitzero"`
+	Device   OptString                            `json:",omitempty,omitzero"`
+	Devices  OptString                            `json:",omitempty,omitzero"`
+	Cve      OptString                            `json:",omitempty,omitzero"`
+	Ignored  OptFindingsGetFindingsDevicesIgnored `json:",omitempty,omitzero"`
+	Offset   OptString                            `json:",omitempty,omitzero"`
+	Limit    OptString                            `json:",omitempty,omitzero"`
 }
 
 func unpackFindingsGetFindingsDevicesParams(packed middleware.Parameters) (params FindingsGetFindingsDevicesParams) {
@@ -6597,6 +6598,15 @@ func unpackFindingsGetFindingsDevicesParams(packed middleware.Parameters) (param
 		}
 		if v, ok := packed[key]; ok {
 			params.Status = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "severity",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Severity = v.(OptString)
 		}
 	}
 	{
@@ -6790,6 +6800,74 @@ func decodeFindingsGetFindingsDevicesParams(args [0]string, argsEscaped bool, r 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "status",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: severity.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "severity",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSeverityVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSeverityVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Severity.SetTo(paramsDotSeverityVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Severity.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     20,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "severity",
 			In:   "query",
 			Err:  err,
 		}
@@ -7280,10 +7358,11 @@ func decodeFindingsGetFindingsDevicesIDFirstMatchParams(args [1]string, argsEsca
 
 // FindingsGetFindingsFixesParams is parameters of findings_get_findings_fixes operation.
 type FindingsGetFindingsFixesParams struct {
-	Q      OptString `json:",omitempty,omitzero"`
-	Status OptString `json:",omitempty,omitzero"`
-	Offset OptString `json:",omitempty,omitzero"`
-	Limit  OptString `json:",omitempty,omitzero"`
+	Q        OptString `json:",omitempty,omitzero"`
+	Status   OptString `json:",omitempty,omitzero"`
+	Severity OptString `json:",omitempty,omitzero"`
+	Offset   OptString `json:",omitempty,omitzero"`
+	Limit    OptString `json:",omitempty,omitzero"`
 }
 
 func unpackFindingsGetFindingsFixesParams(packed middleware.Parameters) (params FindingsGetFindingsFixesParams) {
@@ -7303,6 +7382,15 @@ func unpackFindingsGetFindingsFixesParams(packed middleware.Parameters) (params 
 		}
 		if v, ok := packed[key]; ok {
 			params.Status = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "severity",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Severity = v.(OptString)
 		}
 	}
 	{
@@ -7460,6 +7548,74 @@ func decodeFindingsGetFindingsFixesParams(args [0]string, argsEscaped bool, r *h
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "status",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: severity.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "severity",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSeverityVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSeverityVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Severity.SetTo(paramsDotSeverityVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Severity.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     20,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "severity",
 			In:   "query",
 			Err:  err,
 		}

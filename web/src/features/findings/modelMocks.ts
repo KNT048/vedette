@@ -23,6 +23,7 @@ import { openIncidents, sentSince } from '@/features/notify/mocks'
 import { dayAfter, untilOk } from './accept'
 import { checkOfQuestion, possibleCounts, versionWaiting } from './possibleMocks'
 import { deviceCheck } from './checkMocks'
+import { SEVERITY_BANDS } from './StatusFilter'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import { isPublicId, isWeak, PUBLIC_SEVERITY, publicAssets, publicFacts, publicRef, seedPublicRecords } from './publicMocks'
@@ -401,11 +402,19 @@ function list<T extends string>(p: URLSearchParams, name: string, allowed: reado
 }
 const matches = (r: FindingRecord & { asset: Asset }, q: string) => !q || [deviceRef(r.asset).name, r.asset.ip, r.software?.name, r.cve, r.fix.product].some((x) => x?.toLowerCase().includes(q))
 const query = (req: Request) => new URL(req.url).searchParams
-/** The open rows the By device and By fix lists group, after the search and the status filter: both lists and Home count the same rows. */
+/** The band Home counts a finding of `cve` in, as its "By severity" shows it: no score and a score of 0.0 are one band there. */
+function countBand(cve: string) {
+  const c = severityCounts([{ cve } as FindingRecord])
+  return c.critical ? 'critical' : c.high ? 'high' : c.medium ? 'medium' : c.low ? 'low' : 'unscored'
+}
+/** The open rows the By device and By fix lists group, after the search and the status and severity filters: both lists and Home
+ *  count the same rows. */
 function filtered(p: URLSearchParams, ignored = false) {
   const q = (p.get('q') ?? '').trim().toLowerCase()
   const status = list(p, 'status', OPEN_STATUSES)
-  return openRows(ignored).filter((r) => matches(r, q) && (!status || status.includes(OPEN_STATUSES[r.layer - 1]!)))
+  const severity = p.get('severity')
+  if (severity && !(SEVERITY_BANDS as readonly string[]).includes(severity)) throw new Bad(fail(400, 'bad_filter', `"${severity}" is not a severity Vedette knows.`))
+  return openRows(ignored).filter((r) => matches(r, q) && (!status || status.includes(OPEN_STATUSES[r.layer - 1]!)) && (!severity || countBand(r.cve) === severity))
 }
 function read(fn: () => JsonBodyType) {
   const denied = guard('viewer'); if (denied) return denied

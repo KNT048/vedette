@@ -39,7 +39,8 @@ type DB struct {
 	hookMu sync.Mutex
 	hooks  map[*sql.Tx][]func() // AfterCommit: run once the transaction committed, dropped when it rolls back
 
-	rows rowWatch // WatchRows
+	rows   rowWatch    // WatchRows
+	health writeHealth // Failing
 }
 
 // ErrFrozen is what Write answers while the database is frozen.
@@ -331,11 +332,12 @@ func caller() (module, fn string) {
 // When ctx carries a wait limit (LimitWriteWait) and the writer stays taken past it, Write answers ErrBusy without running fn.
 // A transaction that holds the writer longer than SlowWrite is logged with its caller (no SQL, no values).
 // Once it committed it tells the WatchRows watchers what it changed, then runs the AfterCommit functions.
-func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
+func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) (result error) {
 	conn, err := db.writer(ctx)
 	if err != nil {
 		return err
 	}
+	defer func() { db.noteWrite(result) }()
 	start := time.Now()
 	var after []func() // AfterCommit's functions of a committed transaction: run once the writer is back in the pool
 	defer func() {

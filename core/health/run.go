@@ -90,21 +90,25 @@ func (e *Engine) look(ctx context.Context, w *watchdog) {
 	}
 }
 
-// watchStorage sends storage.failing straight to the channels when passes have failed to write for brokenAfter: the database
-// cannot hold the episode. A busy database is not a broken one.
+// watchStorage sends storage.failing straight to the channels when the database has refused writes for brokenAfter: it cannot
+// hold the episode. The engine's own passes show it, and so does any other write of the box (store.DB.Failing). A busy
+// database is not a broken one.
 func (e *Engine) watchStorage(ctx context.Context, now time.Time, err error) {
-	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "SQLITE_BUSY") {
+	own := err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(err.Error(), "SQLITE_BUSY")
+	since, _ := e.cfg.DB.Failing() // wall clock: compared with the wall clock below
+	if !own && since.IsZero() {
 		e.broken, e.brokenTold = time.Time{}, false
 		return
 	}
-	if e.broken.IsZero() {
+	if own && e.broken.IsZero() {
 		e.broken = now
 	}
-	e.lastBeat = time.Time{} // try a write on every pass until one works
-	if e.brokenTold || now.Sub(e.broken) < brokenAfter {
+	e.lastBeat = time.Time{} // try a write on every pass until one works: it also ends a failure that has passed
+	due := own && now.Sub(e.broken) >= brokenAfter || !since.IsZero() && time.Since(since) >= brokenAfter
+	if e.brokenTold || !due {
 		return
 	}
-	if err := e.direct(ctx, "storage.failing", e.broken); err != nil {
+	if err := e.direct(ctx, "storage.failing", now); err != nil {
 		e.cfg.Log.ErrorContext(ctx, "health: could not send that data is not saved", "error", err)
 		return
 	}

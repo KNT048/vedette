@@ -257,8 +257,8 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 	if err := s.st.maintain(ctx, now); err != nil {
 		return err
 	}
-	if err := s.noteAlerts(ctx, now); err != nil { // before the prune: an alert keeps its CVE in the window
-		s.Log.WarnContext(ctx, "noting the CVEs of the intrusion alerts failed", "error", err)
+	if err := s.noteAlerts(ctx, now); err != nil { // before the prune: an alert keeps its CVE in the window, so no note, no prune
+		return fmt.Errorf("feeds: note the CVEs of the intrusion alerts: %w", err)
 	}
 	pinned, err := s.pinned(ctx)
 	if err != nil {

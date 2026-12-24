@@ -3,11 +3,15 @@ package findings
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // fakeIdentifier is the binary's adapter over feeds and the ai module, for the identification: a fixed catalogue, and the AI's
@@ -319,6 +323,126 @@ func TestAIIdentity_APersonsCorrectionWins(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.ai_identity_rejected'`); n != 1 {
 		t.Errorf("%d audit rows after a second rejection, want 1", n)
+	}
+}
+
+// A pass reads every device first and comes to some of them minutes later. A device matched by itself meanwhile, for a product that was
+// chosen, taken away or said to be wrong, is not matched from that older reading: nothing the newer match did is undone.
+func TestReconcile_APassNeverPutsAnOlderReadingOverANewerMatch(t *testing.T) {
+	t.Parallel()
+	stored := func(t *testing.T, e *env) (out string) { // every finding, without its times
+		t.Helper()
+		var cols string
+		q := `SELECT group_concat('quote(' || name || ')', '||'' ''||') FROM pragma_table_info('fnd_finding') WHERE name NOT GLOB '*_at'`
+		if err := e.db.Reader().QueryRowContext(t.Context(), q).Scan(&cols); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT ifnull(group_concat(x, char(10)), '') FROM (SELECT `+cols+` AS x FROM fnd_finding ORDER BY id)`).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	forget := func(t *testing.T, e *env) { // the answer goes
+		e.exec(`DELETE FROM fnd_identity`)
+		e.svc.idCache.drop()
+		for _, id := range []string{"pc-01", "pc-02"} {
+			if _, err := e.svc.OnMatchChanged(t.Context(), id); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	for _, c := range []struct {
+		name          string
+		before        bool // the program is identified, and its findings open, before the pass
+		meanwhile     func(t *testing.T, e *env, finding string)
+		open          int
+		byPerson, ids int // findings a person handled, lines identified by the AI
+	}{
+		{"a person says it is not the product", true, func(t *testing.T, e *env, finding string) {
+			if err := e.svc.RejectIdentity(t.Context(), finding, "ana@example.com"); err != nil {
+				t.Error(err)
+			}
+		}, 0, 2, 0},
+		{"the product is taken away", true, func(t *testing.T, e *env, _ string) { forget(t, e) }, 2, 0, 0}, // open until something proves them wrong
+		{"the program is identified", false, func(t *testing.T, e *env, _ string) { runIdentify(t, e) }, 2, 0, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, _, _ := identityWorld(t)
+			finding := ""
+			if c.before {
+				runIdentify(t, e)
+				if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = ?`, cveWidgetIn).Scan(&finding); err != nil {
+					t.Fatal(err)
+				}
+			}
+			events, had, was := `SELECT count(*) FROM fnd_finding_event`, -1, ""
+			e.feeds.onMatchSet = func() { // the pass has read every device
+				e.feeds.onMatchSet = nil
+				c.meanwhile(t, e, finding)
+				had, was = e.count(events), stored(t, e)
+			}
+			res, err := e.svc.Reconcile(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if now := stored(t, e); res.Created+res.Closed+res.Reopened != 0 || e.count(events) != had || now != was {
+				t.Errorf("the pass changed findings the newer match had settled: %+v, %d events more\nwas\n%s\nnow\n%s", res, e.count(events)-had, was, now)
+			}
+			if n := widgetFindings(t, e, cveWidgetIn); n != c.open {
+				t.Errorf("%d findings open, want %d", n, c.open)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE state = 'handled' AND resolved_by = 'ana@example.com'`); n != c.byPerson {
+				t.Errorf("%d findings handled by the person, want %d", n, c.byPerson)
+			}
+			if n := identityLines(t, e)[IdentityAI]; n != c.ids {
+				t.Errorf("%d lines identified by the AI, want %d", n, c.ids)
+			}
+		})
+	}
+}
+
+// A person's "Not this product" counts at once, also for the match of a device under way, which read the product: it opens no finding
+// on a product a person just said the software is not.
+func TestMatch_APersonsNotThisProductIsAChangeOfTheDeviceBeingMatched(t *testing.T) {
+	t.Parallel()
+	e, _, _ := identityWorld(t)
+	pub, name, _ := IdentityKey(e.inv.match["pc-01"].Software[0])
+	if err := e.svc.storeIdentities(t.Context(), []identityRow{{Publisher: pub, Name: name, Kind: "ai", Choice: ChoiceProduct, Fit: MatchExact, Vendor: "acme",
+		Product: "widget_studio", Title: "acme widget studio", Model: "test-model", By: SystemUser, At: e.svc.now()}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.OnMatchChanged(t.Context(), "pc-01"); err != nil { // the other PC waits for the pass
+		t.Fatal(err)
+	}
+	var id string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = ?`, cveWidgetIn).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	ended := make(chan error, 1)
+	e.svc.cfg.HaveSince = func(ctx context.Context) (map[string]Have, error) { // read before a match is computed
+		if e.svc.matches.busy([]string{"pc-02"}) { // the pass is at pc-02
+			once.Do(func() {
+				stored, was := make(chan struct{}), e.svc.idCache.dropped
+				e.svc.idCache.dropped = func(names map[string]bool) { was(names); close(stored) }
+				go func() { ended <- e.svc.RejectIdentity(ctx, id, "ana@example.com") }() // its match of pc-02 waits for the pass's
+				<-stored
+			})
+		}
+		return map[string]Have{}, nil
+	}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ended; err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'pc-02'`); n != 0 {
+		t.Errorf("%d findings opened on the product a person had said it is not", n)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'pc-01' AND state = 'handled' AND resolved_by = 'ana@example.com'`); n != 1 {
+		t.Errorf("%d findings handled by the person, want 1", n)
 	}
 }
 
@@ -741,5 +865,228 @@ func TestAIIdentity_AVersionOfAnotherNumberingOpensNothing(t *testing.T) {
 	res = MatchAsset(row("24.10.0"), vulns, nil, t0)
 	if len(res.New) != 2 || res.New[0].Evidence.Identity == nil {
 		t.Errorf("new %+v: a version of the product's numbering opens, labelled with the AI's identity", res.New)
+	}
+}
+
+// A run of the identification stores a few names every few seconds, and a device with hundreds of programs takes longer than that to
+// match. A match that read the device before such an answer stands: it is not made again, and never inside the write; the run's own
+// match of the device brings the answer. An answer that gives a product to a line whose finding rests on a chosen one does change what
+// the match says: the device is matched again before anything is written.
+func TestMatch_ANameIdentifiedMeanwhileIsNoChangeOfTheDevice(t *testing.T) {
+	t.Parallel()
+	e, _, _ := identityWorld(t)
+	row := func(publisher, name string) identityRow {
+		return identityRow{Publisher: publisher, Name: name, Kind: "ai", Choice: ChoiceProduct, Fit: MatchExact, Vendor: "acme", Product: "widget_studio",
+			Title: "acme widget studio", Model: "test-model", By: SystemUser, At: e.svc.now()}
+	}
+	pub, name, ok := IdentityKey(e.inv.match["pc-01"].Software[0])
+	if !ok {
+		t.Fatal("the widget has no name to identify")
+	}
+	put := func(rows ...identityRow) {
+		if err := e.svc.storeIdentities(t.Context(), rows); err != nil {
+			t.Error(err)
+		}
+	}
+	forget := func() {
+		e.exec(`DELETE FROM fnd_identity`)
+		e.svc.idCache.drop()
+	}
+	tries := func(meanwhile func()) int { // of a match during which meanwhile happened, once
+		t.Helper()
+		n := 0
+		e.feeds.onMatchSet = func() { // the device was read
+			if n++; n == 1 {
+				meanwhile()
+			}
+		}
+		defer func() { e.feeds.onMatchSet = nil }()
+		if _, err := e.svc.OnMatchChanged(t.Context(), "pc-01"); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := tries(func() { put(row("another maker", "a program of another device")) }); n != 1 {
+		t.Errorf("%d tries: a name the device does not run is nothing to it", n)
+	}
+	if n := tries(func() { put(row(pub, name)) }); n != 1 || widgetFindings(t, e, cveWidgetIn) != 0 {
+		t.Errorf("%d tries, %d findings: the match stands for what it read", n, widgetFindings(t, e, cveWidgetIn))
+	}
+	if n := tries(func() {}); n != 1 || widgetFindings(t, e, cveWidgetIn) != 1 {
+		t.Errorf("%d tries, %d findings: the match after the answer reads it", n, widgetFindings(t, e, cveWidgetIn))
+	}
+	events := `SELECT count(*) FROM fnd_finding_event`
+	was := e.count(events)
+	forget()
+	if n := tries(func() { put(row(pub, name)) }); n != 2 || widgetFindings(t, e, cveWidgetIn) != 1 || e.count(events) != was {
+		t.Errorf("%d tries, %d findings, %d events more: the finding rests on the product that came back", n, widgetFindings(t, e, cveWidgetIn), e.count(events)-was)
+	}
+	if n := tries(forget); n != 1 || widgetFindings(t, e, cveWidgetIn) != 1 {
+		t.Errorf("%d tries, %d findings: the match stands for the product it read, taken away meanwhile", n, widgetFindings(t, e, cveWidgetIn))
+	}
+	if n := e.svc.rematched.Load(); n != 0 {
+		t.Errorf("%d matches inside the write", n)
+	}
+}
+
+// A run matches the devices it knew when it began, and a device may come while it runs: a match that went on without the run's answer
+// has the device matched again, at once when no run is under way, else when the last one ends. Nothing is left for the hourly pass.
+func TestMatch_ADevicePassedOverIsMatchedAgain(t *testing.T) {
+	t.Parallel()
+	// world is the identity world with pc-02 gone while the last pass counted the devices, and back for the match that follows
+	world := func(t *testing.T) (e *env, run func()) {
+		e, _, _ = identityWorld(t)
+		pc := e.inv.match["pc-02"]
+		delete(e.inv.match, "pc-02")
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		asks, devices := e.svc.covers.unlinked()
+		for _, ds := range devices {
+			if slices.Contains(ds, "pc-02") {
+				t.Fatal("the run knows pc-02")
+			}
+		}
+		e.inv.match["pc-02"] = pc
+		return e, func() {
+			if n, err := e.svc.identify(t.Context(), asks, devices); n != 1 || err != nil {
+				t.Errorf("%d identified, %v", n, err)
+			}
+		}
+	}
+	during := func(e *env, run func()) { // run happens once the match has read the device
+		n := 0
+		e.feeds.onMatchSet = func() {
+			if n++; n == 1 {
+				run()
+			}
+		}
+		if _, err := e.svc.OnMatchChanged(t.Context(), "pc-02"); err != nil {
+			t.Error(err)
+		}
+		e.feeds.onMatchSet = nil
+		if got := widgetFindings(t, e, cveWidgetIn); got != 1 {
+			t.Errorf("%d findings after the match, want pc-01's: the match stands without the answer", got)
+		}
+	}
+	t.Run("no run under way", func(t *testing.T) {
+		t.Parallel()
+		e, run := world(t)
+		during(e, run)
+		if !e.svc.news.Load() {
+			t.Fatal("the pass was not asked for")
+		}
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := widgetFindings(t, e, cveWidgetIn); got != 2 {
+			t.Errorf("%d findings after the pass, want one per PC", got)
+		}
+		if len(e.svc.passed.ids) != 0 {
+			t.Errorf("%v still wait for a match", e.svc.passed.ids)
+		}
+	})
+	t.Run("a run under way", func(t *testing.T) {
+		t.Parallel()
+		e, run := world(t)
+		e.svc.first.running = true // the other run that chooses products
+		during(e, run)
+		if e.svc.news.Load() {
+			t.Error("the pass was asked for while a run is under way")
+		}
+		e.svc.matchPassedOver(t.Context()) // the identification's end
+		if got := widgetFindings(t, e, cveWidgetIn); got != 1 {
+			t.Errorf("%d findings while the other run is under way", got)
+		}
+		e.svc.first.running = false
+		e.svc.matchPassedOver(t.Context())
+		if got := widgetFindings(t, e, cveWidgetIn); got != 2 {
+			t.Errorf("%d findings once the last run ended, want one per PC", got)
+		}
+	})
+	t.Run("the end of the box's own run", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			e, _ := world(t)
+			e.svc.passed.ids = map[string]bool{"pc-02": true}
+			if !e.svc.AutoIdentify(t.Context()) {
+				t.Fatal("the identification did not start")
+			}
+			synctest.Wait()
+			if got := widgetFindings(t, e, cveWidgetIn); got != 2 {
+				t.Errorf("%d findings, want one per PC", got)
+			}
+		})
+	})
+	t.Run("the end of the first-match check", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			e, _, _ := phoneWorld(t)
+			late := e.inv.match["phone-01"] // came after the last pass counted the lines
+			late.ID, late.Name, late.Software = "phone-03", "phone-03", slices.Clone(late.Software)
+			late.Software[0].ID = "s-phone-03"
+			e.inv.match["phone-03"], e.inv.assets["phone-03"] = late, AssetView{ID: "phone-03", Hostname: ptr("phone-03")}
+			e.svc.passed.ids = map[string]bool{"phone-03": true}
+			if !e.svc.AutoFirstMatch(t.Context()) {
+				t.Fatal("the check did not start")
+			}
+			synctest.Wait()
+			if n := phoneFindings(e); n != 3 {
+				t.Errorf("%d findings, want one per phone", n)
+			}
+		})
+	})
+}
+
+// sameReading takes the products chosen for the lines, or taken away, for no change, and leaves both readings as they are: the write goes
+// on with one of them. Whatever else differs is a change.
+func TestSameReading(t *testing.T) {
+	t.Parallel()
+	chosen := &AIProduct{Vendor: "acme", Product: "widget_studio", Publisher: "acme software", Name: "widget studio player"}
+	other := &AIProduct{Vendor: "acme", Product: "widget_cloud", Publisher: "acme software", Name: "widget studio player"}
+	fromPackage := &AIProduct{Vendor: "acme", Product: "widget_studio", Method: IdentityMetadata, meta: "a hash"}
+	pc := func(version string, p *AIProduct) Asset {
+		return Asset{ID: "pc-01", OS: "Microsoft Windows 11 Pro 10.0.26100.4061", Software: []Software{
+			{ID: "s-1", Vendor: "Acme Software, Inc.", Product: "Widget Studio Player", Version: version, Source: "agent", AIProduct: p}, {ID: "s-2", Product: "Notes", Version: "2"}}}
+	}
+	restsOn := func(method, line string) []Finding {
+		return []Finding{{AssetID: "pc-01", SoftwareID: line, CVE: cveWidgetIn, Evidence: &Evidence{Identity: &IdentityNote{Method: method}}}}
+	}
+	isNot := func(a Asset, p *AIProduct) Asset { // a person said the program is not p
+		a.rejectedBy = map[nameKey]map[string]string{{p.Publisher, p.Name}: {productid.NormKey(p.Vendor, p.Product): "ana@example.com"}}
+		return a
+	}
+	for _, c := range []struct {
+		name        string
+		a           Asset
+		now         Asset
+		fs          []Finding
+		same, named bool
+	}{
+		{"nothing differs", pc("3.2.1", chosen), pc("3.2.1", chosen), nil, true, false},
+		{"a line named meanwhile", pc("3.2.1", nil), pc("3.2.1", chosen), nil, true, true},
+		{"beside a finding of another line", pc("3.2.1", nil), pc("3.2.1", chosen), restsOn(IdentityAI, "s-2"), true, true},
+		{"beside a finding by the line's own names", pc("3.2.1", nil), pc("3.2.1", chosen), restsOn(IdentityRecord, "s-1"), true, true},
+		{"beside a finding that rests on a chosen product", pc("3.2.1", nil), pc("3.2.1", chosen), restsOn(IdentityAI, "s-1"), false, false},
+		{"named by its package", pc("3.2.1", nil), pc("3.2.1", fromPackage), nil, false, false},
+		{"another product chosen", pc("3.2.1", other), pc("3.2.1", chosen), nil, true, true},
+		{"another one, beside a finding that rests on a chosen product", pc("3.2.1", other), pc("3.2.1", chosen), restsOn(IdentityAI, "s-1"), false, false},
+		{"the product taken away", pc("3.2.1", chosen), pc("3.2.1", nil), nil, true, true},
+		{"taken away from under a finding", pc("3.2.1", chosen), pc("3.2.1", nil), restsOn(IdentityAI, "s-1"), true, true},
+		{"a person says it is not the product", isNot(pc("3.2.1", chosen), chosen), isNot(pc("3.2.1", nil), chosen), nil, false, false},
+		{"and another one is chosen", isNot(pc("3.2.1", chosen), chosen), isNot(pc("3.2.1", other), chosen), nil, false, false},
+		{"a person says it is not another product", isNot(pc("3.2.1", chosen), other), isNot(pc("3.2.1", nil), other), nil, true, true},
+		{"what its package named taken away", pc("3.2.1", fromPackage), pc("3.2.1", nil), nil, false, false},
+		{"named and updated", pc("3.2.1", nil), pc("3.3.0", chosen), nil, false, false},
+		{"a line gone", pc("3.2.1", nil), Asset{ID: "pc-01", OS: "Microsoft Windows 11 Pro 10.0.26100.4061", Software: pc("3.2.1", chosen).Software[:1]}, nil, false, false},
+	} {
+		a, now := c.a, c.now
+		a.Software, now.Software = slices.Clone(a.Software), slices.Clone(now.Software)
+		if same, named := sameReading(a, now, c.fs); same != c.same || named != c.named {
+			t.Errorf("%s: same %v named %v, want %v %v", c.name, same, named, c.same, c.named)
+		}
+		if !reflect.DeepEqual(a, c.a) || !reflect.DeepEqual(now, c.now) {
+			t.Errorf("%s: a reading was changed", c.name)
+		}
 	}
 }

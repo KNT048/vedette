@@ -405,16 +405,19 @@ func (s *Service) AutoFirstMatch(ctx context.Context) bool {
 	s.first.running = true
 	s.first.mu.Unlock()
 	go func() {
-		defer func() {
-			s.first.mu.Lock()
-			s.first.running = false
-			s.first.mu.Unlock()
-		}()
 		bg, cancel := context.WithTimeout(store.Detach(ctx), firstMatchRunTimeout)
 		defer cancel()
-		if _, err := s.firstMatch(bg, asks, devices); err != nil {
-			s.cfg.Log.WarnContext(bg, "findings: the first-match check failed", "error", err)
-		}
+		func() {
+			defer func() {
+				s.first.mu.Lock()
+				s.first.running = false
+				s.first.mu.Unlock()
+			}()
+			if _, err := s.firstMatch(bg, asks, devices); err != nil {
+				s.cfg.Log.WarnContext(bg, "findings: the first-match check failed", "error", err)
+			}
+		}()
+		s.matchPassedOver(bg)
 	}()
 	return true
 }
@@ -717,7 +720,11 @@ func (s *Service) storeFirst(ctx context.Context, rows []firstRow) error {
 		}
 		return nil
 	})
-	s.idCache.drop()
+	names := map[string]bool{}
+	for _, r := range rows {
+		names[r.key.product] = true
+	}
+	s.idCache.dropNames(names)
 	return err
 }
 

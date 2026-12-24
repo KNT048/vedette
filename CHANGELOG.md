@@ -34,6 +34,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.
 
 ### Fixed
+- A new box stays fast while its vulnerability data loads: pages no longer wait for the sources that write for hours after the installation, a device with many programs is no longer matched again and again while the AI names them (saving could fail meanwhile because the database was busy), and only the devices a change concerns are matched again.
+- After an update that reads the stored CVE records again, only the records that now read differently are written and matched again, and the re-read takes about 40 % less time.
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 - Copy buttons work on plain http and say when the browser refuses.

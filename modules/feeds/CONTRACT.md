@@ -797,8 +797,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   rule changes cannot be told in advance, so skipping the re-read, narrowing it to "changed" products or to the records a new rule
   seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads
   the copies the box keeps (INV-42: no download unless a record has no usable copy, then the whole list is read again): about
-  130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
-  (`recordReparseReserve`, it goes on where it stopped). Each step holds the database writer only for its own rows, well under the
+  130,000 records, under 2 minutes on 2 CPU threads, split across pulls
+  (`recordReparseReserve`, it goes on where it stopped). What must be whole is the reading, not the writing: a record that comes out as
+  it is stored is not written (`updateRecordSQL`, `replaceRecordRanges`, `replaceRecordRefs`), so only the CVEs the new reader reads
+  otherwise count as changed and are matched again (93 of 127,300 on a box three revisions behind), and what matches and pages keep
+  of the others stays (`TestCVERecords_AReReadChangesOnlyWhatTheNewReaderReadsOtherwise`). Each step holds the database writer only for its own rows, well under the
   second past which a hold is logged: which records the box keeps is read for the step's CVEs only and before the write
   (`recordKeepIn`, `TestRecordKeepIn_IsTheWholeKeepOfTheBatch`), and Apple's claims are read again for the CVEs written only
   (`applyAppleClaims`); both were read for the whole catalogue inside every step (about 0.9 s of a 500-record step on a 2-thread
@@ -1124,8 +1127,9 @@ distribution (`statedOnly`: alpine-osv; redhat-osv, alma-osv and redhat-vex) for
   matching, "I have this", the distributions and packages in use).
 - **Used by** (adapters in `cmd/vedette`): inventory and findings (`wiring.go`: exploited entries, ranges, distribution fixes, CVSS,
   published dates, `HaveSince`, `Catalogue`, `MatchStamp`, `MatchChanges`: the CVEs each committed write changed in the tables a match
-  entry is built from, and the products whose release lines it changed (`MatchChange.Products`, normalised product names: an entry
-  whose rows name one is built again), `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
+  entry is built from, the products whose release lines it changed (`MatchChange.Products`, normalised product names: an entry
+  whose rows name one is built again), and a count of the changes of what is read anew for every match set (`MatchChange.PerSet`: the
+  scores, the line sources' words and whether they are stale), `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
   `notifyfindings.go`: `UrgencyReader`), logs (`logsioc.go`: indicator lookups), ai and mcp-server (`Brief`, indicator lookups, the
   hot table), reports (`reports.go`: `KevVulns`, feed staleness), `core/winrel` (Windows releases), `scripts/release` (signal seed).
 

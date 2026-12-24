@@ -2,104 +2,326 @@ package findings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/winrel"
 )
 
 // Two derivations read every device of the box, and nearly every page needs one of them: the possible CVEs (possibleItemsOf) and the
-// step each fix block belongs to (lineGroups: releaseJudge, combine, assignSteps). They change only when the findings, the feeds or a
-// device change, a few times an hour, so the reads that DISPLAY them share one computation per state (displayTx).
+// step each fix block belongs to (lineGroups: releaseJudge, combine, assignSteps). Neither looks at two devices at once, so the reads
+// that DISPLAY them keep each device's part and put the box's answer together from the parts (displayTx). A change retires the parts it
+// concerns: a match of one device costs the next page that device alone, and a page of a feed pull costs it nothing unless it names a
+// CVE a part read. A new box writes both for hours.
 //
 // A read that DECIDES what is written (FixFindings, ConfirmReview, a check's or the research worker's choice of items) uses readTx and
-// always computes from the database: it never sees a kept value.
+// always computes from the database: it never sees a kept part.
 //
-// A kept value belongs to a displayKey. displayTx reads the key, opens its read transaction and compares the counters again: a write
-// moves Service.gen after its commit, so equal counters mean the transaction sees the state the key names, or a newer one whose own
-// move is about to retire the key. A value computed inside that transaction can therefore be kept under the key; when the counters
-// moved, the read computes for itself and keeps nothing.
+// What a part rests on, and who tells that it changed (partChange):
+//   - the device's findings and questions, the checks and the readings of its CVEs: the database, after each commit (partTables);
+//   - the device's rows as the matcher reads them (MatchInput), when the part read them: inventory's events (DevicesChanged), a new
+//     identity of one of their software names (identityCache.dropNames), a Windows release learned (winrel.Generation);
+//   - what Feeds says about the CVEs the part asked for (partDeps): FollowedFeeds.Changed, asked before each read.
+//
+// Each display read is a displayView, told of every change from before its transaction begins. A part it computes, or finds kept, is of
+// its transaction's state exactly when no change it was told of concerns the part: only then is the part kept, or served. Else the read
+// computes the device for itself.
 //
 // What depends on the clock or on another module's memory is never kept: which pages could not be read, which questions the automatic
 // reading holds and which readings are due are set again on every read (freshen).
 
 const (
-	displayRenew = 5 * time.Minute  // KeepDisplay computes a value older than this again, before anyone asks
-	displayMax   = 10 * time.Minute // a value older than this is not served: the read computes it
+	displayRenew = 5 * time.Minute  // KeepDisplay computes a part older than this again, before anyone asks
+	displayMax   = 10 * time.Minute // a part older than this is not served: the read computes it
 )
 
-// StampedFeeds is implemented by a Feeds whose data has a stamp: it changes whenever anything Feeds returns may have changed. Without
-// it nothing is kept.
-type StampedFeeds interface {
-	Stamp(ctx context.Context) (string, error)
+// FollowedFeeds is implemented by a Feeds that says what changed in its data. Without it nothing is kept.
+type FollowedFeeds interface {
+	// Changed is the position of the data now, and what changed since an earlier position ("" for none): the CVEs about which Feeds may
+	// answer otherwise, or all of them.
+	Changed(ctx context.Context, since string) (now string, all bool, cves []string, err error)
 }
 
-// displayKey names the state a kept value was computed under.
-type displayKey struct {
-	gen, devices uint64 // Service.gen, Service.devGen
-	winrel       uint64 // the Windows releases learned so far (rangeParts reads them)
-	feeds        string // StampedFeeds.Stamp
-	ignored      string // the ignored devices, which both derivations leave out
+// partTables are the tables the derivations read, by the column naming the device or the CVE of a row (fnd_line_research: the reading
+// whose research it is). TestDisplayPartsCoverTheTables classifies every other table of the module.
+var partTables = map[string]string{
+	"fnd_finding":        "asset_id",
+	"fnd_question":       "asset_id",
+	"fnd_possible_check": "cve",
+	"fnd_line_statement": "cve",
+	"fnd_line_research":  "statement_key",
 }
 
-func (k displayKey) sameCounters(s *Service) bool {
-	return k.gen == s.gen.Load() && k.devices == s.devGen.Load() && k.winrel == winrel.Generation()
+type partKind uint8
+
+const (
+	partItems        partKind = iota // the possible CVEs (computeItems)
+	partSteps                        // the step of each open fix block
+	partIgnoredSteps                 // the same, of a device a person ignored
+)
+
+type partKey struct {
+	kind   partKind
+	device string
 }
 
-type displayKeyCtx struct{}
+// displayPart is one derivation of one device. Read only once kept.
+type displayPart struct {
+	at       time.Time
+	deps     partDeps
+	items    [2][]PossibleItem       // [1]: with the questions beside an older AI reading; the same slice when there are none
+	readings map[string]lineReading  // the AI's readings the items' due mark is read from, by check key
+	steps    map[[2]string]blockStep // by (software line, fix key)
+}
 
-// displayState is the key of the state now; ok is false when it cannot be told.
-func (s *Service) displayState(ctx context.Context) (k displayKey, ok bool) {
-	st, stamped := s.cfg.Feeds.(StampedFeeds)
-	if !stamped {
-		return displayKey{}, false
+// blockStep is what combine and assignSteps decided for one lineGroup.
+type blockStep struct {
+	block, step       string
+	blockFix, stepFix Fix
+}
+
+// partDeps is what a derivation read beside its device's own findings and questions: the CVEs it asked Feeds, the checks and the
+// readings about, and whether it read the device's rows as the matcher does, with the names their identities are found by
+// (softwareNames).
+type partDeps struct {
+	cves  map[string]bool
+	rows  bool
+	names map[string]bool
+}
+
+type partDepsCtx struct{}
+
+// readsCVEs notes that the derivation computed in ctx to be kept, if any, rests on what is said about these CVEs. Every derivation
+// that asks Feeds about a CVE notes it.
+func readsCVEs(ctx context.Context, cves []string) {
+	if d, ok := ctx.Value(partDepsCtx{}).(*partDeps); ok {
+		for _, cve := range cves {
+			d.cves[cve] = true
+		}
 	}
-	k = displayKey{gen: s.gen.Load(), devices: s.devGen.Load(), winrel: winrel.Generation()}
-	stamp, err := st.Stamp(ctx)
+}
+
+// readsRows notes that the derivation computed in ctx to be kept, if any, rests on the device's rows as the matcher reads them.
+func readsRows(ctx context.Context, rows []Software) {
+	if d, ok := ctx.Value(partDepsCtx{}).(*partDeps); ok {
+		d.rows = true
+		for _, s := range rows {
+			for _, n := range softwareNames(s) {
+				d.names[n] = true
+			}
+		}
+	}
+}
+
+// partChange is what changed: the parts it concerns are of an older state.
+type partChange struct {
+	all     bool
+	rows    bool // what the matcher reads of any device's rows
+	devices map[string]bool
+	cves    map[string]bool
+	names   map[string]bool // what the rows of software of these names are identified as (softwareNames)
+}
+
+func (c *partChange) empty() bool {
+	return !c.all && !c.rows && len(c.devices) == 0 && len(c.cves) == 0 && len(c.names) == 0
+}
+
+func (c *partChange) add(o partChange) {
+	c.all, c.rows = c.all || o.all, c.rows || o.rows
+	c.devices, c.cves, c.names = union(c.devices, o.devices), union(c.cves, o.cves), union(c.names, o.names)
+}
+
+// union is to with the members of from.
+func union(to, from map[string]bool) map[string]bool {
+	if to == nil {
+		to = make(map[string]bool, len(from))
+	}
+	maps.Copy(to, from)
+	return to
+}
+
+// ofDevice says every part of the device is concerned, whatever the part read.
+func (c *partChange) ofDevice(device string) bool { return c.all || c.devices[device] }
+
+func (c *partChange) concerns(device string, d partDeps) bool {
+	return c.ofDevice(device) || c.rows && d.rows || overlap(c.cves, d.cves) || overlap(c.names, d.names)
+}
+
+func overlap(a, b map[string]bool) bool {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	for x := range a {
+		if b[x] {
+			return true
+		}
+	}
+	return false
+}
+
+func setOf(xs []string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
+	}
+	return m
+}
+
+// displayKept is the Service's kept parts and the reads under way.
+type displayKept struct {
+	mu       sync.Mutex
+	parts    map[partKey]*displayPart
+	building map[partKey]chan struct{} // the parts being computed to be kept: closed when the computation ended
+	views    map[*displayView]bool
+	feeds    string // the position of Feeds' data the parts are current at (FollowedFeeds)
+	winrel   uint64 // winrel.Generation the parts are current at
+	ignored  map[string]bool
+}
+
+// displayView is one display read.
+type displayView struct {
+	ignored map[string]bool // the devices a person ignored, when the read began
+	told    partChange      // what changed since; read and written under displayKept.mu
+}
+
+type displayViewCtx struct{}
+
+func viewOf(ctx context.Context) *displayView {
+	v, _ := ctx.Value(displayViewCtx{}).(*displayView)
+	return v
+}
+
+// changed retires the parts c concerns and tells the reads under way.
+func (d *displayKept) changed(c partChange) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.apply(c)
+}
+
+// apply is changed; mu is held.
+func (d *displayKept) apply(c partChange) {
+	if c.empty() {
+		return
+	}
+	for v := range d.views {
+		v.told.add(c)
+	}
+	for k, p := range d.parts {
+		if c.concerns(k.device, p.deps) {
+			delete(d.parts, k)
+		}
+	}
+}
+
+// watchParts has the database tell the kept parts of every committed change of partTables.
+func (s *Service) watchParts() {
+	s.cfg.DB.WatchRows(partTables, func(ch store.RowChanges) {
+		c := partChange{all: ch.All, devices: setOf(slices.Concat(ch.Keys["fnd_finding"], ch.Keys["fnd_question"])),
+			cves: setOf(slices.Concat(ch.Keys["fnd_possible_check"], ch.Keys["fnd_line_statement"]))}
+		if ks := ch.Keys["fnd_line_research"]; len(ks) > 0 { // a reading that went with it is in the change by its own row
+			of, err := s.statementCVEs(ks)
+			c.all = c.all || err != nil
+			for _, cve := range of {
+				c.cves[cve] = true
+			}
+		}
+		s.display.changed(c)
+	})
+	s.idCache.dropped = func(names map[string]bool) { s.display.changed(partChange{rows: names == nil, names: names}) }
+}
+
+// statementCVEs is the CVEs of these readings (fnd_line_statement).
+func (s *Service) statementCVEs(ks []string) ([]string, error) {
+	b, err := json.Marshal(ks)
 	if err != nil {
-		return displayKey{}, false
+		return nil, err
 	}
-	ignored, err := s.cfg.Inventory.IgnoredIDs(ctx)
+	rows, err := s.cfg.DB.Reader().QueryContext(context.Background(), `SELECT DISTINCT cve FROM fnd_line_statement WHERE statement_key IN (SELECT value FROM json_each(?))`, string(b))
 	if err != nil {
-		return displayKey{}, false
+		return nil, err
 	}
-	ignored = slices.Clone(ignored)
-	slices.Sort(ignored)
-	k.feeds, k.ignored = stamp, strings.Join(ignored, "\x1f")
-	return k, true
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var cve string
+		if err := rows.Scan(&cve); err != nil {
+			return nil, err
+		}
+		out = append(out, cve)
+	}
+	return out, rows.Err()
 }
 
-// displayTx is readTx for a read that only shows its answer: the derivations it needs may be the kept ones.
+// openView begins a display read: what changed since the last one retires its parts first, and the read is told of every change from
+// here on. nil when what changed cannot be told: the read then computes everything.
+func (s *Service) openView(ctx context.Context) *displayView {
+	followed, ok := s.cfg.Feeds.(FollowedFeeds)
+	if !ok {
+		return nil
+	}
+	ids, err := s.cfg.Inventory.IgnoredIDs(ctx)
+	if err != nil {
+		return nil
+	}
+	v, d := &displayView{ignored: setOf(ids)}, &s.display
+	for {
+		d.mu.Lock()
+		from := d.feeds
+		d.mu.Unlock()
+		now, all, cves, err := followed.Changed(ctx, from)
+		if err != nil {
+			return nil
+		}
+		gen := winrel.Generation()
+		d.mu.Lock()
+		if d.feeds != from { // another read followed the feeds meanwhile
+			d.mu.Unlock()
+			continue
+		}
+		c := partChange{all: all, rows: gen != d.winrel, cves: setOf(cves), devices: map[string]bool{}}
+		for id := range v.ignored {
+			if !d.ignored[id] {
+				c.devices[id] = true
+			}
+		}
+		for id := range d.ignored {
+			if !v.ignored[id] {
+				c.devices[id] = true
+			}
+		}
+		d.apply(c)
+		d.feeds, d.winrel, d.ignored = now, gen, v.ignored
+		if d.views == nil {
+			d.parts, d.building, d.views = map[partKey]*displayPart{}, map[partKey]chan struct{}{}, map[*displayView]bool{}
+		}
+		d.views[v] = true
+		d.mu.Unlock()
+		return v
+	}
+}
+
+// displayTx is readTx for a read that only shows its answer: the derivations it needs may be put together from kept parts.
 func (s *Service) displayTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if ctx.Value(readKey{}) != nil { // inside a read that began earlier: its transaction may be older than the key read now
+	if ctx.Value(readKey{}) != nil { // inside a read that began earlier: a change since is not known
 		return s.readTx(ctx, fn)
 	}
-	key, ok := s.displayState(ctx)
-	return s.readTx(ctx, func(ctx context.Context) error {
-		if ok && key.sameCounters(s) {
-			ctx = context.WithValue(ctx, displayKeyCtx{}, key)
-		}
-		return fn(ctx)
-	})
-}
-
-// keptSlot keeps the value of one derivation for the newest key, computed once however many readers ask for it.
-type keptSlot[T any] struct {
-	mu  sync.Mutex
-	cur *keptValue[T]
-}
-
-type keptValue[T any] struct {
-	key  displayKey
-	at   time.Time
-	done chan struct{}
-	v    T
-	ok   bool // set before done is closed
+	v := s.openView(ctx) // before the transaction begins
+	if v == nil {
+		return s.readTx(ctx, fn)
+	}
+	defer func() {
+		s.display.mu.Lock()
+		delete(s.display.views, v)
+		s.display.mu.Unlock()
+	}()
+	return s.readTx(ctx, func(ctx context.Context) error { return fn(context.WithValue(ctx, displayViewCtx{}, v)) })
 }
 
 // partialCtx carries the mark a computation sets when it left something out.
@@ -126,142 +348,127 @@ var errPartial = errors.New("findings: a part of the data could not be read")
 
 const partialTries = 2
 
-// get is the kept value of key, or compute's, kept for the next reader when it is complete: not when it failed, left out something it
-// could not read (markPartial) or its reader went away meanwhile. A reader that finds the value being computed waits for it, and
-// computes its own when it was not kept. renew: a value older than displayRenew is computed again, the readers served the old one
-// until the new one is there.
-func (c *keptSlot[T]) get(ctx context.Context, key displayKey, now time.Time, renew bool, compute func(ctx context.Context) (T, error)) (T, error) {
-	cctx, partial := notePartial(ctx)
-	defer func() {
-		if partial.Load() { // the answer this one is part of is incomplete too
-			markPartial(ctx)
-		}
-	}()
-	whole := func(err error) bool { return err == nil && !partial.Load() && ctx.Err() == nil }
-	c.mu.Lock()
-	if e := c.cur; e != nil && e.key == key && now.Sub(e.at) < displayMax && !now.Before(e.at) {
-		c.mu.Unlock()
+// part is part k for the display read v: the kept one, else compute's, kept for the next reader when it is complete (not when it failed,
+// left out something it could not read, or its reader went away meanwhile). A reader that finds the part being computed waits for it, and
+// computes its own when that one was not kept. A renewal (KeepDisplay) computes a part older than displayRenew again, the readers served
+// the old one until the new one is there.
+func (s *Service) part(ctx context.Context, v *displayView, k partKey, compute func(ctx context.Context) (*displayPart, error)) (*displayPart, error) {
+	d, now := &s.display, s.now()
+	usable := func(p *displayPart) bool {
+		return p != nil && now.Sub(p.at) < displayMax && !now.Before(p.at) && !v.told.concerns(k.device, p.deps)
+	}
+	d.mu.Lock()
+	if busy := d.building[k]; busy != nil && !usable(d.parts[k]) && !v.told.ofDevice(k.device) {
+		d.mu.Unlock()
 		select {
-		case <-e.done:
+		case <-busy:
 		case <-ctx.Done():
-			var zero T
-			return zero, ctx.Err()
+			return nil, ctx.Err()
 		}
-		if !e.ok {
-			return compute(cctx)
+		d.mu.Lock()
+	}
+	busy := d.building[k] != nil
+	if p := d.parts[k]; usable(p) && (busy || !renewing(ctx) || now.Sub(p.at) < displayRenew) {
+		d.mu.Unlock()
+		return p, nil
+	}
+	if !busy && !v.told.ofDevice(k.device) {
+		done := make(chan struct{})
+		d.building[k] = done
+		defer func() { // also when compute panics: the readers waiting are let go
+			d.mu.Lock()
+			delete(d.building, k)
+			d.mu.Unlock()
+			close(done)
+		}()
+	}
+	d.mu.Unlock()
+	cctx, partial := notePartial(ctx)
+	deps := partDeps{cves: map[string]bool{}, names: map[string]bool{}}
+	p, err := compute(context.WithValue(cctx, partDepsCtx{}, &deps))
+	if partial.Load() { // the answer this part goes into is incomplete too
+		markPartial(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	p.at, p.deps = now, deps
+	if !partial.Load() && ctx.Err() == nil {
+		d.mu.Lock()
+		if !v.told.concerns(k.device, deps) {
+			d.parts[k] = p
 		}
-		if !renew || now.Sub(e.at) < displayRenew {
-			return e.v, nil
-		}
-		v, err := compute(cctx)
-		if whole(err) {
-			n := &keptValue[T]{key: key, at: now, done: make(chan struct{}), v: v, ok: true}
-			close(n.done)
-			c.mu.Lock()
-			if c.cur == e {
-				c.cur = n
-			}
-			c.mu.Unlock()
-		}
-		return v, err
+		d.mu.Unlock()
 	}
-	e := &keptValue[T]{key: key, at: now, done: make(chan struct{})}
-	c.cur = e
-	c.mu.Unlock()
-	defer func() { // also when compute panics: the readers waiting are let go, and the failed value is never found again
-		if !e.ok {
-			c.mu.Lock()
-			if c.cur == e {
-				c.cur = nil
-			}
-			c.mu.Unlock()
-		}
-		close(e.done)
-	}()
-	v, err := compute(cctx)
-	if whole(err) {
-		e.v, e.ok = v, true
-	}
-	return v, err
-}
-
-// ready says a value of key is there, computed.
-func (c *keptSlot[T]) ready(key displayKey, now time.Time) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e := c.cur
-	if e == nil || e.key != key || now.Sub(e.at) >= displayMax || now.Before(e.at) {
-		return false
-	}
-	select {
-	case <-e.done:
-		return e.ok
-	default:
-		return false
-	}
-}
-
-// displayKept is the Service's kept derivations.
-type displayKept struct {
-	items [2]keptSlot[keptItems] // possibleItemsOf of every device; [1] with the questions beside an older AI reading (review)
-	steps [2]keptSlot[keptSteps] // the steps of every open fix block; [1] those of ignored devices
-}
-
-// keptItems is the possible CVEs of every device and the AI's readings their due mark is read from. Read only once kept.
-type keptItems struct {
-	items    []PossibleItem
-	readings map[string]lineReading
-}
-
-// blockStep is what combine and assignSteps decided for one lineGroup.
-type blockStep struct {
-	block, step       string
-	blockFix, stepFix Fix
-}
-
-// keptSteps is by (device, software line, fix key).
-type keptSteps map[[3]string]blockStep
-
-func slotOf(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
+	return p, nil
 }
 
 type renewCtx struct{}
 
 func renewing(ctx context.Context) bool { return ctx.Value(renewCtx{}) != nil }
 
-// displayItems is possibleItemsOf from the kept list; ok is false outside a displayTx whose state is known.
+// displayItems is possibleItemsOf put together from the devices' parts; ok is false outside a displayTx.
 func (s *Service) displayItems(ctx context.Context, device string, review bool) (out []PossibleItem, ok bool, err error) {
-	key, ok := ctx.Value(displayKeyCtx{}).(displayKey)
-	if !ok || device != "" && !s.display.items[slotOf(review)].ready(key, s.now()) {
-		return nil, false, nil // a read of one device does not wait for every other device's
+	v := viewOf(ctx)
+	if v == nil {
+		return nil, false, nil
 	}
-	kept, err := s.display.items[slotOf(review)].get(ctx, key, s.now(), renewing(ctx), func(ctx context.Context) (keptItems, error) {
-		items, readings, err := s.computeItems(ctx, "", review)
-		return keptItems{items: items, readings: readings}, err
-	})
+	ids, err := s.askedDevices(ctx, device)
 	if err != nil {
 		return nil, true, err
 	}
-	if device == "" {
-		out = slices.Clone(kept.items) // the callers mark and drop items in place
-	} else {
-		for _, it := range kept.items {
-			if it.Question.AssetID == device {
-				out = append(out, it)
-			}
-		}
+	list := 0
+	if review {
+		list = 1
 	}
-	s.freshen(ctx, out, kept.readings)
+	var parts []*displayPart
+	n := 0
+	for _, id := range ids {
+		if v.ignored[id] {
+			continue
+		}
+		p, err := s.part(ctx, v, partKey{partItems, id}, func(ctx context.Context) (*displayPart, error) {
+			items, reviewed, readings, err := s.computeItems(ctx, id)
+			return &displayPart{items: [2][]PossibleItem{items, reviewed}, readings: readings}, err
+		})
+		if err != nil {
+			return nil, true, err
+		}
+		parts, n = append(parts, p), n+len(p.items[list])
+	}
+	if n == 0 {
+		return nil, true, nil
+	}
+	out = make([]PossibleItem, 0, n) // a copy: the callers mark and drop items in place
+	for _, p := range parts {        // by device, as computeItems sorts them
+		out = append(out, p.items[list]...)
+	}
+	s.freshen(ctx, out, parts, list)
 	return out, true, nil
+}
+
+// askedDevices is the devices with an open question, sorted; of device alone unless "". Any other device has no possible CVE, and an id
+// a request made up keeps no part.
+func (s *Service) askedDevices(ctx context.Context, device string) ([]string, error) {
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT DISTINCT asset_id FROM fnd_question WHERE answer IS NULL AND `+eqOrAll("asset_id", "?", device)+` ORDER BY asset_id`, device)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the devices with questions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("findings: reading the devices with questions: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // freshen sets what a kept item does not hold: whether its pages could not be read, whether the automatic reading holds it, and whether
 // its reading is due now. The same conditions as possibleItemOf.
-func (s *Service) freshen(ctx context.Context, items []PossibleItem, readings map[string]lineReading) {
+func (s *Service) freshen(ctx context.Context, items []PossibleItem, parts []*displayPart, list int) {
 	now, unread := s.now(), s.unreadKeys()
 	qs := make([]Question, 0, len(items))
 	for _, it := range items {
@@ -270,73 +477,82 @@ func (s *Service) freshen(ctx context.Context, items []PossibleItem, readings ma
 		}
 	}
 	held := s.heldKeys(ctx, qs, now)
-	for i := range items {
-		it := &items[i]
-		q := it.Question
-		if q.CheckKey == "" || q.CVE != it.CVE {
-			continue
+	i := 0
+	for _, p := range parts {
+		for range p.items[list] {
+			it := &items[i]
+			i++
+			q := it.Question
+			if q.CheckKey == "" || q.CVE != it.CVE {
+				continue
+			}
+			it.Unread, it.Held = unread[q.CheckKey], nil
+			if h, ok := held[q.CheckKey]; ok {
+				it.Held = &h
+			}
+			r, read := p.readings[q.CheckKey]
+			it.Due = q.Detail.Check != nil && (!read || r.due(*q.Detail.Check, now))
 		}
-		it.Unread, it.Held = unread[q.CheckKey], nil
-		if h, ok := held[q.CheckKey]; ok {
-			it.Held = &h
-		}
-		r, read := readings[q.CheckKey]
-		it.Due = q.Detail.Check != nil && (!read || r.due(*q.Detail.Check, now))
 	}
 }
 
-// displaySteps sets the block and step of each group from the kept ones; false when it cannot: outside a displayTx whose state is known,
-// or when a group is not among them.
+// displaySteps sets the block and step of each group from its device's part; false when it cannot: outside a displayTx, or when a group
+// is not in its device's part.
 func (s *Service) displaySteps(ctx context.Context, gs []lineGroup, f ListFilter) (bool, error) {
-	ignored := f.Ignored
-	key, ok := ctx.Value(displayKeyCtx{}).(displayKey)
-	some := f.Device != "" || f.Devices != nil // a read of some devices does not wait for every other device's
-	if !ok || some && !s.display.steps[slotOf(ignored)].ready(key, s.now()) {
+	v := viewOf(ctx)
+	if v == nil {
 		return false, nil
 	}
-	kept, err := s.display.steps[slotOf(ignored)].get(ctx, key, s.now(), renewing(ctx), func(ctx context.Context) (keptSteps, error) {
-		// without the key: the direct computation, in this read's own transaction
-		all, err := s.lineGroups(context.WithValue(ctx, displayKeyCtx{}, nil), ListFilter{Ignored: ignored})
-		if err != nil {
-			return nil, err
-		}
-		m := make(keptSteps, len(all))
-		for _, g := range all {
-			if !isPublic(g.Asset) { // a public target's groups are read with every answer
-				m[[3]string{g.Asset, g.Software, g.Key}] = blockStep{block: g.Block, step: g.Step, blockFix: g.BlockFix, stepFix: g.StepFix}
-			}
-		}
-		return m, nil
-	})
-	if err != nil {
-		return false, err
+	kind := partSteps
+	if f.Ignored {
+		kind = partIgnoredSteps
 	}
+	parts := map[string]*displayPart{}
 	for _, g := range gs {
-		if _, ok := kept[[3]string{g.Asset, g.Software, g.Key}]; !ok {
+		p := parts[g.Asset]
+		if p == nil {
+			var err error
+			p, err = s.part(ctx, v, partKey{kind, g.Asset}, func(ctx context.Context) (*displayPart, error) {
+				// outside the view: the direct computation, in this read's own transaction, without the public targets
+				all, err := s.lineGroups(withPublic(context.WithValue(ctx, displayViewCtx{}, nil), nil), ListFilter{Device: g.Asset, Ignored: f.Ignored})
+				if err != nil {
+					return nil, err
+				}
+				m := make(map[[2]string]blockStep, len(all))
+				for _, x := range all {
+					m[[2]string{x.Software, x.Key}] = blockStep{block: x.Block, step: x.Step, blockFix: x.BlockFix, stepFix: x.StepFix}
+				}
+				return &displayPart{steps: m}, nil
+			})
+			if err != nil {
+				return false, err
+			}
+			parts[g.Asset] = p
+		}
+		if _, ok := p.steps[[2]string{g.Software, g.Key}]; !ok {
 			return false, nil
 		}
 	}
 	for i := range gs {
-		b := kept[[3]string{gs[i].Asset, gs[i].Software, gs[i].Key}]
+		b := parts[gs[i].Asset].steps[[2]string{gs[i].Software, gs[i].Key}]
 		gs[i].Block, gs[i].Step, gs[i].BlockFix, gs[i].StepFix = b.block, b.step, b.blockFix, b.stepFix
 	}
 	return true, nil
 }
 
-// KeepDisplay computes the kept derivations that are missing, belong to an older state or are older than displayRenew, so a person
-// opening a page does not wait for them (cmd/vedette's warm-reads job, every minute).
+// KeepDisplay computes the parts that are missing or older than displayRenew, so a person opening a page does not wait for them
+// (cmd/vedette's warm-reads job, every minute), and drops those no read is served any more (displayMax).
 func (s *Service) KeepDisplay(ctx context.Context) error {
+	defer s.dropOldParts()
 	return s.displayTx(context.WithValue(ctx, renewCtx{}, true), func(ctx context.Context) error {
-		if ctx.Value(displayKeyCtx{}) == nil {
+		if viewOf(ctx) == nil {
 			return nil
 		}
 		if _, err := s.lineGroups(ctx, ListFilter{}); err != nil {
 			return fmt.Errorf("findings: keeping the fix blocks: %w", err)
 		}
-		for _, review := range []bool{false, true} {
-			if _, err := s.possibleItemsOf(ctx, "", review); err != nil {
-				return fmt.Errorf("findings: keeping the possible CVEs: %w", err)
-			}
+		if _, err := s.possibleItemsOf(ctx, "", false); err != nil {
+			return fmt.Errorf("findings: keeping the possible CVEs: %w", err)
 		}
 		return nil
 	})
@@ -344,3 +560,10 @@ func (s *Service) KeepDisplay(ctx context.Context) error {
 
 // KeepDisplay is Service.KeepDisplay, for the job that keeps the reads warm.
 func (h *FindingHandlers) KeepDisplay(ctx context.Context) error { return h.svc.KeepDisplay(ctx) }
+
+func (s *Service) dropOldParts() {
+	d, now := &s.display, s.now()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	maps.DeleteFunc(d.parts, func(_ partKey, p *displayPart) bool { return now.Sub(p.at) >= displayMax || now.Before(p.at) })
+}

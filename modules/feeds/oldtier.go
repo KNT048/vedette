@@ -94,19 +94,28 @@ func (s *Service) oldAdmitOf(ctx context.Context, now time.Time) (oldAdmit, erro
 
 // recordKeepOf is recordKeepOf with the old tier's admission (Deps.Reach).
 func (s *Service) recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []string) (recordKeep, error) {
-	return s.recordKeepIn(ctx, q, now, pinned, nil)
+	k, err := recordKeepOf(ctx, q, now, pinned)
+	if err != nil {
+		return k, err
+	}
+	return s.withOldTier(ctx, k, now)
 }
 
-// recordKeepIn is recordKeepOf for the CVEs cves only (recordKeepIn; nil: every CVE).
+// recordKeepIn is recordKeepIn with it.
 func (s *Service) recordKeepIn(ctx context.Context, q coredb.DBTX, now time.Time, pinned, cves []string) (recordKeep, error) {
 	k, err := recordKeepIn(ctx, q, now, pinned, cves)
 	if err != nil {
 		return k, err
 	}
+	return s.withOldTier(ctx, k, now)
+}
+
+func (s *Service) withOldTier(ctx context.Context, k recordKeep, now time.Time) (recordKeep, error) {
 	// the whole list's records older than the window are read only while a fill reads it (phase one): any other read keeps the cheap skip
 	if phase, err := s.st.oldTierPhase(ctx); err != nil || phase != modeFill {
 		return k, err
 	}
+	var err error
 	k.old, err = s.oldAdmitOf(ctx, now)
 	return k, err
 }

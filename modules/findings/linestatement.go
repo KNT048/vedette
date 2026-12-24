@@ -833,12 +833,16 @@ func readingsFor(ctx context.Context, q querier, qs []Question) (map[string]line
 	if err != nil || len(sts) == 0 {
 		return map[string]lineReading{}, err
 	}
+	by := map[string][]LineStatement{} // by CVE, newest first as sts: readingFor reads no other CVE's
+	for _, st := range sts {
+		by[st.CVE] = append(by[st.CVE], st)
+	}
 	out := map[string]lineReading{}
 	for _, x := range qs {
 		if x.CheckKey == "" || x.Detail.Check == nil {
 			continue
 		}
-		r := readingFor(sts, x.CVE, *x.Detail.Check)
+		r := readingFor(by[x.CVE], x.CVE, *x.Detail.Check)
 		if a := r.applied; a != nil && a.healed && x.ownRowsOnLine(a.StatedLine) { // as a new reading: the product's own row decides (ownRowOnLine)
 			c := *a
 			c.Status = StatementUnsure

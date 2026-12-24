@@ -1856,8 +1856,9 @@ WHERE selector IN ('`+selectorPack+`', '`+selectorPackOlder+`', '`+selectorPackN
 
 // PullStamp changes with every committed write of this package to its database (writeDB: a page of a pull, a batch of records, the
 // signals of intrusion alerts, a pull's outcome, a person's change of a feed) and with every pull or on/off of any feed as stored (its
-// last pull time and rev), which a restart keeps. Wider than MatchStamp, which only follows the exploited list: findings (through
-// cmd/vedette) keeps its reads of a few CVEs' entries and records per MatchStamp and PullStamp.
+// last pull time and rev), which a restart keeps. Wider than MatchStamp, which only follows the exploited list: cmd/vedette reads the
+// distributions' state again when it moved, and tells by it that a pull is over (the warm-reads job). What is kept per CVE follows
+// MatchChanges.
 func (s *Store) PullStamp(ctx context.Context) (string, error) {
 	var stamp sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT group_concat(id || '=' || COALESCE(last_fetch, '') || '/' || rev, ',') FROM

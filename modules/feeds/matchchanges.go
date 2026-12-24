@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
@@ -53,6 +54,12 @@ var productTables = map[string]string{
 	"feeds_release_line": "product",
 }
 
+// setTables are read again for every match set and never kept with an entry (cmd/vedette withLines, EPSSOf), and feeds_identity, the
+// makers' index a device's lines are named by. A reader that keeps an answer made from them (an entry with its lines and score, a page's
+// data) starts again when one of them was written, when a line source went stale or came back (readStale), or when the reporting window
+// was set (MatchChange.PerSet). The pulls that run for hours on a new box (NVD's, the CVE Program's) write none of them.
+var setTables = []string{"feeds_line_cve", "feeds_line_status", "feeds_line_support", "feeds_epss", "feeds_identity"}
+
 // MatchTables are the tables match entries are built from, sorted (matchTables, productTables): a test of the entries' readers drops
 // every other one.
 func MatchTables() []string {
@@ -60,6 +67,9 @@ func MatchTables() []string {
 	slices.Sort(t)
 	return t
 }
+
+// SetTables are the tables read anew for every match set whose writes MatchChange.PerSet counts, sorted (setTables).
+func SetTables() []string { return slices.Sorted(slices.Values(setTables)) }
 
 // journalKeep is how many changed CVEs and products the journal remembers over its commits; a reader further behind starts again
 // (MatchChange.All), and a commit that changed more is kept as All (a pull that rewrites every CVE: the reader reads everything again
@@ -83,6 +93,8 @@ type matchJournal struct {
 	global     string
 	globalGen  uint64
 	globalRead bool
+	perSet     uint64 // counts the changes of what is read anew for every match set (MatchChange.PerSet)
+	stale      string // the line sources whose word was stale when it was last read (readStale)
 }
 
 type journalCommit struct {
@@ -105,6 +117,10 @@ func journalOf(db *store.DB) *matchJournal {
 		watch := maps.Clone(matchTables)
 		maps.Copy(watch, productTables)
 		watch["feeds_source"] = "id"
+		watch["core_setting"] = "key"
+		for _, t := range setTables {
+			watch[t] = ""
+		}
 		db.WatchRows(watch, j.note)
 	})
 	return j
@@ -129,6 +145,33 @@ func (j *matchJournal) readGlobal(ctx context.Context) error {
 	return nil
 }
 
+// lineFeed says feed id is a line source (line-sources.json).
+func lineFeed(id string) bool {
+	cat, err := lineCat()
+	_, ok := cat.sources[id]
+	return ok || err != nil
+}
+
+// readStale reads which line sources are stale now, as LineData reads it, and says whether that changed since it was last read (a
+// failed read counts as a change). What only the clock changes is not seen here: a reader bounds the age of what it keeps.
+func (j *matchJournal) readStale(ctx context.Context) bool {
+	j.globalMu.Lock()
+	defer j.globalMu.Unlock()
+	srcs, err := (&Store{db: j.db}).sources(ctx)
+	if err != nil {
+		return true
+	}
+	now, stale := time.Now(), ""
+	for _, r := range srcs {
+		if r.Builtin && r.Enabled && lineFeed(r.ID) && (r.LastSuccess == nil || r.LastSuccess.After(now) || now.Sub(*r.LastSuccess) > interval(r.IntervalHours)+lineStaleAfter) {
+			stale += r.ID + ","
+		}
+	}
+	changed := stale != j.stale
+	j.stale = stale
+	return changed
+}
+
 // note records one committed write.
 func (j *matchJournal) note(c store.RowChanges) {
 	global := c.All
@@ -138,6 +181,19 @@ func (j *matchJournal) note(c store.RowChanges) {
 	}
 	if global && j.db != nil {
 		_ = j.readGlobal(context.Background()) // a failed read counts as a change
+	}
+	perSet := c.All || slices.Contains(c.Keys["core_setting"], windowSettingKey)
+	for _, table := range setTables {
+		_, wrote := c.Keys[table]
+		perSet = perSet || wrote
+	}
+	if (c.All || slices.ContainsFunc(c.Keys["feeds_source"], lineFeed)) && j.db != nil {
+		perSet = j.readStale(context.Background()) || perSet
+	}
+	if perSet {
+		j.mu.Lock()
+		j.perSet++
+		j.mu.Unlock()
 	}
 	commit := journalCommit{all: c.All}
 	seen := map[string]bool{}
@@ -200,6 +256,9 @@ type MatchChange struct {
 	// Global names what entries read of the feeds' settings (globalSQL: each feed's on/off and rev, a CNA list's freshness) as of Seq: it
 	// moves with every change of them, also one that is undone later. A reader whose Global differs starts again.
 	Global string
+	// PerSet moves with every change of what is read anew for each match set (setTables): a reader that keeps an answer made from it
+	// starts again when it differs. A reader that keeps the entries alone and reads the rest itself does not need it.
+	PerSet uint64
 }
 
 // MatchChanges is what changed after since (a MatchChange.Seq this database's journal gave; 0 for none). Read the journal before the
@@ -219,7 +278,7 @@ func (j *matchJournal) since(ctx context.Context, since uint64) (MatchChange, er
 		}
 	}
 	j.mu.Lock()
-	ch := MatchChange{Seq: j.seq, All: since == 0, Global: strconv.FormatUint(j.globalGen, 10)}
+	ch := MatchChange{Seq: j.seq, All: since == 0, Global: strconv.FormatUint(j.globalGen, 10), PerSet: j.perSet}
 	var newer []journalCommit // the commits after since, read outside the lock (a commit's CVEs are never written again)
 	if !ch.All && since < j.seq {
 		if len(j.commits) == 0 || j.commits[0].seq > since+1 {

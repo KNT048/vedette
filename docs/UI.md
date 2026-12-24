@@ -347,9 +347,9 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   its outcome, passes through `follow`, and is said where it is sent.
 
 - **Unsaved typing**: a form in a dialog or drawer never loses it. Pass `dirty` to `DialogContent` (`useChanged` compares with the values it
-  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` uses `useDiscardGuard`). A choice from a list is nothing to lose. Cancel is
+  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` uses `useDiscardGuard`). A choice from a list is nothing to lose, except in an editor built of choices (a response rule). Cancel is
   a `DialogClose`, or carries `cancelProps`. Back and links inside the form ask too; a save closes without asking.
-- **Secrets**: a typed or generated secret uses `SecretInput`. A saved secret is never fetched or shown.
+- **Secrets**: a key or token of another system, typed or generated, uses `SecretInput` (a person's own password stays masked). A saved secret is never fetched or shown.
 - **Format errors** show when a filled field is left (`useBlurCheck`, with the check submit runs). Submit focuses the first wrong field.
 - **Copy**: every copy goes through `copyText` (plain http has no `navigator.clipboard`) and says when it failed; addresses people copy get a `CopyButton`.
 - **Before turning off or removing something others depend on**, name what stops, with links; if that cannot be read, say so.

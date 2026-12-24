@@ -95,7 +95,10 @@ export default function ConnectionsSection() {
                     ]} />,
                   ]}
                   actions={<>
-                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.enable', { name: c.name })} onCheckedChange={(enabled) => { if (!enabled && used(c.id)) setOff(c); else save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail }) }} />
+                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.enable', { name: c.name })} 
+                      // asked before the switch moves: it then has nothing to take back when the person cancels
+                      onClick={(e) => { if (c.enabled && !save.isPending && used(c.id)) { e.preventDefault(); setOff(c) } }}
+                      onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail })} />
                     <Button size="sm" onClick={() => runTest(c)} disabled={test.isPending || unsupported || !c.enabled} busy={test.isPending && test.variables === c.id} busyLabel={t('connections.testing')} title={!c.enabled && !unsupported ? t('connections.testOff') : undefined} aria-label={t('connections.testNamed', { name: c.name })}>{t('connections.test')}</Button>
                     {/* Test is the row's everyday action; Edit and Delete sit in its "…" menu, Delete last. */}
                     <RowMenu label={t('connections.moreOf', { name: c.name })} items={[

@@ -105,9 +105,17 @@ describe('Turning a connection off', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(sw).toBeChecked()
     expect(sent).toEqual([])
+    // another connection's save is not this switch's: it stays on, without a word
+    const other = screen.getAllByRole('switch', { name: /^Connection enabled: / }).find((s) => s !== sw && s.getAttribute('aria-checked') === 'true')!
+    await user.click(other)
+    if (screen.queryByRole('dialog')) await user.click(screen.getByRole('button', { name: 'Turn off' }))
+    expect(sw).toBeChecked()
+    await waitFor(() => expect(sent).toEqual([false]))
+    await waitFor(() => expect(other).not.toBeChecked())
+    expect(sw).toBeChecked()
     await user.click(sw)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }))
-    await waitFor(() => expect(sent).toEqual([false]))
+    await waitFor(() => expect(sent).toEqual([false, false]))
   })
 })
 

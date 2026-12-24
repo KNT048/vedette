@@ -5,6 +5,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
+import { SecretInput } from '@/components/ui/secret-input'
 import { Segmented } from '@/components/ui/segmented'
 import { ApiError } from '@/lib/api'
 import { useScheduleDraft } from '@/components/schedule/useScheduleDraft'
@@ -69,7 +70,7 @@ export function BuiltinDialog({ feed, onClose }: { feed: Feed; onClose: () => vo
           )}
           {byok ? (
             <Field label={t('dialog.vulncheckKey')} htmlFor="bf-key" error={keyErr ?? (serverField(patch.error) === 'auth' ? (patch.error as Error).message : undefined)} hint={last4 ? t('dialog.vulncheckKeySaved', { last4 }) : t('dialog.vulncheckKeyHint')} info={t('dialog.vulncheckKeyInfo')}>
-              <Input id="bf-key" type="password" value={key} onChange={(e) => { setKey(e.target.value); setKeyErr(undefined) }} autoComplete="off" placeholder={last4 ? `••••${last4}` : ''} aria-invalid={keyErr ? true : undefined} />
+              <SecretInput id="bf-key" value={key} onChange={(e) => { setKey(e.target.value); setKeyErr(undefined) }} autoComplete="off" placeholder={last4 ? `••••${last4}` : ''} aria-invalid={keyErr ? true : undefined} />
               {/* a new tab: the form stays open for the key */}
               <a className="w-fit text-meta text-accent underline underline-offset-4" href="/help/09-vulncheck-key" target="_blank" rel="noopener noreferrer">{t('dialog.vulncheckKeyGuide')}</a>
               {last4 && !confirmRemove ? <Button type="button" size="sm" onClick={() => setConfirmRemove(true)}>{t('dialog.vulncheckKeyRemove')}</Button> : null}
@@ -180,7 +181,7 @@ export function CustomDialog({ feed, onClose }: { feed: Feed | null; onClose: ()
             {auth === 'basic' ? <Field label={t('dialog.username')} htmlFor="cf-user" error={badUser ? authErr : undefined}><Input id="cf-user" aria-invalid={badUser ? true : undefined} value={user} onChange={(e) => { setUser(e.target.value); clear('auth') }} autoComplete="off" /></Field> : null}
             {auth !== 'none' ? (
               <Field label={auth === 'basic' ? t('dialog.password') : t('dialog.secret')} htmlFor="cf-secret" error={badHeader || badUser ? undefined : authErr} hint={hadSecret ? t('dialog.secretSaved', { last4 }) : t('dialog.secretHint')} info={t('dialog.secretInfo')}>
-                <Input id="cf-secret" type="password" value={secret} onChange={(e) => { setSecret(e.target.value); clear('auth') }} autoComplete="off" placeholder={hadSecret ? `••••${last4}` : ''} {...(badHeader || badUser ? {} : aria('auth'))} />
+                <SecretInput id="cf-secret" value={secret} onChange={(e) => { setSecret(e.target.value); clear('auth') }} autoComplete="off" placeholder={hadSecret ? `••••${last4}` : ''} {...(badHeader || badUser ? {} : aria('auth'))} />
               </Field>
             ) : null}
           </div>

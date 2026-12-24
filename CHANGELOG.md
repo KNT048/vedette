@@ -16,7 +16,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Logs: press a source, host or program to narrow the list; open a line to read and copy it in full.
 - Tables show which columns can be sorted, and dim while the answer to a new filter is on its way.
 - Closing a form over unsaved typing asks first, also with the browser's Back button: alert channels, connections, devices, log sources, your own feeds, users, public targets and the notes on a finding.
-- Passwords, tokens and keys can be shown while you type them, and a generated webhook key can be copied.
+- The keys and tokens you give Vedette for channels, connections, feeds, SIEM, AI, single sign-on, SNMP and Wazuh can be shown while you type them, and a generated webhook key can be copied.
 - Turning off or removing the email channel or a connection names what stops working.
 - Wrong IP addresses, ports, email addresses and URLs are pointed out when you leave the field.
 - "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.

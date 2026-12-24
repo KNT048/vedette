@@ -314,10 +314,11 @@ function AfterThat({ o }: { o: Overview }) {
           {rest.map((f, i) => {
             const k = `${f.device.id}/${f.block.fix.key}`
             return (
-              <div key={k}>
+              // no element around them: the rows are siblings, so each draws the hairline over itself (FixRow)
+              <Fragment key={k}>
                 {i === 0 || rest[i - 1]!.block.status !== f.block.status ? <ListSection status={f.block.status} /> : null}
                 <NextFix item={f} open={open.has(k)} onToggle={() => toggle(k)} />
-              </div>
+              </Fragment>
             )
           })}
         </ListTable>

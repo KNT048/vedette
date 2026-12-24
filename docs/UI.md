@@ -223,6 +223,12 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   `src/test/layoutGuard.test.ts` fails on a tab row, list search, count line, disclosure chevron, card row (a `list` row that is not
   a `ListRow`, an `<li>` laid out title-left actions-right), row title link with a colour of its own, or "Back to …" link built by hand.
 
+- **Lists that change by themselves** (Incidents, intrusion alerts) are read again every minute in a visible tab (`useLiveRead`), never while rows
+  are selected, a menu or dialog is open, or the pointer or keyboard is on the rows. They, and the Logs tables, say how old they are with
+  `Fresh` and offer a refresh. A failed background read keeps the rows.
+- A table the server answers passes `settling={isPlaceholderData}`. A sortable column that is not sorted shows a faint double arrow. A value
+  in a row that narrows the list is a button with a dotted underline.
+
 ## 6. Empty state (`EmptyState` exists; **fix**: `art` prop; **build** `components/common/Illustration.tsx`)
 
 - Nothing exists yet (first run, no devices, no findings): centred, illustration 180×120 (120×80 on phones) in `text-accent`,
@@ -339,6 +345,14 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   is one query per device and write (`useLaterOutcome`): any other line that says the same write's result (the status line under a
   device's OS or type) reads it too, so two lines never say two results. The guard also holds that every such write is typed with
   its outcome, passes through `follow`, and is said where it is sent.
+
+- **Unsaved typing**: a form in a dialog or drawer never loses it. Pass `dirty` to `DialogContent` (`useChanged` compares with the values it
+  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` uses `useDiscardGuard`). A choice from a list is nothing to lose. Cancel is
+  a `DialogClose`, or carries `cancelProps`. Back and links inside the form ask too; a save closes without asking.
+- **Secrets**: a typed or generated secret uses `SecretInput`. A saved secret is never fetched or shown.
+- **Format errors** show when a filled field is left (`useBlurCheck`, with the check submit runs). Submit focuses the first wrong field.
+- **Copy**: every copy goes through `copyText` (plain http has no `navigator.clipboard`) and says when it failed; addresses people copy get a `CopyButton`.
+- **Before turning off or removing something others depend on**, name what stops, with links; if that cannot be read, say so.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

@@ -511,6 +511,7 @@ describe('findings: Close form matrix', () => {
     ], async (o) => {
       if (o === 'False positive') { await userEvent.click(within(dlg).getByRole('radio', { name: /False positive/ })); fireEvent.change(within(dlg).getByRole('textbox'), { target: { value: 'not ours' } }); return }
       await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+      await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Discard what you typed?' })).getByRole('button', { name: 'Discard' }))
       dlg = await open()
     })
     for (const r of within(dlg).getAllByRole('radio')) expect(r).not.toBeChecked()

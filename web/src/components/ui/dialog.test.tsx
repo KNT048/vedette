@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Link, RouterProvider, createMemoryRouter } from 'react-router'
@@ -159,6 +159,29 @@ describe('unsaved typing', () => {
     await user.click(screen.getByRole('link', { name: 'Other page' }))
     await user.click(within(await ask()).getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/other'))
+  })
+
+  it('a form over a form: a link and Back ask once, and Keep editing keeps both', async () => {
+    const Two = () => (
+      <>
+        <Dialog open><DialogContent title="Under"><Typing /></DialogContent></Dialog>
+        <Dialog open><DialogContent title="Over" dirty><Link to="/other">Other page</Link></DialogContent></Dialog>
+      </>
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const router = createMemoryRouter([{ path: '/before', element: <p>Before</p> }, { path: '/notes', element: <Two /> }, { path: '/other', element: <p>Other</p> }], { initialEntries: ['/before', '/notes'], initialIndex: 1 })
+    render(<RouterProvider router={router} />)
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'a' } })
+    fireEvent.click(screen.getByText('Other page'))
+    expect(await screen.findAllByRole('alertdialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    await act(() => router.navigate(-1))
+    expect(await screen.findAllByRole('alertdialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(router.state.location.pathname).toBe('/notes')
+    expect(screen.getByLabelText('Note')).toHaveValue('a')
+    warn.mockRestore()
   })
 
   it('a navigation the code makes is not stopped', async () => {

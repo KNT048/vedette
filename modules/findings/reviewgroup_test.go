@@ -63,6 +63,26 @@ func TestReviewGroup(t *testing.T) {
 	}
 }
 
+// The CVEs of one software line that wait for the same input are one item under "you": the person answers once. Another line, another
+// input of the line and a CVE only a person decides are items of their own.
+func TestReviewGroups_OneInputIsOneItem(t *testing.T) {
+	t.Parallel()
+	ask := func(asset, sw, cve, reason string) PossibleItem {
+		return PossibleItem{CVE: cve, State: PossibleOpen, Question: Question{AssetID: asset, SoftwareID: sw, CVE: cve, Kind: QuestionNoRangeData,
+			Detail: QuestionDetail{Version: "6.9", Undecided: &Undecided{Reason: reason}}}}
+	}
+	exploited := ask("a-1", "s-1", "CVE-2026-996105", DistroOtherBuild)
+	exploited.Exploited = true
+	items := []PossibleItem{
+		ask("a-1", "s-1", "CVE-2026-996101", UndecidedNetworkVersion), ask("a-1", "s-1", "CVE-2026-996102", UndecidedNetworkVersion),
+		ask("a-1", "s-1", "CVE-2026-996103", UndecidedNetworkVersion), ask("a-1", "s-1", "CVE-2026-996104", UndecidedPlatform), exploited,
+		ask("a-1", "s-2", "CVE-2026-996101", UndecidedNetworkVersion), ask("a-2", "s-1", "CVE-2026-996101", UndecidedNetworkVersion),
+	}
+	if got, want := reviewGroups(items, PossibleCounts{}, ReadState{}, 0), (ReviewGroups{You: 5}); got != want {
+		t.Errorf("groups %+v, want %+v", got, want)
+	}
+}
+
 // One device with every kind of row: the groups count what the page lists (its rows, one line per distribution release still triaging,
 // one per line waiting for its version and per program out of support, and the AI answers), the badge counts the same items, and Home
 // the same groups.

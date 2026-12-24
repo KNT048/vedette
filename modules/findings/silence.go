@@ -154,7 +154,7 @@ const DistroTriageGrace = 14 * 24 * time.Hour
 func distroUnlisted(a Asset, _ Software, in swInfo, v Vuln) (string, bool) {
 	d := in.pkgDistro
 	if d == nil || d.fixedOnly || d.silenceAsks || d.anyRelease || in.pkgRel == "" || !distroDecides(in, v) ||
-		otherReleaseBuild(d.id, in.pkgRel, in.pkgVer) {
+		otherReleaseBuild(d.id, in.pkgRel, in.buildVer()) {
 		return "", false
 	}
 	fresh, ok := v.DistroFresh[d.id]

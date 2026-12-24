@@ -60,7 +60,7 @@ func reviewGroup(it PossibleItem, rs ReadState) string {
 	return silent
 }
 
-// ReviewGroups is contract.ts ReviewGroups: how many rows Needs review lists in each group.
+// ReviewGroups is contract.ts ReviewGroups: how many items Needs review lists in each group.
 type ReviewGroups struct {
 	You       int `json:"you"`
 	Confirm   int `json:"confirm"`
@@ -93,16 +93,27 @@ func onCountLine(it PossibleItem) bool {
 	return it.DistroPending() && !it.Exploited && u.Reason == DistroTriaging && d != nil
 }
 
-// reviewGroups counts the rows of c's groups as Needs review lists them, from the items c was counted from: a row per item, one per
-// count line, one per line that waits for its version and per program out of support a person did not skip. answers is how many AI
-// answers wait for a person (GET /findings/review), those beside an open finding included, which items leave out.
+// reviewGroups counts c's groups as Needs review lists them, from the items c was counted from: a row per item, one per count line, one
+// per line that waits for its version and per program out of support a person did not skip. Under "you" the CVEs of a software line that
+// wait for one input (its version, its system, its package release: one Undecided reason each) are one: the person answers once for all
+// of them. answers is how many AI answers wait for a person (GET /findings/review), those beside an open finding included, which items
+// leave out.
 func reviewGroups(items []PossibleItem, c PossibleCounts, rs ReadState, answers int) ReviewGroups {
 	var g ReviewGroups
+	asked := map[[3]string]bool{} // device, software line and reason of an input a person gives once
 	for _, it := range items {
 		if it.VersionWaiting || it.SupportEnded != nil || onCountLine(it) {
 			continue
 		}
-		if group := reviewGroup(it, rs); group != GroupConfirm {
+		group := reviewGroup(it, rs)
+		if u := it.Question.Detail.Undecided; group == GroupYou && u != nil && PossibleCause(it, rs) == CauseVersionNeeded {
+			k := [3]string{it.Question.AssetID, it.Question.SoftwareID, u.Reason}
+			if asked[k] {
+				continue
+			}
+			asked[k] = true
+		}
+		if group != GroupConfirm {
 			g.add(group, 1)
 		}
 	}

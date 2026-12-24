@@ -550,7 +550,7 @@ func cveLine(cve string, id CheckID) string { return cve + "\x1f" + id.Product +
 func lineCount(items []PossibleItem, units []checkUnit) (total, done int) {
 	answered := map[string]bool{}
 	for _, it := range items {
-		if it.Question.CheckKey == "" || it.Question.Detail.Check == nil || !checkable(it.Question) || it.Deferred != nil {
+		if it.Question.CheckKey == "" || it.Question.Detail.Check == nil || !checkable(it.Question) || it.Deferred != nil || it.SupportEnded != nil {
 			continue // a deferred row is not researched (checkUnits)
 		}
 		k := cveLine(it.CVE, *it.Question.Detail.Check)
@@ -816,7 +816,7 @@ func checkUnits(items []PossibleItem, scores map[string]CVSS) []checkUnit {
 	exploited := map[string]bool{}
 	open := map[string]bool{} // check keys with a row that is not deferred
 	for _, it := range items {
-		if it.Deferred == nil {
+		if it.Deferred == nil && it.SupportEnded == nil {
 			open[it.Question.CheckKey] = true
 		}
 	}

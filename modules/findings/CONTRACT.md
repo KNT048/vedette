@@ -2163,7 +2163,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   With no fix known, the version's release line (`Vuln.Releases`) first released 180 days (`lineAfterPublication`) or more after the
   CVE's publication does the same (`lineCameLater`, gate producer `line_came_later`), only when every row of the product in every
   origin, the ones the match does not compare included (`Vuln.Ends`, feeds `ProductEnds`, read for such entries alone), ends before
-  the version: none open-ended, for every version, "-", unread, lost or not comparable (`TestSilence_AReleaseLineOutLongAfterTheCVE`).
+  the version: none open-ended, for every version, "-", unread, lost or not comparable, each end read as the whole release it names
+  (`TestSilence_AReleaseLineOutLongAfterTheCVE`, `TestLineCameLater_AnEndIsAWholeRelease`).
   Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
   (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
   fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).

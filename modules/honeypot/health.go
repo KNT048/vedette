@@ -22,7 +22,7 @@ func (s *Service) checkTraps(ctx context.Context) ([]health.Problem, bool, error
 	if err != nil {
 		return nil, false, err
 	}
-	if !slices.ContainsFunc(tips, func(d TrapIP) bool { return d.Enabled }) {
+	if !slices.ContainsFunc(tips, func(d trapIPRow) bool { return d.Enabled }) {
 		return nil, true, nil
 	}
 	w, err := s.load(ctx)

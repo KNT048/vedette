@@ -39,8 +39,11 @@ type Job struct {
 	Every  time.Duration                   // delay between the end of one run and the start of the next
 	Run    func(ctx context.Context) error // ctx is cancelled when the module is turned off (unless Housekeeping) or the scheduler stops
 	// Limit is how long one run may take before it counts as stuck; zero means DefaultLimit. The run is not cancelled: Running
-	// reports it, and the health checks tell it.
+	// reports it, and the health checks tell it. A job whose run takes long on a slow box or a large network sets it.
 	Limit time.Duration
+	// LongLived says why Run lasts until its context ends (a listener, a queue's worker): such a job has no limit and is never
+	// stuck. "" for a job whose run ends by itself. A test of the box's wiring fails for a run that does not end without it.
+	LongLived string
 	// Housekeeping runs the job while its module is off too (SYS-5 exception). Only for a job that deletes
 	// data past the retention the customer set or the product states (CONTRACT and GUI), or over a documented storage cap (logs);
 	// it may write the audit row of that deletion. It never opens a port or a route, never calls out, and its Run must
@@ -252,10 +255,7 @@ func (s *Scheduler) Running() []Running {
 	for _, jb := range s.jobs {
 		jb.mu.Lock()
 		if jb.cancel != nil && !jb.since.IsZero() {
-			limit := jb.Limit
-			if limit <= 0 {
-				limit = DefaultLimit
-			}
+			limit := limitOf(&jb.Job)
 			out = append(out, Running{Module: jb.Module, Job: jb.Name, Since: jb.since, Limit: limit})
 		}
 		jb.mu.Unlock()

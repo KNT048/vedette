@@ -129,7 +129,7 @@ func inventoryJobs(d deps) []jobs.Job {
 			d.Wake("inventory", "ai-identity")
 		}
 	})
-	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Run: func(ctx context.Context) error {
+	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Limit: 6 * time.Hour, Run: func(ctx context.Context) error {
 		return passCoalesced(ctx, reapply, svc.AIIdentityPass)
 	}}
 	recogPass := jobs.Job{Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: func(ctx context.Context) error {

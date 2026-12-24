@@ -17,21 +17,16 @@ const (
 	failingFor  = time.Hour
 )
 
-// longRuns are the jobs that run longer than DefaultLimit on an ordinary day, with their limit; 0 is never stuck: their one run
-// lasts as long as their module is on (a listener or a loop of their own). A Job that sets its own Limit keeps it.
-var longRuns = map[string]time.Duration{
-	"honeypot/run": 0, "logs/purge": 0, "logs/syslog": 0, "notify/slack-listen": 0, "notify/telegram-listen": 0, "notify/zalo-listen": 0,
-	"sensor-active/window-tick": 24 * time.Hour, "feeds/pull-heavy": 24 * time.Hour, "exposure/greenbone-feed": 12 * time.Hour,
-	"feeds/cve-pack": 6 * time.Hour, "findings/research": 6 * time.Hour, "inventory/ai-identity": 6 * time.Hour,
-}
+// settled is how long a long-lived run is up before the failures before it are over.
+const settled = 10 * time.Minute
 
-// limitOf is how long a run of jb may take; 0: no limit.
-func limitOf(key string, jb *job) time.Duration {
-	if jb.Limit > 0 {
-		return jb.Limit
-	}
-	if d, ok := longRuns[key]; ok {
-		return d
+// limitOf is how long a run of j may take; 0: no limit.
+func limitOf(j *Job) time.Duration {
+	switch {
+	case j.LongLived != "":
+		return 0
+	case j.Limit > 0:
+		return j.Limit
 	}
 	return DefaultLimit
 }
@@ -130,11 +125,12 @@ func (s *Scheduler) healthProblems(context.Context) ([]health.Problem, bool, err
 		case !seeded: // the history is not read yet: what is open stays
 			p.Code, p.Unknown = "job.failing", true
 			out = append(out, p)
+		case jb.LongLived != "" && running && now.Sub(began) >= settled: // it runs again, and no run of it ends to say so
 		case n >= failingRuns && now.Sub(since) >= failingFor:
 			p.Code, p.Detail = "job.failing", fmt.Sprintf("Its last %d or more runs failed.", failingRuns)
 			out = append(out, p)
 		}
-		switch limit := limitOf(key, jb); {
+		switch limit := limitOf(&jb.Job); {
 		case limit <= 0:
 		case running && now.Sub(began) > limit:
 			p.Code, p.Unknown, p.Detail = "job.stuck", false, "It has been running for more than "+limitWords(limit)+"."

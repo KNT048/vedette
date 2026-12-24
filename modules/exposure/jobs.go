@@ -24,7 +24,7 @@ func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{
 		{Module: ModuleID, Name: "auto-detect", Every: JobTick, Run: svc.RunAutoDetect},
 		{Module: ModuleID, Name: "ip-proof", Every: IPProofTick, Run: svc.RunProofRecheck},
-		{Module: ModuleID, Name: "greenbone-feed", Every: GreenboneSyncTick, Run: svc.RunGreenboneSync},
+		{Module: ModuleID, Name: "greenbone-feed", Every: GreenboneSyncTick, Run: svc.RunGreenboneSync, Limit: 12 * time.Hour},
 		{Module: ModuleID, Name: "accept-expiry", Every: AcceptTick, Run: svc.RunAcceptExpiry},
 		{Module: ModuleID, Name: "exploited-check", Every: ExploitedTick, Run: svc.RunExploitedCheck},
 	}

@@ -118,8 +118,10 @@ func TestHealthJobStuck(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 	s := New(slog.New(slog.DiscardHandler), onGate{}, func() time.Time { return now })
-	for _, k := range [][2]string{{"scan", "rescan"}, {"logs", "syslog"}, {"feeds", "pull-heavy"}} {
-		if err := s.Add(Job{Module: k[0], Name: k[1], Every: time.Hour, Run: func(context.Context) error { return nil }}); err != nil {
+	run := func(context.Context) error { return nil }
+	for _, j := range []Job{{Module: "scan", Name: "rescan"}, {Module: "logs", Name: "syslog", LongLived: "listens"}, {Module: "feeds", Name: "pull-heavy", Limit: 24 * time.Hour}} {
+		j.Every, j.Run = time.Hour, run
+		if err := s.Add(j); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -129,5 +131,37 @@ func TestHealthJobStuck(t *testing.T) {
 	now = now.Add(2 * time.Hour)
 	if got := problems(t, s); len(got) != 1 || got["scan/rescan"] != "job.stuck" {
 		t.Fatalf("two hours in: %v", got)
+	}
+}
+
+// A job that says its run lasts is never stuck; after a row of failures, a run that is up again ends the report though it
+// does not end; one that keeps ending with an error is told.
+func TestHealthLongLivedJobs(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	s := New(slog.New(slog.DiscardHandler), onGate{}, func() time.Time { return now })
+	if err := s.Add(Job{Module: "logs", Name: "siem", Every: time.Minute, LongLived: "forwards", Run: func(context.Context) error { return errors.New("refused") }}); err != nil {
+		t.Fatal(err)
+	}
+	jb := s.jobs["logs/siem"]
+	for range 5 {
+		s.runOnce(t.Context(), jb)
+		now = now.Add(20 * time.Minute)
+	}
+	if got := problems(t, s); got["logs/siem"] != "job.failing" {
+		t.Fatalf("it keeps ending with an error: %v", got)
+	}
+	up := func(since time.Time) {
+		jb.mu.Lock()
+		defer jb.mu.Unlock()
+		jb.cancel, jb.since = func() {}, since
+	}
+	up(now)
+	if got := problems(t, s); got["logs/siem"] != "job.failing" {
+		t.Fatalf("just started again: %v", got)
+	}
+	up(now.Add(-48 * time.Hour))
+	if got := problems(t, s); len(got) != 0 {
+		t.Fatalf("running for two days: %v", got)
 	}
 }

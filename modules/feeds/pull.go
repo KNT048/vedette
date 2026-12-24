@@ -41,9 +41,9 @@ var ErrFeedDisabled = errors.New("feeds: the feed is turned off")
 // Jobs returns the module's jobs for the scheduler: the two pull jobs (lanes.go) and the CVE pack's (cvepack_load.go). The scheduler runs them only while the module is on.
 func (s *Service) Jobs() []jobs.Job {
 	return []jobs.Job{
-		{Module: "feeds", Name: JobPull, Every: PullEvery, Run: s.RunPull},
-		{Module: "feeds", Name: JobPullHeavy, Every: PullEvery, Run: s.RunPullHeavy},
-		{Module: "feeds", Name: JobPack, Every: PullEvery, Run: s.RunPack},
+		{Module: "feeds", Name: JobPull, Every: PullEvery, Run: s.RunPull, Limit: 6 * time.Hour}, // the first load over a slow line
+		{Module: "feeds", Name: JobPullHeavy, Every: PullEvery, Run: s.RunPullHeavy, Limit: 24 * time.Hour},
+		{Module: "feeds", Name: JobPack, Every: PullEvery, Run: s.RunPack, Limit: 6 * time.Hour},
 	}
 }
 

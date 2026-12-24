@@ -14,7 +14,7 @@ import (
 
 // Every job, schedule and kind of run the box registers is here with what reports it when it goes wrong, so a new one cannot be
 // added without deciding that. "job" is the generic job.failing and job.stuck of core/jobs; "job, lasting" is a job that runs as
-// long as its module is on, which core/jobs never calls stuck (longRuns there); any other value names the check or gives
+// long as its module is on (Job.LongLived), which core/jobs never calls stuck; any other value names the check or gives
 // the reason there is none.
 var coveredBy = map[string]string{
 	"job agent-intake/approve-enrolled":   "job",
@@ -43,7 +43,7 @@ var coveredBy = map[string]string{
 	"job findings/community-share":        "job",
 	"job findings/reach-audit":            "job",
 	"job findings/reconcile":              "matching.stopped (findings/matching)",
-	"job findings/research":               "job",
+	"job findings/research":               "job, lasting",
 	"job findings/urgency":                "matching.stopped (findings/matching)",
 	"job findings/warm-reads":             "job",
 	"job honeypot/prune":                  "job",
@@ -63,7 +63,7 @@ var coveredBy = map[string]string{
 	"job inventory/service-prune":         "job",
 	"job logs/anomaly":                    "job",
 	"job logs/purge":                      "job, lasting",
-	"job logs/siem":                       "job",
+	"job logs/siem":                       "job, lasting",
 	"job logs/syslog":                     "job, lasting",
 	"job mitigation/load-packs":           "job",
 	"job notify/autoclose":                "job",

@@ -411,13 +411,13 @@ func (s *Service) forgetDeleted(ctx context.Context, pol map[string]namedPolicy)
 // Core records one history row when Run ends, so the history shows one long run per process, not one per hour.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{
-		{Module: ModuleID, Name: "purge", Every: PurgeEvery, Housekeeping: true, Run: svc.purgeLoop},
+		{Module: ModuleID, Name: "purge", Every: PurgeEvery, Housekeeping: true, Run: svc.purgeLoop, LongLived: "waits for the next purge until the box stops"},
 		// The syslog listener is NOT housekeeping: it opens ports, so it runs only while the module is on (SYS-5).
-		{Module: ModuleID, Name: "syslog", Every: SyslogRetry, Run: svc.runSyslog},
+		{Module: ModuleID, Name: "syslog", Every: SyslogRetry, Run: svc.runSyslog, LongLived: "holds the syslog ports while the module is on"},
 		// Not housekeeping either: it announces, so it runs only while the module is on (SYS-5).
 		anomalyJob(svc),
 		// Not housekeeping: it sends data out, so it runs only while the module is on (SYS-5, FORBID-3).
-		{Module: ModuleID, Name: "siem", Every: SyslogRetry, Run: svc.runSiem},
+		{Module: ModuleID, Name: "siem", Every: SyslogRetry, Run: svc.runSiem, LongLived: "forwards records as they come while the module is on"},
 	}
 }
 

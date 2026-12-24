@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/knt048/vedette/core/cveset"
+	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
@@ -461,6 +462,17 @@ type Vuln struct {
 	// (lineAfterFix): a release line first released after the fix is not affected.
 	FixBounds []FixBound
 	Releases  []ProductReleases
+	// Ends is how far every row of the CVE, of every origin, says each product is affected (feeds ProductEnds), read only for a CVE one
+	// of whose release lines came out long after it (lineCameLater); nil otherwise.
+	Ends []ProductEnds
+}
+
+// ProductEnds is every upper bound the rows of a CVE state for Product: fixed releases (Before, excluded) and last affected ones
+// (UpTo, included). Open: some row has no end, is for every version, or cannot be read.
+type ProductEnds struct {
+	Product      ProductRef
+	Open         bool
+	Before, UpTo []string
 }
 
 // DistroFresh is a distribution's data read as fresh (Vuln.DistroFresh): the releases every file of it that states rows lists, sorted,
@@ -491,10 +503,11 @@ type FixBound struct {
 	Fixes   []string
 }
 
-// ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.
+// ReleaseLine is one release line of a product ("160", "17.5"), the day it was first released and the day its last support ended.
 type ReleaseLine struct {
 	Line     string
 	Released time.Time
+	EOL      time.Time // zero while someone still maintains the line, or when no source says
 }
 
 // ProductReleases is the release lines of one product, as the release-date source names it by CPE (endoflife.date).
@@ -1358,7 +1371,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		return
 	}
 	if out != outNone {
-		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate, fromMatch: fromMatch})
+		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate, fromMatch: fromMatch, waits: m.waits})
 	}
 	if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
 		// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does
@@ -2111,7 +2124,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time, reaches bool)
 		return Match{silent: SilentVendorElsewhere}, outNone
 	}
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
-		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
+		!describedJudge(s, in, v).decides() && !releaseListDecides(in, v) && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{silent: SilentListIncomplete}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -2140,6 +2153,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if describedJudge(s, in, v).decides() { // NVD's description states the train's last affected release, or names the release affected
+		return true
+	}
+	if releaseListDecides(in, v) { // the vendor lists the last affected release of each release line
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
@@ -2421,7 +2437,7 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 	}
 	if why, wait := distroWaits(in, v); wait { // its data for this package is not on the box yet: nothing opens or closes until it is
 		note := fmt.Sprintf("%s runs %s %s from %s's packages. %s; Vedette decides %s for this package as soon as it is in.",
-			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), in.pkgDistro.name, why, v.CVE)
+			clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), in.pkgDistro.name, why, v.CVE)
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
 	}
 	if distroUnread(in) { // a package its distribution built, of a distribution whose data Vedette does not read: asked, never NVD's
@@ -2477,7 +2493,7 @@ func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Mat
 	m.Evidence.Agent, m.Evidence.Source = false, ""
 	m.Evidence.Summary = fmt.Sprintf("%s runs %s %s from %s %s's packages. %s states that it is still triaging %s for this package, while its "+
 		"data also lists its %s package as affected by %s, with no fixed release yet (%s). This is not confirmed until %s answers.",
-		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, d.name, v.CVE, clean(d.pkg), v.CVE,
+		clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), d.name, d.release, d.name, v.CVE, clean(d.pkg), v.CVE,
 		DistroSource(d.name), d.name)
 	return m, true
 }
@@ -2524,10 +2540,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	schemed := false
 	var lined lineRead      // a vendor's release-line statement decided (M-13)
 	var schemeRd schemeRead // the vendor's rows read in its scheme decided (schemeJudge)
+	var listRd listRead     // the vendor's list of the last affected release of each line decided (releaseListRead)
 	lr := lineJudge(a, s, in, v)
 	if !isWin && ps.ask == askNone && !ps.below && lr.decides() {
 		tri, within, vendorNote = lineDecision(s, v, lr)
 		proof, schemed, lined = proofRange, true, lr
+	} else if rd, ok := releaseListRead(in, v); ok && !isWin && ps.ask == askNone && !ps.below {
+		listRd, tri, within, proof = rd, rd.tri(), rd.within(), proofRange
 	} else if !isWin {
 		if r, ok := schemeJudge(a, s, in, v); ok { // the vendor's own rows, read in the product's version scheme, decide first
 			schemeRd = r
@@ -2544,11 +2563,11 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	// whose rows v holds, before the texts name the record below (cnaExactDecided tells NVD's rows by it)
 	origin := v.rangeOrigin()
-	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
+	if tri == Yes && !schemed && !listRd.ok() && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
 		v.RangesFrom = RangesCVEOrgPartial
 	}
 	partial := false // the CNA's list set the No aside (SilentListIncomplete, should the pair end with nothing)
-	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
+	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !listRd.ok() && !pastRecordFix(in, v, key) {
 		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
 		partial = true
 	}
@@ -2591,10 +2610,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	// fix will, so it is a finding whatever the line's version (INV-4n)
 	eolSaid, eolOK := v.endOfLife()
 	eolAll := tri == Unknown && eolOK && eolUnbounded(in, v, key)
-	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
+	if tri == No && proof == proofRange && !schemed && !listRd.ok() && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
 	switch {
+	case tri == No && listRd.ok():
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: releaseListNote(a, s, in, v, listRd), CheckedAt: now},
+			provedOn: strings.TrimSpace(in.ver), gate: shadowRanges(in, listRd.read, key, proofRange, w, false, nil)}, outNotAffected
 	case tri == No && described.decides():
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: describedNotAffectedNote(a, s, v, described), CheckedAt: now},
 			provedOn: strings.TrimSpace(in.ver), gate: shadowDescribed(v, in, described)}, outNotAffected
@@ -2710,10 +2732,16 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if described.decides() {
 			m.Evidence.Summary = describedAffectedNote(a, s, v, described)
 		}
-		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) {
+		if listRd.ok() {
+			m.Evidence.Summary = releaseListNote(a, s, in, v, listRd)
+			if listRd.verdict == listOlder { // the vendor did not test this release: never the device's confirmed word
+				m.Evidence.Agent = false
+			}
+		}
+		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) && !listRd.ok() {
 			snmpStated = true
 		}
-		if pinned == "" && !schemed && !isWin && !described.decides() {
+		if pinned == "" && !schemed && !isWin && !described.decides() && !listRd.ok() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
 		}
 		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
@@ -2897,8 +2925,12 @@ type swInfo struct {
 	// release the machine runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
 	// false, its build is the upstream one); a person's entry or any other row never is one.
 	runningUpstream bool
-	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
+	// pkgVer and pkgSrc: the package release the distribution's data is compared with and the source package of a packaged row, ""
+	// otherwise. pkgVer is the installed package's full version, or its source package's when that differs (comparesSource).
 	pkgVer, pkgSrc string
+	// pkgBin: the installed package's version when pkgVer is its source's, "" otherwise. Who built the package is read from it
+	// (buildVer), and it is the version shown.
+	pkgBin string
 	// pkgAlso: on the Red Hat family, the binary package names of the other binaries of the source rpm the row stands for at its release
 	// (sourceNames: their rows are its parts, never matched on their own); nil elsewhere. Every rule that reads the row's package in
 	// the distribution's data reads them too (pkgNames).
@@ -2983,6 +3015,29 @@ func (in swInfo) build() Origin {
 	return Origin{Kind: OriginDistro, Distro: d.id, Release: d.rel(os)}
 }
 
+// comparesSource says distribution d's data is compared with the version sv of source package src instead of the installed
+// package's version bin: the source has a version of its own (sv), and the data lists src under its own name (d.source: a signed
+// kernel source is listed under the kernel's, whose numbering its binaries carry, not the signing source's). A binary rebuild of
+// that very source ("1.2-3+b1" of "1.2-3") stays its own: a fix may name the rebuild.
+func comparesSource(d *distroData, src, bin, sv string) bool {
+	if sv == "" || sv == bin || d.source(src) != src || !debver.Valid(sv) {
+		return false
+	}
+	rebuild, ok := strings.CutPrefix(bin, sv+"+b")
+	return !ok || rebuild == "" || strings.Trim(rebuild, "0123456789") != ""
+}
+
+// buildVer is the installed package's own version, which says who built it and for which release.
+func (in swInfo) buildVer() string { return cmp.Or(in.pkgBin, in.pkgVer) }
+
+// shownPkg is the installed package version as a sentence names it, with the source package's when the data compares that one.
+func (in swInfo) shownPkg() string {
+	if in.pkgBin == "" {
+		return clean(in.pkgVer)
+	}
+	return fmt.Sprintf("%s (source package %s %s)", clean(in.pkgBin), clean(in.pkgSrc), clean(in.pkgVer))
+}
+
 // distroBuild is the distribution whose data judges an agent's packaged row s on a device whose OS is osName: nil when the feeds supply
 // none for that OS. upstream is true for a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one
 // the device's package manager says another party's archive gave, whatever its version looks like): its upstream product, judged by
@@ -3037,8 +3092,11 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
+			if sv := s.Meta.SourceVersion; comparesSource(d, in.pkgSrc, in.pkgVer, sv) {
+				in.pkgBin, in.pkgVer = in.pkgVer, sv
+			}
 			if d == ubuntuData {
-				in.pkgStream = ubuntuFamilyOf(d.source(in.pkgSrc), in.pkgVer)
+				in.pkgStream = ubuntuFamilyOf(d.source(in.pkgSrc), in.buildVer())
 			}
 		}
 	}

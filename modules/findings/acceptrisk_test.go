@@ -104,7 +104,7 @@ func TestAcceptRiskQuestions(t *testing.T) {
 	}
 
 	// one CVE row of another line: only that question, with no other finding of the line
-	if code, b := post("admin", `{"device":"a-fw","software":"s-j21","question":"q-s-j21-0","note":"not used","until":"`+day(120)+`"}`); code != 200 || b["questions"] != 1.0 || b["findings"] != 1.0 {
+	if code, b := post("admin", `{"device":"a-fw","software":"s-j21","questions":["q-s-j21-0"],"note":"not used","until":"`+day(120)+`"}`); code != 200 || b["questions"] != 1.0 || b["findings"] != 1.0 {
 		t.Errorf("accept one question: %d %v", code, b)
 	}
 	if openQ("s-j21") != 3 {

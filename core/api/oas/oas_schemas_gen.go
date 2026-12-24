@@ -109671,27 +109671,29 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// (distro_other_packages, distro_other_releases: the distribution lists the CVE for other packages or
 	// releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the
 	// CVE; distro_triage: the distribution states it is still triaging the CVE for this package;
-	// distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or
-	// unproved: the matcher decided the pair not affected (or ruled it out) and the closing gate does not
-	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
-	// pre_release_channel, kind_not_allowed, product_unproved, identity_rule or others_named;
-	// affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the
-	// vendor's advisory text, which the gate takes no proof from), or why the matcher left a pair it
-	// relates with no outcome (reading_untrusted: the version was read from the network and the CVE is on
-	// no exploited list; list_incomplete: a third party's list, or one that does not state every version's
-	// status, and the version is outside it; rows_name_other_release, rows_name_other_hardware,
-	// rows_name_other_product: the rows name other releases, hardware or products only; every_version_row:
-	// the row that names the line holds every version; exact_version_row: the data lists exactly this
-	// version as affected and no fixed release is known; vendor_rows_elsewhere: the vendor's rows place no
-	// release of the line; version_missing: the line has no version; windows_revision_missing: a Windows
-	// build without its update revision; version_not_comparable: the version cannot be compared with the
-	// rows; platform_unknown: the CVE affects some systems only and nothing tells which one the line runs
-	// on; no_proof: the version is outside the rows, with nothing that proves it not affected; guess: a
-	// sensor's guess, never matched), or an unnamed class: pairs the matcher reached and neither decided
-	// nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has
-	// no word on; other_record_unread: the rows name the product and give nothing the matcher compares;
-	// other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes
-	// were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
+	// distro_no_data: no data of that distribution; distro_loading: the distribution's data for the
+	// package has not arrived on the box yet (details: the feeds waited for), its CVEs are decided when it
+	// does; version_needed: the agent gave no package release), or unproved: the matcher decided the pair
+	// not affected (or ruled it out) and the closing gate does not prove it (details: the gate's cause,
+	// such as no_proof, line_not_stated, origin_other_build, pre_release_channel, kind_not_allowed,
+	// product_unproved, identity_rule or others_named; affected_stated: the gate reads a statement that it
+	// is affected; vendor_advisory: settled from the vendor's advisory text, which the gate takes no proof
+	// from), or why the matcher left a pair it relates with no outcome (reading_untrusted: the version was
+	// read from the network and the CVE is on no exploited list; list_incomplete: a third party's list, or
+	// one that does not state every version's status, and the version is outside it;
+	// rows_name_other_release, rows_name_other_hardware, rows_name_other_product: the rows name other
+	// releases, hardware or products only; every_version_row: the row that names the line holds every
+	// version; exact_version_row: the data lists exactly this version as affected and no fixed release is
+	// known; vendor_rows_elsewhere: the vendor's rows place no release of the line; version_missing: the
+	// line has no version; windows_revision_missing: a Windows build without its update revision;
+	// version_not_comparable: the version cannot be compared with the rows; platform_unknown: the CVE
+	// affects some systems only and nothing tells which one the line runs on; no_proof: the version is
+	// outside the rows, with nothing that proves it not affected; guess: a sensor's guess, never matched),
+	// or an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is
+	// told why (other_distro_silent: a distribution's package its data has no word on;
+	// other_record_unread: the rows name the product and give nothing the matcher compares; other_dropped:
+	// matched on the name alone or an old entry, not listed). A pass counted before causes were kept names
+	// an undecided reason (Undecided.reason), ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a
@@ -120454,6 +120456,12 @@ type FindingsGetFindingsIDOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -120511,6 +120519,16 @@ func (s *FindingsGetFindingsIDOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsGetFindingsIDOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsGetFindingsIDOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsGetFindingsIDOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -120571,6 +120589,16 @@ func (s *FindingsGetFindingsIDOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsGetFindingsIDOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsGetFindingsIDOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsGetFindingsIDOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.
@@ -135031,6 +135059,13 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
 	// distribution was recorded on it waits for the next match to be counted here.
 	DistroWaiting []FindingsGetFindingsOverviewOKPossibleDistroWaitingItem `json:"distro_waiting"`
+	// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+	// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+	// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+	// version, system or package release), a line with no version and a program out of support
+	// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+	// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
+	Groups FindingsGetFindingsOverviewOKPossibleGroups `json:"groups"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
 	OlderBuild int `json:"older_build"`
@@ -135046,6 +135081,9 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	Researched int `json:"researched"`
 	// Settled not affected by the box from a vendor's advisory.
 	Settled int `json:"settled"`
+	// The programs on a release line out of support with CVEs nothing decides, the most CVEs first; the
+	// skipped ones last.
+	SupportEnded []FindingsGetFindingsOverviewOKPossibleSupportEndedItem `json:"support_ended"`
 	// Possible CVEs a check can still look at, those reported only for an older build included, the
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
@@ -135081,6 +135119,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetDistroWaiting() []FindingsGet
 	return s.DistroWaiting
 }
 
+// GetGroups returns the value of Groups.
+func (s *FindingsGetFindingsOverviewOKPossible) GetGroups() FindingsGetFindingsOverviewOKPossibleGroups {
+	return s.Groups
+}
+
 // GetOlderBuild returns the value of OlderBuild.
 func (s *FindingsGetFindingsOverviewOKPossible) GetOlderBuild() int {
 	return s.OlderBuild
@@ -135104,6 +135147,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetResearched() int {
 // GetSettled returns the value of Settled.
 func (s *FindingsGetFindingsOverviewOKPossible) GetSettled() int {
 	return s.Settled
+}
+
+// GetSupportEnded returns the value of SupportEnded.
+func (s *FindingsGetFindingsOverviewOKPossible) GetSupportEnded() []FindingsGetFindingsOverviewOKPossibleSupportEndedItem {
+	return s.SupportEnded
 }
 
 // GetUnchecked returns the value of Unchecked.
@@ -135141,6 +135189,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetDistroWaiting(val []FindingsG
 	s.DistroWaiting = val
 }
 
+// SetGroups sets the value of Groups.
+func (s *FindingsGetFindingsOverviewOKPossible) SetGroups(val FindingsGetFindingsOverviewOKPossibleGroups) {
+	s.Groups = val
+}
+
 // SetOlderBuild sets the value of OlderBuild.
 func (s *FindingsGetFindingsOverviewOKPossible) SetOlderBuild(val int) {
 	s.OlderBuild = val
@@ -135164,6 +135217,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetResearched(val int) {
 // SetSettled sets the value of Settled.
 func (s *FindingsGetFindingsOverviewOKPossible) SetSettled(val int) {
 	s.Settled = val
+}
+
+// SetSupportEnded sets the value of SupportEnded.
+func (s *FindingsGetFindingsOverviewOKPossible) SetSupportEnded(val []FindingsGetFindingsOverviewOKPossibleSupportEndedItem) {
+	s.SupportEnded = val
 }
 
 // SetUnchecked sets the value of Unchecked.
@@ -135494,6 +135552,1082 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetName(val string) {
 	s.Name = val
+}
+
+// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+// version, system or package release), a line with no version and a program out of support
+// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
+type FindingsGetFindingsOverviewOKPossibleGroups struct {
+	Checking  int `json:"checking"`
+	Confirm   int `json:"confirm"`
+	Undecided int `json:"undecided"`
+	Update    int `json:"update"`
+	Waiting   int `json:"waiting"`
+	You       int `json:"you"`
+}
+
+// GetChecking returns the value of Checking.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetChecking() int {
+	return s.Checking
+}
+
+// GetConfirm returns the value of Confirm.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetConfirm() int {
+	return s.Confirm
+}
+
+// GetUndecided returns the value of Undecided.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetUndecided() int {
+	return s.Undecided
+}
+
+// GetUpdate returns the value of Update.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetUpdate() int {
+	return s.Update
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetWaiting() int {
+	return s.Waiting
+}
+
+// GetYou returns the value of You.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) GetYou() int {
+	return s.You
+}
+
+// SetChecking sets the value of Checking.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetChecking(val int) {
+	s.Checking = val
+}
+
+// SetConfirm sets the value of Confirm.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetConfirm(val int) {
+	s.Confirm = val
+}
+
+// SetUndecided sets the value of Undecided.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetUndecided(val int) {
+	s.Undecided = val
+}
+
+// SetUpdate sets the value of Update.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetUpdate(val int) {
+	s.Update = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetWaiting(val int) {
+	s.Waiting = val
+}
+
+// SetYou sets the value of You.
+func (s *FindingsGetFindingsOverviewOKPossibleGroups) SetYou(val int) {
+	s.You = val
+}
+
+// One program on a release line its vendor no longer supports: nobody says any more whether new CVEs
+// affect it, so its undecided CVEs are one item, "move to a supported release", over every device that
+// runs it. Exploited CVEs keep their own rows. Derived when read.
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItem struct {
+	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
+	// (ended).
+	Cve NilString `json:"cve"`
+	// The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE
+	// of its own (not in possible, its causes or the groups; the device badge counts the program as one).
+	// The list has their rows only for a search by the whole CVE ID.
+	Cves []string `json:"cves"`
+	// The installations, the most CVEs first.
+	Devices []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem `json:"devices"`
+	// The day the last support of the line ended; null when only the CVE record says it is unsupported.
+	Ended NilDate `json:"ended"`
+	// Its release line, as the source that dates it writes it ("6.0"); empty when the CVE record says so
+	// for the installed release (cve).
+	Line string `json:"line"`
+	// Every installation is skipped: it counts nowhere and the list shows it only on request.
+	Skipped bool `json:"skipped"`
+	// The program, as the lists name it.
+	Software string `json:"software"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetCve() NilString {
+	return s.Cve
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetDevices returns the value of Devices.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetDevices() []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem {
+	return s.Devices
+}
+
+// GetEnded returns the value of Ended.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetEnded() NilDate {
+	return s.Ended
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetLine() string {
+	return s.Line
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetSkipped() bool {
+	return s.Skipped
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetCve(val NilString) {
+	s.Cve = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetDevices(val []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetEnded sets the value of Ended.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetEnded(val NilDate) {
+	s.Ended = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetLine(val string) {
+	s.Line = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetSkipped(val bool) {
+	s.Skipped = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItem) SetSoftware(val string) {
+	s.Software = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem struct {
+	// The CVEs nothing decides on this device.
+	Count  int                                                                    `json:"count"`
+	Device FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice `json:"device"`
+	// A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the
+	// line that was not there at the skip.
+	Skipped  bool                                                                     `json:"skipped"`
+	Software FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware `json:"software"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) GetCount() int {
+	return s.Count
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) GetDevice() FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice {
+	return s.Device
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) GetSkipped() bool {
+	return s.Skipped
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) GetSoftware() FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware {
+	return s.Software
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) SetDevice(val FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) {
+	s.Device = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) SetSkipped(val bool) {
+	s.Skipped = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItem) SetSoftware(val FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                                  `json:"ip"`
+	Kind FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetKind() FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetName() string {
+	return s.Name
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) GetPublic() NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetKind(val FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevice) SetPublic(val NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) {
+	s.Public = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRouter              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "router"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSwitch              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "switch"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindModem               FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "modem"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSdWan               FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "sd_wan"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLoadBalancer        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "load_balancer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNetworkController   FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "network_controller"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindFirewall            FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "firewall"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVpnGateway          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIdsSensor           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProxy               FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "proxy"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAp                  FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "ap"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessController  FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWifiExtender        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMeshNode            FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "mesh_node"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindServer              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "server"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVirtualMachine      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHypervisor          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "hypervisor"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBmc                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "bmc"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDomainController    FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "domain_controller"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMailServer          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "mail_server"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDatabaseServer      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "database_server"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupServer        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "backup_server"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPc                  FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "pc"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLaptop              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "laptop"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWorkstation         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "workstation"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThinClient          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "thin_client"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPosTerminal         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindKiosk               FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "kiosk"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartphone          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smartphone"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTablet              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "tablet"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartwatch          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smartwatch"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPrinter             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "printer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMfp                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "mfp"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScanner             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "scanner"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLabelPrinter        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "label_printer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindReceiptPrinter      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlotter             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "plotter"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind3dPrinter           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "3d_printer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCamera              FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "camera"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNvr                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "nvr"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDvr                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "dvr"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoEncoder        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "video_encoder"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDoorbell            FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "doorbell"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoConferencing   FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIPPhone             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "ip_phone"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPbx                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "pbx"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipAdapter         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipGateway         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindConferencePhone     FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "conference_phone"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIntercom            FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "intercom"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNas                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "nas"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSan                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "san"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupAppliance     FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTapeLibrary         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "tape_library"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIot                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "iot"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartTv             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_tv"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMediaPlayer         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "media_player"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartSpeaker        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindGameConsole         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "game_console"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartPlug           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_plug"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartLight          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_light"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartHub            FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_hub"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThermostat          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "thermostat"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProjector           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "projector"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDigitalSignage      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "digital_signage"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSingleBoardComputer FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartAppliance      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRobotVacuum         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessBridge      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlc                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "plc"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHmi                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "hmi"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRtu                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "rtu"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScadaServer         FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "scada_server"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIndustrialSwitch    FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUps                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "ups"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPdu                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "pdu"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAccessControl       FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "access_control"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTimeClock           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "time_clock"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAlarmPanel          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHvacController      FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBuildingController  FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "building_controller"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPowerMeter          FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "power_meter"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor  FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEvCharger           FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "ev_charger"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSolarInverter       FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMedicalDevice       FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "medical_device"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWeb                 FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "web"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCloudService        FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "cloud_service"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUnknown             FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind values.
+func (FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind) AllValues() []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind {
+	return []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind{
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRouter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSwitch,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindModem,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSdWan,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLoadBalancer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNetworkController,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindFirewall,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVpnGateway,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIdsSensor,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProxy,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAp,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessController,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWifiExtender,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMeshNode,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindServer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVirtualMachine,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHypervisor,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBmc,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDomainController,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMailServer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDatabaseServer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupServer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPc,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLaptop,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWorkstation,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThinClient,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPosTerminal,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindKiosk,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartphone,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTablet,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartwatch,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPrinter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMfp,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScanner,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLabelPrinter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlotter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind3dPrinter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCamera,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNvr,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDvr,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoEncoder,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDoorbell,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoConferencing,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIPPhone,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPbx,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipAdapter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipGateway,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindConferencePhone,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIntercom,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNas,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSan,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupAppliance,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTapeLibrary,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIot,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartTv,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMediaPlayer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindGameConsole,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartPlug,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartLight,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartHub,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThermostat,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProjector,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDigitalSignage,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartAppliance,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRobotVacuum,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessBridge,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlc,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHmi,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRtu,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScadaServer,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUps,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPdu,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAccessControl,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTimeClock,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAlarmPanel,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHvacController,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBuildingController,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPowerMeter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEvCharger,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSolarInverter,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMedicalDevice,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWeb,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCloudService,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRouter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRouter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindModem:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSdWan:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindFirewall:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProxy:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAp:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindServer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBmc:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDomainController:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMailServer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPc:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLaptop:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThinClient:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindKiosk:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTablet:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMfp:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScanner:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlotter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCamera:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNvr:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDvr:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPbx:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIntercom:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNas:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSan:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIot:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThermostat:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProjector:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlc:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHmi:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRtu:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUps:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPdu:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHvacController:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWeb:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCloudService:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUnknown:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic struct {
+	Kind FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) GetKind() FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) SetKind(val FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindIP     FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind = "ip"
+	FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindDomain FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind values.
+func (FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind) AllValues() []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind {
+	return []FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind{
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindIP,
+		FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // One software line waiting for its version (or a Windows line for its monthly update revision): one
@@ -137155,6 +138289,13 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// entry per (distribution, release), the most CVEs first; empty when none. A question asked before the
 	// distribution was recorded on it waits for the next match to be counted here.
 	DistroWaiting []FindingsGetFindingsPossibleOKCountsDistroWaitingItem `json:"distro_waiting"`
+	// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+	// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+	// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+	// version, system or package release), a line with no version and a program out of support
+	// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+	// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
+	Groups FindingsGetFindingsPossibleOKCountsGroups `json:"groups"`
 	// Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from
 	// possible.
 	OlderBuild int `json:"older_build"`
@@ -137170,6 +138311,9 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	Researched int `json:"researched"`
 	// Settled not affected by the box from a vendor's advisory.
 	Settled int `json:"settled"`
+	// The programs on a release line out of support with CVEs nothing decides, the most CVEs first; the
+	// skipped ones last.
+	SupportEnded []FindingsGetFindingsPossibleOKCountsSupportEndedItem `json:"support_ended"`
 	// Possible CVEs a check can still look at, those reported only for an older build included, the
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
@@ -137205,6 +138349,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetDistroWaiting() []FindingsGetFi
 	return s.DistroWaiting
 }
 
+// GetGroups returns the value of Groups.
+func (s *FindingsGetFindingsPossibleOKCounts) GetGroups() FindingsGetFindingsPossibleOKCountsGroups {
+	return s.Groups
+}
+
 // GetOlderBuild returns the value of OlderBuild.
 func (s *FindingsGetFindingsPossibleOKCounts) GetOlderBuild() int {
 	return s.OlderBuild
@@ -137228,6 +138377,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetResearched() int {
 // GetSettled returns the value of Settled.
 func (s *FindingsGetFindingsPossibleOKCounts) GetSettled() int {
 	return s.Settled
+}
+
+// GetSupportEnded returns the value of SupportEnded.
+func (s *FindingsGetFindingsPossibleOKCounts) GetSupportEnded() []FindingsGetFindingsPossibleOKCountsSupportEndedItem {
+	return s.SupportEnded
 }
 
 // GetUnchecked returns the value of Unchecked.
@@ -137265,6 +138419,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetDistroWaiting(val []FindingsGet
 	s.DistroWaiting = val
 }
 
+// SetGroups sets the value of Groups.
+func (s *FindingsGetFindingsPossibleOKCounts) SetGroups(val FindingsGetFindingsPossibleOKCountsGroups) {
+	s.Groups = val
+}
+
 // SetOlderBuild sets the value of OlderBuild.
 func (s *FindingsGetFindingsPossibleOKCounts) SetOlderBuild(val int) {
 	s.OlderBuild = val
@@ -137288,6 +138447,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetResearched(val int) {
 // SetSettled sets the value of Settled.
 func (s *FindingsGetFindingsPossibleOKCounts) SetSettled(val int) {
 	s.Settled = val
+}
+
+// SetSupportEnded sets the value of SupportEnded.
+func (s *FindingsGetFindingsPossibleOKCounts) SetSupportEnded(val []FindingsGetFindingsPossibleOKCountsSupportEndedItem) {
+	s.SupportEnded = val
 }
 
 // SetUnchecked sets the value of Unchecked.
@@ -137618,6 +138782,1082 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetEx
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetName(val string) {
 	s.Name = val
+}
+
+// What Needs review lists in each group: a row per CVE and software line of a device; the CVEs a
+// distribution is still triaging are one per release (their exploited CVEs one by one). Under you,
+// what a person does once counts once: the CVEs of a software line that wait for the same input (its
+// version, system or package release), a line with no version and a program out of support
+// (support_ended) are one each, a skipped one none. confirm counts every answer GET /findings/review
+// lists. What needs a person, the number of the Needs review tab, is you and confirm together.
+type FindingsGetFindingsPossibleOKCountsGroups struct {
+	Checking  int `json:"checking"`
+	Confirm   int `json:"confirm"`
+	Undecided int `json:"undecided"`
+	Update    int `json:"update"`
+	Waiting   int `json:"waiting"`
+	You       int `json:"you"`
+}
+
+// GetChecking returns the value of Checking.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetChecking() int {
+	return s.Checking
+}
+
+// GetConfirm returns the value of Confirm.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetConfirm() int {
+	return s.Confirm
+}
+
+// GetUndecided returns the value of Undecided.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetUndecided() int {
+	return s.Undecided
+}
+
+// GetUpdate returns the value of Update.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetUpdate() int {
+	return s.Update
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetWaiting() int {
+	return s.Waiting
+}
+
+// GetYou returns the value of You.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) GetYou() int {
+	return s.You
+}
+
+// SetChecking sets the value of Checking.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetChecking(val int) {
+	s.Checking = val
+}
+
+// SetConfirm sets the value of Confirm.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetConfirm(val int) {
+	s.Confirm = val
+}
+
+// SetUndecided sets the value of Undecided.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetUndecided(val int) {
+	s.Undecided = val
+}
+
+// SetUpdate sets the value of Update.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetUpdate(val int) {
+	s.Update = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetWaiting(val int) {
+	s.Waiting = val
+}
+
+// SetYou sets the value of You.
+func (s *FindingsGetFindingsPossibleOKCountsGroups) SetYou(val int) {
+	s.You = val
+}
+
+// One program on a release line its vendor no longer supports: nobody says any more whether new CVEs
+// affect it, so its undecided CVEs are one item, "move to a supported release", over every device that
+// runs it. Exploited CVEs keep their own rows. Derived when read.
+type FindingsGetFindingsPossibleOKCountsSupportEndedItem struct {
+	// The CVE whose record states the line unsupported by its vendor; null when the release dates say it
+	// (ended).
+	Cve NilString `json:"cve"`
+	// The CVEs nothing decides for this line, each once, the newest first: none of them is a possible CVE
+	// of its own (not in possible, its causes or the groups; the device badge counts the program as one).
+	// The list has their rows only for a search by the whole CVE ID.
+	Cves []string `json:"cves"`
+	// The installations, the most CVEs first.
+	Devices []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem `json:"devices"`
+	// The day the last support of the line ended; null when only the CVE record says it is unsupported.
+	Ended NilDate `json:"ended"`
+	// Its release line, as the source that dates it writes it ("6.0"); empty when the CVE record says so
+	// for the installed release (cve).
+	Line string `json:"line"`
+	// Every installation is skipped: it counts nowhere and the list shows it only on request.
+	Skipped bool `json:"skipped"`
+	// The program, as the lists name it.
+	Software string `json:"software"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetCve() NilString {
+	return s.Cve
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetDevices returns the value of Devices.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetDevices() []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem {
+	return s.Devices
+}
+
+// GetEnded returns the value of Ended.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetEnded() NilDate {
+	return s.Ended
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetLine() string {
+	return s.Line
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetSkipped() bool {
+	return s.Skipped
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetCve(val NilString) {
+	s.Cve = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetDevices(val []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) {
+	s.Devices = val
+}
+
+// SetEnded sets the value of Ended.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetEnded(val NilDate) {
+	s.Ended = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetLine(val string) {
+	s.Line = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetSkipped(val bool) {
+	s.Skipped = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItem) SetSoftware(val string) {
+	s.Software = val
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem struct {
+	// The CVEs nothing decides on this device.
+	Count  int                                                                  `json:"count"`
+	Device FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice `json:"device"`
+	// A person skipped it (POST /findings/version-skip); false again once an exploited CVE reaches the
+	// line that was not there at the skip.
+	Skipped  bool                                                                   `json:"skipped"`
+	Software FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware `json:"software"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) GetCount() int {
+	return s.Count
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) GetDevice() FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice {
+	return s.Device
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) GetSkipped() bool {
+	return s.Skipped
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) GetSoftware() FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware {
+	return s.Software
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) SetDevice(val FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) {
+	s.Device = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) SetSkipped(val bool) {
+	s.Skipped = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItem) SetSoftware(val FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                                `json:"ip"`
+	Kind FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetKind() FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetName() string {
+	return s.Name
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) GetPublic() NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetKind(val FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevice) SetPublic(val NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) {
+	s.Public = val
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind string
+
+const (
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRouter              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "router"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSwitch              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "switch"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindModem               FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "modem"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSdWan               FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "sd_wan"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLoadBalancer        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "load_balancer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNetworkController   FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "network_controller"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindFirewall            FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "firewall"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVpnGateway          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIdsSensor           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProxy               FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "proxy"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAp                  FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "ap"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessController  FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWifiExtender        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMeshNode            FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "mesh_node"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindServer              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "server"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVirtualMachine      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHypervisor          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "hypervisor"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBmc                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "bmc"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDomainController    FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "domain_controller"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMailServer          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "mail_server"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDatabaseServer      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "database_server"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupServer        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "backup_server"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPc                  FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "pc"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLaptop              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "laptop"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWorkstation         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "workstation"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThinClient          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "thin_client"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPosTerminal         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindKiosk               FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "kiosk"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartphone          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smartphone"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTablet              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "tablet"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartwatch          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smartwatch"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPrinter             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "printer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMfp                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "mfp"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScanner             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "scanner"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLabelPrinter        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "label_printer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindReceiptPrinter      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlotter             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "plotter"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind3dPrinter           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "3d_printer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCamera              FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "camera"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNvr                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "nvr"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDvr                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "dvr"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoEncoder        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "video_encoder"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDoorbell            FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "doorbell"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoConferencing   FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIPPhone             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "ip_phone"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPbx                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "pbx"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipAdapter         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipGateway         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindConferencePhone     FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "conference_phone"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIntercom            FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "intercom"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNas                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "nas"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSan                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "san"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupAppliance     FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTapeLibrary         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "tape_library"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIot                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "iot"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartTv             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_tv"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMediaPlayer         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "media_player"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartSpeaker        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindGameConsole         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "game_console"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartPlug           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_plug"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartLight          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_light"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartHub            FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_hub"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThermostat          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "thermostat"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProjector           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "projector"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDigitalSignage      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "digital_signage"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSingleBoardComputer FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartAppliance      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRobotVacuum         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessBridge      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlc                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "plc"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHmi                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "hmi"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRtu                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "rtu"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScadaServer         FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "scada_server"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIndustrialSwitch    FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUps                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "ups"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPdu                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "pdu"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAccessControl       FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "access_control"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTimeClock           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "time_clock"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAlarmPanel          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHvacController      FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBuildingController  FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "building_controller"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPowerMeter          FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "power_meter"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor  FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEvCharger           FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "ev_charger"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSolarInverter       FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMedicalDevice       FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "medical_device"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWeb                 FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "web"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCloudService        FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "cloud_service"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUnknown             FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind values.
+func (FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind) AllValues() []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind {
+	return []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind{
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRouter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSwitch,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindModem,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSdWan,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLoadBalancer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNetworkController,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindFirewall,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVpnGateway,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIdsSensor,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProxy,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAp,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessController,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWifiExtender,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMeshNode,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindServer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVirtualMachine,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHypervisor,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBmc,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDomainController,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMailServer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDatabaseServer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupServer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPc,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLaptop,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWorkstation,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThinClient,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPosTerminal,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindKiosk,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartphone,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTablet,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartwatch,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPrinter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMfp,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScanner,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLabelPrinter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlotter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind3dPrinter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCamera,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNvr,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDvr,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoEncoder,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDoorbell,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoConferencing,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIPPhone,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPbx,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipAdapter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipGateway,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindConferencePhone,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIntercom,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNas,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSan,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupAppliance,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTapeLibrary,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIot,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartTv,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMediaPlayer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindGameConsole,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartPlug,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartLight,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartHub,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThermostat,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProjector,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDigitalSignage,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartAppliance,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRobotVacuum,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessBridge,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlc,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHmi,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRtu,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScadaServer,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUps,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPdu,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAccessControl,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTimeClock,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAlarmPanel,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHvacController,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBuildingController,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPowerMeter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEvCharger,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSolarInverter,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMedicalDevice,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWeb,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCloudService,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind(data) {
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRouter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRouter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindModem:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSdWan:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindFirewall:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProxy:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAp:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindServer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBmc:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDomainController:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMailServer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPc:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLaptop:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThinClient:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindKiosk:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTablet:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMfp:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScanner:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlotter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCamera:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNvr:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDvr:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPbx:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIntercom:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNas:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSan:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIot:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThermostat:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProjector:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlc:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHmi:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRtu:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUps:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPdu:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHvacController:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWeb:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCloudService:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUnknown:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic struct {
+	Kind FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) GetKind() FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) SetKind(val FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindIP     FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind = "ip"
+	FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindDomain FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind values.
+func (FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind) AllValues() []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind {
+	return []FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind{
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindIP,
+		FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKind(data) {
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // One software line waiting for its version (or a Windows line for its monthly update revision): one
@@ -138681,6 +140921,8 @@ type FindingsGetFindingsPossibleOKItemsItem struct {
 	Finding OptString `json:"finding"`
 	// Older_line: the newest fixed release of each newer line.
 	Fixes []string `json:"fixes"`
+	// Null for a settled row, and for one of a program out of support (counts.support_ended).
+	Group NilFindingsGetFindingsPossibleOKItemsItemGroup `json:"group"`
 	// The automatic AI reading leaves it for now (its last call was refused or failed); null when not
 	// held, settled, or while the automatic reading cannot run (switched off, today's reads used up, no AI
 	// profile).
@@ -138773,6 +141015,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) GetFinding() OptString {
 // GetFixes returns the value of Fixes.
 func (s *FindingsGetFindingsPossibleOKItemsItem) GetFixes() []string {
 	return s.Fixes
+}
+
+// GetGroup returns the value of Group.
+func (s *FindingsGetFindingsPossibleOKItemsItem) GetGroup() NilFindingsGetFindingsPossibleOKItemsItemGroup {
+	return s.Group
 }
 
 // GetHeld returns the value of Held.
@@ -138883,6 +141130,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItem) SetFinding(val OptString) {
 // SetFixes sets the value of Fixes.
 func (s *FindingsGetFindingsPossibleOKItemsItem) SetFixes(val []string) {
 	s.Fixes = val
+}
+
+// SetGroup sets the value of Group.
+func (s *FindingsGetFindingsPossibleOKItemsItem) SetGroup(val NilFindingsGetFindingsPossibleOKItemsItemGroup) {
+	s.Group = val
 }
 
 // SetHeld sets the value of Held.
@@ -140796,20 +143048,15 @@ func (s *FindingsGetFindingsPossibleOKItemsItemChoicesItemPlatform) SetNot(val [
 // affected) and is not researched by the automatic AI research. Once the anchor closes (the version
 // moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsPossibleOKItemsItemDeferred struct {
-	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
-	// CVE (PossibleRow.id) whose record states the line unsupported.
+	// The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a
+	// person decided (never the AI's).
 	Anchor string `json:"anchor"`
 	// The CVE of the anchor.
 	AnchorCve string `json:"anchor_cve"`
-	// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-	// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-	// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-	// product, edition and line strictly: move to a supported release.
-	AnchorKind FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind `json:"anchor_kind"`
-	// Finding: the anchor's fix key, the "By fix" group the row is listed under; null for unsupported_line.
+	// The anchor's fix key, the "By fix" group the row is listed under; null when the anchor has none.
 	FixKey NilString `json:"fix_key"`
 	// The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-	// the line has no fix); feature_update for unsupported_line.
+	// the line has no fix).
 	Kind FindingsGetFindingsPossibleOKItemsItemDeferredKind `json:"kind"`
 	// The anchor's fix does not leave every grouped CVE's stated range: version is the lowest later
 	// release the data names that leaves them, computed by the box. A CVE whose stated range the target
@@ -140828,11 +143075,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchor() string {
 // GetAnchorCve returns the value of AnchorCve.
 func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchorCve() string {
 	return s.AnchorCve
-}
-
-// GetAnchorKind returns the value of AnchorKind.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) GetAnchorKind() FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind {
-	return s.AnchorKind
 }
 
 // GetFixKey returns the value of FixKey.
@@ -140865,11 +143107,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetAnchorCve(val string
 	s.AnchorCve = val
 }
 
-// SetAnchorKind sets the value of AnchorKind.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetAnchorKind(val FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) {
-	s.AnchorKind = val
-}
-
 // SetFixKey sets the value of FixKey.
 func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetFixKey(val NilString) {
 	s.FixKey = val
@@ -140890,53 +143127,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferred) SetVersion(val NilStrin
 	s.Version = val
 }
 
-// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-// product, edition and line strictly: move to a supported release.
-type FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind string
-
-const (
-	FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding         FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind = "finding"
-	FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind = "unsupported_line"
-)
-
-// AllValues returns all FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind values.
-func (FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) AllValues() []FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind {
-	return []FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind{
-		FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding,
-		FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding:
-		return []byte(s), nil
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKind(data) {
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindFinding
-		return nil
-	case FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsPossibleOKItemsItemDeferredAnchorKindUnsupportedLine
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-// the line has no fix); feature_update for unsupported_line.
+// the line has no fix).
 type FindingsGetFindingsPossibleOKItemsItemDeferredKind string
 
 const (
@@ -141864,6 +144056,84 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetDistribution(val strin
 // SetRelease sets the value of Release.
 func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetRelease(val string) {
 	s.Release = val
+}
+
+// The one group of Needs review a possible CVE is in, computed by the server: you = only a person
+// moves it (a version, system or package release to give, an exploited CVE no source decides, an AI
+// answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or
+// rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no
+// AI can run); waiting = a named party is still working on it and Vedette decides it by itself then
+// (the distribution is triaging it or has not listed it yet, NVD has not listed the versions);
+// undecided = no published source says whether this version is affected and nothing is under way;
+// update = the program needs an update already, and the CVE is judged again once it is installed
+// (deferred).
+type FindingsGetFindingsPossibleOKItemsItemGroup string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemGroupYou       FindingsGetFindingsPossibleOKItemsItemGroup = "you"
+	FindingsGetFindingsPossibleOKItemsItemGroupConfirm   FindingsGetFindingsPossibleOKItemsItemGroup = "confirm"
+	FindingsGetFindingsPossibleOKItemsItemGroupChecking  FindingsGetFindingsPossibleOKItemsItemGroup = "checking"
+	FindingsGetFindingsPossibleOKItemsItemGroupWaiting   FindingsGetFindingsPossibleOKItemsItemGroup = "waiting"
+	FindingsGetFindingsPossibleOKItemsItemGroupUndecided FindingsGetFindingsPossibleOKItemsItemGroup = "undecided"
+	FindingsGetFindingsPossibleOKItemsItemGroupUpdate    FindingsGetFindingsPossibleOKItemsItemGroup = "update"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemGroup values.
+func (FindingsGetFindingsPossibleOKItemsItemGroup) AllValues() []FindingsGetFindingsPossibleOKItemsItemGroup {
+	return []FindingsGetFindingsPossibleOKItemsItemGroup{
+		FindingsGetFindingsPossibleOKItemsItemGroupYou,
+		FindingsGetFindingsPossibleOKItemsItemGroupConfirm,
+		FindingsGetFindingsPossibleOKItemsItemGroupChecking,
+		FindingsGetFindingsPossibleOKItemsItemGroupWaiting,
+		FindingsGetFindingsPossibleOKItemsItemGroupUndecided,
+		FindingsGetFindingsPossibleOKItemsItemGroupUpdate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemGroup) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemGroupYou:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupConfirm:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupChecking:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupWaiting:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupUndecided:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupUpdate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemGroup) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemGroup(data) {
+	case FindingsGetFindingsPossibleOKItemsItemGroupYou:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupYou
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupConfirm:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupConfirm
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupChecking:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupChecking
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupWaiting:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupWaiting
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupUndecided:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupUndecided
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemGroupUpdate:
+		*s = FindingsGetFindingsPossibleOKItemsItemGroupUpdate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The automatic AI reading leaves this CVE until a time, and why.
@@ -144213,8 +146483,8 @@ type FindingsGetFindingsReviewOK struct {
 	// Rows of the filter whose CVE is exploited: a bulk confirmation includes them only when it names
 	// their CVE.
 	Exploited int `json:"exploited"`
-	// The AI's "not affected" answers waiting for a person (state proposal, verdict not_affected),
-	// exploited CVEs first.
+	// The AI's answers waiting for a person (state proposal, verdict affected or not_affected), exploited
+	// CVEs first.
 	Items []FindingsGetFindingsReviewOKItemsItem `json:"items"`
 	// The findings or the feeds changed since this answer was computed and a newer one is being computed
 	// in the background: ask again in a few seconds. Absent: current.
@@ -144299,6 +146569,8 @@ type FindingsGetFindingsReviewOKItemsItem struct {
 	Finding OptString `json:"finding"`
 	// Older_line: the newest fixed release of each newer line.
 	Fixes []string `json:"fixes"`
+	// Null for a settled row, and for one of a program out of support (counts.support_ended).
+	Group NilFindingsGetFindingsReviewOKItemsItemGroup `json:"group"`
 	// The automatic AI reading leaves it for now (its last call was refused or failed); null when not
 	// held, settled, or while the automatic reading cannot run (switched off, today's reads used up, no AI
 	// profile).
@@ -144391,6 +146663,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) GetFinding() OptString {
 // GetFixes returns the value of Fixes.
 func (s *FindingsGetFindingsReviewOKItemsItem) GetFixes() []string {
 	return s.Fixes
+}
+
+// GetGroup returns the value of Group.
+func (s *FindingsGetFindingsReviewOKItemsItem) GetGroup() NilFindingsGetFindingsReviewOKItemsItemGroup {
+	return s.Group
 }
 
 // GetHeld returns the value of Held.
@@ -144501,6 +146778,11 @@ func (s *FindingsGetFindingsReviewOKItemsItem) SetFinding(val OptString) {
 // SetFixes sets the value of Fixes.
 func (s *FindingsGetFindingsReviewOKItemsItem) SetFixes(val []string) {
 	s.Fixes = val
+}
+
+// SetGroup sets the value of Group.
+func (s *FindingsGetFindingsReviewOKItemsItem) SetGroup(val NilFindingsGetFindingsReviewOKItemsItemGroup) {
+	s.Group = val
 }
 
 // SetHeld sets the value of Held.
@@ -146414,20 +148696,15 @@ func (s *FindingsGetFindingsReviewOKItemsItemChoicesItemPlatform) SetNot(val []s
 // affected) and is not researched by the automatic AI research. Once the anchor closes (the version
 // moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsReviewOKItemsItemDeferred struct {
-	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
-	// CVE (PossibleRow.id) whose record states the line unsupported.
+	// The open finding whose fix the row waits behind: one of the same line Vedette decided from data or a
+	// person decided (never the AI's).
 	Anchor string `json:"anchor"`
 	// The CVE of the anchor.
 	AnchorCve string `json:"anchor_cve"`
-	// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-	// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-	// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-	// product, edition and line strictly: move to a supported release.
-	AnchorKind FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind `json:"anchor_kind"`
-	// Finding: the anchor's fix key, the "By fix" group the row is listed under; null for unsupported_line.
+	// The anchor's fix key, the "By fix" group the row is listed under; null when the anchor has none.
 	FixKey NilString `json:"fix_key"`
 	// The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-	// the line has no fix); feature_update for unsupported_line.
+	// the line has no fix).
 	Kind FindingsGetFindingsReviewOKItemsItemDeferredKind `json:"kind"`
 	// The anchor's fix does not leave every grouped CVE's stated range: version is the lowest later
 	// release the data names that leaves them, computed by the box. A CVE whose stated range the target
@@ -146446,11 +148723,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchor() string {
 // GetAnchorCve returns the value of AnchorCve.
 func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchorCve() string {
 	return s.AnchorCve
-}
-
-// GetAnchorKind returns the value of AnchorKind.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferred) GetAnchorKind() FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind {
-	return s.AnchorKind
 }
 
 // GetFixKey returns the value of FixKey.
@@ -146483,11 +148755,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetAnchorCve(val string) 
 	s.AnchorCve = val
 }
 
-// SetAnchorKind sets the value of AnchorKind.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetAnchorKind(val FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) {
-	s.AnchorKind = val
-}
-
 // SetFixKey sets the value of FixKey.
 func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetFixKey(val NilString) {
 	s.FixKey = val
@@ -146508,53 +148775,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferred) SetVersion(val NilString)
 	s.Version = val
 }
 
-// Finding: an open finding of the same line Vedette decided from data or a person decided (never the
-// AI's), whose fix is the action; unsupported_line: no such finding, and the CVE record of another
-// possible CVE of the line is tagged unsupported when assigned with a row that matches the installed
-// product, edition and line strictly: move to a supported release.
-type FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind string
-
-const (
-	FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding         FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind = "finding"
-	FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind = "unsupported_line"
-)
-
-// AllValues returns all FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind values.
-func (FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) AllValues() []FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind {
-	return []FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind{
-		FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding,
-		FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding:
-		return []byte(s), nil
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsReviewOKItemsItemDeferredAnchorKind(data) {
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindFinding
-		return nil
-	case FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine:
-		*s = FindingsGetFindingsReviewOKItemsItemDeferredAnchorKindUnsupportedLine
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when
-// the line has no fix); feature_update for unsupported_line.
+// the line has no fix).
 type FindingsGetFindingsReviewOKItemsItemDeferredKind string
 
 const (
@@ -147482,6 +149704,84 @@ func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetDistribution(val string)
 // SetRelease sets the value of Release.
 func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetRelease(val string) {
 	s.Release = val
+}
+
+// The one group of Needs review a possible CVE is in, computed by the server: you = only a person
+// moves it (a version, system or package release to give, an exploited CVE no source decides, an AI
+// answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or
+// rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no
+// AI can run); waiting = a named party is still working on it and Vedette decides it by itself then
+// (the distribution is triaging it or has not listed it yet, NVD has not listed the versions);
+// undecided = no published source says whether this version is affected and nothing is under way;
+// update = the program needs an update already, and the CVE is judged again once it is installed
+// (deferred).
+type FindingsGetFindingsReviewOKItemsItemGroup string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemGroupYou       FindingsGetFindingsReviewOKItemsItemGroup = "you"
+	FindingsGetFindingsReviewOKItemsItemGroupConfirm   FindingsGetFindingsReviewOKItemsItemGroup = "confirm"
+	FindingsGetFindingsReviewOKItemsItemGroupChecking  FindingsGetFindingsReviewOKItemsItemGroup = "checking"
+	FindingsGetFindingsReviewOKItemsItemGroupWaiting   FindingsGetFindingsReviewOKItemsItemGroup = "waiting"
+	FindingsGetFindingsReviewOKItemsItemGroupUndecided FindingsGetFindingsReviewOKItemsItemGroup = "undecided"
+	FindingsGetFindingsReviewOKItemsItemGroupUpdate    FindingsGetFindingsReviewOKItemsItemGroup = "update"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemGroup values.
+func (FindingsGetFindingsReviewOKItemsItemGroup) AllValues() []FindingsGetFindingsReviewOKItemsItemGroup {
+	return []FindingsGetFindingsReviewOKItemsItemGroup{
+		FindingsGetFindingsReviewOKItemsItemGroupYou,
+		FindingsGetFindingsReviewOKItemsItemGroupConfirm,
+		FindingsGetFindingsReviewOKItemsItemGroupChecking,
+		FindingsGetFindingsReviewOKItemsItemGroupWaiting,
+		FindingsGetFindingsReviewOKItemsItemGroupUndecided,
+		FindingsGetFindingsReviewOKItemsItemGroupUpdate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemGroup) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemGroupYou:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemGroupConfirm:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemGroupChecking:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemGroupWaiting:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemGroupUndecided:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemGroupUpdate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemGroup) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemGroup(data) {
+	case FindingsGetFindingsReviewOKItemsItemGroupYou:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupYou
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemGroupConfirm:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupConfirm
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemGroupChecking:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupChecking
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemGroupWaiting:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupWaiting
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemGroupUndecided:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupUndecided
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemGroupUpdate:
+		*s = FindingsGetFindingsReviewOKItemsItemGroupUpdate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The automatic AI reading leaves this CVE until a time, and why.
@@ -151426,6 +153726,12 @@ type FindingsPostFindingsIDAiOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -151483,6 +153789,16 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsPostFindingsIDAiOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsPostFindingsIDAiOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsPostFindingsIDAiOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -151543,6 +153859,16 @@ func (s *FindingsPostFindingsIDAiOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsPostFindingsIDAiOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsPostFindingsIDAiOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsPostFindingsIDAiOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.
@@ -156479,6 +158805,12 @@ type FindingsPostFindingsIDAppliedOKFixedIn struct {
 	// record's CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security
 	// Tracker" / "Alpine Linux security database".
 	Source string `json:"source"`
+	// Kind distro with distro_fixed only: the source package the device's package was built from, when its
+	// version differs from `version` (the two are numbered apart); distro_fixed is then a version of the
+	// source package. Absent otherwise.
+	SourcePackage OptString `json:"source_package"`
+	// With source_package: the installed version of the source package, the one compared with distro_fixed.
+	SourceVersion OptString `json:"source_version"`
 	// The device's version; for branches empty when it has none, else the text Vedette cannot read.
 	Version string `json:"version"`
 }
@@ -156536,6 +158868,16 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetRestartInto() OptString {
 // GetSource returns the value of Source.
 func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSource() string {
 	return s.Source
+}
+
+// GetSourcePackage returns the value of SourcePackage.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSourcePackage() OptString {
+	return s.SourcePackage
+}
+
+// GetSourceVersion returns the value of SourceVersion.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) GetSourceVersion() OptString {
+	return s.SourceVersion
 }
 
 // GetVersion returns the value of Version.
@@ -156596,6 +158938,16 @@ func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetRestartInto(val OptString) {
 // SetSource sets the value of Source.
 func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSource(val string) {
 	s.Source = val
+}
+
+// SetSourcePackage sets the value of SourcePackage.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSourcePackage(val OptString) {
+	s.SourcePackage = val
+}
+
+// SetSourceVersion sets the value of SourceVersion.
+func (s *FindingsPostFindingsIDAppliedOKFixedIn) SetSourceVersion(val OptString) {
+	s.SourceVersion = val
 }
 
 // SetVersion sets the value of Version.
@@ -175165,8 +177517,10 @@ type FindingsPostFindingsQuestionsAcceptRiskReq struct {
 	Device string `json:"device"`
 	// Why you accept it: at least 3 characters.
 	Note string `json:"note"`
-	// One open question (one CVE row of a software line): only its CVEs are accepted.
-	Question OptString `json:"question"`
+	// Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a
+	// list that hides or folds some of a line's questions always names them. With it only their CVEs are
+	// accepted, no other finding.
+	Questions []string `json:"questions"`
 	// One software line of the device; the whole device when left out.
 	Software OptString `json:"software"`
 	// The last day of the acceptance, from tomorrow to 365 days ahead (else 400 bad_until).
@@ -175183,9 +177537,9 @@ func (s *FindingsPostFindingsQuestionsAcceptRiskReq) GetNote() string {
 	return s.Note
 }
 
-// GetQuestion returns the value of Question.
-func (s *FindingsPostFindingsQuestionsAcceptRiskReq) GetQuestion() OptString {
-	return s.Question
+// GetQuestions returns the value of Questions.
+func (s *FindingsPostFindingsQuestionsAcceptRiskReq) GetQuestions() []string {
+	return s.Questions
 }
 
 // GetSoftware returns the value of Software.
@@ -175208,9 +177562,9 @@ func (s *FindingsPostFindingsQuestionsAcceptRiskReq) SetNote(val string) {
 	s.Note = val
 }
 
-// SetQuestion sets the value of Question.
-func (s *FindingsPostFindingsQuestionsAcceptRiskReq) SetQuestion(val OptString) {
-	s.Question = val
+// SetQuestions sets the value of Questions.
+func (s *FindingsPostFindingsQuestionsAcceptRiskReq) SetQuestions(val []string) {
+	s.Questions = val
 }
 
 // SetSoftware sets the value of Software.
@@ -175373,6 +177727,9 @@ func (s *FindingsPostFindingsQuestionsIgnoreOK) SetOutcome(val OptOutcome) {
 type FindingsPostFindingsQuestionsIgnoreReq struct {
 	Device string `json:"device"`
 	Note   string `json:"note"`
+	// Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a
+	// list that hides or folds some of a line's questions always names them.
+	Questions []string `json:"questions"`
 	// One software line of the device; every open question of the device when left out.
 	Software OptString `json:"software"`
 }
@@ -175385,6 +177742,11 @@ func (s *FindingsPostFindingsQuestionsIgnoreReq) GetDevice() string {
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsQuestionsIgnoreReq) GetNote() string {
 	return s.Note
+}
+
+// GetQuestions returns the value of Questions.
+func (s *FindingsPostFindingsQuestionsIgnoreReq) GetQuestions() []string {
+	return s.Questions
 }
 
 // GetSoftware returns the value of Software.
@@ -175400,6 +177762,11 @@ func (s *FindingsPostFindingsQuestionsIgnoreReq) SetDevice(val string) {
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsQuestionsIgnoreReq) SetNote(val string) {
 	s.Note = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *FindingsPostFindingsQuestionsIgnoreReq) SetQuestions(val []string) {
+	s.Questions = val
 }
 
 // SetSoftware sets the value of Software.
@@ -175462,12 +177829,14 @@ type FindingsPostFindingsQuestionsMitigateReq struct {
 	Device string `json:"device"`
 	// The measure that blocks the attack: at least 3 characters (else 400 measure_required).
 	Note string `json:"note"`
-	// One open question (one CVE row of a software line): only its CVEs are marked.
-	Question OptString `json:"question"`
+	// Only these open questions of the scope (PossibleRow.id): the ones the person saw. An action on a
+	// list that hides or folds some of a line's questions always names them. With it only their CVEs are
+	// marked, no other finding.
+	Questions []string `json:"questions"`
 	// The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); 90 days ahead
 	// when left out.
 	Review OptDate `json:"review"`
-	// One software line of the device: its open questions and open findings (software or question is
+	// One software line of the device: its open questions and open findings (software or questions is
 	// required).
 	Software OptString `json:"software"`
 }
@@ -175482,9 +177851,9 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) GetNote() string {
 	return s.Note
 }
 
-// GetQuestion returns the value of Question.
-func (s *FindingsPostFindingsQuestionsMitigateReq) GetQuestion() OptString {
-	return s.Question
+// GetQuestions returns the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetQuestions() []string {
+	return s.Questions
 }
 
 // GetReview returns the value of Review.
@@ -175507,9 +177876,9 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) SetNote(val string) {
 	s.Note = val
 }
 
-// SetQuestion sets the value of Question.
-func (s *FindingsPostFindingsQuestionsMitigateReq) SetQuestion(val OptString) {
-	s.Question = val
+// SetQuestions sets the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetQuestions(val []string) {
+	s.Questions = val
 }
 
 // SetReview sets the value of Review.
@@ -175575,8 +177944,11 @@ func (s *FindingsPostFindingsRematchOK) SetWaitingData(val bool) {
 }
 
 type FindingsPostFindingsReviewConfirmOK struct {
-	// AI answers confirmed: each question answered not affected (listed under Handled, can be reopened).
+	// AI answers confirmed: each question answered as the AI read it (not affected: listed under Handled,
+	// can be reopened; affected: an open finding).
 	Confirmed int `json:"confirmed"`
+	// Of them, the affected ones: the findings recorded.
+	Findings int `json:"findings"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome OptOutcome                                       `json:"outcome"`
 	Skipped []FindingsPostFindingsReviewConfirmOKSkippedItem `json:"skipped"`
@@ -175585,6 +177957,11 @@ type FindingsPostFindingsReviewConfirmOK struct {
 // GetConfirmed returns the value of Confirmed.
 func (s *FindingsPostFindingsReviewConfirmOK) GetConfirmed() int {
 	return s.Confirmed
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsPostFindingsReviewConfirmOK) GetFindings() int {
+	return s.Findings
 }
 
 // GetOutcome returns the value of Outcome.
@@ -175602,6 +177979,11 @@ func (s *FindingsPostFindingsReviewConfirmOK) SetConfirmed(val int) {
 	s.Confirmed = val
 }
 
+// SetFindings sets the value of Findings.
+func (s *FindingsPostFindingsReviewConfirmOK) SetFindings(val int) {
+	s.Findings = val
+}
+
 // SetOutcome sets the value of Outcome.
 func (s *FindingsPostFindingsReviewConfirmOK) SetOutcome(val OptOutcome) {
 	s.Outcome = val
@@ -175615,8 +177997,9 @@ func (s *FindingsPostFindingsReviewConfirmOK) SetSkipped(val []FindingsPostFindi
 type FindingsPostFindingsReviewConfirmOKSkippedItem struct {
 	Cve string `json:"cve"`
 	ID  string `json:"id"`
-	// Not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: its CVE
-	// is exploited and the request did not name it.
+	// Not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: not
+	// affected, its CVE is exploited and the request did not name it; needs_admin: affected, and the
+	// person is not an admin.
 	Reason FindingsPostFindingsReviewConfirmOKSkippedItemReason `json:"reason"`
 }
 
@@ -175650,13 +178033,15 @@ func (s *FindingsPostFindingsReviewConfirmOKSkippedItem) SetReason(val FindingsP
 	s.Reason = val
 }
 
-// Not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: its CVE
-// is exploited and the request did not name it.
+// Not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: not
+// affected, its CVE is exploited and the request did not name it; needs_admin: affected, and the
+// person is not an admin.
 type FindingsPostFindingsReviewConfirmOKSkippedItemReason string
 
 const (
 	FindingsPostFindingsReviewConfirmOKSkippedItemReasonNotWaiting FindingsPostFindingsReviewConfirmOKSkippedItemReason = "not_waiting"
 	FindingsPostFindingsReviewConfirmOKSkippedItemReasonExploited  FindingsPostFindingsReviewConfirmOKSkippedItemReason = "exploited"
+	FindingsPostFindingsReviewConfirmOKSkippedItemReasonNeedsAdmin FindingsPostFindingsReviewConfirmOKSkippedItemReason = "needs_admin"
 )
 
 // AllValues returns all FindingsPostFindingsReviewConfirmOKSkippedItemReason values.
@@ -175664,6 +178049,7 @@ func (FindingsPostFindingsReviewConfirmOKSkippedItemReason) AllValues() []Findin
 	return []FindingsPostFindingsReviewConfirmOKSkippedItemReason{
 		FindingsPostFindingsReviewConfirmOKSkippedItemReasonNotWaiting,
 		FindingsPostFindingsReviewConfirmOKSkippedItemReasonExploited,
+		FindingsPostFindingsReviewConfirmOKSkippedItemReasonNeedsAdmin,
 	}
 }
 
@@ -175673,6 +178059,8 @@ func (s FindingsPostFindingsReviewConfirmOKSkippedItemReason) MarshalText() ([]b
 	case FindingsPostFindingsReviewConfirmOKSkippedItemReasonNotWaiting:
 		return []byte(s), nil
 	case FindingsPostFindingsReviewConfirmOKSkippedItemReasonExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsReviewConfirmOKSkippedItemReasonNeedsAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -175687,6 +178075,9 @@ func (s *FindingsPostFindingsReviewConfirmOKSkippedItemReason) UnmarshalText(dat
 		return nil
 	case FindingsPostFindingsReviewConfirmOKSkippedItemReasonExploited:
 		*s = FindingsPostFindingsReviewConfirmOKSkippedItemReasonExploited
+		return nil
+	case FindingsPostFindingsReviewConfirmOKSkippedItemReasonNeedsAdmin:
+		*s = FindingsPostFindingsReviewConfirmOKSkippedItemReasonNeedsAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -175735,14 +178126,13 @@ func (s *FindingsPostFindingsVersionSkipOK) SetSkipped(val bool) {
 }
 
 type FindingsPostFindingsVersionSkipReq struct {
-	Device   string `json:"device"`
-	Skip     bool   `json:"skip"`
-	Software string `json:"software"`
+	Lines []FindingsPostFindingsVersionSkipReqLinesItem `json:"lines"`
+	Skip  bool                                          `json:"skip"`
 }
 
-// GetDevice returns the value of Device.
-func (s *FindingsPostFindingsVersionSkipReq) GetDevice() string {
-	return s.Device
+// GetLines returns the value of Lines.
+func (s *FindingsPostFindingsVersionSkipReq) GetLines() []FindingsPostFindingsVersionSkipReqLinesItem {
+	return s.Lines
 }
 
 // GetSkip returns the value of Skip.
@@ -175750,14 +178140,9 @@ func (s *FindingsPostFindingsVersionSkipReq) GetSkip() bool {
 	return s.Skip
 }
 
-// GetSoftware returns the value of Software.
-func (s *FindingsPostFindingsVersionSkipReq) GetSoftware() string {
-	return s.Software
-}
-
-// SetDevice sets the value of Device.
-func (s *FindingsPostFindingsVersionSkipReq) SetDevice(val string) {
-	s.Device = val
+// SetLines sets the value of Lines.
+func (s *FindingsPostFindingsVersionSkipReq) SetLines(val []FindingsPostFindingsVersionSkipReqLinesItem) {
+	s.Lines = val
 }
 
 // SetSkip sets the value of Skip.
@@ -175765,8 +178150,29 @@ func (s *FindingsPostFindingsVersionSkipReq) SetSkip(val bool) {
 	s.Skip = val
 }
 
+type FindingsPostFindingsVersionSkipReqLinesItem struct {
+	Device string `json:"device"`
+	// Empty: the device's firmware.
+	Software string `json:"software"`
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsPostFindingsVersionSkipReqLinesItem) GetDevice() string {
+	return s.Device
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsPostFindingsVersionSkipReqLinesItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsPostFindingsVersionSkipReqLinesItem) SetDevice(val string) {
+	s.Device = val
+}
+
 // SetSoftware sets the value of Software.
-func (s *FindingsPostFindingsVersionSkipReq) SetSoftware(val string) {
+func (s *FindingsPostFindingsVersionSkipReqLinesItem) SetSoftware(val string) {
 	s.Software = val
 }
 
@@ -194151,7 +196557,8 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	Late bool `json:"late"`
 	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
 	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
-	// without them; empty otherwise.
+	// without them, and the feeds of its distribution ("ubuntu-osv") whose data for its packages has not
+	// arrived yet: those packages wait, undecided, and are decided when it does; empty otherwise.
 	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
@@ -199185,7 +201592,8 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	Late bool `json:"late"`
 	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
 	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
-	// without them; empty otherwise.
+	// without them, and the feeds of its distribution ("ubuntu-osv") whose data for its packages has not
+	// arrived yet: those packages wait, undecided, and are decided when it does; empty otherwise.
 	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
@@ -245536,6 +247944,53 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverv
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic returns new NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic(v FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic {
+	return NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic is nullable FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic.
+type NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) Or(d FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic) FindingsGetFindingsOverviewOKPossibleSupportEndedItemDevicesItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic returns new NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic with value set to v.
 func NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
 	return NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic{
@@ -245714,6 +248169,53 @@ func (o NilFindingsGetFindingsPossibleCheckOKRun) Get() (v FindingsGetFindingsPo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsPossibleCheckOKRun) Or(d FindingsGetFindingsPossibleCheckOKRun) FindingsGetFindingsPossibleCheckOKRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic returns new NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic(v FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic {
+	return NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic is nullable FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic.
+type NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic struct {
+	Value FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) Or(d FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic) FindingsGetFindingsPossibleOKCountsSupportEndedItemDevicesItemDevicePublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -246168,6 +248670,51 @@ func (o NilFindingsGetFindingsPossibleOKItemsItemDistro) Get() (v FindingsGetFin
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsPossibleOKItemsItemDistro) Or(d FindingsGetFindingsPossibleOKItemsItemDistro) FindingsGetFindingsPossibleOKItemsItemDistro {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleOKItemsItemGroup returns new NilFindingsGetFindingsPossibleOKItemsItemGroup with value set to v.
+func NewNilFindingsGetFindingsPossibleOKItemsItemGroup(v FindingsGetFindingsPossibleOKItemsItemGroup) NilFindingsGetFindingsPossibleOKItemsItemGroup {
+	return NilFindingsGetFindingsPossibleOKItemsItemGroup{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKItemsItemGroup is nullable FindingsGetFindingsPossibleOKItemsItemGroup.
+type NilFindingsGetFindingsPossibleOKItemsItemGroup struct {
+	Value FindingsGetFindingsPossibleOKItemsItemGroup
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemGroup) SetTo(v FindingsGetFindingsPossibleOKItemsItemGroup) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKItemsItemGroup) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKItemsItemGroup) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKItemsItemGroup
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKItemsItemGroup) Get() (v FindingsGetFindingsPossibleOKItemsItemGroup, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKItemsItemGroup) Or(d FindingsGetFindingsPossibleOKItemsItemGroup) FindingsGetFindingsPossibleOKItemsItemGroup {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -246843,6 +249390,51 @@ func (o NilFindingsGetFindingsReviewOKItemsItemDistro) Get() (v FindingsGetFindi
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsReviewOKItemsItemDistro) Or(d FindingsGetFindingsReviewOKItemsItemDistro) FindingsGetFindingsReviewOKItemsItemDistro {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsReviewOKItemsItemGroup returns new NilFindingsGetFindingsReviewOKItemsItemGroup with value set to v.
+func NewNilFindingsGetFindingsReviewOKItemsItemGroup(v FindingsGetFindingsReviewOKItemsItemGroup) NilFindingsGetFindingsReviewOKItemsItemGroup {
+	return NilFindingsGetFindingsReviewOKItemsItemGroup{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsReviewOKItemsItemGroup is nullable FindingsGetFindingsReviewOKItemsItemGroup.
+type NilFindingsGetFindingsReviewOKItemsItemGroup struct {
+	Value FindingsGetFindingsReviewOKItemsItemGroup
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsReviewOKItemsItemGroup) SetTo(v FindingsGetFindingsReviewOKItemsItemGroup) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsReviewOKItemsItemGroup) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsReviewOKItemsItemGroup) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsReviewOKItemsItemGroup
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsReviewOKItemsItemGroup) Get() (v FindingsGetFindingsReviewOKItemsItemGroup, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsReviewOKItemsItemGroup) Or(d FindingsGetFindingsReviewOKItemsItemGroup) FindingsGetFindingsReviewOKItemsItemGroup {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -349,6 +349,21 @@ func eqOrAll(col, param, v string) string {
 	return col + " = " + param
 }
 
+// oneOfOrAll is the condition that column col is one of the ids of the parameter param, a JSON list (idList), or no condition when ids
+// is empty.
+func oneOfOrAll(col, param string, ids []string) string {
+	if len(ids) == 0 {
+		return param + " = '[]'"
+	}
+	return col + " IN (SELECT value FROM json_each(" + param + "))"
+}
+
+// idList is ids as the JSON list oneOfOrAll reads.
+func idList(ids []string) string {
+	b, _ := json.Marshal(nonNilStrings(ids)) // strings always encode
+	return string(b)
+}
+
 // writeFinding inserts a new finding or updates the row, and appends its events. A fix_changed event to the fix stored now keeps that
 // fix's release as written (EventDetail.ToFix): its key folds the letter case, and the history names the vendor's spelling.
 func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []Event) error {

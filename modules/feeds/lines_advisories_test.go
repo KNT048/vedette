@@ -242,10 +242,6 @@ func TestAdvisoryLines_KeepTheirCVEsLikeAnExploitedList(t *testing.T) {
 	if err != nil || !slices.Contains(missing, advisoryCVE) {
 		t.Errorf("asked by ID: %v %v", missing, err)
 	}
-	write(t, e.db, func(tx *sql.Tx) error { return pruneLines(t.Context(), tx) })
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 1 {
-		t.Errorf("the prune dropped the statement: %d rows", n)
-	}
 	write(t, e.db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET enabled = 0 WHERE id = ?`, advisoriesFeedID)
 		return err
@@ -257,7 +253,11 @@ func TestAdvisoryLines_KeepTheirCVEsLikeAnExploitedList(t *testing.T) {
 		_, err := applyLines(t.Context(), tx, e.clock(), nodeLineFeedID, []lineStatement{{CVE: "CVE-2022-0002", Product: "node.js|node.js", Rows: []lineRow{{Line: "22", Status: "affected", Fixed: "22.1.0", Explicit: true}}}})
 		return err
 	})
-	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 1 {
-		t.Errorf("another source's statement of a CVE the catalogue does not hold was stored: %d rows", n)
+	// stored like every statement, and not kept by the window: its source's CVEs are not a public list
+	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 2 {
+		t.Errorf("%d rows, want both statements", n)
+	}
+	if kept, _ := st.Kept(t.Context(), []string{"CVE-2022-0002"}, e.clock()); kept["CVE-2022-0002"] {
+		t.Error("the window keeps a CVE only a vendor's line source names")
 	}
 }

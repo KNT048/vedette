@@ -37,6 +37,10 @@ type FixedIn struct {
 	DistroFixed   string `json:"distro_fixed"`
 	DistroRelease string `json:"distro_release"`
 	DistroPro     bool   `json:"distro_pro"`
+	// SourcePackage and SourceVersion (kind distro with DistroFixed only): the source package and its installed version, set only when
+	// that version differs from Version: DistroFixed is then a version of the source package.
+	SourcePackage string `json:"source_package,omitempty"`
+	SourceVersion string `json:"source_version,omitempty"`
 	// RestartInto (kind distro on a distribution kernel only): the installed kernel's package release the device runs after a
 	// restart, at or above DistroFixed, so a restart alone fixes it (restartInto); "" otherwise.
 	RestartInto string `json:"restart_into,omitempty"`
@@ -281,8 +285,15 @@ func fixedInSoftware(in swInfo, v Vuln, key []identity) *FixedIn {
 		if d.kind != distroNeeded || d.fixed == "" {
 			return nil // fixed here or not affected: nothing to install; affected with no fixed package yet: no release to name (FixOf: none_yet)
 		}
-		return &FixedIn{Kind: "distro", Version: clean(in.pkgVer), Distro: d.name, DistroFixed: clean(d.fixed), DistroRelease: d.release,
+		f := &FixedIn{Kind: "distro", Version: clean(in.buildVer()), Distro: d.name, DistroFixed: clean(d.fixed), DistroRelease: d.release,
 			DistroPro: d.pro, Branches: []FixedBranch{}, Source: DistroSource(d.name)}
+		if in.pkgBin != "" { // DistroFixed is a source version: say the installed source's beside the package's
+			f.SourcePackage, f.SourceVersion = clean(in.pkgSrc), clean(in.pkgVer)
+		}
+		return f
+	}
+	if r, ok := releaseListRead(in, v); ok && r.verdict != listOlder { // the listed release ends its line's affected range
+		v = r.read
 	}
 	p := fixedPartsOf(in, v, key)
 	usable, outside := p.usable, p.outside

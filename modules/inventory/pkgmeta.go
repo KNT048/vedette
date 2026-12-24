@@ -33,10 +33,11 @@ type pkgMetaDoc struct {
 	Vendor        string `json:"vendor,omitempty"`
 	Home          string `json:"homepage_host,omitempty"`
 	SourcePackage string `json:"source_package,omitempty"` // an rpm's source package (INV-61)
+	SourceVersion string `json:"source_version,omitempty"` // a deb's source package version, when it differs from the binary's
 }
 
-// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the seven bounded fields fit with room to spare.
-const maxPkgMeta = 1200
+// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the eight bounded fields fit with room to spare.
+const maxPkgMeta = 1400
 
 // metaJSON is the stored text of m, "" (NULL) when it holds nothing. m is cleaned again, so no caller stores more than Clean keeps.
 func metaJSON(m observe.PkgMeta) string {
@@ -66,4 +67,21 @@ func lineSourcePackage(readings []Reading, pkgVersion string) string {
 		name = r.pkgMeta.SourcePackage
 	}
 	return name
+}
+
+// lineSourceVersion is the source package version of a line's packaged release pkgVersion of source package pkgSource: the one its
+// agent readings of that release state, when at least one states one and none states another; "" otherwise. A reading that does not
+// read it (Wazuh's, an older host's) may be the one the resolver takes.
+func lineSourceVersion(readings []Reading, pkgVersion, pkgSource string) string {
+	version := ""
+	for _, r := range readings {
+		if !agentSource(r.Source) || !r.Packaged || r.PkgVersion != pkgVersion || r.PkgSource != pkgSource || r.pkgMeta.SourceVersion == "" {
+			continue
+		}
+		if version != "" && version != r.pkgMeta.SourceVersion {
+			return ""
+		}
+		version = r.pkgMeta.SourceVersion
+	}
+	return version
 }

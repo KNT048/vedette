@@ -281,3 +281,40 @@ func TestHeldNotes_FollowTheData(t *testing.T) {
 		}
 	}
 }
+
+// With the pull jobs running, a read that finds the sentence older than its data shows it and wakes the light lane, which counts it
+// again once; no request counts a sentence twice, and nothing is counted for a read whose sentence is current.
+func TestHeldNotes_AnOlderSentenceIsShownWhileTheLaneCountsAgain(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only()
+	fillHeld(t, e.db)
+	w := &wakes{}
+	e.svc.Wake = w.wake
+	const first, second = "Counts one record per package, release and CVE: 1 exploited CVE and 1 other CVE of the packages your devices run.",
+		"Counts one record per package, release and CVE: 2 exploited CVEs."
+	write(t, e.db, func(tx *sql.Tx) error { // the catalogue holds both CVEs of the rows
+		_, err := tx.ExecContext(t.Context(), `INSERT OR IGNORE INTO feeds_cve (cve, updated_at) VALUES ('CVE-2025-1111', '2026-11-05T12:00:00.000Z')`)
+		return err
+	})
+	read := func(want string, woken int) {
+		t.Helper()
+		if got := e.svc.heldNow(t.Context(), debianTrackerFeedID); got != want || len(w.all()) != woken {
+			t.Fatalf("%q, lane woken %v; want %q, %d times", got, w.all(), want, woken)
+		}
+	}
+	read(first, 0)
+	read(first, 0)
+	e.setNow(e.clock().Add(time.Minute))
+	write(t, e.db, func(tx *sql.Tx) error { // the CISA list gains the other CVE
+		if _, _, err := applyVulns(t.Context(), tx, epoch0, kevFeedID, []Vuln{vuln("CVE-2025-1111", "Haxx", "curl", "2026-11-03")}, false); err != nil {
+			return err
+		}
+		return recordOutcome(t.Context(), tx, kevFeedID, outcome{Started: e.clock(), Finished: e.clock(), OK: true, NotModified: true})
+	})
+	read(first, 1)
+	if err := e.svc.RunPull(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	read(second, 1)
+}

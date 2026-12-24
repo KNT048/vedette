@@ -535,11 +535,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 	}
 	rs := s.ReadState(ctx)
 	s.markOlderBuilds(ctx, pi, rs)
-	o.Possible = countPossible(pi, rs)
-	if err := s.nameDistroDevices(ctx, &o.Possible); err != nil {
-		return nil, err
-	}
-	if o.Possible.VersionWaiting, err = s.versionWaiting(ctx, pi); err != nil {
+	if o.Possible, err = s.possibleCounts(ctx, "", pi, rs); err != nil {
 		return nil, err
 	}
 	ps, err := s.public(ctx)

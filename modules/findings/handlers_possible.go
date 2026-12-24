@@ -171,8 +171,8 @@ func (h *FindingHandlers) FindingsGetFindingsReview(ctx context.Context, p oas.F
 	return out, err
 }
 
-// FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm (operator): confirm AI "not affected" answers at
-// once, an exploited CVE only when the request names it.
+// FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm (operator; an admin for the affected ones): confirm
+// AI answers at once, not affected of an exploited CVE only when the request names it.
 func (h *FindingHandlers) FindingsPostFindingsReviewConfirm(ctx context.Context, req *oas.FindingsPostFindingsReviewConfirmReq) (*oas.FindingsPostFindingsReviewConfirmOK, error) {
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {
@@ -181,7 +181,7 @@ func (h *FindingHandlers) FindingsPostFindingsReviewConfirm(ctx context.Context,
 	var out ReviewConfirmed
 	o, err := h.svc.settled(ctx, p.Email, nil, req.Ids, nil, func(ctx context.Context) error {
 		var err error
-		out, err = h.svc.ConfirmReview(ctx, req.Ids, req.IncludeExploited, p.Email)
+		out, err = h.svc.ConfirmReview(ctx, req.Ids, req.IncludeExploited, p.Email, p.Role == routes.Admin)
 		return err
 	})
 	if err != nil {

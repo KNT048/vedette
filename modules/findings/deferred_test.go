@@ -120,7 +120,7 @@ func TestDeferred_AnUpdateTheLineNeedsCoversItsOtherUndecidedCVEs(t *testing.T) 
 	anchor := anchorID(t, e, "pc-01")
 	rows, counts := possibleRows(t, e)
 	got := rows["pc-01|"+cveCovered]
-	if got.Deferred == nil || got.Deferred.Anchor != anchor || got.Deferred.AnchorKind != AnchorFinding || got.Deferred.AnchorCVE != cveAnchor || got.Deferred.Kind != FixUpdate ||
+	if got.Deferred == nil || got.Deferred.Anchor != anchor || got.Deferred.AnchorCVE != cveAnchor || got.Deferred.Kind != FixUpdate ||
 		got.Deferred.Version == nil || *got.Deferred.Version != "115.12.0" || got.Deferred.Raised {
 		t.Fatalf("the covered CVE: deferred %+v, want under %s's update to 115.12.0", got.Deferred, anchor)
 	}

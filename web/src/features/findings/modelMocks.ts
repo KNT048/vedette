@@ -273,8 +273,8 @@ export function deviceBadge(assetId: string): DeviceStatus {
   const c = deviceCheck(assetsStore.get().find((a) => a.id === assetId))
   if (c && (c.state === 'checking' || c.state === 'waiting_data')) return { code: 'checking', count: 0 }
   // a line waiting for its version is one item to review beside the possible CVEs (the server's DeviceStatusOf); on a device nothing
-  // can be matched of it is the reason of its check state instead
-  const waiting = c?.state === 'cannot_check' ? 0 : versionWaiting(assetId).length
+  // can be matched of it is the reason of its check state instead. A program out of support is one too
+  const waiting = (c?.state === 'cannot_check' ? 0 : versionWaiting(assetId).length) + possibleCounts(assetId).support_ended.filter((e) => !e.skipped).length
   if (s || waiting) return { ...(s ?? { code: 'possible' as const }), count: (s?.count ?? 0) + waiting }
   return c?.state === 'cannot_check' && !c.muted ? { code: 'cannot_check', count: 0 } : null
 }
@@ -570,7 +570,7 @@ export const modelHandlers = [
   http.get(`${API}/findings/overview`, () => read(overview)),
   http.get(`${API}/findings/public-review`, () => read(publicReview)),
   // possible findings: the sample box has none yet, and no AI model to check them with
-  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: [], distro_waiting: [], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
+  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: [], distro_waiting: [], support_ended: [], groups: { you: 0, confirm: 0, checking: 0, waiting: 0, undecided: 0, update: 0 }, deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
   http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
   // Settings → Diagnostics: the coverage of the sample box's last match pass (illustrative counts)
   http.get(`${API}/findings/coverage`, () => guard('admin') ?? HttpResponse.json({
@@ -807,11 +807,11 @@ export const modelHandlers = [
 
   http.post(`${API}/findings/questions/ignore`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ device: string; software?: string; note: string }>(request)
+    const b = await body<{ device: string; software?: string; questions?: string[]; note: string }>(request)
     if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
     const user = who(), at = nowIso()
     const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
-      !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software)
+      !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.questions || b.questions.includes(q.id))
     const n = questions.get().filter(hit).length
     if (!n) return fail(404, 'not_found', 'This device has no open question to ignore.')
     const done = startOutcome([b.device])
@@ -835,23 +835,24 @@ export const modelHandlers = [
   }),
 ]
 
-/** Accept the risk of, or mark mitigated, one device, a line of it or one question: each open question there is answered affected, its
- *  findings are recorded on the person's word and handled that way, with the open findings of a device or line scope. */
+/** Accept the risk of, or mark mitigated, one device, a line of it or the named questions there: each open question there is answered
+ *  affected, its findings are recorded on the person's word and handled that way, with the open findings of a device or line scope when
+ *  no question is named. */
 async function affectedAndHandled(request: Request, resolution: 'accepted' | 'mitigated') {
   const denied = guard('admin'); if (denied) return denied
-  const b = await body<{ device: string; software?: string; question?: string; note: string; until?: string; review?: string }>(request)
+  const b = await body<{ device: string; software?: string; questions?: string[]; note: string; until?: string; review?: string }>(request)
   if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
   const note = b.note.trim()
   const mitigated = resolution === 'mitigated'
   if (note.length < 3) return mitigated ? fail(400, 'measure_required', MEASURE_REQUIRED) : fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
   if (!mitigated && !untilOk(String(b.until ?? ''))) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
   if (mitigated && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
-  if (mitigated && !b.software && !b.question) return fail(400, 'invalid', 'Mark one software line or one CVE mitigated: a measure blocks the way into one service, not a whole device.')
+  if (mitigated && !b.software && !b.questions) return fail(400, 'invalid', 'Mark one software line or one CVE mitigated: a measure blocks the way into one service, not a whole device.')
   const until = mitigated ? null : b.until!
   const review = mitigated ? b.review ?? dayAfter(new Date(), MITIGATION_REVIEW_DAYS) : null
   const user = who(), at = nowIso()
   const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
-    !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.question || q.id === b.question)
+    !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.questions || b.questions.includes(q.id))
   const qs = questions.get().filter(hit)
   if (!qs.length) return fail(404, 'not_found', mitigated ? 'Nothing is open on this device or software to mark mitigated.' : 'Nothing is open on this device or software to accept the risk of.')
   const done = startOutcome([b.device])
@@ -865,7 +866,7 @@ async function affectedAndHandled(request: Request, resolution: 'accepted' | 'mi
   }))
   // a device or line scope also takes the open findings already there, confirmed or suspected
   const swept = (r: { state: string; asset_id: string; software: { id: string } | null }) =>
-    !b.question && r.state === 'open' && r.asset_id === b.device && (!b.software || r.software?.id === b.software)
+    !b.questions && r.state === 'open' && r.asset_id === b.device && (!b.software || r.software?.id === b.software)
   const nSwept = records.get().filter(swept).length
   records.update((l) => [...l.map((r) => (swept(r) ? { ...r, ...handling, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note })] } : r)), ...made])
   questions.update((l) => l.filter((q) => !hit(q)))

@@ -324,7 +324,7 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsAcceptRisk(ctx context.Co
 	var out AcceptResult
 	o, err := h.svc.settled(ctx, p.Email, nil, nil, []string{req.Device}, func(ctx context.Context) error {
 		var err error
-		out, err = h.svc.AcceptRiskQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Until, p.Email)
+		out, err = h.svc.AcceptRiskQuestions(ctx, req.Device, req.Software.Or(""), req.Questions, req.Note, req.Until, p.Email)
 		return err
 	})
 	if err != nil {
@@ -355,7 +355,7 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsMitigate(ctx context.Cont
 	var out AcceptResult
 	o, err := h.svc.settled(ctx, p.Email, nil, nil, []string{req.Device}, func(ctx context.Context) error {
 		var err error
-		out, err = h.svc.MitigateQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Review.Or(time.Time{}), p.Email)
+		out, err = h.svc.MitigateQuestions(ctx, req.Device, req.Software.Or(""), req.Questions, req.Note, req.Review.Or(time.Time{}), p.Email)
 		return err
 	})
 	if err != nil {
@@ -399,7 +399,7 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIgnore(ctx context.Contex
 	var n int
 	o, err := h.svc.settled(ctx, p.Email, nil, nil, []string{req.Device}, func(ctx context.Context) error {
 		var err error
-		n, err = h.svc.IgnoreQuestions(ctx, req.Device, req.Software.Or(""), req.Note, p.Email)
+		n, err = h.svc.IgnoreQuestions(ctx, req.Device, req.Software.Or(""), req.Questions, req.Note, p.Email)
 		return err
 	})
 	if err != nil {

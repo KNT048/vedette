@@ -216,7 +216,7 @@ func streamJudge(in swInfo, v Vuln) streamRead {
 			} else {
 				closes = append(closes, a)
 			}
-		case memberTriaging(m.rows, md, in.pkgRel, ver):
+		case memberTriaging(m.rows, md, in.pkgRel, d.release(in.buildVer())):
 			triage = true
 		}
 	}

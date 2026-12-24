@@ -49,7 +49,7 @@ func alpineRecords(t testing.TB) []byte {
 	return alpineZip(t, files...)
 }
 
-var alpineKEV = DistroWant{KEV: map[string]bool{"CVE-2026-123158": true, "CVE-2026-31431": true, "CVE-2021-3156": true}, Tier: map[string]bool{"CVE-2006-20001": true}}
+var alpineKEV = DistroWant{KEV: map[string]bool{"CVE-2026-123158": true, "CVE-2026-31431": true, "CVE-2021-3156": true}}
 
 // Every Alpine branch the record lists is kept with its first fixed release (secdb, read 2026-11-17: v3.16 9.0_p1-r6 … v3.24
 // 10.3_p1-r2; OSV.dev lists no edge), the higher of two fixed releases, and a release apk cannot read drops only its branch.
@@ -81,8 +81,8 @@ func TestParseAlpineOSV(t *testing.T) {
 			t.Errorf("%s: %v, want %v", cve, got[cve], w)
 		}
 	}
-	// the tier CVE is read but keeps no row: no Alpine device runs apache2
-	if len(got) != 3 || res.Accepted != 4 || res.Rejected != 8 || len(res.Reasons) != 1 || !strings.Contains(res.Reasons[0].Example, `1.9.5p2-r0`) {
+	// with no device package known, only the CISA list's CVEs are read
+	if len(got) != 3 || res.Accepted != 3 || res.Rejected != 8 || len(res.Reasons) != 1 || !strings.Contains(res.Reasons[0].Example, `1.9.5p2-r0`) {
 		t.Errorf("%d CVEs, accepted %d, rejected %d, reasons %+v", len(got), res.Accepted, res.Rejected, res.Reasons)
 	}
 }
@@ -218,7 +218,7 @@ func TestAlpinePullOnlyWhileADeviceStatesAlpine(t *testing.T) {
 	e.svc.Inventory = inv
 	loading := func() bool {
 		t.Helper()
-		l, err := e.svc.st.DistroLoading(t.Context())
+		l, err := e.svc.st.DistroLoading(t.Context(), e.clock())
 		if err != nil {
 			t.Fatal(err)
 		}

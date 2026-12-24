@@ -20,13 +20,15 @@ import (
 // most products by CPE and dates each release line's first release (feeds_release_line); the catalogue's rows and dates bound the day
 // a stated fix existed (FixBounds). Neither is a CVE verdict on its own.
 
-// releaseLine is the first release day of one release line of a product endoflife.date names by a CPE (feeds_release_line).
+// releaseLine is one release line of a product endoflife.date names by a CPE (feeds_release_line): the day it was first released, and
+// the day it stopped being maintained by anyone (lineEnd; "" while someone maintains it, or when no day says).
 type releaseLine struct {
-	Vendor, Product, Line, Released string // Released: YYYY-MM-DD
+	Vendor, Product, Line, Released, EOL string // days as YYYY-MM-DD
 }
 
 // eolReleaseLines is, for every product of f that names a CPE of an application or an operating system, each release line with a
-// name and a release day, under each CPE's vendor and product. A CPE two products name is ambiguous and gives none: endoflife.date
+// name and a release day, with the day its maintenance ended (lineEnd), under each CPE's vendor and product. A line given twice keeps
+// the earlier release day and the later end, and is maintained when either says so. A CPE two products name is ambiguous and gives none: endoflife.date
 // files one CPE under two products when they number their lines differently (a community package and its core, a product and its
 // fork: ansible and ansible-core, varnish and vinyl-cache), so a line name under it does not say which numbering, nor which day.
 func eolReleaseLines(f eolFile) []releaseLine {
@@ -56,16 +58,74 @@ func eolReleaseLines(f eolFile) []releaseLine {
 					continue
 				}
 				id := [3]string{k[0], k[1], line}
-				if j, ok := at[id]; ok { // a product naming a line twice keeps the earlier day
+				end := lineEnd(r.IsMaintained, r.EolFrom, r.EoesFrom)
+				if j, ok := at[id]; ok { // a product naming a line twice: the earlier release day, the later end
 					out[j].Released = min(out[j].Released, r.ReleaseDate)
+					out[j].EOL = laterEnd(out[j].EOL, end)
 					continue
 				}
 				at[id] = len(out)
-				out = append(out, releaseLine{Vendor: k[0], Product: k[1], Line: line, Released: r.ReleaseDate})
+				out = append(out, releaseLine{Vendor: k[0], Product: k[1], Line: line, Released: r.ReleaseDate, EOL: end})
 			}
 		}
 	}
 	return out
+}
+
+// lineEnd is the day a release line stopped being maintained by anyone: only where the source says it is not maintained (not saying is
+// maintained), the later of its end of life and its end of extended support that is a day; "" when neither is.
+func lineEnd(maintained *bool, eol, extended *string) string {
+	if maintained == nil || *maintained {
+		return ""
+	}
+	end := ""
+	for _, d := range []*string{eol, extended} {
+		if d != nil && isDay(*d) && *d > end {
+			end = *d
+		}
+	}
+	return end
+}
+
+// laterEnd is the end of a line stated twice: the later day, and none ("": still maintained) over any day.
+func laterEnd(a, b string) string {
+	if a == "" || b == "" {
+		return ""
+	}
+	return max(a, b)
+}
+
+// askLineEnds asks, once per start, for a pull of the support source when it is on, pulled before and no stored release line has an
+// end day: the rows were written before the column existed (migration 0024), and the next scheduled pull may be a day away. The line
+// sources that are on are asked with it: the same older release kept their statements of the catalogue's CVEs only. After a start every
+// one of them reads its whole file, whatever it read before. A failure to read is logged: the schedule pulls them.
+func (s *Service) askLineEnds(ctx context.Context) {
+	var owed bool
+	err := s.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_source f WHERE f.id = ?1 AND f.builtin = 1 AND f.enabled = 1 AND f.last_success IS NOT NULL
+AND EXISTS (SELECT 1 FROM feeds_release_line r WHERE r.source_id = f.id) AND NOT EXISTS (SELECT 1 FROM feeds_release_line r WHERE r.source_id = f.id AND r.eol IS NOT NULL))`,
+		eolFeedID).Scan(&owed)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading whether the release lines owe their end days failed", "error", err)
+		return
+	}
+	if !owed {
+		return
+	}
+	s.request(eolFeedID, false)
+	srcs, err := s.st.sources(ctx)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading which line sources owe their other statements failed", "error", err)
+		return
+	}
+	cat, err := lineCat()
+	if err != nil {
+		return // logged where the sources are pulled
+	}
+	for _, r := range srcs {
+		if src, ok := cat.sources[r.ID]; ok && !src.ByName && r.Enabled && r.LastSuccess != nil { // a by-name source kept every statement
+			s.request(r.ID, false)
+		}
+	}
 }
 
 // cpeVendorProduct is the vendor and product of a CPE 2.3 name ("cpe:2.3:a:mozilla:firefox") or a CPE 2.2 URI ("cpe:/a:mozilla:firefox"),
@@ -112,27 +172,30 @@ func splitCPE(s string) []string {
 	return append(out, sb.String())
 }
 
-// applyReleaseLines replaces the release lines a source states with rows, a line given twice keeping its earliest day, and writes
-// only the difference: the kept match entries follow the products whose rows a commit wrote (MatchChanges), so a row written again
+// applyReleaseLines replaces the release lines a source states with rows, a line given twice keeping its earliest release day and its
+// later end (laterEnd), and writes only the difference: the kept match entries follow the products whose rows a commit wrote (MatchChanges), so a row written again
 // unchanged would build again every entry that names its product. changed says whether any row changed.
 func applyReleaseLines(ctx context.Context, tx *sql.Tx, sourceID string, rows []releaseLine) (changed bool, err error) {
 	type lineKey struct{ vendor, product, line string }
-	want := make(map[lineKey]string, len(rows))
+	type days struct{ released, eol string }
+	want := make(map[lineKey]days, len(rows))
 	for _, r := range rows {
 		k := lineKey{r.Vendor, r.Product, r.Line}
-		if d, ok := want[k]; !ok || r.Released < d {
-			want[k] = r.Released
+		d, ok := want[k]
+		if !ok {
+			d = days{r.Released, r.EOL}
 		}
+		want[k] = days{min(d.released, r.Released), laterEnd(d.eol, r.EOL)}
 	}
-	q, err := tx.QueryContext(ctx, `SELECT vendor, product, line, released FROM feeds_release_line WHERE source_id = ?`, sourceID)
+	q, err := tx.QueryContext(ctx, `SELECT vendor, product, line, released, ifnull(eol, '') FROM feeds_release_line WHERE source_id = ?`, sourceID)
 	if err != nil {
 		return false, fmt.Errorf("feeds: read release lines: %w", err)
 	}
 	var gone []lineKey
 	for q.Next() {
 		var k lineKey
-		var d string
-		if err := q.Scan(&k.vendor, &k.product, &k.line, &d); err != nil {
+		var d days
+		if err := q.Scan(&k.vendor, &k.product, &k.line, &d.released, &d.eol); err != nil {
 			_ = q.Close()
 			return false, fmt.Errorf("feeds: read release lines: %w", err)
 		}
@@ -153,14 +216,14 @@ func applyReleaseLines(ctx context.Context, tx *sql.Tx, sourceID string, rows []
 		}
 	}
 	if len(want) > 0 {
-		st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded.released`)
+		st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released, eol) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded.released, eol = excluded.eol`)
 		if err != nil {
 			return false, fmt.Errorf("feeds: write release lines: %w", err)
 		}
 		defer func() { _ = st.Close() }()
 		for k, d := range want {
-			if _, err := st.ExecContext(ctx, k.vendor, k.product, k.line, sourceID, d); err != nil {
+			if _, err := st.ExecContext(ctx, k.vendor, k.product, k.line, sourceID, d.released, nullStr(d.eol)); err != nil {
 				return false, fmt.Errorf("feeds: write release lines: %w", err)
 			}
 		}
@@ -168,14 +231,16 @@ ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded
 	return len(gone) > 0 || len(want) > 0, nil
 }
 
-// ReleaseLine is one release line of a product and the day it was first released (feeds_release_line).
+// ReleaseLine is one release line of a product, the day it was first released (feeds_release_line) and the day its last support ended.
 type ReleaseLine struct {
 	Line     string
 	Released time.Time
+	EOL      time.Time // zero while someone still maintains the line, or when no source says
 }
 
 // ReleaseLines is, for each of keys (a CPE's vendor and product) that a release-date source which is on names, its release lines with
-// the day each was first released, by line; the earliest day when two sources date one line. A key is matched by its normalised names
+// the day each was first released and the day its maintenance ended, by line; when two sources date one line, the earliest release day
+// and the later end, none when either gives none. A key is matched by its normalised names
 // (productid.NormKey, as findings compares products), so what a key gets never depends on which spelling of it was asked or on the
 // other keys asked with it: the lines of every product the table names by the same normalised names come under one key, the first of
 // those spellings in the table's order, each line once at its earliest day. A source switched off says nothing.
@@ -216,13 +281,14 @@ func (s *Store) ReleaseLines(ctx context.Context, keys []ProductKey) (map[Produc
 	if err := q.Err(); err != nil {
 		return nil, fmt.Errorf("feeds: release lines: %w", err)
 	}
-	days := map[ProductKey]map[string]time.Time{}
+	days := map[ProductKey]map[string]ReleaseLine{}
 	for chunk := range slices.Chunk(pairs, 500) {
 		list, err := json.Marshal(chunk)
 		if err != nil {
 			return nil, fmt.Errorf("feeds: release lines: %w", err)
 		}
-		q, err := s.db.Reader().QueryContext(ctx, `SELECT r.vendor, r.product, r.line, min(r.released) FROM feeds_release_line r
+		q, err := s.db.Reader().QueryContext(ctx, `SELECT r.vendor, r.product, r.line, min(r.released),
+CASE WHEN count(r.eol) = count(*) THEN max(r.eol) ELSE '' END FROM feeds_release_line r
 JOIN feeds_source s ON s.id = r.source_id AND s.enabled = 1
 WHERE (r.vendor, r.product) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
 GROUP BY r.vendor, r.product, r.line`, string(list))
@@ -231,8 +297,8 @@ GROUP BY r.vendor, r.product, r.line`, string(list))
 		}
 		for q.Next() {
 			var p [2]string
-			var line, day string
-			if err := q.Scan(&p[0], &p[1], &line, &day); err != nil {
+			var line, day, end string
+			if err := q.Scan(&p[0], &p[1], &line, &day, &end); err != nil {
 				_ = q.Close()
 				return nil, fmt.Errorf("feeds: release lines: %w", err)
 			}
@@ -240,13 +306,24 @@ GROUP BY r.vendor, r.product, r.line`, string(list))
 			if err != nil {
 				continue // a day the table's check let through but no calendar has: no release day
 			}
+			eol, _ := time.Parse(time.DateOnly, end) // zero for none
 			k := under[p]
 			if days[k] == nil {
-				days[k] = map[string]time.Time{}
+				days[k] = map[string]ReleaseLine{}
 			}
-			if d, ok := days[k][line]; !ok || t.Before(d) {
-				days[k][line] = t
+			l, ok := days[k][line]
+			switch {
+			case !ok:
+				l = ReleaseLine{Line: line, Released: t, EOL: eol}
+			case l.EOL.IsZero() || eol.IsZero():
+				l.EOL = time.Time{}
+			case eol.After(l.EOL):
+				l.EOL = eol
 			}
+			if t.Before(l.Released) {
+				l.Released = t
+			}
+			days[k][line] = l
 		}
 		_ = q.Close()
 		if err := q.Err(); err != nil {
@@ -257,7 +334,7 @@ GROUP BY r.vendor, r.product, r.line`, string(list))
 	for k, byLine := range days {
 		ls := make([]ReleaseLine, 0, len(byLine))
 		for _, line := range slices.Sorted(maps.Keys(byLine)) {
-			ls = append(ls, ReleaseLine{Line: line, Released: byLine[line]})
+			ls = append(ls, byLine[line])
 		}
 		out[k] = ls
 	}

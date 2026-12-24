@@ -435,7 +435,9 @@ func lbStated(c lbCase) (bool, func(Proof) bool) {
 			return p.Kind == ProofFixedAt && slices.ContainsFunc(fixed, func(f DistroFix) bool { return lbSpan(p, f.Fixed) && lbBuilds(p, f, c) })
 		}
 	case len(na) > 0:
-		if !c.sh.strict {
+		// a plain revision or a backport is the distribution's build for a "not affected" when the package manager says its archive
+		// holds it, as lbDevice states of every own build; with no such word, TestStrictOwn_TheArchivesWordForAnOwnFormBuild
+		if !c.sh.strict && c.sh.vendor {
 			return false, none
 		}
 		return true, func(p Proof) bool {

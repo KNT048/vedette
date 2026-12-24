@@ -1,24 +1,21 @@
 package feeds
 
 import (
-	"database/sql"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
-	"github.com/knt048/vedette/core/store"
 )
 
-// A new box: the first distribution pull comes before the catalogue's last 12 months are loaded, so it keeps the exploited-list CVEs
-// alone. The Feeds page calls that state an error as soon as the window and the devices' packages are there, and the next check (not a
-// day later, not after the 6-hour floor) pulls the whole file again, keeping the rows of the window's CVEs for the devices' packages in
-// the devices' release only; findings' match pass, their one reader, runs at once (Catalogue).
-func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
+// A new box: the first distribution pull comes before any device's package is known, so it keeps the exploited-list CVEs alone. The
+// Feeds page calls that state an error as soon as packages are known, and the next check (not a day later, not after the 6-hour
+// floor) pulls the whole file again, keeping the rows of every CVE for the devices' packages (whatever the catalogue holds); findings' match pass, their one reader, runs at once (Catalogue).
+func TestDistroPullRunsAgainWhenPackagesAppear(t *testing.T) {
 	t.Parallel()
 	e, o := pullEnv(t)
-	e.only(debianTrackerFeedID, recentFeedID, epssAllFeedID)
+	e.only(debianTrackerFeedID)
 	e.mirror(debianTrackerFeedID, o.url("/tracker.json"))
 	o.body("/tracker.json", `"v1"`, debianTierJSON)
 	var got []RangesUpdatedEvent
@@ -28,34 +25,30 @@ func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
 		}
 	})
 	e.loadKEV()
-	e.svc.Inventory = &distroInv{got: map[string]map[string]bool{DistroDebian: {"sudo": true, "openssl": true}},
-		rel: map[string]map[string]bool{DistroDebian: {"12": true}}}
+	inv := &distroInv{}
+	e.svc.Inventory = inv
 	if err := e.svc.Fetch(t.Context(), debianTrackerFeedID); err != nil {
 		t.Fatal(err)
 	}
 	if n := rowsOf(t, e.db, "feeds_distro_fix"); n != 2 || e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)) {
-		t.Fatalf("before the window: %d rows (want the CISA list's 2), behind %v", n, e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)))
+		t.Fatalf("no package yet: %d rows (want the CISA list's 2), behind %v", n, e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)))
+	}
+	if kept, _ := e.svc.st.distroKept(t.Context(), debianTrackerFeedID); !slices.Equal(kept, []string{"*"}) {
+		t.Fatalf("kept for nothing is %v", kept)
 	}
 	if f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID)); f.Status != "ok" {
-		t.Fatalf("no window yet, nothing missing: %+v", f)
+		t.Fatalf("no package yet, nothing missing: %+v", f)
 	}
-	// the window loads a few minutes later; nvd-recent and epss-all are not due, so the job pulls only the distribution feed
+	// an agent reports the packages a few minutes later
 	e.setNow(e.clock().Add(5 * time.Minute))
-	now := e.clock()
-	seedTierData(t, e, now)
-	write(t, e.db, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_nvd_cursor SET url = (SELECT url FROM feeds_source WHERE id = ?)`, recentFeedID)
-		if err == nil {
-			_, err = tx.ExecContext(t.Context(), `UPDATE feeds_source SET last_success = ?, status = 'ok' WHERE id = ?`, store.FormatTS(now), recentFeedID)
-		}
-		return err
-	})
+	inv.got = map[string]map[string]bool{DistroDebian: {"sudo": true, "openssl": true}}
+	inv.rel = map[string]map[string]bool{DistroDebian: {"12": true}}
 	f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID))
 	if f.Status != "error" || f.Error == nil || !strings.Contains(*f.Error, distroPartialNote) {
 		t.Fatalf("partly loaded: %+v", f)
 	}
 	if !e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)) {
-		t.Fatal("not behind once the window is there")
+		t.Fatal("not behind once packages are known")
 	}
 	got = nil
 	if err := e.runPull(t.Context()); err != nil || o.count("/tracker.json") != 2 {
@@ -63,9 +56,9 @@ func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
 	}
 	hits := o.all()
 	if last := hits[len(hits)-1]; last.header.Get("If-None-Match") != "" {
-		t.Fatalf("a conditional pull would keep the rows without the window: %v", last.header)
+		t.Fatalf("a conditional pull would keep the rows without the packages: %v", last.header)
 	}
-	// the CISA list's 2 rows, and of the window's CVEs the packages the devices run, in every release Debian lists (the tracker is a
+	// the CISA list's 2 rows, and of every CVE the packages the devices run, in every release Debian lists (the tracker is a
 	// file of fixed and affected rows: DistroWant.EveryRelease): sudo's fix of CVE-2026-0001 in 12 and its "not affected" in 13, and
 	// openssl's fix of CVE-2026-0002 (not curl, not glibc)
 	var tier []string
@@ -87,7 +80,7 @@ func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
 	if len(got) != 1 || !got[0].Catalogue || len(got[0].CVEs) != 0 {
 		t.Fatalf("events %+v, want one that runs findings' match pass", got)
 	}
-	if kept, _ := e.svc.st.distroKept(t.Context(), debianTrackerFeedID); !slices.Equal(kept, []string{"@12", "openssl", "sudo"}) {
+	if kept, _ := e.svc.st.distroKept(t.Context(), debianTrackerFeedID); !slices.Equal(kept, []string{"*", "@12", "openssl", "sudo"}) {
 		t.Fatalf("kept %v", kept)
 	}
 	if f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID)); f.Status != "ok" || e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)) {

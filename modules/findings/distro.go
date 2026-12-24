@@ -456,9 +456,9 @@ func distroDecides(in swInfo, v Vuln) bool {
 	}
 	pkg := securitySource(d, in.pkgSrc)
 	if pkg == "linux" || strings.HasPrefix(pkg, "linux-") {
-		return ownBuild(d, pkg, in.pkgVer, false)
+		return ownBuild(d, pkg, in.buildVer(), false)
 	}
-	rev := debver.Revision(in.pkgVer)
+	rev := debver.Revision(in.buildVer())
 	if d == "debian" {
 		return strings.Contains(rev, "deb") && debianOwnRE.MatchString(rev)
 	}
@@ -503,20 +503,21 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 // device's release (distroData.choose), read through adapter d; ok is false when it decides nothing (a fixed release about another build,
 // a build that is not the distribution's own, a triage).
 func rowVerdict(in swInfo, d *distroData, pkg, ver string, f DistroFix, rows []DistroFix) (distroAnswer, bool) {
+	build := d.release(in.buildVer()) // who built it and for which release; ver is what the data compares
 	a := distroAnswer{pkg: pkg, name: d.name, release: cmp.Or(in.pkgRel, f.Release)}
 	if f.Release != a.release {
 		a.from = f.Release
 	}
 	switch f.Status {
 	case "fixed":
-		if !d.applies(pkg, in.pkgRel, ver, f.Fixed) {
+		if !d.applies(pkg, in.pkgRel, build, ver, f.Fixed) {
 			return distroAnswer{}, false
 		}
 		c, ok := d.compare(ver, f.Fixed)
 		if !ok {
 			return distroAnswer{}, false // a version Vedette cannot compare: NVD decides
 		}
-		if c >= 0 && !speaksFor(f, rows, d, in.pkgRel, ver) {
+		if c >= 0 && !speaksFor(f, rows, d, in.pkgRel, build) {
 			// a fix about other builds: of the release's Ubuntu Pro pocket only, while this is the main archive's build (a later public
 			// upload need not carry the ESM patch), or of the device's release while this build was made for another (left from the
 			// release the device was upgraded from): it never proves this build fixed
@@ -525,25 +526,25 @@ func rowVerdict(in swInfo, d *distroData, pkg, ver string, f DistroFix, rows []D
 		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
-			if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok {
+			if g, ok := disagreeing(rows, d, in.pkgRel, build, f); ok {
 				// the distribution's data also states this build affected with no fix yet, or still being triaged (Ubuntu's OSV and VEX
 				// files disagree): the cautious word stands, the pair stays affected and a finding of an exploited CVE stays detected
 				a.kind, a.fixed, a.reason, a.pro, a.clash, a.clashFix = distroNeeded, "", g.Reason, g.Pro, g.Status, f.Fixed
 			}
 		}
 	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another build's word
-		if !strictOwn(d, in, pkg, ver) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || !speaksFor(f, rows, d, in.pkgRel, ver) {
+		if !strictOwn(d, in, pkg, build) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, build, false)) || !speaksFor(f, rows, d, in.pkgRel, build) {
 			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands
 			rest := slices.DeleteFunc(slices.Clone(rows), func(r DistroFix) bool { return r.Status == "not_affected" })
-			if g, ok := d.choose(rest, in.osName, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
+			if g, ok := d.choose(rest, in.osName, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, build, false) {
 				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
 				return a, true
 			}
 			return distroAnswer{}, false
 		}
-		if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok && g.Status == distroTriage {
+		if g, ok := disagreeing(rows, d, in.pkgRel, build, f); ok && g.Status == distroTriage {
 			// the distribution also states that it is still triaging this build: no word that decides, as for the triage alone (an
 			// "affected, no fix yet" beside it is Ubuntu's OSV record without a fixed event, which the stated word outranks)
 			return distroAnswer{}, false
@@ -552,7 +553,7 @@ func rowVerdict(in swInfo, d *distroData, pkg, ver string, f DistroFix, rows []D
 	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
 		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
 		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.
-		if !d.own(pkg, ver, false) {
+		if !d.own(pkg, build, false) {
 			return distroAnswer{}, false
 		}
 		a.kind, a.reason, a.pro = distroNeeded, f.Reason, f.Pro
@@ -676,7 +677,7 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 	stream := streamLabel(d) // " (Ubuntu Pro FIPS-updates)": the word of one of Ubuntu Pro's streams, about its own builds
 	if d.kind != distroNeeded {
 		note := fmt.Sprintf("Not affected: %s %s fixed %s in %s %s%s, and this device has %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
-			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), stream, clean(in.pkgVer), src)
+			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), stream, in.shownPkg(), src)
 		provedOn := strings.TrimSpace(in.pkgVer)
 		if d.kind == distroReleasedAfter {
 			note = "Not affected: " + afterFixWords(in, v, d) + " Vedette closed this by itself and reopens it if a later match says the device is affected."
@@ -733,7 +734,7 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 		}
 	}
 	m.Evidence = Evidence{CheckedAt: now, Summary: fmt.Sprintf("%s runs %s %s from %s %s's packages. %s"+suspectedClause,
-		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, said)}
+		clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), d.name, d.release, said)}
 	if k, ok := restartInto(a, s, d.fixed); ok { // the fixed kernel is installed and not running yet
 		until = fmt.Sprintf("and the fixed kernel %s is already installed, so this device has the flaw until it restarts into it.", clean(k))
 		m.Evidence.Summary += fmt.Sprintf(" The fixed kernel %s is already installed: a restart into it fixes this.", clean(k))
@@ -744,7 +745,7 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 			m.Evidence.Source = SourceAgent
 		}
 		m.Evidence.Summary = fmt.Sprintf("The agent on %s reports %s %s installed from %s %s's packages. %s, %s",
-			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, said, until)
+			clean(a.Name), softwareName(s.Display, in.buildVer()), in.shownPkg(), d.name, d.release, said, until)
 	}
 	return m, outMatch
 }
@@ -819,45 +820,69 @@ func ownPackage(in swInfo) (d *distroData, pkg string, ok bool) {
 	if d.fixedOnly {
 		return d, pkg, true
 	}
-	ver := d.release(in.pkgVer)
+	ver := d.release(in.buildVer())
 	return d, pkg, ver != "" && d.own(pkg, ver, false)
 }
 
-// distroWaits says why a package the distribution built has no word of its security data on the box yet, ok false when it has: the
-// distribution's first download is still to come (Vuln.DistroFirstLoad: Ubuntu's fixed rows can be in while its "not affected"
-// statements are not; bounded by feeds' DistroFirstLoadWindow), or, for a CVE that is not a CISA list entry, the rows the feeds keep were
-// kept for other packages or releases than this one and the feed's next pull brings them (Vuln.DistroKept; feeds keep the CISA list's
-// rows whatever the packages). Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's
-// upstream ranges or from part of its data, and none is proved gone.
+// distroWaits says why a package the distribution built has no word of its security data on the box yet, ok false when it has
+// (distroWaitsOn).
 func distroWaits(in swInfo, v Vuln) (string, bool) {
+	why, _, ok := distroWaitsOn(in, v)
+	return why, ok
+}
+
+// distroFixedFeeds are, per distribution, the feeds of its fixed and affected rows; distroStatementsFeed is Ubuntu's feed of "not
+// affected" statements. A wait names them (DeviceCheck.MissingData).
+var distroFixedFeeds = map[string][]string{"ubuntu": {"ubuntu-osv"}, "debian": {"debian-tracker"}, "alpine": {"alpine-osv"}, "rhel": {"redhat-osv", "alma-osv"}}
+
+const distroStatementsFeed = "ubuntu-vex"
+
+// distroWaitsOn is distroWaits with the ids of the feeds waited for. The data is missing when the distribution's first download is
+// still to come (Vuln.DistroFirstLoad: Ubuntu's fixed rows can be in while its "not affected" statements are not; bounded by feeds'
+// DistroFirstLoadWindow), or, for a CVE that is not a CISA list entry, the rows the feeds keep were kept for other packages or
+// releases than this one and the feed's next pull brings them (Vuln.DistroKept; feeds keep the CISA list's rows whatever the
+// packages). Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's upstream ranges or
+// from part of its data, and none is proved gone.
+func distroWaitsOn(in swInfo, v Vuln) (string, []string, bool) {
 	if len(in.pkgAlso) > 0 { // a row that stands for the binaries of one source rpm (sourcenames.go)
 		return groupWaits(in, v)
 	}
 	d := in.pkgDistro
 	src := strings.TrimSpace(in.pkgSrc)
 	if d == nil || !in.packaged || src == "" || d.release(in.pkgVer) == "" { // the rows the data names, as feeds keeps them (pkgOf)
-		return "", false
+		return "", nil, false
 	}
 	if !d.fixedOnly && !distroDecides(in, v) { // Ubuntu, Debian: a build of the distribution's own, its feeds on
-		return "", false
+		return "", nil, false
 	}
 	// a CISA list entry waits for the fixed rows only: a late "not affected" statement may close it, but it is never held back for one
 	if l := v.DistroFirstLoad[d.id]; l.Fixed || l.Statements && !cisaListed(v) {
-		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), true
+		var feeds []string
+		if l.Fixed {
+			feeds = append(feeds, distroFixedFeeds[d.id]...)
+		}
+		if l.Statements {
+			feeds = append(feeds, distroStatementsFeed)
+		}
+		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), feeds, true
 	}
 	kept, ok := v.DistroKept[d.id]
 	if !ok || cisaListed(v) {
-		return "", false
+		return "", nil, false
+	}
+	feeds := distroFixedFeeds[d.id]
+	if d.id == "ubuntu" {
+		feeds = append(slices.Clip(feeds), distroStatementsFeed)
 	}
 	if _, has := slices.BinarySearch(kept, d.source(src)); !has {
-		return fmt.Sprintf("%s's security data for this package comes with the next download (the stored rows were kept for the packages known before)", d.name), true
+		return fmt.Sprintf("%s's security data for this package comes with the next download (the stored rows were kept for the packages known before)", d.name), feeds, true
 	}
 	if rel := in.pkgRel; rel != "" && !d.anyRelease && hasReleaseMarks(kept) {
 		if _, has := slices.BinarySearch(kept, "@"+rel); !has {
-			return fmt.Sprintf("%s's security data for %s %s comes with the next download", d.name, d.name, rel), true
+			return fmt.Sprintf("%s's security data for %s %s comes with the next download", d.name, d.name, rel), feeds, true
 		}
 	}
-	return "", false
+	return "", nil, false
 }
 
 // cisaListed says whether v is an entry of the CISA list, whose distribution rows feeds keep whatever the devices' packages.

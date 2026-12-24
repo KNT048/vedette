@@ -93,7 +93,7 @@ func advisoriesRead(data, sig []byte, verify func(msg, sig []byte) error, applie
 // fact and dated by it, with one explicit affected row per range. A row's line is the range's first affected release ("0" from the
 // first release): two facts of one product and CVE from the same first release keep the wider one (the higher end, compared as
 // dotted numbers; the first when they do not compare), so a raise is never narrowed by a second advisory. Every product is kept:
-// the facts name the CVEs every box keeps (applyLines stores them whether or not the catalogue holds the CVE yet: keepsCVEs).
+// the facts name the CVEs every box keeps (the window keeps them: keepingSources).
 func advisoryStatements(f advisoryfacts.Facts, tl *tally) []lineStatement {
 	var out []lineStatement
 	var cur *lineStatement

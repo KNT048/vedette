@@ -814,6 +814,10 @@ VALUES ('CVE-2026-93050', 'cna', '', ?, ?, '', '3.0', '', '', '3.2')`, rk.Vendor
 		}
 	}
 	now := store.FormatTS(time.Now())
+	// the distributions' rows below are of CVEs the catalogue holds: a row of one it lacks reaches nothing
+	for _, c := range []string{"CVE-2026-93030", "CVE-2026-93031", "CVE-2026-93032", "CVE-2026-93033", "CVE-2026-93034"} {
+		exec(`INSERT OR IGNORE INTO feeds_cve (cve, published, modified, nvd_status, updated_at) VALUES (?1, ?2, ?2, 'Analyzed', ?2)`, c, now)
+	}
 	step("the first reaches", false, false)
 	step("nothing written", false, true)
 	exec(`UPDATE feeds_cve SET description = 'a new description', record_at = ? WHERE cve = 'CVE-2026-93002'`, now)
@@ -871,6 +875,7 @@ VALUES ('CVE-2026-93051', 'nvd', 'a', ?, ?, ?, '', '', '', '4.0')`, rk.Vendor, r
 	exec(`DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-93050'`)
 	step("the record's last range of those names gone", true, false)
 	exec(`DELETE FROM feeds_cve WHERE cve = 'CVE-2026-93003'`)
+	exec(`INSERT INTO feeds_cve (cve, published, nvd_status, updated_at) VALUES ('CVE-2026-93040', '2026-10-14T00:00:00.000Z', 'Analyzed', '2026-11-01T00:00:00.000Z')`) // a line source's CVE is compared once the catalogue holds it
 	step("a CVE gone with its rows", true, false)
 	exec(`INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref) VALUES ('nodejs-security-wg', 'node.js|node.js', 'CVE-2026-93040', ?, '')`,
 		time.Now().Format(time.DateOnly))

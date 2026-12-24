@@ -15,9 +15,9 @@ import { errorText } from '@/lib/errorText'
 
 const DEFAULT_DAYS = 90
 
-/** `line` is a software line, `question` one CVE row of it; neither: the whole device. `what` names the thing in the title. */
-export function AcceptRiskDialog({ device, line, question, what, count, onClose }: {
-  device: { id: string; name: string }; line?: { id: string } | null; question?: string; what: string; count: number; onClose: () => void
+/** The CVE rows the person sees (`questions`), of a software line (`line`) or of the whole device. `what` names it in the title. */
+export function AcceptRiskDialog({ device, line, questions, what, count, onClose }: {
+  device: { id: string; name: string }; line?: { id: string } | null; questions: string[]; what: string; count: number; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
   const id = useId()
@@ -40,7 +40,7 @@ export function AcceptRiskDialog({ device, line, question, what, count, onClose 
     setNoteError(badNote)
     setUntilError(badUntil)
     if (badNote || badUntil) return
-    accept.mutate({ device: device.id, software: line?.id, question, note: n, until }, {
+    accept.mutate({ device: device.id, software: line?.id, questions, note: n, until }, {
       onSuccess: (r) => {
         const said = t('acceptRisk.done', { date: fmtDate(until), count: r.findings, device: device.name })
         if (!r.outcome) { toast.success(said); close(); return }

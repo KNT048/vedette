@@ -50,7 +50,7 @@ function items(device?: string | null): Item[] {
     || Number(POSSIBLE_EXPLOITED.has(b.cve)) - Number(POSSIBLE_EXPLOITED.has(a.cve)) || a.cve.localeCompare(b.cve))
 }
 
-const checkable = (it: Item) => !!it.key && !it.check
+const checkable = (it: Item) => !!it.key && !it.check && !endedOf(it) // a program out of support is not read one by one
 
 /** Waiting for the version of a line that has none (the server's PossibleItem.VersionWaiting): the line is one item (version_waiting),
  *  never a possible CVE of its own. */
@@ -76,6 +76,23 @@ export function versionWaiting(device?: string): PossibleCounts['version_waiting
     count: l.cves.size, exploited: [...l.cves].filter((c) => POSSIBLE_EXPLOITED.has(c)).length, every_version: l.every.sort(),
     skipped: versionSkips.get().includes(`${l.q.asset_id}|${l.q.software?.id ?? ''}`),
   })).sort((a, b) => b.exploited - a.exploited || b.count - a.count || a.device.name.localeCompare(b.device.name))
+}
+
+/** A program out of support (the server's PossibleItem.SupportEnded): its undecided CVEs on no exploited list are one item. */
+const endedOf = (it: Item) => !!it.q.ended && it.state === 'possible' && !POSSIBLE_EXPLOITED.has(it.cve)
+
+/** The programs out of support (on one device when set), one entry per program and line, the most CVEs first (the server's supportEnded). */
+function supportEnded(device?: string): PossibleCounts['support_ended'] {
+  const programs = new Map<string, Item[]>()
+  for (const it of items(device)) if (endedOf(it)) programs.set(`${it.q.software!.name}|${it.q.ended!.line}`, [...programs.get(`${it.q.software!.name}|${it.q.ended!.line}`) ?? [], it])
+  return [...programs.values()].map((its) => {
+    const devices = [...new Set(its.map((it) => it.q.asset_id))].map((id) => {
+      const on = its.filter((it) => it.q.asset_id === id)
+      const software = on[0]!.q.software!
+      return { device: deviceRef(assetOf(id)!), software, count: new Set(on.map((it) => it.cve)).size, skipped: versionSkips.get().includes(`${id}|${software.id}`) }
+    })
+    return { software: its[0]!.q.software!.name, ...its[0]!.q.ended!, cves: [...new Set(its.map((it) => it.cve))].sort().reverse(), devices, skipped: devices.every((d) => d.skipped) }
+  }).sort((a, b) => Number(a.skipped) - Number(b.skipped) || b.cves.length - a.cves.length)
 }
 
 const VERSION_REASONS: UndecidedReason[] = ['no_version', 'every_version', 'version_from_network', 'platform_unknown', 'package_unknown', 'attribute_unknown']
@@ -113,6 +130,24 @@ function olderBuildOf(it: Item): PossibleRow['older_build'] {
 }
 /** Covered by an update the line already needs (the server's deferred): a seeded group, undecided, not waiting for the distribution. */
 const deferredOf = (it: Item): PossibleRow['deferred'] => (it.q.deferred && it.state === 'possible' && !POSSIBLE_EXPLOITED.has(it.cve) && !distroPendingOf(it) ? it.q.deferred : null)
+/** The group of Needs review a CVE is in (the server's reviewGroup, in short); null for a settled row and one of a program out of support. */
+function groupOf(it: Item): PossibleRow['group'] {
+  // nothing under way: an exploited CVE is never left there, a person looks at it
+  const silent = POSSIBLE_EXPLOITED.has(it.cve) ? 'you' : 'undecided'
+  if (it.state === 'settled' || endedOf(it)) return null
+  if (it.state === 'proposal') return 'confirm'
+  if (deferredOf(it)) return 'update'
+  if (distroPendingOf(it)) {
+    const r = undecidedOf(it.q).reason
+    return r === 'distro_triage' || r === 'distro_not_listed' ? 'waiting' : silent
+  }
+  const cause = causeOf(it)
+  if (cause === 'version_needed' || cause === 'needs_person') return 'you'
+  if (cause === 'pending_nvd') return 'waiting'
+  const held = heldOf(it)
+  if ((cause === 'needs_reading' || cause === 'ai_budget') && aiReady() && autoReadOn() && (!held || held.until)) return 'checking'
+  return silent
+}
 const CAUSES: PossibleCause[] = ['vendor_silent', 'page_unreadable', 'needs_reading', 'ai_unsure', 'ai_budget', 'identity_unproven', 'version_needed', 'pending_nvd', 'needs_person', 'distro_silent']
 
 /** The check of a question about one CVE stored by the time of its answer (the Answered list names a confirmed AI proposal by it);
@@ -123,14 +158,15 @@ export function checkOfQuestion(q: QuestionRecord): CheckRecord | null {
   return c && (!q.answered || Date.parse(c.checked_at) <= Date.parse(q.answered.at)) ? c : null
 }
 
-/** The AI's "not affected" answers waiting in Review AI answers (of one device when set): proposals, but not listed in Maybe affected. */
+/** The AI's "not affected" answers waiting for a person (of one device when set). */
 export const reviewCount = (device?: string) => items(device).filter((it) => it.state === 'proposal' && it.check?.verdict === 'not_affected').length
 
 export function possibleCounts(device?: string): PossibleCounts {
-  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: versionWaiting(device), distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
+  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: versionWaiting(device), distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, support_ended: supportEnded(device), groups: { you: 0, confirm: 0, checking: 0, waiting: 0, undecided: 0, update: 0 }, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
   for (const it of items(device)) {
-    if (waitingOf(it)) continue // one item per line (version_waiting)
+    if (waitingOf(it) || endedOf(it)) continue // one item per line (version_waiting, support_ended)
     if (it.state === 'settled') { c.settled++; continue }
+    c.groups[groupOf(it)!]++
     if (it.state === 'proposal') c.proposals++
     if (it.state === 'proposal' || causeOf(it) === 'ai_unsure') c.researched++
     if (deferredOf(it) && !distroPendingOf(it)) { c.deferred++; continue }
@@ -145,6 +181,7 @@ export function possibleCounts(device?: string): PossibleCounts {
     const cause = causeOf(it)
     if (cause) c.causes[cause]++
   }
+  c.groups.you += c.version_waiting.filter((w) => !w.skipped).length + c.support_ended.filter((e) => !e.skipped).length
   return c
 }
 
@@ -167,7 +204,7 @@ function row(it: Item): PossibleRow {
   const exploited = POSSIBLE_EXPLOITED.has(it.cve)
   return {
     id: it.q.id, cve: it.cve, kind: it.q.kind, device: deviceRef(assetOf(it.q.asset_id)!), software: it.q.software, severity: severityOf(it.cve) ?? severityGuess(it.cve),
-    exploited, state: it.state, undecided: undecidedOf(it.q), line: it.q.line ?? null, fixes: it.q.fixes ?? [], check: it.check, checkable: checkable(it),
+    exploited, group: groupOf(it), state: it.state, undecided: undecidedOf(it.q), line: it.q.line ?? null, fixes: it.q.fixes ?? [], check: it.check, checkable: checkable(it),
     bulk: it.state === 'proposal' && !(exploited && it.check?.verdict === 'not_affected'),
     cause: causeOf(it),
     held: heldOf(it),
@@ -249,7 +286,7 @@ export const possibleHandlers = [
     if (state !== null && !['possible', 'proposal', 'settled'].includes(state)) return { items: [], total: 0, counts: possibleCounts(device ?? undefined) }
     const q = (p.get('q') ?? '').trim().toLowerCase()
     const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    const all = items(device).filter((it) => !waitingOf(it) && (state ? it.state === state : it.state !== 'settled')).map(row)
+    const all = items(device).filter((it) => !waitingOf(it) && (!endedOf(it) || it.cve.toLowerCase() === q) && (state ? it.state === state : it.state !== 'settled')).map(row)
       .filter((r) => !q || has(r.cve) || has(r.device.name) || has(r.device.ip) || has(r.software?.name))
     const offset = Number(p.get('offset') ?? 0)
     const limit = Math.min(Math.max(Number(p.get('limit') ?? PAGE_DEFAULT), 1), PAGE_MAX)
@@ -291,10 +328,10 @@ export const possibleHandlers = [
     const finding = confirmOne(it)
     return HttpResponse.json({ finding, outcome: done() })
   }),
-  // Review AI answers: the AI's "not affected" proposals, exploited first; an exploited CVE is confirmed in bulk only when named
+  // Review AI answers: the AI's proposals of both verdicts, exploited first; an exploited CVE is confirmed not affected only when named
   http.get(`${API}/findings/review`, ({ request }) => read(() => {
     const p = query(request)
-    const all = items(p.get('device')).filter((it) => it.state === 'proposal' && it.check?.verdict === 'not_affected').map(row)
+    const all = items(p.get('device')).filter((it) => it.state === 'proposal').map(row)
       .sort((a, b) => Number(b.exploited) - Number(a.exploited))
     const offset = Number(p.get('offset') ?? 0)
     const limit = Math.min(Math.max(Number(p.get('limit') ?? PAGE_DEFAULT), 1), PAGE_MAX)
@@ -305,16 +342,19 @@ export const possibleHandlers = [
     const b = await body<{ ids: string[]; include_exploited?: string[] }>(request)
     if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > 500) return fail(400, 'invalid', 'Tick from 1 to 500 AI answers to confirm.')
     let confirmed = 0
+    let findings = 0
     const done = startOutcome([])
     const skipped: ReviewConfirmed['skipped'] = []
     for (const id of new Set(b.ids)) {
-      const it = items().find((x) => x.q.id === id && x.state === 'proposal' && x.check?.verdict === 'not_affected')
+      const it = items().find((x) => x.q.id === id && x.state === 'proposal')
       if (!it) { skipped.push({ id, cve: '', reason: 'not_waiting' }); continue }
-      if (row(it).exploited && !(b.include_exploited ?? []).includes(it.cve)) { skipped.push({ id, cve: it.cve, reason: 'exploited' }); continue }
-      confirmOne(it)
+      const affected = it.check!.verdict === 'affected'
+      if (affected && guard('admin')) { skipped.push({ id, cve: it.cve, reason: 'needs_admin' }); continue }
+      if (!affected && row(it).exploited && !(b.include_exploited ?? []).includes(it.cve)) { skipped.push({ id, cve: it.cve, reason: 'exploited' }); continue }
+      if (confirmOne(it)) findings++
       confirmed++
     }
-    return HttpResponse.json({ confirmed, skipped, outcome: done() } satisfies WithOutcome<ReviewConfirmed>)
+    return HttpResponse.json({ confirmed, findings, skipped, outcome: done() } satisfies WithOutcome<ReviewConfirmed>)
   }),
   http.post(`${API}/findings/possible/checks/:key/reject`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied

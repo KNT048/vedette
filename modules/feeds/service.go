@@ -107,8 +107,8 @@ type Deps struct {
 	// DataDir is where the module keeps work files (the CVE Program's daily archive while it downloads); "": the system's
 	// temporary folder.
 	DataDir string
-	// Alert sends a notice to the admins through notify (the CISA list cannot be updated, critical; it is up to date again, not
-	// critical). id names the alert; notify does not dedupe such notices once sent, so the watch records an alert before it queues it.
+	// Alert sends a notice to the admins through notify (the CISA list cannot be updated, critical; it is up to date again, and the
+	// notices of the other sources, kevwatch.go and sourcewatch.go: not critical). id names the alert; notify does not dedupe such notices once sent, so the watch records an alert before it queues it.
 	// ErrAlertOff (notify off) makes the watch try again later. nil: no alerts (tests, a box without notify).
 	Alert func(ctx context.Context, id, title, text string, critical bool) error
 	// Schedules saves a source's schedule when it is created (core/schedule Service.EnsureTx). nil: sources have none, so only the
@@ -145,6 +145,8 @@ type Service struct {
 
 	seedMu sync.Mutex
 	seeded bool
+
+	refused sync.Map // the sources whose last failed pull in this run was an answer of the source (netback.go)
 
 	unknownLogged atomic.Bool // the "waiting for the box's addresses" debug line is written once
 
@@ -363,6 +365,7 @@ func (s *Service) ready(ctx context.Context) error {
 	}
 	s.learnWindowsReleases(ctx) // The last good list; a helper table never stops the feeds (review r1 L2)
 	s.askListingParse(ctx)
+	s.askLineEnds(ctx)
 	s.seeded = true
 	return nil
 }

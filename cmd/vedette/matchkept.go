@@ -939,14 +939,17 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 	err = nil
 }
 
-// releaseProducts are the products v's rows name, as withReleases reads release lines for them: the product of each row's CPE
-// (cpeNames), normalised (productid.Norm: feeds MatchChange.Products names a product so), each once, sorted. A kept entry that names
-// none of the products whose lines a write changed carries the same lines after it.
+// releaseProducts are the products whose release lines withReleases reads for v: the product of each row's CPE (cpeNames) and its
+// sibling names (productid.ReleaseSiblings), normalised (productid.Norm: feeds MatchChange.Products names a product so), each once,
+// sorted. A kept entry that names none of the products whose lines a write changed carries the same lines after it.
 func releaseProducts(v *findings.Vuln) []string {
 	var out []string
 	for _, af := range v.Affected {
-		if _, p, ok := cpeNames(af.CPE); ok {
+		if vendor, p, ok := cpeNames(af.CPE); ok {
 			out = append(out, productid.Norm(p))
+			for _, s := range productid.ReleaseSiblings(vendor, p) {
+				out = append(out, productid.Norm(s))
+			}
 		}
 	}
 	slices.Sort(out)

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -15,9 +17,9 @@ import (
 // The Feeds page shows each feed's count with a note. For most feeds the count says itself (entries of a list, indicators,
 // scores). For the feeds below it does not: it can be 0 on a healthy box, or it counts something other than what the name
 // suggests (CVEs with versions, package rows, Windows releases). Their note starts with what the feed holds, counted from the
-// stored data when the row is read (Service.live), then the last pull's own sentence (rows rejected, records read). Counted when
-// read, the sentence is right whenever the page is read: after an update, before the feed's next pull; and after another feed
-// changed what it counts (the CISA list grew, NVD gave versions), which a sentence stored by the feed's own pull would miss.
+// stored data (Service.live), then the last pull's own sentence (rows rejected, records read). Counted from the data, the sentence is
+// right after an update, before the feed's next pull, and after another feed changed what it counts (the CISA list grew, NVD gave
+// versions), which a sentence stored by the feed's own pull would miss.
 
 // heldNotes says, for each built-in feed whose count needs words, what it holds now. TestHeldNotes_EveryBuiltinFeedIsDecided keeps
 // every built-in feed decided: here, or in the test's list of feeds whose count says itself.
@@ -50,16 +52,16 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 var heldFrom = map[string][]string{
 	nvdFeedID:           {nvdFeedID},
 	cveOrgFeedID:        {cveOrgFeedID, nvdFeedID, recentFeedID, kevFeedID, vulnCheckFeedID},
-	ubuntuOSVFeedID:     {ubuntuOSVFeedID, kevFeedID, vulnCheckFeedID},
-	ubuntuVEXFeedID:     {ubuntuVEXFeedID, kevFeedID, vulnCheckFeedID},
-	debianTrackerFeedID: {debianTrackerFeedID, kevFeedID, vulnCheckFeedID},
-	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID},
-	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID},
-	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID},
-	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID},
+	ubuntuOSVFeedID:     {ubuntuOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	ubuntuVEXFeedID:     {ubuntuVEXFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	debianTrackerFeedID: {debianTrackerFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	redhatVEXFeedID:     {redhatVEXFeedID, kevFeedID, vulnCheckFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
-	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
+	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // their counts are of the catalogue's CVEs, which these write
 	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	openjdkFeedID:       {openjdkFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	bulletinsFeedID:     {bulletinsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
@@ -70,24 +72,68 @@ var heldFrom = map[string][]string{
 	fixHistoryFeedID:    {fixHistoryFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops the rows of CVEs it no longer keeps
 }
 
-// heldCache keeps each feed's sentence with the key it was counted under: a distribution feed's count reads every row of the feed
-// (about 0.1 s for 100,000 rows), and the list of feeds is read by Settings and by the findings page.
+// heldCache keeps each feed's sentence with the key it was counted under: a count reads every row of its feed (cve-org's whole
+// catalogue: 2 to 4 seconds on a small box while it loads), and Settings, the findings page and the readiness panel read the list of
+// feeds every few seconds. A read never waits for a second count: it shows the sentence it has and leaves the count to the light lane
+// (owed, countOwed).
 type heldCache struct {
 	mu   sync.Mutex
 	held map[string]heldEntry
+	owed map[string]bool // the sentences a read found older than their data
+	one  sync.Mutex      // held while a sentence is counted: one count at a time
 }
 
 type heldEntry struct{ key, note string }
 
-// heldNow is what feed id holds now: "" for a feed whose count says itself, or when the count fails (logged; the row keeps its
-// pull's own note). It is counted again once a feed of heldFrom[id] pulled or was edited.
+// heldNow is what feed id holds: "" for a feed whose count says itself, or when the count fails (logged; the row keeps its pull's own
+// note). It is counted here the first time; once a feed of heldFrom[id] pulled or was edited, the light lane, asked to run now, counts
+// it again, and the read after that shows it. Without a lane to ask (Deps.Wake nil) it is counted here.
 func (s *Service) heldNow(ctx context.Context, id string) string {
-	f := heldNotes[id]
-	if f == nil {
+	if heldNotes[id] == nil {
+		return ""
+	}
+	key, err := heldKey(ctx, s.DB.Reader(), id)
+	if err != nil {
+		s.heldFailed(ctx, id, err)
 		return ""
 	}
 	s.held.mu.Lock()
-	defer s.held.mu.Unlock()
+	e, counted := s.held.held[id]
+	older := counted && e.key != key && s.Wake != nil
+	if older {
+		if s.held.owed == nil {
+			s.held.owed = map[string]bool{}
+		}
+		s.held.owed[id] = true
+	}
+	s.held.mu.Unlock()
+	if older {
+		s.Wake(JobPull)
+	}
+	if older || counted && e.key == key {
+		return e.note
+	}
+	return s.countHeld(ctx, id)
+}
+
+// countOwed counts again the sentences the reads since the last run found older than their data (the light lane's closing work).
+func (s *Service) countOwed(ctx context.Context) {
+	s.held.mu.Lock()
+	owed := s.held.owed
+	s.held.owed = nil
+	s.held.mu.Unlock()
+	for _, id := range slices.Sorted(maps.Keys(owed)) {
+		if ctx.Err() != nil {
+			return
+		}
+		s.countHeld(ctx, id)
+	}
+}
+
+// countHeld is the sentence of feed id counted from the data as it is now, and keeps it; "" when the count fails.
+func (s *Service) countHeld(ctx context.Context, id string) string {
+	s.held.one.Lock()
+	defer s.held.one.Unlock()
 	note, err := func() (string, error) {
 		tx, err := s.DB.Reader().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 		if err != nil {
@@ -98,13 +144,18 @@ func (s *Service) heldNow(ctx context.Context, id string) string {
 		if err != nil {
 			return "", err
 		}
-		if e, ok := s.held.held[id]; ok && e.key == key {
+		s.held.mu.Lock()
+		e, ok := s.held.held[id]
+		s.held.mu.Unlock()
+		if ok && e.key == key { // counted while this one waited its turn
 			return e.note, nil
 		}
-		note, err := f(ctx, tx)
+		note, err := heldNotes[id](ctx, tx)
 		if err != nil {
 			return "", err
 		}
+		s.held.mu.Lock()
+		defer s.held.mu.Unlock()
 		if s.held.held == nil {
 			s.held.held = map[string]heldEntry{}
 		}
@@ -112,22 +163,28 @@ func (s *Service) heldNow(ctx context.Context, id string) string {
 		return note, nil
 	}()
 	if err != nil {
-		if ctx.Err() == nil {
-			s.Log.ErrorContext(ctx, "feeds: what the feed holds could not be counted", "feed", id, "error", err)
-		}
+		s.heldFailed(ctx, id, err)
 		return ""
 	}
 	return note
 }
 
-// heldKey is the last pull and the edit count of each feed of heldFrom[id], read in the transaction that counts.
-func heldKey(ctx context.Context, tx *sql.Tx, id string) (string, error) {
+func (s *Service) heldFailed(ctx context.Context, id string, err error) {
+	if ctx.Err() == nil {
+		s.Log.ErrorContext(ctx, "feeds: what the feed holds could not be counted", "feed", id, "error", err)
+	}
+}
+
+// heldKey is the last pull and the edit count of each feed of heldFrom[id]; a count reads it in its own transaction.
+func heldKey(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, id string) (string, error) {
 	from, err := json.Marshal(heldFrom[id])
 	if err != nil {
 		return "", fmt.Errorf("feeds: held key: %w", err)
 	}
 	var key sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT group_concat(k, ' ') FROM (SELECT id || '@' || coalesce(last_fetch, '') || '#' || rev AS k
+	if err := q.QueryRowContext(ctx, `SELECT group_concat(k, ' ') FROM (SELECT id || '@' || coalesce(last_fetch, '') || '#' || rev AS k
 FROM feeds_source WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id)`, string(from)).Scan(&key); err != nil {
 		return "", fmt.Errorf("feeds: held key: %w", err)
 	}
@@ -204,7 +261,8 @@ WHERE NOT EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = v.cve AND r.orig
 }
 
 // heldDistro: a distribution feed counts one row per package, release and CVE, not CVEs. Grouped by CVE first, so the CISA list is
-// looked up once per CVE, not once per row (half the time of counting DISTINCT twice over the rows).
+// looked up once per CVE, not once per row (half the time of counting DISTINCT twice over the rows). Only the CVEs the catalogue
+// holds count: the rows of the devices' packages are kept for every CVE, and no match reads the others.
 func heldDistro(id string) func(context.Context, *sql.Tx) (string, error) {
 	return heldDistroOf(id, " of the packages your devices run")
 }
@@ -215,7 +273,7 @@ func heldDistroOf(id, whose string) func(context.Context, *sql.Tx) (string, erro
 		var rows, all, kev int
 		if err := counts(ctx, tx, `SELECT coalesce(sum(n), 0), count(*), coalesce(sum(kev), 0)
 FROM (SELECT count(*) AS n, cve IN (`+kevSet+`) AS kev FROM (SELECT cve FROM feeds_distro_fix WHERE source_id = ?1
-UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
+UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) WHERE cve IN (SELECT cve FROM feeds_cve) OR cve IN (`+kevSet+`) GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
 			return "", err
 		}
 		if rows == 0 {

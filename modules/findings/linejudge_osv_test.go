@@ -189,17 +189,17 @@ func TestPastAffected_ReviewedDatabaseFix(t *testing.T) {
 	s := a.Software[0]
 	in := swInfoOn(s, a)
 	v := caddyVuln("CVE-2026-92284", []LineRow{osvRow("2.0.0", "2.11.4")}, caddyRecordRow)
-	note, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut)
+	_, note, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut)
 	if !ok || !strings.Contains(note, "a fixed release is stated by the GitHub and Go advisory databases") {
 		t.Errorf("with the databases' fix: %v %q", ok, note)
 	}
 	v.Lines, v.LineCovers = nil, nil
-	if _, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut); ok {
+	if _, _, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut); ok {
 		t.Error("without a fix known the rule applies")
 	}
 	// a range of the databases that holds the version: no fix of this version is known
 	v = caddyVuln("CVE-2026-92284", []LineRow{osvRow("2.0.0", "2.12.0")}, caddyRecordRow)
-	if _, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut); ok {
+	if _, _, ok := pastAffected(a, s, in, v, false, Match{}, outRuledOut); ok {
 		t.Error("a range that holds the version counted as a fix")
 	}
 	// a fix of the v2 module says nothing of Caddy 1: no fix of its version is known

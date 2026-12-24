@@ -138,3 +138,8 @@ export function CopyButton({ value, label, className }: { value: string; label: 
     </span>
   )
 }
+
+/** After a submit that found something wrong: focus on the first field marked invalid, once it is drawn. */
+export function focusFirstInvalid(form: HTMLElement) {
+  setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0)
+}

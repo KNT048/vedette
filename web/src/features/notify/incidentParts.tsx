@@ -88,7 +88,7 @@ function lastPerChannel(sends: SendRecord[]) {
 }
 
 /** An open incident no channel has, that will not go out by itself, and whose failure nobody marked as seen: the header's "not sent". */
-export const unsent = (i: Incident) => needsFix(i.not_sent) && !(i.not_sent?.reason === 'failed' && lastPerChannel(i.sends).every((s) => s.ok || s.seen_at))
+export const unsent = (i: Incident) => needsFix(i.not_sent) && !(i.not_sent?.reason === 'failed' && lastPerChannel(i.sends).every((s) => s.ok || s.delayed || s.seen_at))
 
 /** The alert of a row in a few words: "Sent" (the channels on hover), "Email failed", "Waiting" or "Not sent" (the box's reason on
  *  hover). The fixes and the exact messages are in the incident. */

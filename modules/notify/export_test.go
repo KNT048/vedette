@@ -131,3 +131,6 @@ func ReplaceNamesForTest(text string, pairs [][2]string) string { return replace
 
 // SessionWordsForTest is the title and description of a trap session.
 var SessionWordsForTest = sessionWords
+
+// SentSinceSQLForTest is the statement of SentSince.
+const SentSinceSQLForTest = sentSinceSQL

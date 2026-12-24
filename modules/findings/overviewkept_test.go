@@ -288,3 +288,29 @@ func TestOverview_TheServiceStoppingEndsTheBackground(t *testing.T) {
 		}
 	})
 }
+
+// The alert messages are read at every request: a failure a person marks as seen leaves the kept answer at once.
+func TestOverview_ReadsTheAlertsAtEveryRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		failed := 8
+		e.fh.SetHome(HomeSources{
+			Alerts: func(context.Context, time.Time) (int, int, int, string, error) {
+				if failed == 0 {
+					return 9, 0, 8, "", nil
+				}
+				return 9, failed, 0, "2026-11-09T02:00:00.000Z", nil
+			},
+		})
+		o, err := e.fh.Overview(t.Context())
+		if err != nil || o.Alerts == nil || o.Alerts.Failed != 8 || o.Alerts.LastFailedAt == nil {
+			t.Fatalf("before: %+v %v", o.Alerts, err)
+		}
+		failed = 0
+		if o, err = e.fh.Overview(t.Context()); err != nil || o.Alerts.Failed != 0 || o.Alerts.Seen != 8 || o.Alerts.LastFailedAt != nil {
+			t.Fatalf("marked as seen: %+v %v, want 0 failed, 8 seen", o.Alerts, err)
+		}
+		synctest.Wait()
+	})
+}

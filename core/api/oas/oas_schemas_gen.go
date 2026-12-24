@@ -268181,8 +268181,8 @@ type NotifyPostNotifyHistorySeenReq struct {
 	// The messages; one that arrived or waits to be sent again is left as it is.
 	Ids  []string `json:"ids"`
 	Seen bool     `json:"seen"`
-	// Instead of ids, with seen true: every alert counted as failed that was tried up to this time
-	// (last_failed_at of the overview the person looked at), so a later failure stays counted.
+	// Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up
+	// to this time (last_failed_at of the overview the person looked at), so a later failure stays counted.
 	Until OptDateTime `json:"until"`
 }
 

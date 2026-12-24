@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
+import { MAX_SEEN } from './contract'
 import type { AlertTrigger, AlertTriggerView, VulnerabilityTriggerView, EmailSignin, EmailSigninStart, FindingNotices, HistoryItem, HistoryResponse, IncidentDetail, IncidentsResponse, IncidentStatus, Channel, ChannelInput, ChannelsResponse, ChannelType, Quiet, TestResult, LinkApprover, LinkApprovers, ZaloContacts, ZaloFound, ZaloLogin, TelegramChat, UnsentNotice } from './types'
 
 export const INCIDENTS_KEY = ['notify', 'incidents']
@@ -43,7 +44,7 @@ export function useSeenAction() {
   const run = (v: { ids: string[] } | { until: string }) => mark.mutate({ ...v, seen: true }, {
     onSuccess: ({ ids }) => {
       if (!ids.length) return
-      toast.success(t('history.seen.done', { count: ids.length }), { action: { label: t('history.seen.undo'), onClick: () => mark.mutate({ ids, seen: false }, { onError: (e) => toast.error(errorText(e)) }) } })
+      toast.success(t('history.seen.done', { count: ids.length }), ids.length > MAX_SEEN ? undefined : { action: { label: t('history.seen.undo'), onClick: () => mark.mutate({ ids, seen: false }, { onError: (e) => toast.error(errorText(e)) }) } })
     },
     onError: (e) => toast.error(errorText(e)),
   })

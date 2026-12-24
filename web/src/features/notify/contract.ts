@@ -118,8 +118,8 @@ export const HistoryItem = z.object({
   resent: z.boolean().describe('A copy a person sent with Send again: same words as the message it copies, not a new alert'),
   seen_at: iso.nullable().describe('When a person marked this message, which did not arrive, as seen; null: nobody did'), seen_by: z.string().nullable(),
 })
-/** Most messages one call marks as seen: the history lists at most 500. */
-export const MAX_SEEN = 500
+/** Most messages one call marks as seen, or takes back: what one bad week can hold. */
+export const MAX_SEEN = 5000
 export const UnsentNotice = z.object({
   id: z.string(), at: iso.describe('When the notice was made'), what: z.string().describe('Its title: "<product> on <device>: <status> (<CVE>)"'),
   link: z.string().describe('The finding it is about, or the list of urgent findings for a first-run summary'), not_sent: NotSent,
@@ -173,7 +173,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/notify/history/seen', summary: 'Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as failed on Home and in the top bar (INV-37)', stories: ['S-NOT-1'], role: 'operator',
     body: z.object({
       ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_SEEN).optional().describe('The messages; one that arrived or waits to be sent again is left as it is'),
-      until: iso.optional().describe('Instead of ids, with seen true: every alert counted as failed that was tried up to this time (last_failed_at of the overview the person looked at), so a later failure stays counted'),
+      until: iso.optional().describe('Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up to this time (last_failed_at of the overview the person looked at), so a later failure stays counted'),
       seen: z.boolean(),
     }),
     response: z.object({ ids: z.array(z.string()).describe('The messages changed, to take the same step back') }) },

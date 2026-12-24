@@ -127563,7 +127563,7 @@ func (s *NotifyPostNotifyHistorySeenReq) Validate() error {
 		if err := (validate.Array{
 			MinLength:    1,
 			MinLengthSet: true,
-			MaxLength:    500,
+			MaxLength:    5000,
 			MaxLengthSet: true,
 		}).ValidateLength(len(s.Ids)); err != nil {
 			return errors.Wrap(err, "array")

@@ -95,9 +95,9 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   const can = useCan('operator')
   const resend = useResend()
   const { mark, run } = useSeenAction()
-  const unseen = items.filter((r) => !r.ok && !r.delayed && !r.seen_at).map((r) => r.id)
   const { f, set, clear, on } = useFilters()
   const rows = items.filter((r) => (!f.channel || r.channel === f.channel) && (!f.result || resultOf(r) === f.result) && (!f.kind || r.kind === f.kind))
+  const unseen = rows.filter((r) => !r.ok && !r.delayed && !r.seen_at).map((r) => r.id) // what the filters show, no hidden one
   // The channels the list holds (in the app's order), and the one a link asked for even when none of its messages is left
   const channels = CHANNEL_TYPES.filter((c) => c === f.channel || items.some((r) => r.channel === c))
   const where = (r: HistoryItem) => t('history.via', { channel: t(`ch.${r.channel}`), to: r.to })

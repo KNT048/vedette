@@ -16,7 +16,7 @@ import (
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
-// The alerts about Vedette's own problems (INV-52 to INV-57): notify is the health.Sink. One incident of kind system per
+// The alerts about Vedette's own problems (INV-39 to INV-44): notify is the health.Sink. One incident of kind system per
 // episode; its messages go through the same queue, quiet hours, trigger rule and channel minimums as every other alert.
 
 // IncidentSystem is the kind of the incidents about Vedette's own problems. It is not one of IncidentKinds, which are what
@@ -55,7 +55,6 @@ type sysIncident struct {
 	title, what, action string
 	status, handledBy   string
 	devices, deviceIDs  []string
-	raised              bool // the message tells a higher level
 }
 
 // takes reports whether channel t may tell this incident: a failing channel is told through the others.
@@ -77,7 +76,7 @@ func systemPath(link string) string {
 	return link
 }
 
-// Open records an incident for each alert and queues its message (health.Sink, INV-52).
+// Open records an incident for each alert and queues its message (health.Sink, INV-39).
 func (s *Service) Open(ctx context.Context, alerts []health.Alert, summary bool) ([]string, error) {
 	if !s.on() {
 		return nil, health.ErrSinkOff
@@ -245,11 +244,9 @@ func judgeSystem(channels []channelNow, inc sysIncident) (NotSentReason, Severit
 func (s *Service) systemNotice(list []sysIncident) Notice {
 	first := list[0]
 	if len(list) == 1 {
-		n := Notice{ID: first.id, Kind: KindIncident, IncidentKind: string(IncidentSystem), IncidentID: first.id, Severity: first.severity,
+		// The id names the level too: what a channel got at a lower level does not count for a higher one.
+		n := Notice{ID: raisedNoticeID(first.id, first.severity), Kind: KindIncident, IncidentKind: string(IncidentSystem), IncidentID: first.id, Severity: first.severity,
 			Title: first.title, What: first.what, Action: first.action, Devices: first.devices, DeviceIDs: first.deviceIDs, Link: s.link("/incidents/" + first.id)}
-		if first.raised {
-			n.ID = raisedNoticeID(first.id, first.severity)
-		}
 		return n
 	}
 	n := Notice{ID: groupPrefix + store.NewID("nt"), Kind: KindIncident, IncidentKind: string(IncidentSystem), Severity: Low,
@@ -305,7 +302,7 @@ func loadSystem(ctx context.Context, q dbtx, id string) (inc sysIncident, found 
 	return inc, true, nil
 }
 
-// Raise gives the incident the higher level and sends it again (health.Sink, INV-53). One a person resolved stays as it is.
+// Raise gives the incident the higher level and sends it again (health.Sink, INV-40). One a person resolved stays as it is.
 func (s *Service) Raise(ctx context.Context, incidentID string, a health.Alert) error {
 	if !s.on() {
 		return health.ErrSinkOff
@@ -318,7 +315,7 @@ func (s *Service) Raise(ctx context.Context, incidentID string, a health.Alert) 
 		if err := s.withdraw(ctx, tx, inc.id); err != nil {
 			return err
 		}
-		inc.severity, inc.raised = Severity(a.Level), true
+		inc.severity = Severity(a.Level)
 		inc.title, inc.what, inc.action = systemTitle(a), clip(a.What, maxIncidentText), clip(a.Action, maxIncidentText)
 		now := store.FormatTS(s.now())
 		// What a person acknowledged was the lower level: it is new again.
@@ -447,7 +444,7 @@ var endWords = map[health.EndReason]string{
 	health.EndRestored:  "Closed by Vedette: a backup was restored.",
 }
 
-// End resolves the incident (health.Sink, INV-54). It records the end while notify is off too; only the message is left out.
+// End resolves the incident (health.Sink, INV-41). It records the end while notify is off too; only the message is left out.
 func (s *Service) End(ctx context.Context, incidentID string, reason health.EndReason) error {
 	words, ok := endWords[reason]
 	if !ok {
@@ -525,7 +522,7 @@ func (s *Service) queueOver(ctx context.Context, tx *sql.Tx, inc sysIncident, t 
 	return s.enqueue(ctx, tx, n)
 }
 
-// Delivery reports how far the message of the incident's current level got (health.Sink, INV-55).
+// Delivery reports how far the message of the incident's current level got (health.Sink, INV-42).
 func (s *Service) Delivery(ctx context.Context, incidentID string) (health.Delivery, error) {
 	if !s.on() {
 		return health.Delivery{}, health.ErrSinkOff
@@ -583,13 +580,17 @@ func judgeState(ctx context.Context, q dbtx, inc sysIncident) (health.SendState,
 }
 
 // resendSystem queues the messages of these open incidents again on the channels that have neither got them nor hold them
-// (health.Sink, INV-55). Nothing is written when there is no such channel.
+// (health.Sink, INV-42). Nothing is written when there is no such channel.
 func (s *Service) resendSystem(ctx context.Context, incidentIDs []string) error {
 	if !s.on() {
 		return health.ErrSinkOff
 	}
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		channels, err := channelsNow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		triggers, err := loadTriggers(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -601,6 +602,9 @@ func (s *Service) resendSystem(ctx context.Context, incidentIDs []string) error 
 				return err
 			}
 			if !found || inc.status == string(StatusResolved) {
+				continue
+			}
+			if held, _ := triggers.holds(Notice{Kind: KindIncident, IncidentKind: string(IncidentSystem), Severity: inc.severity}); held {
 				continue
 			}
 			for _, c := range channels {

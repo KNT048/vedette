@@ -11,7 +11,7 @@ import (
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
-// An alert that the database cannot be written (INV-56) goes from channel settings kept in memory: each delivery run keeps a
+// An alert that the database cannot be written (INV-43) goes from channel settings kept in memory: each delivery run keeps a
 // copy, before it writes anything.
 
 const (
@@ -73,7 +73,7 @@ func (s *Service) keepDirect(ctx context.Context) {
 	s.direct.targets, s.direct.trigger, s.direct.quiet, s.direct.loc, s.direct.base = targets, trigger, rules.Quiet, loc, base
 }
 
-// SendDirect sends the alert now without reading or writing the database (health.Sink, INV-56). It returns nil when the same
+// SendDirect sends the alert now without reading or writing the database (health.Sink, INV-43). It returns nil when the same
 // problem was sent not long ago.
 func (s *Service) SendDirect(ctx context.Context, a health.Alert) error {
 	if !s.on() {

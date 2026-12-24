@@ -10,7 +10,7 @@ import (
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
-// HealthChecks is what notify tells core/health about itself (INV-57): a channel that is on and does not deliver.
+// HealthChecks is what notify tells core/health about itself (INV-44): a channel that is on and does not deliver.
 func (s *Service) HealthChecks() []health.Check {
 	return []health.Check{{Name: "notify/channel", Area: health.AreaNotifications, Module: ModuleID, Codes: []health.Code{codeChannelFailing},
 		Run: s.failingChannels, Ended: s.channelEnded}}

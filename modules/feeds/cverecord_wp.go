@@ -152,8 +152,9 @@ func collectionKind(a cnaAffected) string {
 	return ""
 }
 
-// slugVendorsSQL is the condition of a row that names a plugin or theme by its folder.
-const slugVendorsSQL = `r.origin = 'cna' AND r.part = 'a' AND r.vendor IN ('wordpressplugin', 'wordpresstheme')`
+// slugVendorsSQL is the condition of a row that names a plugin or theme by its folder ("+": the rows are looked up by the CVEs of the read,
+// never by the vendor, which names more than ten thousand).
+const slugVendorsSQL = `r.origin = 'cna' AND r.part = 'a' AND +r.vendor IN ('wordpressplugin', 'wordpresstheme')`
 
 // kevSlugView is, for each exploited-list CVE (the CISA and VulnCheck lists, as kevRecordView reads them), the CNA's rows of the
 // plugins and themes its record names by folder, as the matcher's CPE entries, whatever the list's own words for the product are
@@ -161,8 +162,8 @@ const slugVendorsSQL = `r.origin = 'cna' AND r.part = 'a' AND r.vendor IN ('word
 // row never decides "not affected" (VendorList false) and is read as the CVE record's partial list. nvd names the CVEs NVD gives rows
 // for: the rows are then read beside NVD's, only ever saying "affected".
 func kevSlugView(ctx context.Context, q queryer, only ...string) (aff map[string][]AffectedRow, nvd map[string]bool, err error) {
-	filter, args := onlyCVEs("r.cve", only)
-	got, err := readRanges(ctx, q, `WHERE `+slugVendorsSQL+` AND `+genericRowSQL+` AND r.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`+filter, args...)
+	listed, args := kevCVEs("r.cve", only)
+	got, err := readRanges(ctx, q, `WHERE `+slugVendorsSQL+` AND `+genericRowSQL+` AND `+listed, args...)
 	if err != nil {
 		return nil, nil, err
 	}

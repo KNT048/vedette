@@ -145375,9 +145375,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetRelease(val string) {
 // rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no
 // AI can run); waiting = a named party is still working on it and Vedette decides it by itself then
 // (the distribution is triaging it or has not listed it yet, NVD has not listed the versions);
-// undecided = no published source says whether this version is affected and nothing is under way;
-// update = the program needs an update already, and the CVE is judged again once it is installed
-// (deferred).
+// undecided = Vedette found no published answer for this version and nothing is under way; update =
+// the program needs an update already, and the CVE is judged again once it is installed (deferred).
 type FindingsGetFindingsPossibleOKItemsItemGroup string
 
 const (
@@ -151023,9 +151022,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetRelease(val string) {
 // rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no
 // AI can run); waiting = a named party is still working on it and Vedette decides it by itself then
 // (the distribution is triaging it or has not listed it yet, NVD has not listed the versions);
-// undecided = no published source says whether this version is affected and nothing is under way;
-// update = the program needs an update already, and the CVE is judged again once it is installed
-// (deferred).
+// undecided = Vedette found no published answer for this version and nothing is under way; update =
+// the program needs an update already, and the CVE is judged again once it is installed (deferred).
 type FindingsGetFindingsReviewOKItemsItemGroup string
 
 const (

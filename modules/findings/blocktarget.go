@@ -208,6 +208,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: reading the CVEs of fix blocks: %w", err)
 	}
+	readsCVEs(ctx, keys(cves))
 	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, keys(cves)))
 	if err != nil {
 		markPartial(ctx)

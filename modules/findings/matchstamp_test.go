@@ -290,3 +290,123 @@ func TestMatchStamp_WindowsUpdatesLearnedDuringAMatchMatchAgain(t *testing.T) {
 		t.Fatalf("after updates were learned during the last pass: %+v, want the device matched before them matched again", r)
 	}
 }
+
+// What the distributions' data says is read by the devices that run their packages alone: a box's first hours load it distribution by
+// distribution, and a Windows computer, a printer or a switch is not matched again for any of it. The rows are those of a full pass
+// after each step, so a device skipped that did read it would show.
+func TestMatchStamp_ADistributionsDataMatchesItsOwnDevicesAgain(t *testing.T) {
+	t.Parallel()
+	w := newTwin(t)
+	w.pass()
+	w.advance(10 * time.Minute)
+	w.pass()
+	on := func(d string) (ids []string) { // the devices whose match reads distribution d
+		for id, a := range w.inv.match {
+			if slices.Contains(distrosRead(newDevMatch(a, nil, t0).infos), d) {
+				ids = append(ids, id)
+			}
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	ubuntu, debian, all := on("ubuntu"), on("debian"), slices.Sorted(maps.Keys(w.inv.match))
+	if len(ubuntu) == 0 || len(debian) == 0 || len(ubuntu)+len(debian) >= len(all) {
+		t.Fatalf("Ubuntu %v, Debian %v of %v: the steps would test nothing", ubuntu, debian, all)
+	}
+	edit := func(is func(v Vuln) bool, change func(v *Vuln)) func() {
+		return func() {
+			t.Helper()
+			vulns, n := slices.Clone(w.feeds.vulns), 0
+			for i := range vulns {
+				if is(vulns[i]) {
+					vulns[i].Distro = slices.Clone(vulns[i].Distro)
+					change(&vulns[i])
+					n++
+				}
+			}
+			if n == 0 {
+				t.Fatal("no entry to change")
+			}
+			w.feeds.vulns = vulns
+		}
+	}
+	rowOf := func(v Vuln, d string) int {
+		return slices.IndexFunc(v.Distro, func(f DistroFix) bool { return f.Distro == d })
+	}
+	listedWith := func(d string) func(v Vuln) bool {
+		return func(v Vuln) bool { return v.Vendor != "" && rowOf(v, d) >= 0 }
+	}
+	refix := func(d string) func(v *Vuln) { return func(v *Vuln) { v.Distro[rowOf(*v, d)].Fixed = "999.0-1" } }
+	every := func(Vuln) bool { return true }
+	unnamed := func(v Vuln) bool { return v.CVE == "CVE-2026-9990011" }
+	heldBy := map[string][]string{} // by CVE, the devices with a finding or a question of it
+	for _, id := range all {
+		rows, err := readDeviceRows(t.Context(), w.skip.db.Reader(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for cve := range rows.cves() {
+			heldBy[cve] = append(heldBy[cve], id)
+		}
+	}
+	scored := "" // a CVE some devices hold a finding of, its score low
+	for _, v := range w.feeds.vulns {
+		if n := len(heldBy[v.CVE]); n > 0 && n < len(all) && v.EPSS < 0.4 && !v.Ransomware {
+			scored = v.CVE
+		}
+	}
+	limited := ""
+	for cve, l := range platformLimits {
+		if l.Fixed != nil {
+			limited = cve
+		}
+	}
+	for _, c := range []struct {
+		name string
+		want []string
+		do   func()
+	}{
+		{"Ubuntu's fixed releases of exploited CVEs", ubuntu, edit(listedWith("ubuntu"), refix("ubuntu"))},
+		{"Debian's fixed releases of exploited CVEs", debian, edit(listedWith("debian"), refix("debian"))},
+		{"Debian's feed is on, and holds these packages", debian, func() {
+			loading, kept := map[string]bool{"debian": true}, map[string][]string{"debian": {"openssl"}}
+			edit(every, func(v *Vuln) { v.DistroLoading, v.DistroKept = loading, kept })()
+		}},
+		{"Ubuntu's files were read", ubuntu, func() {
+			fresh := map[string]DistroFresh{"ubuntu": {Releases: []string{"24.04"}, ContentAt: t0}}
+			edit(every, func(v *Vuln) { v.DistroFresh = fresh })()
+		}},
+		{"a CVE only Debian's packages name", debian, func() {
+			w.feeds.vulns = append(slices.Clone(w.feeds.vulns), Vuln{CVE: "CVE-2026-9990011", NVDAnswered: true, Published: t0,
+				DistroLoading: w.feeds.vulns[0].DistroLoading, DistroKept: w.feeds.vulns[0].DistroKept, DistroFresh: w.feeds.vulns[0].DistroFresh,
+				Distro: []DistroFix{{Distro: "debian", Release: "12", Package: "openssl", Status: "open"}}})
+		}},
+		{"what its record says", debian, edit(unnamed, func(v *Vuln) {
+			v.Stamp, v.VendorRecord = "2", []Affected{{CPE: "cpe:2.3:*:redhat:enterprise_linux:*:*:*:*:*:*:*:*", AffectedOnly: true, VendorCNA: true}}
+		})},
+		{"Debian says nothing of it any more", debian, edit(unnamed, func(v *Vuln) { v.Distro = nil })},
+		{"its record says more, and no package names it", nil, edit(unnamed, func(v *Vuln) { v.Stamp, v.Described = "3", []Described{{}} })},
+		{"scores of CVEs no device has a finding of", nil, edit(func(v Vuln) bool { return heldBy[v.CVE] == nil }, func(v *Vuln) { v.EPSS = 0.93 })},
+		{"a score that stays low", nil, edit(func(v Vuln) bool { return v.CVE == scored }, func(v *Vuln) { v.EPSS += 0.01 })},
+		{"a score that turned high", heldBy[scored], edit(func(v Vuln) bool { return v.CVE == scored }, func(v *Vuln) { v.EPSS = 0.93 })},
+		{"nothing names a CVE some devices have a finding of any more", heldBy[scored], edit(func(v Vuln) bool { return v.CVE == scored }, func(v *Vuln) {
+			*v = Vuln{CVE: v.CVE, NVDAnswered: true, Published: v.Published, Distro: v.Distro, DistroLoading: v.DistroLoading, DistroKept: v.DistroKept, DistroFresh: v.DistroFresh}
+		})},
+		{"and its record says more", heldBy[scored], edit(func(v Vuln) bool { return v.CVE == scored }, func(v *Vuln) { v.Stamp = "4" })},
+		{"a platform-limited CVE's fixed releases", all, func() {
+			w.feeds.vulns = append(slices.Clone(w.feeds.vulns), Vuln{CVE: limited, Vendor: "OpenBSD", Product: "OpenSSH", DateAdded: t0, NVDAnswered: true, Origin: RangeNVD,
+				DistroLoading: w.feeds.vulns[0].DistroLoading, DistroKept: w.feeds.vulns[0].DistroKept, DistroFresh: w.feeds.vulns[0].DistroFresh,
+				Affected: []Affected{{CPE: "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "99.0"}}}})
+		}},
+		{"more of them", all, edit(func(v Vuln) bool { return v.CVE == limited }, func(v *Vuln) {
+			f := platformLimits[limited].Fixed
+			v.Distro = append(v.Distro, DistroFix{Distro: f.Distro, Release: "3.23", Package: f.SourcePackage, Status: "fixed", Fixed: "10.2_p1-r1"})
+		})},
+	} {
+		w.advance(10 * time.Minute)
+		c.do()
+		if r := w.pass(); r.Devices-r.Unchanged != len(c.want) {
+			t.Fatalf("%s: %d of %d devices matched again, want %d: %v", c.name, r.Devices-r.Unchanged, r.Devices, len(c.want), c.want)
+		}
+	}
+}

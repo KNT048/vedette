@@ -163,9 +163,10 @@ WHERE p.cve > ? AND p.body IS NOT NULL AND p.reader <> ? ORDER BY p.cve LIMIT ?`
 const recordReparseReserve = time.Minute
 
 // recordsReparse reads every stored record again with the current reader after a reader change, from the copies the box keeps: no
-// download. It reads the copies whose reader is not the current one, a step at a time; each step writes its records as any read does
-// (writeRecords: the rows, the read time the record had, the changes findings matches again, the copy stamped with the reader), so a
-// re-read that stops (the pull's budget, a restart) goes on with the copies not read yet. Nothing marks the copies up front: that would
+// download. It reads the copies whose reader is not the current one, a step at a time; each step writes what the new reader reads
+// otherwise (writeRecords, with the read time the record had: nearly every record comes out as it is stored, and only the CVEs of the
+// others count as changed for findings), then stamps the copies it read with the reader (settleCopies), so a re-read that stops (the
+// pull's budget, a restart) goes on with the copies not read yet. Nothing marks the copies up front: that would
 // rewrite every copy (about 150 MB) in one transaction, holding the writer and growing the write-ahead log by as much. A copy
 // that does not inflate is dropped; a record the new reader cannot read keeps its rows, as a record the archive holds and the reader
 // cannot read does. Only when a record has no copy of what its rows came from (read before copies were kept, or by a release that does
@@ -223,7 +224,10 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 				run.unreadable++
 				continue
 			}
-			rec.raw, rec.packed, rec.asOf = nil, c.body, c.readAt
+			rec.raw, rec.asOf = nil, c.readAt // its copy stays as it is (settleCopies stamps it)
+			if !c.readAt.Before(now) {        // the box's clock went back since: the record is stored as read now, and its copy with it
+				rec.packed = c.body
+			}
 			recs = append(recs, rec)
 		}
 		if err := s.storeRecords(ctx, run, recs, nil, now); err != nil {
@@ -246,7 +250,7 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 	return s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: cur.From, To: cur.To, Until: cur.Until})
 }
 
-// settleCopies stamps the copies the current reader read with its revision where writeRecords did not (a record it could not read keeps
+// settleCopies stamps the copies the current reader read with its revision, whatever became of their records (one it could not read keeps
 // its rows; one the box no longer keeps has none to write, and the catalogue's pruning drops it): a re-read that goes on does not try
 // them again, and none is left to start another (recordsLeft). It drops the damaged ones. Unless the feed was edited or turned off
 // meanwhile.

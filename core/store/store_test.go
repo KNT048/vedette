@@ -57,6 +57,56 @@ func TestOpenPragmas(t *testing.T) {
 	}
 }
 
+// A read that lasts while much is written makes the write-ahead log grow; once the read is over, the next writes give the space back.
+func TestTheLogGivesItsSpaceBack(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "v.db")
+	db, err := store.Open(t.Context(), path, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	write := func(q string, args ...any) {
+		t.Helper()
+		if err := db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := func() int64 {
+		t.Helper()
+		info, err := os.Stat(path + "-wal")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+	const mb = 1 << 20
+	write(`CREATE TABLE page (id INTEGER PRIMARY KEY, body BLOB)`)
+	read, err := db.Reader().BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := read.QueryRowContext(t.Context(), `SELECT count(*) FROM page`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		write(`INSERT INTO page (body) VALUES (zeroblob(?))`, 8*mb)
+	}
+	if got := log(); got < 80*mb {
+		t.Fatalf("the log is %d MB while the read lasts: this test proves nothing", got/mb)
+	}
+	if err := read.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 { // the first moves the log into the database file, the next starts it again from its beginning
+		write(`INSERT INTO page (body) VALUES (randomblob(100))`)
+	}
+	if got := log(); got > 64*mb {
+		t.Errorf("the log still takes %d MB", got/mb)
+	}
+}
+
 // Every reader connection, not only the first, has the bigger cache, memory-mapped reads and in-memory temp storage: the pragmas
 // are part of the connection string, so a connection the pool opens later gets them too.
 func TestReaderPragmasOnEveryConnection(t *testing.T) {

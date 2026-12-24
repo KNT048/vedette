@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
@@ -29,71 +28,10 @@ type possibleChecker struct {
 	sharing func(context.Context) bool
 }
 
-// recordCache keeps Record's answers by CVE while the feeds' stamps (MatchStamp, PullStamp) stay and for at most pinnedTTL: a record's
-// text, rows and stamp change only with a pull, and the reporting window (Kept) by the day. The lists mark the older-build group from
-// every possible CVE's record at each read (findings markOlderBuilds), several hundred CVEs of four reads each.
-type recordCache struct {
-	mu    sync.Mutex
-	stamp string
-	at    time.Time
-	m     map[string]findings.CVERecordText
-	used  map[string]bool // the CVEs a read other than the warm-reads job's asked for since the job's last renewal (refreshRecords)
-}
-
-func (c *recordCache) get(ctx context.Context, stamp string, now time.Time, cve string) (findings.CVERecordText, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.m == nil || c.stamp != stamp || now.Sub(c.at) >= pinnedTTL || now.Before(c.at) {
-		c.m, c.stamp, c.at = map[string]findings.CVERecordText{}, stamp, now
-	}
-	if ctx.Value(warmKey{}) == nil {
-		if c.used == nil {
-			c.used = map[string]bool{}
-		}
-		c.used[cve] = true
-	}
-	r, ok := c.m[cve]
-	return r, ok
-}
-
-func (c *recordCache) put(stamp, cve string, r findings.CVERecordText) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.stamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
-		c.m[cve] = r
-	}
-}
-
-// refreshRecords reads again the kept records read since its last run and puts them in at once under stamp (the stamps read before), as refreshPinned
-// does for the entries: a list never finds them missing while they are read. Nothing is put in when a stamp moved during the read.
-func (c possibleChecker) refreshRecords(ctx context.Context, stamp string, now time.Time) error {
-	if c.records == nil {
-		return nil
-	}
-	c.records.mu.Lock()
-	var cves []string
-	for cve := range c.records.m {
-		if c.records.used[cve] { // the records read since the last renewal: the others leave the kept set
-			cves = append(cves, cve)
-		}
-	}
-	c.records.used = nil
-	c.records.mu.Unlock()
-	if len(cves) == 0 {
-		return nil
-	}
-	fresh, err := c.readRecords(ctx, cves)
-	if err != nil {
-		return err
-	}
-	if moved, err := feedsStamps(ctx, c.feeds); err != nil || moved != stamp {
-		return err
-	}
-	c.records.mu.Lock()
-	c.records.m, c.records.stamp, c.records.at = fresh, stamp, now
-	c.records.mu.Unlock()
-	return nil
-}
+// recordCache keeps Record's answers by CVE (cveKept): a record's text, rows and stamp change only when a pull writes the CVE, and the
+// reporting window (Kept) by the day. The lists mark the older-build group from every possible CVE's record at each read (findings
+// markOlderBuilds), several hundred CVEs of four reads each.
+type recordCache = cveKept[findings.CVERecordText]
 
 // clone gives each caller its own slices of a kept answer.
 func cloneRecord(r findings.CVERecordText) findings.CVERecordText {
@@ -120,74 +58,40 @@ type readyError string
 func (e readyError) Error() string { return string(e) }
 
 func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERecordText, error) {
-	if c.records == nil {
-		return c.readRecord(ctx, cve)
-	}
-	ms, err := c.feeds.MatchStamp(ctx)
-	if err != nil {
-		return findings.CVERecordText{}, err
-	}
-	ps, err := c.feeds.PullStamp(ctx)
-	if err != nil {
-		return findings.CVERecordText{}, err
-	}
-	stamp := ms + "\x00" + ps
-	if r, ok := c.records.get(ctx, stamp, time.Now(), cve); ok {
-		return cloneRecord(r), nil
-	}
-	r, err := c.readRecord(ctx, cve)
-	if err != nil {
-		return r, err
-	}
-	c.records.put(stamp, cve, cloneRecord(r))
-	return r, nil
+	got, err := c.Records(ctx, []string{cve})
+	return got[cve], err
 }
 
 // Records is Record of each of these CVEs (findings.RecordsReader): the kept ones, the others read together, the window's reading and
 // the record stamps once for all of them (a list's older-build group reads several hundred records at a time).
 func (c possibleChecker) Records(ctx context.Context, cves []string) (map[string]findings.CVERecordText, error) {
-	out := make(map[string]findings.CVERecordText, len(cves))
-	stamp := ""
-	if c.records != nil {
-		var err error
-		if stamp, err = feedsStamps(ctx, c.feeds); err != nil {
-			return nil, err
-		}
+	if c.records == nil {
+		return c.readRecords(ctx, cves)
 	}
-	var miss []string
-	for _, cve := range cves {
-		if _, done := out[cve]; done || slices.Contains(miss, cve) {
-			continue
-		}
-		if c.records != nil {
-			if r, ok := c.records.get(ctx, stamp, time.Now(), cve); ok {
-				out[cve] = cloneRecord(r)
-				continue
-			}
-		}
-		miss = append(miss, cve)
+	at, err := c.records.follow(ctx, c.feeds, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	out, miss := c.records.get(ctx, cves)
+	for cve, r := range out {
+		out[cve] = cloneRecord(r)
+	}
+	if len(miss) == 0 {
+		return out, nil
 	}
 	read, err := c.readRecords(ctx, miss)
 	if err != nil {
 		return nil, err
 	}
+	keep := make(map[string]findings.CVERecordText, len(read))
 	for cve, r := range read {
-		if c.records != nil {
-			c.records.put(stamp, cve, cloneRecord(r))
-		}
-		out[cve] = r
+		out[cve], keep[cve] = r, cloneRecord(r)
 	}
-	return out, nil
+	return out, c.records.put(ctx, c.feeds, at, keep)
 }
 
-// readRecord is Record read from the catalogue.
-func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.CVERecordText, error) {
-	got, err := c.readRecords(ctx, []string{cve})
-	return got[cve], err
-}
-
-// readRecords is readRecord of each of these CVEs: the brief of each, then one reading of the window and of the record stamps for
-// the CVEs the catalogue holds. A CVE it does not hold has the zero record, as readRecord gives, without reading the window.
+// readRecords is Records read from the catalogue: the brief of each, then one reading of the window and of the record stamps for
+// the CVEs the catalogue holds. A CVE it does not hold has the zero record, without reading the window.
 func (c possibleChecker) readRecords(ctx context.Context, cves []string) (map[string]findings.CVERecordText, error) {
 	out := make(map[string]findings.CVERecordText, len(cves))
 	briefs := make(map[string]feeds.Brief, len(cves))

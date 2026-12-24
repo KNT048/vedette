@@ -286,6 +286,41 @@ func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {
 	_ = router
 }
 
+// dropFeedsTables drops every table of feeds but those of keep.
+func dropFeedsTables(t *testing.T, s *stack, keep []string) {
+	t.Helper()
+	ctx := t.Context()
+	rows, err := s.d.DB.Reader().QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'feeds\_%' ESCAPE '\'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drop []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(keep, n) {
+			drop = append(drop, n)
+		}
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for len(drop) > 0 { // a table another one references goes after it
+		var left []string
+		for _, n := range drop {
+			if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, `DROP TABLE `+n); return err }); err != nil {
+				left = append(left, n)
+			}
+		}
+		if len(left) == len(drop) {
+			t.Fatalf("could not drop %v", left)
+		}
+		drop = left
+	}
+}
+
 // The kept entries read no feeds table but those feeds watches for them (feeds.MatchTables) and feeds_source (MatchChange.Global): with
 // every other one gone, the exploited lists' part, the products, the catalogue entries and a scope's reach (read whole, and from an
 // earlier state's after a write) are still built. A read of an unwatched table would keep an entry older than its data. Some stay all the same: feeds_epss_hist and feeds_epss_baseline (the exploited lists' query
@@ -305,35 +340,7 @@ func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	for _, n := range feeds.MatchTables() {
 		keep[n] = true
 	}
-	rows, err := s.d.DB.Reader().QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'feeds\_%' ESCAPE '\'`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var drop []string
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		if !keep[n] {
-			drop = append(drop, n)
-		}
-	}
-	if err := rows.Close(); err != nil {
-		t.Fatal(err)
-	}
-	for len(drop) > 0 { // a table another one references goes after it
-		var left []string
-		for _, n := range drop {
-			if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, `DROP TABLE `+n); return err }); err != nil {
-				left = append(left, n)
-			}
-		}
-		if len(left) == len(drop) {
-			t.Fatalf("could not drop %v", left)
-		}
-		drop = left
-	}
+	dropFeedsTables(t, s, slices.Collect(maps.Keys(keep)))
 	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
 	g, err := kept.keptState(ctx)
 	if err != nil {
@@ -439,6 +446,126 @@ func TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce(t *testing.T) {
 	}
 	if want := map[string]int{"CVE-2026-93002": 1}; !reflect.DeepEqual(built, want) {
 		t.Errorf("the catalogue entries were built %v, want %v", built, want)
+	}
+}
+
+// The entries a match is building are not built again by one that begins after a feed's next page (a large device's take longer than a
+// pull takes to write it), nor lost to the next match when a page of the UI reads pinned entries meanwhile; those of a build that went
+// wrong are built again, and so are those that name a product whose release lines were written meanwhile.
+func TestWiringKeptMatchEntriesUnderWayOutliveAWrite(t *testing.T) {
+	t.Parallel()
+	const page = `UPDATE feeds_cve SET description = 'x' WHERE cve = 'CVE-2026-93003'`
+	const itsLine = `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES ('acme', 'router_os', '5', 'endoflife-date', '2025-06-01')`
+	for _, c := range []struct {
+		name, write string
+		fails, own  bool // the build under way goes wrong; the next match builds its own
+	}{
+		{"a page of a pull", page, false, false},
+		{"a page of a pull, and the build goes wrong", page, true, false},
+		{"release lines of what it names", itsLine, false, true}, // the build may have read them before the write
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			s := newStack(t)
+			router, _ := keptCatalogue(t, s)
+			fs, err := feedsService(*s.d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := t.Context()
+			scope := findings.NewMatchScope([]findings.Asset{router}, nil)
+			cache := &vulnCache{}
+			kept := findingsFeeds{st: fs.Store(), cache: cache}
+			var mu sync.Mutex
+			built := map[string]int{}
+			waits := make(chan struct{}, 4) // a match waits for entries another one builds
+			cache.testAwait = func(cves []string) {
+				if cves != nil {
+					waits <- struct{}{}
+				}
+			}
+			type answer struct {
+				vs  []findings.Vuln
+				err error
+			}
+			second := make(chan answer, 1)
+			cache.testBuilt = func(cves []string) {
+				if cves == nil {
+					return
+				}
+				mu.Lock()
+				for _, cve := range cves {
+					built[cve]++
+				}
+				first := built["CVE-2026-93002"] == 1 && len(cves) == 1 && cves[0] == "CVE-2026-93002"
+				mu.Unlock()
+				if !first {
+					return
+				}
+				if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, c.write); return err }); err != nil {
+					t.Error(err)
+				}
+				cache.mu.Lock()
+				state := cache.match
+				cache.mu.Unlock()
+				if _, err := kept.MatchSet(ctx, findings.NewMatchScope(nil, []string{"CVE-2026-93003"})); err != nil { // a page of the UI
+					t.Error(err)
+				}
+				cache.mu.Lock()
+				if cache.match != state {
+					t.Error("a pinned read moved the matches' state")
+				}
+				cache.mu.Unlock()
+				go func() {
+					vs, err := kept.MatchSet(ctx, scope)
+					second <- answer{vs, err}
+				}()
+				select { // the next match, in a state of its own
+				case <-waits:
+					if c.own {
+						t.Error("the next match waits for a build that may be older than the write")
+					}
+				case got := <-second:
+					if !c.own {
+						t.Error("the next match built again what this one is building")
+					}
+					second <- got
+				}
+				if c.fails {
+					panic("the build goes wrong")
+				}
+			}
+			var first []findings.Vuln
+			panicked := func() (did bool) {
+				defer func() { did = recover() != nil }()
+				first, err = kept.MatchSet(ctx, scope)
+				return false
+			}()
+			if panicked != c.fails || err != nil {
+				t.Fatalf("the first match: panicked %v, %v", panicked, err)
+			}
+			got := <-second
+			if got.err != nil {
+				t.Fatal(got.err)
+			}
+			want := readSet(ctx, t, findingsFeeds{st: fs.Store()}, scope)
+			slices.SortStableFunc(got.vs, func(a, b findings.Vuln) int { return strings.Compare(a.CVE, b.CVE) })
+			if findings.ParseCPEs(got.vs); !reflect.DeepEqual(got.vs, want) {
+				t.Errorf("the next match got %+v, want %+v", got.vs, want)
+			}
+			if first != nil && !slices.Equal(cvesOf(first), cvesOf(want)) {
+				t.Errorf("the first match got %v, want %v", cvesOf(first), cvesOf(want))
+			}
+			n := 1
+			if c.fails || c.own {
+				n = 2
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if built["CVE-2026-93002"] != n {
+				t.Errorf("built %v, want CVE-2026-93002 %d times", built, n)
+			}
+		})
 	}
 }
 

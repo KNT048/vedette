@@ -178,6 +178,96 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 	return out, nil
 }
 
+// keptPinned is the entry of each of cves the match sets' kept entries hold (nil: the catalogue holds nothing of it), as a read of
+// pinned CVEs gives it (what a set reads again, the scores and the line sources' word, read here), and the CVEs they do not hold. It
+// builds none, and leaves the kept state as it is: a page asks every few seconds while a pull writes, and only a match moves the state.
+func (a findingsFeeds) keptPinned(ctx context.Context, cves []string) (map[string]*findings.Vuln, []string, error) {
+	c := a.cache
+	out := make(map[string]*findings.Vuln, len(cves))
+	c.mu.Lock()
+	g := c.match
+	c.mu.Unlock()
+	if g == nil {
+		return out, cves, nil
+	}
+	ch, err := a.st.MatchChanges(ctx, g.seq) // what the state's entries do not say yet
+	if err != nil {
+		return nil, nil, err
+	}
+	if now := c.clock(); ch.All || ch.Global != g.global || now.Sub(g.born) >= matchKeepMax || now.Before(g.born) {
+		return out, cves, nil
+	}
+	changed, lines := setOf(ch.CVEs), setOf(ch.Products)
+	current := func(cve string, products []string) bool {
+		return !changed[cve] && (len(lines) == 0 || !slices.ContainsFunc(products, func(p string) bool { return lines[p] }))
+	}
+	var have []findings.Vuln
+	var rest []string
+	c.mu.Lock()
+	list := &keptList{} // the exploited lists' entries, sorted by CVE, when they are made; g.cves holds no CVE on a list
+	if k := g.list; k != nil && ended(k.done) && k.err == nil {
+		list = k
+	}
+	for _, cve := range cves {
+		if i, ok := slices.BinarySearchFunc(list.vulns, cve, func(v findings.Vuln, cve string) int { return strings.Compare(v.CVE, cve) }); ok && current(cve, list.lines[cve]) {
+			have = append(have, list.vulns[i])
+			continue
+		}
+		e := g.cves[cve]
+		switch {
+		case e == nil || !ended(e.done) || e.err != nil || !current(cve, e.lines):
+			rest = append(rest, cve)
+		case e.v == nil:
+			out[cve] = nil
+		default:
+			have = append(have, *e.v)
+		}
+	}
+	c.mu.Unlock()
+	if len(have) == 0 {
+		return out, rest, nil
+	}
+	ids := cvesIn(have)
+	scores, err := a.st.EPSSOf(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := a.withLines(ctx, have); err != nil {
+		return nil, nil, err
+	}
+	for i := range have {
+		v := clipVuln(have[i])
+		v.EPSS = scores[v.CVE]
+		out[v.CVE] = &v
+	}
+	return out, rest, nil
+}
+
+func cvesIn(vs []findings.Vuln) []string {
+	out := make([]string, len(vs))
+	for i := range vs {
+		out[i] = vs[i].CVE
+	}
+	return out
+}
+
+func setOf(xs []string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
+	}
+	return m
+}
+
+func ended(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
+
 // keptState is the kept entries as of feeds' journal now: the same state when nothing changed, a state that follows it when some CVEs
 // changed, or an empty one (no state yet, or a change of what every entry reads).
 func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
@@ -214,19 +304,12 @@ func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
 	}
 }
 
-// next is the state that follows g once ch.CVEs and the release lines of ch.Products changed (under the cache's lock): g's finished
-// entries of the other CVEs that name none of those products, and g's list, products and reaches to make its own from (the products
-// and reaches read no release lines). An entry still being built is built again here: a build that fails then never stays in a newer
-// state.
+// next is the state that follows g once ch.CVEs and the release lines of ch.Products changed (under the cache's lock): g's entries of
+// the other CVEs that name none of those products, and g's list, products and reaches to make its own from (the products and reaches
+// read no release lines). An entry still being built comes along too, but when release lines changed (which products it names is not
+// known yet): the build of a large device's entries takes longer than a pull takes to write its next page.
 func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
-	changed := make(map[string]bool, len(ch.CVEs))
-	for _, cve := range ch.CVEs {
-		changed[cve] = true
-	}
-	lines := make(map[string]bool, len(ch.Products))
-	for _, p := range ch.Products {
-		lines[p] = true
-	}
+	changed, lines := setOf(ch.CVEs), setOf(ch.Products)
 	n := &matchKept{seq: ch.Seq, global: g.global, born: g.born, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names,
 		reach: make(map[[32]byte]*reachSlot, len(g.reach)), tick: g.tick}
 	// n's list and products are made from g's, or, when g made none, from g's own base with every CVE changed since it
@@ -258,12 +341,14 @@ func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
 		if changed[cve] {
 			continue
 		}
-		select {
-		case <-e.done:
-			if e.err == nil && (len(lines) == 0 || !slices.ContainsFunc(e.lines, func(p string) bool { return lines[p] })) {
+		if !ended(e.done) {
+			if len(lines) == 0 {
 				n.cves[cve] = e
 			}
-		default:
+			continue
+		}
+		if e.err == nil && (len(lines) == 0 || !slices.ContainsFunc(e.lines, func(p string) bool { return lines[p] })) {
+			n.cves[cve] = e
 		}
 	}
 	return n
@@ -343,8 +428,16 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 			}
 		}
 	}
-	if base != nil && base.err == nil && len(changed) > 2*len(base.vulns)+1000 {
-		base = nil // more changed CVEs than the list holds (a pull that rewrites every CVE): reading it whole costs less
+	if base != nil && base.err == nil {
+		held := 0
+		for _, cve := range changed {
+			if base.listed[cve] {
+				held++
+			}
+		}
+		if held > max(1000, len(base.vulns)/2) {
+			base = nil // a pull that rewrites most of the list: reading it whole costs less
+		}
 	}
 	if base != nil && base.err == nil && len(changed) == 0 { // only lines no listed entry reads changed (listEntries of nil reads whole)
 		k.vulns, k.listed, k.lines, k.err = base.vulns, base.listed, base.lines, nil
@@ -751,7 +844,8 @@ func spliceReach(base *keptReach, cves, named, more []string) ([]string, map[str
 
 // keptEntries are the catalogue entries of cves in g, by CVE (nil: the catalogue holds nothing of it): the CVEs no set asked for yet are
 // built here, once, and those another set is building are waited for. The CVEs of another set's build that failed are built again
-// here (the failed build left g); a failure of this set's own build is its answer.
+// here (the failed build left the state it was begun for, and is passed over in one that follows); a failure of this set's own build is its
+// answer.
 func (a findingsFeeds) keptEntries(ctx context.Context, g *matchKept, cves []string) (map[string]*findings.Vuln, error) {
 	c := a.cache
 	out := make(map[string]*findings.Vuln, len(cves))
@@ -762,7 +856,7 @@ func (a findingsFeeds) keptEntries(ctx context.Context, g *matchKept, cves []str
 		c.mu.Lock()
 		for _, cve := range cves {
 			e, ok := g.cves[cve]
-			if !ok {
+			if !ok || ended(e.done) && e.err != nil {
 				if done == nil {
 					done = make(chan struct{})
 				}

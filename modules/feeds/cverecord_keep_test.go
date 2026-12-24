@@ -9,8 +9,8 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// A batch of records reads the keep sets of its own CVEs only (the write holds the database writer): for those CVEs it says what the
-// sets of the whole catalogue say, and nothing about any other.
+// The write of a batch of records asks about its own CVEs only: for them it says what the keep set of the whole catalogue says, and
+// nothing about any other.
 func TestRecordKeepIn_IsTheWholeKeepOfTheBatch(t *testing.T) {
 	t.Parallel()
 	db := seededDB(t)
@@ -54,8 +54,8 @@ VALUES ('CVE-2008-0005', 'exploited', 'ids-local', '2026-05-01T00:00:00.000Z', '
 		}
 		return out
 	}
-	if !maps.Equal(only(whole.have), only(part.have)) || !maps.Equal(only(whole.askable), only(part.askable)) || len(only(part.have)) != 4 || !part.have["CVE-2008-0005"] || !part.askable["CVE-2009-0004"] ||
-		!part.have["CVE-2026-0009"] || part.have["CVE-2026-0002"] || part.cutoff != whole.cutoff {
-		t.Fatalf("batch keep %v %v, whole %v %v", part.have, part.askable, whole.have, whole.askable)
+	if !maps.Equal(only(whole.have), only(part.have)) || len(only(part.have)) != 4 || !part.have["CVE-2008-0005"] || !part.have["CVE-2026-0009"] ||
+		part.have["CVE-2026-0002"] || part.cutoff != whole.cutoff || !whole.askable["CVE-2009-0004"] || whole.askable["CVE-2008-0005"] {
+		t.Fatalf("batch keep %v, whole %v, asked for by ID %v", part.have, whole.have, whole.askable)
 	}
 }

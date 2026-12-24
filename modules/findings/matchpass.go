@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -222,8 +223,13 @@ type matchSet struct {
 	splitAt         time.Time
 	backlog, recent map[string]bool
 	// hashes are the entries' hashes for the match stamps (entryHash), computed when first asked; hashed[i]: 1 done, 2 not hashable.
-	hashes [][32]byte
-	hashed []uint8
+	// distroHashes are the entries' distroHash by distribution.
+	hashes       [][32]byte
+	hashed       []uint8
+	distroHashes map[string][][32]byte
+	// unnamed are the listed entries on no list: nothing in them names a product (NVD and the record have not yet, or never do), so no row
+	// of a device reaches one but a package its distribution data names (devMatch.read, distroCandidates).
+	unnamed map[int]bool
 	// cves is the set's CVEs (what possibleItems reads as the exploited list), computed when first asked (cveSetOnce).
 	cvesOnce sync.Once
 	cves     map[string]bool
@@ -242,7 +248,9 @@ func (m *matchSet) cveSetOnce() map[string]bool {
 	return m.cves
 }
 
-// entryHash is a hash of every field of entry i (matchStamp); ok is false when it cannot be encoded.
+// entryHash is a hash of what the match of any device reads of entry i (matchStamp): every field but the distributions' rows and state,
+// which only a device with packages of one reads (distroHash), and its EPSS score, which only a finding reads (matchStamp). ok is false
+// when it cannot be encoded.
 func (m *matchSet) entryHash(i int) ([32]byte, bool) {
 	if m.hashes == nil {
 		m.hashes, m.hashed = make([][32]byte, len(m.vulns)), make([]uint8, len(m.vulns))
@@ -253,7 +261,14 @@ func (m *matchSet) entryHash(i int) ([32]byte, bool) {
 	case 2:
 		return [32]byte{}, false
 	}
-	b, err := json.Marshal(m.vulns[i])
+	v := m.vulns[i]
+	rows, loading := v.Distro, v.DistroLoading
+	v.Distro, v.DistroLoading, v.DistroKept, v.DistroFirstLoad, v.DistroOn, v.DistroFresh = nil, nil, nil, nil, nil, nil
+	if f := platformLimits[v.CVE].Fixed; f != nil { // read on any device: its own text may name the distribution (platformCheck)
+		v.Distro, v.DistroLoading = rowsOfDistro(rows, f.Distro), map[string]bool{f.Distro: loading[f.Distro]}
+	}
+	v.EPSS = 0
+	b, err := json.Marshal(v)
 	if err != nil {
 		m.hashed[i] = 2
 		return [32]byte{}, false
@@ -262,14 +277,61 @@ func (m *matchSet) entryHash(i int) ([32]byte, bool) {
 	return m.hashes[i], true
 }
 
+func rowsOfDistro(rows []DistroFix, distro string) (out []DistroFix) {
+	for _, r := range rows {
+		if r.Distro == distro {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// distroHash is a hash, by entry, of what the match of a device with packages of distribution d reads beside entryHash: the entry's rows
+// of d's data and d's state (whether its feeds are on, loading, fresh and what they kept). ok is false when one cannot be encoded.
+func (m *matchSet) distroHash(d string) (out [][32]byte, ok bool) {
+	if out, ok = m.distroHashes[d]; ok {
+		return out, true
+	}
+	out = make([][32]byte, len(m.vulns))
+	var at [5]uintptr // the maps the last entry's state was read from: the entries of a pass share them
+	var state []byte
+	for i, v := range m.vulns {
+		if now := [5]uintptr{mapAt(v.DistroLoading), mapAt(v.DistroKept), mapAt(v.DistroFirstLoad), mapAt(v.DistroOn), mapAt(v.DistroFresh)}; state == nil || now != at {
+			b, err := json.Marshal([]any{v.DistroLoading[d], v.DistroKept[d], v.DistroFirstLoad[d], v.DistroOn[d], v.DistroFresh[d]})
+			if err != nil {
+				return nil, false
+			}
+			at, state = now, b
+		}
+		b := state
+		if rows := rowsOfDistro(v.Distro, d); len(rows) > 0 {
+			r, err := json.Marshal(rows)
+			if err != nil {
+				return nil, false
+			}
+			b = slices.Concat(state, r)
+		}
+		out[i] = sha256.Sum256(b)
+	}
+	if m.distroHashes == nil {
+		m.distroHashes = map[string][][32]byte{}
+	}
+	m.distroHashes[d] = out
+	return out, true
+}
+
+func mapAt[M ~map[K]V, K comparable, V any](m M) uintptr { return reflect.ValueOf(m).Pointer() }
+
 func newMatchSet(vulns []Vuln) *matchSet {
-	m := &matchSet{vulns: vulns, byVendor: map[string][]int{}, byMaker: map[string][]int{}, byPkg: map[string][]int{}}
+	m := &matchSet{vulns: vulns, unnamed: map[int]bool{}, byVendor: map[string][]int{}, byMaker: map[string][]int{}, byPkg: map[string][]int{}}
 	for i, v := range vulns {
-		if v.Vendor != "" || v.Product != "" || len(entryVendors(v)) == 0 {
+		vendors := entryVendors(v)
+		if v.Vendor != "" || v.Product != "" || len(vendors) == 0 {
 			m.listed = append(m.listed, i)
+			m.unnamed[i] = v.Vendor == "" && v.Product == ""
 			continue
 		}
-		for _, vn := range entryVendors(v) {
+		for _, vn := range vendors {
 			if l := m.byVendor[vn]; len(l) == 0 || l[len(l)-1] != i {
 				m.byVendor[vn] = append(l, i)
 			}

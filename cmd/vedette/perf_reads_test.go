@@ -80,7 +80,7 @@ func TestPerfReads(t *testing.T) {
 	h := findings.NewFindingHandlers(t.Context(), svc, inv, feed, reg)
 	if os.Getenv("VEDETTE_PERF_WARM") != "" { // the warm-reads job's first run, as at a start, before any route is asked
 		t0 := time.Now()
-		if err := (&readWarmer{}).run(ctx, feed, &checker, nil); err != nil {
+		if err := (&readWarmer{}).run(ctx, feed, &checker, nil, func(context.Context) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("warm-reads run: %d ms", time.Since(t0).Milliseconds())
@@ -134,15 +134,15 @@ func TestPerfReads(t *testing.T) {
 	before := heap()
 	defer func() { // what the kept entries and records hold once every route ran (the caches stay reachable through feed and checker)
 		after := heap()
-		feed.cache.mu.Lock()
-		pinned := len(feed.cache.pinned)
-		feed.cache.mu.Unlock()
+		feed.cache.pinned.mu.Lock()
+		pinned := len(feed.cache.pinned.m)
+		feed.cache.pinned.mu.Unlock()
 		checker.records.mu.Lock()
 		records := len(checker.records.m)
 		checker.records.mu.Unlock()
-		feed.cache.mu.Lock()
-		feed.cache.pinned = nil
-		feed.cache.mu.Unlock()
+		feed.cache.pinned.mu.Lock()
+		feed.cache.pinned.m = nil
+		feed.cache.pinned.mu.Unlock()
 		checker.records.mu.Lock()
 		checker.records.m = nil
 		checker.records.mu.Unlock()
@@ -291,7 +291,7 @@ func TestPerfKeptReads(t *testing.T) {
 	exec(`DELETE FROM fnd_reads_kept`)
 	h, feed := process()
 	t0 := time.Now()
-	if err := (&readWarmer{}).run(ctx, feed, nil, h); err != nil { // the job's start: reads the feeds, starts the kept lists
+	if err := (&readWarmer{}).run(ctx, feed, nil, h, h.KeepDisplay); err != nil { // the job's start: reads the feeds, starts the kept lists
 		t.Fatal(err)
 	}
 	_, _, err = page(h)

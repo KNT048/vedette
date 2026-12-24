@@ -1,5 +1,6 @@
 {
   "close": "Close",
+  "hideMessage": "Hide message",
   "done": "Done",
   "infoAbout": "About {{topic}}",
   "infoAboutThis": "More about this",
@@ -428,9 +429,6 @@
     "themeSystem": "System",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "motion": "Motion",
-    "motionSystem": "As this computer is set",
-    "motionFull": "Always on",
     "logout": "Sign out",
     "group": {
       "monitor": "Monitor",
@@ -450,9 +448,27 @@
     },
     "groupWaiting": "waiting: {{parts}}",
     "groupHere": "holds this page",
+    "logoHome": "home page",
     "search": {
       "label": "Search this box",
-      "placeholder": "Search CVEs, products, IPs"
+      "placeholder": "Search CVEs, products, IPs",
+      "results": "Pages, actions and lookups",
+      "recent": "Opened last",
+      "actions": "Do something",
+      "cve": "Open {{id}}",
+      "look": "Look up \u201c{{q}}\u201d on this box",
+      "do": {
+        "addDevice": "Add a device",
+        "scan": "Scan now",
+        "addLogSource": "Add a log source",
+        "backup": "Back up now"
+      },
+      "doWords": {
+        "addDevice": "new create inventory computer server printer",
+        "scan": "network check nmap start",
+        "addLogSource": "syslog firewall sender new",
+        "backup": "download save export copy"
+      }
     },
     "fresh": {
       "ok": "Threat data up to date",
@@ -692,5 +708,21 @@
     "outdated": "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again to update it (the same command and token, or a new token for this machine); it then reports within five minutes of an ask.",
     "askOff": "Update the reporter first",
     "openAgent": "Open the device's agent"
+  },
+  "fresh": {
+    "justNow": "Updated just now",
+    "updated": "Updated {{time}}",
+    "refresh": "Refresh this list",
+    "done": "List updated.",
+    "failed": "Could not update. Showing the list as of {{time}}."
+  },
+  "form": {
+    "discardTitle": "Discard what you typed?",
+    "discardBody": "It has not been saved.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "showSecret": "Show what you typed",
+    "hideSecret": "Hide what you typed",
+    "copyFailed": "Could not copy. Select the text and copy it by hand."
   }
 }

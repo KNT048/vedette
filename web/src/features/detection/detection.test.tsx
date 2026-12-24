@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
@@ -58,6 +58,27 @@ describe('intrusion detection page', () => {
     await u.click(within(drawer).getAllByRole('link', { name: 'Open the full page' })[0]!)
     expect(await screen.findByRole('heading', { level: 1, name: 'QNAP.Photo.Station.Path.Traversal' }, T)).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Finding on / }, T)).toHaveAttribute('href', expect.stringMatching(/^\/findings\//))
+  })
+
+  it('narrows the alerts by severity, each choice with its count, and keeps the choice in the address', async () => {
+    const u = userEvent.setup()
+    const asked: string[] = []
+    server.events.on('request:start', ({ request }) => { const url = new URL(request.url); if (url.pathname.endsWith('/detection/alerts')) asked.push(url.searchParams.get('severity') ?? '') })
+    renderApp('/detection')
+    const table = () => screen.getByRole('table', { name: 'Intrusion alerts' })
+    await screen.findByRole('table', { name: 'Intrusion alerts' }, T)
+    const choices = within(screen.getByRole('radiogroup', { name: 'Severity' }))
+    expect(choices.getByRole('radio', { name: /^All 4$/ })).toBeChecked()
+    // only the severities the range has
+    expect(choices.queryByRole('radio', { name: /^Info/ })).toBeNull()
+    await u.click(choices.getByRole('radio', { name: /^Critical 1$/ }))
+    await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(2))
+    expect(within(table()).getByRole('link', { name: 'QNAP.Photo.Station.Path.Traversal' })).toBeInTheDocument()
+    expect(asked.at(-1)).toBe('critical')
+    // the chosen one again: every severity
+    await u.click(choices.getByRole('radio', { name: /^Critical 1$/ }))
+    await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(5))
+    server.events.removeAllListeners()
   })
 
   it('with IPS events coming in, the row has no link to the alerts list it sits above (no jump to the page it is on)', async () => {

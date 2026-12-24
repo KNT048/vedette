@@ -957,6 +957,7 @@ const offset = z.string().regex(/^[0-9]{1,6}$/).optional().describe('Items to sk
 const limit = z.string().regex(/^[0-9]{1,3}$/).optional().describe(`Items of the page, 1 to ${PAGE_MAX} (default ${PAGE_DEFAULT}; above: ${PAGE_MAX})`)
 const q = z.string().max(200).optional().describe('Search: device name or address, software, CVE id')
 const statusFilter = z.string().max(200).optional().describe('Comma-separated open statuses (OpenStatus); an unknown value: 400 bad_filter')
+const severityFilter = z.string().max(20).optional().describe('Only the findings Home\'s "By severity" counts in one band: critical, high, medium, low, or unscored (no score, and a score of 0.0); an unknown value: 400 bad_filter. A list narrowed by it is computed on the request')
 const deviceFilter = z.string().max(96).optional().describe('One device')
 const handleNote = z.string().max(500).describe('Required (at least 3 characters) for false_positive, not_relevant and accepted')
 
@@ -967,13 +968,13 @@ const okOutcome = z.object({ ok: z.literal(true), ...withOutcome })
 export const endpoints = defineEndpoints([
   // The findings model: lists grouped on the server, the finding's View, handling, Home.
   { method: 'get', path: '/findings/devices', summary: 'By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
-    query: z.object({ q, status: statusFilter, device: deviceFilter.describe('One device: its Findings tab'),
+    query: z.object({ q, status: statusFilter, severity: severityFilter, device: deviceFilter.describe('One device: its Findings tab'),
       devices: z.string().max(PAGE_MAX * 97).regex(/^[^,]{1,96}(,[^,]{1,96})*$/).optional().describe(`Comma-separated device ids, at most ${PAGE_MAX}: only these devices (more: 400 bad_filter)`),
       cve: cve.optional().describe('Only the open findings of exactly this CVE, in the blocks the list shows without it'),
       ignored: z.enum(['true', 'false']).optional().describe('true: only ignored devices (the Ignored devices tab); default false: none of them'), offset, limit }),
     response: DeviceCards, example: { query: {} } },
   { method: 'get', path: '/findings/fixes', summary: 'By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
-    query: z.object({ q, status: statusFilter, offset, limit }), response: FixCards, example: { query: {} } },
+    query: z.object({ q, status: statusFilter, severity: severityFilter, offset, limit }), response: FixCards, example: { query: {} } },
   { method: 'get', path: '/findings/possible', summary: 'Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, state: z.enum(['possible', 'proposal', 'settled']).optional().describe('One state; absent: every row but the settled ones'), offset, limit }),
     response: PossibleList, example: { query: {} } },

@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Menu, PanelLeft, Search } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { RevokedBanner } from '@/features/core/UpdateSignals'
 import { TwoStepAsk } from '@/features/core/TwoStepPrompt'
 import { PageModule } from '@/lib/v1'
@@ -11,13 +11,19 @@ import { OutcomeFollower } from '@/components/common/OutcomeFollower'
 import { Slot } from '@/components/common/Slot'
 import { SampleDataNote } from '@/components/common/SampleDataNote'
 import { useDeepLinkTarget } from '@/components/common/DependencyLink'
-import { Tooltip } from '@/components/ui/tooltip'
 import { Dialog, DialogTrigger, DrawerContent } from '@/components/ui/dialog'
 import { shellNamespaces } from './feature'
 import { PipelineStatus } from './PipelineStatus'
-import { Brand, NavList, Sidebar, UserMenu } from './Sidebar'
+import { rememberPage } from './commands'
+import { settingsSections } from './feature'
+import { Brand, HomeLink, NavList, Sidebar, UserMenu } from './Sidebar'
+import { ShellSearch } from './ShellSearch'
 import { navItemOf, useNavState } from './nav'
 import { useWarmLinks } from './warm'
+import { useViewMotion } from './viewMotion'
+import { PageIcon } from '@/lib/pageIcon'
+import { useCurrentNavPlace } from '@/lib/navPlace'
+import { useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { DEMO } from '@/demo/demo'
 
@@ -55,7 +61,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
   useWarmLinks()
   useDeepLinkTarget() // docs/UI.md §0: a deep link's #field is focused once its page has drawn it
   const closeByLink = () => { byLink.current = true; setOpen(false) }
-  const collapse = nav.rail ? t('layout.expand') : t('layout.collapse')
+  const item = navItemOf(loc.pathname)
   return (
     <div className={cn('min-h-dvh lg:grid', nav.rail ? 'lg:grid-cols-[60px_minmax(0,1fr)]' : 'lg:grid-cols-[228px_minmax(0,1fr)]')}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2">{t('layout.skip')}</a>
@@ -66,12 +72,10 @@ export function Layout({ loading = false }: { loading?: boolean }) {
       <div className="flex min-w-0 flex-col">
         {/* The menu button is the Dialog's trigger, so Esc and ✕ give focus back to it (WCAG 2.4.3); a link gives it to #main. */}
         <Dialog open={open} onOpenChange={(v) => { if (v) byLink.current = false; setOpen(v) }}>
-          <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-rule bg-topbar px-3 backdrop-blur-md backdrop-saturate-150 sm:gap-2.5 lg:pr-5">
+          <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-rule bg-topbar px-3 backdrop-blur-md backdrop-saturate-150 sm:gap-2.5 lg:px-5">
             <DialogTrigger asChild><button type="button" className={cn(iconButton, 'lg:hidden')} aria-label={t('layout.openMenu')}><Menu /></button></DialogTrigger>
-            <Logo variant="mark" className="h-5 shrink-0 lg:hidden" />
-            <Tooltip content={collapse} side="bottom" describe={false}>
-              <button type="button" className={cn(iconButton, 'hidden lg:grid')} aria-label={collapse} onClick={() => nav.setRail(!nav.rail)}><PanelLeft /></button>
-            </Tooltip>
+            <HomeLink className="shrink-0 lg:hidden"><Logo variant="mark" className="h-5" /></HomeLink>
+            <Place />
             <ShellSearch />
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
               {/* S-CORE-3: an admin without two-step sign-in is asked on every page, once; not in the read-only demo, where it cannot be turned on */}
@@ -84,7 +88,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
           </header>
           <DrawerContent title={t('layout.nav')} returnFocus={() => !byLink.current}>
             {/* Header row: brand and org, the ✕ on its right, so the ✕ never sits over an entry. */}
-            <div className="flex min-h-9 items-center pr-10"><Brand /></div>
+            <div className="flex min-h-9 items-center pr-10"><Brand onNavigate={closeByLink} /></div>
             <div className="flex-1"><NavList nav={nav} drawer onNavigate={closeByLink} /></div>
             <div className="border-t border-rule pt-2">
               <UserMenu onNavigate={closeByLink} />
@@ -93,8 +97,12 @@ export function Layout({ loading = false }: { loading?: boolean }) {
         </Dialog>
         <RevokedBanner />
         <OutcomeFollower />
-        <Page key={loc.pathname}>
-          <PageModule.Provider value={navItemOf(loc.pathname)?.module ?? null}>{loading ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}</PageModule.Provider>
+        <Page key={pageOf(loc.pathname)} path={loc.pathname}>
+          <PageModule.Provider value={item?.module ?? null}>
+            <PageIcon.Provider value={item?.to === loc.pathname ? item.icon : null}>
+              {loading ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}
+            </PageIcon.Provider>
+          </PageModule.Provider>
         </Page>
       </div>
       <ScrollRestoration />
@@ -102,54 +110,48 @@ export function Layout({ loading = false }: { loading?: boolean }) {
   )
 }
 
+/** Where the person is, in the menu's own words ("Assets / Devices"), always in sight in the top bar. Words, not links: a page
+ *  below another has its own way back above its title. Only where the bar has room beside the search and the notices; and it remembers
+ *  the page for the search. */
+function Place() {
+  const { t } = useTranslation(['common', ...shellNamespaces])
+  const { pathname } = useLocation()
+  const place = useCurrentNavPlace()
+  const me = useMe().data
+  const item = navItemOf(place ?? pathname)
+  const section = settingsSections.find((s) => !s.to && pathname === `/settings/${s.id}`)
+  const at = section ? `/settings/${section.id}` : pathname === '/help' ? '/help' : item && !item.hidden && item.to === pathname ? item.to : null
+  useEffect(() => { if (at && me) rememberPage(me.id, at) }, [at, me])
+  const parts = section ? [t('layout.settings'), t(section.label)]
+    : item && !item.hidden ? [...(item.group === 'pinned' ? [] : [t(`layout.group.${item.group}`)]), t(item.label)] : []
+  if (!parts.length) return null
+  return (
+    <p className="mr-1 hidden max-w-72 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap text-faint xl:flex">
+      {parts.map((p, i) => (
+        <span key={p} className="flex min-w-0 items-center gap-1.5">
+          {i ? <span aria-hidden>/</span> : null}
+          <span className={cn('truncate', i === parts.length - 1 && 'font-medium text-ink')}>{p}</span>
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /** How long a page counts as just opened: its parts, and the answers that arrive in this time, rise into place (index.css, page-enter). */
 const ENTER_MS = 1000
 
+/** The sections of Settings are one page: its menu stays where it is, and only the section comes in (viewMotion.ts). */
+const pageOf = (path: string) => (path.startsWith('/settings') ? '/settings' : path)
+
 /** The page's place, new for each path. Its blocks rise one after the other from the top, once: a tab, a filter or a list that reads
  *  itself again later moves nothing. */
-function Page({ children }: { children: ReactNode }) {
+function Page({ path, children }: { path: string; children: ReactNode }) {
+  const main = useRef<HTMLElement>(null)
+  useViewMotion(main, path)
   const [entering, setEntering] = useState(true)
   useEffect(() => {
     const id = window.setTimeout(() => setEntering(false), ENTER_MS)
     return () => window.clearTimeout(id)
   }, [])
-  return <main id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8', entering && 'page-enter')}>{children}</main>
-}
-
-const CVE = /^CVE-\d{4}-\d{4,}$/i
-
-/** The one search of the shell: a CVE id opens its page, anything else (a product, an address, a domain) is looked up on this box.
- *  ⌘K or Ctrl+K focuses it from anywhere; Esc leaves it. */
-function ShellSearch() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const box = useRef<HTMLInputElement>(null)
-  const [q, setQ] = useState('')
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); box.current?.focus(); box.current?.select() }
-    }
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
-  }, [])
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const v = q.trim()
-    if (!v) return
-    navigate(CVE.test(v) ? `/cve/${v.toUpperCase()}` : `/lookup?q=${encodeURIComponent(v)}`)
-    setQ('')
-    box.current?.blur()
-  }
-  return (
-    <form role="search" aria-label={t('layout.search.label')} onSubmit={submit}
-      className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-surface pr-1.5 pl-2.5 text-faint ring-1 ring-inset ring-rule transition-shadow duration-100 hover:ring-rule-strong focus-within:ring-accent focus-within:outline-3 focus-within:outline-accent-soft sm:max-w-90">
-      <Search aria-hidden className="size-3.5 shrink-0" />
-      <input ref={box} type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={200}
-        onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }}
-        placeholder={t('layout.search.placeholder')} aria-label={t('layout.search.label')}
-        className="h-full min-w-0 flex-1 bg-transparent text-input text-ink outline-none placeholder:text-faint focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden" />
-      <kbd aria-hidden className="hidden h-4.5 items-center gap-0.5 rounded-xs bg-paper px-1 font-sans text-caption leading-none font-medium text-faint ring-1 ring-inset ring-rule-strong group-focus-within:hidden sm:inline-flex">{mac ? '⌘' : 'Ctrl'} K</kbd>
-    </form>
-  )
+  return <main ref={main} id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-[1240px] px-4 pt-5 pb-24 outline-none sm:px-6 lg:px-10 lg:pt-8', entering && 'page-enter')}>{children}</main>
 }

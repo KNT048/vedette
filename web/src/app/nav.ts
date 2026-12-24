@@ -1,8 +1,11 @@
 // The placement of the nav entries and their badges (docs/UI.md §2, #842), in one table. Features declare their entries (feature.ts); the shell decides where they sit.
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Boxes, Eye, Sparkles, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useMe } from '@/lib/session'
+import { useCurrentNavPlace } from '@/lib/navPlace'
 import { navItems, type NavGroup } from './feature'
 
 /** The collapsible groups, in order. Each entry names its place (`group`) in its feature's index.tsx; `pinned` entries (Home,
@@ -10,7 +13,8 @@ import { navItems, type NavGroup } from './feature'
  *  arrives" is the core journey, as Wiz and CrowdStrike keep Issues and Detections top-level. */
 export type ShellGroup = Exclude<NavGroup, 'pinned'>
 export const GROUPS: ShellGroup[] = ['assets', 'detect', 'assist']
-
+/** A group's own icon, one no entry uses. */
+export const GROUP_ICON: Record<ShellGroup, LucideIcon> = { assets: Boxes, detect: Eye, assist: Sparkles }
 
 /** The part of GET /findings/overview the nav reads. Optional fields: an older box, or one whose overview lacks a count, shows no badge. */
 type Layers = Partial<Record<'under_attack' | 'exploited' | 'public_exploit' | 'critical_edge' | 'update_recommended', number>>
@@ -67,30 +71,44 @@ function read(key: string): Saved {
   }
 }
 
-/** The rail choice and the open groups, saved per user in localStorage (try/catch: a blocked storage gives the first-visit default). */
-export function useNavState() {
-  const { data: me } = useMe()
-  const key = `vedette.nav.${me?.id ?? 'anon'}`
-  // Keyed by user: when the session loads (anon → id) the saved state of that user is read during render, not in an effect.
-  const [held, setHeld] = useState<{ key: string; v: Saved }>(() => ({ key, v: read(key) }))
-  const state = held.key === key ? held.v : read(key)
-  if (held.key !== key) setHeld({ key, v: state })
-  const save = (next: Saved) => {
-    setHeld({ key, v: next })
-    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* private window or blocked storage: keep it for this visit */ }
-  }
-  return {
-    rail: state.rail,
-    setRail: (rail: boolean) => save({ ...state, rail }),
-    isOpen: (g: ShellGroup) => state.open.includes(g),
-    toggle: (g: ShellGroup, now: boolean) => save({ ...state, open: now ? [...state.open.filter((x) => x !== g), g] : state.open.filter((x) => x !== g) }),
-  }
-}
-export type NavState = ReturnType<typeof useNavState>
-
 /** The nav entry a path belongs to (the longest match), none under /settings. */
 const byLength = [...navItems].sort((a, b) => b.to.length - a.to.length)
 export function navItemOf(p: string) {
   return p.startsWith('/settings') ? undefined : byLength.find((n) => (n.to === '/' ? p === '/' : p === n.to || p.startsWith(`${n.to}/`)))
 }
 
+/** The group of the page shown, or null for a pinned page, Settings and Help. `place`: a page whose path is not under its entry (useNavPlace). */
+const groupOf = (pathname: string, place: string | null): ShellGroup | null => {
+  const g = navItemOf(place ?? pathname)?.group
+  return !g || g === 'pinned' ? null : g
+}
+
+/** The rail choice and the one open group. One group is open at a time, so the menu stays short and every press on a header answers.
+ *  The page shown opens its group when the person arrives in it; a page outside the groups leaves the menu as it is. What the person
+ *  opens or closes is saved per user in localStorage (try/catch: a blocked storage gives the first-visit default). */
+export function useNavState() {
+  const { data: me } = useMe()
+  const { pathname } = useLocation()
+  const here = groupOf(pathname, useCurrentNavPlace())
+  const key = `vedette.nav.${me?.id ?? 'anon'}`
+  // Keyed by user: when the session loads (anon → id) the saved state of that user is read during render, not in an effect.
+  const [held, setHeld] = useState<{ key: string; v: Saved }>(() => ({ key, v: read(key) }))
+  const state = held.key === key ? held.v : read(key)
+  // An earlier version saved several open groups: the last one opened counts.
+  const [shown, setShown] = useState<ShellGroup | null>(here ?? state.open.at(-1) ?? null)
+  const [was, setWas] = useState(here)
+  if (held.key !== key) { setHeld({ key, v: state }); setShown(here ?? state.open.at(-1) ?? null) }
+  if (was !== here) { setWas(here); if (here) setShown(here) }
+  const save = (next: Saved) => {
+    setHeld({ key, v: next })
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* private window or blocked storage: keep it for this visit */ }
+  }
+  return {
+    here,
+    rail: state.rail,
+    setRail: (rail: boolean) => save({ ...state, rail }),
+    isOpen: (g: ShellGroup) => shown === g,
+    toggle: (g: ShellGroup) => { const next = shown === g ? null : g; setShown(next); save({ ...state, open: next ? [next] : [] }) },
+  }
+}
+export type NavState = ReturnType<typeof useNavState>

@@ -66,6 +66,9 @@ export const AlertSort = z.enum(['last', 'count'])
 export const AlertsResponse = z.object({
   items: z.array(Alert),
   total: z.number().int().min(0).describe('Alerts that match the filters, every page'),
+  by_severity: z.object({
+    critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0), info: z.number().int().min(0),
+  }).describe('Alerts that match every filter but severity, by severity: the counts of the severity choices'),
 })
 
 // ---- overview ----
@@ -116,12 +119,13 @@ const id = z.object({ id: z.string().max(64) })
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/detection/overview', summary: 'Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off', stories: ['S-IDS-1', 'S-LOG-4', 'S-HP-1', 'S-ALERT-3'], role: 'viewer', response: Overview },
-  { method: 'get', path: '/detection/alerts', summary: 'Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device\'s findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination) and CVE; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve', stories: ['S-IDS-1'], role: 'viewer',
+  { method: 'get', path: '/detection/alerts', summary: 'Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device\'s findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination), CVE and severity; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve', stories: ['S-IDS-1'], role: 'viewer',
     query: z.object({
       window: AlertWindow,
       q: z.string().max(200).optional(),
       device: z.string().max(64).optional().describe('A device id: alerts where it is the source or the destination'),
       cve: z.string().max(32).optional().describe('Alerts that name this CVE'),
+      severity: Severity.optional().describe('Only the alerts of this severity, as each row shows it'),
       sort: AlertSort.optional().describe('Default last'),
       offset: z.string().regex(/^[0-9]{1,6}$/).optional().describe('Rows to skip, default 0'),
       limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),

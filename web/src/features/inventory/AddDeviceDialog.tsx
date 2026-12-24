@@ -2,10 +2,10 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useOutcomeWords } from '@/components/common/ActionResult'
-import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogClose, useDialogDirty } from '@/components/ui/dialog'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Field, Input } from '@/components/ui/input'
+import { Field, Input, focusFirstInvalid, useBlurCheck } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDeviceAction, useDevices, useIgnoredDevices } from './api'
@@ -43,13 +43,16 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
   // an added device is in the automatic scans unless an administrator unticks it; its first check is asked for now (a local address)
   const includes = mode === 'device' && scan.on && isLocalIp(ip)
 
-  function submit(e: FormEvent) {
+  useDialogDirty(!!(ip || name || product) || version !== (readVersion ?? ''))
+  const ipBlur = useBlurCheck(ip, (v) => (IPV4_RE_UI.test(v.trim()) ? null : t('add.ipBad')))
+
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     // Add is never off without a reason: sent without a product, the form says what is missing where it is missing
     const bad = mode === 'device' ? (!ip.trim() && !name.trim() ? t('add.needAddress') : ip.trim() && !IPV4_RE_UI.test(ip.trim()) ? t('add.ipBad') : null) : null
     if (mode === 'device') setIpErr(bad)
     setProductErr(product ? null : t(mode === 'device' ? 'add.needProductDevice' : 'add.needProduct'))
-    if (!product || bad) return
+    if (!product || bad) { focusFirstInvalid(e.currentTarget); return }
     setError(null)
     // left empty (the person does not know it): added all the same, and the outcome says what that means, as the device then shows
     const noVersion = version.trim() ? '' : ` ${t('add.noVersionNote')}`
@@ -101,8 +104,8 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef, seed, maker, vers
     <form onSubmit={submit} className="grid grid-cols-1 gap-4" noValidate>
       {mode === 'device' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field label={t('add.ip')} htmlFor="add-ip" hint={t('add.ipHint')} error={ipErr ?? undefined}>
-            <Input id="add-ip" inputMode="decimal" value={ip} onChange={(e) => { setIp(e.target.value); setIpErr(null) }} placeholder="192.168.10.25" />
+          <Field label={t('add.ip')} htmlFor="add-ip" hint={t('add.ipHint')} error={ipErr ?? ipBlur.error ?? undefined}>
+            <Input id="add-ip" inputMode="decimal" value={ip} onBlur={ipBlur.onBlur} onChange={(e) => { setIp(e.target.value); setIpErr(null) }} placeholder="192.168.10.25" />
           </Field>
           <Field label={t('add.name')} htmlFor="add-name" hint={t('add.nameHint')}>
             <Input id="add-name" value={name} onChange={(e) => { setName(e.target.value); setIpErr(null) }} maxLength={64} />

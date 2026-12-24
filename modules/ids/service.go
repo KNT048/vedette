@@ -76,6 +76,9 @@ type LinkedFinding struct {
 // (device id -> the CVEs an alert at it names; the answer is keyed by device id).
 type Findings interface {
 	Linked(ctx context.Context, cvesByDevice map[string][]string) (map[string][]LinkedFinding, error)
+	// Affected is the part of Linked a severity needs, for the whole alert list at once: of each device's CVEs those with an open
+	// finding that makes an alert at it critical (LinkedFinding.Affected).
+	Affected(ctx context.Context, cvesByDevice map[string][]string) (map[string][]string, error)
 }
 
 // IncidentRef is the incident of kind intrusion that groups an alert.

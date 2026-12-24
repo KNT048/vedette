@@ -7,7 +7,7 @@ import { SettingsGroup } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, useChanged } from '@/components/ui/dialog'
 import { Field, Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { ExpandToggle, ListRow } from '@/components/common/ListParts'
@@ -123,6 +123,7 @@ function HookDialog({ hook, onClose }: { hook: CustomHook | null; onClose: () =>
   const [message, setMessage] = useState(hook?.message ?? '')
   const [enabled, setEnabled] = useState(hook?.enabled ?? true)
   const [errs, setErrs] = useState<Partial<Record<'name' | 'pattern' | 'message', string>>>({})
+  const changed = useChanged(...(hook ? [name, when, type, pattern, action, message, enabled] : [name, pattern, message]))
   const draft: HookInput = { name: name.trim() || 'Draft', when, match: { type, pattern: pattern.trim() }, action, message: message.trim(), enabled }
   const clear = (k: keyof typeof errs) => setErrs((e) => ({ ...e, [k]: undefined }))
   // The error from the server points at the wrong field (a broken expression, a duplicate name...)
@@ -142,7 +143,7 @@ function HookDialog({ hook, onClose }: { hook: CustomHook | null; onClose: () =>
   const aria = (k: 'name' | 'pattern' | 'message', hint?: boolean) => ({ 'aria-invalid': err(k) ? true : undefined, 'aria-describedby': err(k) ? `hk-${k}-error` : hint ? `hk-${k}-hint` : undefined })
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent wide title={hook ? t('harness.hooks.editTitle', { name: hook.name }) : t('harness.hooks.addTitle')} description={t('harness.hooks.dialogBody')}>
+      <DialogContent wide dirty={changed} title={hook ? t('harness.hooks.editTitle', { name: hook.name }) : t('harness.hooks.addTitle')} description={t('harness.hooks.dialogBody')}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={hook ? t('harness.hooks.editTitle', { name: hook.name }) : t('harness.hooks.addTitle')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('harness.hooks.f.name')} htmlFor="hk-name" error={err('name')}><Input id="hk-name" value={name} maxLength={40} autoComplete="off" onChange={(e) => { setName(e.target.value); clear('name') }} {...aria('name')} /></Field>

@@ -113,7 +113,7 @@ export default function AuditSection() {
       <QueryState query={q}>
         {(d) => (
           <>
-            <DataTable urlKey="audit" data={d.items} columns={columns} caption={t('audit.caption')} pageSize={AUDIT_PAGE} server={{ total: d.total, list }}
+            <DataTable urlKey="audit" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('audit.caption')} pageSize={AUDIT_PAGE} server={{ total: d.total, list }}
               mobileRow={(r) => (
                 <div className="grid gap-0.5 text-meta">
                   <span className="font-medium">{actionLabel(t, r.action)}</span>

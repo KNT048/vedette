@@ -454,7 +454,7 @@ test.describe('feeds: fixes from the independent QA pass', () => {
   test('the search box is wide enough for its hint, and dates read as "9 Nov 2026"', async ({ page, isMobile }) => {
     test.skip(EMPTY, 'needs data')
     await start(page, 'viewer', '/')
-    const box = page.getByRole('searchbox', { name: 'Search this box' }) // the top bar's search
+    const box = page.getByRole('combobox', { name: 'Search this box' }) // the top bar's search
     await expect(box).toBeVisible()
     const w = (await box.boundingBox())!.width
     if (isMobile) {

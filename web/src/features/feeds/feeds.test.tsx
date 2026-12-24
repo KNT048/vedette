@@ -60,6 +60,10 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(within(waiting).getByRole('link', { name: /devices? found, not added$/ })).toHaveAttribute('href', '/devices?tab=review')
     // After that: the fixes after the headline's, in the shared rows; a row opens onto its CVEs, each with its severity
     const after = screen.getByRole('region', { name: 'After that' })
+    // the rows are siblings (no element around each), which is what draws the hairline between two of them
+    const fixRows = [...after.querySelectorAll('.lt-fix')].map((b) => b.parentElement!)
+    expect(new Set(fixRows.map((f) => f.parentElement))).toHaveProperty('size', 1)
+    expect(fixRows.length).toBeGreaterThan(1)
     const fixes = within(within(after).getByRole('region', { name: 'The next fixes' })).getAllByRole('button', { expanded: false })
     expect(fixes.length).toBeGreaterThan(0)
     expect(fixes.length).toBeLessThanOrEqual(4)

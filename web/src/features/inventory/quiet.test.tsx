@@ -69,7 +69,7 @@ describe('private (randomised) MAC addresses', () => {
     const n = Number(/^Seen briefly: (\d+) devices/.exec(seen.textContent ?? '')?.[1])
     const header = screen.getByRole('button', { name: `${n} seen briefly` }).parentElement!
     const pending = /(\d+) new devices? not added/.exec(header.textContent ?? '')?.[1]
-    await userEvent.type(screen.getByRole('combobox', { name: /search/i }), 'winlab01')
+    await userEvent.type(within(screen.getByRole('main')).getByRole('combobox', { name: /search/i }), 'winlab01')
     expect(await screen.findByRole('button', { name: `${n} seen briefly` })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `${n} seen briefly` }).parentElement).toHaveTextContent(`${pending} new devices not added`)
   })

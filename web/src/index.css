@@ -131,26 +131,32 @@
 /* A page that has just opened (app/Layout.tsx): its blocks rise 8 px and fade in, each a beat after the one above, so the page reads
    as laid down from the top. No fill after the end: a transform left on a block would trap the sticky and fixed parts inside it. */
 @utility page-enter {
-  & > :not(.late) { animation: rise var(--motion-slow) var(--ease-out) backwards; }
-  & > :nth-child(2) { animation-delay: 45ms; }
-  & > :nth-child(3) { animation-delay: 90ms; }
-  & > :nth-child(4) { animation-delay: 135ms; }
-  & > :nth-child(n + 5) { animation-delay: 180ms; }
-  /* the rows of a list follow each other down; past the fold they come together */
-  & :is(.lt, tbody, ul) > * { animation: rise-row var(--motion-slow) var(--ease-out) 414ms backwards; }
-  & :is(.lt, tbody, ul) > :nth-child(1) { animation-delay: 76ms; }
-  & :is(.lt, tbody, ul) > :nth-child(2) { animation-delay: 102ms; }
-  & :is(.lt, tbody, ul) > :nth-child(3) { animation-delay: 128ms; }
-  & :is(.lt, tbody, ul) > :nth-child(4) { animation-delay: 154ms; }
-  & :is(.lt, tbody, ul) > :nth-child(5) { animation-delay: 180ms; }
-  & :is(.lt, tbody, ul) > :nth-child(6) { animation-delay: 206ms; }
-  & :is(.lt, tbody, ul) > :nth-child(7) { animation-delay: 232ms; }
-  & :is(.lt, tbody, ul) > :nth-child(8) { animation-delay: 258ms; }
-  & :is(.lt, tbody, ul) > :nth-child(9) { animation-delay: 284ms; }
-  & :is(.lt, tbody, ul) > :nth-child(10) { animation-delay: 310ms; }
-  & :is(.lt, tbody, ul) > :nth-child(11) { animation-delay: 336ms; }
-  & :is(.lt, tbody, ul) > :nth-child(12) { animation-delay: 362ms; }
-  & :is(.lt, tbody, ul) > :nth-child(13) { animation-delay: 388ms; }
+  & > :not(.late) { animation: rise var(--motion-base) var(--ease-out) backwards; }
+  & > :nth-child(2) { animation-delay: 25ms; }
+  & > :nth-child(3) { animation-delay: 50ms; }
+  & > :nth-child(4) { animation-delay: 75ms; }
+  & > :nth-child(n + 5) { animation-delay: 100ms; }
+  /* the rows of a list follow each other down; past the fold they come together. All is in place within 0.4 s. */
+  & :is(.lt, tbody, ul) > * { animation: rise-row var(--motion-base) var(--ease-out) 188ms backwards; }
+  & :is(.lt, tbody, ul) > :nth-child(1) { animation-delay: 32ms; }
+  & :is(.lt, tbody, ul) > :nth-child(2) { animation-delay: 44ms; }
+  & :is(.lt, tbody, ul) > :nth-child(3) { animation-delay: 56ms; }
+  & :is(.lt, tbody, ul) > :nth-child(4) { animation-delay: 68ms; }
+  & :is(.lt, tbody, ul) > :nth-child(5) { animation-delay: 80ms; }
+  & :is(.lt, tbody, ul) > :nth-child(6) { animation-delay: 92ms; }
+  & :is(.lt, tbody, ul) > :nth-child(7) { animation-delay: 104ms; }
+  & :is(.lt, tbody, ul) > :nth-child(8) { animation-delay: 116ms; }
+  & :is(.lt, tbody, ul) > :nth-child(9) { animation-delay: 128ms; }
+  & :is(.lt, tbody, ul) > :nth-child(10) { animation-delay: 140ms; }
+  & :is(.lt, tbody, ul) > :nth-child(11) { animation-delay: 152ms; }
+  & :is(.lt, tbody, ul) > :nth-child(12) { animation-delay: 164ms; }
+  & :is(.lt, tbody, ul) > :nth-child(13) { animation-delay: 176ms; }
+}
+
+/* A menu group that opens (app/Sidebar.tsx): its entries are in place at once, icons first, and their words fade in. A fade moves
+   nothing, so it stays under reduced motion. */
+@utility nav-reveal {
+  & a > :not(:first-child) { animation: fade 260ms cubic-bezier(.4, 0, .6, 1); }
 }
 
 /* A loading state keeps its place but shows only when the wait is felt: an answer within 200 ms never flashes grey. */
@@ -475,23 +481,38 @@ details[open]::details-content { block-size: auto; opacity: 1; overflow: visible
   &::after { content: counter(num) / ""; }
 }
 
-/* Reduce motion (as GitHub and Apple read it): what tells a state keeps moving (spinners, progress bars, the skeleton shimmer), the
-   large moves become a short fade (sheets, dialogs, menus), a group opens at once, figures change at once, and the under-attack ring
-   stops pulsing (the filled marker says it). It no longer stops every animation: that froze "Saving…" and the skeletons. */
-/* A person who picked "Always on" for motion (data-motion='full', lib/motion.ts) gets all of it on a computer that asks for less. */
+/* A message about an action (app/App.tsx, sonner). It stays pressable over an open dialog, which takes the pointer from the rest. */
+[data-sonner-toast][data-styled='true'].toast { pointer-events: auto; gap: 8px; padding: 12px 8px 12px 14px; border-radius: var(--radius-lg); font-family: inherit; backdrop-filter: blur(12px) saturate(1.4); }
+[data-sonner-toast][data-styled='true'].toast > .toast-close {
+  position: static; order: 9; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; transform: none;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--faint);
+}
+[data-sonner-toast][data-styled='true'].toast:has(> [data-button]) > .toast-close { margin-left: 0; }
+[data-sonner-toast][data-styled='true'].toast > .toast-close:hover { background: var(--sunken); color: var(--ink); }
+[data-sonner-toast][data-styled='true'].toast > .toast-close > svg { width: 14px; height: 14px; }
+:root:has([data-drawer]) [data-sonner-toaster][data-y-position='top'] { top: 64px; }
+
+/* Everyone gets the small moves (a page and its rows settling in, a menu, a dialog, a part that opens, a counting figure): a few
+   pixels, once, well under half a second. Where the computer asks for less motion, only what is large or never ends gives way: a
+   panel fades in instead of crossing the screen, a jump on the page does not glide, and the under-attack ring stops pulsing (the filled
+   marker says it). What tells a state keeps moving (spinners, progress bars, the skeleton shimmer). */
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) {
-    --animate-pop: fade var(--motion-fast) var(--ease-out);
-    --animate-pop-out: fade-out var(--motion-fast) var(--ease-out) forwards;
-    --animate-dialog-in: fade var(--motion-fast) var(--ease-out);
-    --animate-dialog-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+  :root {
     --animate-sheet-in: fade var(--motion-fast) var(--ease-out);
     --animate-sheet-out: fade-out var(--motion-fast) var(--ease-out) forwards;
     --animate-sheet-left-in: fade var(--motion-fast) var(--ease-out);
     --animate-sheet-left-out: fade-out var(--motion-fast) var(--ease-out) forwards;
     --animate-pulse-ring: none;
   }
-  html:not([data-motion='full']) { scroll-behavior: auto; }
-  html:not([data-motion='full']) .page-enter :is(.lt, tbody, ul) > *, html:not([data-motion='full']) .page-enter > :not(.late) { animation: none !important; }
-  html:not([data-motion='full']) :is([data-collapse], .count-up), html:not([data-motion='full']) details::details-content { transition-duration: 0s !important; }
+  html { scroll-behavior: auto; }
 }
+
+/* A browser driven by a program (lib/motion.ts: the end-to-end tests, the guide's screenshots) sees every page in place at once. */
+:root[data-still] {
+  --animate-pop: fade var(--motion-fast) var(--ease-out);
+  --animate-pop-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+  --animate-dialog-in: fade var(--motion-fast) var(--ease-out);
+  --animate-dialog-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+}
+html[data-still] .page-enter :is(.lt, tbody, ul) > *, html[data-still] .page-enter > :not(.late) { animation: none !important; }
+html[data-still] :is([data-collapse], .count-up), html[data-still] details::details-content { transition-duration: 0s !important; }

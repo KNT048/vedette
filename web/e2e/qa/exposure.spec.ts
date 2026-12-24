@@ -71,6 +71,7 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   await input.press('Enter')
   await expect(dlg.getByText(/IP address.*choose Public IP/i)).toBeVisible()
   await page.keyboard.press('Escape')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click() // something was typed: it asks first
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Add target' }).first().click()
@@ -445,6 +446,7 @@ test('clean install: an IPv6 address is refused like a private one, an IP page o
   await expect(dlg.getByText(/IPv6 addresses cannot be scanned from the Internet/)).toBeVisible()
   await expect(page).toHaveURL(/\/exposure(\?|$)/)
   await page.keyboard.press('Escape')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click() // something was typed: it asks first
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // The IP's own page: Delete opens the dialog with "Don't add it again" ticked by default.

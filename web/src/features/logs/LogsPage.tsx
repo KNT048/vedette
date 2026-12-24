@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw, Settings2 } from 'lucide-react'
 import { Counter } from '@/components/common/Counter'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { DataTable, hasSelection, type ColumnDef } from '@/components/common/DataTable'
 import { useKeepListParams, useListParams } from '@/components/common/listParams'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { Tag } from '@/components/common/Tag'
 import { StateDot } from '@/components/common/StateDot'
+import { Fresh, keepRows } from '@/components/common/Fresh'
+import { LineDrawer, Narrow, OpenTime } from './LogLine'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
@@ -113,10 +115,12 @@ function SourcesSection() {
   const { t } = useTranslation('logs')
   const q = useSources()
   const isAdmin = useCan('admin')
-  // ?add=source (a "Add a log source" button on another page) opens the add dialog here at once, for someone who may add; the
+  // ?add=source (an "Add a log source" button or command elsewhere) opens the add dialog here at once, for someone who may add; the
   // parameter then leaves the URL so Back and a reload do not open it again
   const [params, setParams] = useSearchParams()
-  const [adding, setAdding] = useState(() => isAdmin && params.get('add') === 'source')
+  const [adding, setAdding] = useState(false)
+  // read on every render, not only on the first: the command search adds it while this list is already on screen
+  if (isAdmin && !adding && params.get('add') === 'source') setAdding(true)
   useEffect(() => {
     if (!params.has('add')) return
     const p = new URLSearchParams(params)
@@ -301,20 +305,21 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
   ]
   return (
     <div className="grid gap-3">
-      <ListToolbar search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('digest.bad.search') }}>
+      <ListToolbar search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('digest.bad.search') }}
+        actions={<Fresh at={q.dataUpdatedAt} failed={q.isError} onRefresh={() => q.refetch()} />}>
         <Segmented label={t('events.window')} value={win} onChange={(v) => setParam('window', v, '7d')} options={[{ value: '24h', label: t('events.w24h') }, { value: '7d', label: t('events.w7d') }]} />
         <Select className="w-full sm:w-auto" aria-label={t('digest.bad.sortLabel')} value={sort} onChange={(e) => setParam('sort', e.target.value, 'last')}>
           <option value="last">{t('digest.bad.sortLast')}</option>
           <option value="hits">{t('digest.bad.sortHits')}</option>
         </Select>
       </ListToolbar>
-      <QueryState query={q}>
+      <QueryState query={keepRows(q)}>
         {(d) => d.total === 0 && !list.q ? (
           feedsOn === false ? <EmptyState title={t('digest.bad.emptyFeedsOff')}><DependencyLink reason={t('digest.bad.feedsOffReason')} to="/settings/modules#module-feeds" label={t('digest.bad.openModules')} /></EmptyState>
             : d.ioc_matching ? <EmptyState title={t(win === '24h' ? 'digest.bad.empty' : 'digest.bad.empty7d')} />
               : <EmptyState title={t('digest.bad.emptyNoIoc')}><DependencyLink reason={t('digest.bad.emptyNoIocAction')} to="/settings/feeds#feeds-builtin" label={t('digest.bad.openFeeds')} /></EmptyState>
         ) : (
-          <DataTable caption={t('digest.bad.caption')} data={d.items} columns={columns} pageSize={25} urlKey="bad"
+          <DataTable settling={q.isPlaceholderData} caption={t('digest.bad.caption')} data={d.items} columns={columns} pageSize={25} urlKey="bad"
             server={{ total: d.total, list }} filtered={!!list.q} onClearFilters={clear}
             mobileRow={(r) => (
               <div className="grid gap-1">
@@ -423,18 +428,34 @@ function EventsSection({ sources }: { sources: SourceRow[] }) {
   const filtered = !!kw.trim() || !!source
   // One URL change for both (two in a row would each start from the same URL and the second would undo the first)
   const clearFilters = () => setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['events.q', 'events.page', 'events.source']) p.delete(k); return p }, { replace: true, preventScrollReset: true })
+  // A line opened in the drawer: the URL names it (so Back closes it), the row read is kept (a re-read may drop it from the list)
+  const [opened, setOpened] = useState<LogEvent | null>(null)
+  // opened from the list: closing goes back over that step, so Back never lands on a page that looks the same
+  const navigate = useNavigate()
+  const stepped = useRef(false)
+  const openLine = (e: LogEvent) => { setOpened(e); stepped.current = true; setParams((prev) => { const p = new URLSearchParams(prev); p.set('events.line', e.id); return p }, { preventScrollReset: true }) }
+  const closeLine = () => {
+    if (stepped.current) { stepped.current = false; void navigate(-1); return }
+    setParams((prev) => { const p = new URLSearchParams(prev); p.delete('events.line'); return p }, { replace: true, preventScrollReset: true })
+  }
+  const search = (v: string) => list.set({ q: v, page: 0 })
+  const sourceCell = (r: LogEvent) => <Narrow label={t('events.onlySource', { name: r.source_name })} onPress={() => setSource(r.source_id)}>{r.source_name}</Narrow>
+  const hostCell = (r: LogEvent) => (r.host && r.host !== r.source_name ? <Narrow label={t('events.searchHost', { host: r.host })} onPress={() => search(r.host!)} className="text-caption text-muted">{r.host}</Narrow> : null)
+  const message = (r: LogEvent) => <Message e={r} onProgram={search} />
+  const time = (r: LogEvent) => <OpenTime time={fmtDateTime(r.ts)} onOpen={() => openLine(r)} className="whitespace-nowrap font-mono text-caption tabular-nums text-muted" />
   const columns: ColumnDef<LogEvent>[] = [
-    { id: 'time', header: t('events.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap font-mono text-caption tabular-nums text-muted">{fmtDateTime(row.original.ts)}</span> },
-    { id: 'source', header: t('events.col.source'), accessorFn: (r) => r.source_name, cell: ({ row }) => <span className="grid">{row.original.source_name}{row.original.host && row.original.host !== row.original.source_name ? <span className="text-caption text-muted">{row.original.host}</span> : null}</span> },
-    { id: 'line', header: t('events.col.message'), accessorFn: (r) => r.message, enableSorting: false, cell: ({ row }) => <Message e={row.original} /> },
+    { id: 'time', header: t('events.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => time(row.original) },
+    { id: 'source', header: t('events.col.source'), accessorFn: (r) => r.source_name, cell: ({ row }) => <span className="grid">{sourceCell(row.original)}{hostCell(row.original)}</span> },
+    { id: 'line', header: t('events.col.message'), accessorFn: (r) => r.message, enableSorting: false, cell: ({ row }) => message(row.original) },
   ]
   return (
     <Section id="events" label={t('events.title')} description={t('events.description')} stories={['S-LOG-1']}>
-      <ListToolbar className="mb-3" search={{ value: kw, onChange: (v) => list.set({ q: v, page: 0 }), label: t('events.q'), placeholder: t('events.qPlaceholder') }}>
+      <ListToolbar className="mb-3" search={{ value: kw, onChange: search, label: t('events.q'), placeholder: t('events.qPlaceholder') }}
+        actions={<Fresh at={q.dataUpdatedAt} failed={q.isError} onRefresh={() => q.refetch()} />}>
         <Segmented label={t('events.window')} value={win} onChange={setWin} options={[{ value: '1h', label: t('events.w1h') }, { value: '24h', label: t('events.w24h') }, { value: '7d', label: t('events.w7d') }]} />
         <Select className="w-full sm:w-auto" aria-label={t('events.source')} value={source} onChange={(e) => setSource(e.target.value)}><option value="">{t('events.allSources')}</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
       </ListToolbar>
-      <QueryState query={q}>
+      <QueryState query={keepRows(q)}>
         {(d) => {
           const rows = [...d.events, ...extra.events]
           const next = extra.fetched ? extra.next : d.next_cursor ?? undefined
@@ -450,8 +471,11 @@ function EventsSection({ sources }: { sources: SourceRow[] }) {
             ) : (
               <p className="mb-2 text-meta text-muted">{kw.trim() ? t('events.found', { count: rows.length }) : t('events.count', { shown: d.events.length, total: d.total })} {!kw.trim() && d.total > d.events.length ? t('events.capped') : ''}</p>
             )}
-            <DataTable caption={t('events.caption')} data={rows} columns={columns} pageSize={25} search={false} urlKey="events" resetPageOn={`${win}-${source}`} mobileRow={(r) => (
-              <div className="grid gap-1"><p className="text-caption text-muted">{fmtDateTime(r.ts)}, {r.source_name}{r.host && r.host !== r.source_name ? ` (${r.host})` : ''}</p><Message e={r} /></div>
+            <DataTable caption={t('events.caption')} data={rows} columns={columns} pageSize={25} search={false} urlKey="events" resetPageOn={`${win}-${source}`} onRowClick={openLine} settling={q.isPlaceholderData} mobileRow={(r) => (
+              <div className="grid cursor-pointer gap-1" onClick={() => { if (!hasSelection()) openLine(r) }}>
+                <p className="flex flex-wrap items-baseline gap-x-2 text-caption text-muted">{time(r)}{sourceCell(r)}{hostCell(r)}</p>
+                {message(r)}
+              </div>
             )} empty={<span className="inline-flex items-center gap-1">{t('events.emptyNone')}<InfoTip topic={t('events.title')}>{t('events.emptyNoneInfo')}</InfoTip></span>}
               filtered={filtered} onClearFilters={clearFilters}
               emptyFiltered={<span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">{t('events.empty')}<Button size="sm" variant="link" onClick={clearFilters}>{t('common:table.clearFilters')}</Button></span>} />
@@ -459,13 +483,20 @@ function EventsSection({ sources }: { sources: SourceRow[] }) {
           )
         }}
       </QueryState>
+      <LineDrawer line={opened} open={!!opened && params.get('events.line') === opened.id} onClose={closeLine} />
     </Section>
   )
 }
 
 /** The line without its syslog header: the program, then the message; the stored line is the tooltip. */
-function Message({ e }: { e: LogEvent }) {
-  return <span className="font-mono text-caption [overflow-wrap:anywhere]" title={e.line}>{e.app ? <span className="text-muted">{e.app}: </span> : null}{e.message}</span>
+function Message({ e, onProgram }: { e: LogEvent; onProgram: (app: string) => void }) {
+  const { t } = useTranslation('logs')
+  const app = e.app
+  return (
+    <span className="font-mono text-caption [overflow-wrap:anywhere]" title={e.line}>
+      {app ? <><Narrow label={t('events.searchProgram', { program: app })} onPress={() => onProgram(app)} className="inline text-muted">{app}</Narrow><span className="text-muted">: </span></> : null}{e.message}
+    </span>
+  )
 }
 
 // Old links: #anchors of the one-page layout, and the tabs of the layout before this one (?tab=digest|events), land on their view.

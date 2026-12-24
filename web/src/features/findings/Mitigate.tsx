@@ -9,7 +9,7 @@ import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResu
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { InfoTip } from '@/components/common/InfoTip'
@@ -80,7 +80,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) close() }}>
-      <DialogContent title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${open ? ` ${t('mitigate.openToo', { count: open })}` : ''}`} info={t('mitigate.bodyInfo')}>
+      <DialogContent dirty={!result && note !== ''} title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${open ? ` ${t('mitigate.openToo', { count: open })}` : ''}`} info={t('mitigate.bodyInfo')}>
         <form onSubmit={send} noValidate className="grid gap-4">
           <Field htmlFor={`${id}-note`} label={t('mitigate.measure')} hint={t('mitigate.measureHint')} error={noteError}>
             <Textarea id={`${id}-note`} value={note} maxLength={500} placeholder={t('mitigate.measurePlaceholder')}
@@ -91,7 +91,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
           <DialogFooter error={mitigate} result={result}>
             {result ? <Button variant="primary" autoFocus onClick={close}>{t('common:done')}</Button> : (
               <>
-                <Button onClick={close}>{t('common:cancel')}</Button>
+                <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
                 <Button type="submit" variant="primary" busy={mitigate.isPending} busyLabel={t('common:busy.saving')}>{t('mitigate.submit')}</Button>
               </>
             )}

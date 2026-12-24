@@ -131683,6 +131683,10 @@ func (s *DetectionGetDetectionAlertsOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *DetectionGetDetectionAlertsOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("by_severity")
+		s.BySeverity.Encode(e)
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -131696,9 +131700,10 @@ func (s *DetectionGetDetectionAlertsOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfDetectionGetDetectionAlertsOK = [2]string{
-	0: "items",
-	1: "total",
+var jsonFieldsNameOfDetectionGetDetectionAlertsOK = [3]string{
+	0: "by_severity",
+	1: "items",
+	2: "total",
 }
 
 // Decode decodes DetectionGetDetectionAlertsOK from json.
@@ -131710,8 +131715,18 @@ func (s *DetectionGetDetectionAlertsOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "items":
+		case "by_severity":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.BySeverity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"by_severity\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Items = make([]DetectionGetDetectionAlertsOKItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -131729,7 +131744,7 @@ func (s *DetectionGetDetectionAlertsOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -131750,7 +131765,7 @@ func (s *DetectionGetDetectionAlertsOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -131792,6 +131807,170 @@ func (s *DetectionGetDetectionAlertsOK) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *DetectionGetDetectionAlertsOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *DetectionGetDetectionAlertsOKBySeverity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DetectionGetDetectionAlertsOKBySeverity) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("critical")
+		e.Int(s.Critical)
+	}
+	{
+		e.FieldStart("high")
+		e.Int(s.High)
+	}
+	{
+		e.FieldStart("info")
+		e.Int(s.Info)
+	}
+	{
+		e.FieldStart("low")
+		e.Int(s.Low)
+	}
+	{
+		e.FieldStart("medium")
+		e.Int(s.Medium)
+	}
+}
+
+var jsonFieldsNameOfDetectionGetDetectionAlertsOKBySeverity = [5]string{
+	0: "critical",
+	1: "high",
+	2: "info",
+	3: "low",
+	4: "medium",
+}
+
+// Decode decodes DetectionGetDetectionAlertsOKBySeverity from json.
+func (s *DetectionGetDetectionAlertsOKBySeverity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DetectionGetDetectionAlertsOKBySeverity to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "critical":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Critical = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"critical\"")
+			}
+		case "high":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.High = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"high\"")
+			}
+		case "info":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Info = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"info\"")
+			}
+		case "low":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Low = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"low\"")
+			}
+		case "medium":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Medium = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"medium\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DetectionGetDetectionAlertsOKBySeverity")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDetectionGetDetectionAlertsOKBySeverity) {
+					name = jsonFieldsNameOfDetectionGetDetectionAlertsOKBySeverity[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DetectionGetDetectionAlertsOKBySeverity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DetectionGetDetectionAlertsOKBySeverity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

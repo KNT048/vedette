@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Check, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { copyText } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 const COPIED_MS = 1500
@@ -21,13 +22,11 @@ export function CodeBlock({ code, label, wrapOnPhone, mark }: { code: string; la
   useEffect(() => () => clearTimeout(timer.current), [])
   const marked = mark && code.includes(mark.text) ? mark : undefined
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => setCopied(false), COPIED_MS)
-      if (marked) toast.warning(marked.copied)
-    } catch { /* clipboard blocked: the user selects the text by hand */ }
+    if (!(await copyText(code))) { toast.error(t('form.copyFailed')); return }
+    setCopied(true)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), COPIED_MS)
+    if (marked) toast.warning(marked.copied)
   }
   return (
     <div className="overflow-hidden rounded-md border border-rule bg-sunken">

@@ -32129,7 +32129,7 @@
     "/detection/alerts": {
       "get": {
         "operationId": "detection_get_detection_alerts",
-        "summary": "Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device's findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination) and CVE; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve",
+        "summary": "Intrusion alerts: IPS and IDS events the box saw, one row per signature, source, destination and hour, with the CVE ids they name, the attacked device's findings for those CVEs and the incident that groups them. Searched by the box over the signature, category, addresses, device names and CVE ids; filtered by device (source or destination), CVE and severity; ordered by the newest last event (sort=last) or the most events (sort=count), ties by id; paged by offset and limit (at most 200). 400 bad_window, invalid_cve",
         "tags": [
           "detection"
         ],
@@ -32178,6 +32178,22 @@
               "description": "Alerts that name this CVE",
               "type": "string",
               "maxLength": 32
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the alerts of this severity, as each row shows it",
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
             }
           },
           {
@@ -32491,11 +32507,51 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "Alerts that match the filters, every page"
+                    },
+                    "by_severity": {
+                      "type": "object",
+                      "properties": {
+                        "critical": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "high": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "medium": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "low": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "info": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Alerts that match every filter but severity, by severity: the counts of the severity choices"
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "by_severity"
                   ],
                   "additionalProperties": false
                 }
@@ -65334,6 +65390,16 @@
             }
           },
           {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings Home's \"By severity\" counts in one band: critical, high, medium, low, or unscored (no score, and a score of 0.0); an unknown value: 400 bad_filter. A list narrowed by it is computed on the request",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          {
             "name": "device",
             "in": "query",
             "required": false,
@@ -66920,6 +66986,16 @@
               "description": "Comma-separated open statuses (OpenStatus); an unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings Home's \"By severity\" counts in one band: critical, high, medium, low, or unscored (no score, and a score of 0.0); an unknown value: 400 bad_filter. A list narrowed by it is computed on the request",
+              "type": "string",
+              "maxLength": 20
             }
           },
           {

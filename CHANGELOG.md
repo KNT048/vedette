@@ -5,16 +5,33 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 
 ### Changed
+- The menu opens one group at a time and answers at once; each group has its icon, the waiting counts are shown as numbers, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.
+- The small moves (a page settling in, a menu, a part that opens) are shown on every computer; one that asks for less motion still gets panels that fade instead of sliding.
+- The message that says what came of an action is shown at the top right instead of over the bottom of the page, a little see-through, and its ✕ takes it away at once.
+- What a tab, a filter button or a section of Settings opens settles in like a page, and the settings menu stays still while you move between sections.
+- Pages settle in from the top and are read ahead when the pointer rests on a link, so they open faster. Placeholders no longer flash grey for a quick answer, and the findings list says when it still shows the previous filter.
 - A device you add is scanned automatically by default, however it is added: by hand, by CSV or SNMP, from the found devices, by an operator, without an address yet, inside or outside your networks. Before, one added from the found devices outside your networks, or by an operator, stayed off until an administrator turned it on. Devices already in the list follow the same rule after the upgrade, including those added by hand with the box unticked: turn **Scan automatically** off on a device's page to keep it out. Exclusions, never scan, the scan window and the gentle scan of fragile devices still apply.
 - The list of what can reach the project (Settings → Privacy, `PRIVACY.md`) names the downloads of the daily CVE pack too; they were listed under feed pulls only. The guides and their screenshots match the current screens.
 - Settings → Updates no longer says that stable builds ran 7 days on the beta channel first: releases are published on the stable channel directly. It says that a box on Beta is not offered the stable releases.
+- Incidents and intrusion alerts read themselves again every minute and say when they were last updated; rows never move while you work on them. Logs say how old they are too, with a refresh button.
+- Home: press a severity to see exactly those findings. Intrusion alerts can be narrowed by severity.
+- Logs: press a source, host or program to narrow the list; open a line to read and copy it in full.
+- Tables show which columns can be sorted, and dim while the answer to a new filter is on its way.
+- Closing a form over unsaved typing asks first, also with the browser's Back button: alert channels, connections, devices, log sources, your own feeds, users, public targets and the notes on a finding.
+- The keys and tokens you give Vedette for channels, connections, feeds, SIEM, AI, single sign-on, SNMP and Wazuh can be shown while you type them, and a generated webhook key can be copied.
+- Turning off or removing the email channel or a connection names what stops working.
+- Wrong IP addresses, ports, email addresses and URLs are pointed out when you leave the field.
+- "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.
 
 ### Fixed
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
+- Copy buttons work on plain http and say when the browser refuses.
+- "Add a log source" opens the form also from the list of sources itself, and the next fixes on Home have their dividing lines again.
 
 ## [1.2.4] - 2026-12-23
 

@@ -9,7 +9,8 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4173', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', trace: 'retain-on-failure',
-    // less motion: axe reads colours as drawn, and a part of the page still fading in would fail its contrast check
+    // less motion, and the app shows a driven browser every page in place at once (src/lib/motion.ts): axe reads colours as drawn, and a
+    // part of the page still fading in would fail its contrast check
     contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 860 } } },

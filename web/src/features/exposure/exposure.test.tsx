@@ -388,6 +388,7 @@ describe('exposure: Add a domain form matrix', () => {
     await screen.findByText(/without http:\/\/, a path/)
     await eachOption([{ option: 'Cancel, open again', shown: ['What to add'], hidden: [/without http:\/\/, a path/] }], async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
       await userEvent.click(add)
     })
     expect(screen.getByRole('textbox', { name: 'Domain' })).toHaveValue('')

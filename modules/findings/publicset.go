@@ -403,9 +403,9 @@ func (ps *publicSet) rowsSelect(f ListFilter, u *publicUnit) bool {
 	return f.Devices == nil || slices.Contains(f.Devices, u.f.AssetID)
 }
 
-// statusSelects says f's statuses, CVE and search select u (where's status part).
+// statusSelects says f's statuses, CVE, severity and search select u (where's status part).
 func (ps *publicSet) statusSelects(f ListFilter, u *publicUnit) bool {
-	if len(f.Layers) > 0 && !slices.Contains(f.Layers, u.f.Urgency) || f.CVE != "" && u.f.CVE != f.CVE {
+	if len(f.Layers) > 0 && !slices.Contains(f.Layers, u.f.Urgency) || f.CVE != "" && u.f.CVE != f.CVE || f.Severity != "" && !f.band[u.f.CVE] {
 		return false
 	}
 	q := strings.TrimSpace(f.Q)

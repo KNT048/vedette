@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { SeverityBadge, StatusBadge, useStatusLabel } from '@/components/common/status'
 import { ApiError } from '@/lib/api'
@@ -143,7 +143,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent title={title ?? t('handle.title')} description={decide ? t('decide.on', { device: device.name }) : t('handle.scope', { count: chosen.length, cves, device: device.name })}>
+      <DialogContent dirty={note !== initialNote} title={title ?? t('handle.title')} description={decide ? t('decide.on', { device: device.name }) : t('handle.scope', { count: chosen.length, cves, device: device.name })}>
         {rows.length > 1 ? (
           <fieldset className="grid gap-1.5">
             <legend className="mb-1 text-sm font-medium">{t('handle.which')}</legend>
@@ -197,7 +197,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
             actions={<Button size="sm" busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit(true)}>{t('handle.patchedAnyway')}</Button>} />
         ) : null}
         <DialogFooter>
-          <Button onClick={onClose}>{t('common:cancel')}</Button>
+          <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
           <Button variant="primary" disabled={chosen.length === 0} busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit()}>
             {submitLabel ?? (decide ? t('decide.submit') : t('handle.submit', { count: chosen.length }))}
           </Button>

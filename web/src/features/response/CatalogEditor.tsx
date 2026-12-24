@@ -9,7 +9,7 @@ import { Card } from '@/components/common/Card'
 import { ErrorState, Loading } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCatalog, useDeleteAction, useSaveAction } from './api'
@@ -98,11 +98,12 @@ export function ActionDialog({ action, cat, onClose, onSaved }: { action: Catalo
   const [f, setF] = useState<CatalogInput>(action
     ? { name: action.name, description: action.description, connection_id: action.connection_id ?? '', tool: action.tool, rollback_tool: action.rollback_tool, run: action.run, rollback: action.rollback, verify: action.verify, precheck: action.precheck, precheck_refuse: action.precheck_refuse, precheck_expect: action.precheck_expect, risk: action.risk, enabled: action.enabled, ai_may_propose: action.ai_may_propose }
     : { name: '', description: '', risk: 'medium', enabled: false, ai_may_propose: false, ...start(usable.find((c) => c.enabled) ?? usable[0]) })
+  const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [errs, setErrs] = useState<Record<string, string>>({}) // by the id of the field or group they belong to
   const conn = cat.connections.find((c) => c.id === f.connection_id)
   const kind = conn?.kind as ConnKind | undefined
-  const set = (p: Partial<CatalogInput>) => { setF({ ...f, ...p }); setError(undefined); setErrs({}) }
+  const set = (p: Partial<CatalogInput>) => { setTouched(true); setF({ ...f, ...p }); setError(undefined); setErrs({}) }
   const focus = (id: string) => setTimeout(() => { const el = [`${id}-cli`, `${id}-path`, `${id}-tool`, id].map((x) => document.getElementById(x)).find(Boolean); el?.focus(); el?.scrollIntoView?.({ block: 'center' }) })
   /** Show errors under their field or group; a message that names none goes in the box above the buttons. */
   const show = (e: Record<string, string>, rest: string | null = null) => { setErrs(e); setError(rest ?? undefined); const first = Object.keys(e)[0]; if (first) focus(first) }
@@ -130,7 +131,7 @@ export function ActionDialog({ action, cat, onClose, onSaved }: { action: Catalo
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent title={action ? t('catalog.editTitle') : t('catalog.addTitle')} description={t('catalog.dialogHint')} info={t('catalog.dialogHintInfo')} wide>
+      <DialogContent dirty={touched} title={action ? t('catalog.editTitle') : t('catalog.addTitle')} description={t('catalog.dialogHint')} info={t('catalog.dialogHintInfo')} wide>
         <form className="grid gap-4" noValidate onSubmit={(e) => { e.preventDefault(); submit() }}>
           <Field htmlFor="ca-name" label={t('catalog.name')} error={errs['ca-name']}><Input id="ca-name" {...(errs['ca-name'] ? { 'aria-invalid': true, 'aria-describedby': 'ca-name-error' } : {})} value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} /></Field>
           <Field htmlFor="ca-desc" label={t('catalog.description')} hint={t('catalog.descriptionHint')}><Textarea id="ca-desc" className="min-h-16" maxLength={300} value={f.description} onChange={(e) => set({ description: e.target.value })} /></Field>
@@ -167,7 +168,7 @@ export function ActionDialog({ action, cat, onClose, onSaved }: { action: Catalo
           </div>
           {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
           <DialogFooter>
-            <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
+            <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
             <Button type="submit" variant="primary" disabled={!conn} busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button>
           </DialogFooter>
         </form>

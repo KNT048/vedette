@@ -2346,7 +2346,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
   open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
   findings when that is inside the 30 days. `open.by_severity` bands the same open findings as By fix bands its cards and adds up to
-  `open.findings`; `fixes.total` equals By fix's `total` with no filter and `fixes.exploited` its cards under attack or exploited;
+  `open.findings`; `GET /findings/devices` and `/fixes` with `severity=critical|high|medium|low|unscored` list exactly the findings
+  of that band (`unscored` also holds `none`, as Home's "No score" does), counted with the same function, public targets included, the
+  blocks combined as without it (`severityfilter.go`, `TestSeverityFilter_ListsHoldWhatHomeCounts`); `fixes.total` equals By fix's `total` with no filter and `fixes.exploited` its cards under attack or exploited;
   `exploited` counts the open findings of layers 1–2, each source of their reasons line (layers 1–2) once per finding, and names the
   newest such reason. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
@@ -2364,7 +2366,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   restart). After a system change a request gets the kept answer with `stale` true at once; after a person's own change (a write or
   device change made in a person's request) or a change of `ReadState`, the request gets the answer computed after it. An answer older
   than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
-  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed. Every other list state is computed on the
+  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed. Every other list state (a severity among them:
+  `TestSeverityFilter_LeavesTheKeptListsAsTheyWere`) is computed on the
   request. The answers are those of the same functions on the request path.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
   ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure

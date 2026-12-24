@@ -30,7 +30,7 @@ import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading }
 import { Settling } from '@/components/common/Settling'
 import { useAllPossible, useDeviceCards, useDevicePages, useFixPages, useFixRows, useOverview, usePossibleCounts } from './api'
 import { NOT_DECIDED } from './Possible'
-import { statusesOf } from './StatusFilter'
+import { statusesOf, type SeverityBand } from './StatusFilter'
 import { PAGE_DEFAULT } from './contract'
 import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
@@ -74,7 +74,8 @@ function useNote() {
   }
 }
 
-export type OpenState = { group: Grouping; status: string; q: string; device: string }
+/** `severity`: one band of Home's "By severity" ('' or absent: every one). */
+export type OpenState = { group: Grouping; status: string; q: string; device: string; severity?: SeverityBand | '' }
 
 export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pending = false, own: onPage = false }: {
   state: OpenState; set: (patch: Partial<OpenState>) => void; activeId: string; onOpen: (id: string) => void; deviceName?: string
@@ -86,25 +87,27 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
   const { t, i18n } = useTranslation('findings')
   // `status` "all" (the All chip) asks the server for every status
   const state = { ...asked, status: asked.status === 'all' ? '' : asked.status }
-  const { group, status, q, device } = state
+  const { group, status, q, device, severity = '' } = state
   const byDevice = group === 'device' || !!device // one device's findings read as that device
   const overview = useOverview(!device).data?.open
   const own = useDeviceCards({ device }, { offset: 0, limit: 1 }, !!device).data?.items[0]
   const counts = device ? own?.counts : overview?.by_status
   const total = device ? own?.findings : overview?.findings
-  const filtered = !!(q || status)
+  const filtered = !!(q || status || severity)
+  // the counts beside the statuses are of every severity: under one they would be wrong, so none is shown
+  const shown = (n: number | undefined) => (severity ? undefined : n)
   // the most urgent first, All last
   const chips: FilterChip<string>[] = [
     ...OPEN_FINDING_STATUSES.filter((s) => (counts?.[s] ?? 0) > 0 || status === s).map((s) => ({
-      value: s, label: t(`common:findingStatus.${s}`), count: counts?.[s], title: t(`common:findingStatus.meaning.${s}`), exploited: s === 'under_attack' || s === 'exploited',
+      value: s, label: t(`common:findingStatus.${s}`), count: shown(counts?.[s]), title: t(`common:findingStatus.meaning.${s}`), exploited: s === 'under_attack' || s === 'exploited',
     })),
-    { value: 'all', label: t('open.all'), count: total },
+    { value: 'all', label: t('open.all'), count: shown(total) },
   ]
   // several statuses at once come from an alert's link: one chip, first and pressed, holds them all until another is picked
   const several = statusesOf(status)
   if (several.length > 1) {
     const names = new Intl.ListFormat(i18n.language, { type: 'disjunction' }).format(several.map((s) => t(`common:findingStatus.${s}`)))
-    chips.unshift({ value: status, label: names, count: counts ? several.reduce((n, s) => n + (counts[s] ?? 0), 0) : undefined, exploited: several.some((s) => s === 'under_attack' || s === 'exploited') })
+    chips.unshift({ value: status, label: names, count: shown(counts ? several.reduce((n, s) => n + (counts[s] ?? 0), 0) : undefined), exploited: several.some((s) => s === 'under_attack' || s === 'exploited') })
   }
   const [handling, setHandling] = useState<Handling | null>(null)
   return (
@@ -120,6 +123,11 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
         {device && !onPage ? (
           <Button size="sm" variant="ghost" onClick={() => set({ device: '' })} aria-label={t('open.clearDeviceOf', { device: deviceName ?? own?.device.name ?? t('byDevice.thisDevice') })}>
             <X />{t('open.onlyDevice', { device: deviceName ?? own?.device.name ?? t('byDevice.thisDevice') })}
+          </Button>
+        ) : null}
+        {severity ? (
+          <Button size="sm" variant="ghost" onClick={() => set({ severity: '' })} aria-label={t('open.clearSeverityOf', { band: t(`open.band.${severity}`) })}>
+            <X />{t('open.onlySeverity', { band: t(`open.band.${severity}`) })}
           </Button>
         ) : null}
       </ListToolbar>
@@ -169,7 +177,7 @@ function useOpenSet() {
 
 function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListProps) {
   const { t } = useTranslation('findings')
-  const pages = useFixPages({ q: state.q, status: state.status }, FIX_PAGE)
+  const pages = useFixPages({ q: state.q, status: state.status, severity: state.severity }, FIX_PAGE)
   const cards = useMemo(() => pages.data?.pages.flatMap((p) => p.items) ?? [], [pages.data])
   const total = pages.data?.pages[0]?.total ?? 0
   const rest = Math.min(FIX_PAGE, total - cards.length)
@@ -186,7 +194,7 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
   return (
     <QueryState query={pages}>
       {() => (<Settling busy={pages.isPlaceholderData}>
-        {total === 0 ? <Empty filtered={filtered} clear={() => set({ q: '', status: 'all' })} /> : (
+        {total === 0 ? <Empty filtered={filtered} clear={() => set({ q: '', status: 'all', severity: '' })} /> : (
         <ListTable label={t('open.byFix')}>
           <ListHead first={t('open.colFix')} count={t('open.colCount')} />
           {cards.map((c, i) => (
@@ -246,7 +254,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
   const ids = useMemo(() => [...new Set(card.items.map((d) => d.device.id))], [card.items])
   // a device of this fix nobody added yet: its Add device and Ignore, as By device offers them (the row's mark says how many)
   const waiting = useMemo(() => [...new Map(card.items.filter((d) => !d.device.added && !d.device.ignored && !d.device.public).map((d) => [d.device.id, d.device])).values()], [card.items])
-  const rows = useFixRows(ids, { q: state.q, status: state.status })
+  const rows = useFixRows(ids, { q: state.q, status: state.status, severity: state.severity })
   const lines = useMemo(() => new Set(card.items.map((d) => `${d.device.id}/${d.software?.id ?? ''}`)), [card.items])
   const blocks = useMemo(() => (rows.data?.pages ?? []).flatMap((p) => p.items).flatMap((c) =>
     c.blocks.filter((b) => b.fix.key === card.fix.key && lines.has(`${c.device.id}/${b.software?.id ?? ''}`)).map((b) => ({ device: c.device, block: b }))), [rows.data, card.fix.key, lines])
@@ -344,7 +352,7 @@ function HandleFix({ title, blocks: all, state, onHandle }: { title: string; blo
   // closing a step closes what its release fixes: the rows of its rest stay open (each closes from its own row), so the line's next
   // step names them; a block whose rows the list shows are all rest has nothing to close here
   const handling = (device: DeviceRef, block: FixBlock): Handling => ({
-    device, fix: block.fix.key, software: block.software?.id ?? null, complete: !state.q && !state.status,
+    device, fix: block.fix.key, software: block.software?.id ?? null, complete: !state.q && !state.status && !state.severity,
     rows: block.findings.filter((f) => !f.rest_fix).map((f) => ({ id: f.id, cve: f.cve, severity: f.severity, status: f.status })),
   })
   const blocks = all.filter(({ block }) => block.findings.some((f) => !f.rest_fix))
@@ -373,7 +381,7 @@ function HandleFix({ title, blocks: all, state, onHandle }: { title: string; blo
 
 function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = false }: ListProps & { own?: boolean }) {
   const { t } = useTranslation('findings')
-  const pages = useDevicePages({ q: state.q, status: state.status, device: state.device }, PAGE_DEFAULT)
+  const pages = useDevicePages({ q: state.q, status: state.status, severity: state.severity, device: state.device }, PAGE_DEFAULT)
   const cards = useMemo(() => pages.data?.pages.flatMap((p) => p.items) ?? [], [pages.data])
   const total = pages.data?.pages[0]?.total ?? 0
   const rest = Math.min(PAGE_DEFAULT, total - cards.length)
@@ -381,7 +389,7 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
   return (
     <QueryState query={pages}>
       {() => (<Settling busy={pages.isPlaceholderData}>
-        {total === 0 ? <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', ...(own ? {} : { device: '' }) })} /> : (
+        {total === 0 ? <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', severity: '', ...(own ? {} : { device: '' }) })} /> : (
         <ListTable label={t('open.byDevice')} devices={false}>
           <ListHead first={own ? t('open.colFix') : t('open.colDevice')} devices="" count={t('open.colCount')} />
           {cards.map((c) => <DeviceGroup key={c.device.id} card={c} state={state} isOpen={isOpen} toggle={toggle} activeId={activeId} onOpen={onOpen} onHandle={onHandle} own={own} />)}

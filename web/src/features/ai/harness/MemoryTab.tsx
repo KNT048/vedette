@@ -94,7 +94,7 @@ function MemoryDialog({ entry, onClose }: { entry: MemoryEntry | null; onClose: 
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={entry ? t('harness.memory.editTitle') : t('harness.memory.addTitle')} description={t('harness.memory.dialogBody')}>
+      <DialogContent dirty={text !== (entry?.text ?? '')} title={entry ? t('harness.memory.editTitle') : t('harness.memory.addTitle')} description={t('harness.memory.dialogBody')}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={entry ? t('harness.memory.editTitle') : t('harness.memory.addTitle')}>
           <Field label={t('harness.memory.text')} htmlFor="mem-text" hint={t('harness.memory.textHint')} error={err || undefined}>
             <Textarea id="mem-text" value={text} maxLength={300} onChange={(e) => { setText(e.target.value); setErr('') }} aria-invalid={err ? true : undefined} aria-describedby={err ? 'mem-text-error' : 'mem-text-hint'} />

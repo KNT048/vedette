@@ -347,6 +347,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
     await dlg.getByRole('textbox').fill('x'.repeat(600))
     expect((await dlg.getByRole('textbox').inputValue()).length).toBe(500)
     await dlg.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
     await expect(dlg).toHaveCount(0)
     await expect(h1(page)).toHaveText(heading)
   })

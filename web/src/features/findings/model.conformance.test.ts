@@ -141,6 +141,10 @@ const steps: Step[] = [
       expect(b.findings).toBe(Number(c.updates))
       expect(await counts('?status=update_recommended')).toBe(Number(c.updates))
     } },
+  { name: 'one severity on By fix', role: 'viewer', method: 'GET', path: '/findings/fixes?severity=critical&limit=100', status: 200, schema: FixCards,
+    check: (b: { items: { severity: { critical: number }; findings: number }[] }) => expect(b.items.every((c) => c.severity.critical === c.findings)).toBe(true) },
+  { name: 'an unknown severity on By device', role: 'viewer', method: 'GET', path: '/findings/devices?severity=none', status: 400, code: 'bad_filter' },
+  { name: 'an unknown severity on By fix', role: 'viewer', method: 'GET', path: '/findings/fixes?severity=urgent', status: 400, code: 'bad_filter' },
   { name: 'an unknown status', role: 'viewer', method: 'GET', path: '/findings/devices?status=urgent', status: 400, code: 'bad_filter' },
   { name: 'an unknown status on By fix', role: 'viewer', method: 'GET', path: '/findings/fixes?status=exploited,nope', status: 400, code: 'bad_filter' },
   { name: 'a limit that is not a number', role: 'viewer', method: 'GET', path: '/findings/devices?limit=ten', status: 400, code: 'invalid' },

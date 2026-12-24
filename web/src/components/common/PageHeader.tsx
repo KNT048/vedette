@@ -5,6 +5,7 @@ import { InfoTip } from './InfoTip'
 import { StoryTag } from './StoryTag'
 import { ModuleBadge, ModuleLine } from './V1Scope'
 import { PageModule } from '@/lib/v1'
+import { PageIcon } from '@/lib/pageIcon'
 import { Breadcrumbs, type Crumb } from './Breadcrumbs'
 import { HelpLink } from './HelpLink'
 import { CardLevel } from './Card'
@@ -20,6 +21,7 @@ export function PageHeader({ title, meta, summary, lead, info, actions, stories,
 }) {
   const mod = useContext(PageModule) // A preview or leaving module's page says so under its title (#818, #819)
   const line = summary ?? meta
+  const Icon = useContext(PageIcon) // the menu's own sign for this page, so the title is found at a glance
   // A detail page (breadcrumbs, a lead line) puts its actions on the title's first line, so the primary one sits beside the title
   // whatever the lines under it; a list page keeps them level with its summary line.
   const detail = !!breadcrumbs?.length || !!lead
@@ -30,6 +32,7 @@ export function PageHeader({ title, meta, summary, lead, info, actions, stories,
       <div className={cn('flex flex-wrap justify-between gap-x-6 gap-y-3', detail ? 'items-start' : 'items-end')}>
         <div className="grid min-w-0 max-w-4xl flex-1 basis-96 gap-1">
           <div className="flex flex-wrap items-center gap-1">
+            {Icon && !detail ? <Icon aria-hidden className="mr-1.5 size-5 shrink-0 text-accent" /> : null}
             <h1 className="page-title">{title}</h1>
             {titleAction}
             {info ? <InfoTip topic={typeof title === 'string' ? title : undefined}>{info}</InfoTip> : null}

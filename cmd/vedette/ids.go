@@ -171,6 +171,44 @@ func (a idsFindings) Linked(ctx context.Context, byDevice map[string][]string) (
 	return out, nil
 }
 
+// Affected is which of each device's CVEs have an open finding that can make an alert critical: Linked's Affected, for every
+// alert of a range in one read (the severity filter and counts of the alert list).
+func (a idsFindings) Affected(ctx context.Context, byDevice map[string][]string) (map[string][]string, error) {
+	if a.d.Findings == nil || a.d.Reg != nil && !a.d.Reg.Enabled("findings") {
+		return nil, nil
+	}
+	var ignored []string
+	if a.d.Inventory != nil {
+		var err error
+		if ignored, err = a.d.Inventory.IgnoredIDs(ctx); err != nil {
+			return nil, err
+		}
+	}
+	local, err := localOnlyCVEs(ctx, a.d, byDevice)
+	if err != nil {
+		return nil, err
+	}
+	devices := make([]string, 0, len(byDevice))
+	for id := range byDevice {
+		if !slices.Contains(ignored, id) {
+			devices = append(devices, id)
+		}
+	}
+	open, err := a.d.Findings.OpenCVEs(ctx, devices)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for id, cves := range open {
+		for _, c := range cves {
+			if !local[c] && slices.Contains(byDevice[id], c) {
+				out[id] = append(out[id], c)
+			}
+		}
+	}
+	return out, nil
+}
+
 // localOnlyCVEs says which of the CVEs the alerts name need local or physical access, read from the CVSS score feeds picks (the
 // same facts the urgency pass reads, also while feeds is off).
 func localOnlyCVEs(ctx context.Context, d *deps, byDevice map[string][]string) (map[string]bool, error) {

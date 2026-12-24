@@ -57,9 +57,9 @@ const keptPoll = (q: { state: { data?: unknown; error: unknown } }): number | fa
 
 /** By device: one card per device, its fix blocks inside; `ignored` lists only the ignored devices; `cve` keeps only that CVE's
  *  findings; `devices` (comma-separated, at most PAGE_MAX) only those devices. */
-type DeviceFilter = { q?: string; status?: string; device?: string; devices?: string; cve?: string; ignored?: boolean }
+type DeviceFilter = { q?: string; status?: string; severity?: string; device?: string; devices?: string; cve?: string; ignored?: boolean }
 const devicesPath = (f: DeviceFilter, page: Page) =>
-  `/findings/devices${qs({ q: f.q, status: f.status, device: f.device, devices: f.devices, cve: f.cve, ignored: f.ignored ? 'true' : undefined, offset: page.offset, limit: page.limit })}`
+  `/findings/devices${qs({ q: f.q, status: f.status, severity: f.severity, device: f.device, devices: f.devices, cve: f.cve, ignored: f.ignored ? 'true' : undefined, offset: page.offset, limit: page.limit })}`
 export const useDeviceCards = (f: DeviceFilter, page: Page, enabled = true) => {
   const path = devicesPath(f, page)
   return useQuery({ queryKey: model('devices', path), queryFn: () => api.get<DeviceCards>(path), enabled, placeholderData: keepPreviousData, refetchInterval: keptPoll })
@@ -109,16 +109,16 @@ function usePaged<T extends { items: unknown[]; total: number }>(kind: string, p
 /** By device, page after page (Findings › Open, by device). */
 export const useDevicePages = (f: DeviceFilter, size: number, enabled = true) => usePaged<DeviceCards>('devices', (p) => devicesPath(f, p), size, enabled)
 /** By fix, page after page (Findings › Open, by fix). */
-export const useFixPages = (f: { q?: string; status?: string }, size: number, enabled = true) =>
-  usePaged<FixCards>('fixes', (p) => `/findings/fixes${qs({ q: f.q, status: f.status, offset: p.offset, limit: p.limit })}`, size, enabled)
-/** The CVE rows of one fix across its devices, under the same search and status: the devices' cards, PAGE_MAX devices a request,
+export const useFixPages = (f: { q?: string; status?: string; severity?: string }, size: number, enabled = true) =>
+  usePaged<FixCards>('fixes', (p) => `/findings/fixes${qs({ q: f.q, status: f.status, severity: f.severity, offset: p.offset, limit: p.limit })}`, size, enabled)
+/** The CVE rows of one fix across its devices, under the same search, status and severity: the devices' cards, PAGE_MAX devices a request,
  *  the next devices read only when the person asks for more rows than are loaded (a fix on hundreds of devices stays one request). */
-export const useFixRows = (ids: readonly string[], f: { q?: string; status?: string }, enabled = true) =>
+export const useFixRows = (ids: readonly string[], f: { q?: string; status?: string; severity?: string }, enabled = true) =>
   useInfiniteQuery({
-    queryKey: model('devices', 'fix-rows', ids.join(','), f.q ?? '', f.status ?? ''),
+    queryKey: model('devices', 'fix-rows', ids.join(','), f.q ?? '', f.status ?? '', f.severity ?? ''),
     enabled: enabled && ids.length > 0,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get<DeviceCards>(devicesPath({ devices: ids.slice(pageParam, pageParam + PAGE_MAX).join(','), q: f.q, status: f.status }, { offset: 0, limit: PAGE_MAX })),
+    queryFn: ({ pageParam }) => api.get<DeviceCards>(devicesPath({ devices: ids.slice(pageParam, pageParam + PAGE_MAX).join(','), q: f.q, status: f.status, severity: f.severity }, { offset: 0, limit: PAGE_MAX })),
     getNextPageParam: (_last, pages) => (pages.length * PAGE_MAX < ids.length ? pages.length * PAGE_MAX : undefined),
     refetchInterval: (q) => (q.state.data?.pages.some((p) => p.stale) ? STALE_MS : false),
   })

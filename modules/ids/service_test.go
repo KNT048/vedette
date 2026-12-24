@@ -71,6 +71,18 @@ func (f fakeFindings) Linked(_ context.Context, byDevice map[string][]string) (m
 	return out, nil
 }
 
+func (f fakeFindings) Affected(_ context.Context, byDevice map[string][]string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for asset, cves := range byDevice {
+		for _, c := range cves {
+			if _, ok := f.open[[2]string{asset, c}]; ok {
+				out[asset] = append(out[asset], c)
+			}
+		}
+	}
+	return out, nil
+}
+
 // fakeIncidents answers as notify does: every key has an open incident, except the keys a test resolved (at that time).
 type fakeIncidents struct {
 	mu       sync.Mutex
@@ -695,5 +707,45 @@ func TestSummaryCountsARepeatedAlertOnEachOfItsDays(t *testing.T) {
 	}
 	if sum.Alerts != 1 || sum.Daily != [7]int{0, 0, 0, 0, 1, 1, 1} {
 		t.Fatalf("summary %+v", sum)
+	}
+}
+
+func TestListNarrowsBySeverityAndCountsEachOne(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, e.fixtures()...)
+	ctx := t.Context()
+	all, err := e.svc.List(ctx, Query{Window: "7d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want SeverityCounts
+	for _, a := range all.Items {
+		want.add(a.Severity)
+	}
+	if all.BySeverity != want || want.Critical == 0 || want.Critical == all.Total {
+		t.Fatalf("counts %+v, want %+v with critical and other alerts among %d", all.BySeverity, want, all.Total)
+	}
+	for severity, n := range map[string]int{"critical": want.Critical, "high": want.High, "medium": want.Medium, "low": want.Low, "info": want.Info} {
+		v, err := e.svc.List(ctx, Query{Window: "7d", Severity: severity})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Total != n || len(v.Items) != n || v.BySeverity != want {
+			t.Errorf("%s: %d (%d items, counts %+v), want %d of %+v", severity, v.Total, len(v.Items), v.BySeverity, n, want)
+		}
+		for _, a := range v.Items {
+			if a.Severity != severity {
+				t.Errorf("%s: listed a %s alert", severity, a.Severity)
+			}
+		}
+	}
+	// the other filters narrow the counts too
+	v, err := e.svc.List(ctx, Query{Window: "7d", Device: "a-dc", Severity: "critical"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.BySeverity.Critical + v.BySeverity.High + v.BySeverity.Medium + v.BySeverity.Low + v.BySeverity.Info; got != 1 {
+		t.Errorf("counts of one device: %+v", v.BySeverity)
 	}
 }

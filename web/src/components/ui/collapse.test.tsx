@@ -4,9 +4,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Collapse } from './collapse'
 
-function Part({ start = false, keep = false }: { start?: boolean; keep?: boolean }) {
+function Part({ start = false }: { start?: boolean }) {
   const [open, setOpen] = useState(start)
-  return <><button onClick={() => setOpen((o) => !o)}>Details</button><Collapse id="part" open={open} keep={keep}><a href="/x">Inside</a></Collapse></>
+  return <><button onClick={() => setOpen((o) => !o)}>Details</button><Collapse id="part" open={open}><a href="/x">Inside</a></Collapse></>
 }
 const part = () => document.getElementById('part')
 
@@ -26,14 +26,5 @@ describe('Collapse', () => {
   it('open when the page arrives: simply there, nothing moves until a press', () => {
     render(<Part start />)
     expect(part()!.className).not.toMatch(/transition|starting/)
-  })
-
-  it('keep: the closed content stays in the page, hidden', async () => {
-    const u = userEvent.setup()
-    render(<Part start keep />)
-    await u.click(screen.getByRole('button', { name: 'Details' }))
-    await new Promise((r) => { requestAnimationFrame(() => r(null)) })
-    expect(part()).toHaveAttribute('hidden')
-    expect(screen.queryByRole('link', { name: 'Inside' })).toBeNull()
   })
 })

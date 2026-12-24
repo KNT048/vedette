@@ -17,7 +17,7 @@ export function useLate(busy: boolean, ms = 250): boolean {
 export function Settling({ busy, children }: { busy: boolean; children: ReactNode }) {
   const late = useLate(busy)
   return (
-    <div className="relative" aria-busy={busy || undefined}>
+    <div className="relative min-w-0" aria-busy={busy || undefined}>
       {late ? <div aria-hidden className="settling-bar" /> : null}
       <div className={cn('transition-opacity duration-(--motion-base)', late && 'opacity-55')}>{children}</div>
     </div>

@@ -265,6 +265,9 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 			continue
 		}
 		verdict, release := Decide(local, tg.floor, rules.Quiet, n.Severity)
+		if verdict == Send && n.After > 0 { // quiet hours hold what comes due in them, not only what is queued in them (INV-5)
+			verdict, release = Decide(local.Add(n.After), tg.floor, rules.Quiet, n.Severity)
+		}
 		reason, due := "now", now
 		switch {
 		case verdict == Skip:

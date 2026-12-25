@@ -634,3 +634,19 @@ func TestAMessageAboutAHundredDevicesIsRecorded(t *testing.T) {
 		}
 	}
 }
+
+// A later notice that waits for its turn and would come due in quiet hours is held until they end.
+func TestANoticeAboutLaterDevicesThatFallsDueInQuietHoursWaitsForTheirEnd(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.rules(notify.Quiet{Enabled: true, From: "10:05", To: "11:00"}) // now is 10:00
+	e.pubBadAddress(badEvent("high", "w", "pc-1"))
+	wantMessages(t, e.told(&seen), 1)
+	e.clock.Add(2 * time.Minute)
+	e.pubBadAddress(badEvent("high", "w", "pc-2")) // due at 10:10
+	e.clock.Add(9 * time.Minute)
+	wantMessages(t, e.told(&seen), 0)
+	e.clock.Add(50 * time.Minute)
+	wantMessages(t, e.told(&seen), 1, "pc-2")
+}

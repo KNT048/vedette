@@ -1,9 +1,9 @@
 -- +goose Up
 -- What a person said is theirs: a sign-in ("signin": who from address, or from anywhere when address is '') or a computer that is meant
--- to look at the others ("scan": address). Vedette does not ask about it again until until_at. Forward-only: there is no Down section.
+-- to look at the others ("scan": address); an open vocabulary. Vedette does not ask about it again until until_at. Forward-only: there is no Down section.
 CREATE TABLE logs_known (
     id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
-    kind       TEXT NOT NULL CHECK (kind IN ('signin', 'scan')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
     source_id  TEXT NOT NULL CHECK (length(source_id) <= 64),
     who        TEXT NOT NULL CHECK (length(who) <= 64),
     account    TEXT NOT NULL CHECK (length(account) <= 64),

@@ -111,7 +111,7 @@ The box never sits in the traffic path, and your inventory, findings and logs st
 
 ## Quick start
 
-**You need** a fresh machine (a small PC, server or VM) with Ubuntu 26.04, Ubuntu 24.04 or Debian 13, amd64 or arm64, 4 GB of memory (8 GB recommended), 6 GB free under `/var`, a wired network port, and free ports 8443, 8444, 8765, 514 and 6514.
+**You need** a fresh machine (a small PC, server or VM) with Ubuntu 26.04, Ubuntu 24.04 or Debian 13, amd64 or arm64, 4 GB of memory (8 GB recommended), 6 GB free under `/var` on an SSD (a hard disk works, but starting and saving take much longer), a wired network port, and free ports 8443, 8444, 8765, 514 and 6514.
 
 **1. Install.** Take `install.sh` from the newest [release](https://github.com/KNT048/vedette/releases/latest) and run it as root:
 

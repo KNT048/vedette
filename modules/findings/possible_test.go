@@ -853,3 +853,37 @@ func researchAgain(t *testing.T, e *env) {
 	}
 	runCheck(t, e)
 }
+
+// A check a person starts on one device decides for every device on the same line: the maker's advisory says "affected" for the product
+// and version, and the other device got the finding only when it was matched in full, up to a day later.
+func TestPossibleCheck_OfOneDeviceReachesTheOthersOnItsLine(t *testing.T) {
+	t.Parallel()
+	e, _ := possibleWorld(t)
+	ctx := t.Context()
+	twin := e.inv.match["nas-01"]
+	twin.ID, twin.Name, twin.Software = "nas-02", "nas-02", slices.Clone(twin.Software)
+	twin.Software[0].ID = "s-nas-02"
+	e.inv.match["nas-02"] = twin
+	v := e.inv.assets["nas-01"]
+	v.ID, v.Name, v.IP, v.Hostname = "nas-02", "nas-02", "192.0.2.99", ptr("nas-02")
+	e.inv.assets["nas-02"] = v
+	if _, err := e.svc.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	items, err := e.svc.possibleItems(ctx, "nas-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the CVE the maker's page alone decides: no AI reading is stored with it
+	units := slices.DeleteFunc(e.svc.unitsToCheck(ctx, items), func(u checkUnit) bool { return u.cve != "CVE-2026-82001" })
+	if len(units) != 1 || slices.Contains(units[0].devs, "nas-02") {
+		t.Fatalf("the check of nas-01: %+v, want its one CVE, of nas-01 alone", units)
+	}
+	e.svc.check.run = &CheckRun{Running: true}
+	e.svc.runPossibleCheck(ctx, units, "ana@example.com")
+	for _, d := range []string{"nas-01", "nas-02"} {
+		if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = 'CVE-2026-82001' AND state = 'open' AND asset_id = '` + d + `'`); n != 1 {
+			t.Errorf("%s after the check of nas-01: %d open findings of the CVE, want 1", d, n)
+		}
+	}
+}

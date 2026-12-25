@@ -169,13 +169,15 @@ func openPool(abs string, writer, incremental bool) (*sql.DB, error) {
 	return db, nil
 }
 
-// Reader pool sizing. Page cache = readerCacheKiB per open connection (a connection only fills it with pages it has read, so it is
-// also capped by the database size); connections beyond ReaderIdleConns close when returned. The mmap window is shared file cache,
-// not per-connection memory; note that a disk I/O error or an outside truncation of the file under a mapping is a SIGBUS (the
-// process dies and the service manager restarts it) instead of an SQLite error.
+// Reader pool sizing. The mmap window is shared file cache, which the system takes back when it needs memory: it is as large as SQLite
+// allows (2 GB), so that every page of a box's database is read from it. Page cache = readerCacheKiB per open connection, for what the
+// window does not hold (the write-ahead log, a database past 2 GB): memory of the process that Go does not count (cmd/vedette
+// fitMemory). With a window of 256 MB, 40 connections of an 800 MB database held 360 MB of copied pages. Connections beyond
+// ReaderIdleConns close when returned. Note that a disk I/O error or an outside truncation of the file under a mapping is a SIGBUS
+// (the process dies and the service manager restarts it) instead of an SQLite error.
 const (
 	readerCacheKiB  = 16 * 1024
-	readerMmapBytes = 256 << 20
+	readerMmapBytes = 2<<30 - 64<<10 // SQLITE_MAX_MMAP_SIZE
 	readerIdleTime  = 5 * time.Minute
 )
 
@@ -452,9 +454,34 @@ func (db *DB) Check(ctx context.Context) error {
 	return db.foreignKeyCheck(ctx)
 }
 
+// readAheadMax is how much of a database file ReadAhead reads: what the file cache of the smallest container (2 GB) can hold beside the
+// process.
+const readAheadMax = 1 << 30
+
+// ReadAhead reads the database file at path from its start to its end, so that its pages are in the system's file cache. QuickCheck and
+// the first pages people open read all over the file: after a reboot a disk answers them a page at a time (the check of an 800 MB
+// database took 19 s on a SATA SSD and more than 5 minutes on a hard disk), while the whole file read in order takes seconds (3 s and
+// 7 s). Call it before Open: closing a file that is open as a database in the same process drops SQLite's locks on it. A failure is
+// left to the reader that needs the page.
+func ReadAhead(ctx context.Context, path string) {
+	f, err := os.Open(path) //nolint:gosec // path comes from configuration, not from a request
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, 1<<20)
+	for left := readAheadMax; left > 0 && ctx.Err() == nil; {
+		n, err := f.Read(buf)
+		if err != nil {
+			return
+		}
+		left -= n
+	}
+}
+
 // QuickCheck runs PRAGMA quick_check (at most 20 problems): the structure of every page and index, without the slow comparison of
 // index contents. The process runs it at start, before the migrations (INV-32): a damaged database is refused (ErrDamaged), so the
-// program stops instead of writing on top of the damage.
+// program stops instead of writing on top of the damage. ReadAhead first makes it quick.
 func (db *DB) QuickCheck(ctx context.Context) error { return db.pragmaCheck(ctx, "quick_check(20)") }
 
 func (db *DB) pragmaCheck(ctx context.Context, pragma string) error {

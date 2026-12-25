@@ -255,6 +255,17 @@ func TestWithReleases_SiblingNamesShareReleaseLines(t *testing.T) {
 	if len(vs[1].Releases) > 0 && vs[1].Releases[0].Lines[0].EOL.IsZero() {
 		t.Errorf("the end day is not carried: %+v", vs[1].Releases[0].Lines)
 	}
+	for i, v := range vs { // read alone, an entry carries what it carries read with the others, whichever of them comes first
+		for _, batch := range [][]findings.Vuln{{v}, {vs[2], vs[0], v}, {vs[1], vs[2], vs[0], v}} {
+			batch = slices.Clone(batch)
+			if err := (findingsFeeds{st: fs.Store()}).withReleases(ctx, batch); err != nil {
+				t.Fatal(err)
+			}
+			if got := batch[len(batch)-1].Releases; !reflect.DeepEqual(got, v.Releases) {
+				t.Errorf("%s read with %d others: %+v, want %+v", cpes[i], len(batch)-1, got, v.Releases)
+			}
+		}
+	}
 	for _, i := range []int{0, 2} {
 		if got := releaseProducts(&vs[i]); !slices.Contains(got, productid.Norm(".net")) {
 			t.Errorf("a change of .NET's lines does not build the entry of %s again: %v", cpes[i], got)

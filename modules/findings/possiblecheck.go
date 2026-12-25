@@ -976,7 +976,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				}
 			}
 		}
-		if len(readings) > 0 { // a reading applies to every device on its line, not only to those this check looked at
+		if changed { // a check and a reading apply to every device on their line, not only to those this check looked at
 			others, err := devicesOfCVE(ctx, s.rd(ctx), group[0].cve)
 			if err != nil {
 				s.cfg.Log.WarnContext(ctx, "findings: reading the devices of a CVE after a check failed", "cve", group[0].cve, "error", err)

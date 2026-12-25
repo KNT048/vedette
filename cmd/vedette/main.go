@@ -301,6 +301,8 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 	}
 	sec.SetLog(log)
 	o.log = log
+	fitMemory(ctx, log, containerMemoryMax)
+	store.ReadAhead(ctx, o.db) // before Open: the check below and the first pages read all over the file
 	db, err := store.Open(ctx, o.db, log)
 	if err != nil {
 		return err

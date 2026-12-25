@@ -2428,11 +2428,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   again in the background after every change of the findings, every pull that moved the feeds and every change of a device inventory
   announces and every change of External exposure's public issues (`PublicChanged`), whether or not anyone looks, and replaces the
   kept answer when it is done (keptreads.go, `fnd_reads_kept`, across a
-  restart). After a system change a request gets the kept answer with `stale` true at once; after a person's own change (a write or
-  device change made in a person's request) or a change of `ReadState`, the request gets the answer computed after it. An answer older
-  than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
-  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed (a list the page opens on is computed on the
-  request instead). Every other list state (a severity among them:
+  restart). After a system change a request gets the kept answer with `stale` true at once; after a person's change (a write or device
+  change made in their request) their own next request gets the answer computed after it, and everybody else the kept one with `stale`,
+  as after a system change; after a change of `ReadState` every request gets the answer computed after it. Requests that need a newer
+  answer share one computation, and at most two of a list run at once, however many people ask while a pass writes
+  (`TestKeptLists_RequestsShareAComputation`). An answer older than a minute is renewed silently; after 3 failed computations in a row a
+  request gets the error, also for an answer read back after a restart (`TestKeptLists_AListReadBackThatKeepsFailingSaysSo`). Only a box
+  that never kept one of them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed (a list the page opens on
+  is computed on the request instead). Every other list state (a severity among them:
   `TestSeverityFilter_LeavesTheKeptListsAsTheyWere`) is computed on the
   request. The answers are those of the same functions on the request path.
   This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it

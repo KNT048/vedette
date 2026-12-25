@@ -17,16 +17,15 @@ import (
 // The tool loop (S-AI-5, INV-14, INV-21). The model is offered read tools only (ForModel); a call by any other name is refused
 // by Offered and nothing runs. Each call goes through the before_tool hooks on its arguments, runs under a deadline, and its result is
 // capped, run through the before-AI hooks on its own (a result a hook stops is replaced by a short note and the call goes on, as for
-// memory and knowledge pieces) and sent back as fenced data (WrapToolResult). The loop is bounded in turns, calls, bytes, input tokens
-// and time. The call that ends a question with commands (ask_commands.go) has limits of its own.
+// memory and knowledge pieces) and sent back as fenced data (WrapToolResult; lines of the logs are read line by line, linesResult). The
+// loop is bounded in turns, calls, bytes, input tokens and time, by job (limitsOf): a job runs lookups in its rounds, the two turns after
+// them only take an answer. The call that ends a run (answer_with_commands, ask_commands.go; the answer tool of a job) has limits of its
+// own.
+//
+// Every turn sends the whole conversation again, so the input of a run grows with each turn. After the first turn, the lookups of a turn
+// run only while the input spent so far plus twice that turn's own input (the next turn costs at least as much, and the answer after it
+// as much again) stays within the job's input tokens; otherwise the model is told to answer from what it has.
 const (
-	askMaxRounds = 5                // turns in which tools run; the two after that only take an answer
-	askMaxTurns  = askMaxRounds + 2 // model turns in all
-	askMaxCalls  = 12               // tool calls of one question
-	// askInputBudget: every turn sends the whole conversation again, so the input of a question grows with each turn. After the first
-	// turn, the tools of a turn run only while the input spent so far plus twice that turn's own input (the next turn costs at least as
-	// much, and the answer after it as much again) stays within this; otherwise the model is told to answer from what it has.
-	askInputBudget     = 40_000
 	askMaxCallsPerTurn = 4
 	askMaxRecorded     = 24              // calls written to the activity row and the answer
 	askDefaultTimeout  = 2 * time.Minute // the whole question: every model turn and every tool
@@ -162,7 +161,8 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		record("limit reached", act("skipped"))
 		return fail("The box did not accept the commands. Answer in words, without commands, and say so.")
 	}
-	if !ends && (turn >= askMaxRounds || ts.n > askMaxCalls || inTurn >= askMaxCallsPerTurn || ts.spent) {
+	lim := limitsOf(ts.job)
+	if !ends && (turn >= lim.rounds || ts.n > lim.calls || inTurn >= lim.perTurn || ts.spent) {
 		ts.leftOut = ts.leftOut || ts.spent
 		record("limit reached", act("skipped"))
 		return fail(refusedLimit)
@@ -270,8 +270,8 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		return ts.linesResult(ctx, hooks, prompt, t.Name, out, res, record, act)
 	}
 	text := out.Text
-	if len(text) > askResultBytes {
-		cut := askResultBytes
+	if len(text) > lim.resultBytes {
+		cut := lim.resultBytes
 		for cut > 0 && !utf8.RuneStart(text[cut]) {
 			cut--
 		}
@@ -302,7 +302,7 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		return ts.withheld(res, record, act, "could not be passed on safely", "the hooks")
 	}
 	ts.addHits(wr, StepToolResult, t.Name)
-	if ts.bytesSent+len(wrapped) > askTotalBytes {
+	if ts.bytesSent+len(wrapped) > lim.totalBytes {
 		ts.leftOut = true
 		record("size limit reached", act("skipped"))
 		return fail("The total size of tool results for this question was reached, so this result was not sent. Answer from what you have.")
@@ -440,9 +440,10 @@ func canonicalJSON(raw json.RawMessage, limit int) (string, error) {
 func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner, prompt Prompt, req provider.Request) (CallResult, error) {
 	ts := spec.tools
 	ts.hooks = hooks
+	lim := limitsOf(spec.Job)
 	timeout := s.cfg.AskTimeout
 	if timeout <= 0 {
-		timeout = askDefaultTimeout
+		timeout = runTime(spec.Job, s.internalFirst(spec.Job))
 	}
 	lctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -462,8 +463,9 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		out.Response.Usage = usage
 		return out
 	}
-	for turn := range askMaxTurns {
-		req.Messages, req.CacheTurns = msgs, turn < askMaxTurns-1
+	turns := lim.rounds + 2
+	for turn := range turns {
+		req.Messages, req.CacheTurns = msgs, turn < turns-1
 		res, err := s.router.Call(lctx, spec.Job, req)
 		attempts = append(attempts, res.Attempts...)
 		if err != nil {
@@ -480,7 +482,7 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		if res.Response.Stop == provider.StopMaxTokens { // cut at the output limit even after the router's retry: the calls in it may be
 			return merged(), nil // half written, so none runs; RunJob names the cut answer
 		}
-		ts.last = turn == askMaxTurns-1
+		ts.last = turn == turns-1
 		if len(calls) == 0 {
 			return merged(), nil
 		}
@@ -491,7 +493,7 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		if ts.last && !ends {
 			return merged(), ErrBadOutput // the last turn still asks for tools and says nothing
 		}
-		ts.spent = turn > 0 && usage.InputTokens+2*res.Response.Usage.InputTokens > askInputBudget
+		ts.spent = turn > 0 && usage.InputTokens+2*res.Response.Usage.InputTokens > lim.inputTokens
 		msgs = append(msgs, provider.Message{Role: provider.RoleAssistant, Text: res.Response.Text, ToolCalls: calls, Raw: res.Response.Raw})
 		results := make([]provider.ToolResult, 0, len(calls))
 		for i, tc := range calls {
@@ -510,6 +512,12 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		msgs = append(msgs, provider.Message{Role: provider.RoleTool, ToolResults: results})
 	}
 	return merged(), ErrBadOutput
+}
+
+// internalFirst says the profile a run of job would start on runs inside the network.
+func (s *Service) internalFirst(job Job) bool {
+	cands, _ := s.router.Candidates(job)
+	return len(cands) > 0 && cands[0].Location == LocationInternal
 }
 
 // areaOf is the area a read_box call names, for the page; "" when it names none of them.

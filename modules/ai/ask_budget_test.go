@@ -106,7 +106,7 @@ func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 		t.Errorf("search_assets does not give the total: %s", res[1].Content)
 	}
 
-	// a model that asks for everything: the input budget stops the tools of the fourth turn and the answer comes from what it has
+	// a model that asks for everything: the input budget stops the tools of a later turn and the answer comes from what it has
 	b := newAskAPI(t)
 	b.fake.sizedUsage = true
 	b.data.assets, b.data.findings = busyBox()
@@ -115,15 +115,17 @@ func TestAskBetaBoxQuestionStaysInBudget(t *testing.T) {
 		turn{calls: []provider.ToolCall{call("list_findings", `{"severity":"critical","limit":50}`), call("search_assets", `{"limit":50}`)}},
 		turn{calls: []provider.ToolCall{call("list_findings", `{"status":"any","limit":50}`), call("search_assets", `{"limit":49}`)}},
 		turn{calls: []provider.ToolCall{call("get_finding", `{"id":"f-iphoneqv2kq7x000"}`), call("get_finding", `{"id":"f-vft3ogd7ltrh000"}`)}},
+		turn{calls: []provider.ToolCall{call("list_findings", `{"severity":"high","limit":50}`), call("search_assets", `{"limit":48}`)}},
+		turn{calls: []provider.ToolCall{call("list_findings", `{"limit":50}`), call("search_assets", `{"limit":47}`)}},
 		turn{text: "The iPhone has the most findings.\n\nCheck its iOS version first."})
 	b.ask(q, 200, "")
 	reqs = b.fake.askRequests()
 	per, total = inputTokens(reqs)
-	if total > 42000 {
-		t.Errorf("a greedy question sends about %d input tokens (per turn %v), want at most 42,000", total, per)
+	if total > 90000 {
+		t.Errorf("a greedy question sends about %d input tokens (per turn %v), want at most 90,000", total, per)
 	}
-	if res := toolResults(reqs[4]); len(res) != 2 || !res[0].IsError || !strings.Contains(res[0].Content, "tool limit") {
-		t.Errorf("the fourth turn's calls ran over the budget: %+v", res)
+	if res := toolResults(reqs[6]); len(res) != 2 || !res[0].IsError || !strings.Contains(res[0].Content, "tool limit") {
+		t.Errorf("the sixth turn's calls ran over the budget: %+v", res)
 	}
 	t.Logf("input tokens per turn %v, total %d", per, total)
 }
@@ -300,7 +302,7 @@ func TestAskSaysWhenDataWasLeftOut(t *testing.T) {
 	a.fake.sizedUsage = true
 	a.data.assets, a.data.findings = busyBox()
 	big := []provider.ToolCall{call("list_findings", `{"limit":50}`), call("search_assets", `{"limit":50}`)}
-	a.fake.play(turn{calls: big}, turn{calls: big}, turn{calls: big}, turn{text: "The iPhone has the most findings."})
+	a.fake.play(turn{calls: big}, turn{calls: big}, turn{calls: big}, turn{calls: big}, turn{calls: big}, turn{text: "The iPhone has the most findings."})
 	got := a.ask("Which of my devices is most at risk?", 200, "")
 	if ans := list(got["answer"]); len(ans) != 2 || !strings.HasPrefix(ans[1].(string), "Some data was left out to stay within the token budget") {
 		t.Fatalf("answer = %v", ans)

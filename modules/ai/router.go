@@ -374,7 +374,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			continue
 		}
 		sent := req
-		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout) // the provider client bounds a request by this, not by its own 60 s
+		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout, callFloor(job, p)) // the provider client bounds a request by this, not by its own 60 s
 		if dl, ok := ctx.Deadline(); ok && more {
 			// a hung primary must leave its fallback time to answer within the caller's own deadline (a person's question)
 			sent.Timeout = min(sent.Timeout, max(time.Until(dl)/2, 10*time.Millisecond))
@@ -401,7 +401,9 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		res.Response, res.ProfileID, res.Profile, res.Model, res.Fallback = resp, p.ID, p.Name, p.Model, c.fallback
 		hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
 		if resp.Stop == provider.StopMaxTokens {
-			if err := r.retryCut(ctx, &res, cl, p, req, carries); err != nil {
+			more := req
+			more.Timeout = max(req.Timeout, callFloor(job, p))
+			if err := r.retryCut(ctx, &res, cl, p, more, carries); err != nil {
 				return res, err
 			}
 		}

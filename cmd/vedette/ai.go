@@ -49,7 +49,6 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 	}
 	// the log-digest job reads the digest of the logs module (ailogdigest.go)
 	cfg.LogDigest = aiLogDigest(d)
-	cfg.LogAround = aiLogAround(d)
 	cfg.AskArea = aiAskArea(d) // the parts of the box read_box reads (askdata.go)
 	cfg.AskIncident = aiAskIncident(d)
 

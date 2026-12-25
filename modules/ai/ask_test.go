@@ -322,7 +322,7 @@ func TestAskToolLoopAnswerTableAndLabels(t *testing.T) {
 	if len(reqs) != 2 {
 		t.Fatalf("provider calls = %d", len(reqs))
 	}
-	if fmt.Sprint(names(reqs[0].Tools)) != "[answer_with_commands device_updates events_around get_finding list_findings lookup_cve lookup_ioc search_assets]" {
+	if fmt.Sprint(names(reqs[0].Tools)) != "[answer_with_commands device_updates get_finding list_findings lookup_cve lookup_ioc search_assets]" {
 		t.Fatalf("tools offered = %v", names(reqs[0].Tools))
 	}
 	res := toolResults(reqs[1])

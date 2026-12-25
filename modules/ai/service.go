@@ -196,10 +196,6 @@ type Config struct {
 	// LogDigest reads the digest of the logs (kinds of line, counts, spikes, bad connections, never a line); the bool is false while the
 	// logs module is off. nil = the log digest answers 409 ai_unavailable. The adapter is in cmd/vedette; ai never imports logs.
 	LogDigest func(ctx context.Context) (LogDigestData, bool, error)
-	// LogAround reads what the logs counted about one address from from to to (kinds of line and counts, connections to listed
-	// destinations, never a line): the events_around tool of log investigation. The bool is false while the logs module is off.
-	// nil = the tool is not offered.
-	LogAround func(ctx context.Context, ip netip.Addr, from, to time.Time) (LogAroundData, bool, error)
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)

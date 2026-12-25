@@ -66,6 +66,8 @@ type toolSession struct {
 	// linesRead is set once lines of the logs went to the model, in this run or, by the caller, in an earlier turn of its conversation:
 	// from then no connection outside the network is called.
 	linesRead bool
+	// seen is what the run keeps of the log lines it was shown (addLogTools); nil for a run that reads none.
+	seen *logSeen
 	// reply is the answer tool of the job (JobSpec.Answer), check its JobSpec.Check; noTools is set when the model takes no tools.
 	reply   *AnswerTool
 	check   func(string) error
@@ -430,6 +432,7 @@ func (ts *toolSession) linesResult(ctx context.Context, hooks *HookRunner, promp
 		return res
 	}
 	ts.bytesSent += len(wrapped)
+	ts.seen.show(chk.Text) // only now is it sent: a number is good for what the model really got
 	ts.linesWithheld, ts.linesRead = ts.linesWithheld+chk.Withheld, true
 	outcome := "ok"
 	if chk.Masked || chk.Withheld > 0 {

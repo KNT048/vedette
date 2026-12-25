@@ -129,7 +129,7 @@ const (
 	digestRemember     = `"remember":{"type":"array","items":{"type":"string"}},`
 	digestRememberMax  = 2
 	digestRememberTask = ` In "remember" give at most two lasting facts about this network that the data shows and that would help later summaries (for example which device makes a nightly backup), one short sentence each, or an empty list. Never put a person's name, a password, a key or an address of a threat feed there. An administrator reviews each one before it is kept.`
-	digestToolsTask    = ` You may check a point with the read-only tools before you write it: events_around for what the logs counted about one IP address around a time, lookup_ioc, search_assets and lookup_cve. Call a tool only when a point needs it; then reply with the JSON object only, with no markdown around it.`
+	digestToolsTask    = ` You may check a point with the read-only tools before you write it: lookup_ioc, search_assets and lookup_cve. Call a tool only when a point needs it; then reply with the JSON object only, with no markdown around it.`
 )
 
 const digestSchema = `{"type":"object","properties":{"summary":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"severity":{"type":"string","enum":["high","medium","info"]},"title":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}},"recommendation":{"type":"string"}},"required":["severity","title","evidence","recommendation"],"additionalProperties":false}}},"required":["summary","items"],"additionalProperties":false}`

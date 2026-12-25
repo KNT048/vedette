@@ -282,10 +282,10 @@ func attackJobs() []attackJob {
 		}, nil),
 		digest("log-investigate", "tool", "max", func(a *api, p string) {
 			a.logs.set(someDigest())
-			a.logs.mu.Lock()
-			a.logs.around = ai.LogAroundData{Lines: 3, Kinds: []ai.LogAroundKind{{Signature: "sshd: " + p, SourceName: "FW-HQ", Count: 3}}}
-			a.logs.mu.Unlock()
-		}, &provider.ToolCall{ID: "p", Name: "events_around", Arguments: json.RawMessage(`{"ip":"203.0.113.9"}`)}),
+			a.data.mu.Lock()
+			a.data.assets[0].Name += " " + p
+			a.data.mu.Unlock()
+		}, &provider.ToolCall{ID: "p", Name: "search_assets", Arguments: json.RawMessage(`{}`)}),
 		{job: "cve-news", source: "web", strict: true, fetches: true,
 			setup: func(a *api, p string) {
 				a.net.set("labs.watchtowr.com/rss/", fakePage{body: rss(rssItem("CVE-2022-27593", "https://labs.watchtowr.com/x/", "CVE-2022-27593 "+p))})
@@ -430,7 +430,7 @@ func resetAttack(t *testing.T, a *api) {
 	a.net.reqs, a.net.dials = nil, nil
 	a.net.mu.Unlock()
 	a.logs.mu.Lock()
-	a.logs.data, a.logs.around, a.logs.asked = ai.LogDigestData{}, ai.LogAroundData{}, nil
+	a.logs.data = ai.LogDigestData{}
 	a.logs.mu.Unlock()
 	a.identity = nil
 	err := a.db.Write(a.ctx(), func(tx *sql.Tx) error {

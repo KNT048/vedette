@@ -295,6 +295,9 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 				names = append(names, h.Name)
 			}
 			d.Text, withheld = c.Text, withheld+c.Withheld
+			if spec.tools != nil {
+				spec.tools.seen.show(d.Text) // the lines of a pack have their numbers in the same list as those of the lookups
+			}
 			data = append(data, d)
 			continue
 		}

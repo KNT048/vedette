@@ -5,6 +5,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Upgrade notes
+- Vedette now reads sign-ins and changes in the logs of your devices. A device sends only what its settings tell it to: open Logs, Settings, Device setup of each source once and compare. Windows machines set up with the earlier NXLog block keep sending sign-ins, new accounts, group changes and a cleared security log; the new block adds passwords set by somebody else, deleted accounts, new services and scheduled tasks, changes of the audit policy and deleted backups.
+- The first 14 days after the update are for learning who usually signs in from where. Somebody who guesses a password, or changes something from the internet, is told from the first day.
 - After the update the box reads its Ubuntu, Debian and Alpine files, its vendor lists and the release dates once more in full, at its first start, and matches every device again. On one test box's data no finding opened or closed, and "Needs review" went from 230 rows to 16 that need a person.
 - The source package's version of Ubuntu and Debian packages comes with the next report of each device; until then a package whose program has a version of its own can still show as undecided.
 - Running the containers alone on your own Docker or Podman is no longer supported or tested. The supported install is `install.sh` on Ubuntu 24.04, Ubuntu 26.04 or Debian 13. Nothing is switched off on a box that already runs this way, but a release can break it: copy its data volume before an update, and move to a supported install when you can.
@@ -12,6 +14,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - A FortiMail, FortiWeb or FortiSandbox device, a SonicWall SMA 1000 or a Sophos Cyberoam that you added by hand has an entry of its own in the list now. If you picked the entry it shared before ("FortiMail / FortiWeb / FortiManager", "SMA remote access", "XG / XGS"), choose its product again on the device's page: the shared entry now means the FortiManager, the SMA 100 or the XG firewall alone.
 
 ### Added
+- Sign-ins and changes: Vedette reads in the logs of 34 kinds of device who signed in, from where, and which settings and accounts were changed, and makes what one person did one incident: what happened in order, what to do now, and at most one question that you answer with a click ("was this you?"). Somebody who gets in after guessing passwords, adds an administrator, deletes backups or switches logging off is told at once; ordinary work only goes into a list.
+- Logs → Activity: who signed in, who was refused and what was changed, one sentence each, with the log line behind it. An operator can say "This was not us" about any of them, and see and remove the sign-ins people said are theirs.
+- Each log source says what Vedette reads from it and when it last saw a sign-in and a change, and can be tested by typing a wrong password on the device.
 - Programs that stayed silent because their installer writes their name in another way than the vulnerability lists are now compared with their vulnerabilities, for any maker: a version, an edition, a channel or a company word in the name, a project the lists file under its own name, a former owner or name. On a list of 2,033 Windows programs at their newest version, those with known vulnerabilities went from 193 to 520. A program no list names under any of these stays silent.
 - A program installed on Linux from its maker's own repository (databases, web servers, monitoring, development tools) is matched as its maker's product, on every supported distribution, without the AI.
 - Network devices that state their system over SNMP are compared with its vulnerabilities for many more makers, among them Check Point, Palo Alto Networks, Sophos, SonicWall, F5, Juniper, Aruba, Dell, HPE, Zyxel, Ruckus, QNAP, TrueNAS and Teltonika, and a maker's firmware for its models.
@@ -27,6 +32,10 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Administrators are told once when a source that decides findings has been out of date for days, with its error, and once when it is up to date again.
 
 ### Changed
+- Failed sign-ins no longer open an incident for each address that tries. Guessing at a sign-in page that is open to the internet is told once in 30 days for each device, and again, as high or critical, when somebody gets in.
+- New kinds of log message open an incident only for devices whose sign-ins and changes Vedette cannot read, at most one an hour. They are listed in Logs for every device, as before.
+- The list of open incidents is in two parts: what needs you now (critical, high, or a question for you) and what to check when you can. Long titles are shown in full on two lines.
+- A webhook gets `incident.updated` with the incident's own id when more happens in it, instead of a second `incident.created`: a ticket system can keep one ticket.
 - An incident someone acknowledged no longer counts in the red numbers of the menu and Home; those count new high and critical incidents.
 - The notice of a used-up AI budget can be skipped until the budget renews. The 80 % warning and the used-up notice are skipped separately.
 - The menu opens one group at a time and answers at once; each group has its icon, the waiting counts are shown as numbers, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.

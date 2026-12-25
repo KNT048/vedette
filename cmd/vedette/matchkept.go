@@ -932,10 +932,12 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 		v.Affected, v.Distro, v.UnlistedUnaffected, v.VendorLists = exact(v.Affected), exact(v.Distro), exact(v.UnlistedUnaffected), exact(v.VendorLists)
 		v.StatedUnaffected = exact(v.StatedUnaffected)
 		g.intern(v)
-		asked[v.CVE].v = v
 	}
 	g.names.mu.Unlock()
 	findings.ParseCPEs(vulns) // on the rows kept, before the entries are shared: every match reads them
+	for _, v := range vulns { // each entry a copy of its own: one that pointed into the build's array would keep every entry of the build
+		asked[v.CVE].v = &v
+	}
 	err = nil
 }
 

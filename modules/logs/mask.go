@@ -543,7 +543,9 @@ var snmpHostSkip = regexp.MustCompile(`(?i)^(?:version|community|udp-port|vrf|tr
 func snmpHostWord(line string, a, b int) bool { return snmpHostSkip.MatchString(line[a:b]) }
 
 // sqlWord leaves "set password for …" and "set password = …": the rules of SQL find their value.
-func sqlWord(line string, a, b int) bool { return strings.EqualFold(line[a:b], "for") || line[a:b] == "=" }
+func sqlWord(line string, a, b int) bool {
+	return strings.EqualFold(line[a:b], "for") || line[a:b] == "="
+}
 
 // processTag leaves "passwd[1234]:", the number of a program in a syslog line.
 func processTag(line string, a, b int) bool {

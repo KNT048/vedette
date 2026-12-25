@@ -1,0 +1,18 @@
+medium access: Your sign-in page on clinic-fw is being tried from the internet
+  step 12-08 20:41:08 medium signin: 25 wrong passwords from 192.0.2.19 on clinic-fw for admin, administrator, test and others
+critical access: Someone got into clinic-fw from the internet and switched off logging on DC01
+  who svc_sqlbackup from 192.0.2.20
+  step 12-09 00:07:31 low signin: s.lambert signed in from 192.0.2.20 on clinic-fw (VPN) (VPN session from 192.0.2.20)
+  step 12-09 00:19:08 low signin: 2 wrong passwords from 10.10.50.14 on DC01 for administrator (VPN session from 192.0.2.20)
+  step 12-09 00:20:21 low signin: s.lambert signed in from 10.10.50.14 on DC01 (server) (VPN session from 192.0.2.20)
+  step 12-09 00:31:40 critical account_added: s.lambert added the account svc_sqlbackup on DC01 (address not in the line) (VPN session from 192.0.2.20)
+  step 12-09 00:31:42 low settings_changed: s.lambert changed settings on DC01 (address not in the line) (VPN session from 192.0.2.20)
+  step 12-09 00:32:20 critical account_rights: s.lambert gave administrator rights to svc_sqlbackup on DC01 (2 times) (address not in the line) (VPN session from 192.0.2.20)
+  step 12-09 00:36:02 low signin: svc_sqlbackup signed in from 10.10.50.14 on FS01 (server) (VPN session from 192.0.2.20)
+  step 12-09 00:40:37 low signin: 1 wrong password from 10.10.50.14 on CLINIC-NAS for admin (VPN session from 192.0.2.20)
+  step 12-09 00:41:15 high signin: admin signed in from 10.10.50.14 on CLINIC-NAS (administrator) (VPN session from 192.0.2.20)
+  step 12-09 01:36:17 high signin: svc_sqlbackup signed in from 10.10.50.14 on DC01 (server) (VPN session from 192.0.2.20)
+  step 12-09 01:37:52 critical logging_off: svc_sqlbackup deleted the logs on DC01 (address not in the line) (VPN session from 192.0.2.20)
+  message 12-09 00:31:40: Someone got into clinic-fw from the internet and added an account on DC01
+  message 12-09 00:47:15: Someone got into clinic-fw from the internet and added an account on DC01
+  message 12-09 01:37:52: Someone got into clinic-fw from the internet and switched off logging on DC01

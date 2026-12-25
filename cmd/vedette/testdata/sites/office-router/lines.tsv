@@ -1,0 +1,161 @@
+1	2026-12-07T00:00:06.861Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:00:06 web01 sshd[52763]: Failed password for invalid user pi from 192.0.2.10 port 64127 ssh2
+2	2026-12-07T00:00:26.992Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  7 02:00:26 web01 nginx: 192.0.2.11 - - [07/Dec/2026:02:00:26 +0200] "GET /sitemap.xml HTTP/1.1" 200 25406 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+3	2026-12-07T00:04:05.680Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:04:05 web01 sshd[13423]: Failed password for ubuntu from 192.0.2.12 port 24273 ssh2
+4	2026-12-07T00:04:28.513Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:07:28 NASWS qlogd[2214]: conn log: Users: administrator, Source IP: 192.0.2.13, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+5	2026-12-07T00:04:29.230Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:04:28 web01 sshd[14879]: Failed password for invalid user admin from 192.0.2.14 port 16902 ssh2
+6	2026-12-07T00:07:09.001Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:10:08 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.15, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+7	2026-12-07T00:08:12.231Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:11:12 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.16, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+8	2026-12-07T00:14:08.572Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:17:08 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.17, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+9	2026-12-07T00:16:04.356Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:16:04 web01 sshd[27767]: Failed password for invalid user deploy1 from 192.0.2.18 port 58946 ssh2
+10	2026-12-07T00:17:37.334Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:20:36 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.12, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+11	2026-12-07T00:19:26.200Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:19:26 web01 sshd[9646]: Failed password for invalid user deploy1 from 192.0.2.19 port 32954 ssh2
+12	2026-12-07T00:21:27.263Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:24:26 NASWS qlogd[2214]: conn log: Users: root, Source IP: 192.0.2.20, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+13	2026-12-07T00:23:17.702Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:23:17 web01 sshd[15005]: Failed password for invalid user oracle from 192.0.2.21 port 19746 ssh2
+14	2026-12-07T00:24:46.356Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:24:46 web01 sshd[15620]: Failed password for invalid user pi from 192.0.2.22 port 57286 ssh2
+15	2026-12-07T00:26:48.691Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:26:48 web01 sshd[50626]: Failed password for root from 192.0.2.23 port 7227 ssh2
+16	2026-12-07T00:30:01.505Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:33:01 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.24, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+17	2026-12-07T00:36:36.786Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:39:36 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.25, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+18	2026-12-07T00:39:30.841Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:39:30 web01 sshd[52161]: Failed password for invalid user pi from 192.0.2.18 port 14475 ssh2
+19	2026-12-07T00:42:03.927Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:42:03 web01 sshd[59296]: Failed password for ubuntu from 192.0.2.25 port 9014 ssh2
+20	2026-12-07T00:44:53.837Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:44:53 web01 sshd[21852]: Failed password for invalid user admin from 192.0.2.26 port 46754 ssh2
+21	2026-12-07T00:45:51.806Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:45:51 web01 sshd[37488]: Failed password for invalid user oracle from 192.0.2.21 port 19810 ssh2
+22	2026-12-07T00:46:31.340Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:46:31 web01 sshd[14629]: Failed password for invalid user deploy1 from 192.0.2.27 port 53253 ssh2
+23	2026-12-07T00:49:37.033Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:49:36 web01 sshd[21168]: Failed password for invalid user oracle from 192.0.2.28 port 18889 ssh2
+24	2026-12-07T00:54:34.362Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:54:34 web01 sshd[50432]: Failed password for invalid user oracle from 192.0.2.29 port 17392 ssh2
+25	2026-12-07T00:55:59.368Z	NASWS	qnap	192.168.88.20	<30>Dec  7 02:58:59 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.30, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+26	2026-12-07T00:56:02.992Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:56:02 web01 sshd[55408]: Failed password for invalid user test from 192.0.2.31 port 50708 ssh2
+27	2026-12-07T00:57:09.074Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:57:08 web01 sshd[10723]: Failed password for invalid user oracle from 192.0.2.32 port 8553 ssh2
+28	2026-12-07T00:57:26.877Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:00:26 NASWS qlogd[2214]: conn log: Users: administrator, Source IP: 192.0.2.33, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+29	2026-12-07T00:58:29.137Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 02:58:28 web01 sshd[29025]: Failed password for invalid user pi from 192.0.2.34 port 32568 ssh2
+30	2026-12-07T01:02:01.593Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:02:01 web01 sshd[48373]: Failed password for invalid user postgres from 192.0.2.26 port 23678 ssh2
+31	2026-12-07T01:02:32.670Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:05:32 NASWS qlogd[2214]: conn log: Users: root, Source IP: 192.0.2.35, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+32	2026-12-07T01:03:23.787Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:06:23 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.28, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+33	2026-12-07T01:04:59.452Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:04:59 web01 sshd[16681]: Failed password for invalid user postgres from 192.0.2.36 port 62651 ssh2
+34	2026-12-07T01:05:45.473Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:05:45 web01 sshd[55291]: Failed password for invalid user ftpuser from 192.0.2.37 port 45806 ssh2
+35	2026-12-07T01:05:53.208Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:05:52 web01 sshd[10241]: Failed password for invalid user postgres from 192.0.2.38 port 57127 ssh2
+36	2026-12-07T01:07:53.770Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:07:53 web01 sshd[41054]: Failed password for invalid user user from 192.0.2.29 port 13241 ssh2
+37	2026-12-07T01:10:07.491Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:10:07 web01 sshd[31527]: Failed password for invalid user deploy1 from 192.0.2.39 port 28327 ssh2
+38	2026-12-07T01:12:38.710Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:15:38 NASWS qlogd[2214]: conn log: Users: administrator, Source IP: 192.0.2.40, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+39	2026-12-07T01:14:05.978Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:17:05 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.33, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+40	2026-12-07T01:18:47.912Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:18:47 web01 sshd[29591]: Failed password for invalid user git from 192.0.2.41 port 42869 ssh2
+41	2026-12-07T01:19:00.992Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:19:00 web01 sshd[39387]: Failed password for invalid user git from 192.0.2.42 port 50260 ssh2
+42	2026-12-07T01:19:59.070Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:22:58 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.35, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+43	2026-12-07T01:20:05.962Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:20:05 web01 sshd[44533]: Failed password for invalid user user from 192.0.2.32 port 4793 ssh2
+44	2026-12-07T01:20:08.663Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:23:08 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.43, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+45	2026-12-07T01:21:25.155Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:21:24 web01 sshd[28687]: Failed password for invalid user oracle from 192.0.2.24 port 38157 ssh2
+46	2026-12-07T01:21:37.919Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:24:37 NASWS qlogd[2214]: conn log: Users: root, Source IP: 192.0.2.44, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+47	2026-12-07T01:25:38.206Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 03:25:37 web01 sshd[51978]: Failed password for invalid user postgres from 192.0.2.25 port 58502 ssh2
+48	2026-12-07T01:37:29.185Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:40:28 NASWS qlogd[2214]: conn log: Users: administrator, Source IP: 192.0.2.30, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+49	2026-12-07T01:38:25.244Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:41:25 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.29, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+50	2026-12-07T01:45:47.256Z	NASWS	qnap	192.168.88.20	<30>Dec  7 03:48:47 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.45, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+51	2026-12-07T02:00:14.759Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:03:14 NASWS qlogd[2214]: conn log: Users: administrator, Source IP: 192.0.2.26, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+52	2026-12-07T02:01:16.236Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:04:15 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.30, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+53	2026-12-07T02:06:34.699Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:09:34 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.46, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+54	2026-12-07T02:12:57.367Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:15:57 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.33, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+55	2026-12-07T02:14:32.563Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:17:32 NASWS qlogd[2214]: conn log: Users: guest, Source IP: 192.0.2.42, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+56	2026-12-07T02:23:47.385Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:26:47 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.47, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+57	2026-12-07T02:30:58.317Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:33:57 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.32, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+58	2026-12-07T02:31:02.256Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:34:01 NASWS qlogd[2214]: conn log: Users: root, Source IP: 192.0.2.19, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+59	2026-12-07T02:33:34.856Z	NASWS	qnap	192.168.88.20	<30>Dec  7 04:36:34 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.25, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+60	2026-12-07T04:01:01.130Z	web01	linux-rsyslog	192.168.88.10	<78>Dec  7 06:01:01 web01 CRON[2112]: pam_unix(cron:session): session opened for user www-data(uid=33) by (uid=0)
+61	2026-12-07T06:10:14.038Z	Mirror port	span	-	192.168.88.104 looked up www.google.com
+62	2026-12-07T06:12:40.414Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 08:12:40 web01 sshd[7001]: Accepted publickey for deploy from 192.168.88.101 port 52110 ssh2: ED25519 SHA256:q1c0Yv8m2rJx
+63	2026-12-07T06:13:20.099Z	web01	linux-rsyslog	192.168.88.10	<85>Dec  7 08:13:20 web01 sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/apt update
+64	2026-12-07T06:14:50.045Z	web01	linux-rsyslog	192.168.88.10	<85>Dec  7 08:14:50 web01 sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/apt upgrade -y
+65	2026-12-07T06:16:20.419Z	web01	linux-rsyslog	192.168.88.10	<85>Dec  7 08:16:20 web01 sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/systemctl reload nginx
+66	2026-12-07T06:17:50.040Z	web01	linux-rsyslog	192.168.88.10	<85>Dec  7 08:17:50 web01 sudo:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/tail -n 100 /var/log/nginx/error.log
+67	2026-12-07T06:22:40.445Z	web01	linux-rsyslog	192.168.88.10	<86>Dec  7 08:22:40 web01 sshd[7001]: Disconnected from user deploy 192.168.88.101 port 52110
+68	2026-12-07T07:05:13.648Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  7 09:05:13 web01 nginx: 192.0.2.48 - - [07/Dec/2026:09:05:13 +0200] "GET /robots.txt HTTP/1.1" 200 51093 "-" "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+69	2026-12-07T07:55:06.680Z	Mirror port	span	-	192.168.88.103 opened a TLS connection to login.microsoftonline.com
+70	2026-12-07T08:43:20.776Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 10:43:20 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 1A:8F:48:FA:97:80, proto TCP (SYN), 192.168.88.104:55681->192.0.2.49:443, len 60
+71	2026-12-07T09:32:23.989Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 11:32:23 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 4E:0F:3C:7B:67:5E, proto TCP (SYN), 192.168.88.105:58020->192.0.2.50:443, len 60
+72	2026-12-07T10:27:02.519Z	Mirror port	span	-	192.168.88.111 connected to 192.168.88.1
+73	2026-12-07T11:29:53.228Z	Mirror port	span	-	192.168.88.105 looked up ajax.googleapis.com
+74	2026-12-07T12:23:25.539Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  7 14:23:25 web01 nginx: 192.0.2.51 - - [07/Dec/2026:14:23:25 +0200] "GET /boaform/admin/formLogin HTTP/1.1" 404 162 "-" "Mozilla/5.0 zgrab/0.x"
+75	2026-12-07T13:19:34.516Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 15:19:34 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 1A:8F:48:FA:97:80, proto TCP (SYN), 192.168.88.104:14109->192.0.2.52:443, len 52
+76	2026-12-07T14:07:41.127Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 16:07:41 MikroTik system,info ddns update successful
+77	2026-12-07T14:58:28.590Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 16:58:28 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac F6:BF:24:2F:DA:F5, proto TCP (SYN), 192.168.88.107:2281->192.0.2.53:443, len 60
+78	2026-12-07T15:58:10.824Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 17:58:10 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 5B:2F:FF:5E:97:A6, proto TCP (SYN), 192.168.88.103:24246->192.0.2.53:443, len 64
+79	2026-12-07T17:42:59.053Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  7 19:42:58 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac B2:5B:B5:6F:C6:75, proto TCP (SYN), 192.0.2.54:11441->192.168.1.2:5060, len 60
+80	2026-12-07T20:39:35.677Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  7 22:39:35 web01 nginx: 192.0.2.55 - - [07/Dec/2026:22:39:35 +0200] "GET /cart HTTP/1.1" 200 87195 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
+81	2026-12-08T00:24:11.758Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  8 02:24:11 web01 nginx: 192.0.2.56 - - [08/Dec/2026:02:24:11 +0200] "GET /shop/railings HTTP/1.1" 200 19228 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0"
+82	2026-12-08T04:27:49.593Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  8 06:27:48 web01 nginx: 192.0.2.57 - - [08/Dec/2026:06:27:48 +0200] "GET / HTTP/1.1" 200 71727 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
+83	2026-12-08T06:21:52.041Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  8 08:21:51 web01 nginx: 192.0.2.58 - - [08/Dec/2026:08:21:51 +0200] "GET /api/stock HTTP/1.1" 200 88304 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
+84	2026-12-08T07:20:27.319Z	Mirror port	span	-	192.168.88.20 opened a TLS connection to ctldl.windowsupdate.com
+85	2026-12-08T08:12:28.092Z	Mirror port	span	-	192.168.88.108 looked up teams.microsoft.com
+86	2026-12-08T09:02:48.213Z	Mirror port	span	-	192.168.88.109 looked up settings-win.data.microsoft.com
+87	2026-12-08T09:55:00.650Z	Mirror port	span	-	192.168.88.105 looked up settings-win.data.microsoft.com
+88	2026-12-08T11:05:45.056Z	Mirror port	span	-	192.168.88.103 looked up i.ytimg.com
+89	2026-12-08T12:02:41.697Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  8 14:02:41 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 5B:2F:FF:5E:97:A6, proto TCP (SYN), 192.168.88.103:19787->192.0.2.59:443, len 60
+90	2026-12-08T13:00:19.514Z	Mirror port	span	-	192.168.88.103 looked up www.paypal.com
+91	2026-12-08T13:57:14.220Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  8 15:57:14 web01 nginx: 192.0.2.60 - - [08/Dec/2026:15:57:14 +0200] "GET /api/stock HTTP/1.1" 200 66823 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0"
+92	2026-12-08T14:54:28.123Z	Mirror port	span	-	192.168.88.112 opened a TLS connection to ctldl.windowsupdate.com
+93	2026-12-08T16:00:53.986Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  8 18:00:53 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac F0:EA:9C:E5:94:0A, proto TCP (SYN), 192.0.2.61:63235->192.168.1.2:3389, len 60
+94	2026-12-08T18:23:28.064Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  8 20:23:27 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac F2:E3:91:8C:8B:0E, proto TCP (SYN), 192.0.2.62:19176->192.168.1.2:8291, len 60
+95	2026-12-08T21:38:59.841Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  8 23:38:59 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 99:D8:B9:4C:CF:A6, proto TCP (SYN), 192.168.88.10:61975->192.0.2.63:80, len 64
+96	2026-12-08T23:18:04.178Z	MikroTik	mikrotik	192.168.88.1	<131>Dec  9 01:18:04 MikroTik system,error,critical login failure for user admin from 192.0.2.64 via winbox
+97	2026-12-08T23:18:45.262Z	MikroTik	mikrotik	192.168.88.1	<131>Dec  9 01:18:45 MikroTik system,error,critical login failure for user admin from 192.0.2.64 via winbox
+98	2026-12-08T23:20:11.595Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:20:11 MikroTik system,info,account user admin logged in from 192.0.2.64 via winbox
+99	2026-12-08T23:21:25.109Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:21:25 MikroTik system,info user ops added by admin@192.0.2.64
+100	2026-12-08T23:22:17.046Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:22:17 MikroTik system,info,account user ops logged in from 192.0.2.64 via ssh
+101	2026-12-08T23:23:01.700Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:23:01 MikroTik system,info new script added by ops@192.0.2.64 (upd-check)
+102	2026-12-08T23:23:36.353Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:23:36 MikroTik system,info new scheduler added by ops@192.0.2.64 (upd-check interval=5m)
+103	2026-12-08T23:24:33.055Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:24:33 MikroTik system,info dns changed by ops@192.0.2.64 (servers: 192.0.2.65 allow-remote-requests=yes)
+104	2026-12-08T23:24:58.361Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+105	2026-12-08T23:26:03.660Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:26:03 MikroTik system,info,account user ops logged out from 192.0.2.64 via ssh
+106	2026-12-08T23:26:23.020Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:26:23 MikroTik system,info,account user admin logged out from 192.0.2.64 via winbox
+107	2026-12-08T23:26:53.623Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:26:53 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:54862->192.0.2.66:8000, len 52
+108	2026-12-08T23:26:53.829Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+109	2026-12-08T23:31:53.120Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+110	2026-12-08T23:31:53.461Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:31:52 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:50802->192.0.2.66:8000, len 60
+111	2026-12-08T23:33:03.043Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+112	2026-12-08T23:36:50.817Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:36:50 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:58974->192.0.2.66:8000, len 64
+113	2026-12-08T23:36:50.933Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+114	2026-12-08T23:41:53.889Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+115	2026-12-08T23:41:53.927Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:41:53 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:45593->192.0.2.66:8000, len 60
+116	2026-12-08T23:43:57.542Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+117	2026-12-08T23:46:57.313Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 01:46:57 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:42921->192.0.2.66:8000, len 60
+118	2026-12-08T23:46:57.708Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+119	2026-12-08T23:51:57.123Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.66
+120	2026-12-08T23:52:01.656Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+121	2026-12-09T00:02:04.284Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+122	2026-12-09T00:06:24.276Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+123	2026-12-09T00:12:49.671Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+124	2026-12-09T00:19:10.159Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+125	2026-12-09T00:22:30.092Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+126	2026-12-09T00:31:35.680Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+127	2026-12-09T00:40:44.390Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+128	2026-12-09T01:40:54.617Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 03:40:53 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac C1:D0:E8:CF:C5:A9, proto TCP (SYN), 192.168.88.20:53922->192.0.2.67:443, len 52
+129	2026-12-09T05:08:01.779Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 07:08:01 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac B7:93:BC:88:5E:62, proto TCP (SYN), 192.0.2.68:6762->192.168.1.2:8291, len 52
+130	2026-12-09T06:32:41.954Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 08:32:41 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 59:26:3D:5E:8A:99, proto TCP (SYN), 192.168.88.101:20002->192.0.2.69:443, len 52
+131	2026-12-09T07:23:32.239Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 09:23:31 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 99:E3:16:60:A3:AC, proto TCP (SYN), 192.168.88.111:50745->192.0.2.70:443, len 52
+132	2026-12-09T08:15:45.068Z	Mirror port	span	-	192.168.88.102 connected to 192.0.2.69
+133	2026-12-09T09:06:28.684Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  9 11:06:27 web01 nginx: 192.0.2.71 - - [09/Dec/2026:11:06:27 +0200] "GET /.env HTTP/1.1" 404 162 "-" "Mozilla/5.0 zgrab/0.x"
+134	2026-12-09T09:57:36.987Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 11:57:36 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 1A:8F:48:FA:97:80, proto TCP (SYN), 192.168.88.104:1177->192.0.2.72:443, len 60
+135	2026-12-09T11:09:33.547Z	Mirror port	span	-	192.168.88.111 looked up teams.microsoft.com
+136	2026-12-09T12:05:08.982Z	Mirror port	span	-	192.168.88.104 connected to 192.168.88.20
+137	2026-12-09T13:00:42.234Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 15:00:41 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 59:26:3D:5E:8A:99, proto TCP (SYN), 192.168.88.101:42255->192.0.2.73:80, len 64
+138	2026-12-09T13:52:17.383Z	Mirror port	span	-	192.168.88.109 opened a TLS connection to clients4.google.com
+139	2026-12-09T14:46:41.732Z	Mirror port	span	-	192.168.88.106 opened a TLS connection to cdn.jsdelivr.net
+140	2026-12-09T15:47:26.757Z	Mirror port	span	-	192.168.88.109 opened a TLS connection to ocsp.digicert.com
+141	2026-12-09T17:42:04.685Z	web01	linux-rsyslog	192.168.88.10	<190>Dec  9 19:42:04 web01 nginx: 192.0.2.74 - - [09/Dec/2026:19:42:04 +0200] "GET /wp-login.php HTTP/1.1" 404 162 "-" "Mozilla/5.0 zgrab/0.x"
+142	2026-12-09T20:38:49.812Z	MikroTik	mikrotik	192.168.88.1	<134>Dec  9 22:38:49 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 59:26:3D:5E:8A:99, proto TCP (SYN), 192.168.88.101:29971->192.0.2.59:443, len 52
+143	2026-12-10T00:34:44.862Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 10 02:34:44 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac 38:74:F8:65:C8:1B, proto TCP (SYN), 192.0.2.75:59092->192.168.1.2:23, len 52
+144	2026-12-10T04:39:40.518Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 10 06:39:40 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 99:D8:B9:4C:CF:A6, proto TCP (SYN), 192.168.88.10:4588->192.0.2.76:443, len 64
+145	2026-12-10T06:27:20.827Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 10 08:27:20 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 86:08:48:F4:4C:D1, proto TCP (SYN), 192.168.88.102:34697->192.0.2.77:443, len 60
+146	2026-12-10T07:27:45.643Z	Mirror port	span	-	192.168.88.108 looked up outlook.office365.com
+147	2026-12-10T08:22:38.305Z	Mirror port	span	-	192.168.88.101 looked up outlook.office365.com
+148	2026-12-10T09:20:38.975Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 10 11:20:38 MikroTik firewall,info input: in:ether1 out:(unknown 0), connection-state:new src-mac 97:D2:DA:5A:7E:07, proto TCP (SYN), 192.0.2.78:9529->192.168.1.2:3389, len 60
+149	2026-12-10T10:14:01.373Z	web01	linux-rsyslog	192.168.88.10	<85>Dec 10 12:14:01 web01 sudo:   deploy : 1 incorrect password attempts ; TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/ls /root
+150	2026-12-10T10:26:36.543Z	web01	linux-rsyslog	192.168.88.10	<190>Dec 10 12:26:36 web01 nginx: 192.0.2.79 - - [10/Dec/2026:12:26:36 +0200] "GET /static/app.css HTTP/1.1" 304 72127 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
+151	2026-12-10T11:34:19.730Z	Mirror port	span	-	192.168.88.112 opened a TLS connection to zoom.us
+152	2026-12-10T12:30:55.645Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 10 14:30:55 MikroTik firewall,info forward: in:bridge out:ether1, connection-state:new src-mac 86:08:48:F4:4C:D1, proto TCP (SYN), 192.168.88.102:60502->192.0.2.80:443, len 52
+153	2026-12-10T13:26:01.707Z	Mirror port	span	-	192.168.88.105 opened a TLS connection to www.linkedin.com
+154	2026-12-10T14:26:40.341Z	web01	linux-rsyslog	192.168.88.10	<190>Dec 10 16:26:39 web01 nginx: 192.0.2.81 - - [10/Dec/2026:16:26:39 +0200] "GET /shop/gates HTTP/1.1" 200 71616 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
+155	2026-12-10T15:25:19.867Z	Mirror port	span	-	192.168.88.102 connected to 192.168.88.10
+156	2026-12-10T16:48:27.816Z	Mirror port	span	-	192.168.88.102 looked up outlook.office365.com
+157	2026-12-10T19:55:13.349Z	Mirror port	span	-	192.168.88.103 opened a TLS connection to clients4.google.com
+158	2026-12-10T23:55:33.274Z	NASWS	qnap	192.168.88.20	<30>Dec 11 01:58:33 NASWS qlogd[2214]: conn log: Users: admin, Source IP: 192.0.2.82, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail
+159	2026-12-10T23:57:28.509Z	Mirror port	span	-	192.168.1.2 connected to 192.0.2.65
+160	2026-12-10T23:58:19.834Z	MikroTik	mikrotik	192.168.88.1	<134>Dec 11 01:58:19 MikroTik firewall,info output: in:(unknown 0) out:ether1, connection-state:new proto TCP (SYN), 192.168.1.2:52957->192.0.2.66:8000, len 52
+161	2026-12-10T23:59:51.612Z	web01	linux-rsyslog	192.168.88.10	<86>Dec 11 01:59:51 web01 sshd[29141]: Failed password for invalid user test from 192.0.2.21 port 45853 ssh2

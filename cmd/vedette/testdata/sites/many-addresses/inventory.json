@@ -1,0 +1,21 @@
+{
+ "devices": [
+  {
+   "ip": "10.0.0.20",
+   "name": "web",
+   "kind": "server",
+   "role": "web server",
+   "notes": ""
+  },
+  {
+   "ip": "10.0.0.1",
+   "name": "fw",
+   "kind": "firewall",
+   "role": "firewall",
+   "notes": ""
+  }
+ ],
+ "networks": [
+  "10.0.0.0/24"
+ ]
+}

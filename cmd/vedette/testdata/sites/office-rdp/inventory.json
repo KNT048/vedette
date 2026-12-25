@@ -1,0 +1,113 @@
+{
+ "devices": [
+  {
+   "ip": "192.168.15.2",
+   "name": "PS-SERVER",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows Server 2019",
+   "role": "file and order server; remote desktop is reachable from the internet",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.4",
+   "name": "PS-NAS",
+   "kind": "qnap",
+   "vendor": "QNAP",
+   "model": "TS-253E",
+   "role": "backup NAS",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.31",
+   "name": "PC-RAFA",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.32",
+   "name": "PC-BIA",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.33",
+   "name": "PC-DUDA",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.34",
+   "name": "PC-CAIO",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.35",
+   "name": "PC-LARI",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.36",
+   "name": "PC-NANDO",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.37",
+   "name": "PC-GABI",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.38",
+   "name": "PC-THEO",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.39",
+   "name": "PC-MILA",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.15.40",
+   "name": "PC-IGOR",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows 11",
+   "role": "staff PC",
+   "notes": ""
+  }
+ ],
+ "threat_list": []
+}

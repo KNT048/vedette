@@ -5,6 +5,7 @@
   "kinds": ["mikrotik"],
   "rules": [
     {"type": "skip", "has": "proto ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?firewall,"},
+    {"type": "skip", "has": "assigned ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:dhcp,|(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?[^ ]+ (?:de)?assigned [0-9A-Fa-f.:]+ (?:for|to|from) [0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?: |$))"},
     {"type": "signin", "ok": false, "class": "other", "has": "login failure for user", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?login failure for user (?P<account>.*) from (?P<from>[0-9A-Fa-f.:]+) via ftp$"},
     {"type": "signin", "ok": false, "class": "admin", "has": "login failure for user", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?login failure for user (?P<account>.*) from (?P<from>[0-9A-Fa-f.:]+) via (?:winbox|ssh|web|telnet|api|api-ssl|local|mac-telnet|mac-winbox|romon)$"},
     {"type": "signin", "ok": true, "class": "other", "has": " logged in from ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?user (?P<account>.*) logged in from (?P<from>[0-9A-Fa-f.:]+) via ftp$"},
@@ -20,8 +21,7 @@
     {"type": "access_opened", "action": "changed", "has": " by ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?(?P<object>(?:ppp secret|(?:new )?nat rule|(?:new )?(?:vpn|l2tp|pptp|sstp|ovpn|wireguard) (?:server|peer|secret))) changed by (?:[\\w.\\-]+(?:/[\\w.\\-]+)*(?:\\([^)]*\\))?:)?(?P<account>[\\w.\\-]+)(?:@(?P<from>[0-9A-Fa-f.:]+))?(?: \\(.*\\))?$"},
     {"type": "settings_changed", "change": true, "has": " by ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?(?P<object>[^()]*? (?:added|changed|removed)) by (?:[\\w.\\-]+(?:/[\\w.\\-]+)*(?:\\([^)]*\\))?:)?(?P<account>[\\w.\\-]+)(?:@(?P<from>[0-9A-Fa-f.:]+))?(?: \\(.*\\))?$"},
     {"type": "logging_off", "action": "cleared", "has": "log ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?(?P<object>log (?:was )?cleared)(?: by (?P<account>[\\w.\\-]+)(?:@(?P<from>[0-9A-Fa-f.:]+))?)?$"},
-    {"type": "config_exported", "has": " ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?(?P<object>(?:configuration )?(?:backup|export)(?: file)? (?:saved|created|downloaded))(?: by (?P<account>[\\w.\\-]+)(?:@(?P<from>[0-9A-Fa-f.:]+))?)?$"},
-    {"type": "skip", "has": "dhcp,"}
+    {"type": "config_exported", "has": " ", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\S+ \\S+ )?(?:[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)* )?(?P<object>(?:configuration )?(?:backup|export)(?: file)? (?:saved|created|downloaded))(?: by (?P<account>[\\w.\\-]+)(?:@(?P<from>[0-9A-Fa-f.:]+))?)?$"}
   ],
   "samples": [
     {"line": "firewall,info forward: in:bridge out:ether1, connection-state:new proto TCP (SYN), 192.168.88.10:16219->198.51.100.7:443, len 60", "none": true},
@@ -48,6 +48,8 @@
     {"line": "<134>Dec  9 01:21:25 MikroTik system,info log cleared by admin", "event": {"type": "logging_off", "action": "cleared", "object": "log cleared", "account": "admin"}},
     {"line": "<134>Dec  9 01:21:25 MikroTik system,info configuration export saved by admin", "event": {"type": "config_exported", "object": "configuration export saved", "account": "admin"}},
     {"line": "<134>Dec  7 02:07:41 MikroTik dhcp,info defconf assigned 192.168.88.108 for 00:00:5E:00:53:01 anna-PC", "none": true},
+    {"line": "<134>Dec  7 02:07:41 MikroTik dhcp,info defconf assigned 192.168.88.10 for AA:BB:CC:DD:EE:FF x logged in, 10.0.0.1 from 8.8.8.8", "none": true},
+    {"line": "<134>Dec  7 02:07:41 MikroTik defconf assigned 192.168.88.10 to AA:BB:CC:DD:EE:FF x logged in, 10.0.0.1 from 8.8.8.8", "none": true},
     {"line": "<134>Dec  7 02:07:41 MikroTik system,info ntp client synchronized", "none": true}
   ]
 }

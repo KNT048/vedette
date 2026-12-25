@@ -56,14 +56,18 @@ const rsyslogTarget = (c: Ctx, selector = '*.*') => `${selector} action(type="om
 const restartRsyslog: Snippet = { label: 'Terminal', code: 'sudo systemctl restart rsyslog' }
 const testLogger: Snippet = { label: 'Send a test line', code: 'logger -t vedette-test "hello from this machine"' }
 
-/** Cisco IOS / IOS-XE: dùng chung cho router và switch Catalyst. */
+/** Cisco IOS / IOS-XE: shared by the router and the Catalyst switch. */
+// Source: Cisco IOS "Login Enhancements" (login on-success / on-failure log) and "Configuration Change Notification and Logging"
+// (archive, log config, notify syslog), cisco.com: sign-ins and typed commands are logged only when these are on.
 function ciosSnippets(c: Ctx): Snippet[] {
   return [{
     label: 'IOS / IOS-XE CLI (configure terminal)',
-    code: ['service timestamps log datetime msec', `logging host ${c.ip} transport ${c.proto === 'tcp' ? 'tcp' : 'udp'} port ${c.port}`, 'logging trap informational'].join('\n'),
+    code: ['service timestamps log datetime msec', 'login on-failure log', 'login on-success log',
+      'archive', ' log config', '  logging enable', '  notify syslog contenttype plaintext', '  hidekeys', ' exit', 'exit', `logging host ${c.ip} transport ${c.proto === 'tcp' ? 'tcp' : 'udp'} port ${c.port}`, 'logging trap informational'].join('\n'),
   }]
 }
 const ciosSteps = (_c: Ctx) => ['Open the CLI (console or SSH) and enter configuration mode with configure terminal.', 'Paste the block, then leave with end and save with write memory.']
+const CIOS_NOTE = 'The login and archive lines are what make the device log sign-ins and typed commands (passwords are hidden with hidekeys).'
 
 const E: CatalogEntry[] = [
   // ───────── Firewalls and routers ─────────
@@ -84,7 +88,8 @@ const E: CatalogEntry[] = [
     ],
   },
   {
-    // Source: Sophos Firewall Help, "Add a syslog server" (Configure > System services > Log settings); API SyslogServers (docs.sophos.com).
+    // Source: Sophos Firewall Help, "Add a syslog server" and "Log settings" (Configure > System services > Log settings; the log type
+    // Events holds configuration, authentication and system activity); API SyslogServers (docs.sophos.com).
     id: 'sophos', group: 'firewall', name: 'Sophos Firewall (XG / XGS)', keywords: 'sophos xg xgs sfos', protos: ['udp'], reads: 'parsed', events: 'changes',
     more: 'Connections: firewall rule and web filter lines (source, destination, domain, allowed or denied), for the digest and the bad-connection check.',
     intro: 'Sophos Firewall is set up in the web admin console; there is no command to paste.',
@@ -92,7 +97,7 @@ const E: CatalogEntry[] = [
       'Go to Configure, System services, Log settings.',
       'Under Syslog servers press Add.',
       `Enter a name (vedette), the IP address ${c.ip}, port ${c.port}, facility DAEMON, severity Information and format Device standard format.`,
-      'Press Save, then tick the Syslog box next to each log type you want to send (for example Firewall, Authentication, System).',
+      'Press Save, then in the log types under this server tick Events (sign-ins, VPN and configuration changes) and Firewall.',
     ],
     snippets: (c) => [{ label: 'Syslog server settings', code: [`Name: vedette`, `IP address/domain: ${c.ip}`, `Port: ${c.port}`, 'Facility: DAEMON', 'Severity: Information', 'Format: Device standard format'].join('\n') }],
     notes: ['Menu labels differ slightly between firmware versions (the secure log transmission option is for TLS: leave it off for plain UDP).', 'Check the Sophos Firewall help for your version.'],
@@ -106,7 +111,7 @@ const E: CatalogEntry[] = [
       `Go to Device, Server Profiles, Syslog and press Add. Name it vedette, add a server: IP ${c.ip}, transport ${c.proto === 'tls' ? 'SSL' : c.proto.toUpperCase()}, port ${c.port}, format ${c.proto === 'udp' ? 'BSD' : 'IETF'}, facility LOG_USER.`,
       'Go to Objects, Log Forwarding, Add. For each log type (traffic, threat, url...) add a match list that uses the vedette syslog profile.',
       'Edit your security policy rules, tab Actions, and choose that log forwarding profile.',
-      'For system and configuration logs go to Device, Log Settings and add the syslog profile for each severity.',
+      'Sign-ins and changes: go to Device, Log Settings. Under System add the vedette profile for every severity, Informational included; add it under Configuration and, if your release has it there, GlobalProtect.',
       'Commit.',
     ],
     snippets: (c) => [{ label: 'Syslog server profile', code: ['Name: vedette', `Syslog Server: ${c.ip}`, `Transport: ${c.proto === 'tls' ? 'SSL' : c.proto.toUpperCase()}`, `Port: ${c.port}`, `Format: ${c.proto === 'udp' ? 'BSD' : 'IETF'}`, 'Facility: LOG_USER'].join('\n') }],
@@ -133,12 +138,12 @@ const E: CatalogEntry[] = [
       'Save and deploy.',
     ],
     snippets: (c) => [{ label: 'Syslog server settings', code: [`IP Address: ${c.ip}`, `Protocol: ${c.proto.toUpperCase()}`, `Port: ${c.port}`, 'Logging level: Informational'].join('\n') }],
-    notes: ['Menu names follow FMC 7.x; check the Cisco documentation for your release.'],
+    notes: ['Menu names follow FMC 7.x; check the Cisco documentation for your release.', 'Changes made in the Management Center are kept in its own audit log, not in the device\'s syslog.'],
   },
   {
     id: 'cisco-ios', group: 'firewall', name: 'Cisco IOS / IOS-XE router', keywords: 'cisco ios ios-xe isr asr catalyst router', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the router CLI in configuration mode.', steps: ciosSteps, snippets: ciosSnippets,
-    notes: ['Add logging source-interface <interface> if the box only accepts logs from one address.'],
+    notes: [CIOS_NOTE, 'Add logging source-interface <interface> if the box only accepts logs from one address.'],
   },
   {
     // Source: Meraki documentation, "Syslog Server Overview and Configuration" (documentation.meraki.com).
@@ -160,10 +165,11 @@ const E: CatalogEntry[] = [
     intro: 'Paste into the Terminal in WinBox, or SSH to the router.',
     steps: () => ['Open Terminal.', 'Paste all four lines. The first creates the destination, the other three choose which logs to send.'],
     snippets: (c) => [{ label: 'RouterOS terminal', code: [`/system logging action add name=vedette target=remote remote=${c.ip} remote-port=${c.port}`, '/system logging add action=vedette topics=firewall', '/system logging add action=vedette topics=info', '/system logging add action=vedette topics=critical'].join('\n') }],
-    notes: ['RouterOS syslog always goes over UDP.', 'Firewall logs exist only for rules with logging on: add log=yes to the rules you want to watch.', 'The info topic is chatty. Remove the topics=info line if it is too noisy.', 'RouterOS 7: if lines reach the box in an odd shape, add remote-log-format=syslog to the action to send proper syslog format.'],
+    notes: ['RouterOS syslog always goes over UDP.', 'Firewall logs exist only for rules with logging on: add log=yes to the rules you want to watch.', 'Keep the info line: sign-ins and changes are info messages. If it is too noisy, remove the firewall line instead.', 'RouterOS 7: if lines reach the box in an odd shape, add remote-log-format=syslog to the action to send proper syslog format.'],
   },
   {
-    // Source: Netgate pfSense documentation, "Remote Logging with Syslog": pfSense sends UDP only.
+    // Source: Netgate pfSense documentation, "Remote Logging with Syslog" (docs.netgate.com): pfSense sends UDP only; sign-ins to the
+    // web interface are General Authentication Events, IPsec and OpenVPN are VPN Events, neither is part of System Events.
     id: 'pfsense', group: 'firewall', name: 'pfSense', keywords: 'pfsense netgate', protos: ['udp'], reads: 'parsed', events: 'changes',
     more: 'Connections: firewall log lines (filterlog: source, destination, pass or block), for the digest and the bad-connection check.',
     intro: 'pfSense is set up in the web interface; there is no command to paste.',
@@ -171,7 +177,7 @@ const E: CatalogEntry[] = [
       'Go to Status, System Logs, tab Settings.',
       'Scroll to Remote Logging Options and tick Send log messages to remote syslog server (older releases say Enable Remote Logging).',
       `In Remote log servers enter ${at(c)}.`,
-      'In Remote Syslog Contents tick Firewall Events and System Events (or Everything).',
+      'In Remote Syslog Contents tick Everything, or all of Firewall Events, System Events, General Authentication Events and VPN Events.',
       'Press Save.',
     ],
     snippets: (c) => [{ label: 'Remote log server', code: at(c) }],
@@ -185,34 +191,35 @@ const E: CatalogEntry[] = [
     steps: (c) => [
       'Go to System, Settings, Logging, tab Remote, and press the plus sign.',
       `Transport: ${c.proto === 'udp' ? 'UDP' : c.proto === 'tcp' ? 'TCP' : 'TLS'} (IPv4). Hostname: ${c.ip}. Port: ${c.port}.`,
-      'Leave Applications empty to send everything, or choose only the firewall (filter) log. Leave Levels and Facilities empty to send all.',
+      'Leave Applications, Levels and Facilities empty to send everything: sign-ins and changes come from other programs than the firewall log.',
       'Press Save, then Apply.',
     ],
     snippets: (c) => [{ label: 'Remote destination', code: [`Transport: ${c.proto.toUpperCase()}4`, `Hostname: ${c.ip}`, `Port: ${c.port}`].join('\n') }],
     notes: ['A firewall rule only logs when Log is ticked in that rule.', 'TLS needs a client certificate selected in the Certificate field and a TLS listener on the receiver.'],
   },
   {
-    // Source: SonicWall SonicOS 7 Administration Guide, "Log > Syslog" (sonicwall.com/support).
+    // Source: SonicWall SonicOS 7 Device Log Administration Guide, "Log Settings" (Syslog column) and the knowledge base article
+    // "Monitoring SSLVPN User Logins" (sonicwall.com/support). The names of the other categories were not confirmed there.
     id: 'sonicwall', group: 'firewall', name: 'SonicWall (SonicOS)', keywords: 'sonicwall tz nsa nsv sonicos', protos: ['udp'], reads: 'parsed', events: 'changes',
     more: 'Connections: Connection Opened lines (source, destination), for the digest and the bad-connection check.',
     intro: 'SonicWall is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to Device, Log, Syslog (SonicOS 6.5: Log, Syslog) and press Add.',
       `Name vedette, server IP ${c.ip}, server port ${c.port}, syslog format Default, syslog ID firewall.`,
-      'Press Save. Then go to Device, Log, Settings and make sure the log categories you want are set to send to syslog.',
+      'Press Save. Then go to Device, Log, Settings and check that Syslog is ticked for Users (Authentication Access), SSL VPN, VPN and the configuration (audit) events, and that the logging level there is Inform.',
     ],
     snippets: (c) => [{ label: 'Syslog server', code: ['Name: vedette', `Server IP: ${c.ip}`, `Server port: ${c.port}`, 'Syslog format: Default'].join('\n') }],
     notes: ['Check the SonicOS administration guide for your version: menu names change between 6.5 and 7.'],
   },
   {
-    // Source: WatchGuard Fireware Help, "Configure Logging and Notification" (watchguard.com).
+    // Source: WatchGuard Fireware Help, "Configure Syslog Server Settings" and "Types of Log Messages" (watchguard.com).
     id: 'watchguard', group: 'firewall', name: 'WatchGuard (Fireware)', keywords: 'watchguard firebox fireware', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'WatchGuard is set up in Fireware Web UI; there is no command to paste.',
     steps: (c) => [
       'Go to System, Logging, tab Syslog Server.',
       `Tick Send log messages to the syslog server at this IP address and enter ${c.ip}. Set port ${c.port}.`,
       'Set Log format to Syslog.',
-      'In the Syslog settings table choose a facility for each log type you want to send (Traffic, Alarm, Event, Diagnostic), then press Save.',
+      'In the Syslog settings table choose a facility for Event (sign-ins, VPN and changes are Event messages) and for Traffic and Alarm; NONE sends nothing of that type. Press Save.',
     ],
     snippets: (c) => [{ label: 'Syslog server', code: [`IP address: ${c.ip}`, `Port: ${c.port}`, 'Log format: Syslog'].join('\n') }],
     notes: ['Menu names differ in Policy Manager (Setup, Logging). Check the Fireware help for your version.'],
@@ -223,26 +230,27 @@ const E: CatalogEntry[] = [
     intro: 'Run on the Check Point management server or log server (Gaia expert mode). Log Exporter sends the logs the server receives.',
     steps: () => ['Open an SSH session to the management or log server and enter expert mode.', 'Paste the block.', 'Check that it is running with cp_log_export show.'],
     snippets: (c) => [{ label: 'Gaia expert mode', code: [`cp_log_export add name vedette target-server ${c.ip} target-port ${c.port} protocol ${c.proto === 'tcp' ? 'tcp' : 'udp'} format syslog`, 'cp_log_export restart name vedette'].join('\n') }],
-    notes: ['Log Exporter is built into R81 and later; older versions need the Log Exporter package from Check Point.'],
+    notes: ['Log Exporter is built into R81 and later; older versions need the Log Exporter package from Check Point.', 'Administrator sign-ins and policy changes are in the audit log of the management server: check that you run this there, not only on a log server.'],
   },
   {
-    // Source: Juniper TechLibrary, "Configuring System Logging" and "Configure Security Log Stream" (juniper.net).
+    // Source: Juniper TechLibrary, "Configuring System Logging", "Specifying the Facility and Severity of Messages to Include in the Log"
+    // and "Configure Security Log Stream" (juniper.net): sign-ins and configuration changes are severity info.
     id: 'juniper-srx', group: 'firewall', name: 'Juniper SRX (Junos)', keywords: 'juniper srx junos', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the Junos CLI in configuration mode. Replace <srx-interface-ip> with the SRX address the box should see.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the first block for system logs and the second for traffic (security) logs.', 'Run commit.'],
     snippets: (c) => [
-      { label: 'System logs', code: [`set system syslog host ${c.ip} any notice`, `set system syslog host ${c.ip} port ${c.port}`].join('\n') },
+      { label: 'System logs', code: [`set system syslog host ${c.ip} any info`, `set system syslog host ${c.ip} port ${c.port}`].join('\n') },
       { label: 'Traffic (security) logs', code: ['set security log mode stream', 'set security log format syslog', 'set security log source-address <srx-interface-ip>', `set security log stream vedette host ${c.ip}`, `set security log stream vedette host port ${c.port}`, 'set security log stream vedette severity info'].join('\n') },
     ],
     notes: ['Security policies only produce logs when they have then log session-init or session-close.', 'Stream mode needs source-address; the device refuses the commit without it.'],
   },
   {
-    // Source: Huawei USG / AR Configuration Guide, "Information Center" (info.support.huawei.com).
+    // Source: Huawei Configuration Guide, "Information Center", and the support case on SSL VPN login logs of USG (support.huawei.com).
     id: 'huawei', group: 'firewall', name: 'Huawei USG / AR', keywords: 'huawei usg ar vrp eudemon', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Paste into the device CLI in system view.',
     steps: () => ['Open the CLI and enter system-view.', 'Paste the block, then save with save.'],
-    snippets: (c) => [{ label: 'VRP CLI', code: ['info-center enable', `info-center loghost ${c.ip} port ${c.port} facility local5`].join('\n') }],
-    notes: ['USG firewalls also need session logging turned on (policy logging) to produce traffic logs: see the Huawei documentation for your model.'],
+    snippets: (c) => [{ label: 'VRP CLI', code: ['info-center enable', `info-center loghost ${c.ip} port ${c.port} facility local5`, 'info-center source default channel loghost log level informational'].join('\n') }],
+    notes: ['Sign-ins are informational messages, and some firewalls send only warnings and above by default: check that the last line is accepted.', 'USG firewalls also need session logging turned on (policy logging) to produce traffic logs: see the Huawei documentation for your model.'],
   },
   {
     // Source: DrayTek Vigor manual, "System Maintenance > SysLog / Mail Alert Setup" (draytek.com).
@@ -251,33 +259,34 @@ const E: CatalogEntry[] = [
     steps: (c) => [
       'Go to System Maintenance, SysLog / Mail Alert Setup.',
       `Tick Enable under Syslog Access Setup, tick Syslog Server, and enter server IP address ${c.ip} and destination port ${c.port}.`,
-      'Tick the log types you want (Firewall Log, VPN Log, User Access Log, Call Log, WAN Log, Router/DSL information).',
+      'Tick VPN Log and User Access Log (sign-ins), and Firewall Log if you want connections stored.',
       'Press OK.',
     ],
     snippets: (c) => [{ label: 'Syslog server', code: [`Server IP Address: ${c.ip}`, `Destination Port: ${c.port}`].join('\n') }],
-    notes: ['Firewall rules log only when Syslog is ticked in the rule (Firewall, Filter Setup).'],
+    notes: ['Firewall rules log only when Syslog is ticked in the rule (Firewall, Filter Setup).', 'Check that a sign-in to the router arrives: DrayTek does not say for every model which box covers it.'],
   },
   {
-    // Source: Ubiquiti Help Center (UniFi Network, "Remote Logging") và EdgeOS User Guide, "System, Syslog".
+    // Source: Ubiquiti Help Center, "UniFi System Logs & SIEM Integration" (help.ui.com) and EdgeOS User Guide, "System, Syslog":
+    // sign-ins are severity info.
     id: 'ubiquiti', group: 'firewall', name: 'Ubiquiti UniFi gateway / EdgeRouter', keywords: 'ubiquiti unifi udm usg ucg edgerouter edgeos', protos: ['udp'], reads: 'parsed', events: 'changes',
     more: 'Connections: firewall log lines of the kernel (source, destination, allowed or dropped, by the rule-set name in the log prefix), for the digest and the bad-connection check. Turn on logging in the firewall rules you want to see.',
     intro: 'A UniFi gateway sends logs through the UniFi Network application; an EdgeRouter has a CLI.',
     steps: (c) => [
       `UniFi: open Settings, System (some versions: Control Plane, Integrations) and find Remote Logging or Activity Logging (Syslog). Enable it, enter ${c.ip} and port ${c.port}.`,
-      'Choose the log types to send (device logs, firewall logs) and apply.',
+      'Choose the log categories Admin Activity and VPN (sign-ins and changes), add Devices and Security if you want them, and apply.',
       'EdgeRouter: open the CLI and paste the block under it.',
     ],
-    snippets: (c) => [{ label: 'EdgeRouter CLI', code: ['configure', `set system syslog host ${c.ip} facility all level notice`, 'commit', 'save', 'exit'].join('\n') }],
+    snippets: (c) => [{ label: 'EdgeRouter CLI', code: ['configure', `set system syslog host ${c.ip} facility all level info`, 'commit', 'save', 'exit'].join('\n') }],
     notes: ['EdgeOS sends to the standard syslog port 514 only.', 'The menu name for remote logging changes between UniFi Network versions: check the Ubiquiti help center for yours.'],
   },
   {
-    // Source: Zyxel USG FLEX / ATP User's Guide, "Log and Report > Log Settings" (zyxel.com).
+    // Source: Zyxel USG FLEX / ATP User's Guide, "Log and Report > Log Settings" (zyxel.com). The category names were not confirmed there.
     id: 'zyxel', group: 'firewall', name: 'Zyxel USG / ATP', keywords: 'zyxel usg flex atp zywall', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Zyxel is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to Configuration, Log & Report, Log Settings, tab Remote Server, and edit Remote Server 1.',
       `Tick Active, set Log Format to Default, Server Address ${c.ip}, Server Port ${c.port} and Log Facility Local 1.`,
-      'In the table of log categories choose the ones to send to this server (for example Security Policy Control, Authentication, System).',
+      'In the table of log categories check that normal logs are on for User (sign-ins), the VPN categories and System.',
       'Press Apply.',
     ],
     snippets: (c) => [{ label: 'Remote server', code: [`Server Address: ${c.ip}`, `Server Port: ${c.port}`, 'Log Format: Default', 'Log Facility: Local 1'].join('\n') }],
@@ -292,7 +301,7 @@ const E: CatalogEntry[] = [
       `Turn on Remote Logging (Syslog), enter server ${c.ip} and port ${c.port}, and apply.`,
     ],
     snippets: (c) => [{ label: 'Remote logging', code: [`Server: ${c.ip}`, `Port: ${c.port}`].join('\n') }],
-    notes: ['Where the setting lives depends on the controller version. Check the Omada user guide for yours.'],
+    notes: ['Where the setting lives depends on the controller version. Check the Omada user guide for yours.', 'TP-Link does not say whether controller sign-ins are forwarded: check that one arrives.'],
   },
 
   // ───────── VPN and remote access ─────────
@@ -301,7 +310,7 @@ const E: CatalogEntry[] = [
     id: 'ivanti', group: 'vpn', name: 'Ivanti Connect Secure', keywords: 'ivanti pulse secure connect secure ics vpn', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Ivanti Connect Secure is set up in the admin console; there is no command to paste.',
     steps: (c) => [
-      'Go to System, Log/Monitoring, Events, tab Settings. Repeat later for User Access and Admin Access.',
+      'Go to System, Log/Monitoring. Do the next two steps on each of Events, User Access and Admin Access, tab Settings, with the login and logout events ticked.',
       `Under Syslog servers enter server name/IP ${c.ip}, facility LOCAL0 and filter Standard, then press Add.`,
       'Press Save Changes.',
     ],
@@ -309,12 +318,13 @@ const E: CatalogEntry[] = [
     notes: ['Edge VPN appliances are common targets for exploited vulnerabilities: keep these logs and patch quickly.', 'Check the Ivanti administration guide for your version.'],
   },
   {
-    // Source: NetScaler documentation, "Configuring NetScaler appliance for audit logging" (docs.netscaler.com).
+    // Source: NetScaler documentation, "Configuring NetScaler appliance for audit logging" (docs.netscaler.com): audit policies are
+    // bound globally to SYSTEM and to VPN for their events to be logged.
     id: 'netscaler', group: 'vpn', name: 'Citrix NetScaler (ADC / Gateway)', keywords: 'citrix netscaler adc gateway', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the NetScaler CLI (SSH as nsroot or another super user).',
-    steps: () => ['Open the CLI.', 'Paste the block. The first line creates the destination, the second a policy that matches everything, the third turns it on globally.'],
-    snippets: (c) => [{ label: 'NetScaler CLI', code: [`add audit syslogAction vedette ${c.ip} -serverPort ${c.port} -logLevel ALL${c.proto === 'tcp' ? ' -transport TCP' : ''}`, 'add audit syslogPolicy vedette-policy true vedette', 'bind system global vedette-policy -priority 100', 'save ns config'].join('\n') }],
-    notes: ['Releases that use the advanced policy framework bind the policy with bind audit syslogGlobal instead: see the NetScaler audit logging page for your release.'],
+    steps: () => ['Open the CLI.', 'Paste the block. It creates the destination and a policy that matches everything, then binds it for the appliance and for Gateway (VPN) sign-ins.'],
+    snippets: (c) => [{ label: 'NetScaler CLI', code: [`add audit syslogAction vedette ${c.ip} -serverPort ${c.port} -logLevel ALL${c.proto === 'tcp' ? ' -transport TCP' : ''}`, 'add audit syslogPolicy vedette-policy true vedette', 'bind system global vedette-policy -priority 100', 'bind vpn global -policyName vedette-policy -priority 100', 'save ns config'].join('\n') }],
+    notes: ['Releases that use the advanced policy framework bind the policy with bind audit syslogGlobal instead: see the NetScaler audit logging page for your release.', 'Without a Gateway the bind vpn global line may be refused: the other lines still apply.'],
   },
   {
     // Source: OpenVPN Access Server System Administration Guide, "Logging" (openvpn.net): AS writes its log to /var/log/openvpnas.log.
@@ -370,6 +380,7 @@ const E: CatalogEntry[] = [
     ],
     notes: [
       'NXLog is third-party software. You download and install it yourself; Vedette does not bundle it.',
+      'Windows records only what the audit policy asks for: check that Audit Logon and Audit Credential Validation record success and failure, and that Audit Security System Extension and Audit Other Object Access Events record success (new services and tasks).',
       'A machine set up with an earlier block keeps sending what it sent then. Replace that block with this one.',
       'The deletion of shadow copies and backups is read only when Windows records command lines: turn on "Audit Process Creation" and "Include command line in process creation events" in the audit policy.',
       'If the file already has an Extension block using Module xm_syslog or xm_json, drop that block from the pasted text to avoid a duplicate.',
@@ -416,19 +427,21 @@ const E: CatalogEntry[] = [
     steps: (c) => [
       'Open Log Center and go to Log Sending.',
       `Tick Send logs to a syslog server. Server ${c.ip}, port ${c.port}, protocol ${c.proto.toUpperCase()}, log format BSD (RFC 3164) or IETF (RFC 5424).`,
+      'If log filters are set there, check that they keep connection logs (sign-ins) and system logs (changes).',
       'Press Send test log to check, then Apply.',
     ],
     snippets: (c) => [{ label: 'Log Sending', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`, 'Log format: BSD (RFC 3164)'].join('\n') }],
     notes: ['Synology NAS devices exposed to the Internet are common ransomware targets: keep these logs.'],
   },
   {
-    // Source: QNAP, "QuLog Center" và FAQ "What kind of syslog format can QNAP NAS receive and send?" (qnap.com).
+    // Source: QNAP, "Configuring log sender settings" (event and access logs are sent) and FAQ "What kind of syslog format can QNAP
+    // NAS receive and send?" (docs.qnap.com, qnap.com).
     id: 'qnap', group: 'nas', name: 'QNAP (QuLog Center)', keywords: 'qnap qts quts qulog nas', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'QNAP is set up in QuLog Center; there is no command to paste.',
     steps: (c) => [
       'Open QuLog Center and go to Log Sender, then Send to Syslog Server (RFC 3164) or Send to QuLog Center (RFC 5424).',
       `Turn on sending, enter server ${c.ip}, port ${c.port}, protocol ${c.proto.toUpperCase()}.`,
-      'Choose the log types to send (system events, access logs, connection logs) and apply.',
+      'Keep both Event logs (changes) and Access logs (sign-ins), and apply. Check that access logging is on in QuLog Center.',
     ],
     snippets: (c) => [{ label: 'Syslog destination', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`].join('\n') }],
     notes: ['Menu names differ between QTS and QuTS hero versions: check the QNAP documentation for yours.'],
@@ -445,13 +458,14 @@ const E: CatalogEntry[] = [
     // Source: Proxmox VE Administration Guide, "System Software Updates / Logging": PVE writes to journald; forwarded with rsyslog.
     id: 'proxmox', group: 'nas', name: 'Proxmox VE', keywords: 'proxmox pve virtualization', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Proxmox VE logs to journald and has no remote syslog setting in its interface. Install rsyslog on the host and forward from there.',
-    steps: () => ['SSH to the Proxmox host as root.', 'Install rsyslog, create the file below and restart.'],
+    steps: () => ['SSH to the Proxmox host as root.', 'Install rsyslog, create the two files below.', 'Restart journald and rsyslog.'],
     snippets: (c) => [
       { label: 'Terminal', code: 'apt install rsyslog' },
+      { label: '/etc/systemd/journald.conf.d/60-vedette.conf', code: ['[Journal]', 'ForwardToSyslog=yes'].join('\n') },
       { label: '/etc/rsyslog.d/60-vedette.conf', code: rsyslogTarget(c) },
-      restartRsyslog,
+      { label: 'Terminal', code: 'sudo systemctl restart systemd-journald rsyslog' },
     ],
-    notes: ['The pveproxy access log and task logs are included because rsyslog reads the journal and /var/log/syslog.'],
+    notes: ['Sign-ins to the web interface and the tasks of virtual machines are written by pvedaemon to the journal, which rsyslog then sends.'],
   },
 
   // ───────── Security tools ─────────
@@ -584,7 +598,7 @@ const E: CatalogEntry[] = [
   // ───────── Switches and Wi-Fi ─────────
   {
     id: 'cisco-switch', group: 'switch', name: 'Cisco Catalyst switch (IOS / IOS-XE)', keywords: 'cisco catalyst switch 2960 9200 9300', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
-    intro: 'Paste into the switch CLI in configuration mode.', steps: ciosSteps, snippets: ciosSnippets, notes: [],
+    intro: 'Paste into the switch CLI in configuration mode.', steps: ciosSteps, snippets: ciosSnippets, notes: [CIOS_NOTE],
   },
   {
     // Source: Aruba AOS-CX Command-Line Interface Guide, "logging" (arubanetworks.com).
@@ -627,14 +641,14 @@ const E: CatalogEntry[] = [
   {
     id: 'syslog-generic', group: 'other', name: 'Other device (standard syslog, RFC 3164 / 5424)', keywords: 'syslog generic other rfc 3164 5424 unknown', protos: ['udp', 'tcp', 'tls'], reads: 'stored', events: 'signins',
     intro: 'Any device or program that can send standard syslog works. Point it at the address below.',
-    steps: (c) => [`Find the remote syslog (or log server) setting in the device and enter ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`, 'Choose the log types to send and save.'],
+    steps: (c) => [`Find the remote syslog (or log server) setting in the device and enter ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`, 'Choose the log types to send, sign-ins and configuration changes included, at level Informational, and save.'],
     snippets: (c) => [{ label: 'Where to send', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`, 'Format: RFC 3164 or RFC 5424'].join('\n') }],
     notes: ['Vedette keeps the line text and time. It does not read device-specific fields from this source.'],
   },
   {
     id: 'cef-leef', group: 'other', name: 'Other device (CEF or LEEF over syslog)', keywords: 'cef leef arcsight qradar common event format', protos: ['udp', 'tcp'], reads: 'stored', events: 'signins',
     intro: 'Devices that can export CEF or LEEF over syslog. Choose that format in the device and point it at the address below.',
-    steps: (c) => [`In the device, set the log format to CEF or LEEF and the destination to ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`],
+    steps: (c) => [`In the device, set the log format to CEF or LEEF and the destination to ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`, 'Include sign-in events, at level Informational.'],
     snippets: (c) => [{ label: 'Where to send', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`, 'Format: CEF or LEEF'].join('\n') }],
     notes: ['CEF and LEEF header lines are stored as text and searchable. Their fields are not parsed yet.'],
   },

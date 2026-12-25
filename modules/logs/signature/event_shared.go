@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// The two readers that know no device's format, only words the makers share: the general reader (sign-ins of a kind without rules of its
-// own) and the session reader (an address of the office network handed to a VPN session, and its end). Both ignore text inside quotes
-// that holds a space: a User-Agent or a comment is a stranger's sentence, while user="anna" is a field.
+// The two readers that know no device's format, only words the makers share, for the kinds without rules of their own: the general reader
+// (sign-ins) and the session reader (an address of the office network handed to a VPN session, and its end). Both ignore what a stranger
+// chooses (deviceText), while user="anna" is a field.
 
 // networkKinds are the source types (web/src/features/logs/kinds.ts) of firewalls, routers and VPN servers; switchKinds those of
 // switches and access points. Hosts, storage, web, DNS, mail and intrusion detection are never read by the shared readers: their lines
@@ -32,6 +32,25 @@ func kindSet(lists ...[]string) map[string]bool {
 		}
 	}
 	return m
+}
+
+// deviceText is what the device itself says in a line: no program that repeats what a client sent, no line of a web request (its path,
+// referrer and browser are the client's), no web address or query string, and no quoted text that holds a space (a comment, a
+// User-Agent: a stranger's sentence).
+func deviceText(l *line) (string, bool) {
+	if echoApps[strings.ToLower(l.env.App)] || strings.HasPrefix(l.env.App, "postfix/") || strings.Contains(l.text, "HTTP/") {
+		return "", false
+	}
+	s, ok := unquoted(l.text)
+	if !ok || !strings.ContainsAny(s, "/?") {
+		return s, ok
+	}
+	words := strings.Split(s, " ")
+	words = slices.DeleteFunc(words, func(w string) bool {
+		return strings.Contains(w, "?") || strings.Contains(w, "://") || strings.Contains(w, ":/") || strings.Contains(w, "=/") ||
+			strings.HasPrefix(strings.TrimLeft(w, `"'(<[`), "/")
+	})
+	return strings.Join(words, " "), true
 }
 
 // unquoted is the message without the quoted texts that hold a space or a tab; ok is false when a quote is not closed, so that no text
@@ -64,7 +83,8 @@ var (
 	generalLits = []string{"sign", "logon", "login", "log in", "log-in", "logged in", "authentication", "password"}
 	// An accepted sign-in is not said by a line that also speaks of a failure: "Invalid user logged in from ..." is a refusal whose user
 	// name is "logged in".
-	notAccepted = []string{"invalid", "illegal", "fail", "denied", "refused", "reject", "wrong", "incorrect", "unsuccessful", " not "}
+	notAccepted = []string{"invalid", "illegal", "fail", "denied", "refused", "reject", "wrong", "incorrect", "unsuccessful", " not ",
+		"bad password", "bad user", "unknown user", "no such", "not found", "mismatch", "authentication error"}
 	// Programs whose lines repeat what a client sent, whatever kind of source relays them.
 	echoApps = map[string]bool{"sshd": true, "sshd-session": true, "sudo": true, "su": true, "nginx": true, "apache": true, "apache2": true,
 		"httpd": true, "postfix": true, "dovecot": true, "exim": true, "squid": true, "named": true, "dnsmasq": true}
@@ -72,8 +92,10 @@ var (
 	generalFail    = regexp.MustCompile(`(?i)\b(?:(?:sign[- ]?in|log[- ]?in|logon|authentication|password)\s+(?:was\s+)?(?:refused|failed|failure|rejected|denied|incorrect)|(?:failed|refused|rejected|invalid)\s+(?:sign[- ]?in|log[- ]?in|logon|password|authentication))\b`)
 	generalOK      = regexp.MustCompile(`(?i)\b(?:(?:sign[- ]?in|log[- ]?in|logon|authentication)\s+(?:was\s+)?(?:accepted|succeeded|successful|success|allowed|ok)\b|(?:successful|accepted)\s+(?:sign[- ]?in|log[- ]?in|logon|authentication)\b|logged in\b|signed in\b)`)
 	generalAccount = regexp.MustCompile(`(?i)\b(?:user(?:name)?|usrName|usr|account)(?:=|:\s*| )["']?([\w.\-@\\$]{1,64})["']?`)
-	generalVPN     = regexp.MustCompile(`(?i)\bvpn\b`)
-	generalAdmin   = regexp.MustCompile(`(?i)\b(?:web-)?admin\b(?:[^'@]|$)`)
+	// What is quoted or assigned behind "user" or "account" is a name, and a name says nothing about the outcome: "user 'logged in'".
+	namedValue   = regexp.MustCompile(`(?i)\b(user(?:name)?|usrName|usr|account)(?:(?:=|:\s*| )(?:"[^"]*"|'[^']*')|(?:=|:\s*)[\w.\-@\\$]+)`)
+	generalVPN   = regexp.MustCompile(`(?i)\bvpn\b`)
+	generalAdmin = regexp.MustCompile(`(?i)\b(?:web-)?admin\b(?:[^'@]|$)`)
 )
 
 // onlyAddress returns the one address of a text: none when it has none or more than one.
@@ -138,16 +160,16 @@ func lowerASCII(s string) string {
 
 // generalRead reads a sign-in said in common words: exactly one address, at most one account.
 func generalRead(l *line, e *Event) {
-	if echoApps[strings.ToLower(l.env.App)] || strings.HasPrefix(l.env.App, "postfix/") || !containsAny(l.lower(), generalLits) {
+	if !containsAny(l.lower(), generalLits) {
 		return
 	}
-	text, ok := unquoted(l.text)
+	text, ok := deviceText(l)
 	if !ok {
 		return
 	}
 	accepted := false
 	if !generalFail.MatchString(text) {
-		if !generalOK.MatchString(text) || containsAny(strings.ToLower(text), notAccepted) {
+		if !generalOK.MatchString(namedValue.ReplaceAllString(text, "$1")) || containsAny(strings.ToLower(text), notAccepted) {
 			return
 		}
 		accepted = true
@@ -186,22 +208,21 @@ var (
 	sessionAccount = regexp.MustCompile(`(?i)\b(?:user(?:[ _]?name)?|usr|uname)(?:=| = |:\s*| <| ')\s*["']?([\w.\-@\\$]{1,64})`)
 )
 
-// sessionRead fills the address a VPN session was given into the sign-in a rule read, or gives the session or its end by itself.
+// sessionRead reads that a VPN session got an address of the office network, or ended, from a line that is nothing else.
 func sessionRead(l *line, e *Event) {
-	signin := e.Type == EventSignin && e.OK && !e.Assigned.IsValid()
-	if e.Type != "" && !signin {
+	if e.Type != "" {
 		return
 	}
 	low := l.lower()
 	// A line that speaks of an end, even in quoted words, starts no session: a device writes the address of the one that ends.
 	ends := containsAny(low, outLits)
-	assign := (signin || !ends) && containsAny(low, assignStems) && !strings.Contains(low, "dhcp") &&
+	assign := !ends && containsAny(low, assignStems) && !strings.Contains(low, "dhcp") &&
 		slices.ContainsFunc(assignPatterns, func(w wordTest) bool { return containsAny(low, w.lits) })
-	out := e.Type == "" && ends && containsAny(low, vpnLits)
+	out := ends && containsAny(low, vpnLits)
 	if !assign && !out {
 		return
 	}
-	text, ok := unquoted(l.text)
+	text, ok := deviceText(l)
 	if !ok {
 		return
 	}
@@ -230,10 +251,7 @@ func sessionRead(l *line, e *Event) {
 			if err != nil || !officeAddr(a) {
 				continue
 			}
-			switch name := account(); {
-			case signin:
-				e.Assigned = a
-			case name != "":
+			if name := account(); name != "" {
 				*e = Event{Type: EventSession, Account: name, Assigned: a, General: true}
 				if from, ok := onlyAddress(text[:from] + " " + text[to:]); ok && Countable(from) && !officeAddr(from) {
 					e.From = from
@@ -242,7 +260,7 @@ func sessionRead(l *line, e *Event) {
 			return
 		}
 	}
-	if out && containsAny(place, outLits) {
+	if out && containsAny(place, outLits) && containsAny(place, vpnLits) {
 		if name := account(); name != "" {
 			*e = Event{Type: EventSignout, Account: name, General: true}
 		}

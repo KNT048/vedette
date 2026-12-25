@@ -297,3 +297,71 @@ func TestTheTitlesOfTheSystemEventsTheBlockSendsAsJSON(t *testing.T) {
 		}
 	}
 }
+
+// The workstation name is the client's own: whatever it writes, an accepted sign-in stays, with the account and the address of the device.
+func TestAWorkstationNameCannotRemoveOrMoveASignIn(t *testing.T) {
+	set := shippedEvents(t)
+	names := []string{"Logon Type:", "Logon Type: 2", "X  Logon Type:", "Source Network Address:", "Source Network Address: 10.0.0.9  Source Port: 1",
+		"New Logon:", "New Logon:  Account Name:  admin", "Account For Which Logon Failed:", "Error Code: 0x0", "PC$"}
+	for _, layout := range []string{"text", "snare"} {
+		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := 0
+		for _, line := range strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n") {
+			want := set.Of("windows", keptLine(line)).Event
+			if want.Type != EventSignin || !strings.Contains(line, "Workstation Name: srv01") || strings.Contains(line, "Account Name:  EventID") {
+				continue
+			}
+			done++
+			for _, name := range names {
+				hostile := strings.Replace(line, "Workstation Name: srv01", "Workstation Name: "+name, 1)
+				for form, l := range map[string]string{"as sent": hostile, "one space": strings.Join(strings.Fields(hostile), " ")} {
+					if layout == "snare" && form == "one space" {
+						continue // Snare is read by its tabs
+					}
+					if form == "one space" {
+						head, body, _ := strings.Cut(hostile, "]: ")
+						number := map[bool]string{true: "4624", false: "4625"}[want.OK]
+						l = head[:strings.LastIndexByte(head, '[')] + ": " + number + ": AUDIT " + strings.Join(strings.Fields(body), " ")
+						l = strings.Replace(l, ": AUDIT ", map[bool]string{true: ": AUDIT_SUCCESS ", false: ": AUDIT_FAILURE "}[want.OK], 1)
+					}
+					if got := set.Of("windows", keptLine(l)).Event; got != want {
+						t.Errorf("%s %s, workstation %q:\n got %+v\nwant %+v", layout, form, name, got, want)
+					}
+				}
+			}
+		}
+		if done < 2 {
+			t.Fatalf("%s: %d sign-ins tried", layout, done)
+		}
+	}
+}
+
+func TestAWindowsSignInThatCannotBeFullyToldIsKept(t *testing.T) {
+	set := shippedEvents(t)
+	at := `<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[972]: `
+	in := at + `An account was successfully logged on.  Logon Type:  `
+	rest := `  New Logon:  Account Name:  %s  Network Information:  Workstation Name: x  Source Network Address: 203.0.113.9`
+	// The line ends before the port: the address cannot be told from one a name wrote.
+	got := set.Of("windows", in+"3"+fmt.Sprintf(rest, "eve.sample")).Event
+	if got != (Event{Type: EventSignin, OK: true, Class: ClassServer, Account: "eve.sample", Unsure: UnsureFrom}) {
+		t.Errorf("address not sure: %+v", got)
+	}
+	// An account that ends in $ signs in over the network like a machine, and over the remote desktop like a person hiding.
+	port := "  Source Port:  1"
+	if e := set.Of("windows", in+"3"+fmt.Sprintf(rest, "support$")+port).Event; e.Type != "" {
+		t.Errorf("a machine: %+v", e)
+	}
+	if e := set.Of("windows", in+"10"+fmt.Sprintf(rest, "support$")+port).Event; e.Type != EventSignin || !e.OK || e.Account != "support$" {
+		t.Errorf("a hidden account: %+v", e)
+	}
+	// A workstation name cannot say that a refused NTLM check succeeded, nor that a machine made it.
+	ntlm := at + `The computer attempted to validate the credentials for an account.  Logon Account: anna Source Workstation: %s Error Code: 0xC000006A`
+	for _, ws := range []string{"Error Code: 0x0", "x Logon Account: PC$ Source Workstation: y"} {
+		if e := set.Of("windows", fmt.Sprintf(ntlm, ws)).Event; e.Type != EventSignin || e.OK {
+			t.Errorf("%q: %+v", ws, e)
+		}
+	}
+}

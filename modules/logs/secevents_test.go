@@ -26,7 +26,7 @@ func TestSecRowReadsBackAsItWasStored(t *testing.T) {
 	e := newEnv(t)
 	at := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
 	want := []story.Row{
-		{FirstAt: at, At: at.Add(time.Minute), SourceID: "ls-1", Count: 6, Who: "anna", Tried: []string{"admin", "root"}, MoreTried: true, RefusedAddr: 6, RefusedWho: 5, RefusedAddrDay: 9, RefusedWhoDay: 7,
+		{FirstAt: at, At: at.Add(time.Minute), SourceID: "ls-1", Count: 6, Who: "anna", Tried: []string{"admin", "root"}, TriedN: []int{4, 2}, MoreTried: true, RefusedAddr: 6, RefusedWho: 5, RefusedAddrDay: 9, RefusedWhoDay: 7,
 			LineFirst: 4, LineLast: 9, LineAt: at.Add(time.Minute),
 			Event: signature.Event{Type: signature.EventSignin, OK: true, Class: signature.ClassVPN, Account: `OFFICE\Anna`, From: addrOf(t, "203.0.113.7"), Assigned: addrOf(t, "10.9.9.9"), General: true, Unsure: signature.UnsureCut}},
 		{FirstAt: at, At: at, SourceID: "ls-2", Count: 1, Event: signature.Event{Type: signature.EventBackupDeleted, Admin: true, Object: "every backup", Group: "admins", Form: "task", Weight: 3, Copy: true, From: addrOf(t, "2001:db8::1")}},

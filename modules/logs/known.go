@@ -12,6 +12,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
 )
 
 // What a person said is theirs (logs_known, main database): it is not asked about again until it runs out (KnownKeep).
@@ -137,17 +138,68 @@ func (s *Service) Known(ctx context.Context) ([]KnownItem, error) {
 	return out, nil
 }
 
-// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again.
+// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. The "yes" that made it is also in what
+// the rules hold as usual, so the loop is told to take it back there: first, so that a failure between the two databases can be repeated.
 func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
+	var kind, source, who, account, address string
+	err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT kind, source_id, who, account, address FROM logs_known WHERE id = ?`, id).Scan(&kind, &source, &who, &account, &address)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apierr.New(404, "not_found", "No such entry.")
+	}
+	if err != nil {
+		return fmt.Errorf("logs: forgetting: %w", err)
+	}
+	if err := s.takeBack(ctx, source, who, account, address); err != nil {
+		return err
+	}
 	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		var kind, account, address string
-		err := tx.QueryRowContext(ctx, `DELETE FROM logs_known WHERE id = ? RETURNING kind, account, address`, id).Scan(&kind, &account, &address)
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierr.New(404, "not_found", "No such entry.")
-		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("logs: forgetting: %w", err)
 		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(err, apierr.New(404, "not_found", "No such entry."))
+		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.known_delete", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, address)})
+	})
+}
+
+// takeBack puts among the events that a "yes" no longer holds: for the address, or for every address a person said yes to when the account
+// was known from anywhere.
+func (s *Service) takeBack(ctx context.Context, source, who, account, address string) error {
+	now := s.ts()
+	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		addrs := []string{address}
+		if address == "" {
+			addrs = nil
+			rows, err := tx.QueryContext(ctx, `SELECT value FROM logs_habit WHERE kind = ? AND who = ? AND flags & ? != 0`, story.HabitPair, who+"@"+source, story.HabitYes)
+			if err != nil {
+				return fmt.Errorf("logs: forgetting: %w", err)
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var a string
+				if err := rows.Scan(&a); err != nil {
+					return fmt.Errorf("logs: forgetting: %w", err)
+				}
+				addrs = append(addrs, a)
+			}
+			if err := rows.Err(); err != nil {
+				return fmt.Errorf("logs: forgetting: %w", err)
+			}
+		}
+		for _, text := range addrs {
+			addr, err := netip.ParseAddr(text)
+			if err != nil {
+				continue
+			}
+			r := story.Row{Event: signature.Event{Type: story.RowAnswer, Account: account, From: addr}, SourceID: source, FirstAt: now, At: now, Count: 1, Who: who,
+				Answer: &story.Answer{Value: story.AnswerForget}}
+			if _, _, err := insertSecRow(ctx, tx, r); err != nil {
+				return err
+			}
+		}
+		s.wakeStories()
+		return nil
 	})
 }

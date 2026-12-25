@@ -27,6 +27,7 @@ type secDetail struct {
 	Weight         int           `json:"weight,omitempty"`
 	Unsure         uint8         `json:"unsure,omitempty"`
 	Tried          []string      `json:"tried,omitempty"`
+	TriedN         []int         `json:"tried_n,omitempty"`
 	MoreTried      bool          `json:"more_tried,omitempty"`
 	RefusedAddr    int           `json:"refused_addr,omitempty"`
 	RefusedWho     int           `json:"refused_who,omitempty"`
@@ -40,7 +41,7 @@ type secDetail struct {
 
 func detailOfRow(r story.Row) (string, error) {
 	raw, err := json.Marshal(secDetail{Group: r.Group, Assigned: r.Assigned, Copy: r.Copy, General: r.General, Form: r.Form, Weight: r.Weight, Unsure: r.Unsure,
-		Tried: r.Tried, MoreTried: r.MoreTried, RefusedAddr: r.RefusedAddr, RefusedWho: r.RefusedWho, RefusedAddrDay: r.RefusedAddrDay, RefusedWhoDay: r.RefusedWhoDay,
+		Tried: r.Tried, TriedN: r.TriedN, MoreTried: r.MoreTried, RefusedAddr: r.RefusedAddr, RefusedWho: r.RefusedWho, RefusedAddrDay: r.RefusedAddrDay, RefusedWhoDay: r.RefusedWhoDay,
 		Targets: r.Targets, Listed: r.Listed, Report: r.Report, Answer: r.Answer})
 	if err != nil {
 		return "", fmt.Errorf("logs: encoding an event: %w", err)
@@ -158,7 +159,7 @@ func fillRow(r *story.Row, first, at, from, detail, lineAt string) error {
 		r.From = a
 	}
 	r.Event.Group, r.Event.Assigned, r.Event.Copy, r.Event.General, r.Event.Form, r.Event.Weight, r.Event.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Form, d.Weight, d.Unsure
-	r.Tried, r.MoreTried, r.RefusedAddr, r.RefusedWho, r.RefusedAddrDay, r.RefusedWhoDay = d.Tried, d.MoreTried, d.RefusedAddr, d.RefusedWho, d.RefusedAddrDay, d.RefusedWhoDay
+	r.Tried, r.TriedN, r.MoreTried, r.RefusedAddr, r.RefusedWho, r.RefusedAddrDay, r.RefusedWhoDay = d.Tried, d.TriedN, d.MoreTried, d.RefusedAddr, d.RefusedWho, d.RefusedAddrDay, d.RefusedWhoDay
 	r.Targets, r.Listed, r.Report, r.Answer = d.Targets, d.Listed, d.Report, d.Answer
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("logs: reading the event %d: %w", r.ID, err)

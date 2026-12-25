@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -177,6 +178,29 @@ func TestEvents_TheCountersAreRebuiltAfterAStart(t *testing.T) {
 	wantEvents(t, eventsOf(e.events(), "45.9.1.1"), `signin false x6 "anna"`, `signin true x1 "anna" before=5/5 day=6/6 tried=[anna]`)
 }
 
+// Several names tried from one address are one row; after a start each account still has its own refusals.
+func TestEvents_EachAccountKeepsItsCountAfterAStart(t *testing.T) {
+	t.Parallel()
+	for name, stop := range map[string]bool{"running on": false, "started again": true} {
+		t.Run(name, func(t *testing.T) {
+			e, src := secEnv(t)
+			for range 6 {
+				e.feedAll(src, []string{refusedLine("admin", "45.9.1.1"), refusedLine("root", "45.9.1.1"), refusedLine("root", "45.9.1.1")})
+			}
+			if stop {
+				e.svc.sec = secCounters{}
+			}
+			e.advance(time.Minute)
+			e.feedAll(src, []string{okLine("admin", "203.0.113.9"), okLine("root", "198.51.100.9")})
+			for _, r := range e.events() {
+				if want := map[string]int{"admin": 6, "root": 12}[r.Who]; r.OK && (r.RefusedWho != 5 || r.RefusedWhoDay != want) {
+					t.Errorf("%s: %d in the hour, %d in the day, want 5 and %d", r.Who, r.RefusedWho, r.RefusedWhoDay, want)
+				}
+			}
+		})
+	}
+}
+
 func TestEvents_GuessesFromInsideDoNotCountForTheDayOfAnAccount(t *testing.T) {
 	t.Parallel()
 	e, src := secEnv(t)
@@ -295,6 +319,31 @@ func TestEvents_AQuotaPerSourceAndHourAndRoomForTheAddressThatKeepsGuessing(t *t
 	if c.Over24h != 100 || c.Events24h != 607 || c.SigninAt == nil || c.RefusedAt == nil || c.ChangeAt == nil {
 		t.Fatalf("%+v", c)
 	}
+}
+
+// However many sign-ins and sign-outs of programs there are, the sign-in of an intruder is stored.
+func TestEvents_AFloodOfSessionsNeverHidesSomebodyWhoGotIn(t *testing.T) {
+	t.Parallel()
+	e, src := secEnv(t)
+	var lines []string
+	for i := range 1200 {
+		who := "job" + strconv.Itoa(i)
+		lines = append(lines, okLine(who, "192.168.10.30"), evLine("signout", "no", "-", who, "192.168.10.30"))
+	}
+	e.feedAll(src, lines)
+	stored := func(where string) int { return count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE `+where) }
+	if a, b := stored(`type = 'signin' AND ok = 1`), stored(`type = 'signout'`); a != 1000 || b != 500 {
+		t.Fatalf("%d sign-ins and %d sign-outs", a, b)
+	}
+	e.feed(src, refusedLine("admin", "45.9.1.1"), 6)
+	e.feed(src, okLine("admin", "45.9.1.1"), 1)
+	wantEvents(t, eventsOf(e.events(), "45.9.1.1"), `signin false x6 "admin"`, `signin true x1 "admin" before=5/5 day=6/6 tried=[admin]`)
+	// the same act over and over is one row an hour
+	e.advance(time.Hour)
+	for range 50 {
+		e.feedAll(src, []string{okLine("backup", "192.168.10.31"), evLine("signout", "no", "-", "backup", "192.168.10.31")})
+	}
+	wantEvents(t, eventsOf(e.events(), "192.168.10.31"), `signin true x50 "backup" before=0/0 day=0/0 tried=[]`, `signout false x50 "backup"`)
 }
 
 func TestEvents_LinesNothingCouldReadAreCounted(t *testing.T) {

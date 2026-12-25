@@ -35,6 +35,7 @@ type Row struct {
 
 	// Tried are the names of refused sign-ins, at most MaxTried; on an accepted one, those tried from its address before it.
 	Tried     []string
+	TriedN    []int // how often each of Tried was refused, on a refused row
 	MoreTried bool
 	// What came before an accepted sign-in: refused ones from its address, and for its account on its source, in the hour before; how
 	// many of its address in 24 hours, and of its account from the internet in 24 hours. Counted from every line, whatever was stored.
@@ -62,7 +63,7 @@ type Listed struct {
 // Answer is what a person said about the question of a story.
 type Answer struct {
 	Story    string `json:"story"`
-	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed
+	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed, AnswerForget
 	Remember string `json:"remember,omitempty"` // with yes: "address", "account", or ""
 	By       string `json:"by,omitempty"`
 }
@@ -72,6 +73,7 @@ const (
 	AnswerYes    = "yes"
 	AnswerNo     = "no"
 	AnswerClosed = "closed" // the incident was resolved without answering
+	AnswerForget = "forget" // a "yes" of before is taken back: no story, the next sign-in or look around is asked about again
 )
 
 // Level is how serious something is.

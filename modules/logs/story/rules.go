@@ -999,6 +999,12 @@ func (e *Engine) answer(a actor, r *Row) {
 		flag = HabitYes
 	case AnswerNo:
 		flag = HabitNo
+	case AnswerForget: // not "yes" any more, so it is news again; nobody said it was an intruder, so there is no story
+		pairs = []PairRef{{Who: r.Who, Address: signature.ActorAddr(r.From), SourceID: r.SourceID}}
+		if r.Who == "" {
+			pairs, scanned = nil, pairs[0].Address
+		}
+		flag, s = HabitNo, nil
 	}
 	if flag != 0 {
 		for _, p := range pairs {

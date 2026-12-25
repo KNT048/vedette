@@ -413,6 +413,74 @@ func TestStories_AnAnswerIsAppliedOnce(t *testing.T) {
 	}
 }
 
+// What a person said is theirs is asked about again once they take it back, for one address and for an account known from anywhere.
+func TestStories_ForgettingAsksAgain(t *testing.T) {
+	t.Parallel()
+	for _, remember := range []string{"address", "account"} {
+		t.Run(remember, func(t *testing.T) {
+			e, src, p := storyEnv(t)
+			e.svc.learn = time.Minute
+			e.ingest(src, fortiSignin("marta", "192.168.10.30", true)) // the source is read, and learned
+			e.storyStep()
+			e.advance(time.Hour)
+			asks := func() (n int) {
+				for _, v := range p.got {
+					if v.Question != nil && v.Question.Kind == story.AskSignin {
+						n++
+					}
+				}
+				return n
+			}
+			signin := func() {
+				e.ingest(src, fortiSignin("admin", outsider, true))
+				e.storyStep()
+				e.advance(3 * time.Minute)
+				e.storyStep()
+			}
+			signin()
+			if asks() == 0 {
+				t.Fatalf("the first sign-in: %+v", p.got)
+			}
+			var asked StoryEvent
+			for _, v := range p.got {
+				if v.Question != nil && v.Question.Kind == story.AskSignin {
+					asked = v
+				}
+			}
+			if err := e.svc.answered(t.Context(), events.Event{Name: EventIncidentAnswered, Data: AnswerEvent{Incident: "in-1", Story: asked.Story, Answer: story.AnswerYes, Remember: remember, By: "anna@acme.example",
+				Question: StoryQuestion{Kind: story.AskSignin, Account: "admin", Address: outsider, SourceID: src.ID}}}); err != nil {
+				t.Fatal(err)
+			}
+			e.storyStep()
+			e.advance(4 * 24 * time.Hour)
+			p.got = nil
+			signin()
+			if asks() != 0 {
+				t.Fatalf("remembered, and asked: %+v", p.got)
+			}
+			known, err := e.svc.Known(t.Context())
+			if err != nil || len(known) != 1 {
+				t.Fatalf("known = %+v, %v", known, err)
+			}
+			if err := e.svc.ForgetKnown(t.Context(), "anna@acme.example", known[0].ID); err != nil {
+				t.Fatal(err)
+			}
+			e.storyStep()
+			if len(p.got) != 0 {
+				t.Fatalf("forgetting told of %+v", p.got)
+			}
+			if err := e.svc.ForgetKnown(t.Context(), "anna@acme.example", known[0].ID); err == nil {
+				t.Error("forgotten twice")
+			}
+			e.advance(4 * 24 * time.Hour)
+			signin()
+			if asks() == 0 {
+				t.Fatalf("not asked again: %+v", p.got)
+			}
+		})
+	}
+}
+
 // A new logs.db next to incidents of an old one has nothing to say: no story is made up and nothing is told.
 func TestStories_AnEmptyVolumeTellsNothing(t *testing.T) {
 	t.Parallel()

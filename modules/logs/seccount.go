@@ -147,12 +147,18 @@ func (c *secCounters) refused(source, who string, from netip.Addr, names []strin
 		}
 		fromAddr = r.recent(at)
 	}
-	if who != "" {
-		r := c.whos.of(accountKey{source, who}, at)
-		r.add(at, n, from.IsValid() && internetAddr(from)) // the day of an account counts guesses from the internet only
-		r.order = c.order
-	}
+	c.refusedWho(source, who, from, at, n)
 	return fromAddr
+}
+
+// refusedWho counts n refused sign-ins for one account of a source.
+func (c *secCounters) refusedWho(source, who string, from netip.Addr, at time.Time, n int) {
+	if who == "" {
+		return
+	}
+	r := c.whos.of(accountKey{source, who}, at)
+	r.add(at, n, from.IsValid() && internetAddr(from)) // the day of an account counts guesses from the internet only
+	r.order = c.order
 }
 
 // accepted writes what came before an accepted sign-in on its row.
@@ -195,6 +201,15 @@ func (c *secCounters) load(ctx context.Context, tx *sql.Tx, now time.Time) error
 	c.addrs, c.whos, c.loaded = refusalTable[netip.Addr]{}, refusalTable[accountKey]{}, true
 	for _, r := range rows {
 		c.refused(r.SourceID, r.Who, r.From, r.Tried, r.At, r.Count)
+		if r.Who != "" {
+			continue
+		}
+		// several names in one row: each account counts its own refusals
+		for i, name := range r.Tried {
+			if i < len(r.TriedN) && r.TriedN[i] > 0 {
+				c.refusedWho(r.SourceID, clip(signature.NormAccount(name), 64), r.From, r.At, r.TriedN[i])
+			}
+		}
 	}
 	return nil
 }

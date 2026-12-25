@@ -173,7 +173,7 @@ type BadAddressEvent struct {
 	Link string `json:"link,omitempty"`
 }
 
-// connKey is a connection seen in a batch; connObs is the first line that showed it.
+// connKey is a connection seen in a batch; connObs is the line or item that shows it best (the strongest sighting, then the first).
 type connKey struct {
 	src        netip.Addr
 	kind, dest string

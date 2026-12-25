@@ -41,7 +41,7 @@ const mirrorSeenBack = time.Hour
 var mirrorVia = map[string]string{"dns": "span_dns", "sni": "span_sni", "http": "span_http", "flow": "span_flow"}
 
 // ErrMirrorIncomplete is returned by MatchMirror when part of the batch was not looked at (a feed lookup failed, or the batch
-// reached MaxIocHitsPerBatch new hits): the hits found are stored, and the caller should send the batch again.
+// had more than MaxIocHitsPerBatch new hits): the most severe of the hits found are stored, and the caller should send the batch again.
 var ErrMirrorIncomplete = errors.New("logs: part of the mirror batch was not matched; send it again")
 
 // ErrMirrorBatchTooLarge is returned by MatchMirror for more than MaxMirrorBatch items.

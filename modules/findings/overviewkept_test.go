@@ -303,14 +303,23 @@ func TestOverview_AFirstRequestWaitsForOneCount(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newHTTPEnv(t)
 		e.seed()
-		var runs atomic.Int32
-		src := HomeSources{Devices: func(context.Context) (int, int, error) {
-			if runs.Add(1) == 1 { // somebody else's write lands in the middle of the first count
+		source := func() (HomeSources, *atomic.Int32) { // somebody's write lands in the middle of the first count
+			runs, counting, wrote := &atomic.Int32{}, make(chan struct{}), make(chan struct{})
+			go func() {
+				<-counting
 				e.svc.changed(t.Context())
-			}
-			return 1, 0, nil
-		}}
-		if _, err := e.fh.refreshOverview(t.Context(), src); err != nil { // the start's
+				close(wrote)
+			}()
+			return HomeSources{Devices: func(context.Context) (int, int, error) {
+				if runs.Add(1) == 1 {
+					close(counting)
+					<-wrote
+				}
+				return 1, 0, nil
+			}}, runs
+		}
+		src, runs := source()
+		if err := e.fh.refreshOverview(t.Context(), src); err != nil { // the start's
 			t.Fatal(err)
 		}
 		c, err := e.fh.firstOverview(t.Context(), src) // the request that waited for it
@@ -325,7 +334,7 @@ func TestOverview_AFirstRequestWaitsForOneCount(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		runs.Store(0)
+		src, runs = source()
 		fh.SetHome(src)
 		if _, stale := openOnHome(t, fh); !stale {
 			t.Fatal("a write during the first count: its answer does not hold it and must say so")

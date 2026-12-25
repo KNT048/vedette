@@ -240,10 +240,11 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 
 // refreshOverview computes a new answer unless the kept one is already fresh (another call computed it meanwhile), keeps it and
 // writes it to fnd_overview_kept. sumMu runs one computation at a time.
-func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
+func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) error {
 	h.sumMu.Lock()
 	defer h.sumMu.Unlock()
-	return h.countOverview(ctx, src)
+	_, err := h.countOverview(ctx, src)
+	return err
 }
 
 // firstOverview is a request's answer when none is kept: the one it counts, or the one another call (the start's, another person's)
@@ -363,7 +364,7 @@ func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 		src := h.home
 		h.mu.RUnlock()
 		ctx, cancel := context.WithTimeout(base, overviewTimeout)
-		_, err := h.refreshOverview(ctx, src)
+		err := h.refreshOverview(ctx, src)
 		if err != nil && base.Err() == nil { // the service stopping is no failure to report
 			h.svc.cfg.Log.WarnContext(ctx, "findings: computing Home's overview in the background failed", "error", err)
 		}

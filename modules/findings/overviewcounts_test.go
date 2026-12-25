@@ -38,7 +38,7 @@ func exploitedBy(source string, age time.Duration) Signal {
 func overviewJSON(t *testing.T, e *httpEnv) Overview {
 	t.Helper()
 	e.svc.gen.Add(1)
-	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil {
+	if err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil {
 		t.Fatal(err)
 	}
 	conform[oas.FindingsGetFindingsOverviewOK](t, e, "GET", "/findings/overview", "viewer", "")
@@ -190,7 +190,7 @@ func TestOverview_UnreadableReasonsFailTheComputation(t *testing.T) {
 	broken := errors.New("signals unreadable")
 	e.svc.cfg.Urgency.Facts = func(context.Context, []string) (map[string]CVEFacts, error) { return nil, broken }
 	e.svc.gen.Add(1)
-	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); !errors.Is(err, broken) {
+	if err := e.fh.refreshOverview(t.Context(), HomeSources{}); !errors.Is(err, broken) {
 		t.Fatalf("computation: %v, want the read's error", err)
 	}
 	e.fh.mu.RLock()

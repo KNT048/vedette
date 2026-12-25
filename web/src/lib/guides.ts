@@ -9,6 +9,7 @@ export const GUIDE_OF: Record<string, string> = {
   '/cve': '03-read-and-fix-a-finding',
   '/settings/channels': '04-alerts-email-telegram-zalo',
   '/settings/feeds': '09-vulncheck-key',
+  '/settings/log': '10-system-log',
   '/exposure': '05-external-exposure-scan',
   '/honeypot': '06-honeypot-decoys',
   '/reports': '07-periodic-report',

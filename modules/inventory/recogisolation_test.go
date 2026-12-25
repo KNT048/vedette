@@ -39,6 +39,8 @@ var recogReaders = []string{
 	"modules/inventory/service.go",       // the type of Config.Recog, the data a test stands in; nothing else
 	"modules/core/export_policy.go",
 	"scripts/recog/",
+	// the system a device states in its answer to the SNMP read the customer set up: the device's own word, matched like a layout's
+	"modules/sensor-active/snmpsystem.go",
 }
 
 // recogUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).

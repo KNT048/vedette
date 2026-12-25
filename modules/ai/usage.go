@@ -20,7 +20,7 @@ func (s *Service) dayStart(now time.Time) string {
 func (s *Service) seedMeter(ctx context.Context) error {
 	// By profile id: a rename does not reset a profile's cap, and a new profile that takes an old name does not inherit its usage. A row
 	// with no id (the test of a draft that was never saved) counts in the shared total only.
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT COALESCE(profile_id, ''), SUM(tokens_in + tokens_out) FROM ai_activity WHERE ts >= ? AND tokens_in + tokens_out > 0 GROUP BY 1`, FormatTS(MonthStart(s.cfg.Clock(), s.loc)))
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT COALESCE(profile_id, ''), SUM(`+chargedSQL+`) FROM ai_activity WHERE ts >= ? AND tokens_in + tokens_out > 0 GROUP BY 1`, FormatTS(MonthStart(s.cfg.Clock(), s.loc)))
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,8 @@ func (s *Service) seedMeter(ctx context.Context) error {
 	return nil
 }
 
-// TokenSum is a count of tokens.
+// TokenSum is a count of tokens: Input and Output as the providers counted them, Total as the budget counts them (charged: cached input
+// one tenth).
 type TokenSum struct {
 	Input  int `json:"input"`
 	Output int `json:"output"`
@@ -80,8 +81,7 @@ type UsageView struct {
 
 func (s *Service) sumSince(ctx context.Context, since string) (TokenSum, error) {
 	var t TokenSum
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT COALESCE(SUM(tokens_in), 0), COALESCE(SUM(tokens_out), 0) FROM ai_activity WHERE ts >= ?`, since).Scan(&t.Input, &t.Output)
-	t.Total = t.Input + t.Output
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT COALESCE(SUM(tokens_in), 0), COALESCE(SUM(tokens_out), 0), COALESCE(SUM(`+chargedSQL+`), 0) FROM ai_activity WHERE ts >= ?`, since).Scan(&t.Input, &t.Output, &t.Total)
 	return t, err
 }
 
@@ -97,7 +97,7 @@ func (s *Service) Usage(ctx context.Context) (UsageView, error) {
 	if v.Month, err = s.sumSince(ctx, month); err != nil {
 		return UsageView{}, fmt.Errorf("ai: usage: %w", err)
 	}
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT job, COUNT(*), SUM(tokens_in + tokens_out) AS t FROM ai_activity WHERE ts >= ? AND result <> 'blocked_by_hook' AND trigger <> 'system:ai:response' GROUP BY job ORDER BY t DESC, job`, month)
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT job, COUNT(*), SUM(`+chargedSQL+`) AS t FROM ai_activity WHERE ts >= ? AND result <> 'blocked_by_hook' AND trigger <> 'system:ai:response' GROUP BY job ORDER BY t DESC, job`, month)
 	if err != nil {
 		return UsageView{}, fmt.Errorf("ai: usage by job: %w", err)
 	}

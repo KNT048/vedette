@@ -562,7 +562,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	var id string
 	result := func(id string) JobResult {
 		return JobResult{Text: text, Model: res.Model, Profile: res.Profile, ProfileID: res.ProfileID, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-			Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld, NoTools: noTools}
+			Charged: spentTokens(res), Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld, NoTools: noTools}
 	}
 	storeFailed := false
 	werr := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
@@ -656,9 +656,9 @@ func (s *Service) touchSent(ctx context.Context, ids []string, res CallResult) {
 	}
 }
 
-// spentTokens is what the requests of a call used, all turns of a tool loop together.
+// spentTokens is what the requests of a call used, all turns of a tool loop together, as charged.
 func spentTokens(res CallResult) int {
-	return res.Response.Usage.InputTokens + res.Response.Usage.OutputTokens
+	return chargedInput(res.Response.Usage) + res.Response.Usage.OutputTokens
 }
 
 // profileCappedLast returns the profile whose own monthly budget stopped the last turn of a call, when every profile of that turn was skipped

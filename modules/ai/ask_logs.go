@@ -246,7 +246,7 @@ func (s *logSeen) fits(rows []string) int {
 	return len(rows)
 }
 
-// result is a lookup's answer: the line that says what was searched, then its rows.
+// logResult is a lookup's answer: the line that says what was searched, then its rows.
 func logResult(head string, rows []string) string {
 	return strings.Join(append([]string{head}, rows...), "\n")
 }

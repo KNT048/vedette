@@ -1,0 +1,26 @@
+# Ordinary: somebody on holiday signs in from a hotel with her own laptop and second factor, after one wrong password.
+name: an employee signing in from abroad with a second try
+kind: ordinary
+now: 2026-12-27 20:00
+source: FGT-HQ | fortigate
+source: FILE01 | windows
+device: FGT-HQ | 10.1.1.1 | firewall | remote access for the staff
+device: FILE01 | 10.1.5.10 | server | file server
+device: MFERREIRA-LT | 10.1.20.14 | computer | laptop of m.ferreira
+
+== news
+12-27 19:03 | FGT-HQ | Somebody signed in from outside by a pair of account and address never seen before: m.ferreira from 198.51.100.61.
+
+== diary
+12-18 08:44 | FILE01 | m.ferreira signed in from 10.1.20.14 (computer MFERREIRA-LT).
+12-22 08:39 | FILE01 | m.ferreira signed in from 10.1.20.14 (computer MFERREIRA-LT).
+12-27 19:03 | FGT-HQ | m.ferreira signed in to the remote access from 198.51.100.61 with a second factor.
+
+== lines
++ 12-27 19:02:14 | FGT-HQ | <189>date=2026-12-27 time=19:02:14 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=198.51.100.61 user="m.ferreira" reason="sslvpn_login_permission_denied"
++ 12-27 19:02:51 | FGT-HQ | <189>date=2026-12-27 time=19:02:51 devname="FGT-HQ" logid="0102043014" type="event" subtype="user" level="notice" action="authentication" status="success" user="m.ferreira" authproto="FortiToken" msg="Two-factor authentication succeeded" remip=198.51.100.61
++ 12-27 19:02:58 | FGT-HQ | <190>date=2026-12-27 time=19:02:58 devname="FGT-HQ" logid="0101039424" type="event" subtype="vpn" level="information" action="tunnel-up" tunneltype="ssl-tunnel" remip=198.51.100.61 tunnelip=10.212.134.9 user="m.ferreira"
++ 12-27 19:04:20 | FILE01 | <14>Dec 27 19:04:20 FILE01 Microsoft-Windows-Security-Auditing[668]: An account was successfully logged on. Logon Type: 3 Account Name: m.ferreira Account Domain: HARBOR Workstation Name: MFERREIRA-LT Source Network Address: 10.212.134.9
++ 12-27 19:06:02 | FILE01 | <14>Dec 27 19:06:02 FILE01 Microsoft-Windows-Security-Auditing[668]: A network share object was checked for access. Account Name: m.ferreira Source Address: 10.212.134.9 Share Name: \\*\Sales Relative Target Name: offers\2027 Accesses: ReadData
++ 12-27 19:19:37 | FGT-HQ | <190>date=2026-12-27 time=19:19:37 devname="FGT-HQ" logid="0101039425" type="event" subtype="vpn" level="information" action="tunnel-down" tunneltype="ssl-tunnel" remip=198.51.100.61 tunnelip=10.212.134.9 user="m.ferreira" duration=999
+*+ 24 | 12-27 18:00:00 | 5m | FGT-HQ | <189>date={date} time={time} devname="FGT-HQ" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=10.1.20.{n} srcport={p} srcintf="lan" dstip=192.0.2.{n} dstport=443 dstintf="wan1" action="close" service="HTTPS" sentbyte={b} rcvdbyte={b}

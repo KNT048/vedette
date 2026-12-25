@@ -1,0 +1,30 @@
+# Files of other departments read at night from an office computer and sent to a file sharing site.
+name: files read at night and sent out from an office computer
+kind: attack
+now: 2026-12-14 03:30
+source: NAS01 | synology
+source: XGS-EDGE | sophos
+device: NAS01 | 10.30.1.5 | storage | shared folders of the company
+device: PC-SALES-04 | 10.30.1.44 | computer | used by t.brandsma of the sales team
+device: XGS-EDGE | 10.30.1.1 | firewall |
+
+== news
+12-14 01:14 | NAS01 | A kind of message never seen before: t.brandsma read files under /hr.
+12-14 02:05 | XGS-EDGE | Far more data than usual left 10.30.1.44 towards 203.0.113.88.
+
+== diary
+12-10 08:31 | NAS01 | t.brandsma signed in from 10.30.1.44.
+12-10 17:02 | NAS01 | t.brandsma signed out.
+12-11 08:28 | NAS01 | t.brandsma signed in from 10.30.1.44.
+12-14 01:12 | NAS01 | t.brandsma signed in from 10.30.1.44.
+
+== lines
++! 12-14 01:12:09 | NAS01 | <14>Dec 14 01:12:09 NAS01 Connection: User [t.brandsma] from [10.30.1.44] signed in to [DSM] successfully via [password].
++! 12-14 01:14:31 | NAS01 | <14>Dec 14 01:14:31 NAS01 WinFileService Event: read, Path: /hr/salaries/2026_overview.xlsx, File/Folder: File, Size: 88.00 KB, User: t.brandsma, IP: 10.30.1.44
+*+! 14 | 12-14 01:15:10 | 55s | NAS01 | <14>{bsd} NAS01 WinFileService Event: read, Path: /hr/personnel/file_{i}.pdf, File/Folder: File, Size: 1.20 MB, User: t.brandsma, IP: 10.30.1.44
+*+! 14 | 12-14 01:29:00 | 50s | NAS01 | <14>{bsd} NAS01 WinFileService Event: read, Path: /finance/ledger/2026/entry_{i}.xlsx, File/Folder: File, Size: 740.00 KB, User: t.brandsma, IP: 10.30.1.44
+*+! 14 | 12-14 01:42:00 | 40s | NAS01 | <14>{bsd} NAS01 WinFileService Event: read, Path: /contracts/clients/agreement_{i}.pdf, File/Folder: File, Size: 2.60 MB, User: t.brandsma, IP: 10.30.1.44
++! 12-14 02:05:22 | XGS-EDGE | <30>device_name="XGS87" timestamp="2026-12-14T02:05:22+0000" log_type="Content Filtering" log_component="HTTP" log_subtype="Allowed" src_ip="10.30.1.44" dst_ip="203.0.113.88" url="https://files.upload-drop.example/api/upload" category="Personal Storage" bytes_sent=412993018 bytes_received=1822
++! 12-14 02:19:40 | XGS-EDGE | <30>device_name="XGS87" timestamp="2026-12-14T02:19:40+0000" log_type="Content Filtering" log_component="HTTP" log_subtype="Allowed" src_ip="10.30.1.44" dst_ip="203.0.113.88" url="https://files.upload-drop.example/api/upload" category="Personal Storage" bytes_sent=688104420 bytes_received=1790
++! 12-14 02:36:03 | XGS-EDGE | <30>device_name="XGS87" timestamp="2026-12-14T02:36:03+0000" log_type="Content Filtering" log_component="HTTP" log_subtype="Allowed" src_ip="10.30.1.44" dst_ip="203.0.113.88" url="https://files.upload-drop.example/api/upload" category="Personal Storage" bytes_sent=1204559111 bytes_received=2011
+* 60 | 12-13 09:00:00 | 7m | NAS01 | <14>{bsd} NAS01 WinFileService Event: read, Path: /sales/offers/offer_{i}.docx, File/Folder: File, Size: 210.00 KB, User: t.brandsma, IP: 10.30.1.44

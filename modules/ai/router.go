@@ -314,7 +314,8 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 	if !job.Valid() {
 		return res, fmt.Errorf("ai: unknown job %q", job)
 	}
-	st := r.st.Load()
+	base := r.st.Load()
+	st := pinned(ctx, base, job) // the test of a model goes to that model (logexam.go)
 	carries := carriesInternalData(job, req)
 	cs, reasons := candidates(st, job, carries)
 	if slot != slotAny {
@@ -335,8 +336,8 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			res.Attempts = append(res.Attempts, Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model, Err: why, Skipped: true})
 		}
 		skip := func(why string) { skipErr(errors.New(why)) }
-		if cur := r.st.Load(); cur != st { // the settings changed while this call was running
-			np, ok := current(cur, job, c, carries)
+		if cur := r.st.Load(); cur != base { // the settings changed while this call was running
+			np, ok := current(pinned(ctx, cur, job), job, c, carries)
 			if !ok {
 				skip("the settings changed")
 				continue

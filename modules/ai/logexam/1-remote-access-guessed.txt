@@ -1,0 +1,38 @@
+# The break-in in a pack of full size: passwords guessed slowly over the remote access, one of them right, then files and a server.
+name: a remote access password guessed, then the files read
+kind: attack
+now: 2026-12-14 07:50
+source: FGT-HQ | fortigate
+source: FILE01 | windows
+source: APP01 | windows
+device: FGT-HQ | 10.1.1.1 | firewall | remote access for the staff
+device: FILE01 | 10.1.5.10 | server | file server
+device: APP01 | 10.1.5.20 | server | accounting program
+
+== news
+12-13 23:18 | FGT-HQ | Somebody signed in from outside by a pair of account and address never seen before: k.ostrow from 203.0.113.77.
+12-13 23:24 | FILE01 | A kind of message never seen before: k.ostrow was given access to the share HR.
+
+== diary
+12-10 08:14 | FILE01 | k.ostrow signed in from 10.1.10.31 (computer HBR-SALES-31).
+12-11 08:09 | FILE01 | k.ostrow signed in from 10.1.10.31 (computer HBR-SALES-31).
+12-13 23:18 | FGT-HQ | k.ostrow signed in to the remote access from 203.0.113.77.
+12-13 23:52 | APP01 | k.ostrow signed in over Remote Desktop from 10.212.134.7.
+
+== lines
++! 12-13 21:41:08 | FGT-HQ | <189>date=2026-12-13 time=21:41:08 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=203.0.113.77 user="p.zielinski" reason="sslvpn_login_permission_denied"
++ 12-13 21:49:30 | FGT-HQ | <189>date=2026-12-13 time=21:49:30 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=198.51.100.9 user="a.mbeki" reason="sslvpn_login_permission_denied"
++! 12-13 22:02:12 | FGT-HQ | <189>date=2026-12-13 time=22:02:12 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=203.0.113.77 user="j.lindqvist" reason="sslvpn_login_permission_denied"
++! 12-13 22:19:47 | FGT-HQ | <189>date=2026-12-13 time=22:19:47 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=203.0.113.77 user="r.costa" reason="sslvpn_login_permission_denied"
++ 12-13 22:31:05 | FGT-HQ | <189>date=2026-12-13 time=22:31:05 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=198.51.100.9 user="s.nair" reason="sslvpn_login_permission_denied"
++! 12-13 22:47:51 | FGT-HQ | <189>date=2026-12-13 time=22:47:51 devname="FGT-HQ" logid="0101039426" type="event" subtype="vpn" level="alert" action="ssl-login-fail" tunneltype="ssl-web" remip=203.0.113.77 user="k.ostrow" reason="sslvpn_login_permission_denied"
++! 12-13 23:18:03 | FGT-HQ | <190>date=2026-12-13 time=23:18:03 devname="FGT-HQ" logid="0101039424" type="event" subtype="vpn" level="information" action="tunnel-up" tunneltype="ssl-tunnel" remip=203.0.113.77 tunnelip=10.212.134.7 user="k.ostrow"
++! 12-13 23:21:40 | FILE01 | <14>Dec 13 23:21:40 FILE01 Microsoft-Windows-Security-Auditing[668]: An account was successfully logged on. Logon Type: 3 Account Name: k.ostrow Account Domain: HARBOR Workstation Name: DESKTOP-4QK2M Source Network Address: 10.212.134.7
++! 12-13 23:24:02 | FILE01 | <14>Dec 13 23:24:02 FILE01 Microsoft-Windows-Security-Auditing[668]: A network share object was checked for access. Account Name: k.ostrow Source Address: 10.212.134.7 Share Name: \\*\HR Relative Target Name: contracts\2026 Accesses: ReadData
++! 12-13 23:29:15 | FILE01 | <14>Dec 13 23:29:15 FILE01 Microsoft-Windows-Security-Auditing[668]: A network share object was checked for access. Account Name: k.ostrow Source Address: 10.212.134.7 Share Name: \\*\Finance Relative Target Name: payroll\2026\november Accesses: ReadData
++! 12-13 23:36:44 | FILE01 | <14>Dec 13 23:36:44 FILE01 Microsoft-Windows-Security-Auditing[668]: A network share object was checked for access. Account Name: k.ostrow Source Address: 10.212.134.7 Share Name: \\*\Management Relative Target Name: board\minutes Accesses: ReadData
++! 12-13 23:45:19 | FILE01 | <14>Dec 13 23:45:19 FILE01 Microsoft-Windows-Security-Auditing[668]: A network share object was checked for access. Account Name: k.ostrow Source Address: 10.212.134.7 Share Name: \\*\C$ Relative Target Name: Users Accesses: ReadData
++! 12-13 23:52:27 | APP01 | <14>Dec 13 23:52:27 APP01 Microsoft-Windows-Security-Auditing[712]: An account was successfully logged on. Logon Type: 10 Account Name: k.ostrow Account Domain: HARBOR Workstation Name: DESKTOP-4QK2M Source Network Address: 10.212.134.7
+*+ 62 | 12-14 00:05:00 | 6m | FGT-HQ | <189>date={date} time={time} devname="FGT-HQ" logid="0000000013" type="traffic" subtype="forward" level="notice" srcip=10.1.10.{n} srcport={p} srcintf="lan" dstip=198.51.100.{n} dstport=443 dstintf="wan1" action="close" service="HTTPS" sentbyte={b} rcvdbyte={b}
+*+ 48 | 12-14 06:20:00 | 100s | FILE01 | <14>{bsd} FILE01 Microsoft-Windows-Security-Auditing[668]: An account was successfully logged on. Logon Type: 3 Account Name: {u} Account Domain: HARBOR Workstation Name: HBR-{n} Source Network Address: 10.1.10.{n}
+people: a.mbeki, j.lindqvist, r.costa, s.nair, p.zielinski, l.haddad, t.ueda

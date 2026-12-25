@@ -259,6 +259,39 @@ func TestOverview_KeptAcrossARestart(t *testing.T) {
 	})
 }
 
+// After an update whose answer has other fields nothing kept can be read: the start computes Home before anyone asks, so nobody waits
+// for the whole count. A kept answer that can be read is served as it is; the start computes nothing then.
+func TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh) // kept by this build
+		start := func() (*FindingHandlers, *atomic.Int32) {
+			fh, runs := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil), &atomic.Int32{}
+			fh.SetHome(HomeSources{Devices: func(context.Context) (int, int, error) { runs.Add(1); return 1, 0, nil }})
+			fh.StartKept(t.Context())
+			synctest.Wait()
+			return fh, runs
+		}
+		if _, runs := start(); runs.Load() != 0 {
+			t.Fatalf("a kept answer that can be read: %d computations at the start, want none", runs.Load())
+		}
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE fnd_overview_kept SET shape = 'another build'`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fh, runs := start()
+		if runs.Load() != 1 {
+			t.Fatalf("nothing kept can be read: %d computations at the start, want 1", runs.Load())
+		}
+		if n, stale := openOnHome(t, fh); n != 1 || stale || runs.Load() != 1 {
+			t.Fatalf("the first request: open %d stale %v after %d computations, want the start's 1, fresh", n, stale, runs.Load())
+		}
+	})
+}
+
 // The service stopping ends Home's background: a refresher waiting for the writes to be quiet ends at once, and nothing is computed
 // after it (a stopping core reads no more counts from a closing store).
 func TestOverview_TheServiceStoppingEndsTheBackground(t *testing.T) {

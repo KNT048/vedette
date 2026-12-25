@@ -200,6 +200,9 @@ function Trend({ o }: { o: Overview }) {
   )
 }
 
+/** A part of the Devices tile's unit, a quiet link to the page that lists what it counts. */
+const unitLink = (to: string, text: string, n = 1) => (n > 0 ? <Link to={to} className="no-underline hover:text-muted hover:underline">{text}</Link> : text)
+
 /** The posture in one surface: open findings (trend, urgency), their severity, the devices they are on. Each count once. */
 function Posture({ o, signals, said = [] }: { o: Overview; signals: boolean; said?: CoverPart[] }) {
   const { t } = useTranslation('feeds')
@@ -230,7 +233,11 @@ function Posture({ o, signals, said = [] }: { o: Overview; signals: boolean; sai
         )}
       </Stat>
       <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
-        unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
+        unit={<>
+          {unitLink('/devices', t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) }), o.devices.total)}
+          {o.devices.affected_not_added ? <> {unitLink('/devices?tab=review', t('home.stat.notAdded', { formatted: fmtNumber(o.devices.affected_not_added) }))}</> : null}
+          {o.devices.affected_public ? <> {unitLink('/exposure', t('home.stat.public', { count: o.devices.affected_public, formatted: fmtNumber(o.devices.affected_public) }))}</> : null}
+        </>}
         foot={o.fixes || coverageOf(o).total ? <Coverage o={o} said={said} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>

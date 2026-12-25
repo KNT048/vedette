@@ -119,12 +119,15 @@ type Overview struct {
 		BySeverity SeverityCounts `json:"by_severity"` // the bands add up to Findings
 	} `json:"open"`
 	Devices struct {
-		Total    int                `json:"total"`
+		Total    int                `json:"total"` // the added devices, as the Devices page lists them
 		NotAdded int                `json:"not_added"`
 		ByStatus DeviceStatusCounts `json:"by_status"`
 		Check    DeviceCheckCounts  `json:"check"`
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
+		// Of Affected, those By device lists and the Devices page (Total) does not: the devices nobody added yet and the public targets.
+		AffectedNotAdded int `json:"affected_not_added"`
+		AffectedPublic   int `json:"affected_public"`
 	} `json:"devices"`
 	Fixes     OverviewFixes     `json:"fixes"`
 	Exploited ExploitedEvidence `json:"exploited"`
@@ -473,18 +476,21 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 	if err != nil {
 		return nil, err
 	}
-	publicDevices := 0 // the public targets with an open finding: devices of By device, so of Home's total too
+	var affected []string // the inventory's devices with an open finding
 	for id, st := range statuses {
-		if ignored[id] {
+		l, ok := layerOf(st.Code)
+		if !ok || ignored[id] {
 			continue
 		}
-		if _, ok := layerOf(st.Code); ok && isPublic(id) {
-			publicDevices++
+		o.Devices.Affected.add(l, 1)
+		if isPublic(id) { // one device of By device, as each of the inventory's
+			o.Devices.AffectedPublic++
+		} else {
+			affected = append(affected, id)
 		}
-		l, ok := layerOf(st.Code)
-		if ok {
-			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
-		}
+	}
+	if o.Devices.AffectedNotAdded, err = s.notAdded(ctx, affected); err != nil {
+		return nil, err
 	}
 	badges, checks, err := s.deviceBadges(ctx, nil)
 	if err != nil {
@@ -561,10 +567,30 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 		if err != nil {
 			return nil, fmt.Errorf("findings: overview: counting devices: %w", err)
 		}
-		o.Devices.Total = len(all)
+		if o.Devices.NotAdded, err = s.notAdded(ctx, all); err != nil {
+			return nil, err
+		}
+		o.Devices.Total = len(all) - o.Devices.NotAdded
 	}
-	o.Devices.Total += publicDevices // affected never counts more devices than the total
 	return o, nil
+}
+
+// notAdded counts those of the devices ids that nobody added yet.
+func (s *Service) notAdded(ctx context.Context, ids []string) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	assets, err := s.cfg.Inventory.Assets(ctx, ids)
+	if err != nil {
+		return 0, fmt.Errorf("findings: overview: reading the devices not added: %w", err)
+	}
+	n := 0
+	for _, id := range ids {
+		if a := assets[id]; !a.Approved && !a.Box { // a device deleted meanwhile too: the Devices page does not list it either
+			n++
+		}
+	}
+	return n, nil
 }
 
 // openByLayer counts the open findings of devices nobody ignored by status.

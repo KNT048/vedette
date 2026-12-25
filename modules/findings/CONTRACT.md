@@ -2404,7 +2404,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-22** Every finding row carries the CVE's base CVSS as feeds picks it (`Feeds.CVSS`).
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
   one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
-  open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
+  open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home). `devices.total` is the
+  Devices page's count, so those of `affected` that page does not list are also counted apart, the devices nobody added yet in
+  `affected_not_added` and the public targets in `affected_public`: Home says "8 of 8 devices + 1 not added", never "9 of 8"
+  (`TestOverview_AffectedDevicesOutsideTheDevicesPageAreCountedApart`). The trend starts at `trend_start`, the day this box began keeping
   findings when that is inside the 30 days. `open.by_severity` bands the same open findings as By fix bands its cards and adds up to
   `open.findings`; `GET /findings/devices` and `/fixes` with `severity=critical|high|medium|low|unscored` list exactly the findings
   of that band (`unscored` also holds `none`, as Home's "No score" does), counted with the same function, public targets included, the
@@ -2413,7 +2416,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   newest such reason. `alerts` (a failure a person marked as seen is in `seen`, not in `failed`) and `incidents` are read at every request,
   never kept, so a mark or an acknowledgement shows at once. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
-  the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
+  the background (only while Home was asked for in the last 5 minutes); a start that finds no kept answer it can read (a new box, or an
+  update whose answer has other fields) counts it in the background too (`TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead`);
+  after 3 failed countings in a row a request gets the error.
   The public targets' findings (INV-60) are in `open`, `by_status`, `by_severity`, `exploited`, `fixes`, `first`, `devices.affected`
   (each target one device; `devices.by_status` stays the Devices page's badges) and the trend (by exposure's first seen, handled and
   last seen times); their weak CVEs are `public_review`, apart from `open` like `possible`. A change of the public issues

@@ -131321,6 +131321,11 @@ type FindingsGetFindingsOverviewOKDevices struct {
 	// Devices with an open finding by their most urgent status, the Vedette box included (it carries no
 	// badge, but its findings count like any device's): "3 open findings on 1 device".
 	Affected FindingsGetFindingsOverviewOKDevicesAffected `json:"affected"`
+	// Of affected, the devices nobody added yet: By device lists them, the Devices page (total) does not.
+	AffectedNotAdded int `json:"affected_not_added"`
+	// Of affected, the public targets (DeviceRef.public): in By device, not in total. "8 of 8 devices" is
+	// affected less these two, of total.
+	AffectedPublic int `json:"affected_public"`
 	// Devices by their badge (DeviceStatus.code).
 	ByStatus FindingsGetFindingsOverviewOKDevicesByStatus `json:"by_status"`
 	// Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home:
@@ -131328,14 +131333,23 @@ type FindingsGetFindingsOverviewOKDevices struct {
 	Check FindingsGetFindingsOverviewOKDevicesCheck `json:"check"`
 	// Devices nobody added yet.
 	NotAdded int `json:"not_added"`
-	// Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one
-	// device of By device), so affected never exceeds it.
+	// Devices on the Devices page: the added ones.
 	Total int `json:"total"`
 }
 
 // GetAffected returns the value of Affected.
 func (s *FindingsGetFindingsOverviewOKDevices) GetAffected() FindingsGetFindingsOverviewOKDevicesAffected {
 	return s.Affected
+}
+
+// GetAffectedNotAdded returns the value of AffectedNotAdded.
+func (s *FindingsGetFindingsOverviewOKDevices) GetAffectedNotAdded() int {
+	return s.AffectedNotAdded
+}
+
+// GetAffectedPublic returns the value of AffectedPublic.
+func (s *FindingsGetFindingsOverviewOKDevices) GetAffectedPublic() int {
+	return s.AffectedPublic
 }
 
 // GetByStatus returns the value of ByStatus.
@@ -131361,6 +131375,16 @@ func (s *FindingsGetFindingsOverviewOKDevices) GetTotal() int {
 // SetAffected sets the value of Affected.
 func (s *FindingsGetFindingsOverviewOKDevices) SetAffected(val FindingsGetFindingsOverviewOKDevicesAffected) {
 	s.Affected = val
+}
+
+// SetAffectedNotAdded sets the value of AffectedNotAdded.
+func (s *FindingsGetFindingsOverviewOKDevices) SetAffectedNotAdded(val int) {
+	s.AffectedNotAdded = val
+}
+
+// SetAffectedPublic sets the value of AffectedPublic.
+func (s *FindingsGetFindingsOverviewOKDevices) SetAffectedPublic(val int) {
+	s.AffectedPublic = val
 }
 
 // SetByStatus sets the value of ByStatus.

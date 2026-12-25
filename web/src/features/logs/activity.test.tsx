@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { server } from '@/test/server'
+import { accessStories, seedAccessIncidents } from '@/features/notify/mocks'
 import type { ActivityItem, KnownItem } from './types'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -33,16 +34,17 @@ async function open(url = '/logs?view=activity', opts?: Parameters<typeof render
 }
 
 describe('logs: activity', () => {
-  it('lists a sentence per row with its source, a count only when there is more than one, and the incident it belongs to', async () => {
+  it('lists a sentence per row with its source and the incident it belongs to', async () => {
     box([
       item(),
-      item({ id: 'ev-2', text: 'Somebody tried to sign in as admin from 198.51.100.7 and was refused.', ok: false, count: 12, story: 'st-0a0b0c0d-a1', weighty: true }),
+      item({ id: 'ev-2', text: '12 wrong passwords from 198.51.100.7 on FW-HQ for admin', ok: false, count: 12, story: 'st-0a0b0c0d-a1', weighty: true }),
     ])
     const { table } = await open()
     expect(table.getByText('anna signed in to the VPN from 203.0.113.24.')).toBeInTheDocument()
     expect(table.getAllByText('FW-HQ')).toHaveLength(2)
-    expect(table.getByText('12 times')).toBeInTheDocument()
-    expect(table.queryByText('1 time')).toBeNull()
+    // the sentence says how many: the number is not said twice
+    expect(table.getByText('12 wrong passwords from 198.51.100.7 on FW-HQ for admin')).toBeInTheDocument()
+    expect(table.queryByText('12 times')).toBeNull()
     expect(table.getByText('Important')).toBeInTheDocument()
     expect(table.getByRole('link', { name: /^Part of an incident/ })).toHaveAttribute('href', '/incidents/st-0a0b0c0d-a1')
     await expectNoA11yViolations()
@@ -181,9 +183,13 @@ describe('logs: activity', () => {
     expect(await d.findByText(/Nothing remembered yet/)).toBeInTheDocument()
   })
 
-  it('the sample data has a week of a small office, and This was not us works on it', async () => {
+  it('the sample data has a week of a small office and the steps of the sample incidents, each with the line its step points to', async () => {
+    seedAccessIncidents()
     const { table } = await open()
     expect(table.getAllByRole('button', { name: /details of/ }).length).toBeGreaterThan(20)
     expect(table.getAllByRole('link', { name: /^Part of an incident/ }).length).toBeGreaterThan(0)
+    const refs = accessStories().flatMap((x) => x.steps).filter((x) => x.line && x.type !== 'scan').map((x) => x.line!)
+    const got = await (await fetch(`/api/v1/logs/lines?refs=${refs.join(',')}`)).json() as { items: unknown[] }
+    expect(got.items).toHaveLength(refs.length)
   })
 })

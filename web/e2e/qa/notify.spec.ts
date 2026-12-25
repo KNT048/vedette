@@ -32,7 +32,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await startWithSample(page)
     await page.goto('/incidents')
     await expect(visible(page.getByText(/^Needs you now/))).toBeVisible()
-    await visible(page.getByRole('link', { name: /^admin signed in to FW-HQ/ })).click()
+    await visible(page.getByRole('link', { name: /it-admin signed in to FW-HQ/ })).click()
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Was this you or your IT provider?' })).toBeVisible()
     await page.goto('/incidents/in-acc-admin')
     await expect(page.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveCount(2)

@@ -38,10 +38,9 @@ function Sentence({ r, story }: { r: ActivityItem; story: string }) {
   return (
     <div className="grid justify-items-start gap-0.5">
       <span className={r.weighty || r.reported ? 'font-medium text-ink [overflow-wrap:anywhere]' : '[overflow-wrap:anywhere]'}>{r.text}</span>
-      {r.weighty || r.reported || r.count > 1 || r.device || (r.story && !story) ? (
+      {r.weighty || r.reported || r.device || (r.story && !story) ? (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
           {r.reported ? <Tag tone="danger">{t('activity.reported')}</Tag> : r.weighty ? <Tag tone="warn">{t('activity.important')}</Tag> : null}
-          {r.count > 1 ? <span className="tabular-nums">{t('activity.times', { count: r.count })}</span> : null}
           {r.device ? <Link to={`/devices/${r.device.id}`} className="link" onClick={(e) => e.stopPropagation()}>{t('activity.onDevice', { name: r.device.name })}</Link> : null}
           {r.story && !story ? <Link to={`/incidents/${r.story}`} className="link" aria-label={t('activity.partOfFor', { text: r.text })} onClick={(e) => e.stopPropagation()}>{t('activity.partOf')}</Link> : null}
         </span>

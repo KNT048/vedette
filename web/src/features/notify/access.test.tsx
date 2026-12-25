@@ -22,12 +22,12 @@ describe('notify: incidents of sign-ins and changes', () => {
     const table = await screen.findByRole('table', { name: 'Incidents' })
     const text = table.textContent ?? ''
     expect(text.indexOf('Needs you now')).toBeGreaterThanOrEqual(0)
-    expect(text.indexOf('Check when you can')).toBeGreaterThan(text.indexOf('admin signed in to FW-HQ'))
+    expect(text.indexOf('Check when you can')).toBeGreaterThan(text.indexOf('it-admin signed in to FW-HQ'))
     // the question makes a medium incident one that needs you; a medium one without a question waits
-    expect(text.indexOf('The sign-in page of FW-HQ')).toBeGreaterThan(text.indexOf('Check when you can'))
+    expect(text.indexOf('Your sign-in page on FW-HQ')).toBeGreaterThan(text.indexOf('Check when you can'))
     // what the title already says is not repeated under it; the address of the scanning computer is not in its title
     expect(within(table).getByText('192.168.10.105')).toBeInTheDocument()
-    expect(within(table).queryByText('admin · 198.51.100.77')).not.toBeInTheDocument()
+    expect(within(table).queryByText('it-admin · 198.51.100.77')).not.toBeInTheDocument()
     expect(within(table).getAllByText('Question for you').length).toBeGreaterThan(0)
     expect(screen.getByRole('radio', { name: /^Sign-ins and changes/ })).toBeInTheDocument()
   })
@@ -36,7 +36,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
     expect(within(table).getByRole('link', { name: /added an administrator/ })).toBeInTheDocument()
-    expect(within(table).getByRole('link', { name: /admin signed in to FW-HQ/ })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: /it-admin signed in to FW-HQ/ })).toBeInTheDocument()
   })
 
   it('the page asks the question with what each answer does, and shows what to do', async () => {
@@ -45,7 +45,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(within(c).getByRole('heading', { name: 'Was this you or your IT provider?' })).toBeInTheDocument()
     for (const name of ['Yes, it was us', 'No, it was not us', 'Not sure']) expect(within(c).getByRole('button', { name })).toBeEnabled()
     expect(c).toHaveTextContent('The question stays open')
-    expect(screen.getByRole('region', { name: 'Do this' })).toHaveTextContent('Ask your IT provider whether this was them.')
+    expect(screen.getByRole('region', { name: 'Do this' })).toHaveTextContent('If this was not you: change the password of it-admin now.')
     expect(screen.getByRole('region', { name: 'Why it matters' })).toBeInTheDocument()
     await expectNoA11yViolations()
   })
@@ -69,7 +69,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     await userEvent.click(within(card()).getByRole('button', { name: 'No, it was not us' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'No, it was not us' }))
     const now = await screen.findByRole('region', { name: 'Do this now' })
-    expect(now).toHaveTextContent('Change the password of admin now.')
+    expect(now).toHaveTextContent('Change the password of it-admin now.')
     expect(screen.getByText(/answered that it was not you/i)).toBeInTheDocument()
   })
 
@@ -79,7 +79,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     await user.click(within(card()).getByRole('button', { name: 'Not sure' }))
     const dialog = await screen.findByRole('dialog')
     const text = within(dialog).getByRole('textbox', { name: 'Text for your IT provider' })
-    expect((text as HTMLTextAreaElement).value).toContain('admin signed in to FW-HQ from 198.51.100.77')
+    expect((text as HTMLTextAreaElement).value).toContain('it-admin signed in from 198.51.100.77 on FW-HQ')
     expect((text as HTMLTextAreaElement).value).toContain('/incidents/in-acc-admin')
     await user.click(within(dialog).getByRole('button', { name: 'Copy the text' }))
     expect(await navigator.clipboard.readText()).toContain('/incidents/in-acc-admin')
@@ -127,7 +127,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(items).toHaveLength(8)
     expect(items[0]).not.toHaveTextContent(/Critical|High/)
     expect(items[3]).toHaveTextContent('Critical')
-    expect(items[0]).toHaveTextContent('40 times')
+    expect(items[0]).toHaveTextContent('40 wrong passwords from 203.0.113.45 on FW-HQ for admin')
     expect(screen.queryByRole('region', { name: 'Question for you' })).not.toBeInTheDocument()
   })
 

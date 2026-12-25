@@ -285,11 +285,17 @@ func TestAnAcknowledgedIncidentGoesBackToNewWhenADeviceJoins(t *testing.T) {
 	}
 }
 
-func (e *env) acknowledge(id string) {
+// handle is a person who sets the status of an incident.
+func (e *env) handle(id string, status notify.IncidentStatus) {
 	e.t.Helper()
-	if _, err := e.svc.HandleIncident(e.ctx(), "it@acme.example", id, notify.StatusAcknowledged, ""); err != nil {
+	if _, err := e.svc.HandleIncident(e.ctx(), "it@acme.example", id, status, ""); err != nil {
 		e.t.Fatal(err)
 	}
+}
+
+func (e *env) acknowledge(id string) {
+	e.t.Helper()
+	e.handle(id, notify.StatusAcknowledged)
 }
 
 // logEvent is logs.anomaly.detected about one source.

@@ -966,8 +966,6 @@
     "account": "Account",
     "from": "From",
     "seenBy": "Seen by",
-    "times_one": "{{count}} time",
-    "times_other": "{{count}} times",
     "until": "last at {{time}}",
     "showAll_one": "Show all {{count}} steps",
     "showAll_other": "Show all {{count}} steps",

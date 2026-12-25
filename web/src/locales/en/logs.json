@@ -460,8 +460,6 @@
       "what": "What happened",
       "source": "Source"
     },
-    "times_one": "{{count}} time",
-    "times_other": "{{count}} times",
     "onDevice": "From {{name}}",
     "important": "Important",
     "reported": "You said: not us",

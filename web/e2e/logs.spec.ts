@@ -7,7 +7,7 @@ test('activity: a row opens its stored line, and saying it was not us leads to t
   await page.goto('/logs?view=activity')
   await expect(page.getByRole('table', { name: 'What people and devices did' })).toBeVisible()
   await expectAccessible(page, 'activity')
-  await page.getByRole('button', { name: /details of anna signed in to the VPN/ }).first().click()
+  await page.getByRole('button', { name: /details of anna signed in from/ }).first().click()
   const drawer = page.getByRole('dialog', { name: 'What happened' })
   await expect(drawer.getByTestId('stored-line')).toContainText('anna')
   await expectAccessible(page, 'activity row')

@@ -210,7 +210,6 @@ function Step({ s, day, gap, showSource }: { s: IncidentStep; day: string | null
   const [open, setOpen] = useState(false)
   const strong = serious(s)
   const meta = [
-    s.count > 1 ? t('access.times', { count: s.count }) : '',
     s.until ? t('access.until', { time: fmtTime(s.until) }) : '',
     showSource ? s.source : '',
   ].filter(Boolean).join(' · ')

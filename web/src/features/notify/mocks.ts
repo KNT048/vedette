@@ -75,7 +75,7 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
 
 // What only an incident of kind access has: the others leave it out.
 type AccessFields = Pick<Incident, 'question' | 'account' | 'address' | 'rev' | 'more_devices'>
-interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | keyof AccessFields>, Partial<AccessFields> { asset_ids: string[]; steps?: IncidentStep[] }
+interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | keyof AccessFields>, Partial<AccessFields> { asset_ids: string[]; steps?: IncidentStep[]; story?: string }
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
 export function systemIncidents(): StoredIncident[] {
   return [
@@ -92,74 +92,81 @@ export function systemIncidents(): StoredIncident[] {
   ]
 }
 
-/** One access incident of each kind of story the logs tell, in the sample UI; made-up accounts, documentation addresses. */
+/** One access incident of each kind of story the logs tell, in the sample UI, in the words the box writes; made-up accounts, documentation addresses.
+ *  The diary of the Logs page (logs/activityMocks.ts) shows the same steps. */
 export function accessIncidents(): StoredIncident[] {
   const at = (hours: number, min = 0) => new Date(Date.now() - hours * 36e5 + min * 6e4).toISOString()
-  let n = 100
+  let n = 100, stories = 0
   type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line'>>
   const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
     const id = ++n
-    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(when).getTime()}`, ...extra }
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, ...extra }
   }
   type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
-  const make = ({ steps, ...f }: Fields): StoredIncident => ({
-    kind: 'access', attempt: false, link: `/logs?view=activity&activity.story=st-sample-${f.id}`, status: 'new', count: 1, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.at,
-    sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
-    question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, ...f,
-  })
+  const make = ({ steps, ...f }: Fields): StoredIncident => {
+    const story = `st-0a0b0c0d-a${++stories}`
+    return {
+      kind: 'access', attempt: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: 1, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
+      sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
+      question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, story, ...f,
+    }
+  }
   const ask = (kind: 'signin' | 'scan' | 'learned', account: string | null, address: string | null, cls: 'admin' | 'vpn' | null) =>
     ({ kind, account, address, source_id: 'ls-1', source: 'FW-HQ', class: cls, answer: null, answered_by: null, answered_at: null })
-  const bad = '203.0.113.45'
+  const bad = '203.0.113.45', admin = { account: 'admin', address: bad }
+  const fix = 'Switch on two-step sign-in, or close this sign-in to the internet.\nCheck what was changed on FW-HQ.'
   return [
-    make({ id: 'in-acc-takeover', severity: 'critical', asset_ids: ['a-srvfile'], account: 'admin', address: bad,
-      title: `Someone got in as admin from ${bad} and added an administrator`,
-      what: 'Whoever it is now controls the firewall: they can open the office to the internet, read its traffic and come back later.',
-      action: 'Change the password of admin and remove the account support2.\nRemove the forwarded port to 192.168.10.20.\nAsk your IT provider to check the firewall today.',
-      sends: [s('sd-acc-1', 'telegram', 'chat -1002145678901', at(5, 3))],
+    make({ id: 'in-acc-takeover', severity: 'critical', asset_ids: ['a-fw01'], ...admin,
+      title: 'Someone got into FW-HQ from the internet and added an administrator',
+      what: 'A sign-in as admin was accepted after 40 wrong passwords. That is what a guessed password looks like.',
+      action: 'If this was not you: change the password of admin now.\nDelete the account that was added.\nCheck what was changed on FW-HQ.',
+      sends: [s('sd-acc-1', 'telegram', 'chat -1002145678901', at(5, 11))],
       steps: [
-        step(at(5), 'signin', 'info', `40 sign-ins as admin from ${bad} were refused`, { count: 40, until: at(5, 9), account: 'admin', address: bad }),
-        step(at(5, 10), 'signin', 'high', `admin signed in from ${bad}`, { account: 'admin', address: bad }),
-        step(at(5, 11), 'settings_changed', 'info', 'admin changed the system settings', { account: 'admin' }),
-        step(at(5, 13), 'account_added', 'critical', 'admin added the administrator support2', { account: 'admin' }),
-        step(at(5, 14), 'account_rights', 'high', 'admin gave support2 full rights', { account: 'admin' }),
-        step(at(5, 17), 'config_exported', 'high', 'admin downloaded the settings of the firewall', { account: 'admin' }),
-        step(at(5, 21), 'access_opened', 'high', 'admin forwarded port 3389 from the internet to 192.168.10.20', { account: 'admin' }),
-        step(at(5, 25), 'logging_off', 'critical', 'admin removed the log server from the firewall', { account: 'admin' }),
+        step(at(5), 'signin', 'info', `40 wrong passwords from ${bad} on FW-HQ for admin`, { count: 40, until: at(5, 9), ...admin }),
+        step(at(5, 10), 'signin', 'high', `admin signed in from ${bad} on FW-HQ (administrator)`, admin),
+        step(at(5, 11), 'settings_changed', 'info', `admin from ${bad} changed settings on FW-HQ`, admin),
+        step(at(5, 13), 'account_added', 'critical', `admin from ${bad} added the account support2 on FW-HQ`, admin),
+        step(at(5, 14), 'account_rights', 'high', `admin from ${bad} gave administrator rights to support2 on FW-HQ`, admin),
+        step(at(5, 17), 'config_exported', 'high', `admin from ${bad} downloaded the settings on FW-HQ`, admin),
+        step(at(5, 21), 'access_opened', 'high', `admin from ${bad} opened new access on FW-HQ`, admin),
+        step(at(5, 25), 'logging_off', 'critical', `admin from ${bad} removed a log server on FW-HQ`, admin),
       ] }),
-    make({ id: 'in-acc-admin', severity: 'medium', asset_ids: ['a-srvfile'], account: 'admin', address: '198.51.100.77',
-      title: 'admin signed in to FW-HQ from 198.51.100.77, on the internet',
-      what: 'Only you or your IT provider should manage the firewall. If neither did, somebody else holds the password.',
-      action: 'Ask your IT provider whether this was them.', question: ask('signin', 'admin', '198.51.100.77', 'admin'),
+    make({ id: 'in-acc-admin', severity: 'medium', asset_ids: ['a-fw01'], account: 'it-admin', address: '198.51.100.77',
+      title: 'Administrator it-admin signed in to FW-HQ from the internet',
+      what: 'Only you or your IT provider should be able to do that.',
+      action: `If this was not you: change the password of it-admin now.\n${fix}`, question: ask('signin', 'it-admin', '198.51.100.77', 'admin'),
       not_sent: { reason: 'quiet_hours', text: 'Not sent yet: it waits for the end of quiet hours.' },
-      steps: [step(at(3), 'signin', 'medium', 'admin signed in from 198.51.100.77', { account: 'admin', address: '198.51.100.77' }),
-        step(at(3, 2), 'settings_changed', 'info', 'admin changed the DNS settings', { account: 'admin' })] }),
+      steps: [step(at(3), 'signin', 'medium', 'it-admin signed in from 198.51.100.77 on FW-HQ (administrator)', { account: 'it-admin', address: '198.51.100.77' }),
+        step(at(3, 2), 'settings_changed', 'info', 'it-admin from 198.51.100.77 changed settings on FW-HQ', { account: 'it-admin', address: '198.51.100.77' })] }),
     make({ id: 'in-acc-scan', severity: 'high', asset_ids: ['a-pc05'], address: '192.168.10.105',
-      title: 'PC-SALES-02 is looking at the other computers',
-      what: 'A computer that reaches many others in a few minutes is often infected, or someone is looking for the next one.',
-      action: 'Unplug PC-SALES-02 from the network if nobody expects this.', question: ask('scan', null, '192.168.10.105', null),
-      steps: [step(at(2), 'scan', 'high', 'PC-SALES-02 reached 31 computers of the office in 10 minutes', { count: 31, address: '192.168.10.105' })] }),
-    make({ id: 'in-acc-door', severity: 'medium', asset_ids: [], address: null,
-      title: 'The sign-in page of FW-HQ is being tried from the internet',
-      what: 'Nobody got in. A page open to the internet is tried all day, and a weak password would be found.',
-      action: 'Turn off management from the internet if nobody needs it.',
+      title: 'PC-SALES-02 is trying the other devices on your network',
+      what: 'It tried 31 devices within ten minutes. This is how an intruder or a harmful program looks for the next computer.',
+      action: 'Disconnect that computer from the network and check it for harmful programs.\nIf it is meant to do this, such as a scanner or a backup server, say so.', question: ask('scan', null, '192.168.10.105', null),
+      steps: [step(at(2), 'scan', 'high', 'PC-SALES-02 tried 31 devices inside the network, seen on FW-HQ', { address: '192.168.10.105' })] }),
+    make({ id: 'in-acc-learned', severity: 'medium', asset_ids: ['a-fw01'], question: ask('learned', null, null, null),
+      title: 'Do you know all of these sign-ins on FW-HQ?',
+      what: 'These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too.',
+      action: 'Say yes if all of them are you or your IT provider.\nOtherwise mark the one that is not yours.',
+      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in from ${a} on FW-HQ (VPN)`, { account: 'marta', address: a })) }),
+    make({ id: 'in-acc-door', severity: 'medium', asset_ids: ['a-fw01'], address: null,
+      title: 'Your sign-in page on FW-HQ is being tried from the internet',
+      what: 'The sign-in page is open to anybody on the internet, who can keep trying passwords until one works.',
+      action: 'Close the sign-in to the internet if you do not need it.\nOtherwise use strong passwords and two-step sign-in.',
       not_sent: { reason: 'trigger_off', text: 'Not sent: your alert settings send sign-ins and changes from high.' },
-      steps: [step(at(8), 'signin', 'medium', '212 sign-ins from 17 addresses on the internet were refused', { count: 212, until: at(1) })] }),
-    make({ id: 'in-acc-learned', severity: 'medium', asset_ids: [], question: ask('learned', null, null, null),
-      title: 'Addresses on the internet that signed in during the first two weeks',
-      what: 'Vedette has read FW-HQ for two weeks. It will ask about new addresses from now on.',
-      action: 'Check the list and say whether you know them all.',
-      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in over the VPN from ${a}`, { account: 'marta', address: a })) }),
-    make({ id: 'in-acc-yes', severity: 'medium', asset_ids: [], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
-      title: 'marta signed in over the VPN from a new address',
-      what: 'A new place can mean somebody else uses the account.', action: 'Ask marta where she signed in from.',
+      steps: ([['192.0.2.151', 38, 'administrator', 8], ['192.0.2.77', 21, 'root', 6], ['192.0.2.203', 17, 'test', 1]] as const).map(([from, count, who, h]) =>
+        step(at(h), 'signin', 'info', `${count} wrong passwords from ${from} on FW-HQ for ${who}`, { count, until: at(h, 4), address: from })) }),
+    make({ id: 'in-acc-yes', severity: 'medium', asset_ids: ['a-fw01'], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
+      title: 'marta signed in to FW-HQ from a new place',
+      what: 'This account has not signed in from this part of the internet before. A stolen password is used like this.', action: `If this was not you: change the password of marta now.\n${fix}`,
       question: { ...ask('signin', 'marta', '198.51.100.9', 'vpn'), answer: 'yes' as const, answered_by: 'it@acme.example', answered_at: at(30) },
-      steps: [step(at(31), 'signin', 'medium', 'marta signed in over the VPN from 198.51.100.9', { account: 'marta', address: '198.51.100.9' })] }),
-    make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-web01'], account: 'backup-admin', address: '203.0.113.90',
-      title: 'backup-admin was used from 203.0.113.90 and you said it was not you',
-      what: 'Somebody else holds the password of this account.',
-      action: 'Change the password of backup-admin now.\nCheck the other accounts that can manage WEB01.\nAsk your IT provider to check WEB01 today.',
+      steps: [step(at(31), 'signin', 'medium', 'marta signed in from 198.51.100.9 on FW-HQ (VPN)', { account: 'marta', address: '198.51.100.9' })] }),
+    make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-fw01'], account: 'backup-admin', address: '203.0.113.90',
+      title: 'You said this was not you: backup-admin on FW-HQ',
+      what: 'Treat it as an intruder.',
+      action: 'Change the password of backup-admin now.\nCheck what was changed on FW-HQ.\nTell your IT provider.',
       question: { ...ask('signin', 'backup-admin', '203.0.113.90', 'admin'), answer: 'no' as const, answered_by: 'it@acme.example', answered_at: at(1) },
-      steps: [step(at(4), 'signin', 'critical', 'backup-admin signed in from 203.0.113.90', { account: 'backup-admin', address: '203.0.113.90' })] }),
+      steps: [step(at(4), 'signin', 'medium', 'backup-admin signed in from 203.0.113.90 on FW-HQ (administrator)', { account: 'backup-admin', address: '203.0.113.90' }),
+        step(at(1), 'answer', 'critical', 'it@acme.example answered: no, this was not us', { account: 'backup-admin', address: '203.0.113.90', source_id: null, source: null, line: null })] }),
   ]
 }
 
@@ -214,8 +221,13 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   ]
 }, () => [])
 
+/** An incident by its id or, as GET takes too, by the id of its story. */
+const incidentOf = (id: unknown) => incidents.get().find((x) => x.id === id || (x.story && x.story === id))
+/** The stories of the sample, for the diary of the Logs page. */
+export const accessStories = () => incidents.get().filter((x) => x.story && x.steps?.length).map((x) => ({ story: x.story!, steps: x.steps! }))
+
 const withDevices = (a: StoredIncident): Incident => {
-  const { asset_ids, steps, ...rest } = a
+  const { asset_ids, steps, story: _, ...rest } = a
   return { question: null, account: null, address: null, rev: 0, more_devices: 0, steps_total: steps?.length ?? 0, ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
 }
 
@@ -692,7 +704,7 @@ export const handlers = [
 
   http.get(`${API}/notify/incidents/:id`, ({ params }) => {
     const denied = guard('viewer'); if (denied) return denied
-    const a = incidents.get().find((x) => x.id === params.id)
+    const a = incidentOf(params.id)
     if (!a) return fail(404, 'not_found', 'No such incident. It may have been removed.')
     return HttpResponse.json(detail(a))
   }),
@@ -700,7 +712,7 @@ export const handlers = [
   // The answer to the question of an access incident, as the box takes it: a person who saw an older state is told so.
   http.post(`${API}/notify/incidents/:id/answer`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const a = incidents.get().find((x) => x.id === params.id)
+    const a = incidentOf(params.id)
     if (!a) return fail(404, 'not_found', 'No such incident.')
     const b = await body<{ answer: AnswerValue; remember: 'address' | 'account'; seen_rev: number }>(request)
     if (!a.question) return fail(409, 'no_question', 'This incident asks no question.')

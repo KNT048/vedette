@@ -369,6 +369,17 @@ func TestMatch_AnEntryNamesTheLinesEditionApart(t *testing.T) {
 	}
 }
 
+// The reviewed names also say which list name is another product: the app that runs Ubuntu on Windows is not the package set a record files
+// under Canonical's "Ubuntu", whichever spelling of the maker leads there.
+func TestMatch_ANameReviewedAsAnotherProductIsNot(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2026-0011", "", "", Affected{CPE: "cpe:2.3:*:canonical:ubuntu:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2700.1.0"}})
+	s := formsLine("agent", "Canonical Group Limited", "Ubuntu", "2604.1.75.0")
+	if r := MatchAsset(formsAsset(s), []Vuln{v}, nil, formsNow); len(r.New)+len(r.Unchecked) != 0 {
+		t.Errorf("findings %+v, questions %+v, want none", r.New, r.Unchecked)
+	}
+}
+
 // A line whose version compares with no row of a CVE is not asked about each CVE of the product a further name leads to; an exploited one is
 // still told, or waits for the version.
 func TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName(t *testing.T) {

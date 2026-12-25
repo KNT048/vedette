@@ -2936,6 +2936,8 @@ type swInfo struct {
 	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
 	// the own names alone.
 	further *lineNames
+	// reviewed: its names with the products the reviewed table says it is not, kept when further is set aside
+	reviewed *productid.Names
 	// os and osVer: the device's operating system as an NVD product ("canonical:ubuntu_linux", "26.04.1"), when known.
 	os    identity
 	osVer string
@@ -3172,6 +3174,7 @@ func newSWInfo(s Software, osName string) swInfo {
 	if in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution); in.further != nil { // vendorPackage
 		_, reads := parseVersion(in.ver)
 		in.further.ver, in.further.reads = in.ver, reads && in.given
+		in.reviewed = in.further.Names
 	}
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one

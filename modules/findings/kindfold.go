@@ -74,7 +74,11 @@ func (in swInfo) foldRow(c CPE, af Affected) foldRead {
 // no other name of the line reaches.
 func (in swInfo) foldReach(c CPE, af Affected) foldRead {
 	l := c.listName()
-	if l == nil || !slices.ContainsFunc(in.ids, func(i identity) bool { return i.fold && i.foldMatches(l) }) && !in.further.reaches(l) {
+	if l == nil {
+		return foldNone
+	}
+	folds := slices.ContainsFunc(in.ids, func(i identity) bool { return i.fold && i.foldMatches(l) }) && !in.reviewed.Another(l)
+	if !folds && !in.further.reaches(l) {
 		return foldNone
 	}
 	if partIs(c.Part, "h") || in.hasCPE && partIs(in.cpe.Part, "h") || !boundedRow(c, af) {

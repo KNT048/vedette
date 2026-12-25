@@ -221,6 +221,11 @@ func (n *Names) Reaches(l *ListedName) bool {
 	return ownProject(l.Vendor, w) && slices.Contains(n.wholes, w)
 }
 
+// Another says the reviewed table names l as another product than the program.
+func (n *Names) Another(l *ListedName) bool {
+	return n != nil && slices.Contains(n.other, listKey{l.Maker, l.Stem})
+}
+
 // PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1". Of two packages that
 // both hold a product ("acme-db-server", "acme-db-common-static") the longer name is the part, then the later one.
 func (n *Names) PartOf(m *Names) bool {

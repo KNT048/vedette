@@ -83,7 +83,7 @@ brotherindustries|iprintscandesktopforwindows	Brother Industries, Ltd.|Brother i
 ffmpeg|ffmpeg	BtbN|FFmpeg	Defisym|FFmpeg	Gyan|FFmpeg	The Jellyfin Project|Jellyfin FFmpeg
 governikus|ausweisappdesktop	Bundesamtes für Sicherheit in der Informationstechnik|AusweisApp	Bundesamtes für Sicherheit in der Informationstechnik|AusweisApp2
 kovidgoyal|calibre	calibre-ebook.com|calibre portable	calibre|calibre
-!canonical|ubuntu	Canonical Group Limited|Ubuntu LTS
+!canonical|ubuntu	Canonical Group Limited|Ubuntu	Canonical Group Limited|Ubuntu LTS
 juju|juju	Canonical, Ltd|Juju
 canva|desktop	Canva Pty Ltd|Canva
 !capsoftware|cap	cap|Cap
@@ -413,7 +413,7 @@ nomachine|nomachine	NoMachine S.a.r.l.|NoMachine Cloud Server	NoMachine S.a.r.l.
 nordvpn|nordvpn	Nord Security|NordVPN
 dail8859|notepadnext	Notepad Next|Notepad Next
 notepadplusplus|notepadplusplus vuldb|notepad	Notepad++ Team|Notepad++
-nullsoft|scriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
+nullsoft|nullsoftscriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
 nvidia|physx	NVIDIA Corporation|NVIDIA PhysX System Software
 obsidian|desktop	Obsidian|Obsidian
 octopusdeploy|octopusserver	Octopus Deploy Pty. Ltd.|Octopus Deploy Server
@@ -450,7 +450,7 @@ linuxfoundation|osquery	osquery|osquery
 o2sh|onefetch	Ossama Hjaji|onefetch	Ossama Hjaji|onefetch version
 anthropic|bun bun|bun	Oven-sh|Bun	Oven-sh|Bun Baseline	Oven-sh|Bun Baseline Profile	Oven-sh|Bun Profile
 freedesktop|poppler	Owen Schwartz|Poppler
-paloalto|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
+paloaltonetworks|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
 papercut|ngmf papercut|papercutng papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut MF
 papercut|ngmf papercut|papercutmf papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut NG
 parallels|rasclient	Parallels International GmbH|Parallels Client	Parallels International GmbH|Parallels Client portable

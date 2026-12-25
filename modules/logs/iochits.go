@@ -169,6 +169,8 @@ type BadAddressEvent struct {
 	// Supersedes says that this connection went through and that what was recorded of the destination before, by any device, was only
 	// weaker (a name looked up, a blocked attempt): what notify wrote for those sightings is replaced by this.
 	Supersedes bool `json:"supersedes,omitempty"`
+	// Link opens the connections to this destination on the Logs page (links.go).
+	Link string `json:"link,omitempty"`
 }
 
 // connKey is a connection seen in a batch; connObs is the first line that showed it.
@@ -573,7 +575,7 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 		Title:    fmt.Sprintf("At least %d more connections to known-bad addresses this hour, not announced one by one", n),
 		What:     fmt.Sprintf("The limit of %d announced bad connections an hour was reached; more were found and are not announced one by one.", IocEventsPerHour),
 		Action:   "Open Logs and read the bad connections of the digest: a device that meets this many listed addresses in an hour is probably infected.",
-		Severity: "medium", Devices: []DeviceInfo{}}
+		Severity: "medium", Devices: []DeviceInfo{}, Link: badView}
 	s.iocMu.Lock()
 	first := s.iocCapLogged != hour
 	again := !first && s.resolvedSince(ctx, EventAnomalyDetected, ev, s.iocCapAt)
@@ -730,7 +732,7 @@ func badAddressEvent(h IocHit, sev string) BadAddressEvent {
 		Title:    clipRunes(title, MaxEventTitle),
 		What:     clipRunes(what, MaxEventText),
 		Action:   action,
-		Severity: sev, Devices: devices,
+		Severity: sev, Devices: devices, Link: badLink(cmp.Or(listed, h.Dest)),
 		ID: h.ID, SrcIP: h.SrcIP, Dest: h.Dest, DestKind: h.DestKind, SeenVia: h.SeenVia, AssetID: h.AssetID, Blocked: h.Blocked, ListedAs: h.ListedAs,
 	}
 }

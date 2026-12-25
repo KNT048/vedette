@@ -187,8 +187,8 @@ type Service struct {
 	// iocSentCritical counts the critical hits announced in iocHour; iocSent the others.
 	iocSentCritical int
 	iocCapLogged    int64
-	iocCapAt        time.Time // when the summary of the hour iocCapLogged was announced
-	siemSendFn    func(ctx context.Context, cfg siemRow, recs []siemRecord) (string, error) // tests only
+	iocCapAt        time.Time                                                                 // when the summary of the hour iocCapLogged was announced
+	siemSendFn      func(ctx context.Context, cfg siemRow, recs []siemRecord) (string, error) // tests only
 	// sec is what Ingest remembers between batches about sign-ins (seccount.go); stories is the loop that makes stories (stories.go).
 	sec     secCounters
 	stories storyLoop

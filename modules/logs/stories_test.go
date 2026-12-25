@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
 )
 
@@ -180,7 +182,9 @@ func TestStories_AStoppedPassLosesAndDoublesNothing(t *testing.T) {
 			return e
 		},
 		"the save fails after the relay": func(e *env, p *storyPubs) *env {
-			p.before = func() { e.volumeSQL(`CREATE TRIGGER stop BEFORE UPDATE OF cursor ON logs_sec_state BEGIN SELECT RAISE(ABORT, 'disk'); END`) }
+			p.before = func() {
+				e.volumeSQL(`CREATE TRIGGER stop BEFORE UPDATE OF cursor ON logs_sec_state BEGIN SELECT RAISE(ABORT, 'disk'); END`)
+			}
 			if _, err := e.svc.storyPass(t.Context()); err == nil {
 				t.Fatal("no error")
 			}
@@ -440,4 +444,162 @@ func TestStories_TheWorldKnowsTheBoxesAndServers(t *testing.T) {
 	if w.Name(a("192.168.10.20")) != "PC-Anna" || w.Name(a("192.168.10.99")) != "192.168.10.99" || w.err != nil {
 		t.Errorf("names, err %v", w.err)
 	}
+}
+
+// The SIEM gets a record when a story reaches a level, not at every change, and the incident of the story is not sent a second time.
+func TestSiemRecordsAStoryAtEachNewLevel(t *testing.T) {
+	e := newSiemEnv(t)
+	bus := newTestBus(t, e.cfg)
+	e.svc.Subscribe(bus)
+	e.saveSiem(SiemInput{Enabled: true, Format: "syslog", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"alerts"}})
+	e.svc.siemRunning.Store(true)
+	row, err := e.svc.loadSiem(t.Context(), e.cfg.Reader(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.siemCache.Store(&row)
+	e.svc.siemQ.clear()
+	publish(t, bus, EventStoryChanged, StoryEvent{Story: "st-1-a1", Kind: "actor", Level: "high", Rose: "high"})
+	publish(t, bus, EventStoryChanged, StoryEvent{Story: "st-1-a1", Kind: "actor", Level: "high"})
+	publish(t, bus, siemEventIncident, map[string]any{"id": "i-1", "kind": "access", "severity": "high"})
+	publish(t, bus, EventStoryChanged, StoryEvent{Story: "st-1-a1", Kind: "actor", Level: "critical", Rose: "critical"})
+	got, _ := e.svc.siemQ.peek(10)
+	if len(got) != 2 || got[0].Name != "story.raised" || got[0].Fields[0].Val != "st-1-a1:high" || got[1].Severity != "critical" {
+		t.Fatalf("records = %+v", got)
+	}
+}
+
+// A hit that was stored and never announced, because the process stopped, is announced by the next one, once.
+func TestIOCAHitNotAnnouncedBeforeAStopIsAnnouncedAfterIt(t *testing.T) {
+	t.Parallel()
+	e, src, _, _ := iocEnv(t)
+	e.svc.cfg.Events = failingPublisher{} // and the process stops with the announcement in memory
+	e.feedAll(src, []string{traffic(lanDevice, badIP)})
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_ioc_hits WHERE unannounced = 1`); n != 1 {
+		t.Fatalf("%d hits wait", n)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'listed' AND from_ip = ?`, lanDevice); n != 1 {
+		t.Fatalf("%d listed events", n)
+	}
+	p := &iocPubs{}
+	next := e.restarted(p)
+	next.svc.announceLeftover(t.Context())
+	next.svc.announceLeftover(t.Context())
+	if h, b := p.counts(); h != 1 || b != 1 {
+		t.Fatalf("announced %d and %d", h, b)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_ioc_hits WHERE unannounced = 1`); n != 0 {
+		t.Fatalf("%d hits still wait", n)
+	}
+}
+
+// One computer that tries many others is noted at the fifteenth and at each new one, in a window of ten minutes.
+func TestScanIsNotedFromTheFifteenthAddress(t *testing.T) {
+	t.Parallel()
+	var s scans
+	conn := func(i int) signature.InsideConn {
+		return signature.InsideConn{Src: netip.MustParseAddr("192.168.10.9"), Dst: netip.AddrFrom4([4]byte{192, 168, 11, byte(i)})}
+	}
+	for i := 1; i < scanTargets; i++ {
+		if n := s.note(conn(i), t0); n != 0 {
+			t.Fatalf("at %d: %d", i, n)
+		}
+	}
+	if n := s.note(conn(1), t0); n != 0 {
+		t.Fatalf("an address again: %d", n)
+	}
+	if n := s.note(conn(scanTargets), t0); n != scanTargets {
+		t.Fatalf("at the fifteenth: %d", n)
+	}
+	for i := range 100 {
+		s.note(conn(100+i), t0)
+	}
+	if n := len(s.srcs[netip.MustParseAddr("192.168.10.9")]); n != maxScanDsts {
+		t.Fatalf("%d destinations kept", n)
+	}
+	if n := s.note(conn(250), t0.Add(scanWindow+time.Minute)); n != 0 {
+		t.Fatalf("after the window: %d", n)
+	}
+}
+
+// A full table forgets the source with the fewest destinations.
+func TestScanTableFullDropsTheQuietest(t *testing.T) {
+	t.Parallel()
+	var s scans
+	busy := netip.MustParseAddr("10.9.9.9")
+	for i := range 3 {
+		s.note(signature.InsideConn{Src: busy, Dst: netip.AddrFrom4([4]byte{192, 168, 1, byte(i + 1)})}, t0)
+	}
+	for i := range maxScanSrcs + 10 {
+		s.note(signature.InsideConn{Src: netip.AddrFrom4([4]byte{10, 1, byte(i / 256), byte(i)}), Dst: busy}, t0)
+	}
+	if len(s.srcs) != maxScanSrcs || len(s.srcs[busy]) != 3 {
+		t.Fatalf("%d sources, busy has %d", len(s.srcs), len(s.srcs[busy]))
+	}
+}
+
+// A source whose changes are read opens no event for a new kind of message: the digest has it, the stories say what matters.
+func TestDetectLeavesReadSourcesToTheStories(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	p := &pubs{}
+	e.svc.cfg.Events = p
+	src := e.warmSource("fortigate", "192.168.10.1")
+	e.feed(src, fw(3389, "192.168.10.1"), 4)
+	e.detect()
+	if len(p.events()) != 0 || len(e.digest().New) != 1 {
+		t.Fatalf("events %+v", p.events())
+	}
+}
+
+// The loop keeps up: a backlog of two thousand stored events is read in full passes, one straight after the other.
+func TestStories_AFullPassAsksForTheNextAtOnce(t *testing.T) {
+	t.Parallel()
+	e, src, _ := storyEnv(t)
+	var texts []string
+	for i := range MaxBatch {
+		texts = append(texts, fortiNewAdmin("admin", "192.168.10.40", "a"+letters(i)))
+	}
+	e.ingest(src, texts...)
+	e.ingest(src, texts[:10]...)
+	more, err := e.svc.storyPass(t.Context())
+	if err != nil || !more {
+		t.Fatalf("more = %v, %v", more, err)
+	}
+	if more, err = e.svc.storyPass(t.Context()); err != nil || more {
+		t.Fatalf("more = %v, %v", more, err)
+	}
+}
+
+// How far the loop falls behind under a flood: a thousand events a second for a minute, from many addresses and accounts.
+func TestMeasureStoryLag(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("VEDETTE_MEASURE") == "" {
+		t.Skip("set VEDETTE_MEASURE=1 to measure")
+	}
+	e, src, _ := storyEnv(t)
+	var ingest, passes, worst time.Duration
+	for second := range 60 {
+		var texts []string
+		for i := range 1000 {
+			n := second*1000 + i
+			texts = append(texts, fortiSignin("u"+letters(n%200), fmt.Sprintf("203.%d.%d.%d", n%7, n%251, n%97+1), n%10 == 0))
+		}
+		start := time.Now()
+		e.ingest(src, texts[:500]...)
+		e.ingest(src, texts[500:]...)
+		ingest += time.Since(start)
+		start = time.Now()
+		for more := true; more; {
+			var err error
+			if more, err = e.svc.storyPass(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		took := time.Since(start)
+		passes, worst = passes+took, max(worst, took)
+		e.advance(time.Second)
+	}
+	t.Logf("60,000 events: ingest %v, passes %v, the longest catch-up %v, %d stored rows, %d stories", ingest, passes, worst,
+		count(t, e.vol, `SELECT count(*) FROM logs_sec_events`), count(t, e.vol, `SELECT count(*) FROM logs_story`))
 }

@@ -15,7 +15,7 @@ import (
 
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
-		"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
 )
 

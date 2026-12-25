@@ -711,7 +711,7 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	if nc, no, hour := s.iocBudget(critical, len(fresh)-critical); nc+no < len(fresh) {
 		s.noteBudgetOut(ctx, len(fresh)-nc-no, hour)
 		within := fresh[:0:0]
-		var cut []string // the summary stands for them: they are not announced later either
+		var cut []string          // the summary stands for them: they are not announced later either
 		for _, r := range fresh { // in the order of matchIOC: the most severe of each room go out
 			room := &no
 			if r.sev == "critical" {

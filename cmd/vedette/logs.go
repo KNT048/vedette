@@ -61,12 +61,12 @@ func logsService(d deps) *logs.Service {
 	if cfg.Syslog.TLS == nil {
 		cfg.Syslog.TLS = syslogTestTLS
 	}
-	cfg.NeverCount = logsNeverCount(&d)       // TopAddresses never counts the box, its gateway or a decoy
-	cfg.Feeds = logsFeeds{&d}                 // L4: destinations are looked up in the indicators of the feeds module (off: no hits)
-	cfg.Hostname = d.BoxName.Name             // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
-	cfg.Received = idsReceived(d)             // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
-	cfg.Incidents = incidentResolvedSince(&d) // a repeat inside a dedupe time after its incident was resolved is a new one
-	cfg.Mirror = logsMirrorPort(&d)           // the mirror port shown as a log source
+	cfg.NeverCount = logsNeverCount(&d)                                                 // TopAddresses never counts the box, its gateway or a decoy
+	cfg.Feeds = logsFeeds{&d}                                                           // L4: destinations are looked up in the indicators of the feeds module (off: no hits)
+	cfg.Hostname = d.BoxName.Name                                                       // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
+	cfg.Received = idsReceived(d)                                                       // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
+	cfg.Incidents = incidentResolvedSince(&d)                                           // a repeat inside a dedupe time after its incident was resolved is a new one
+	cfg.Mirror = logsMirrorPort(&d)                                                     // the mirror port shown as a log source
 	cfg.Facts, cfg.Alarmed, cfg.AtRisk = logsFacts(&d), logsAlarmed(&d), logsAtRisk(&d) // what the rules of the stories ask about the box
 	if d.Reg != nil {
 		cfg.ModuleOn = func() bool { return d.Reg.Enabled(logs.ModuleID) } // a SIEM event at start waits for the forwarder job while the module is on

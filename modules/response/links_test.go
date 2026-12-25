@@ -75,10 +75,15 @@ func (l *linkEnv) ip() string {
 	return fmt.Sprintf("10.9.%d.%d", l.ips/250, l.ips%250+1)
 }
 
-func newLinkEnv(t *testing.T) *linkEnv {
+func newLinkEnv(t *testing.T, edits ...func(*response.Config)) *linkEnv {
 	t.Helper()
 	fl := &fakeLinks{}
-	e := newEnv(t, func(c *response.Config) { c.Links = fl })
+	e := newEnv(t, func(c *response.Config) {
+		c.Links = fl
+		for _, edit := range edits {
+			edit(c)
+		}
+	})
 	e.note.chs = []response.NotifyChannel{{Type: "email", Label: "Email", Configured: true, Enabled: true, Approvals: true, Approvers: 2}}
 	e.note.approvers = map[string][]response.Approver{"email": {{UserID: "u-op", Address: "it@acme.example"}, {UserID: "u-op2", Address: "it2@acme.example"}}}
 	e.saveSettings(func(in *response.SettingsInput) { in.ApprovalChannels = []string{"email"} })

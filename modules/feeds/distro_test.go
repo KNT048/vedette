@@ -673,3 +673,20 @@ func TestDebianOpenWithoutASecurityUpdateIsKeptForTheCISAList(t *testing.T) {
 		t.Fatalf("tier rows %+v %v", res.Rows, err)
 	}
 }
+
+// Debian gives a weakness with no CVE yet a TEMP-… id. It is never a row: the tables hold CVE ids alone, and one other id would
+// refuse the whole pull, so a box with a Debian device would get no Debian fix at all.
+func TestParseDebianTrackerLeavesOutAnIDThatIsNotACVE(t *testing.T) {
+	t.Parallel()
+	const file = `{"sudo": {
+ "TEMP-0000000-ABCDEF": {"releases": {"trixie": {"status": "open"}}},
+ "CVE-2026-10001": {"releases": {"trixie": {"status": "resolved", "fixed_version": "1.9.16p2-3"}}}}}`
+	res, err := ParseDebianTracker(strings.NewReader(file), DistroWant{Packages: map[string]bool{"sudo": true}, EveryRelease: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []DistroFix{{Distro: "debian", Release: "13", Package: "sudo", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.9.16p2-3"}}
+	if !slices.Equal(res.Rows, want) || res.Rejected != 0 {
+		t.Fatalf("rows %+v, stats %+v", res.Rows, res.Stats)
+	}
+}

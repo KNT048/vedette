@@ -196,8 +196,10 @@ func (w DistroWant) Unfixed(cve, release, pkg string) bool {
 	return w.Row(cve, release, pkg) || w.Since != "" && w.Packages[pkg]
 }
 
-// CVE says whether some row of the CVE may be kept: its entry is read.
-func (w DistroWant) CVE(c string) bool { return w.KEV[c] || len(w.Packages) > 0 }
+// CVE says whether some row of the CVE may be kept: its entry is read. An id that is not a CVE's (Debian's TEMP-…) has no row.
+func (w DistroWant) CVE(c string) bool {
+	return w.KEV[c] || len(w.Packages) > 0 && cveIDRE.MatchString(c)
+}
 
 // Row says whether the row of the CVE for the source package of the release is kept: every row of a CVE of the CISA list, and of
 // any other CVE the rows of a package some device runs in a release some device runs (every release with EveryRelease, and those

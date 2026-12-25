@@ -352,9 +352,20 @@ type SessionHit struct {
 	Label   string // the trap or token as the honeypot names it: "SSH", "File token Payroll", ...
 }
 
-// HitSessions reads the honeypot hits of one source address between two times, oldest first, without test hits.
+// MaxSessionHits is the most hits of a session that are read to tell it.
+const MaxSessionHits = 500
+
+// SessionHits is what a source did between two times: its newest hits, at most MaxSessionHits, oldest first, how many there were in
+// all and when the first one was.
+type SessionHits struct {
+	Hits  []SessionHit
+	Total int
+	First time.Time
+}
+
+// HitSessions reads the honeypot hits of one source address between two times, without test hits.
 type HitSessions interface {
-	SourceHits(ctx context.Context, src string, from, to time.Time) ([]SessionHit, error)
+	SourceHits(ctx context.Context, src string, from, to time.Time) (SessionHits, error)
 }
 
 // ModuleGate says whether a module is on (modreg.Registry satisfies it).

@@ -101,7 +101,8 @@ type opened struct {
 	id, firstSeen string
 	created       bool
 	raisedFrom    Severity
-	attempt       bool // the incident is an attempt: every connection it counted was blocked
+	attempt       bool   // the incident is an attempt: every connection it counted was blocked
+	lastSeen      string // when the incident was last seen before this repeat
 }
 
 func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened, err error) {
@@ -134,7 +135,7 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 	}
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		var wasHeld bool
-		var cur, lastSeen string
+		var cur string
 		r = opened{}
 		// From an event handler the event is counted once: handed again (its next write failed, a restart), the incident it opened or
 		// counted is only read.
@@ -143,14 +144,14 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			return err
 		}
 		err = tx.QueryRowContext(ctx, `SELECT id, attempt, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
-			first, key, first).Scan(&id, &r.attempt, &wasHeld, &cur, &r.firstSeen, &lastSeen)
+			first, key, first).Scan(&id, &r.attempt, &wasHeld, &cur, &r.firstSeen, &r.lastSeen)
 		if !claimed {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
 			return err
 		}
-		if err == nil && ended(in, at, Severity(cur), r.firstSeen, lastSeen) {
+		if err == nil && ended(in, at, Severity(cur), r.firstSeen, r.lastSeen) {
 			// A new session: the open incident keeps what it had and leaves the key to the incident this repeat opens (the key is
 			// unique among open incidents; the old one, made unique by its id, is matched by nothing again).
 			if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET dedupe_key = ? WHERE id = ?`, endedSessionKey(key, id), id); err != nil {
@@ -269,7 +270,8 @@ func ended(in IncidentInput, at time.Time, cur Severity, firstSeen, lastSeen str
 		return false
 	}
 	if in.Session > 0 {
-		return at.Sub(last) > in.Session
+		first, err := time.Parse(time.RFC3339Nano, firstSeen)
+		return at.Sub(last) > in.Session || (err == nil && at.Sub(first) >= trapSessionLife)
 	}
 	return in.Kind == IncidentLogAnomaly && cur.rank() >= High.rank() && at.Sub(last) > logQuietDays*24*time.Hour
 }

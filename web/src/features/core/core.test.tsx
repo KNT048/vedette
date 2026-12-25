@@ -1489,7 +1489,7 @@ describe('core: audit log (S-CORE-3)', () => {
     await expectNoA11yViolations()
   })
 
-  it('names devices and findings by name with the id below, says the retention, and hides automatic lines on request', async () => {
+  it('names devices and findings by name with the stored text on hover, says the retention, and hides automatic lines on request', async () => {
     const u = user()
     const asset = assetsStore.get().find((a) => a.hostname)!
     auditStore.set([
@@ -1502,13 +1502,34 @@ describe('core: audit log (S-CORE-3)', () => {
     await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     const table = await screen.findByRole('table', { name: 'Audit log' })
     await within(table).findByText(asset.hostname!)
-    expect(within(table).getByText(asset.hostname!)).toBeInTheDocument() // the target, by name
-    expect(within(table).getAllByText(asset.id).length).toBeGreaterThan(0) // the id, below it
-    expect(within(table).getByText(`CVE-2026-0001 on ${asset.hostname}, basis product, high`)).toBeInTheDocument()
+    expect(within(table).getByText(asset.hostname!)).toHaveAttribute('title', asset.id) // the target, by name; the id on hover
+    expect(within(table).getByText(`CVE-2026-0001 on ${asset.hostname}, basis product, high`)).toHaveAttribute('title', `CVE-2026-0001 on ${asset.id}, basis product, high`)
     expect(within(table).getByText('f-gone')).toBeInTheDocument() // an id the box no longer has stays as it is
     await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument() // the list's toolbar line; the title names the page
     expect(within(screen.getByRole('table', { name: 'Audit log' })).queryByText('Finding created')).toBeNull()
+    await expectNoA11yViolations()
+  })
+
+  it('a long detail shows its start; Show all opens the whole of it, and the text as the box stored it', async () => {
+    const u = user()
+    const asset = assetsStore.get().find((a) => a.hostname)!
+    const long = (who: string) => `CVE-2026-0001 on ${who}: confirmed the AI proposal not affected (likely) (the question: the CVE names the product but gives no versions that decide this one)`
+    auditStore.set([
+      { id: 'a1', ts: new Date().toISOString(), user: 'admin@acme.example', action: 'findings.proposal_confirmed', target: 'q-1', detail: long(asset.id), ...NOHASH },
+      { id: 'a2', ts: new Date().toISOString(), user: 'admin@acme.example', action: 'inventory.update', target: 'web-01', detail: 'name: web-01', ...NOHASH },
+    ])
+    renderApp('/settings/audit')
+    const table = await screen.findByRole('table', { name: 'Audit log' })
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['When', 'Who', 'What was done', 'Detail'])
+    const text = await within(table).findByText(long(asset.hostname!))
+    expect(text).toHaveClass('line-clamp-2')
+    expect(within(table).queryByText(long(asset.id))).toBeNull()
+    await u.click(within(table).getByRole('button', { name: 'Show all' })) // one: a short detail is shown whole
+    expect(text).not.toHaveClass('line-clamp-2')
+    expect(within(table).getByText(long(asset.id))).toBeInTheDocument()
+    await u.click(within(table).getByRole('button', { name: 'Show less', expanded: true }))
+    expect(text).toHaveClass('line-clamp-2')
     await expectNoA11yViolations()
   })
 

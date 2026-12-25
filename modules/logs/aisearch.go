@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/netip"
 	"regexp"
@@ -131,23 +132,28 @@ func (m *matcher) match(masked string) bool {
 
 // prefilter is what SQL can say about the raw line: every line that matches masked holds the words as it came.
 func (m *matcher) prefilter() (string, []any) {
-	var out []string
+	var cond string
 	var args []any
 	for _, t := range m.all {
-		out, args = append(out, "instr(lower(line), ?) > 0"), append(args, t.low)
+		cond, args = cond+" AND "+holds, append(args, holding(t.low))
 	}
 	if len(m.any) > 0 {
-		var one []string
-		for _, t := range m.any {
-			one, args = append(one, "instr(lower(line), ?) > 0"), append(args, t.low)
+		words := make([]string, len(m.any))
+		for i, t := range m.any {
+			words[i] = t.low
 		}
-		out = append(out, "("+strings.Join(one, " OR ")+")")
+		one, oneArgs := anyOf(words)
+		cond, args = cond+" AND "+one, append(args, oneArgs...)
 	}
-	if len(out) == 0 {
-		return "", nil
-	}
-	return " AND " + strings.Join(out, " AND "), args
+	return cond, args
 }
+
+// holds says in SQL that a line has a word, A-Z and a-z alike: LIKE is twice as fast as instr(lower(line)).
+const holds = `line LIKE ? ESCAPE '!'`
+
+var likeEscape = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
+func holding(word string) string { return "%" + likeEscape.Replace(word) + "%" }
 
 func (r *reader) matcher(q LineQuery) (*matcher, error) {
 	words := func(list []string) ([]term, error) {
@@ -350,6 +356,105 @@ func (s *Service) walk(ctx context.Context, q LineQuery, step func(where string,
 	}
 }
 
+// countAll counts every line of the range by the index of each source, a day at a time, in the order the query reads: the lines are not
+// read, so millions take a second or two. With minutes it counts by minute (UTC, "2006-01-02T15:04") too. The days counted when the time
+// is up are the range searched.
+func (s *Service) countAll(ctx context.Context, r *reader, q LineQuery, minutes bool, add func(source, minute string, n int)) (from, to time.Time, cut bool, err error) {
+	sources := q.Sources
+	if len(sources) == 0 {
+		sources = slices.Sorted(maps.Keys(r.names))
+	}
+	head, group := `SELECT '', count(*)`, ""
+	if minutes {
+		head, group = `SELECT substr(ts, 1, 16), count(*)`, " GROUP BY 1"
+	}
+	type row struct {
+		source, minute string
+		n              int
+	}
+	day := func(source string, low, high time.Time, open string) ([]row, error) {
+		if p, ok := r.pol[source]; ok { // past what its source keeps, though the purge has not come yet
+			if oldest := s.now().Add(-p.keep()); oldest.After(low) {
+				low, open = oldest, ">="
+			}
+		}
+		rows, err := s.cfg.Volume.Reader().QueryContext(ctx, head+` FROM logs_events WHERE source_id = ? AND ts `+open+` ? AND ts <= ?`+group, //nolint:gosec // constants and placeholders
+			source, store.FormatTS(low), store.FormatTS(high))
+		if err != nil {
+			return nil, fmt.Errorf("logs: counting lines: %w", err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []row
+		for rows.Next() {
+			x := row{source: source}
+			if err := rows.Scan(&x.minute, &x.n); err != nil {
+				return nil, fmt.Errorf("logs: counting lines: %w", err)
+			}
+			if x.n > 0 {
+				out = append(out, x)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("logs: counting lines: %w", err)
+		}
+		return out, nil
+	}
+	const step = 24 * time.Hour
+	done := q.To // newest first: the lines after it are counted
+	if q.Oldest {
+		done = q.From // oldest first: the lines up to it are counted
+	}
+	for i := 0; ; i++ {
+		if i > 0 {
+			s.yield(ctx, q.Person)
+		}
+		low, high, open := done.Add(-step), done, ">"
+		if q.Oldest {
+			low, high = done, done.Add(step)
+		}
+		if !low.After(q.From) {
+			low = q.From
+		}
+		if !high.Before(q.To) {
+			high = q.To
+		}
+		if low.Equal(q.From) {
+			open = ">=" // the start of the range belongs to the piece that reaches it
+		}
+		var counted []row
+		stop := ctx.Err() != nil || s.timeUp != nil && s.timeUp(i)
+		for _, source := range sources {
+			if stop {
+				break
+			}
+			rows, err := day(source, low, high, open)
+			switch {
+			case errors.Is(ctx.Err(), context.DeadlineExceeded):
+				stop = true
+			case err != nil:
+				return q.From, q.To, false, err
+			}
+			counted = append(counted, rows...)
+		}
+		if stop {
+			if q.Oldest {
+				return q.From, done, true, nil
+			}
+			return done, q.To, true, nil
+		}
+		for _, x := range counted {
+			add(x.source, x.minute, x.n)
+		}
+		done = low
+		if q.Oldest {
+			done = high
+		}
+		if q.Oldest && !high.Before(q.To) || !q.Oldest && !low.After(q.From) {
+			return q.From, q.To, false, nil
+		}
+	}
+}
+
 type rawLine struct {
 	id     int64
 	at     time.Time
@@ -431,26 +536,10 @@ func (s *Service) LinesFor(ctx context.Context, q LineQuery) (LinePage, error) {
 		out.Lines = append(out.Lines, ReadLine{Ref: lineRef(l.id, l.source, l.at), At: l.at, SourceID: l.source, Source: r.source(l.source), Text: masked, ToAI: toAI(l.text)})
 	}
 	if m.empty() { // every line of the range matches: counted by the index, and only those shown are read
-		out.From, out.To, out.Cut, err = s.walk(ctx, q, func(where string, args []any) error {
-			var n int
-			if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT count(*) FROM logs_events WHERE `+where, args...).Scan(&n); err != nil { //nolint:gosec // constants and placeholders
-				return fmt.Errorf("logs: counting lines: %w", err)
-			}
-			out.Matched += n
-			if len(out.Lines) >= limit {
-				return nil
-			}
-			lines, err := rawLines(ctx, s.cfg.Volume.Reader(), where, args, order(q.Oldest)+" LIMIT "+strconv.Itoa(limit-len(out.Lines)))
-			if err != nil {
-				return err
-			}
-			for _, l := range lines {
-				if !r.expired(l.source, l.at) {
-					keep(l, r.masked(l.source, l.text))
-				}
-			}
-			return nil
-		})
+		out.From, out.To, out.Cut, err = s.countAll(ctx, r, q, false, func(_, _ string, n int) { out.Matched += n })
+		if err == nil && out.Matched > 0 {
+			err = s.firstLines(ctx, r, LineQuery{From: out.From, To: out.To, Sources: q.Sources, Oldest: q.Oldest, Person: q.Person}, limit, keep)
+		}
 	} else {
 		out.From, out.To, out.Cut, err = s.matching(ctx, r, m, q, func(l rawLine, masked string) {
 			out.Matched++
@@ -464,6 +553,29 @@ func (s *Service) LinesFor(ctx context.Context, q LineQuery) (LinePage, error) {
 	}
 	out.More = out.Matched > len(out.Lines)
 	return out, nil
+}
+
+// firstLines hands take the first limit lines of a range that is already counted, so it is not bound by the time of the search.
+func (s *Service) firstLines(ctx context.Context, r *reader, q LineQuery, limit int, take func(l rawLine, masked string)) error {
+	ctx = context.WithoutCancel(ctx)
+	n := 0
+	_, _, _, err := s.walk(ctx, q, func(where string, args []any) error {
+		lines, err := rawLines(ctx, s.cfg.Volume.Reader(), where, args, order(q.Oldest)+" LIMIT "+strconv.Itoa(limit-n))
+		if err != nil {
+			return err
+		}
+		for _, l := range lines {
+			if !r.expired(l.source, l.at) {
+				n++
+				take(l, r.masked(l.source, l.text))
+			}
+		}
+		if n >= limit {
+			return errEnough
+		}
+		return nil
+	})
+	return err
 }
 
 // CountLines counts the lines that match by source, minute, hour or day of the organization's time zone, or by the first group of the
@@ -501,32 +613,19 @@ func (s *Service) CountLines(ctx context.Context, q LineQuery, by string) (LineC
 		}
 	}
 	if m.empty() && by != "group" {
-		out.From, out.To, out.Cut, err = s.walk(ctx, q, func(where string, args []any) error {
-			rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT source_id, substr(ts, 1, 16), count(*) FROM logs_events WHERE `+where+` GROUP BY 1, 2`, args...) //nolint:gosec // constants and placeholders
-			if err != nil {
-				return fmt.Errorf("logs: counting lines: %w", err)
+		var bad error
+		out.From, out.To, out.Cut, err = s.countAll(ctx, r, q, by != "source", func(source, minute string, n int) {
+			if by == "source" {
+				add(r.source(source), n)
+				return
 			}
-			defer func() { _ = rows.Close() }()
-			for rows.Next() {
-				var source, minute string
-				var n int
-				if err := rows.Scan(&source, &minute, &n); err != nil {
-					return fmt.Errorf("logs: counting lines: %w", err)
-				}
-				at, err := time.Parse("2006-01-02T15:04", minute)
-				if err != nil {
-					return fmt.Errorf("logs: counting lines: %w", err)
-				}
-				switch {
-				case r.expired(source, at.Add(time.Minute)):
-				case by == "source":
-					add(r.source(source), n)
-				default:
-					add(at.In(loc).Format(layout), n)
-				}
-			}
-			return rows.Err()
+			at, err := time.Parse("2006-01-02T15:04", minute)
+			bad = cmp.Or(bad, err)
+			add(at.In(loc).Format(layout), n)
 		})
+		if err == nil && bad != nil {
+			err = fmt.Errorf("logs: counting lines: %w", bad)
+		}
 	} else {
 		out.From, out.To, out.Cut, err = s.matching(ctx, r, m, q, func(l rawLine, masked string) {
 			switch by {
@@ -591,12 +690,11 @@ func namesAny(low string, terms []string) bool {
 }
 
 func anyOf(terms []string) (string, []any) {
-	var cond []string
-	var args []any
-	for _, t := range terms {
-		cond, args = append(cond, "instr(lower(line), ?) > 0"), append(args, t)
+	args := make([]any, len(terms))
+	for i, t := range terms {
+		args[i] = holding(t)
 	}
-	return "(" + strings.Join(cond, " OR ") + ")", args
+	return "(" + holds + strings.Repeat(" OR "+holds, len(terms)-1) + ")", args
 }
 
 func (s *Service) senders(ctx context.Context) (map[string]bool, error) {
@@ -734,7 +832,8 @@ func (s *Service) shapes(r *reader, found []rawLine, mo Moment, terms []string, 
 			continue
 		}
 		seen[l.id] = true
-		named := len(terms) > 0 && namesAny(lowerBytes(r.masked(l.source, l.text)), terms)
+		// Masking only takes words away, so a line that does not name them as it came is not masked to find that out.
+		named := len(terms) > 0 && namesAny(lowerBytes(l.text), terms) && namesAny(lowerBytes(r.masked(l.source, l.text)), terms)
 		if l.source != mo.SourceID && !named {
 			continue
 		}

@@ -153,6 +153,51 @@ func TestLinesForSaysHowFarItGotWhenTheTimeIsUp(t *testing.T) {
 	}
 }
 
+func TestACountWithoutWordsSaysHowFarItGotWhenTheTimeIsUp(t *testing.T) {
+	e, a, _ := searchEnv(t)
+	e.advance(26 * time.Hour)
+	e.ingest(a, "a line of the next day")
+	e.svc.timeUp = func(step int) bool { return step == 1 } // only the newest day is counted
+	q := LineQuery{From: e.clock.Add(-48 * time.Hour)}
+	got := e.lines(q)
+	if !got.Cut || got.Matched != 1 || len(got.Lines) != 1 || !got.From.Equal(e.clock.Add(-24*time.Hour)) {
+		t.Errorf("%+v", got)
+	}
+	q.To, q.Oldest = *e.clock, true
+	got = e.lines(q)
+	if !got.Cut || got.Matched != 5 || !got.To.Equal(e.clock.Add(-24*time.Hour)) {
+		t.Errorf("oldest %+v", got)
+	}
+	c, err := e.svc.CountLines(t.Context(), LineQuery{From: q.From, To: q.To}, "source")
+	if err != nil || !c.Cut || c.Total != 1 {
+		t.Errorf("%+v %v", c, err)
+	}
+}
+
+func TestLinesAndCountsIncludeBothEndsOfTheRangeOnce(t *testing.T) {
+	e, a, _ := searchEnv(t)
+	first := e.clock.Add(-4 * time.Minute)
+	e.advance(24*time.Hour - 4*time.Minute) // a line lies exactly a day before the end
+	got := e.lines(LineQuery{From: first, Limit: 1})
+	c, err := e.svc.CountLines(t.Context(), LineQuery{From: first, To: *e.clock}, "source")
+	if got.Matched != 5 || err != nil || c.Total != 5 {
+		t.Errorf("%+v %+v %v", got, c, err)
+	}
+	if only := e.lines(LineQuery{From: first, To: first, Sources: []string{a.ID}}); only.Matched != 1 || len(only.Lines) != 1 {
+		t.Errorf("%+v", only)
+	}
+}
+
+func TestLinesForTakesPercentAndUnderscoreAsThemselves(t *testing.T) {
+	e, a, _ := searchEnv(t)
+	e.ingest(a, "disk 100% full on vol_1!", "disk 1000 full on volx1")
+	for _, w := range []string{"100%", "VOL_1", "1!"} {
+		if got := e.lines(LineQuery{All: []string{w}}); got.Matched != 1 {
+			t.Errorf("%q: %v", w, pageTexts(got))
+		}
+	}
+}
+
 func TestAPersonNeverWaitsForTheWatchNorThePageForEither(t *testing.T) {
 	e, _, _ := searchEnv(t)
 	for range MaxSearches {

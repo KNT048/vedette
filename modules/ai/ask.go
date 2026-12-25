@@ -449,6 +449,23 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	return out, nil
 }
 
+// suggestFrom hands the memories the AI suggested in an answer to SuggestMemory, which keeps them for an administrator (INV-8), and says
+// how many were kept. evidence says where they came from and by names it in the log. A suggestion that is not kept (suggestions just
+// turned off, too many waiting, a text the hooks stop, one already remembered or waiting) is not an error of the question.
+func (s *Service) suggestFrom(ctx context.Context, remember []string, evidence, by string) int {
+	kept := 0
+	for _, text := range remember {
+		stored, err := s.suggestMemory(ctx, plainText(text), evidence) // a suggestion is kept without links, like every text of a model
+		if stored {
+			kept++
+		}
+		if err != nil && !errors.Is(err, ErrSuggestionsOff) && !errors.Is(err, ErrTooManySuggestions) && !errors.Is(err, ErrInvalidPromptInput) {
+			s.cfg.Log.WarnContext(ctx, "ai: could not keep a memory suggestion", "by", by, "error", err)
+		}
+	}
+	return kept
+}
+
 func nonNilCalls(in []AskToolCall) []AskToolCall {
 	if in == nil {
 		return []AskToolCall{}

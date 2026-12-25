@@ -193,9 +193,6 @@ type Config struct {
 	// ConnTargets returns the address of each connection by id (core/conn List). While the privacy rule is on, only the tools of a
 	// connection whose address is inside the network are offered; nil = none are (fail closed).
 	ConnTargets func(ctx context.Context) (map[string]string, error)
-	// LogDigest reads the digest of the logs (kinds of line, counts, spikes, bad connections, never a line); the bool is false while the
-	// logs module is off. nil = the log digest answers 409 ai_unavailable. The adapter is in cmd/vedette; ai never imports logs.
-	LogDigest func(ctx context.Context) (LogDigestData, bool, error)
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
@@ -292,7 +289,6 @@ type Service struct {
 	mu           sync.Mutex                      // serialises changes
 	testSlot     chan struct{}                   // one place: a hook test runs while it holds it, so tests cannot pile up work
 	indexSlot    chan struct{}                   // one place: the documents of the knowledge base are read one at a time (slice 4c)
-	digestSlot   chan struct{}                   // one place: a log digest is made by one caller at a time, the next one finds it stored (no tokens twice)
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
@@ -344,7 +340,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)

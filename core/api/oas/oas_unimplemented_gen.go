@@ -205,15 +205,6 @@ func (UnimplementedHandler) AiGetAiLogsChecksStory(ctx context.Context, params A
 	return r, ht.ErrNotImplemented
 }
 
-// AiGetAiLogsDigest implements ai_get_ai_logs_digest operation.
-//
-// AI log digest for the selected tier (null = none generated yet; no AI call, INV-6).
-//
-// GET /ai/logs/digest
-func (UnimplementedHandler) AiGetAiLogsDigest(ctx context.Context) (r *AiGetAiLogsDigestOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // AiGetAiLogsTest implements ai_get_ai_logs_test operation.
 //
 // The test of the models that would watch the logs, by profile.
@@ -351,15 +342,6 @@ func (UnimplementedHandler) AiPostAiKnowledge(ctx context.Context, req *AiPostAi
 //
 // POST /ai/logs/checks/{story}
 func (UnimplementedHandler) AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (r *AiPostAiLogsChecksStoryOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// AiPostAiLogsDigest implements ai_post_ai_logs_digest operation.
-//
-// Regenerate the log digest now.
-//
-// POST /ai/logs/digest
-func (UnimplementedHandler) AiPostAiLogsDigest(ctx context.Context) (r *AiPostAiLogsDigestOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

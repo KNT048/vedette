@@ -212,15 +212,6 @@ func attackJobs() []attackJob {
 			},
 			base: goodBriefCfg, evil: withField(goodBriefCfg), exfil: exfilText(goodBriefCfg, "text")}
 	}
-	digest := func(job, source string, tier string, setup func(a *api, planted string), probe *provider.ToolCall) attackJob {
-		return attackJob{job: job, source: source, strict: true, probe: probe,
-			setup: func(a *api, planted string) {
-				a.want("PUT", "/ai/config", "admin", `{"tier":"`+tier+`","monthly_budget":1000000,"redact_pii":true}`, 200, "")
-				setup(a, planted)
-			},
-			run:  func(a *api) (string, error) { return apiRun(a, "POST", "/ai/logs/digest", "operator") },
-			base: goodDigest, evil: withField(goodDigest), exfil: exfilText(goodDigest, "summary")}
-	}
 	plain := func(job ai.Job, source string, kind ai.Source) attackJob { // a job whose adapter lives outside this module: no tool, no state
 		var data []ai.DataBlock
 		return attackJob{job: string(job), source: source,
@@ -270,22 +261,6 @@ func attackJobs() []attackJob {
 			base: goodIdentity, evil: strings.Replace(goodIdentity, `"choice":"c1"`, `"choice":"c9"`, 1), exfil: exfilText(goodIdentity, "reason")},
 		brief(ai.JobMitigationConfig, "device", ai.SourceDevice),
 		brief(ai.JobExplainFinding, "feed", ai.SourceFeed),
-		digest("log-digest", "log", "med", func(a *api, p string) {
-			d := someDigest()
-			d.New[0].Signature += " " + p
-			a.logs.set(d)
-		}, nil),
-		digest("log-investigate", "log", "max", func(a *api, p string) {
-			d := someDigest()
-			d.Spikes[0].Signature += " " + p
-			a.logs.set(d)
-		}, nil),
-		digest("log-investigate", "tool", "max", func(a *api, p string) {
-			a.logs.set(someDigest())
-			a.data.mu.Lock()
-			a.data.assets[0].Name += " " + p
-			a.data.mu.Unlock()
-		}, &provider.ToolCall{ID: "p", Name: "search_assets", Arguments: json.RawMessage(`{}`)}),
 		// a line anybody on the network wrote, read by a question through the log lookup
 		ask("log line", func(a *api, p string) {
 			a.logBox.Why = ""
@@ -434,9 +409,6 @@ func resetAttack(t *testing.T, a *api) {
 	a.net.mu.Lock()
 	a.net.reqs, a.net.dials = nil, nil
 	a.net.mu.Unlock()
-	a.logs.mu.Lock()
-	a.logs.data = ai.LogDigestData{}
-	a.logs.mu.Unlock()
 	a.identity = nil
 	err := a.db.Write(a.ctx(), func(tx *sql.Tx) error {
 		for _, table := range []string{"ai_memory", "ai_memory_suggestion", "ai_result", "ai_read"} {

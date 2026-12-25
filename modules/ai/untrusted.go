@@ -198,6 +198,18 @@ func decodeAnswer[T any](text string, check func(*T) error) (T, error) {
 	return v, nil
 }
 
+// unfence takes the JSON out of a markdown code block: an answer given without structured output (the tool loop) may come in one.
+func unfence(text string) string {
+	t := strings.TrimSpace(text)
+	if !strings.HasPrefix(t, "```") {
+		return t
+	}
+	if i := strings.IndexByte(t, '\n'); i >= 0 {
+		t = t[i+1:]
+	}
+	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(t), "```"))
+}
+
 // exactKeys walks one JSON value beside the Go type it is decoded into and refuses a key the type does not name exactly (encoding/json
 // matches keys without regard to case) and a key an object gives twice (encoding/json keeps the last one).
 func exactKeys(dec *json.Decoder, t reflect.Type) error {

@@ -362,7 +362,7 @@ func (s *Service) AutoReadState(ctx context.Context) AutoRead {
 		st.Reserved = min(st.IdentifyLeft, max(s.identifyPending(), s.floorLeft(st.Daily, st.IdentifyUsed)))
 	}
 	st.OtherLeft = max(0, st.Left-st.Reserved)
-	st.Paused = s.scheduledPaused()
+	st.Paused = s.scheduledPaused(ctx)
 	return st
 }
 

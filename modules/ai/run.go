@@ -323,7 +323,7 @@ func dedupe(in []string) []string {
 // RunJob runs one job call (S-AI-2, S-AI-6): hooks, prompt, routing, meter, hooks again on the answer, the format check, and one
 // activity row for the call, written with the result in one transaction. Errors that a person should see are *apierr.Error:
 // 409 ai_unavailable (also when a hook stopped the request or the answer was not usable) and 429 budget_reached (this month's budget,
-// or a scheduled job past scheduledPausePct) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
+// or a scheduled job past where its automatic work stops) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
 func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err error) {
 	a := spec.Answer
 	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 || a != nil && (spec.Schema != nil || a.Name == "" || !json.Valid(a.Schema)) {
@@ -339,7 +339,11 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		return JobResult{}, err // nothing was attempted: no activity row
 	}
 	if spec.Actor == "system" {
-		if err := s.scheduledPause(ctx, spec.Job); err != nil {
+		pause := s.scheduledPause
+		if spec.LogRun {
+			pause = s.logPause
+		}
+		if err := pause(ctx, spec.Job); err != nil {
 			return JobResult{}, err // a scheduled job past its share of the budget: nothing attempted, no row
 		}
 		if err := s.checkHourly(ctx, spec.Job); err != nil {

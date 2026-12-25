@@ -35,6 +35,7 @@ type engine struct {
 	replies []reply // the last one repeats
 	reqs    []provider.Request
 	names   []string // the profile of each request
+	spent   int      // numbers the rows a test makes
 }
 
 func newEngine(t *testing.T, change ...func(*Config)) *engine {

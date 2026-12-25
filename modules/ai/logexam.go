@@ -436,7 +436,9 @@ func (s *Service) TestLogModel(ctx context.Context, who, profile string) (LogMod
 		if _, err := s.queueLogRun(ctx, logRun{Kind: runTest, Subject: subject, AskedBy: who}); err != nil {
 			return LogModelTest{}, err
 		}
-		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { return s.auditTx(ctx, tx, who, "ai.test", p.Name, "test of the model for the log watch") }); err != nil {
+		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+			return s.auditTx(ctx, tx, who, "ai.test", p.Name, "test of the model for the log watch")
+		}); err != nil {
 			return LogModelTest{}, err //nolint:wrapcheck // wrapped by auditTx or the store
 		}
 	}

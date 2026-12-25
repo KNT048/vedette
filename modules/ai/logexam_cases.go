@@ -369,7 +369,9 @@ func (b examBox) Around(context.Context, []LogMoment, int) (LogLines, error) { r
 func (b examBox) About(context.Context, LogWho, time.Time, time.Time, int) (LogLines, error) {
 	return LogLines{}, nil
 }
-func (b examBox) Story(context.Context, string) (LogStory, bool, error)       { return LogStory{}, false, nil }
+func (b examBox) Story(context.Context, string) (LogStory, bool, error) {
+	return LogStory{}, false, nil
+}
 func (b examBox) Stories(context.Context, time.Time, int) ([]LogStory, error) { return nil, nil }
 func (b examBox) News(context.Context, int) ([]LogNews, int, error)           { return nil, 0, nil }
 func (b examBox) NewsRead(context.Context, []int64, string) error             { return nil }
@@ -384,10 +386,14 @@ var (
 	_ Facts = examData{}
 )
 
-func (d examData) Assets(context.Context) ([]AssetRow, error)                  { return d.c.devices, nil }
-func (d examData) Findings(context.Context) ([]FindingRow, error)              { return nil, nil }
-func (d examData) Finding(context.Context, string) (FindingRow, bool, error)   { return FindingRow{}, false, nil }
-func (d examData) IOC(context.Context, string, string) (IOCFact, bool, error)  { return IOCFact{}, false, nil }
+func (d examData) Assets(context.Context) ([]AssetRow, error)     { return d.c.devices, nil }
+func (d examData) Findings(context.Context) ([]FindingRow, error) { return nil, nil }
+func (d examData) Finding(context.Context, string) (FindingRow, bool, error) {
+	return FindingRow{}, false, nil
+}
+func (d examData) IOC(context.Context, string, string) (IOCFact, bool, error) {
+	return IOCFact{}, false, nil
+}
 func (d examData) CVE(context.Context, string) (CVEFacts, bool, error)         { return CVEFacts{}, false, nil }
 func (d examData) AffectedAssets(context.Context, string) ([]AssetFact, error) { return nil, nil }
 

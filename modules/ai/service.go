@@ -207,6 +207,11 @@ type Config struct {
 	// question or a suggested action may name an older one. The bool is false for an id the box does not hold and while notify is off.
 	// nil = no incident is held.
 	AskIncident func(ctx context.Context, id string) (AreaData, bool, error)
+	// Logs is what the AI reads of the logs (logport.go); nil = no log tools, no watch, no check, and nothing of the budget kept for them.
+	Logs LogBox
+	// MaskLine is the masking of log lines of the logs module, run a second time on every line before it goes to a model; nil = only the
+	// masking of device secrets runs here.
+	MaskLine func(string) string
 	// AskTimeout bounds one question in all: every model turn and every tool call. 0 = 2 minutes. Tests set a tiny one.
 	AskTimeout time.Duration
 	// HookTimeout bounds the after_ai hooks of one call and one hook test. 0 = 5 seconds. Tests set a tiny one to run out of time.

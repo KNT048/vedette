@@ -47,7 +47,7 @@ func (j Job) CarriesInternalData() bool {
 	return j != JobCVENews && j != JobTranslateAdvisory
 }
 
-// Name is the phrase used in error messages ("... for log summaries").
+// Name is the phrase used in error messages ("... for explaining findings").
 func (j Job) Name() string {
 	switch j {
 	case JobExplainFinding:
@@ -57,9 +57,9 @@ func (j Job) Name() string {
 	case JobCVENews:
 		return "CVE news"
 	case JobLogDigest:
-		return "log summaries"
+		return "AI watch"
 	case JobLogInvestigate:
-		return "log investigation"
+		return "AI check"
 	case JobAskMyData:
 		return "asking your data"
 	case JobWeeklyReport:

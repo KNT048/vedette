@@ -64,6 +64,21 @@ type JobSpec struct {
 	Ask []AskQuery
 	// askInner marks a call that is one layer of a research: the research claims and settles its question, the call reports to it.
 	askInner bool
+	// Answer is the one tool the job answers with, instead of text: the arguments of its call are what Check and Store get. With lookups
+	// (tools) a call it refuses, or an answer in words, is sent back once; without lookups, or on a model that takes no tools, it is one
+	// request with Answer.Schema as structured output. Not with Schema.
+	Answer *AnswerTool
+	// LogRun marks a run of the AI watch or the AI check (and of the test of their model). ai_log_run is its ledger, so a background one
+	// names no question (Ask); it stops at its share of the month, not where other scheduled work does; it carries no knowledge document
+	// and little memory; and a model that did not read the whole prompt fails it (ErrPromptCut).
+	LogRun bool
+}
+
+// AnswerTool is the tool a job answers with.
+type AnswerTool struct {
+	Name        string          // letters, digits and underscores, 64 at most
+	Description string          // a constant of the job
+	Schema      json.RawMessage // every property required, additionalProperties false; the job's Check enforces it
 }
 
 // JobResult is the answer of one call.
@@ -80,6 +95,14 @@ type JobResult struct {
 	Blocked bool
 	// Documents are the file names of the knowledge documents whose pieces went with the call (S-AI-7), for the answer's sources.
 	Documents []string
+	// ProfileID is the id of the profile that answered, the fallback when it did.
+	ProfileID string
+	// Charged is the tokens of the call as the budget counts them: cached input one tenth.
+	Charged int
+	// Withheld is the number of lines of the logs an administrator's hook kept from the model.
+	Withheld int
+	// NoTools: the model takes no tools, so it answered from what it was sent alone and could not look further.
+	NoTools bool
 }
 
 func apiUnavailable(msg string) error { return apierr.New(http.StatusConflict, "ai_unavailable", msg) }

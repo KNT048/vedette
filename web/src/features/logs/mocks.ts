@@ -6,17 +6,18 @@ import { assetsStore, boxInfo, modulesStore } from '@/mocks/stores'
 import { collection, daysAgo, dataMode, newId, nowIso } from '@/mocks/db'
 import { networkStore, spanStatusOf } from '@/mocks/network'
 import { iocListed } from '@/features/feeds/sourcesMock'
+import { activityHandlers, coverageOf } from './activityMocks'
 import { CATALOG } from './catalog'
 import { KEEP_HOURS } from './contract'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
 import { SIEM_EVENTS } from './types'
-import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceCoverage, SourceInput, SourceKind, SourceStorage, SpikeItem, UnknownSender } from './types'
+import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SourceReads, SourceStorage, SpikeItem, UnknownSender } from './types'
 
 type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'coverage' | 'kept_bytes' | 'oldest_line_at'>
 
 const KEEP: SourceStorage = { save_lines: true, keep_hours: 720, max_bytes: null }
-const sources = collection<Stored[]>('logs_sources', () => [
+export const sources = collection<Stored[]>('logs_sources', () => [
   { id: 'ls-1', kind: 'fortigate', name: 'FW-HQ', sender_ip: '192.168.10.1', proto: 'udp', port: 514, last_received: new Date(Date.now() - 20e3).toISOString(), lines_per_hour: 1840, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
   { id: 'ls-2', kind: 'mikrotik', name: 'RT-BACKUP', sender_ip: '192.168.10.2', proto: 'udp', port: 514, last_received: new Date(Date.now() - 120e3).toISOString(), lines_per_hour: 310, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
   { id: 'ls-3', kind: 'windows', name: 'SRV-AD', sender_ip: '192.168.10.10', proto: 'udp', port: 514, last_received: new Date(Date.now() - 240e3).toISOString(), lines_per_hour: 95, created_at: daysAgo(20), client_cert_sha256: null, ...KEEP },
@@ -150,11 +151,12 @@ const BOX_TLS = {
   pem: '-----BEGIN CERTIFICATE-----\nU2FtcGxlIGNlcnRpZmljYXRlIGZvciB0aGUgbW9jayBib3gu\n-----END CERTIFICATE-----\n',
 }
 
-const NO_COVERAGE: SourceCoverage = { reads: 'none', signin_at: null, refused_at: null, change_at: null, events_24h: 0, unread_24h: 0, over_24h: 0 }
+// What is read from a kind: a kind that has a profile reads changes too; the general formats read sign-ins in general words.
+const readsOf = (kind: SourceKind): SourceReads => (CATALOG[kind].reads === 'parsed' ? 'changes' : kind === 'syslog-generic' || kind === 'cef-leef' ? 'signins' : 'none')
 const toSource = (s: Stored): LogSource => {
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
-  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: NO_COVERAGE, ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
+  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: coverageOf(s.id, readsOf(s.kind)), ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
 }
 const nameOf = (id: string) => sources.get().find((s) => s.id === id)?.name ?? id
 
@@ -294,6 +296,8 @@ function validateSiem(b: Partial<SiemInput>, saved: { secret: string }) {
 const publicSiem = (c: ReturnType<typeof siem.get>): SiemConfig => { const { secret, ...rest } = c; return { ...rest, secret_last4: secret ? secret.slice(-4) : null, secret_lost: false } }
 
 export const handlers = [
+  ...activityHandlers,
+
   http.get(`${API}/logs/sources`, () => {
     const denied = guard('viewer'); if (denied) return denied
     return HttpResponse.json({ box: { ...boxInfo(), tls: BOX_TLS }, ...kept() })

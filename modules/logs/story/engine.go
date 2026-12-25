@@ -182,6 +182,9 @@ func (e *Engine) warm() {
 	for i := range rows {
 		r := rows[i]
 		e.maxSeq = max(e.maxSeq, r.Seq)
+		if r.Type == RowNoticed {
+			continue // the windows and sessions are of what the devices said
+		}
 		a := e.attribute(&r)
 		if _, waits := e.holds[r.ID]; waits {
 			continue // it has not been applied yet
@@ -216,7 +219,8 @@ func (e *Engine) Step(w World, r Row, now time.Time) error {
 	e.warm()
 	e.release(r.At, now)
 	e.maxSeq = max(e.maxSeq, r.Seq)
-	e.old = now.Sub(r.At) > oldRow
+	// What the AI noticed is news when it is said, however old its line is.
+	e.old = now.Sub(r.At) > oldRow && r.Type != RowNoticed
 	e.feed(r)
 	return nil
 }

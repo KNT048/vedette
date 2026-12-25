@@ -36,6 +36,8 @@ func StepText(r Row, n Names) string {
 	}
 	var verb string
 	switch r.Type {
+	case RowNoticed:
+		return noticedText(r, n)
 	case signature.EventSignin:
 		if !r.OK {
 			return refusedText(r, from, on)

@@ -30,6 +30,12 @@ type State struct {
 	Answered string    `json:"answered,omitempty"`
 	// Pairs are the accounts and addresses the story of a RowLearned asks about.
 	Pairs []PairRef `json:"pairs,omitempty"`
+	// AI says that the AI noticed something in this story. Ruled is then the level the rules and people gave it by themselves: the level
+	// of the story can be higher, and that difference teaches nothing and alarms nothing.
+	AI    bool  `json:"ai,omitempty"`
+	Ruled Level `json:"ruled,omitempty"`
+	// AskedAI: the story asked whether what the AI noticed is expected.
+	AskedAI bool `json:"asked_ai,omitempty"`
 	// Seen holds, per step, the rows it is made of.
 	Seen map[string]*StepRows `json:"seen,omitempty"`
 }

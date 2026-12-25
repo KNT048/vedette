@@ -1,0 +1,320 @@
+package story
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/modules/logs/signature"
+)
+
+// noticed is what the AI noticed in a line of a source, about an account and an address ("" none).
+func noticed(at time.Duration, source, what string, lv Level, who, from string) Row {
+	r := account(row(at, source, RowNoticed), who)
+	r.From = ip(from)
+	r.Noticed = &Noticed{What: what, Level: lv, Run: "run-1", Lines: 3, About: source}
+	return r
+}
+
+// belongs is a line that a check of the AI says belongs to a story.
+func belongs(at time.Duration, source, story string) Row {
+	r := row(at, source, RowNoticed)
+	r.Noticed = &Noticed{Story: story, Run: "run-2", Lines: 1, About: source}
+	return r
+}
+
+func noticedAnswer(at time.Duration, story, value string) Row {
+	r := row(at, "fw", RowAnswer)
+	r.Answer = &Answer{Story: story, Value: value, By: "admin@acme.example", Noticed: true}
+	return r
+}
+
+const adminAway = "203.0.113.50"
+
+func TestWhatIsNoticedOpensAStoryInTheWordsOfTheBox(t *testing.T) {
+	for what, title := range map[string]string{
+		"break_in":     "anna: somebody may have broken in (noticed by the AI)",
+		"takeover":     "anna: an account may have been taken over (noticed by the AI)",
+		"data_leaving": "anna: files may be leaving the network (noticed by the AI)",
+		"malware":      "anna: a harmful program may be running (noticed by the AI)",
+		"logging_off":  "anna: logging may have been switched off (noticed by the AI)",
+	} {
+		t.Run(what, func(t *testing.T) {
+			s := newSite(t).feed(noticed(0, "srv", what, LevelHigh, "anna", "10.0.0.5")).only()
+			if s.Title != title || s.Level != LevelHigh || s.Kind != KindActor || s.Account != "anna" || s.Address != ip("10.0.0.5") {
+				t.Errorf("story %q level %v %v %v", s.Title, s.Level, s.Account, s.Address)
+			}
+			if s.What != "The AI read 3 lines of srv and thinks so. No rule confirms it, and it can be wrong." {
+				t.Errorf("what %q", s.What)
+			}
+			if n := len(strings.Split(s.Action, "\n")); n < 1 || n > 3 {
+				t.Errorf("%d lines to do: %q", n, s.Action)
+			}
+			if len(s.Steps) != 1 || !strings.HasPrefix(s.Steps[0].Text, "Noticed by the AI") || !strings.Contains(s.Steps[0].Text, "srv") {
+				t.Errorf("steps %+v", s.Steps)
+			}
+			if s.State.GotIn || s.State.Public || s.State.NewPlace != "" {
+				t.Errorf("state %+v", s.State)
+			}
+			if q := s.Question; q == nil || q.Kind != AskNoticed || q.What != what || q.Account != "anna" {
+				t.Errorf("question %+v", s.Question)
+			}
+		})
+	}
+}
+
+func TestNoticedWithoutAPersonIsAboutTheSource(t *testing.T) {
+	s := newSite(t)
+	a := noticed(0, "nas", "data_leaving", LevelMedium, "", "")
+	b := noticed(mins(5), "fw", "data_leaving", LevelMedium, "", "")
+	b.Noticed.About = "nas"
+	got := s.feed(a, b).only()
+	if got.Title != "nas: files may be leaving the network (noticed by the AI)" {
+		t.Errorf("title %q", got.Title)
+	}
+	if len(got.Steps) != 2 || got.Account != "" || got.Address.IsValid() {
+		t.Errorf("steps %+v account %q", got.Steps, got.Account)
+	}
+}
+
+func TestNoticedJoinsTheStoryOfThePersonForThreeDays(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "srv", "data_leaving", LevelMedium, "anna", ""))
+	s.feed(noticed(days(2), "srv", "data_leaving", LevelMedium, "anna", ""))
+	if got := s.only(); len(got.Steps) != 1 || got.Steps[0].N != 2 {
+		t.Fatalf("steps %+v", got.Steps)
+	}
+	s.feed(noticed(days(6), "srv", "data_leaving", LevelMedium, "anna", ""))
+	if all := s.all(); len(all) != 2 {
+		t.Errorf("after four quiet days a new story: %v", titles(all))
+	}
+}
+
+func TestTheStepKeyHoldsWhatAndWho(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "srv", "data_leaving", LevelMedium, "anna", ""), noticed(mins(1), "srv", "malware", LevelMedium, "anna", ""))
+	if got := s.only(); len(got.Steps) != 2 {
+		t.Errorf("two kinds are two steps: %+v", got.Steps)
+	}
+}
+
+func TestNoticedIsToldWhateverTheAgeOfItsLine(t *testing.T) {
+	s := newSite(t)
+	r := noticed(0, "srv", "takeover", LevelHigh, "anna", "")
+	r.ID, r.Seq = 1, 1
+	if err := s.e.Step(s.w, r, t0.Add(days(3))); err != nil {
+		t.Fatal(err)
+	}
+	c := s.take()
+	if len(c.Stories) != 1 || c.Stories[0].Quiet || c.Stories[0].Rose != LevelHigh {
+		t.Errorf("stories %+v", c.Stories)
+	}
+}
+
+func TestAStepNoticedOnAStoryThatWasToldIsTold(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0),
+		change(mins(2), "fw", signature.EventLoggingOff, "admin", adminAway, ""))
+	story := s.person()
+	s.feed(noticed(mins(5), "srv", "data_leaving", LevelMedium, "admin", adminAway))
+	got := s.person()
+	if got.ID != story.ID || got.Level != story.Level || got.Title != story.Title {
+		t.Errorf("story %q %v, was %q %v", got.Title, got.Level, story.Title, story.Level)
+	}
+	last := got.Steps[len(got.Steps)-1]
+	if last.Type != RowNoticed || !last.Tell {
+		t.Errorf("step %+v", last)
+	}
+}
+
+func TestAnAILevelNeverMakesASignInSuspicious(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0),
+		noticed(mins(5), "fw", "takeover", LevelHigh, "admin", adminAway))
+	if got := s.person(); got.Level != LevelHigh {
+		t.Fatalf("level %v", got.Level)
+	}
+	if h, _ := s.w.Habit(HabitAdmin, "admin@fw", adminAway); h.Flags&HabitInHigh != 0 {
+		t.Errorf("the pair is marked by a finding: %+v", h)
+	}
+	// The rules reach high by themselves: then it is.
+	s.feed(change(mins(6), "fw", signature.EventLoggingOff, "admin", adminAway, ""))
+	if h, _ := s.w.Habit(HabitAdmin, "admin@fw", adminAway); h.Flags&HabitInHigh == 0 {
+		t.Errorf("the pair is not marked by the rules: %+v", h)
+	}
+}
+
+func TestAnAILevelIsNoAlarmForAnotherStory(t *testing.T) {
+	// A story of the rules at medium that a finding raises to high holds a computer: a change from that computer by somebody else is
+	// not critical for it, as it would be if the rules had raised the story.
+	run := func(raise Row) Level {
+		s := newSite(t)
+		first := change(0, "fw", signature.EventAccessOpened, "bob", "10.0.0.9", "vpn")
+		first.ID, first.Seq = 1, 1
+		other := change(mins(2), "nas", signature.EventAccessOpened, "dave", "10.0.0.5", "share")
+		other.ID, other.Seq = 3, 3
+		raise.ID, raise.Seq = 2, 2
+		if raise.Noticed != nil {
+			raise.Noticed.Story = "st-e1-a1"
+		}
+		for _, r := range []Row{first, raise, other} { // one pass: nothing is told in between
+			if err := s.e.Step(s.w, r, r.At); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.take()
+		for _, st := range s.all() {
+			if st.Account == "dave" {
+				return st.Level
+			}
+		}
+		t.Fatalf("no story of dave: %v", titles(s.all()))
+		return 0
+	}
+	if got := run(noticed(mins(1), "srv", "malware", LevelHigh, "", "10.0.0.5")); got != LevelMedium {
+		t.Errorf("after a finding: %v", got)
+	}
+	// The same raise by the rules is an alarm: the check above tests something.
+	rules := change(mins(1), "fw", signature.EventLoggingOff, "bob", "10.0.0.9", "")
+	rules.Assigned = ip("10.0.0.5")
+	if got := run(rules); got != LevelCritical {
+		t.Errorf("after a step of the rules: %v", got)
+	}
+}
+
+func TestTheFirstRuleStepTakesOverFromWhatWasNoticed(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "fw", "takeover", LevelHigh, "bob", adminAway))
+	id := s.only().ID
+	// A change hours later is medium by itself: it takes the title and the person, and the level stays.
+	s.feed(change(hour(5), "fw", signature.EventAccessOpened, "bob", adminAway, "vpn"))
+	got := s.only()
+	if got.ID != id {
+		t.Fatalf("another story: %v", titles(s.all()))
+	}
+	if strings.Contains(got.Title, "noticed") || !strings.Contains(got.Title, "opened new access") {
+		t.Errorf("title %q", got.Title)
+	}
+	if got.Level < LevelHigh {
+		t.Errorf("level fell to %v", got.Level)
+	}
+	if got.Question != nil && got.Question.Kind == AskNoticed {
+		t.Errorf("the question of the finding stays: %+v", got.Question)
+	}
+	if got.State.GotIn || got.State.NewPlace != "" {
+		t.Errorf("state %+v", got.State)
+	}
+}
+
+func TestTheFirstRuleStepGivesTheStoryItsAccountAndAddress(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "srv", "takeover", LevelHigh, "", adminAway),
+		change(mins(30), "fw", signature.EventAccessOpened, "carol", adminAway, "vpn"))
+	got := s.only()
+	if got.Account != "carol" || got.Address != ip(adminAway) || got.Source != "fw" || got.Level < LevelHigh {
+		t.Errorf("%q %v %q %v: %q", got.Account, got.Address, got.Source, got.Level, got.Title)
+	}
+}
+
+func TestAFindingThatNamesAStoryGoesThereOnly(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0))
+	story := s.person()
+	s.feed(belongs(mins(1), "srv", story.ID))
+	got := s.person()
+	if len(got.Steps) != len(story.Steps)+1 || got.Level != story.Level {
+		t.Errorf("steps %+v level %v", got.Steps, got.Level)
+	}
+	if last := got.Steps[len(got.Steps)-1]; last.Type != RowNoticed || last.Level != LevelNone || last.Tell {
+		t.Errorf("step %+v", last)
+	}
+	before := len(s.all())
+	s.feed(belongs(mins(2), "srv", "st-e1-a999"))
+	if len(s.all()) != before {
+		t.Errorf("a story that is gone takes nothing: %v", titles(s.all()))
+	}
+}
+
+func TestAnswersAboutWhatWasNoticed(t *testing.T) {
+	t.Run("yes ends the question and teaches nothing", func(t *testing.T) {
+		s := newSite(t).feed(noticed(0, "fw", "data_leaving", LevelHigh, "bob", adminAway))
+		story := s.only()
+		a := noticedAnswer(mins(1), story.ID, AnswerYes)
+		a.Account, a.Who, a.From = "bob", "bob", ip(adminAway)
+		got := s.feed(a).only()
+		if got.Question != nil || got.Level != LevelHigh {
+			t.Errorf("question %+v level %v", got.Question, got.Level)
+		}
+		for k := range s.w.habits {
+			t.Errorf("learned from an answer about a finding: %v", k)
+		}
+	})
+	t.Run("an answer for a story that is gone teaches nothing", func(t *testing.T) {
+		s := newSite(t)
+		a := noticedAnswer(0, "st-e1-a999", AnswerYes)
+		a.Account, a.Who, a.From = "bob", "bob", ip(adminAway)
+		s.feed(a)
+		for k := range s.w.habits {
+			t.Errorf("learned: %v", k)
+		}
+	})
+	t.Run("no makes it critical with what to do", func(t *testing.T) {
+		s := newSite(t).feed(noticed(0, "fw", "data_leaving", LevelMedium, "bob", adminAway))
+		story := s.only()
+		got := s.feed(noticedAnswer(mins(1), story.ID, AnswerNo)).only()
+		if got.Level != LevelCritical || !strings.HasPrefix(got.Title, "You said this is not expected") || got.Action == "" || got.Question != nil {
+			t.Errorf("%v %q %q %+v", got.Level, got.Title, got.Action, got.Question)
+		}
+	})
+}
+
+func TestWhatWasNoticedAsksNothingBelowMediumAndDoesNotStopTheQuestionsOfTheRules(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "srv", "malware", LevelMedium, "bob", "10.0.0.7"))
+	if q := s.only().Question; q == nil || q.Kind != AskNoticed {
+		t.Fatalf("question %+v", q)
+	}
+	// A sign-in of the same account from the internet, elsewhere, still asks its own.
+	s.feed(accepted(days(5), "fw", signature.ClassAdmin, "bob", adminAway, 0))
+	var asked []string
+	for _, st := range s.all() {
+		if st.Question != nil {
+			asked = append(asked, st.Question.Kind)
+		}
+	}
+	if !slices.Contains(asked, AskSignin) {
+		t.Errorf("questions %v", asked)
+	}
+}
+
+// noticedHistory is a history with what the AI noticed among what the rules read.
+func noticedHistory() []Row {
+	rows := history()
+	out := []Row{}
+	for i, r := range rows {
+		out = append(out, r)
+		if i%7 == 3 {
+			n := noticed(r.At.Sub(t0), "srv", "data_leaving", LevelHigh, r.Account, "")
+			n.From = r.From
+			out = append(out, n)
+		}
+		if i%11 == 5 {
+			out = append(out, noticed(r.At.Sub(t0), "nas", "malware", LevelMedium, "", ""))
+		}
+	}
+	return out
+}
+
+func TestTheSameRowsWithWhatWasNoticedGiveTheSameStoriesAfterAReload(t *testing.T) {
+	whole := runRows(t, noticedHistory(), false, func(int) (bool, bool) { return false, false })
+	for _, every := range []int{1, 2, 5, 13} {
+		got := runRows(t, noticedHistory(), false, func(i int) (bool, bool) { return i%every == 0, i%every == 0 })
+		if got != whole {
+			t.Errorf("reload every %d rows:\n%s", every, firstDifference(whole, got))
+		}
+	}
+}
+
+// firstDifference shows where two snapshots part.
+func firstDifference(want, got string) string {
+	a, b := strings.Split(want, "\n"), strings.Split(got, "\n")
+	for i := range min(len(a), len(b)) {
+		if a[i] != b[i] {
+			return "want " + a[i] + "\n got " + b[i]
+		}
+	}
+	return "one is longer"
+}

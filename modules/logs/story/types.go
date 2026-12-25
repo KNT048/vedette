@@ -59,9 +59,14 @@ const MaxTried = 5
 // step of medium or higher that a rule reads takes over the title and the person.
 type Noticed struct {
 	Story string `json:"story,omitempty"` // the story it belongs to (a check of an incident); "": the rules decide
-	What  string `json:"what"`            // break_in, takeover, data_leaving, malware, logging_off
+	What  string `json:"what"`            // break_in, takeover, data_leaving, malware, logging_off; "" for a line that belongs
 	Level Level  `json:"level,omitempty"` // LevelMedium or LevelHigh; LevelNone, only with Story: a line that belongs to it
 	Run   string `json:"run"`             // the run of the AI that says so (ai_log_run)
+	Lines int    `json:"lines,omitempty"` // how many lines it rests on, in all sources
+	About string `json:"about,omitempty"` // the source a finding with no person is about: its rows of other sources join there
+	// Told is when the box took the finding and Opens that no story of the person was live then: what bounds how many it opens a day.
+	Told  time.Time `json:"told,omitzero"`
+	Opens bool      `json:"opens,omitempty"`
 }
 
 // Listed is the destination of a RowListed. From is the inside address that reached it.
@@ -77,6 +82,7 @@ type Answer struct {
 	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed
 	Remember string `json:"remember,omitempty"` // with yes: "address", "account", or ""
 	By       string `json:"by,omitempty"`
+	Noticed  bool   `json:"noticed,omitempty"` // it answers the question of what was noticed: nothing is learned from it
 }
 
 // Values of an answer.

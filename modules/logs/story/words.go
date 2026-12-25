@@ -15,6 +15,8 @@ import (
 func stepKey(a actor, r *Row) string {
 	parts := []string{r.Type, fmt.Sprint(r.OK), r.Class, r.Action, a.who, linkAddr(r.From), r.Object, r.SourceID}
 	switch {
+	case r.Type == RowNoticed && r.Noticed != nil:
+		parts = append(parts, r.Noticed.What, a.key)
 	case r.Type == signature.EventSignin && !r.OK:
 		parts[4] = "" // the names tried are one step
 	case r.Type == RowListed && r.Listed != nil:
@@ -250,6 +252,12 @@ func (e *Engine) describe(s *Story) {
 	var title, what string
 	var action []string
 	switch h.Why {
+	case whyNoticed:
+		title, what, action = noticedHead(e.w, h)
+	case whyUnexpected:
+		title, _, action = noticedHead(e.w, h)
+		title = "You said this is not expected: " + strings.TrimSuffix(title, " (noticed by the AI)")
+		what = "Treat it as an intruder."
 	case whyGuessed:
 		what = fmt.Sprintf("A sign-in as %s was accepted after %d wrong passwords. That is what a guessed password looks like.", account, h.N)
 		action = fix

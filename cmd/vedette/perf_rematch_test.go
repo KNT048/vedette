@@ -114,7 +114,9 @@ func TestPerfRematchAll(t *testing.T) {
 	}
 	t.Logf("catalogue pass: %v", time.Since(t0).Round(time.Millisecond))
 	inv := findingsInventory{d.Inventory}
-	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	// the age of a feed is read on the test's clock too: a distribution's data counts as too old after DistroFreshAge, and a copy a few
+	// days old would otherwise answer differently from one run to the next
+	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{now: clock}}
 	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: clock, SafeCheck: safeCheckFor})
 	if err != nil {
 		t.Fatal(err)

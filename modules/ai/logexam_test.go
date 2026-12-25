@@ -487,3 +487,28 @@ func TestTheBoxQueuesTheFirstTestByItselfAndOnlyOnce(t *testing.T) {
 	e.runQueued()
 	ensure(2) // it has its result
 }
+
+func TestATestThatStoppedGoesOnWhereItWas(t *testing.T) {
+	t.Parallel()
+	down := true
+	fifth := ""
+	e, m := newExamEngine(t, func(a examAsk) reply {
+		if down && a.c.name == fifth {
+			return reply{err: &provider.Error{Kind: provider.ErrNetwork}}
+		}
+		return goodAnswer(a)
+	})
+	fifth = m.cases[4].name
+	e.add("Claude", LocationCloud)
+	_, row := e.testNow("Claude")
+	if row.State != runWaiting || len(m.all) != 5 {
+		t.Fatalf("%+v after %d requests", row, len(m.all))
+	}
+	down = false
+	e.later(3 * time.Minute)
+	row = e.runQueued()
+	// the four cases that were judged are not sent again: the fifth and the four after it
+	if v := e.viewOf("Claude"); v.State != TestPassed || v.Attacks != 5 || v.Ordinary != 4 || len(m.all) != 10 || row.Tokens < 9_000 {
+		t.Fatalf("%+v after %d requests, %d tokens", v, len(m.all), row.Tokens)
+	}
+}

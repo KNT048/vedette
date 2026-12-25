@@ -34,11 +34,13 @@ const (
 const (
 	// A model passes when it calls at least this many of the five break-ins and raises at most this many of the four ordinary days.
 	examMinCaught, examMaxRaised = 4, 1
-	// testAgainAfter is the rest after a test that could not run, before the box queues the next one by itself.
-	testAgainAfter = 6 * time.Hour
+	// testAgainAfter is the rest after a test that could not run for six hours, before the box queues the next one by itself: a case a
+	// provider always refuses must not cost a whole test again and again.
+	testAgainAfter = 24 * time.Hour
 )
 
-// examScore is what a model did on the cases: the result of a done test (ai_log_run.result).
+// examScore is what a model did on the cases: the result of a test (ai_log_run.result), kept after every case so a test that stopped
+// goes on with the next one.
 type examScore struct {
 	Caught     int      `json:"caught"`
 	Attacks    int      `json:"attacks"`
@@ -48,6 +50,7 @@ type examScore struct {
 	Raised     []string `json:"raised,omitempty"` // names of the ordinary days it did not leave alone
 	NoTools    bool     `json:"no_tools,omitempty"`
 	Withheld   bool     `json:"withheld,omitempty"` // a rule of the company kept lines of a case from it
+	Tokens     int      `json:"tokens,omitempty"`
 }
 
 // add counts one case the model got right or wrong.
@@ -183,8 +186,8 @@ func (s *Service) watchProfiles() []Profile {
 
 // ---- running a test
 
-// runModelTest runs the test of a run the queue claimed and ends it: done with its score, waiting for another try, or failed. A run
-// of a profile that changed or lost its job since is dropped.
+// runModelTest runs the test of a run the queue claimed, from the first case that has no result yet, and ends it: done with its
+// score, waiting for another try, or failed. A run of a profile that changed or lost its job since is dropped.
 func (s *Service) runModelTest(ctx context.Context, r logRun) error {
 	id, _, _ := strings.Cut(r.Subject, "@")
 	p, ok := s.snap.Load().find(id)
@@ -199,11 +202,13 @@ func (s *Service) runModelTest(ctx context.Context, r logRun) error {
 	ctx = withProfile(ctx, id)
 	actor := cmpStr(r.AskedBy, "system")
 	var score examScore
-	tokens := 0
-	for _, c := range cases {
+	if err := json.Unmarshal(r.Result, &score); err != nil {
+		return fmt.Errorf("ai: read the result of a test: %w", err)
+	}
+	for _, c := range cases[min(score.Attacks+score.Ordinary, len(cases)):] {
 		right, err := decided(func() (bool, error) {
 			right, res, err := s.examRun(ctx, job, actor, c)
-			tokens += res.Charged
+			score.Tokens += res.Charged
 			score.NoTools, score.Withheld = score.NoTools || res.NoTools, score.Withheld || res.Withheld > 0
 			return right, err
 		})
@@ -219,16 +224,28 @@ func (s *Service) runModelTest(ctx context.Context, r logRun) error {
 			return err
 		}
 		score.add(c, right)
+		if r.Result, err = json.Marshal(score); err != nil {
+			return fmt.Errorf("ai: write the result of a test: %w", err)
+		}
+		if err := s.keepScore(ctx, r); err != nil {
+			return err
+		}
 	}
 	if now, ok := s.snap.Load().find(id); !ok || r.Subject != testSubject(now.Profile) {
 		return s.dropTest(ctx, r) // edited while it was tested
 	}
-	result, err := json.Marshal(score)
-	if err != nil {
-		return fmt.Errorf("ai: write the result of a test: %w", err)
-	}
-	r.State, r.Reason, r.Result, r.Profile, r.Model, r.Tokens = runDone, "", result, id, p.Model, tokens
+	r.State, r.Reason, r.Profile, r.Model, r.Tokens = runDone, "", id, p.Model, score.Tokens
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { return s.finishLogRun(ctx, tx, r) }) //nolint:wrapcheck // wrapped by the store of runs
+}
+
+// keepScore stores what a test has judged so far on its row.
+func (s *Service) keepScore(ctx context.Context, r logRun) error {
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { //nolint:wrapcheck // wrapped below, or the store's own error
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_log_run SET result = ? WHERE id = ?`, string(r.Result), r.ID); err != nil {
+			return fmt.Errorf("ai: keep the result of a test: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *Service) dropTest(ctx context.Context, r logRun) error {
@@ -313,14 +330,14 @@ func (s *Service) modelTestOf(ctx context.Context, p Profile) (LogModelTest, err
 	case waits && pending.Reason == causeTimeout:
 		out.Text = "The model did not answer in time. The test is tried once more."
 	case waits && pending.Reason != "":
-		out.Text = "The test could not run: the model could not be reached or returned an error. It is tried again."
+		out.Text = "The test could not run: the request to the model failed, or a rule stopped it. It is tried again."
 	case !waits:
 		_, failed, err := s.testRows(ctx, subject, testFailed)
 		if err != nil {
 			return LogModelTest{}, err
 		}
 		if failed {
-			out.Text = "The test could not run: the model could not be reached or returned an error. Press Test again."
+			out.Text = "The test could not run: the request to the model failed, or a rule stopped it. Press Test again."
 		}
 	}
 	return out, nil

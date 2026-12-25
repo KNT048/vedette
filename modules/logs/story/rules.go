@@ -274,19 +274,27 @@ func (e *Engine) absorb(s *Story, a actor, r *Row) {
 			s.State.Entry, s.State.EntryWho, s.State.Public = q.row.SourceID, q.row.Who, true
 		}
 		if q.kind != "" {
-			addKind(s, Kind{Kind: q.kind, Source: q.row.SourceID})
+			addKind(s, q.kind, q.row)
 		}
 		e.mark(q.row.ID, a.key, s)
 	}
 	w.quiet = nil
 }
 
-func addKind(s *Story, k Kind) (isNew bool) {
-	if slices.ContainsFunc(s.State.Kinds, func(o Kind) bool { return o.Kind == k.Kind }) {
-		return false
+// addKind notes that a sensitive step of a kind was done, and what exactly it was.
+func addKind(s *Story, kind string, rows ...*Row) (isNew bool) {
+	i := slices.IndexFunc(s.State.Kinds, func(o Kind) bool { return o.Kind == kind })
+	if isNew = i < 0; isNew {
+		i = len(s.State.Kinds)
+		s.State.Kinds = append(s.State.Kinds, Kind{Kind: kind, Source: rows[len(rows)-1].SourceID})
 	}
-	s.State.Kinds = append(s.State.Kinds, k)
-	return true
+	k := &s.State.Kinds[i]
+	for _, r := range rows {
+		if did := deed(r); did != "" && len(k.Did) < maxDeeds && !slices.Contains(k.Did, did) {
+			k.Did = append(k.Did, did)
+		}
+	}
+	return isNew
 }
 
 // raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act.
@@ -827,8 +835,7 @@ func (e *Engine) change(a actor, r *Row) {
 	back := !isNew && (kind != "" || public || got) && comesBack(s, r.At)
 	high := s.Level >= LevelHigh
 	step := e.addStep(s, a, r, lv)
-	plain := kind == kindAccount && !r.Admin && !adminName.MatchString(r.Object)
-	newKind := kind != "" && addKind(s, Kind{Kind: kind, Source: r.SourceID, Plain: plain})
+	newKind := kind != "" && addKind(s, kind, slices.Concat(before, []*Row{r})...)
 	// The message about a story that was already serious does not say what it does next by itself.
 	step.Tell = step.Tell || back || high && newKind && kind != kindMoved
 	if r.Type == signature.EventAccountAdded {
@@ -900,7 +907,7 @@ func (e *Engine) scan(a actor, r *Row) {
 	back := !isNew && comesBack(s, r.At)
 	high := s.Level >= LevelHigh
 	step := e.addStep(s, a, r, lv)
-	newKind := addKind(s, Kind{Kind: kindScan, Source: r.SourceID})
+	newKind := addKind(s, kindScan, r)
 	step.Tell = step.Tell || back || high && newKind
 	e.raise(s, lv, Head{Why: why, Kind: kindScan, Account: a.account, Address: a.addr, Source: r.SourceID,
 		N: r.Targets, Outside: outside}, r)

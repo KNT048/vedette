@@ -180,7 +180,7 @@ func TestSensitiveChanges(t *testing.T) {
 		{name: "a plain account from inside is the diary", rows: []Row{admin, plain}},
 		{name: "a plain account from the internet", level: LevelCritical,
 			rows: []Row{change(0, "fw", signature.EventAccountAdded, "admin", outside, "newstaff")}},
-		{name: "logs cleared from inside", rows: []Row{admin, cleared}, level: LevelHigh, title: "switched off logging"},
+		{name: "logs cleared from inside", rows: []Row{admin, cleared}, level: LevelHigh, title: "admin deleted the logs on fw"},
 		{name: "a setting changed from inside is the diary", rows: []Row{admin, in(signature.EventSettings, "ntp")}},
 		{name: "access opened from inside", rows: []Row{admin, in(signature.EventAccessOpened, "port 3389")}, level: LevelMedium},
 		{name: "two kinds of sensitive change", level: LevelHigh,

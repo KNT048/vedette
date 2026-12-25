@@ -286,12 +286,18 @@ func compileEventFile(f EventFile) (*eventReader, error) {
 
 // eventTypes says for every type a rule may give which actions it takes.
 var eventTypes = map[string][]string{
-	EventSignin: nil, EventSignout: nil, EventSession: nil, EventAccountAdded: nil, EventSettings: nil, EventAccessOpened: nil,
-	EventConfigExported: nil, EventMgmtChanged: nil, EventScriptAdded: nil, EventServiceAdded: nil, EventVMOff: nil,
-	EventSnapshotRemoved: nil, EventBackupDeleted: nil, ruleSkip: nil, ruleConn: nil,
+	EventSignin: nil, EventSignout: nil, EventSession: nil, EventAccountAdded: nil, EventSettings: nil,
+	EventConfigExported: nil, EventScriptAdded: nil, EventServiceAdded: nil, EventVMOff: nil,
+	EventSnapshotRemoved: nil, ruleSkip: nil, ruleConn: nil,
 	EventLoggingOff:    {ActionCleared, ActionOff, ActionRemoved, ActionAdded, ActionChanged},
 	EventAccountRights: {ActionGranted, ActionReset, ActionRemoved, ActionChanged, ActionRoot},
+	EventAccessOpened:  {ActionAdded, ActionChanged},
+	EventMgmtChanged:   {ActionDNS, ActionManage},
+	EventBackupDeleted: {ActionMachine},
 }
+
+// mayStaySilent are the types whose action a rule leaves out when the line does not say it.
+var mayStaySilent = []string{EventAccessOpened, EventMgmtChanged, EventBackupDeleted}
 
 var (
 	textGroups = []string{"account", "from", "object", "group", "assigned"}
@@ -311,7 +317,7 @@ func compileRule(r EventRule) (*eventRule, error) {
 	case r.Type == EventSignin && !slices.Contains([]string{ClassAdmin, ClassVPN, ClassServer, ClassOther}, r.Class),
 		r.Type != EventSignin && r.Type != EventSignout && r.Class != "":
 		return nil, fmt.Errorf("class %q: a sign-in has one of admin, vpn, server, other", r.Class)
-	case r.Action != "" && !slices.Contains(actions, r.Action), r.Action == "" && len(actions) > 0 && !r.Change:
+	case r.Action != "" && !slices.Contains(actions, r.Action), r.Action == "" && len(actions) > 0 && !r.Change && !slices.Contains(mayStaySilent, r.Type):
 		return nil, fmt.Errorf("action %q is not one of type %q", r.Action, r.Type)
 	case r.Change && r.Type != EventSettings:
 		return nil, errors.New("change goes with type settings_changed")

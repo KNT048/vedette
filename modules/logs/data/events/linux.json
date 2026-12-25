@@ -4,7 +4,8 @@
   "source": "https://man.openbsd.org/sshd.8",
   "kinds": [
     "linux-rsyslog",
-    "linux-journald"
+    "linux-journald",
+    "syslog-ng"
   ],
   "rules": [
     {"type": "signin", "ok": true, "class": "server", "apps": ["sshd", "sshd-session"], "has": "Accepted ", "pattern": "^Accepted \\S+ for (?P<account>\\S+) from (?P<from>\\S+) port \\d+ ssh2(?:: .*)?$"},
@@ -14,7 +15,7 @@
     {"type": "signin", "ok": false, "class": "server", "apps": ["sudo"], "has": "incorrect password", "pattern": "^ *(?P<account>\\S+) : \\d+ incorrect password attempts? ; .*$"},
     {"type": "logging_off", "action": "off", "apps": ["sudo"], "has": "COMMAND=", "pattern": "^ *(?P<account>\\S+) : (?:TTY=\\S+ ; )?PWD=.*? ; USER=\\S+ ; (?:(?:GROUP|TSID|ENV)=.*? ; )*COMMAND=(?P<object>(?:.*[ /;&|'\\x22])?(?:systemctl (?:-\\S+ )*(?:stop|disable|mask) (?:-\\S+ )*(?:rsyslog|syslog|auditd|systemd-journald)(?:\\.service|\\.socket)?|service (?:rsyslog|auditd) stop|auditctl -e ?0)(?:[ ;&|'\\x22].*)?)$"},
     {"type": "logging_off", "action": "cleared", "apps": ["sudo"], "has": "COMMAND=", "pattern": "^ *(?P<account>\\S+) : (?:TTY=\\S+ ; )?PWD=.*? ; USER=\\S+ ; (?:(?:GROUP|TSID|ENV)=.*? ; )*COMMAND=(?P<object>(?:.*[ /;&|'\\x22])?(?:journalctl (?:\\S+ )*?--vacuum\\S*|(?:rm|truncate|shred)(?: [^;&|]*)? /var/log(?:/[^ ;&|'\\x22]*)?)(?:[ ;&|'\\x22].*)?)$"},
-    {"type": "access_opened", "apps": ["sudo"], "has": "COMMAND=", "pattern": "^ *(?P<account>\\S+) : (?:TTY=\\S+ ; )?PWD=.*? ; USER=\\S+ ; (?:(?:GROUP|TSID|ENV)=.*? ; )*COMMAND=(?P<object>(?:.*[ /;&|'\\x22])?(?:ufw (?:--force )?(?:disable|allow [^;&|]+)|iptables (?:-t \\S+ )?(?:-F|--flush)|iptables [^;&|]*-j DNAT|systemctl (?:-\\S+ )*(?:stop|disable|mask) (?:-\\S+ )*(?:ufw|firewalld|nftables)(?:\\.service)?)(?:[ ;&|'\\x22].*)?)$"},
+    {"type": "access_opened", "action": "added", "apps": ["sudo"], "has": "COMMAND=", "pattern": "^ *(?P<account>\\S+) : (?:TTY=\\S+ ; )?PWD=.*? ; USER=\\S+ ; (?:(?:GROUP|TSID|ENV)=.*? ; )*COMMAND=(?P<object>(?:.*[ /;&|'\\x22])?(?:ufw (?:--force )?(?:disable|allow [^;&|]+)|iptables (?:-t \\S+ )?(?:-F|--flush)|iptables [^;&|]*-j DNAT|systemctl (?:-\\S+ )*(?:stop|disable|mask) (?:-\\S+ )*(?:ufw|firewalld|nftables)(?:\\.service)?)(?:[ ;&|'\\x22].*)?)$"},
     {"type": "account_rights", "action": "root", "admin": true, "apps": ["su"], "has": "(to root) ", "pattern": "^\\(to root\\) (?P<account>(?:www-data|apache2?|nginx|httpd?|nobody|mysql|mariadb|postgres|mongodb|redis|tomcat\\d*|jenkins|git|php-fpm|daemon|bin|www|wwwrun)) on \\S+$"},
     {"type": "account_rights", "action": "root", "admin": true, "apps": ["su"], "has": "Successful su", "pattern": "^Successful su for root by (?P<account>(?:www-data|apache2?|nginx|httpd?|nobody|mysql|mariadb|postgres|mongodb|redis|tomcat\\d*|jenkins|git|php-fpm|daemon|bin|www|wwwrun))$"},
     {"type": "signin", "ok": false, "class": "server", "apps": ["su"], "has": "FAILED SU", "pattern": "^FAILED SU \\(to \\S+\\) (?P<account>\\S+) on \\S+$"},
@@ -38,7 +39,7 @@
     {"line": "<38>Dec 25 08:00:00 web01 sudo[4410]:     anna : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/bin/id", "event": {"type": "signin", "class": "server", "account": "anna"}},
     {"line": "<38>Dec 25 08:00:00 web01 sudo[4410]:     anna : TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/bin/systemctl stop rsyslog", "event": {"type": "logging_off", "account": "anna", "object": "/usr/bin/systemctl stop rsyslog", "action": "off"}},
     {"line": "<38>Dec 25 08:00:00 web01 sudo[4410]:     anna : TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/bin/rm -rf /var/log/auth.log", "event": {"type": "logging_off", "account": "anna", "object": "/usr/bin/rm -rf /var/log/auth.log", "action": "cleared"}},
-    {"line": "<38>Dec 25 08:00:00 web01 sudo[4410]:     anna : TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/sbin/ufw disable", "event": {"type": "access_opened", "account": "anna", "object": "/usr/sbin/ufw disable"}},
+    {"line": "<38>Dec 25 08:00:00 web01 sudo[4410]:     anna : TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/sbin/ufw disable", "event": {"type": "access_opened", "action": "added", "account": "anna", "object": "/usr/sbin/ufw disable"}},
     {"line": "<38>Dec 25 08:00:00 web01 su[4410]: (to root) www-data on none", "event": {"type": "account_rights", "action": "root", "admin": true, "account": "www-data"}},
     {"line": "<38>Dec 25 08:00:00 web01 su[4410]: Successful su for root by tomcat9", "event": {"type": "account_rights", "action": "root", "admin": true, "account": "tomcat9"}},
     {"line": "<38>Dec 25 08:00:00 web01 su[4410]: FAILED SU (to root) anna on pts/1", "event": {"type": "signin", "class": "server", "account": "anna"}},

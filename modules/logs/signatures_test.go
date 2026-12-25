@@ -595,7 +595,7 @@ func TestPurgeDropsOldSignatureCounters(t *testing.T) {
 // The catalog says "parsed" only for a kind that has a profile (honesty: the GUI shows it), and every profile is for a known kind.
 func TestCatalogReadsMatchProfiles(t *testing.T) {
 	t.Parallel()
-	var list []struct{ ID, Reads string }
+	var list []struct{ ID, Reads, Events string }
 	if err := json.Unmarshal(logsdata.Kinds, &list); err != nil {
 		t.Fatal(err)
 	}
@@ -607,6 +607,9 @@ func TestCatalogReadsMatchProfiles(t *testing.T) {
 		}
 		if parsed[k.ID] != e.svc.sigs.HasProfile(k.ID) {
 			t.Errorf("%s: kinds.json says %q, profiles say has=%v", k.ID, k.Reads, e.svc.sigs.HasProfile(k.ID))
+		}
+		if got := string(e.svc.sigs.Reads(k.ID)); k.Events != got {
+			t.Errorf("%s: kinds.json says events %q, the box reads %q", k.ID, k.Events, got)
 		}
 	}
 	for _, id := range e.svc.sigs.Kinds() {

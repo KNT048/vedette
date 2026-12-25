@@ -229,6 +229,7 @@ function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: stri
         <div className="grid justify-items-start gap-0.5">
           {strong ? <SeverityChip severity={s.level} /> : null}
           <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
+          {s.detail ? <p className="font-mono text-meta text-muted [overflow-wrap:anywhere]"><span className="sr-only">{t('access.detail')} </span>{s.detail}</p> : null}
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
           {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
           {s.line && open ? <Line line={s.line} /> : null}

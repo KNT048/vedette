@@ -93882,6 +93882,13 @@
                             "type": "string",
                             "description": "One plain sentence, written by the box from the fields; never a raw line"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -93961,6 +93968,7 @@
                           "type",
                           "ok",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "device",
@@ -95646,7 +95654,7 @@
                                   "signins",
                                   "none"
                                 ],
-                                "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                                "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                               },
                               "signin_at": {
                                 "anyOf": [
@@ -96457,7 +96465,7 @@
                             "signins",
                             "none"
                           ],
-                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                         },
                         "signin_at": {
                           "anyOf": [
@@ -96986,7 +96994,7 @@
                             "signins",
                             "none"
                           ],
-                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                         },
                         "signin_at": {
                           "anyOf": [
@@ -100747,6 +100755,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -100794,6 +100809,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",
@@ -101384,6 +101400,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -101431,6 +101454,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",
@@ -102034,6 +102058,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -102081,6 +102112,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",

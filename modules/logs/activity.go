@@ -39,6 +39,7 @@ type ActivityItem struct {
 	Type       string        `json:"type"`
 	OK         *bool         `json:"ok"`
 	Text       string        `json:"text"`
+	Detail     *string       `json:"detail"`
 	Account    *string       `json:"account"`
 	Address    *string       `json:"address"`
 	Device     *ActivityHost `json:"device"`
@@ -226,6 +227,9 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 		if r.Type == signature.EventSignin {
 			ok := r.OK
 			it.OK = &ok
+		}
+		if d := story.StepDetail(r); d != "" {
+			it.Detail = &d
 		}
 		if r.Account != "" {
 			it.Account = &r.Account

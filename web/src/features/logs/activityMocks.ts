@@ -13,7 +13,7 @@ const STORY = 'st-0a0b0c0d-a1'
 const SOURCE: Record<string, string> = { 'ls-1': 'FW-HQ', 'ls-2': 'RT-BACKUP', 'ls-3': 'SRV-AD', 'ls-4': 'SRV-FILE' }
 
 type Row = Omit<ActivityItem, 'device' | 'source_name' | 'line'> & { raw: string | null }
-type Spec = { day: number; at: string; src?: string; type?: string; ok?: boolean; who?: string; from?: string; n?: number; weighty?: boolean; text: string }
+type Spec = { day: number; at: string; src?: string; type?: string; ok?: boolean; who?: string; from?: string; n?: number; weighty?: boolean; text: string; detail?: string }
 
 const quote = (s: string) => s.replace(/"/g, "'")
 /** The line as a device of that kind writes it, near enough to read. */
@@ -41,16 +41,16 @@ function seed(): Row[] {
   }
   add({ day: 1, at: '14:20', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_added', weighty: true, text: 'marco from 192.168.10.113 added the account lea on SRV-AD' })
   add({ day: 1, at: '14:22', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_rights', text: 'marco from 192.168.10.113 set a new password for lea on SRV-AD' })
-  add({ day: 2, at: '10:05', who: 'marco', from: '192.168.10.113', src: 'ls-1', type: 'settings_changed', n: 4, text: 'marco from 192.168.10.113 changed settings on FW-HQ (4 times)' })
+  add({ day: 2, at: '10:05', who: 'marco', from: '192.168.10.113', src: 'ls-1', type: 'settings_changed', n: 4, text: 'marco from 192.168.10.113 changed settings on FW-HQ (4 times)', detail: 'Edit firewall.policy 12' })
   add({ day: 3, at: '16:48', who: 'jonas', from: '192.168.10.108', src: 'ls-3', type: 'signin', ok: false, n: 2, text: '2 wrong passwords from 192.168.10.108 on SRV-AD for jonas' })
-  add({ day: 4, at: '12:02', who: 'marco', from: '192.168.10.113', src: 'ls-2', type: 'settings_changed', text: 'marco from 192.168.10.113 changed settings on RT-BACKUP' })
+  add({ day: 4, at: '12:02', who: 'marco', from: '192.168.10.113', src: 'ls-2', type: 'settings_changed', text: 'marco from 192.168.10.113 changed settings on RT-BACKUP', detail: 'dhcp lease changed' })
   add({ day: 0, at: '09:41', who: 'marco', from: '192.168.10.113', src: 'ls-2', type: 'signin', ok: true, text: 'marco signed in from 192.168.10.113 on RT-BACKUP (administrator)' })
   add({ day: 2, at: '19:26', who: 'priya', from: '198.51.100.40', src: 'ls-1', type: 'signout', text: 'priya signed out from 198.51.100.40 on FW-HQ' })
   add({ day: 3, at: '07:58', who: 'priya', from: '198.51.100.40', src: 'ls-1', type: 'session', text: 'priya got the office address 10.212.134.201 through the VPN on FW-HQ' })
   add({ day: 4, at: '09:14', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_rights', text: 'marco from 192.168.10.113 set a new password for jonas on SRV-AD' })
   add({ day: 4, at: '15:33', src: 'ls-1', type: 'listed', from: '192.168.10.157', text: '192.168.10.157 connected to 192.0.2.95, listed by IPsum' })
-  add({ day: 4, at: '18:10', src: 'ls-1', type: 'mgmt_changed', who: 'marco', from: '192.168.10.113', weighty: true, text: 'marco from 192.168.10.113 changed DNS or remote management on FW-HQ' })
-  add({ day: 5, at: '08:55', src: 'ls-3', type: 'access_opened', who: 'marco', from: '192.168.10.113', weighty: true, text: 'marco from 192.168.10.113 opened new access on SRV-AD' })
+  add({ day: 4, at: '18:10', src: 'ls-1', type: 'mgmt_changed', who: 'marco', from: '192.168.10.113', weighty: true, text: 'marco from 192.168.10.113 changed the DNS servers on FW-HQ', detail: 'Edit system.dns system.dns' })
+  add({ day: 5, at: '08:55', src: 'ls-1', type: 'access_opened', who: 'marco', from: '192.168.10.113', weighty: true, text: 'marco from 192.168.10.113 changed what can be reached from outside on FW-HQ', detail: 'Edit firewall.vip mail' })
 
   const midnight = new Date()
   midnight.setHours(0, 0, 0, 0)
@@ -63,7 +63,7 @@ function seed(): Row[] {
     const n = s.n ?? 1
     const src = s.src ?? 'ls-1'
     return {
-      id: `ev-${i + 1}`, at, first_at: n > 1 ? new Date(ts - 4 * 60e3).toISOString() : at, type: s.type ?? 'signin', ok: s.type === 'signin' ? s.ok ?? true : null, text: s.text,
+      id: `ev-${i + 1}`, at, first_at: n > 1 ? new Date(ts - 4 * 60e3).toISOString() : at, type: s.type ?? 'signin', ok: s.type === 'signin' ? s.ok ?? true : null, text: s.text, detail: s.detail ?? null,
       account: s.who ?? null, address: s.from ?? null, source_id: src, count: n, story: null, weighty: !!s.weighty, reported: false,
       raw: s.type === 'scan' || s.type === 'listed' ? null : rawLine(src, s, new Date(ts)),
     }
@@ -76,7 +76,7 @@ const storyRows = (): Row[] => accessStories().flatMap(({ story, steps }) => ste
   const [n, src] = t.line?.split('.') ?? []
   if (!n || !src) return []
   const at = t.until ?? t.at, ok = t.type === 'signin' ? !t.text.includes('wrong password') : null
-  return [{ id: `ev-${n}`, at, first_at: t.at, type: t.type, ok, text: t.text, account: t.account, address: t.address, source_id: src, count: t.count, story,
+  return [{ id: `ev-${n}`, at, first_at: t.at, type: t.type, ok, text: t.text, detail: t.detail, account: t.account, address: t.address, source_id: src, count: t.count, story,
     weighty: t.level === 'high' || t.level === 'critical', reported: reported.get().includes(`ev-${n}`),
     raw: t.type === 'scan' ? null : rawLine(src, { day: 0, at: '', type: t.type, ok: ok ?? undefined, who: t.account ?? undefined, from: t.address ?? undefined, text: t.text }, new Date(at)) }]
 }))
@@ -123,7 +123,7 @@ export const activityHandlers = [
     const q = (p.get('q') ?? '').trim().toLowerCase()
     const since = Date.now() - days * 864e5
     const found = allRows().filter((r) => (story ? r.story === story : new Date(r.at).getTime() >= since) && (!type || group(r) === type) && (!source || r.source_id === source)
-      && (!q || [r.account, r.address, r.text, deviceAt(r.address)?.name].some((v) => v?.toLowerCase().includes(q))))
+      && (!q || [r.account, r.address, r.text, r.detail, deviceAt(r.address)?.name].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => b.at.localeCompare(a.at))
     const offset = Number(p.get('offset') ?? 0) || 0
     const limit = Math.min(200, Number(p.get('limit') ?? 50) || 50)

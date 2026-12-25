@@ -94,7 +94,7 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	if !r.FirstAt.IsZero() && r.FirstAt.Before(st.At) {
 		st.At = r.FirstAt
 	}
-	st.N, st.Text, st.Level = joined.Count, text, max(st.Level, lv)
+	st.N, st.Text, st.Detail, st.Level = joined.Count, text, StepDetail(joined), max(st.Level, lv)
 	if st.N > 1 && r.At.After(st.At) {
 		st.Until = r.At
 	}
@@ -150,32 +150,91 @@ func pairText(p Pair, n Names) string {
 	return cut(who+" signed in from "+addrName(n, p.From)+" on "+days, 300)
 }
 
-// phrase is what a kind of sensitive step did, for a title.
-func phrase(k Kind) string {
-	switch k.Kind {
-	case kindStops:
-		return "deleted backups or stopped virtual machines"
-	case kindLogs:
-		return "switched off logging"
-	case kindAccount:
-		if k.Plain {
+// maxDeeds is how many different things of one kind a title names.
+const maxDeeds = 3
+
+// deed says in words what a row did, for a title: only what its line says.
+func deed(r *Row) string {
+	switch r.Type {
+	case signature.EventVMOff:
+		return "stopped virtual machines"
+	case signature.EventSnapshotRemoved:
+		return "removed snapshots"
+	case signature.EventBackupDeleted:
+		if r.Action == signature.ActionMachine {
+			return "deleted virtual machines"
+		}
+		return "deleted backups"
+	case signature.EventAccountAdded:
+		if !r.Admin && !adminName.MatchString(r.Object) {
 			return "added an account"
 		}
 		return "added an administrator"
-	case kindRights:
+	case signature.EventAccountRights:
+		switch r.Action {
+		case signature.ActionGranted:
+			return "gave administrator rights"
+		case signature.ActionReset:
+			return "set a new administrator password"
+		case signature.ActionRemoved:
+			return "removed an administrator"
+		case signature.ActionRoot:
+			return "took administrator rights"
+		}
 		return "changed administrator rights"
-	case kindExport:
-		return "downloaded the settings"
-	case kindAccess:
-		return "opened new access"
-	case kindMgmt:
-		return "changed DNS or remote management"
-	case kindScript:
-		return "added a scheduled job"
-	case kindScan:
+	case RowScan:
 		return "tried the other devices on your network"
-	case kindMoved:
-		return "changed where logs go"
+	}
+	return deedOnce(r)
+}
+
+// deedOnce is a change that reads the same in a title and in a step.
+func deedOnce(r *Row) string {
+	switch r.Type {
+	case signature.EventAccessOpened:
+		switch r.Action {
+		case signature.ActionAdded:
+			return "opened new access"
+		case signature.ActionChanged:
+			return "changed what can be reached from outside"
+		}
+		return "opened or changed access from outside"
+	case signature.EventConfigExported:
+		return "downloaded the settings"
+	case signature.EventLoggingOff:
+		switch r.Action {
+		case signature.ActionCleared:
+			return "deleted the logs"
+		case signature.ActionRemoved:
+			return "removed a log server"
+		case signature.ActionAdded:
+			return "added a log server"
+		case signature.ActionChanged:
+			return "changed where logs go"
+		}
+		return "switched off logging"
+	case signature.EventMgmtChanged:
+		switch r.Action {
+		case signature.ActionDNS:
+			return "changed the DNS servers"
+		case signature.ActionManage:
+			return "changed remote management"
+		}
+		return "changed DNS or remote management"
+	case signature.EventScriptAdded:
+		return "added a scheduled job"
+	case signature.EventSettings:
+		return "changed settings"
+	}
+	return ""
+}
+
+// phrase is what was done of a kind, for a title.
+func phrase(k Kind) string {
+	if n := len(k.Did); n > 1 {
+		return strings.Join(k.Did[:n-1], ", ") + " and " + k.Did[n-1]
+	} else if n == 1 {
+		return k.Did[0]
 	}
 	return "changed something"
 }
@@ -244,6 +303,9 @@ func (e *Engine) describe(s *Story) {
 	and := ""
 	if worst.Kind != "" {
 		and = " and " + phrase(worst)
+		if len(worst.Did) > 1 {
+			and = ", " + phrase(worst)
+		}
 		if worst.Source != entry {
 			and += " on " + sourceName(e.w, worst.Source)
 		}
@@ -297,7 +359,7 @@ func (e *Engine) describe(s *Story) {
 		what = "After a sign-in from a new place, the same visitor started trying passwords."
 		action = []string{"Change the passwords of the accounts on " + src + ".", "Close this sign-in to the internet until you know who it was."}
 	case whyStops:
-		title = person + " deleted backups or stopped virtual machines on " + src
+		title = person + " " + phrase(worst) + " on " + src
 		what = meaning[kindStops] + " Several were removed or stopped within ten minutes."
 		action = []string{undo[kindStops], "If this was not planned work, change the password of " + account + "."}
 	case whyScan:

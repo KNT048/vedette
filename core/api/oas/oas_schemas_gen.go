@@ -221475,6 +221475,9 @@ type LogsGetLogsActivityOKItemsItem struct {
 	At time.Time `json:"at"`
 	// How many lines it stands for.
 	Count int `json:"count"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of the line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
 	// The one inventory device with that address.
 	Device NilLogsGetLogsActivityOKItemsItemDevice `json:"device"`
 	// Receive time of its first line.
@@ -221518,6 +221521,11 @@ func (s *LogsGetLogsActivityOKItemsItem) GetAt() time.Time {
 // GetCount returns the value of Count.
 func (s *LogsGetLogsActivityOKItemsItem) GetCount() int {
 	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *LogsGetLogsActivityOKItemsItem) GetDetail() NilString {
+	return s.Detail
 }
 
 // GetDevice returns the value of Device.
@@ -221598,6 +221606,11 @@ func (s *LogsGetLogsActivityOKItemsItem) SetAt(val time.Time) {
 // SetCount sets the value of Count.
 func (s *LogsGetLogsActivityOKItemsItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *LogsGetLogsActivityOKItemsItem) SetDetail(val NilString) {
+	s.Detail = val
 }
 
 // SetDevice sets the value of Device.
@@ -224355,8 +224368,8 @@ type LogsGetLogsSourcesOKSourcesItemCoverage struct {
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
-	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-	// none = the lines are stored and searched, nothing in them is read as an event.
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
 	Reads LogsGetLogsSourcesOKSourcesItemCoverageReads `json:"reads"`
 	// The latest refused sign-in read from this source.
 	RefusedAt NilDateTime `json:"refused_at"`
@@ -224436,8 +224449,8 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetUnread24h(val int) {
 	s.Unread24h = val
 }
 
-// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-// none = the lines are stored and searched, nothing in them is read as an event.
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
 type LogsGetLogsSourcesOKSourcesItemCoverageReads string
 
 const (
@@ -225587,8 +225600,8 @@ type LogsPostLogsSourcesCreatedCoverage struct {
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
-	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-	// none = the lines are stored and searched, nothing in them is read as an event.
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
 	Reads LogsPostLogsSourcesCreatedCoverageReads `json:"reads"`
 	// The latest refused sign-in read from this source.
 	RefusedAt NilDateTime `json:"refused_at"`
@@ -225668,8 +225681,8 @@ func (s *LogsPostLogsSourcesCreatedCoverage) SetUnread24h(val int) {
 	s.Unread24h = val
 }
 
-// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-// none = the lines are stored and searched, nothing in them is read as an event.
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
 type LogsPostLogsSourcesCreatedCoverageReads string
 
 const (
@@ -227766,8 +227779,8 @@ type LogsPutLogsSourcesIDOKCoverage struct {
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
-	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-	// none = the lines are stored and searched, nothing in them is read as an event.
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
 	Reads LogsPutLogsSourcesIDOKCoverageReads `json:"reads"`
 	// The latest refused sign-in read from this source.
 	RefusedAt NilDateTime `json:"refused_at"`
@@ -227847,8 +227860,8 @@ func (s *LogsPutLogsSourcesIDOKCoverage) SetUnread24h(val int) {
 	s.Unread24h = val
 }
 
-// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words;
-// none = the lines are stored and searched, nothing in them is read as an event.
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
 type LogsPutLogsSourcesIDOKCoverageReads string
 
 const (
@@ -270995,7 +271008,10 @@ type NotifyGetNotifyIncidentsIDOKStepsItem struct {
 	Address  NilString `json:"address"`
 	At       time.Time `json:"at"`
 	Count    int       `json:"count"`
-	Key      string    `json:"key"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyGetNotifyIncidentsIDOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -271031,6 +271047,11 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetAt() time.Time {
 // GetCount returns the value of Count.
 func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetCount() int {
 	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetDetail() NilString {
+	return s.Detail
 }
 
 // GetKey returns the value of Key.
@@ -271096,6 +271117,11 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetAt(val time.Time) {
 // SetCount sets the value of Count.
 func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
 }
 
 // SetKey sets the value of Key.
@@ -274283,7 +274309,10 @@ type NotifyPatchNotifyIncidentsIDOKStepsItem struct {
 	Address  NilString `json:"address"`
 	At       time.Time `json:"at"`
 	Count    int       `json:"count"`
-	Key      string    `json:"key"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyPatchNotifyIncidentsIDOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -274319,6 +274348,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetAt() time.Time {
 // GetCount returns the value of Count.
 func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetCount() int {
 	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetDetail() NilString {
+	return s.Detail
 }
 
 // GetKey returns the value of Key.
@@ -274384,6 +274418,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetAt(val time.Time) {
 // SetCount sets the value of Count.
 func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
 }
 
 // SetKey sets the value of Key.
@@ -276923,7 +276962,10 @@ type NotifyPostNotifyIncidentsIDAnswerOKStepsItem struct {
 	Address  NilString `json:"address"`
 	At       time.Time `json:"at"`
 	Count    int       `json:"count"`
-	Key      string    `json:"key"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -276959,6 +277001,11 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetAt() time.Time {
 // GetCount returns the value of Count.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetCount() int {
 	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetDetail() NilString {
+	return s.Detail
 }
 
 // GetKey returns the value of Key.
@@ -277024,6 +277071,11 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetAt(val time.Time) {
 // SetCount sets the value of Count.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetCount(val int) {
 	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
 }
 
 // SetKey sets the value of Key.

@@ -40,6 +40,7 @@ type storyStep struct {
 	Type     string `json:"type"`
 	Level    string `json:"level"`
 	Text     string `json:"text"`
+	Detail   string `json:"detail"`
 	Account  string `json:"account"`
 	Address  string `json:"address"`
 	SourceID string `json:"source_id"`
@@ -143,6 +144,7 @@ func (s *Service) readStory(data any) (storyState, error) {
 		if t.Text == "" {
 			t.Text = t.Type
 		}
+		t.Detail = clipOr(strings.TrimSpace(t.Detail), maxObject)
 		t.Account, t.Address = clipOr(t.Account, maxAccount), clipOr(t.Address, maxAccount)
 		t.SourceID, t.Source, t.Line = clipOr(t.SourceID, 96), clipOr(t.Source, maxObject), clipOr(t.Line, maxObject)
 		t.Activity = clipOr(t.Activity, 64)
@@ -438,12 +440,12 @@ func (s *Service) saveState(ctx context.Context, tx *sql.Tx, id string, e storyS
 		if cut != "" && t.At <= cut {
 			told = cut
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, account, address, source_id, source, line, line_at, activity, told_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, detail, account, address, source_id, source, line, line_at, activity, told_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (incident_id, key) DO UPDATE SET at = excluded.at, until = excluded.until, count = max(count, excluded.count), type = excluded.type,
-				level = excluded.level, text = excluded.text, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
+				level = excluded.level, text = excluded.text, detail = excluded.detail, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
 				source = excluded.source, line = excluded.line, line_at = excluded.line_at, activity = excluded.activity`,
-			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
+			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Detail), nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
 			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told); err != nil {
 			return nil, fmt.Errorf("notify: save a step: %w", err)
 		}

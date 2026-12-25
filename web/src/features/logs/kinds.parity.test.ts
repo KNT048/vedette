@@ -9,18 +9,19 @@ import { CATALOG } from './catalog'
 import { KIND_IDS } from './kinds'
 
 const FILE = join(import.meta.dirname, '../../../../content/logs/kinds.json')
-const kinds = JSON.parse(readFileSync(FILE, 'utf8')) as { id: string; protos: string[]; reads: string }[]
+const kinds = JSON.parse(readFileSync(FILE, 'utf8')) as { id: string; protos: string[]; reads: string; events: string }[]
 
 describe('log source kinds: the GUI catalog and content/logs/kinds.json agree', () => {
   it('the same kinds', () => {
     expect(kinds.map((k) => k.id).sort()).toEqual([...KIND_IDS].sort())
   })
   for (const k of kinds) {
-    it(`${k.id}: protocols (first is the default) and how it is read`, () => {
+    it(`${k.id}: protocols (first is the default) and what is read`, () => {
       const e = CATALOG[k.id as keyof typeof CATALOG]
       expect(e).toBeDefined()
       expect(k.protos).toEqual(e.protos)
       expect(k.reads).toBe(e.reads)
+      expect(k.events).toBe(e.events)
     })
   }
 })

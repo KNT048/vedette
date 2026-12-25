@@ -483,7 +483,7 @@ func (r *replayer) incidents() []replayIncident {
 	out := make([]replayIncident, 0, len(found))
 	for _, x := range found {
 		in := x.in
-		r.rows(main, `SELECT at, type, level, text FROM notify_incident_step WHERE incident_id = ? ORDER BY at, rowid`, func(q *sql.Rows) error {
+		r.rows(main, `SELECT at, type, level, text || ifnull(' [' || detail || ']', '') FROM notify_incident_step WHERE incident_id = ? ORDER BY at, rowid`, func(q *sql.Rows) error {
 			var st replayStep
 			err := q.Scan(&st.At, &st.Type, &st.Level, &st.Text)
 			in.steps = append(in.steps, st)

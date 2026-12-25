@@ -151,6 +151,7 @@ type Step struct {
 	Type     string     `json:"type"`
 	Level    Level      `json:"level"` // how serious it is by itself; below LevelMedium it only says how the rest came about
 	Text     string     `json:"text"`
+	Detail   string     `json:"detail,omitempty"` // StepDetail: what exactly, in the device's words
 	Account  string     `json:"account,omitempty"`
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`

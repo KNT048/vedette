@@ -141,6 +141,8 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(items[0]).not.toHaveTextContent(/Critical|High/)
     expect(items[3]).toHaveTextContent('Critical')
     expect(items[0]).toHaveTextContent('40 wrong passwords from 203.0.113.45 on FW-HQ for admin')
+    // what exactly was done, in the device's words, stands under the sentence
+    expect(within(items[6]!).getByText('Add firewall.vip rdp-in')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Question for you' })).not.toBeInTheDocument()
   })
 

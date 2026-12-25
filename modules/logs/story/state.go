@@ -38,7 +38,8 @@ type State struct {
 type Kind struct {
 	Kind   string `json:"kind"`
 	Source string `json:"source"`
-	Plain  bool   `json:"plain,omitempty"` // an account added that is no administrator
+	// Did says in words what was done of this kind, each once: a title names what happened, not what could have.
+	Did []string `json:"did,omitempty"`
 }
 
 // Head is the step that set the level of a story.

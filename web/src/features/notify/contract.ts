@@ -99,7 +99,8 @@ export const IncidentQuestion = z.object({
 export const IncidentStep = z.object({
   key: z.string(), at: iso, until: iso.nullable().describe('The latest line, when it stands for several'), count: z.number().int().min(1),
   type: z.string().regex(/^[a-z_]{1,40}$/), level: Severity.describe('How serious the step is by itself; info = it only says how the rest came about'),
-  text: z.string(), account: z.string().nullable(), address: z.string().nullable(),
+  text: z.string(), detail: z.string().nullable().describe('What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known'),
+  account: z.string().nullable(), address: z.string().nullable(),
   source_id: z.string().nullable(), source: z.string().nullable(), line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when it was not saved'),
   activity: z.string().nullable().describe('In the list of a learned source: the activity row to say "This was not us" about (POST /logs/activity/{id}/not-us); null elsewhere'),
 })

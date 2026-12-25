@@ -37,6 +37,7 @@ var (
 	wordsAdded   = words(`(?i)\b(add(?:ed)?|create[d]?|set)\b`, "add", "create", "set")
 	wordsOff     = words(`(?i)disabled?|no logging (?:on|trap)`, "disable", "no logging")
 	wordsNew     = words(`(?i)\b(add|added|create[d]?)\b`, "add", "create")
+	wordsEdited  = words(`(?i)\b(edit|edited|change[d]?|modify|modified)\b`, "edit", "change", "modif")
 
 	wordsExport = words(`(?i)(diag_backup|(?:config\w*|settings|backup)\b.{0,30}\b(?:download\w*|export\w*)|(?:download|export)\w*\b.{0,30}\b(?:config\w*|settings|backup))`,
 		"diag_backup", "download", "export")
@@ -75,13 +76,19 @@ func changeType(e *Event) {
 			e.Action = ActionAdded
 		}
 	case wordsDNS.match(o, low):
-		e.Type = EventMgmtChanged
+		e.Type, e.Action = EventMgmtChanged, ActionDNS
 	case !gone && wordsScript.match(o, low):
 		e.Type = EventScriptAdded
 	case !gone && wordsMgmt.match(o, low):
-		e.Type = EventMgmtChanged
+		e.Type, e.Action = EventMgmtChanged, ActionManage
 	case !gone && wordsAccess.match(o, low):
 		e.Type = EventAccessOpened
+		switch {
+		case wordsEdited.match(o, low):
+			e.Action = ActionChanged
+		case wordsNew.match(o, low):
+			e.Action = ActionAdded
+		}
 	case wordsAccount.match(o, low) && wordsNew.match(o, low):
 		e.Type, e.Admin = EventAccountAdded, true
 	}

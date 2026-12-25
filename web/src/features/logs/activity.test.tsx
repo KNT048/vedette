@@ -11,7 +11,7 @@ import type { ActivityItem, KnownItem } from './types'
 vi.setConfig({ testTimeout: 30_000 })
 
 const item = (over: Partial<ActivityItem> = {}): ActivityItem => ({
-  id: 'ev-1', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: true, text: 'anna signed in to the VPN from 203.0.113.24.',
+  id: 'ev-1', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: true, text: 'anna signed in to the VPN from 203.0.113.24.', detail: null,
   account: 'anna', address: '203.0.113.24', device: null, source_id: 'ls-1', source_name: 'FW-HQ', count: 1, line: '7.ls-1.1763028000000', story: null, weighty: false, reported: false, ...over,
 })
 
@@ -48,6 +48,17 @@ describe('logs: activity', () => {
     expect(table.queryByText('12 times')).toBeNull()
     expect(table.getByText('Important')).toBeInTheDocument()
     expect(table.getByRole('link', { name: /^Part of an incident/ })).toHaveAttribute('href', '/incidents/st-0a0b0c0d-a1')
+    await expectNoA11yViolations()
+  })
+
+  it('says what exactly was changed, as the device wrote it, in the list and in the details', async () => {
+    box([item({ type: 'access_opened', ok: null, text: 'marco opened new access on FW-HQ', detail: 'Add firewall.vip rdp-in', line: null })])
+    const { u, table } = await open()
+    expect(table.getByText('Add firewall.vip rdp-in')).toBeInTheDocument()
+    await u.click(table.getByRole('button', { name: /details of marco opened new access/ }))
+    const d = within(await screen.findByRole('dialog', { name: 'What happened' }))
+    expect(d.getByText('What exactly')).toBeInTheDocument()
+    expect(d.getByText('Add firewall.vip rdp-in')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 

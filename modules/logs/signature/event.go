@@ -13,15 +13,15 @@ const (
 	EventAccountAdded    = "account_added"    // Object: the account
 	EventAccountRights   = "account_rights"   // Object: the account; Action
 	EventSettings        = "settings_changed" // Object: what was changed
-	EventAccessOpened    = "access_opened"    // a way in from outside: a forwarded port, a VPN user, an open rule
+	EventAccessOpened    = "access_opened"    // a way in from outside: a forwarded port, a VPN user, an open rule; Action when the line says it
 	EventConfigExported  = "config_exported"  //
 	EventLoggingOff      = "logging_off"      // Action
-	EventMgmtChanged     = "mgmt_changed"     // the DNS servers, or how the device is managed from afar
+	EventMgmtChanged     = "mgmt_changed"     // the DNS servers, or how the device is managed from afar; Action when the line says it
 	EventScriptAdded     = "script_added"     //
 	EventServiceAdded    = "service_installed"
 	EventVMOff           = "vm_off"
 	EventSnapshotRemoved = "snapshot_removed"
-	EventBackupDeleted   = "backup_deleted"
+	EventBackupDeleted   = "backup_deleted" // or a virtual machine (Action)
 )
 
 // Classes of a sign-in: what the account signed in to.
@@ -32,16 +32,19 @@ const (
 	ClassOther  = "other"  //
 )
 
-// Actions of EventLoggingOff and EventAccountRights.
+// Actions: of EventLoggingOff and EventAccountRights always, of the others where the line says it.
 const (
 	ActionCleared = "cleared" // the logs were deleted
 	ActionOff     = "off"     // logging was switched off
 	ActionRemoved = "removed" // a log server was taken away; the account was deleted
-	ActionAdded   = "added"   // a log server was added
-	ActionChanged = "changed" // logs go somewhere else; the account was changed
+	ActionAdded   = "added"   // a log server, or a way in, was added
+	ActionChanged = "changed" // logs go somewhere else; the account, or a way in, was changed
 	ActionGranted = "granted" // administrator rights
 	ActionReset   = "reset"   // the password was set by somebody else
 	ActionRoot    = "root"    // the account became root
+	ActionDNS     = "dns"     // the DNS servers
+	ActionManage  = "manage"  // how the device is managed from afar
+	ActionMachine = "machine" // a virtual machine, not its backup
 )
 
 // Why an event is not sure (Event.Unsure).
@@ -96,7 +99,7 @@ type Reads string
 // What a kind of device is read for.
 const (
 	ReadsChanges Reads = "changes" // sign-ins, and changes of settings and accounts
-	ReadsSignins Reads = "signins" // sign-ins only, in general words
+	ReadsSignins Reads = "signins" // sign-ins only
 	ReadsNone    Reads = "none"
 )
 

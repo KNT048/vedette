@@ -394,7 +394,7 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 	}
 	for i, x := range v.Steps {
-		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text,
+		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text, Detail: x.Detail,
 			Account: x.Account, Address: addrText(x.Address), SourceID: x.SourceID, Line: lineRef(x.Line, x.SourceID, x.LineAt), LineAt: formatOrNone(x.LineAt), Tell: x.Tell}
 		if x.SourceID != "" {
 			step.Source = w.Source(x.SourceID).Name

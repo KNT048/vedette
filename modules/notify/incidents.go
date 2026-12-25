@@ -759,7 +759,7 @@ func lastMessage(ctx context.Context, q dbtx, id string, ch channel.Type) (chann
 
 // readSteps is what happened in an access incident, in order.
 func readSteps(ctx context.Context, q dbtx, id string) ([]Step, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, at, until, count, type, level, text, account, address, source_id, source, line, activity FROM notify_incident_step
+	rows, err := q.QueryContext(ctx, `SELECT key, at, until, count, type, level, text, detail, account, address, source_id, source, line, activity FROM notify_incident_step
 		WHERE incident_id = ? ORDER BY at, rowid`, id)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident steps: %w", err)
@@ -769,7 +769,7 @@ func readSteps(ctx context.Context, q dbtx, id string) ([]Step, error) {
 	for rows.Next() {
 		var t Step
 		var level string
-		if err := rows.Scan(&t.Key, &t.At, &t.Until, &t.Count, &t.Type, &level, &t.Text, &t.Account, &t.Address, &t.SourceID, &t.Source, &t.Line, &t.Activity); err != nil {
+		if err := rows.Scan(&t.Key, &t.At, &t.Until, &t.Count, &t.Type, &level, &t.Text, &t.Detail, &t.Account, &t.Address, &t.SourceID, &t.Source, &t.Line, &t.Activity); err != nil {
 			return nil, fmt.Errorf("notify: read incident steps: %w", err)
 		}
 		t.Level = cmp.Or(Severity(level), Info)

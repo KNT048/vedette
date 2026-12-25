@@ -35,8 +35,10 @@ func TestStopsAndDeletions(t *testing.T) {
 		}
 	}
 	runRules(t, []ruleCase{
-		{name: "three backups deleted", level: LevelHigh, title: "deleted backups or stopped virtual machines on esx",
+		{name: "three backups deleted", level: LevelHigh, title: "root deleted backups on esx",
 			rows: three(signature.EventBackupDeleted, "root", inside, 0)},
+		{name: "machines stopped, then a backup deleted", level: LevelHigh, title: "root stopped virtual machines and deleted backups on esx",
+			rows: append(three(signature.EventVMOff, "root", inside, 0)[:2], stop(mins(3), signature.EventBackupDeleted, "root", inside, "nightly"))},
 		{name: "two are housekeeping", rows: three(signature.EventBackupDeleted, "root", inside, 0)[:2]},
 		{name: "one an hour is not many", rows: []Row{
 			stop(0, signature.EventBackupDeleted, "root", inside, "a"), stop(hour(1), signature.EventBackupDeleted, "root", inside, "b"),
@@ -841,7 +843,7 @@ func TestWhoIsNamedForAChangeAfterComingFromTheInternet(t *testing.T) {
 		t.Fatalf("%q", st.Title)
 	}
 	s = newSite(t).feed(accepted(0, "fw", "admin", "admin", outside, 0), change(mins(2), "fw", signature.EventAccessOpened, "admin", outside, "x"))
-	if st := s.person(); st.Title != "admin opened new access on fw from the internet" {
+	if st := s.person(); st.Title != "admin opened or changed access from outside on fw from the internet" {
 		t.Fatalf("%q", st.Title)
 	}
 }
@@ -890,12 +892,43 @@ func TestEveryRowHasItsSentence(t *testing.T) {
 		"Nguyễn signed in from 192.168.1.20 on fw":                         accepted(0, "fw", "", "Nguyễn", inside, 0),
 		"admin from 192.168.1.20 added the account bob on fw":              change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
 		"admin changed settings on fw (address not in the line)":           change(0, "fw", signature.EventSettings, "admin", "", "x"),
-		"Someone from 192.168.1.20 removed a snapshot of vm1 on esx":       change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
+		"Someone from 192.168.1.20 removed a snapshot on esx":              change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
 		"192.168.1.20 tried 15 devices inside the network, seen on mirror": scanRow(0, inside),
 	}
 	for want, r := range rows {
 		if got := text(r); got != want {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	// What exactly was done stands beside the sentence, unless the sentence says it.
+	for want, r := range map[string]Row{
+		"":                          change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
+		"Edit firewall.vip mail":    change(0, "fw", signature.EventAccessOpened, "admin", inside, "Edit firewall.vip mail"),
+		"bob; rm -rf /":             change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob; rm -rf /"),
+		"/usr/bin/curl http://x sh": change(0, "fw", signature.EventScriptAdded, "admin", inside, "/usr/bin/curl http://x\nsh"),
+	} {
+		if got := StepDetail(r); got != want {
+			t.Errorf("detail %q, want %q", got, want)
+		}
+	}
+	// A title and a step name what the line says, and both things when it does not say which.
+	did := func(typ, action string) string {
+		r := change(0, "fw", typ, "admin", inside, "x")
+		r.Action = action
+		return strings.TrimSuffix(strings.TrimPrefix(text(r), "admin from 192.168.1.20 "), " on fw")
+	}
+	for want, a := range map[string][2]string{
+		"opened new access":                        {signature.EventAccessOpened, signature.ActionAdded},
+		"changed what can be reached from outside": {signature.EventAccessOpened, signature.ActionChanged},
+		"opened or changed access from outside":    {signature.EventAccessOpened, ""},
+		"changed the DNS servers":                  {signature.EventMgmtChanged, signature.ActionDNS},
+		"changed remote management":                {signature.EventMgmtChanged, signature.ActionManage},
+		"deleted the logs":                         {signature.EventLoggingOff, signature.ActionCleared},
+		"deleted the virtual machine x":            {signature.EventBackupDeleted, signature.ActionMachine},
+		"deleted a backup or snapshot":             {signature.EventBackupDeleted, ""},
+	} {
+		if got := did(a[0], a[1]); got != want {
+			t.Errorf("%v: %q, want %q", a, got, want)
 		}
 	}
 	types := []string{signature.EventSignin, signature.EventSignout, signature.EventSession, signature.EventAccountAdded,

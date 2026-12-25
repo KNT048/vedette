@@ -28,7 +28,7 @@ const kept = {
 /** What Vedette reads from the lines of a source besides connections: sign-ins, changes, or nothing it knows by name. */
 export const SourceReads = z.enum(['changes', 'signins', 'none'])
 export const SourceCoverage = z.object({
-  reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event'),
+  reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event'),
   signin_at: iso.nullable().describe('The latest accepted sign-in read from this source; null when none was seen'),
   refused_at: iso.nullable().describe('The latest refused sign-in read from this source'),
   change_at: iso.nullable().describe('The latest change of settings, accounts or logging read from this source'),
@@ -184,6 +184,7 @@ export const ActivityItem = z.object({
   type: z.string().regex(/^[a-z_]{1,40}$/).describe('What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, snapshot_removed, backup_deleted, listed, scan. An open vocabulary'),
   ok: z.boolean().nullable().describe('signin: accepted (true) or refused; null for the others'),
   text: z.string().describe('One plain sentence, written by the box from the fields; never a raw line'),
+  detail: z.string().nullable().describe('What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known'),
   account: z.string().nullable(), address: z.string().nullable().describe('Where the person came from, never the device that sent the log'),
   device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
   source_id: z.string(), source_name: z.string(),

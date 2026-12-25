@@ -30,7 +30,7 @@ async function open(coverage: Partial<SourceCoverage> = {}) {
 }
 
 const row = (over: Partial<ActivityItem>): ActivityItem => ({
-  id: 'ev-9', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: false, text: 'Somebody tried to sign in as anna from 192.168.10.105 and was refused.',
+  id: 'ev-9', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: false, text: 'Somebody tried to sign in as anna from 192.168.10.105 and was refused.', detail: null,
   account: 'anna', address: '192.168.10.105', device: null, source_id: 'ls-1', source_name: 'FW-HQ', count: 1, line: null, story: null, weighty: false, reported: false, ...over,
 })
 

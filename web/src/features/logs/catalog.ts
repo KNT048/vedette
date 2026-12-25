@@ -1,11 +1,11 @@
 // The log source catalogue (S-LOG-1): each device type has a group, the protocols it can send, the level Vedette can read, the steps and the paste-in snippets.
 // The configuration is shown to the user in English. Each entry records its vendor documentation source in a `Source:` comment.
-// An honest convention: `reads: 'parsed'` only for a type with a real profile (modules/logs/data/profiles, checked in Go by TestCatalogReadsMatchProfiles); the rest are `stored` = stored, and search and the digest read them with the common pattern finder, not yet the device's own fields.
+// An honest convention: `reads` and `events` say what the box really reads from a type (modules/logs/data/profiles and data/events, checked in Go by TestCatalogReadsMatchProfiles). The lines of every type are stored, searched and in the digest.
 // The syntax was checked (2026-11) against the vendor documentation for: FortiOS, PAN-OS, Sophos Firewall, Check Point Log Exporter, Meraki, Synology,
 // NetScaler, Wazuh, Suricata, NXLog, MikroTik, pfSense, OPNsense. The other entries follow published stable syntax; the menu parts may change by version,
 // so each entry carries a note "check the vendor's documentation for your version" where needed.
 import type { KindId } from './kinds'
-import type { Proto } from './types'
+import type { Proto, SourceReads } from './types'
 
 export type GroupId = 'firewall' | 'vpn' | 'server' | 'nas' | 'security' | 'web' | 'switch' | 'other'
 export const GROUPS: GroupId[] = ['firewall', 'vpn', 'server', 'nas', 'security', 'web', 'switch', 'other']
@@ -30,21 +30,27 @@ export interface CatalogEntry {
   keywords: string
   /** The protocols the device can actually send; the first one is the default. */
   protos: Proto[]
+  /** parsed = the box reads the device's own connection lines (modules/logs/data/profiles); stored = it does not. */
   reads: 'parsed' | 'stored'
-  /** Failed SSH/PAM logins are read: shown with the parsed kinds. */
-  logins?: true
-  /** What Vedette reads from this source (parsed) or why it is only stored (stored). */
-  readsNote: string
+  /** Which events the box reads in its lines (modules/logs/data/events). */
+  events: SourceReads
+  /** What it reads besides these events. */
+  more?: string
   intro: string
   steps: (c: Ctx) => string[]
   snippets: (c: Ctx) => Snippet[]
   notes: string[]
 }
 
-const STORED = 'Stored and searchable. The digest finds new and unusual lines with a generic pattern finder; it does not read the fields of this device yet, and the bad-connection check does not use these lines yet.'
-// The failed-login rule reads the sshd and PAM lines of any source; these kinds are the machines that send them. Linux hosts also have the netfilter profile.
-const LOGINS = 'Failed logins: 5 failed SSH or PAM logins from one address within 10 minutes raise an incident, and a later accepted login from that address raises a high one. Every line is stored and searchable, and the digest finds new and unusual lines with a generic pattern finder; the bad-connection check does not use these lines yet.'
-const LINUX = 'Failed logins: 5 failed SSH or PAM logins from one address within 10 minutes raise an incident, and a later accepted login from that address raises a high one. Kernel firewall lines (UFW, or iptables LOG with a UFW or EdgeOS-style prefix) are read for the digest and bad-connection checks. Every line is stored and searchable, and the digest finds new and unusual lines with a generic pattern finder.'
+const EVENTS: Record<SourceReads, string> = {
+  changes: 'Sign-ins (who, from where, accepted or refused) and changes of settings and accounts.',
+  signins: 'Sign-ins only (who, from where, accepted or refused).',
+  none: 'No sign-ins yet: its lines are stored and searched, and the digest shows the new and unusual ones.',
+}
+/** What the box reads from a device of this kind, in words. */
+export const readsNote = (e: CatalogEntry) => (e.more ? `${EVENTS[e.events]} ${e.more}` : EVENTS[e.events])
+// Linux hosts: the firewall lines of the kernel.
+const LINUX = 'Connections: firewall lines of the kernel (UFW, or iptables LOG with a UFW or EdgeOS-style prefix), for the digest and the bad-connection check.'
 const at = (c: Ctx) => `${c.ip}:${c.port}`
 const rsyslogTarget = (c: Ctx, selector = '*.*') => `${selector} action(type="omfwd" target="${c.ip}" port="${c.port}" protocol="${c.proto === 'tcp' ? 'tcp' : 'udp'}")`
 const restartRsyslog: Snippet = { label: 'Terminal', code: 'sudo systemctl restart rsyslog' }
@@ -63,8 +69,8 @@ const E: CatalogEntry[] = [
   // ───────── Firewalls and routers ─────────
   {
     // Source: FortiOS CLI Reference, "config log syslogd setting" và "config log syslogd filter" (docs.fortinet.com, 7.4).
-    id: 'fortigate', group: 'firewall', name: 'FortiGate (FortiOS)', keywords: 'fortinet fortios fgt', protos: ['udp', 'tcp', 'tls'], reads: 'parsed',
-    readsNote: 'Reads traffic logs (source, destination, port, action) for the digest and bad-connection checks.',
+    id: 'fortigate', group: 'firewall', name: 'FortiGate (FortiOS)', keywords: 'fortinet fortios fgt', protos: ['udp', 'tcp', 'tls'], reads: 'parsed', events: 'changes',
+    more: 'Connections: traffic logs (source, destination, port, action), for the digest and the bad-connection check.',
     intro: 'Paste into the FortiGate CLI (the CLI Console button in the web UI, or SSH).',
     steps: () => ['Sign in to the FortiGate as an administrator and open the CLI.', 'Paste the first block to turn on syslog to the box.', 'Paste the second block if you only want information level and above.'],
     snippets: (c) => [
@@ -79,8 +85,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Sophos Firewall Help, "Add a syslog server" (Configure > System services > Log settings); API SyslogServers (docs.sophos.com).
-    id: 'sophos', group: 'firewall', name: 'Sophos Firewall (XG / XGS)', keywords: 'sophos xg xgs sfos', protos: ['udp'], reads: 'parsed',
-    readsNote: 'Reads firewall rule and web filter lines (source, destination, domain, allowed or denied) for the digest and bad-connection checks. Other log types are stored and read by the generic pattern finder.',
+    id: 'sophos', group: 'firewall', name: 'Sophos Firewall (XG / XGS)', keywords: 'sophos xg xgs sfos', protos: ['udp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: firewall rule and web filter lines (source, destination, domain, allowed or denied), for the digest and the bad-connection check.',
     intro: 'Sophos Firewall is set up in the web admin console; there is no command to paste.',
     steps: (c) => [
       'Go to Configure, System services, Log settings.',
@@ -93,8 +99,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: PAN-OS Administrator's Guide, "Configure Syslog Monitoring" (docs.paloaltonetworks.com).
-    id: 'paloalto', group: 'firewall', name: 'Palo Alto Networks (PAN-OS)', keywords: 'palo alto pan-os panos ngfw', protos: ['udp', 'tcp', 'tls'], reads: 'parsed',
-    readsNote: 'Reads TRAFFIC logs (source, destination, action) in the default CSV format for the digest and bad-connection checks. Threat, URL and system logs are stored and read by the generic pattern finder.',
+    id: 'paloalto', group: 'firewall', name: 'Palo Alto Networks (PAN-OS)', keywords: 'palo alto pan-os panos ngfw', protos: ['udp', 'tcp', 'tls'], reads: 'parsed', events: 'changes',
+    more: 'Connections: TRAFFIC logs (source, destination, action) in the default CSV format, for the digest and the bad-connection check.',
     intro: 'PAN-OS is set up in the web interface: a syslog server profile, then a log forwarding profile used by your security rules.',
     steps: (c) => [
       `Go to Device, Server Profiles, Syslog and press Add. Name it vedette, add a server: IP ${c.ip}, transport ${c.proto === 'tls' ? 'SSL' : c.proto.toUpperCase()}, port ${c.port}, format ${c.proto === 'udp' ? 'BSD' : 'IETF'}, facility LOG_USER.`,
@@ -108,8 +114,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Cisco ASA Series CLI Configuration Guide, "Logging" (cisco.com).
-    id: 'cisco-asa', group: 'firewall', name: 'Cisco ASA', keywords: 'cisco asa adaptive security appliance firepower asa', protos: ['udp', 'tcp'], reads: 'parsed',
-    readsNote: 'Reads outbound connection messages (302013, 302015) and access-list denies (106023, 106100) for the digest and bad-connection checks. Other messages are stored and read by the generic pattern finder.',
+    id: 'cisco-asa', group: 'firewall', name: 'Cisco ASA', keywords: 'cisco asa adaptive security appliance firepower asa', protos: ['udp', 'tcp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: outbound connection messages (302013, 302015) and access-list denies (106023, 106100), for the digest and the bad-connection check.',
     intro: 'Paste into the ASA CLI in global configuration mode. Replace inside with the interface that can reach the box.',
     steps: () => ['Open the CLI (console or SSH) and enter configure terminal.', 'Paste the block, replacing inside with the name of the interface that reaches the box.', 'Save with write memory.'],
     snippets: (c) => [{ label: 'ASA CLI', code: ['logging enable', 'logging timestamp', 'logging trap informational', `logging host inside ${c.ip} ${c.proto === 'tcp' ? 'tcp' : 'udp'}/${c.port}`, 'logging device-id hostname'].join('\n') }],
@@ -117,7 +123,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Cisco Secure Firewall Management Center Administration Guide, "Configure Syslog" (Platform Settings).
-    id: 'cisco-ftd', group: 'firewall', name: 'Cisco Secure Firewall (FTD / FMC)', keywords: 'cisco ftd fmc firepower threat defense secure firewall', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'cisco-ftd', group: 'firewall', name: 'Cisco Secure Firewall (FTD / FMC)', keywords: 'cisco ftd fmc firepower threat defense secure firewall', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Firepower Threat Defense is set up in the Management Center, not on the device.',
     steps: (c) => [
       'In the Management Center go to Devices, Platform Settings and edit the policy used by this firewall.',
@@ -130,13 +136,13 @@ const E: CatalogEntry[] = [
     notes: ['Menu names follow FMC 7.x; check the Cisco documentation for your release.'],
   },
   {
-    id: 'cisco-ios', group: 'firewall', name: 'Cisco IOS / IOS-XE router', keywords: 'cisco ios ios-xe isr asr catalyst router', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'cisco-ios', group: 'firewall', name: 'Cisco IOS / IOS-XE router', keywords: 'cisco ios ios-xe isr asr catalyst router', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the router CLI in configuration mode.', steps: ciosSteps, snippets: ciosSnippets,
     notes: ['Add logging source-interface <interface> if the box only accepts logs from one address.'],
   },
   {
     // Source: Meraki documentation, "Syslog Server Overview and Configuration" (documentation.meraki.com).
-    id: 'meraki', group: 'firewall', name: 'Cisco Meraki (MX / MR / MS)', keywords: 'meraki mx mr ms dashboard', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'meraki', group: 'firewall', name: 'Cisco Meraki (MX / MR / MS)', keywords: 'meraki mx mr ms dashboard', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Meraki is set up in the Dashboard; there is no command to paste.',
     steps: (c) => [
       'In the Dashboard open Network-wide, Configure, General (in single-type networks the section is called Logging).',
@@ -149,8 +155,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: MikroTik RouterOS manual, "Log" (manual.mikrotik.com): syslog always goes over UDP.
-    id: 'mikrotik', group: 'firewall', name: 'MikroTik (RouterOS)', keywords: 'mikrotik routeros winbox ccr rb hap', protos: ['udp'], reads: 'parsed',
-    readsNote: 'Reads firewall log lines (source, destination, port) for the digest and bad-connection checks.',
+    id: 'mikrotik', group: 'firewall', name: 'MikroTik (RouterOS)', keywords: 'mikrotik routeros winbox ccr rb hap', protos: ['udp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: firewall log lines (source, destination, port), for the digest and the bad-connection check.',
     intro: 'Paste into the Terminal in WinBox, or SSH to the router.',
     steps: () => ['Open Terminal.', 'Paste all four lines. The first creates the destination, the other three choose which logs to send.'],
     snippets: (c) => [{ label: 'RouterOS terminal', code: [`/system logging action add name=vedette target=remote remote=${c.ip} remote-port=${c.port}`, '/system logging add action=vedette topics=firewall', '/system logging add action=vedette topics=info', '/system logging add action=vedette topics=critical'].join('\n') }],
@@ -158,8 +164,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Netgate pfSense documentation, "Remote Logging with Syslog": pfSense sends UDP only.
-    id: 'pfsense', group: 'firewall', name: 'pfSense', keywords: 'pfsense netgate', protos: ['udp'], reads: 'parsed',
-    readsNote: 'Reads firewall log lines (filterlog: source, destination, pass or block) for the digest and bad-connection checks. System lines are stored and read by the generic pattern finder.',
+    id: 'pfsense', group: 'firewall', name: 'pfSense', keywords: 'pfsense netgate', protos: ['udp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: firewall log lines (filterlog: source, destination, pass or block), for the digest and the bad-connection check.',
     intro: 'pfSense is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to Status, System Logs, tab Settings.',
@@ -173,8 +179,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: OPNsense manual, "Settings, Logging, Remote" (docs.opnsense.org).
-    id: 'opnsense', group: 'firewall', name: 'OPNsense', keywords: 'opnsense deciso', protos: ['udp', 'tcp', 'tls'], reads: 'parsed',
-    readsNote: 'Reads firewall log lines (filterlog: source, destination, pass or block) for the digest and bad-connection checks. System lines are stored and read by the generic pattern finder.',
+    id: 'opnsense', group: 'firewall', name: 'OPNsense', keywords: 'opnsense deciso', protos: ['udp', 'tcp', 'tls'], reads: 'parsed', events: 'changes',
+    more: 'Connections: firewall log lines (filterlog: source, destination, pass or block), for the digest and the bad-connection check.',
     intro: 'OPNsense is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to System, Settings, Logging, tab Remote, and press the plus sign.',
@@ -187,8 +193,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: SonicWall SonicOS 7 Administration Guide, "Log > Syslog" (sonicwall.com/support).
-    id: 'sonicwall', group: 'firewall', name: 'SonicWall (SonicOS)', keywords: 'sonicwall tz nsa nsv sonicos', protos: ['udp'], reads: 'parsed',
-    readsNote: 'Reads Connection Opened lines (source, destination) for the digest and bad-connection checks. Dropped packets and other messages are stored and read by the generic pattern finder.',
+    id: 'sonicwall', group: 'firewall', name: 'SonicWall (SonicOS)', keywords: 'sonicwall tz nsa nsv sonicos', protos: ['udp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: Connection Opened lines (source, destination), for the digest and the bad-connection check.',
     intro: 'SonicWall is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to Device, Log, Syslog (SonicOS 6.5: Log, Syslog) and press Add.',
@@ -200,7 +206,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: WatchGuard Fireware Help, "Configure Logging and Notification" (watchguard.com).
-    id: 'watchguard', group: 'firewall', name: 'WatchGuard (Fireware)', keywords: 'watchguard firebox fireware', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'watchguard', group: 'firewall', name: 'WatchGuard (Fireware)', keywords: 'watchguard firebox fireware', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'WatchGuard is set up in Fireware Web UI; there is no command to paste.',
     steps: (c) => [
       'Go to System, Logging, tab Syslog Server.',
@@ -213,7 +219,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Check Point R81 CLI Reference Guide, "cp_log_export" (sc1.checkpoint.com).
-    id: 'checkpoint', group: 'firewall', name: 'Check Point (Log Exporter)', keywords: 'check point checkpoint gaia smartconsole', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'checkpoint', group: 'firewall', name: 'Check Point (Log Exporter)', keywords: 'check point checkpoint gaia smartconsole', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Run on the Check Point management server or log server (Gaia expert mode). Log Exporter sends the logs the server receives.',
     steps: () => ['Open an SSH session to the management or log server and enter expert mode.', 'Paste the block.', 'Check that it is running with cp_log_export show.'],
     snippets: (c) => [{ label: 'Gaia expert mode', code: [`cp_log_export add name vedette target-server ${c.ip} target-port ${c.port} protocol ${c.proto === 'tcp' ? 'tcp' : 'udp'} format syslog`, 'cp_log_export restart name vedette'].join('\n') }],
@@ -221,7 +227,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Juniper TechLibrary, "Configuring System Logging" and "Configure Security Log Stream" (juniper.net).
-    id: 'juniper-srx', group: 'firewall', name: 'Juniper SRX (Junos)', keywords: 'juniper srx junos', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'juniper-srx', group: 'firewall', name: 'Juniper SRX (Junos)', keywords: 'juniper srx junos', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the Junos CLI in configuration mode. Replace <srx-interface-ip> with the SRX address the box should see.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the first block for system logs and the second for traffic (security) logs.', 'Run commit.'],
     snippets: (c) => [
@@ -232,7 +238,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Huawei USG / AR Configuration Guide, "Information Center" (info.support.huawei.com).
-    id: 'huawei', group: 'firewall', name: 'Huawei USG / AR', keywords: 'huawei usg ar vrp eudemon', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'huawei', group: 'firewall', name: 'Huawei USG / AR', keywords: 'huawei usg ar vrp eudemon', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Paste into the device CLI in system view.',
     steps: () => ['Open the CLI and enter system-view.', 'Paste the block, then save with save.'],
     snippets: (c) => [{ label: 'VRP CLI', code: ['info-center enable', `info-center loghost ${c.ip} port ${c.port} facility local5`].join('\n') }],
@@ -240,7 +246,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: DrayTek Vigor manual, "System Maintenance > SysLog / Mail Alert Setup" (draytek.com).
-    id: 'draytek', group: 'firewall', name: 'DrayTek Vigor', keywords: 'draytek vigor 2865 2927 2962', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'draytek', group: 'firewall', name: 'DrayTek Vigor', keywords: 'draytek vigor 2865 2927 2962', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'DrayTek Vigor is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to System Maintenance, SysLog / Mail Alert Setup.',
@@ -253,8 +259,8 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Ubiquiti Help Center (UniFi Network, "Remote Logging") và EdgeOS User Guide, "System, Syslog".
-    id: 'ubiquiti', group: 'firewall', name: 'Ubiquiti UniFi gateway / EdgeRouter', keywords: 'ubiquiti unifi udm usg ucg edgerouter edgeos', protos: ['udp'], reads: 'parsed',
-    readsNote: 'Reads firewall log lines of the kernel (source, destination, allowed or dropped, by the rule-set name in the log prefix) for the digest and bad-connection checks. Turn on logging in the firewall rules you want to see.',
+    id: 'ubiquiti', group: 'firewall', name: 'Ubiquiti UniFi gateway / EdgeRouter', keywords: 'ubiquiti unifi udm usg ucg edgerouter edgeos', protos: ['udp'], reads: 'parsed', events: 'changes',
+    more: 'Connections: firewall log lines of the kernel (source, destination, allowed or dropped, by the rule-set name in the log prefix), for the digest and the bad-connection check. Turn on logging in the firewall rules you want to see.',
     intro: 'A UniFi gateway sends logs through the UniFi Network application; an EdgeRouter has a CLI.',
     steps: (c) => [
       `UniFi: open Settings, System (some versions: Control Plane, Integrations) and find Remote Logging or Activity Logging (Syslog). Enable it, enter ${c.ip} and port ${c.port}.`,
@@ -266,7 +272,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Zyxel USG FLEX / ATP User's Guide, "Log and Report > Log Settings" (zyxel.com).
-    id: 'zyxel', group: 'firewall', name: 'Zyxel USG / ATP', keywords: 'zyxel usg flex atp zywall', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'zyxel', group: 'firewall', name: 'Zyxel USG / ATP', keywords: 'zyxel usg flex atp zywall', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Zyxel is set up in the web interface; there is no command to paste.',
     steps: (c) => [
       'Go to Configuration, Log & Report, Log Settings, tab Remote Server, and edit Remote Server 1.',
@@ -279,7 +285,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: TP-Link Omada SDN Controller User Guide, "Log Settings / Remote Logging" (omadanetworks.com).
-    id: 'omada', group: 'firewall', name: 'TP-Link Omada', keywords: 'tp-link omada tplink er605 oc200', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'omada', group: 'firewall', name: 'TP-Link Omada', keywords: 'tp-link omada tplink er605 oc200', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Omada is set up in the Omada controller; there is no command to paste.',
     steps: (c) => [
       'Open the Omada controller and go to Settings, then the Log Settings page (under Controller Settings, Maintenance in newer versions).',
@@ -292,7 +298,7 @@ const E: CatalogEntry[] = [
   // ───────── VPN and remote access ─────────
   {
     // Source: Ivanti Connect Secure Administration Guide, "Configuring Syslog Servers" (System > Log/Monitoring).
-    id: 'ivanti', group: 'vpn', name: 'Ivanti Connect Secure', keywords: 'ivanti pulse secure connect secure ics vpn', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'ivanti', group: 'vpn', name: 'Ivanti Connect Secure', keywords: 'ivanti pulse secure connect secure ics vpn', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Ivanti Connect Secure is set up in the admin console; there is no command to paste.',
     steps: (c) => [
       'Go to System, Log/Monitoring, Events, tab Settings. Repeat later for User Access and Admin Access.',
@@ -304,7 +310,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: NetScaler documentation, "Configuring NetScaler appliance for audit logging" (docs.netscaler.com).
-    id: 'netscaler', group: 'vpn', name: 'Citrix NetScaler (ADC / Gateway)', keywords: 'citrix netscaler adc gateway', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'netscaler', group: 'vpn', name: 'Citrix NetScaler (ADC / Gateway)', keywords: 'citrix netscaler adc gateway', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the NetScaler CLI (SSH as nsroot or another super user).',
     steps: () => ['Open the CLI.', 'Paste the block. The first line creates the destination, the second a policy that matches everything, the third turns it on globally.'],
     snippets: (c) => [{ label: 'NetScaler CLI', code: [`add audit syslogAction vedette ${c.ip} -serverPort ${c.port} -logLevel ALL${c.proto === 'tcp' ? ' -transport TCP' : ''}`, 'add audit syslogPolicy vedette-policy true vedette', 'bind system global vedette-policy -priority 100', 'save ns config'].join('\n') }],
@@ -312,7 +318,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: OpenVPN Access Server System Administration Guide, "Logging" (openvpn.net): AS writes its log to /var/log/openvpnas.log.
-    id: 'openvpn-as', group: 'vpn', name: 'OpenVPN Access Server', keywords: 'openvpn access server openvpnas', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'openvpn-as', group: 'vpn', name: 'OpenVPN Access Server', keywords: 'openvpn access server openvpnas', protos: ['udp', 'tcp'], reads: 'stored', events: 'signins',
     intro: 'Access Server writes its log to a file on its own Linux host. rsyslog on that host forwards the file to the box.',
     steps: () => ['SSH to the Access Server host.', 'Create the rsyslog file below.', 'Restart rsyslog.'],
     snippets: (c) => [
@@ -325,8 +331,8 @@ const E: CatalogEntry[] = [
   // ───────── Servers and operating systems ─────────
   {
     // Source: NXLog Documentation, "Collecting logs from Windows Event Log" and "xm_syslog" (docs.nxlog.co).
-    id: 'windows', group: 'server', name: 'Windows (via NXLog Community Edition)', keywords: 'windows server event log nxlog active directory domain controller', protos: ['udp', 'tcp'], reads: 'parsed',
-    readsNote: 'Reads sign-ins (4624, 4625, 4771, 4776), accounts and group members (4720 to 4756), new services and scheduled tasks, audit policy changes, cleared logs (1102, 104) and the deletion of shadow copies and backups (4688).',
+    id: 'windows', group: 'server', name: 'Windows (via NXLog Community Edition)', keywords: 'windows server event log nxlog active directory domain controller', protos: ['udp', 'tcp'], reads: 'parsed', events: 'changes',
+    more: 'Also new services and scheduled tasks, changes of the audit policy, cleared logs and the deletion of shadow copies and backups.',
     intro: 'Windows cannot send syslog by itself. Install NXLog Community Edition, a free tool that reads the Event Log and sends it to the box.',
     steps: () => [
       'Download NXLog Community Edition (the .msi file) from the NXLog site and install it on this Windows machine.',
@@ -372,7 +378,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: rsyslog documentation, "omfwd: syslog forwarding output module" (rsyslog.com/doc).
-    id: 'linux-rsyslog', group: 'server', name: 'Linux (rsyslog)', keywords: 'linux ubuntu debian centos rhel rocky alma rsyslog server', protos: ['udp', 'tcp'], reads: 'parsed', logins: true, readsNote: LINUX,
+    id: 'linux-rsyslog', group: 'server', name: 'Linux (rsyslog)', keywords: 'linux ubuntu debian centos rhel rocky alma rsyslog server', protos: ['udp', 'tcp'], reads: 'parsed', events: 'changes', more: LINUX,
     intro: 'Most Linux servers already run rsyslog. Add one forwarding rule and restart it.',
     steps: () => ['SSH to the server.', 'Create the file below.', 'Restart rsyslog, then send a test line.'],
     snippets: (c) => [{ label: '/etc/rsyslog.d/60-vedette.conf', code: rsyslogTarget(c) }, restartRsyslog, testLogger],
@@ -380,7 +386,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: systemd journald.conf(5) ForwardToSyslog and rsyslog imuxsock/imjournal.
-    id: 'linux-journald', group: 'server', name: 'Linux (systemd-journald via rsyslog)', keywords: 'journald journalctl systemd', protos: ['udp', 'tcp'], reads: 'parsed', logins: true, readsNote: LINUX,
+    id: 'linux-journald', group: 'server', name: 'Linux (systemd-journald via rsyslog)', keywords: 'journald journalctl systemd', protos: ['udp', 'tcp'], reads: 'parsed', events: 'changes', more: LINUX,
     intro: 'journald keeps logs in its own store. Forward them to rsyslog, and rsyslog sends them to the box.',
     steps: () => ['Install rsyslog if it is missing (sudo apt install rsyslog, or sudo dnf install rsyslog).', 'Create the two files below.', 'Restart journald and rsyslog.'],
     snippets: (c) => [
@@ -392,7 +398,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: syslog-ng Open Source Edition Administration Guide, "network() destination" (syslog-ng.com).
-    id: 'syslog-ng', group: 'server', name: 'syslog-ng', keywords: 'syslog-ng syslogng balabit', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'syslog-ng', group: 'server', name: 'syslog-ng', keywords: 'syslog-ng syslogng balabit', protos: ['udp', 'tcp'], reads: 'parsed', events: 'changes', more: LINUX,
     intro: 'Add a network destination and a log path to syslog-ng.',
     steps: () => ['Create the file below (on many systems files in /etc/syslog-ng/conf.d are included).', 'Restart syslog-ng.'],
     snippets: (c) => [
@@ -405,7 +411,7 @@ const E: CatalogEntry[] = [
   // ───────── NAS and virtualisation ─────────
   {
     // Source: Synology Knowledge Center, DSM Help, "Log Center > Log Sending" (kb.synology.com).
-    id: 'synology', group: 'nas', name: 'Synology DSM (Log Center)', keywords: 'synology dsm diskstation nas log center', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'synology', group: 'nas', name: 'Synology DSM (Log Center)', keywords: 'synology dsm diskstation nas log center', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Synology is set up in DSM; there is no command to paste. Log Center must be installed from Package Center.',
     steps: (c) => [
       'Open Log Center and go to Log Sending.',
@@ -417,7 +423,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: QNAP, "QuLog Center" và FAQ "What kind of syslog format can QNAP NAS receive and send?" (qnap.com).
-    id: 'qnap', group: 'nas', name: 'QNAP (QuLog Center)', keywords: 'qnap qts quts qulog nas', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'qnap', group: 'nas', name: 'QNAP (QuLog Center)', keywords: 'qnap qts quts qulog nas', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'QNAP is set up in QuLog Center; there is no command to paste.',
     steps: (c) => [
       'Open QuLog Center and go to Log Sender, then Send to Syslog Server (RFC 3164) or Send to QuLog Center (RFC 5424).',
@@ -429,7 +435,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: VMware ESXi documentation, "Configure Syslog on ESXi Hosts" (docs.vmware.com / techdocs.broadcom.com).
-    id: 'esxi', group: 'nas', name: 'VMware ESXi', keywords: 'vmware esxi vsphere host hypervisor', protos: ['udp', 'tcp', 'tls'], reads: 'stored', readsNote: STORED,
+    id: 'esxi', group: 'nas', name: 'VMware ESXi', keywords: 'vmware esxi vsphere host hypervisor', protos: ['udp', 'tcp', 'tls'], reads: 'stored', events: 'changes',
     intro: 'Run on the ESXi host (SSH or the ESXi shell).',
     steps: () => ['Enable SSH on the host or open the shell from the console.', 'Paste the block.'],
     snippets: (c) => [{ label: 'ESXi shell', code: [`esxcli system syslog config set --loghost='${c.proto === 'tls' ? 'ssl' : c.proto}://${c.ip}:${c.port}'`, 'esxcli system syslog reload', 'esxcli network firewall ruleset set --ruleset-id=syslog --enabled=true', 'esxcli network firewall refresh'].join('\n') }],
@@ -437,7 +443,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Proxmox VE Administration Guide, "System Software Updates / Logging": PVE writes to journald; forwarded with rsyslog.
-    id: 'proxmox', group: 'nas', name: 'Proxmox VE', keywords: 'proxmox pve virtualization', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'proxmox', group: 'nas', name: 'Proxmox VE', keywords: 'proxmox pve virtualization', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Proxmox VE logs to journald and has no remote syslog setting in its interface. Install rsyslog on the host and forward from there.',
     steps: () => ['SSH to the Proxmox host as root.', 'Install rsyslog, create the file below and restart.'],
     snippets: (c) => [
@@ -451,7 +457,7 @@ const E: CatalogEntry[] = [
   // ───────── Security tools ─────────
   {
     // Source: Suricata documentation, "Eve JSON Output" (docs.suricata.io 7.0): filetype syslog, identity, facility, level.
-    id: 'suricata', group: 'security', name: 'Suricata', keywords: 'suricata ids ips eve', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'suricata', group: 'security', name: 'Suricata', keywords: 'suricata ids ips eve', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Suricata writes eve events to the local syslog of the machine running it. rsyslog on that machine forwards them to the box.',
     steps: () => ['Edit the eve-log section in suricata.yaml as in the first block.', 'Create the rsyslog file as in the second block to forward facility local5 to the box.', 'Run the restart command in the third block.'],
     snippets: (c) => [
@@ -463,7 +469,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Zeek documentation, "Log Files" and policy/tuning/json-logs; rsyslog imfile.
-    id: 'zeek', group: 'security', name: 'Zeek', keywords: 'zeek bro network monitor', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'zeek', group: 'security', name: 'Zeek', keywords: 'zeek bro network monitor', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Zeek writes log files, not syslog. Switch them to JSON and let rsyslog on the same machine forward the files.',
     steps: () => ['Add the JSON policy to local.zeek and redeploy (zeekctl deploy).', 'Create the rsyslog file below. Add one input line per log you want (conn.log, dns.log, notice.log).', 'Restart rsyslog.'],
     snippets: (c) => [
@@ -475,7 +481,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Wazuh documentation, "Alert management > Syslog output" (documentation.wazuh.com): the <syslog_output> block in ossec.conf.
-    id: 'wazuh', group: 'security', name: 'Wazuh manager (forward alerts)', keywords: 'wazuh ossec siem manager', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'wazuh', group: 'security', name: 'Wazuh manager (forward alerts)', keywords: 'wazuh ossec siem manager', protos: ['udp'], reads: 'stored', events: 'none',
     intro: 'Run on the Wazuh manager. It forwards the alerts it generates to the box.',
     steps: () => ['Open /var/ossec/etc/ossec.conf on the manager.', 'Add the block inside <ossec_config>.', 'Restart the manager.'],
     snippets: (c) => [
@@ -486,7 +492,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: CrowdSec documentation: there is no syslog output; it writes /var/log/crowdsec.log.
-    id: 'crowdsec', group: 'security', name: 'CrowdSec', keywords: 'crowdsec bouncer ids', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'crowdsec', group: 'security', name: 'CrowdSec', keywords: 'crowdsec bouncer ids', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'CrowdSec has no syslog output. Forward its log file with rsyslog on the same machine.',
     steps: () => ['Create the rsyslog file below.', 'Restart rsyslog.'],
     snippets: (c) => [
@@ -499,7 +505,7 @@ const E: CatalogEntry[] = [
   // ───────── Web, proxy, DNS and mail ─────────
   {
     // Source: nginx documentation, "Configuring Logging" (nginx.org): access_log syslog:server=...; UDP only.
-    id: 'nginx', group: 'web', name: 'nginx', keywords: 'nginx web server reverse proxy', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'nginx', group: 'web', name: 'nginx', keywords: 'nginx web server reverse proxy', protos: ['udp'], reads: 'stored', events: 'none',
     intro: 'Add syslog targets to the nginx config. nginx sends syslog over UDP only.',
     steps: () => ['Edit nginx.conf (or the site file) and add the two lines in the http block.', 'Test with nginx -t and reload.'],
     snippets: (c) => [
@@ -510,7 +516,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Apache HTTP Server documentation, "Log Files" (httpd.apache.org): ErrorLog syslog, CustomLog piped to logger.
-    id: 'apache', group: 'web', name: 'Apache httpd', keywords: 'apache httpd apache2 web server', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'apache', group: 'web', name: 'Apache httpd', keywords: 'apache httpd apache2 web server', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Apache logs to syslog locally; rsyslog on the same machine forwards to the box.',
     steps: () => ['Edit the Apache config (VirtualHost or apache2.conf) with the two lines.', 'Create the rsyslog file and restart both services.'],
     snippets: (c) => [
@@ -522,7 +528,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Squid documentation, "access_log" (squid-cache.org): access_log syslog:facility.priority.
-    id: 'squid', group: 'web', name: 'Squid proxy', keywords: 'squid proxy cache', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'squid', group: 'web', name: 'Squid proxy', keywords: 'squid proxy cache', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Squid writes access logs to syslog locally; rsyslog on the same machine forwards them.',
     steps: () => ['Edit squid.conf and add the access_log line.', 'Create the rsyslog file and restart both services.'],
     snippets: (c) => [
@@ -534,7 +540,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Pi-hole documentation, "Log files" (/var/log/pihole/pihole.log) và dnsmasq log-facility.
-    id: 'pihole', group: 'web', name: 'Pi-hole / dnsmasq', keywords: 'pihole pi-hole dnsmasq dns sinkhole', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'pihole', group: 'web', name: 'Pi-hole / dnsmasq', keywords: 'pihole pi-hole dnsmasq dns sinkhole', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Pi-hole writes its DNS query log to a file. rsyslog on the same machine forwards the file.',
     steps: () => ['Create the rsyslog file below.', 'Restart rsyslog.'],
     snippets: (c) => [
@@ -545,7 +551,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: BIND 9 Administrator Reference Manual, "logging statement" (bind9.readthedocs.io).
-    id: 'bind', group: 'web', name: 'BIND (named)', keywords: 'bind named dns server', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'bind', group: 'web', name: 'BIND (named)', keywords: 'bind named dns server', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'BIND logs to local syslog with a channel; rsyslog on the same machine forwards it.',
     steps: () => ['Add the logging block to named.conf (or named.conf.options).', 'Create the rsyslog file, reload BIND and restart rsyslog.'],
     snippets: (c) => [
@@ -557,7 +563,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Microsoft Learn, "DNS logging and diagnostics" (channel Microsoft-Windows-DNSServer/Audit) and NXLog im_msvistalog.
-    id: 'windows-dns', group: 'web', name: 'Windows DNS Server (via NXLog)', keywords: 'windows dns server microsoft dns nxlog', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'windows-dns', group: 'web', name: 'Windows DNS Server (via NXLog)', keywords: 'windows dns server microsoft dns nxlog', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Use NXLog Community Edition on the DNS server to send the DNS audit events.',
     steps: () => ['Install NXLog Community Edition on the DNS server.', 'Append the block to nxlog.conf (keep the top of the file).', 'Restart the NXLog service.'],
     snippets: (c) => [
@@ -568,7 +574,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Postfix documentation, "Postfix logging": logs through syslog, facility mail.
-    id: 'postfix', group: 'web', name: 'Postfix', keywords: 'postfix mail smtp mta', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'postfix', group: 'web', name: 'Postfix', keywords: 'postfix mail smtp mta', protos: ['udp', 'tcp'], reads: 'stored', events: 'none',
     intro: 'Postfix logs to the mail facility of local syslog. rsyslog on the same machine forwards it.',
     steps: () => ['Create the rsyslog file below.', 'Restart rsyslog.'],
     snippets: (c) => [{ label: '/etc/rsyslog.d/60-vedette.conf', code: rsyslogTarget(c, 'mail.*') }, restartRsyslog],
@@ -577,12 +583,12 @@ const E: CatalogEntry[] = [
 
   // ───────── Switches and Wi-Fi ─────────
   {
-    id: 'cisco-switch', group: 'switch', name: 'Cisco Catalyst switch (IOS / IOS-XE)', keywords: 'cisco catalyst switch 2960 9200 9300', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'cisco-switch', group: 'switch', name: 'Cisco Catalyst switch (IOS / IOS-XE)', keywords: 'cisco catalyst switch 2960 9200 9300', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the switch CLI in configuration mode.', steps: ciosSteps, snippets: ciosSnippets, notes: [],
   },
   {
     // Source: Aruba AOS-CX Command-Line Interface Guide, "logging" (arubanetworks.com).
-    id: 'aruba-cx', group: 'switch', name: 'Aruba switch (AOS-CX)', keywords: 'aruba aos-cx cx 6000 6100 6300', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'aruba-cx', group: 'switch', name: 'Aruba switch (AOS-CX)', keywords: 'aruba aos-cx cx 6000 6100 6300', protos: ['udp', 'tcp'], reads: 'stored', events: 'signins',
     intro: 'Paste into the AOS-CX CLI in configuration mode.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the line, then save with write memory.'],
     snippets: (c) => [{ label: 'AOS-CX CLI', code: `logging ${c.ip} ${c.proto === 'tcp' ? 'tcp' : 'udp'} ${c.port} severity info` }],
@@ -590,7 +596,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: HPE ArubaOS-Switch Management and Configuration Guide, "Event Log / Debug and Syslog".
-    id: 'hpe-procurve', group: 'switch', name: 'HPE / Aruba switch (ArubaOS-Switch, ProCurve)', keywords: 'hpe procurve aruba 2530 2930 arubaos-switch', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'hpe-procurve', group: 'switch', name: 'HPE / Aruba switch (ArubaOS-Switch, ProCurve)', keywords: 'hpe procurve aruba 2530 2930 arubaos-switch', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Paste into the switch CLI in configuration mode.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the block, then save with write memory.'],
     snippets: (c) => [{ label: 'ArubaOS-Switch CLI', code: [`logging ${c.ip}`, 'logging facility local5', 'logging severity info'].join('\n') }],
@@ -598,7 +604,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: HPE FlexNetwork Comware 7 Network Management and Monitoring Configuration Guide, "Information center".
-    id: 'hpe-comware', group: 'switch', name: 'HPE Comware / H3C switch', keywords: 'hpe comware h3c 1910 1950 5130 5140', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'hpe-comware', group: 'switch', name: 'HPE Comware / H3C switch', keywords: 'hpe comware h3c 1910 1950 5130 5140', protos: ['udp'], reads: 'stored', events: 'signins',
     intro: 'Paste into the switch CLI in system view.',
     steps: () => ['Open the CLI and enter system-view.', 'Paste the block, then save.'],
     snippets: (c) => [{ label: 'Comware CLI', code: ['info-center enable', `info-center loghost ${c.ip} port ${c.port} facility local5`].join('\n') }],
@@ -606,7 +612,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Ubiquiti Help Center, "UniFi Network Settings: System, Remote Logging".
-    id: 'unifi', group: 'switch', name: 'UniFi switches and access points (controller)', keywords: 'unifi controller switch access point uap usw', protos: ['udp'], reads: 'stored', readsNote: STORED,
+    id: 'unifi', group: 'switch', name: 'UniFi switches and access points (controller)', keywords: 'unifi controller switch access point uap usw', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'UniFi devices send syslog under the control of the UniFi Network application.',
     steps: (c) => [
       'Open the UniFi Network application and go to Settings, System (some versions: Control Plane, Integrations).',
@@ -619,14 +625,14 @@ const E: CatalogEntry[] = [
 
   // ───────── Other and generic ─────────
   {
-    id: 'syslog-generic', group: 'other', name: 'Other device (standard syslog, RFC 3164 / 5424)', keywords: 'syslog generic other rfc 3164 5424 unknown', protos: ['udp', 'tcp', 'tls'], reads: 'stored', logins: true, readsNote: LOGINS,
+    id: 'syslog-generic', group: 'other', name: 'Other device (standard syslog, RFC 3164 / 5424)', keywords: 'syslog generic other rfc 3164 5424 unknown', protos: ['udp', 'tcp', 'tls'], reads: 'stored', events: 'signins',
     intro: 'Any device or program that can send standard syslog works. Point it at the address below.',
     steps: (c) => [`Find the remote syslog (or log server) setting in the device and enter ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`, 'Choose the log types to send and save.'],
     snippets: (c) => [{ label: 'Where to send', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`, 'Format: RFC 3164 or RFC 5424'].join('\n') }],
     notes: ['Vedette keeps the line text and time. It does not read device-specific fields from this source.'],
   },
   {
-    id: 'cef-leef', group: 'other', name: 'Other device (CEF or LEEF over syslog)', keywords: 'cef leef arcsight qradar common event format', protos: ['udp', 'tcp'], reads: 'stored', readsNote: STORED,
+    id: 'cef-leef', group: 'other', name: 'Other device (CEF or LEEF over syslog)', keywords: 'cef leef arcsight qradar common event format', protos: ['udp', 'tcp'], reads: 'stored', events: 'signins',
     intro: 'Devices that can export CEF or LEEF over syslog. Choose that format in the device and point it at the address below.',
     steps: (c) => [`In the device, set the log format to CEF or LEEF and the destination to ${c.ip}.`, `Set the port to ${c.port} and the protocol to ${c.proto.toUpperCase()}.`],
     snippets: (c) => [{ label: 'Where to send', code: [`Server: ${c.ip}`, `Port: ${c.port}`, `Protocol: ${c.proto.toUpperCase()}`, 'Format: CEF or LEEF'].join('\n') }],

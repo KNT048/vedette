@@ -261,6 +261,7 @@ type Step struct {
 	Type     string   `json:"type"`
 	Level    Severity `json:"level"` // info: it only says how the rest came about
 	Text     string   `json:"text"`
+	Detail   *string  `json:"detail"` // what exactly was done, as the device wrote it; nil when the sentence says it, or nothing more is known
 	Account  *string  `json:"account"`
 	Address  *string  `json:"address"`
 	SourceID *string  `json:"source_id"`

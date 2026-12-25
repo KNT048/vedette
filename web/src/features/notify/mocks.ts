@@ -97,10 +97,10 @@ export function systemIncidents(): StoredIncident[] {
 export function accessIncidents(): StoredIncident[] {
   const at = (hours: number, min = 0) => new Date(Date.now() - hours * 36e5 + min * 6e4).toISOString()
   let n = 100, stories = 0
-  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
+  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'detail' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
   const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
     const id = ++n
-    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, detail: null, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
   }
   type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
   const make = ({ steps, ...f }: Fields): StoredIncident => {
@@ -124,12 +124,12 @@ export function accessIncidents(): StoredIncident[] {
       steps: [
         step(at(5), 'signin', 'info', `40 wrong passwords from ${bad} on FW-HQ for admin`, { count: 40, until: at(5, 9), ...admin }),
         step(at(5, 10), 'signin', 'high', `admin signed in from ${bad} on FW-HQ (administrator)`, admin),
-        step(at(5, 11), 'settings_changed', 'info', `admin from ${bad} changed settings on FW-HQ`, admin),
+        step(at(5, 11), 'settings_changed', 'info', `admin from ${bad} changed settings on FW-HQ`, { ...admin, detail: 'Edit system.admin admin' }),
         step(at(5, 13), 'account_added', 'critical', `admin from ${bad} added the account support2 on FW-HQ`, admin),
         step(at(5, 14), 'account_rights', 'high', `admin from ${bad} gave administrator rights to support2 on FW-HQ`, admin),
         step(at(5, 17), 'config_exported', 'high', `admin from ${bad} downloaded the settings on FW-HQ`, admin),
-        step(at(5, 21), 'access_opened', 'high', `admin from ${bad} opened new access on FW-HQ`, admin),
-        step(at(5, 25), 'logging_off', 'critical', `admin from ${bad} removed a log server on FW-HQ`, admin),
+        step(at(5, 21), 'access_opened', 'high', `admin from ${bad} opened new access on FW-HQ`, { ...admin, detail: 'Add firewall.vip rdp-in' }),
+        step(at(5, 25), 'logging_off', 'critical', `admin from ${bad} removed a log server on FW-HQ`, { ...admin, detail: 'Delete log.syslogd2.setting log.syslogd2.setting' }),
       ] }),
     make({ id: 'in-acc-admin', severity: 'medium', asset_ids: ['a-fw01'], account: 'it-admin', address: '198.51.100.77',
       title: 'Administrator it-admin signed in to FW-HQ from the internet',
@@ -137,7 +137,7 @@ export function accessIncidents(): StoredIncident[] {
       action: `If this was not you: change the password of it-admin now.\n${fix}`, question: ask('signin', 'it-admin', '198.51.100.77', 'admin'),
       not_sent: { reason: 'quiet_hours', text: 'Not sent yet: it waits for the end of quiet hours.' },
       steps: [step(at(3), 'signin', 'medium', 'it-admin signed in from 198.51.100.77 on FW-HQ (administrator)', { account: 'it-admin', address: '198.51.100.77' }),
-        step(at(3, 2), 'settings_changed', 'info', 'it-admin from 198.51.100.77 changed settings on FW-HQ', { account: 'it-admin', address: '198.51.100.77' })] }),
+        step(at(3, 2), 'settings_changed', 'info', 'it-admin from 198.51.100.77 changed settings on FW-HQ', { account: 'it-admin', address: '198.51.100.77', detail: 'Edit firewall.policy 7' })] }),
     make({ id: 'in-acc-scan', severity: 'high', asset_ids: ['a-pc05'], address: '192.168.10.105',
       title: 'PC-SALES-02 is trying the other devices on your network',
       what: 'It tried 31 devices within ten minutes. This is how an intruder or a harmful program looks for the next computer.',

@@ -30,6 +30,10 @@ type State struct {
 	Answered string    `json:"answered,omitempty"`
 	// Pairs are the accounts and addresses the story of a RowLearned asks about.
 	Pairs []PairRef `json:"pairs,omitempty"`
+	// Closed is when a person last answered or closed the incident: a change done again after it is a step of its own.
+	Closed time.Time `json:"closed,omitzero"`
+	// Routines are the habits that could make what was done in the story ordinary later.
+	Routines []HabitRef `json:"routines,omitempty"`
 	// Seen holds, per step, the rows it is made of.
 	Seen map[string]*StepRows `json:"seen,omitempty"`
 }
@@ -111,6 +115,7 @@ func (s *Story) clone() *Story {
 	c.State.Kinds = slices.Clone(s.State.Kinds)
 	c.State.Created = slices.Clone(s.State.Created)
 	c.State.Pairs = slices.Clone(s.State.Pairs)
+	c.State.Routines = slices.Clone(s.State.Routines)
 	c.State.Seen = maps.Clone(s.State.Seen)
 	for k, v := range c.State.Seen {
 		x := *v

@@ -181,12 +181,12 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 	if err != nil {
 		return ActivityView{}, err
 	}
-	// What the rules and people made of each row: a story that is an incident (a story the box no longer holds was one: the purge
-	// takes the marks of the others with them), and "this was not us".
+	// What the rules and people made of each row: a story that was told, so there is an incident (a story the box no longer holds
+	// was one: the purge takes the marks of the others with them), and "this was not us".
 	marks, err := vol.QueryContext(ctx, `SELECT id,
-		CASE WHEN story <> '' AND NOT EXISTS (SELECT 1 FROM logs_story s WHERE s.id = e.story AND s.level < ?) THEN story ELSE '' END,
+		CASE WHEN story <> '' AND NOT EXISTS (SELECT 1 FROM logs_story s WHERE s.id = e.story AND json_extract(s.state, '$.told') IS NOT 1) THEN story ELSE '' END,
 		EXISTS (SELECT 1 FROM logs_sec_events r WHERE r.source_id = e.source_id AND r.type = 'report' AND json_extract(r.detail, '$.report') = e.id)
-		FROM (SELECT *`+page+`) e`, append([]any{story.LevelMedium}, args...)...) //nolint:gosec // as above
+		FROM (SELECT *`+page+`) e`, args...) //nolint:gosec // as above
 	if err != nil {
 		return ActivityView{}, fmt.Errorf("logs: reading events: %w", err)
 	}

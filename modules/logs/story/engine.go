@@ -27,6 +27,7 @@ const (
 	doorQuiet  = 30 * 24 * time.Hour
 	oldRow     = 24 * time.Hour // a change by events older than this is not told
 	askSpan    = 72 * time.Hour
+	askKeep    = 30 * 24 * time.Hour // how long a story with an open question waits for its answer
 
 	maxStories = 2000
 	maxActors  = 10_000
@@ -34,6 +35,8 @@ const (
 	maxHolds   = 1000
 	maxPairing = 4096
 	maxWindow  = 16 // rows per window of an actor
+	maxStops   = 64 // stops and deletions of the window of ten minutes: how large a routine can be told apart
+	maxRoutine = 16 // habits a story keeps to refuse them when a person says it was not them
 	maxDoorDay = 64 // rows per source of the refusals of a day
 	maxAskDay  = 3
 	doorBurst  = 5
@@ -58,8 +61,6 @@ type seen struct {
 type linkKey struct{ kind, key string }
 
 type groupKey struct{ kind, group string } // the links of an account on a source, or the administrator sessions of a source
-
-type habitKey struct{ kind, who, value string }
 
 type timedAddr struct {
 	a  netip.Addr
@@ -95,7 +96,7 @@ type Engine struct {
 	// Changes since the last Take.
 	dirty     map[string]bool // story: every change came from old events
 	order     []string
-	habits    map[habitKey]Habit
+	habits    map[HabitRef]Habit
 	uses      []HabitUse
 	linkMoves map[linkKey]int
 	linkOut   []Link
@@ -122,7 +123,7 @@ func New(set Settings) *Engine {
 
 func (e *Engine) reset() {
 	e.dirty, e.order = map[string]bool{}, nil
-	e.habits, e.uses = map[habitKey]Habit{}, nil
+	e.habits, e.uses = map[HabitRef]Habit{}, nil
 	e.linkMoves, e.linkOut, e.holdOut = map[linkKey]int{}, nil, nil
 	e.marks, e.markAt = nil, map[int64]int{}
 }
@@ -228,7 +229,11 @@ func (e *Engine) Tick(w World, now time.Time) error {
 	e.warm()
 	e.release(now, now)
 	for id, s := range e.stories {
-		if _, changed := e.dirty[id]; !changed && now.Sub(s.Last) > longLife {
+		life := longLife
+		if s.Question != nil {
+			life = askKeep // it takes no new steps, and waits for the answer
+		}
+		if _, changed := e.dirty[id]; !changed && now.Sub(s.Last) > life {
 			e.forget(s)
 		}
 	}
@@ -275,6 +280,13 @@ func (e *Engine) forget(s *Story) {
 
 // story returns the latest story of a kind and key, or nil.
 func (e *Engine) story(kind, key string) *Story { return e.stories[e.byKey[kind+"|"+key]] }
+
+// Told notes that the loop handed a story out to be told: it is stored with the story.
+func (e *Engine) Told(id string) {
+	if s := e.stories[id]; s != nil {
+		s.Told = true
+	}
+}
 
 // open starts a story, named after the row that opened it.
 func (e *Engine) open(kind, key string, r *Row) *Story {
@@ -344,7 +356,7 @@ func (e *Engine) mark(id int64, actor string, s *Story) {
 
 // habit is what was seen before, the sightings that are not stored yet included.
 func (e *Engine) habit(kind, who, value string) (Habit, bool) {
-	if h, ok := e.habits[habitKey{kind, who, value}]; ok {
+	if h, ok := e.habits[HabitRef{kind, who, value}]; ok {
 		return h, true
 	}
 	return e.w.Habit(kind, who, value)
@@ -357,7 +369,7 @@ func (e *Engine) sight(kind, who, value string, at time.Time, flags int) {
 	}
 	value = cut(value, 120)
 	h, _ := e.habit(kind, who, value)
-	e.habits[habitKey{kind, who, value}] = h.Seen(at, flags)
+	e.habits[HabitRef{kind, who, value}] = h.Seen(at, flags)
 	e.uses = append(e.uses, HabitUse{Kind: kind, Who: who, Value: value, At: at, Flags: flags})
 }
 

@@ -318,12 +318,19 @@ func (w *world) Known(kind, source, who string, address netip.Addr) bool {
 	return yes
 }
 
-// Pairs lists who signed in to a source from the internet, the most seen first.
-func (w *world) Pairs(source string) []story.Pair {
+// Places are the places an account is still remembered to have signed in from.
+func (w *world) Places(who string) []string {
+	out, err := texts(w.ctx, w.s.cfg.Volume.Reader(), `SELECT value FROM logs_habit WHERE kind = ? AND who = ?`, story.HabitPlace, clip(who, 200))
+	w.fail(err)
+	return out
+}
+
+// Pairs lists who signed in to a source from the internet, the rarest first, and how many there are in all.
+func (w *world) Pairs(source string) ([]story.Pair, int) {
 	rows, err := secRows(w.ctx, w.s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 ORDER BY at`, source)
 	if err != nil {
 		w.fail(err)
-		return nil
+		return nil, 0
 	}
 	type key struct {
 		who  string
@@ -347,7 +354,7 @@ func (w *world) Pairs(source string) []story.Pair {
 		out = append(out, *p)
 	}
 	slices.SortFunc(out, func(a, b story.Pair) int {
-		return cmp.Or(cmp.Compare(b.Days, a.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
+		return cmp.Or(cmp.Compare(a.Days, b.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
 	})
-	return out[:min(len(out), story.MaxSteps)]
+	return out[:min(len(out), story.MaxSteps)], len(out)
 }

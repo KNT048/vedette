@@ -144,10 +144,8 @@ func TestAdministratorFromTheInternet(t *testing.T) {
 func TestNewPlace(t *testing.T) {
 	had := func(places ...string) func(*box) {
 		return func(b *box) {
-			for i, p := range places {
+			for _, p := range places {
 				b.seen(HabitUse{Kind: HabitPlace, Who: "anna", Value: p, At: t0.Add(-days(9))})
-				b.seen(HabitUse{Kind: HabitPlace, Who: "anna", Value: placeSlot(i), At: t0.Add(-days(9))})
-				b.seen(HabitUse{Kind: HabitPlace, Who: "anna", Value: firstNumber(ip(strings.Split(p, "/")[0])), At: t0.Add(-days(9))})
 			}
 		}
 	}
@@ -155,7 +153,9 @@ func TestNewPlace(t *testing.T) {
 	runRules(t, []ruleCase{
 		{name: "a place never used", rows: vpn, world: had("95.1.0.0/16"), level: LevelMedium, ask: AskSignin, title: "from a new place"},
 		{name: "a place used before", rows: vpn, world: had("203.0.0.0/16")},
-		{name: "an account that had no place yet", rows: vpn},
+		{name: "the first sign-in of an account from the internet", rows: vpn, level: LevelMedium, ask: AskSignin, title: "from a new place"},
+		{name: "a shared address is nobody's place", rows: vpn, world: func(b *box) { b.shared[ip(outside)] = true }},
+		{name: "an account people use with their own keys has no first place", rows: []Row{accepted(0, "srv", "server", "git", outside, 0)}},
 		{name: "an account that moves about is news only for a new first number", rows: vpn,
 			world: had("203.1.0.0/16", "203.2.0.0/16", "203.3.0.0/16", "203.4.0.0/16")},
 		{name: "an account that moves about and turns up somewhere else", rows: vpn, level: LevelMedium, ask: AskSignin,

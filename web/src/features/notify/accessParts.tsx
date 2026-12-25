@@ -27,13 +27,15 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   const a = d.incident
   const denied = a.question?.answer === 'no' && a.status !== 'resolved'
   const todo = a.action.split('\n').filter(Boolean)
+  // the open question of a learned source is what to do: the card says it
+  const asked = a.question?.kind === 'learned' && a.question.answer !== 'yes' && a.question.answer !== 'no'
   const list = todo.length > 1
     ? <ol className="grid list-decimal gap-1 pl-5">{todo.map((x) => <li key={x}>{x}</li>)}</ol>
     : <p>{a.action}</p>
   return (
     <>
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
-      {a.status !== 'resolved' ? (
+      {a.status !== 'resolved' && !asked ? (
         <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
           {denied ? <div className="rounded-md bg-danger-soft px-3 py-2 text-sm text-ink ring-1 ring-inset ring-exploited-line">{list}</div> : <div className="text-sm text-ink">{list}</div>}
         </Part>
@@ -200,7 +202,7 @@ function Steps({ d }: { d: IncidentDetail }) {
     <div className="grid gap-2 text-sm">
       <ol aria-label={t('access.stepsList')} className="grid">
         {shown.map((s, i) => (
-          <Step key={s.key} s={s} showSource={sources > 1} day={i === 0 || dayOf(shown[i - 1]!.at) !== dayOf(s.at) ? fmtDate(s.at) : null}
+          <Step key={s.key} s={s} plain={q?.kind === 'learned'} showSource={sources > 1} day={i === 0 || dayOf(shown[i - 1]!.at) !== dayOf(s.at) ? fmtDate(s.at) : null}
             gap={!all && main.gap === i ? main.hidden : 0} onNotUs={points && s.activity ? () => setMeant(s) : undefined} />
         ))}
       </ol>
@@ -212,10 +214,11 @@ function Steps({ d }: { d: IncidentDetail }) {
   )
 }
 
-function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
+/** `plain`: a list of sign-ins to go through, none of them worse than the others. */
+function Step({ s, plain, day, gap, showSource, onNotUs }: { s: IncidentStep; plain: boolean; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
   const { t } = useTranslation('notify')
   const [open, setOpen] = useState(false)
-  const strong = serious(s)
+  const strong = serious(s) && !plain
   const meta = [
     s.until ? t('access.until', { time: fmtTime(s.until) }) : '',
     showSource ? s.source : '',
@@ -224,17 +227,21 @@ function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: stri
     <li className="grid gap-1 border-t border-rule py-2 first:border-t-0">
       {gap ? <p className="pb-1 text-meta text-faint">{t('access.gap', { count: gap })}</p> : null}
       {day ? <p className="text-caption font-medium text-faint">{day}</p> : null}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <time dateTime={s.at} title={fmtDateTime(s.at)} className="pt-px text-meta tabular-nums text-faint">{fmtTime(s.at)}</time>
         <div className="grid justify-items-start gap-0.5">
           {strong ? <SeverityChip severity={s.level} /> : null}
-          <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
+          <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : plain ? 'text-ink' : 'text-muted')}>{s.text}</p>
           {s.detail ? <p className="font-mono text-meta text-muted [overflow-wrap:anywhere]"><span className="sr-only">{t('access.detail')} </span>{s.detail}</p> : null}
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
-          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
-          {s.line && open ? <Line line={s.line} /> : null}
-          {onNotUs ? <Button size="sm" className="mt-1" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
         </div>
+        {s.line || onNotUs ? (
+          <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:-my-1 sm:self-start">
+            {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
+            {onNotUs ? <Button size="sm" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
+          </div>
+        ) : null}
+        {s.line && open ? <div className="col-start-2 mt-1 sm:col-span-2"><Line line={s.line} /></div> : null}
       </div>
     </li>
   )

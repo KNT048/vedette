@@ -329,7 +329,7 @@ function Deliveries({ d, admin, onSetupChannel }: { d: IncidentDetail; admin: bo
           <NotSentFix notSent={a.not_sent} admin={admin} />
         </div>
       ) : !sends.length ? (
-        <div className="grid gap-1"><p className="text-ink">{t('detail.noSendsTitle')}</p><p className="text-meta text-muted">{t('detail.noSendsBody')}</p>{onSetupChannel}</div>
+        <div className="grid gap-1"><p className="text-ink">{t('detail.noSendsTitle')}</p><p className="text-meta text-muted">{t('detail.noSendsBody')}</p>{onSetupChannel ? <div className="mt-1">{onSetupChannel}</div> : null}</div>
       ) : null}
       {sends.length ? (
         <ul aria-label={t('detail.logTitle')} className="grid divide-y divide-rule rounded-md border border-rule">

@@ -127,7 +127,7 @@ function Content() {
   const drawerHref = (c: Case) => { const p = new URLSearchParams(params); p.delete('incident'); p.delete('case'); p.set(isGroup(c) ? 'case' : 'incident', c.key); return `?${p}` }
   const openCase = (c: Case) => { const p = new URLSearchParams(params); p.delete('incident'); p.delete('case'); p.set(isGroup(c) ? 'case' : 'incident', c.key); setParams(p, { replace: false, preventScrollReset: true }) }
   const title = (c: Case) => (
-    <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="min-w-0 truncate font-medium text-ink no-underline underline-offset-4 hover:underline" title={caseTitle(c)}>{caseTitle(c)}</Link>
+    <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="line-clamp-2 min-w-0 font-medium text-ink no-underline underline-offset-4 [overflow-wrap:anywhere] hover:underline" title={caseTitle(c)}>{caseTitle(c)}</Link>
   )
   const cardDevices = (c: Case) => {
     const { named, more } = namedDevices(c.devices)

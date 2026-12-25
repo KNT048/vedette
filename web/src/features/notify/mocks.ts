@@ -106,7 +106,7 @@ export function accessIncidents(): StoredIncident[] {
   const make = ({ steps, ...f }: Fields): StoredIncident => {
     const story = `st-0a0b0c0d-a${++stories}`
     return {
-      kind: 'access', attempt: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: 1, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
+      kind: 'access', attempt: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: steps.length, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
       sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
       question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, story, ...f,
     }

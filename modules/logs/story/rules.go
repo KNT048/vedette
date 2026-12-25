@@ -118,10 +118,16 @@ func copyKey(r *Row) string {
 // feed holds back what the next lines may explain, then applies the rest.
 func (e *Engine) feed(r Row) {
 	if isChange(r.Type) {
-		e.originals = slices.DeleteFunc(e.originals, func(o original) bool { return r.At.Sub(o.at) > copySpan })
+		// Rows come about in the order of their time: the old ones are at the front.
+		old := 0
+		for old < len(e.originals) && (r.At.Sub(e.originals[old].at) > copySpan || len(e.originals)-old >= maxPairing) {
+			old++
+		}
+		e.originals = e.originals[old:]
 		key := copyKey(&r)
 		if r.Copy {
-			if slices.ContainsFunc(e.originals, func(o original) bool { return o.key == key }) || e.hold(r, r.At.Add(copyWait), "copy") {
+			said := func(o original) bool { return o.key == key && r.At.Sub(o.at) <= copySpan }
+			if slices.ContainsFunc(e.originals, said) || e.hold(r, r.At.Add(copyWait), "copy") {
 				e.mark(r.ID, "", nil)
 				return
 			}
@@ -131,9 +137,7 @@ func (e *Engine) feed(r Row) {
 					e.unhold(h)
 				}
 			}
-			if len(e.originals) < maxPairing {
-				e.originals = append(e.originals, original{key, r.At})
-			}
+			e.originals = append(e.originals, original{key, r.At})
 		}
 	}
 	if r.Type == signature.EventLoggingOff && r.Action == signature.ActionAdded {
@@ -223,9 +227,9 @@ func (e *Engine) find(a actor, at time.Time) (s *Story, live bool) {
 // askedAbout is the story whose open question is about this very sign-in: later ones of the pair join it.
 func (e *Engine) askedAbout(a actor, r *Row) *Story {
 	var found *Story
-	for _, s := range e.stories {
+	for s := range e.openQuestions {
 		q := s.Question
-		if q != nil && q.Kind == AskSignin && signature.NormAccount(q.Account) == a.who && q.Address == a.addr && q.SourceID == r.SourceID &&
+		if q.Kind == AskSignin && signature.NormAccount(q.Account) == a.who && q.Address == a.addr && q.SourceID == r.SourceID &&
 			r.At.Sub(q.At) <= askSpan && (found == nil || s.ID < found.ID) {
 			found = s
 		}
@@ -239,9 +243,9 @@ func (e *Engine) ask(s *Story, kind string, a actor, r *Row) {
 	if s.Question != nil || s.State.Answered != "" || !s.State.Asked.IsZero() || e.askDay[utcDay(r.At)] >= maxAskDay {
 		return
 	}
-	for _, o := range e.stories {
+	for o := range e.openQuestions {
 		q := o.Question
-		if q == nil || r.At.Sub(q.At) > askSpan {
+		if r.At.Sub(q.At) > askSpan {
 			continue
 		}
 		if a.who != "" && signature.NormAccount(q.Account) == a.who || a.who == "" && q.Account == "" && q.Address == a.addr {
@@ -250,6 +254,7 @@ func (e *Engine) ask(s *Story, kind string, a actor, r *Row) {
 	}
 	e.askDay[utcDay(r.At)]++
 	s.State.Asked = r.At
+	e.asking[s.ID] = true
 	s.Question = &Question{Kind: kind, Account: a.account, Address: a.addr, SourceID: r.SourceID, Class: r.Class, At: r.At}
 }
 
@@ -370,7 +375,9 @@ func firstNumber(a netip.Addr) string {
 
 // newPlace says whether a sign-in of this account from this address is news by where it is.
 func (e *Engine) newPlace(who string, from netip.Addr) bool {
-	if h, ok := e.habit(HabitPlace, who, signature.Place(from).String()); ok && h.Flags&HabitNo == 0 {
+	// A place that was part of something serious, or that a person refused, is not one the account uses.
+	if h, ok := e.habit(HabitPlace, who, signature.Place(from).String()); ok &&
+		(h.Flags&HabitYes != 0 || h.Flags&(HabitNo|HabitInHigh) == 0) {
 		return false
 	}
 	places := 0
@@ -519,6 +526,9 @@ func (e *Engine) accepted(a actor, r *Row) {
 	step.Tell = step.Tell || back
 	s.State.GotIn = s.State.GotIn || gotIn
 	s.State.Public = s.State.Public || public
+	if s.State.Entry == "" && (public || gotIn) {
+		s.State.Entry = r.SourceID
+	}
 	if why == whyPlace {
 		s.State.NewPlace = a.who
 	}
@@ -1034,6 +1044,7 @@ func (e *Engine) learned(r *Row) {
 	e.raise(s, LevelMedium, Head{Why: whyLearned, Source: r.SourceID, N: len(s.Steps)}, r)
 	s.State.Asked = r.At
 	e.askDay[utcDay(r.At)]++
+	e.asking[s.ID] = true
 	s.Question = &Question{Kind: AskLearned, SourceID: r.SourceID, At: r.At}
 	e.done(s, actor{}, r)
 }

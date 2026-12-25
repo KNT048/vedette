@@ -226,16 +226,20 @@ func (e *Engine) describe(s *Story) {
 		}
 		all = append(all, meaning[k.Kind])
 	}
+	entry := s.State.Entry
+	if entry == "" {
+		entry = h.Source
+	}
 	and := ""
 	if worst.Kind != "" {
 		and = " and " + phrase(worst)
-		if worst.Source != h.Source {
+		if worst.Source != entry {
 			and += " on " + sourceName(e.w, worst.Source)
 		}
 	}
-	gotTitle := "Someone got into " + src + " by guessing a password" + and
+	gotTitle := "Someone got into " + sourceName(e.w, entry) + " by guessing a password" + and
 	if s.State.Public {
-		gotTitle = "Someone got into " + src + " from the internet" + and
+		gotTitle = "Someone got into " + sourceName(e.w, entry) + " from the internet" + and
 	}
 	fix := []string{"If this was not you: change the password of " + account + " now.",
 		"Switch on two-step sign-in, or close this sign-in to the internet.", "Check what was changed on " + src + "."}
@@ -247,7 +251,6 @@ func (e *Engine) describe(s *Story) {
 	var action []string
 	switch h.Why {
 	case whyGuessed:
-		title = gotTitle
 		what = fmt.Sprintf("A sign-in as %s was accepted after %d wrong passwords. That is what a guessed password looks like.", account, h.N)
 		action = fix
 	case whySlow:
@@ -297,7 +300,7 @@ func (e *Engine) describe(s *Story) {
 		action = []string{"Ask your IT provider to check the programs on " + src + " now.", "Update them, and disconnect " + src + " if nobody can explain it."}
 	case whyDoor:
 		title = "Your sign-in page on " + src + " is being tried from the internet"
-		what = "Nobody got in. The page is open to anybody, who can keep trying passwords."
+		what = "The sign-in page is open to anybody on the internet, who can keep trying passwords until one works."
 		action = []string{"Close the sign-in to the internet if you do not need it.", "Otherwise use strong passwords and two-step sign-in."}
 	case whyInside:
 		title = "Computers inside keep trying wrong passwords on " + src
@@ -317,8 +320,8 @@ func (e *Engine) describe(s *Story) {
 		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
 	default: // a sensitive change
 		title = person + " " + phrase(worst) + " on " + sourceName(e.w, worst.Source)
-		if s.State.GotIn {
-			title = gotTitle
+		if s.State.Public {
+			title += " from the internet"
 		}
 		switch h.Why {
 		case whyOutside:
@@ -338,6 +341,10 @@ func (e *Engine) describe(s *Story) {
 				action = append(action, undo[k.Kind])
 			}
 		}
+	}
+	// That somebody got in comes before whatever was done next.
+	if s.State.GotIn && h.Why != whyDenied {
+		title = gotTitle
 	}
 	s.Title, s.What, s.Action = cut(capital(title), 200), cut(what, 600), strings.Join(action[:min(len(action), 3)], "\n")
 }

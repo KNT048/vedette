@@ -2,6 +2,7 @@ package story
 
 import (
 	"cmp"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -78,6 +79,7 @@ type Engine struct {
 	byKey   map[string]string // kind and key of a story: the latest one
 	created map[string]string // an account made in a story: that story
 	askDay  map[int64]int     // questions asked per day
+	asking  map[string]bool   // stories that have had an open question
 
 	actors *recent[string, *actorWindow]
 	door   map[string][]*Row // source: refusals from the internet of the last day
@@ -109,7 +111,7 @@ type Engine struct {
 
 // New returns an engine with nothing in it.
 func New(set Settings) *Engine {
-	e := &Engine{set: set, stories: map[string]*Story{}, byKey: map[string]string{}, created: map[string]string{}, askDay: map[int64]int{},
+	e := &Engine{set: set, stories: map[string]*Story{}, byKey: map[string]string{}, created: map[string]string{}, askDay: map[int64]int{}, asking: map[string]bool{},
 		actors: newRecent[string, *actorWindow](maxActors), door: map[string][]*Row{}, links: newRecent[linkKey, *Link](maxLinks),
 		groups: map[groupKey]map[linkKey]*Link{}, vpnSeen: newRecent[string, timedAddr](maxPairing),
 		vpnWaits: newRecent[string, timedAddr](maxPairing), holds: map[int64]*Hold{}}
@@ -136,6 +138,9 @@ func (e *Engine) Load(stories []*Story, links []Link, holds []Hold, rows []Row) 
 		e.byKey[s.Kind+"|"+s.Key] = s.ID
 		for _, a := range s.State.Created {
 			e.created[a] = s.ID
+		}
+		if s.Question != nil {
+			e.asking[s.ID] = true
 		}
 		if !s.State.Asked.IsZero() {
 			e.askDay[utcDay(s.State.Asked)]++
@@ -253,6 +258,7 @@ func (e *Engine) Take() Changes {
 
 func (e *Engine) forget(s *Story) {
 	delete(e.stories, s.ID)
+	delete(e.asking, s.ID)
 	if k := s.Kind + "|" + s.Key; e.byKey[k] == s.ID {
 		delete(e.byKey, k)
 	}
@@ -273,19 +279,36 @@ func (e *Engine) open(kind, key string, r *Row) *Story {
 		return s
 	}
 	if len(e.stories) >= maxStories {
-		var low *Story
-		for _, s := range e.stories {
-			if low == nil || cmp.Or(cmp.Compare(s.Level, low.Level), s.Last.Compare(low.Last), cmp.Compare(s.ID, low.ID)) < 0 {
-				low = s
-			}
-		}
-		e.forget(low)
+		e.shed()
 	}
 	s := &Story{ID: id, Kind: kind, Key: key, First: r.At, Last: r.At, Once: kind != KindActor}
 	s.State.Seen = map[string]*StepRows{}
 	e.stories[id] = s
 	e.byKey[kind+"|"+key] = id
 	return s
+}
+
+// shed makes room: the lowest and oldest stories go, a tenth at a time so that a flood does not search them all for each new one.
+func (e *Engine) shed() {
+	all := slices.Collect(maps.Values(e.stories))
+	slices.SortFunc(all, func(a, b *Story) int {
+		return cmp.Or(cmp.Compare(a.Level, b.Level), a.Last.Compare(b.Last), cmp.Compare(a.ID, b.ID))
+	})
+	for _, s := range all[:maxStories/10] {
+		e.forget(s)
+	}
+}
+
+// open questions, of the stories that have one.
+func (e *Engine) openQuestions(yield func(*Story) bool) {
+	for id := range e.asking {
+		s := e.stories[id]
+		if s == nil || s.Question == nil {
+			delete(e.asking, id)
+		} else if !yield(s) {
+			return
+		}
+	}
 }
 
 // touch marks a story as changed.

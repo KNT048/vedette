@@ -127,6 +127,21 @@ func (s *site) all() []*Story {
 	return out
 }
 
+// person gives the one story about what a person did.
+func (s *site) person() *Story {
+	s.t.Helper()
+	var out []*Story
+	for _, st := range s.all() {
+		if st.Kind == KindActor {
+			out = append(out, st)
+		}
+	}
+	if len(out) != 1 {
+		s.t.Fatalf("want one story of a person, got %v", titles(s.all()))
+	}
+	return out[0]
+}
+
 // only gives the one story there is.
 func (s *site) only() *Story {
 	s.t.Helper()

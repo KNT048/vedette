@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/cpenames"
+	"github.com/knt048/vedette/content/programs"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
@@ -24,15 +25,16 @@ import (
 // are known by (CPE, inventory name, aliases, the names a CVE record writes), and the CVEs findings holds a finding for
 // (Pinned), which are compared whatever the devices run now, so a finding whose software went is judged gone.
 type MatchScope struct {
-	keys    map[string]bool // productid.NormKey of vendor and product
-	loose   map[string]bool // the lines' loose names (identity.fold): productid.MakerKey + "|" + productid.ProductStem
-	makers  map[string]bool // the MakerKey of each loose name
-	prefix  []identity      // aliases that match every product starting with them
-	windows bool            // a Windows release row: every Microsoft Windows product
-	winRels map[string]bool // the NVD product names of the devices' Windows releases ("windows_11_23h2")
-	records map[string]bool // the lines' names as a CVE record writes them (recordIdentity)
-	fw      scopeNames      // the devices' own firmware lines (firmware.go): the products their models name, whatever grammar a list writes them in
-	devices bool            // the scope is the match of one or more devices, even ones whose lines name no product
+	keys    map[string]bool               // productid.NormKey of vendor and product
+	loose   map[string]bool               // the lines' loose names (identity.fold): productid.MakerKey + "|" + productid.ProductStem
+	makers  map[string]bool               // the MakerKey of each loose name
+	further map[string][]*productid.Names // the lines' further names (nameforms.go), by their index keys
+	prefix  []identity                    // aliases that match every product starting with them
+	windows bool                          // a Windows release row: every Microsoft Windows product
+	winRels map[string]bool               // the NVD product names of the devices' Windows releases ("windows_11_23h2")
+	records map[string]bool               // the lines' names as a CVE record writes them (recordIdentity)
+	fw      scopeNames                    // the devices' own firmware lines (firmware.go): the products their models name, whatever grammar a list writes them in
+	devices bool                          // the scope is the match of one or more devices, even ones whose lines name no product
 	// Pinned are the CVEs of the findings the devices have (any state).
 	Pinned []string
 	// Packages are the devices' distribution packages as the distributions' security data names them (DevicePackages): a CVE a
@@ -45,7 +47,7 @@ type DistroPackage struct{ Distro, Release, Package string }
 
 // NewMatchScope collects the products of every software line of assets, the network OS they state included.
 func NewMatchScope(assets []Asset, pinned []string) MatchScope {
-	sc := MatchScope{keys: map[string]bool{}, loose: map[string]bool{}, makers: map[string]bool{}, records: map[string]bool{}, fw: scopeNames{}, Pinned: pinned, devices: len(assets) > 0}
+	sc := MatchScope{keys: map[string]bool{}, loose: map[string]bool{}, makers: map[string]bool{}, further: map[string][]*productid.Names{}, records: map[string]bool{}, fw: scopeNames{}, Pinned: pinned, devices: len(assets) > 0}
 	seenPkg := map[DistroPackage]bool{}
 	for _, a := range assets {
 		if d, rel, pkgs := DevicePackages(a); d != "" {
@@ -89,6 +91,13 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 				}
 				sc.keys[productid.NormKey(id.vendor, id.product)] = true
 			}
+			if in.further != nil {
+				for _, k := range in.further.Keys() {
+					if !slices.Contains(sc.further[k], in.further) { // a fleet's computers share them
+						sc.further[k] = append(sc.further[k], in.further)
+					}
+				}
+			}
 		}
 	}
 	return sc
@@ -124,8 +133,14 @@ func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 	if sc.keys[productid.NormKey(v, p)] || sc.keys[productid.NormKey(v, productid.WithoutKind(p))] { // either spelling of a kind word (kindfold.go)
 		return true
 	}
-	if m := productid.MakerKey(vendor); sc.makers[m] && sc.loose[productid.NormKey(m, productid.ProductStem(product, vendor))] { // a line's loose name (withFold)
+	l := productid.ListedNameOf(vendor, product)
+	if sc.makers[l.Maker] && sc.loose[productid.NormKey(l.Maker, l.Stem)] { // a line's loose name (withFold)
 		return true
+	}
+	for _, k := range l.Keys() {
+		if slices.ContainsFunc(sc.further[k], func(n *productid.Names) bool { return n.Reaches(&l) }) {
+			return true
+		}
 	}
 	if sc.windows && v == "microsoft" && strings.HasPrefix(p, "windows") && (!narrow || sc.winRels[p]) {
 		return true
@@ -162,9 +177,9 @@ func oldTierSkips(vendor, product string) bool {
 // scopeRule names the rule Keep reads a row's product by. Products holds it, so every box whose last fill of the older CVEs read under an
 // earlier rule fills once more (feeds reads a fill for a name its last fill's scope lacks); a change of Keep's rule changes the name: 2 is
 // the kind fold and the short model names of NVD's CPE dictionary (productid MatchModelOf), the stamp of whose data the name carries, so a
-// regenerated alias file fills every box once more by itself; 3 is the loose name (a maker under any spelling, a product's stem); 4 the
-// further stems of a program line (productid.LineForms), which read NVD's dictionary, so its stamp is carried too.
-var scopeRule = "rule:names-4-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp()
+// regenerated alias file fills every box once more by itself; 3 is the loose name (a maker under any spelling, a product's stem); 5 the
+// further names of a program line (productid.Names), which read NVD's dictionary and the reviewed names, so their stamps are carried too.
+var scopeRule = "rule:names-5-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp() + "-" + programs.Stamp()
 
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
 // record writes, a Windows release, a firmware line's model, an alias that matches a prefix, and the rule Keep reads them by (scopeRule).
@@ -217,6 +232,11 @@ type matchSet struct {
 	byVendor map[string][]int // normalised CPE vendor -> entries of the catalogue naming it
 	byMaker  map[string][]int // productid.MakerKey of a CPE vendor -> entries of the catalogue naming the maker under any spelling
 	byPkg    map[string][]int // distribution|source package -> entries of the catalogue its data states anything about (Vuln.Distro)
+	// listNames are the list names the catalogue's entries give a product, with their entries, and byName those by the keys a program's further
+	// names find them by (productid.ListedName.Keys); read when a device with such a program is first asked for (named).
+	nameOnce  sync.Once
+	listNames []nameEntries
+	byName    map[string][]int32
 	// backlog and recent are the CVEs of the set's backlog and recent entries (Service.judgedParts), split once per pass at splitAt;
 	// every device's entries are split at the same time, so an entry that ages out of RecentKEV during the pass stays in one part.
 	splitOnce       sync.Once
@@ -361,6 +381,55 @@ func (m *matchSet) forDevice(a Asset) []Vuln {
 	return []Vuln{}
 }
 
+// nameEntries is a name the catalogue's entries give a product, and those entries.
+type nameEntries struct {
+	name *productid.ListedName
+	at   []int32
+}
+
+// named are the catalogue's entries one of whose rows a further name of n reaches; an entry may repeat.
+func (m *matchSet) named(n *productid.Names) (out []int) {
+	m.nameOnce.Do(func() {
+		m.byName = map[string][]int32{}
+		seen := map[[2]string]int{}
+		listed := map[int]bool{}
+		for _, i := range m.listed {
+			listed[i] = true // every device reads it
+		}
+		for i, v := range m.vulns {
+			if listed[i] {
+				continue
+			}
+			eachListName(v, func(l *productid.ListedName) {
+				at, ok := seen[[2]string{l.Vendor, l.Product}]
+				if !ok {
+					at = len(m.listNames)
+					seen[[2]string{l.Vendor, l.Product}] = at
+					m.listNames = append(m.listNames, nameEntries{name: l})
+					for _, k := range l.Keys() {
+						if x := m.byName[k]; len(x) == 0 || x[len(x)-1] != int32(at) {
+							m.byName[k] = append(x, int32(at))
+						}
+					}
+				}
+				if e := m.listNames[at].at; len(e) == 0 || e[len(e)-1] != int32(i) {
+					m.listNames[at].at = append(e, int32(i))
+				}
+			})
+		}
+	})
+	for _, k := range n.Keys() {
+		for _, x := range m.byName[k] {
+			if n.Reaches(m.listNames[x].name) {
+				for _, i := range m.listNames[x].at {
+					out = append(out, int(i))
+				}
+			}
+		}
+	}
+	return out
+}
+
 // devIdx is forDevice as indexes into the set: the entries that can concern a by what it runs, outside the reporting window too (each
 // line reads those by its windowMode).
 func (m *matchSet) devIdx(a Asset) []int {
@@ -388,6 +457,9 @@ func (m *matchSet) devIdx(a Asset) []int {
 		if mk := productid.MakerKey(s.Vendor); mk != "" && !seen[makerMark+mk] { // the rows of the line's maker under every spelling
 			seen[makerMark+mk] = true
 			at = append(at, m.byMaker[mk]...)
+		}
+		if n := furtherNames(s); n != nil {
+			at = append(at, m.named(n)...)
 		}
 	}
 	if len(m.byPkg) > 0 {

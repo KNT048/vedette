@@ -251,7 +251,7 @@ type memoRows struct {
 	winList []Vuln
 	sws     []Software
 	infos   []swInfo
-	keys    [][]string
+	keys    []rowNames
 }
 
 // rowsDerived counts newDevMatch's derivations of a device's rows (TestGate_ManyGoneFindingsReadTheRowsOnce).
@@ -1084,7 +1084,7 @@ type devMatch struct {
 	now       time.Time
 	sws       []Software
 	infos     []swInfo
-	keys      [][]string     // rowKeys of each row
+	keys      []rowNames     // rowKeys of each row
 	named     []map[int]bool // #910: per row, the entries whose NVD list may name it
 	allRows   []int
 	namedRows map[int][]int // entry -> the rows its NVD list may name, in row order
@@ -1108,7 +1108,7 @@ type devMatch struct {
 // ownRow is a row the AI identified as its own names alone read it: its reading, its KEV keys and the entries NVD's list may name it in.
 type ownRow struct {
 	info  swInfo
-	keys  []string
+	keys  rowNames
 	named map[int]bool
 	// numbering: whether the row's version is of the chosen product's numbering (aiNumbering), computed once; 0 until then.
 	numbering int8
@@ -1154,7 +1154,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	vulns = withASABounds(vulns) // every reader of an entry's rows below (the match, the closing gate) reads the same bounds
 	var sws []Software
 	var infos []swInfo
-	var keys [][]string
+	var keys []rowNames
 	if m := a.memo; m != nil && m.rows != nil && sameList(m.rows.winList, winList) {
 		// the same device and list read again (the closing gate, one gone finding at a time): its rows' readings, copied (the gate
 		// marks its own copy, and an AI key is appended to the outer keys)
@@ -1167,7 +1167,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		}
 		sws = deviceSoftware(a) // its rows, and the network OS it states with its version
 		infos = make([]swInfo, len(sws))
-		keys = make([][]string, len(sws))
+		keys = make([]rowNames, len(sws))
 		for i, s := range sws {
 			infos[i] = rowInfo(s, ra)
 			if d, ok := winDevice(infos[i]); ok {
@@ -1184,7 +1184,8 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 			m.rows = &memoRows{winList: winList, sws: sws, infos: slices.Clone(infos), keys: slices.Clone(keys)}
 		}
 	}
-	named := nvdCandidates(sws, vulns)
+	further := furtherCandidates(sws, vulns)
+	named := withCandidates(ownCandidates(sws, vulns), further)
 	distroCandidates(infos, vulns, named)
 	var own []*ownRow
 	for i, s := range sws {
@@ -1196,9 +1197,9 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		}
 		plain := s
 		plain.AIProduct = nil
-		own[i] = &ownRow{info: infos[i].unchosen(), keys: keys[i], named: nvdCandidates([]Software{plain}, vulns)[0]}
+		own[i] = &ownRow{info: infos[i].unchosen(), keys: keys[i], named: withCandidates(ownCandidates([]Software{plain}, vulns), further[i:i+1])[0]}
 		if k := s.AIProduct.Kev; k != "" { // an exploited-list entry the AI chose reaches the row by the entry's own key
-			keys[i] = append(slices.Clip(keys[i]), productid.NormalizeKey(k))
+			keys[i].keys = append(slices.Clip(keys[i].keys), productid.NormalizeKey(k))
 		}
 	}
 	allRows := make([]int, len(sws))
@@ -1346,15 +1347,6 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 	}
 	fromMatch := false
 	q, quiet := quieted(a, s, info, v, keyed, nm, held, m, out, now)
-	if quiet && info.hasShort() { // a further stem only opens: where a rule opens nothing, the row reads as its own names alone read it
-		keys := d.keys[i]
-		if d.own != nil && d.own[i] != nil && !byAI {
-			keys = d.own[i].keys
-		}
-		info, keyed = info.exact(), keyedBy(ownKeys(keys), ek)
-		m, out = matchOne(a, s, info, v, keyed, key, nm, now)
-		q, quiet = quieted(a, s, info, v, keyed, nm, held, m, out, now)
-	}
 	if quiet {
 		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
 		// pair is listed for a person's answer to an earlier question of it
@@ -1987,8 +1979,9 @@ func keyedTo(s Software, v Vuln) bool {
 // prefix. none: no row can be keyed to it (a catalogue CVE on no list, a vendor or product holding the key separator).
 type entryKey struct {
 	none, multi bool
-	key         string // productid.Key of vendor and product, or of the vendor alone for "Multiple Products"
-	loose       string // productid.LooseKey of vendor and product, or MakerKey + "|" for "Multiple Products"; "" for none
+	key         string               // productid.Key of vendor and product, or of the vendor alone for "Multiple Products"
+	loose       string               // productid.LooseKey of vendor and product, or MakerKey + "|" for "Multiple Products"; "" for none
+	list        productid.ListedName // vendor and product for a line's further names; empty for "Multiple Products"
 }
 
 func keyOf(v Vuln) entryKey {
@@ -2002,14 +1995,15 @@ func keyOf(v Vuln) entryKey {
 		}
 		return k
 	}
-	return entryKey{key: productid.Key(v.Vendor, v.Product), loose: productid.LooseKey(v.Vendor, v.Product)}
+	return entryKey{key: productid.Key(v.Vendor, v.Product), loose: productid.LooseKey(v.Vendor, v.Product), list: productid.ListedNameOf(v.Vendor, v.Product)}
 }
 
 // looseMark starts a row key that is a productid.LooseKey (rowKeys), so it is compared only with an entry's loose key.
 const looseMark = "\x00"
 
-// rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark).
-func rowKeys(s Software) []string {
+// rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark), and the row's
+// further names.
+func rowKeys(s Software) rowNames {
 	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
 	for i, k := range s.KevKeys {
 		out[i] = productid.NormalizeKey(k)
@@ -2019,28 +2013,28 @@ func rowKeys(s Software) []string {
 			out = append(out, looseMark+l)
 		}
 	}
-	return append(out, shortKeys(s)...)
+	n := rowNames{keys: out}
+	if len(out) > 0 { // a line without a key is keyed to nothing, by any name
+		n.further = furtherNames(s)
+	}
+	return n
 }
 
 // keyedBy is keyedTo on a row's keys and an entry's key normalised once (rowKeys, keyOf).
-func keyedBy(keys []string, k entryKey) bool {
+func keyedBy(keys rowNames, k entryKey) bool {
 	if k.none {
 		return false
 	}
-	for _, x := range keys {
+	for _, x := range keys.keys {
 		l, loose := strings.CutPrefix(x, looseMark)
 		switch {
-		case shortKeyed(x):
-			if !k.multi && k.loose != "" && x[len(shortMark):] == k.loose {
-				return true
-			}
 		case !loose && k.multi && strings.HasPrefix(x, k.key) || !loose && !k.multi && x == k.key:
 			return true
 		case loose && k.loose != "" && (k.multi && strings.HasPrefix(l, k.loose) || !k.multi && l == k.loose):
 			return true
 		}
 	}
-	return false
+	return !k.multi && keys.further != nil && keys.further.Reaches(&k.list)
 }
 
 // trustedReading says whether a row's version may make a finding of a CVE on no exploited list: the device's agent, a person, the
@@ -2252,11 +2246,27 @@ func distroBuilt(in swInfo) bool {
 // nvdCandidates is, per row of sws, the entries of vulns whose NVD list names a vendor the row is known by (rowVendors): the only
 // ones viaNVD can read for it. One pass over the list, so the matcher does not read every entry for every row.
 func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
+	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(sws, vulns))
+}
+
+// ownCandidates are nvdCandidates by the rows' own names, without their further ones (furtherCandidates).
+func ownCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 	vendors := make([][]string, len(sws))
 	for i, s := range sws {
 		vendors[i] = rowVendors(s)
 	}
 	return withNamedCandidates(sws, vulns, withMakerCandidates(sws, vulns, nvdCandidatesOf(vendors, vulns)))
+}
+
+// withCandidates adds the entries of more to those of out, row by row.
+func withCandidates(out, more []map[int]bool) []map[int]bool {
+	for i, m := range more {
+		if out[i] == nil && len(m) > 0 {
+			out[i] = make(map[int]bool, len(m))
+		}
+		maps.Copy(out[i], m)
+	}
+	return out
 }
 
 // nvdCandidatesOf is nvdCandidates for rows whose vendors (rowVendors) are already known.
@@ -2917,6 +2927,9 @@ type swInfo struct {
 	ver    string     // the version, or the CPE's when the software has none
 	given  bool       // ver says something about the version (versionGiven); it may still be unreadable
 	ids    []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
+	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
+	// the own names alone.
+	further *productid.Names
 	// os and osVer: the device's operating system as an NVD product ("canonical:ubuntu_linux", "26.04.1"), when known.
 	os    identity
 	osVer string
@@ -3126,17 +3139,13 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
-	in.ids = withShort(in.ids, s, in)
+	in.further = furtherNames(s)
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
 	in.winOnly = winBuildOnlyOf(s, in)
 	return in
 }
-
-// own is the row's reading by its own exact names: without the product the AI chose for it (Software.AIProduct) and without the
-// further stems of its names.
-func (in swInfo) own() swInfo { return in.unchosen().exact() }
 
 // unchosen is the row's reading without the product the AI chose for it: what the line's own names decide.
 func (in swInfo) unchosen() swInfo {
@@ -3765,8 +3774,6 @@ type identity struct {
 	// the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
 	fold bool
 	from string
-	// short: a fold identity of a further stem of the line's names (nameforms.go): it only opens.
-	short bool
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -3779,7 +3786,8 @@ func (i identity) ok() bool { return i.vendor != "" && i.product != "" }
 
 func (i identity) matches(vendor, product string) bool {
 	if i.fold {
-		return i.foldMatches(vendor, product)
+		l := productid.ListedNameOf(vendor, product)
+		return i.foldMatches(&l)
 	}
 	if i.vendor != vendor {
 		return false
@@ -4085,6 +4093,8 @@ type speakIndex struct {
 	// byName: those a by-name statement's product names (namedBy), read when an entry first names it; own: the rows by their product
 	// name, lower case (a description's statement holds it)
 	byProduct, byName, own map[string][]int
+	// further: the rows by the index keys of their further names (productid.Names.Keys)
+	further map[string][]int
 	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern); win: the Windows release
 	// rows (an entry naming Windows or a component its monthly update services reaches them); java: the rows read in Java's version
 	// scheme (NVD's rows of Oracle's Java SE reach every one)
@@ -4111,7 +4121,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 		return d.speak
 	}
 	x := &speakIndex{byKey: map[string][]int{}, byPkg: map[string][]int{}, byProduct: map[string][]int{}, byName: map[string][]int{},
-		own: map[string][]int{}, products: make([]*productid.Product, len(d.infos))}
+		own: map[string][]int{}, further: map[string][]int{}, products: make([]*productid.Product, len(d.infos))}
 	add := func(k string, i int) {
 		if l := x.byKey[k]; len(l) == 0 || l[len(l)-1] != i {
 			x.byKey[k] = append(l, i)
@@ -4143,6 +4153,11 @@ func (d *devMatch) speakIndex() *speakIndex {
 				continue
 			}
 			add(id.vendor+"\x00"+id.product, i) // a loose name under its maker key and stem: speakRows looks a row up that way too
+		}
+		if in.further != nil {
+			for _, k := range in.further.Keys() {
+				x.further[k] = append(x.further[k], i)
+			}
 		}
 		if always {
 			x.always = append(x.always, i)
@@ -4185,6 +4200,19 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			d.speakAt[i] = gen
 		}
 	}
+	loose := func(l *productid.ListedName) {
+		mark(x.byKey[l.Maker+"\x00"+l.Stem]) // a line's loose name (identity.fold)
+		if len(x.further) == 0 {
+			return
+		}
+		for _, k := range l.Keys() {
+			for _, i := range x.further[k] {
+				if d.speakAt[i] != gen && d.infos[i].further.Reaches(l) {
+					d.speakAt[i] = gen
+				}
+			}
+		}
+	}
 	mark(x.always)
 	for _, r := range v.Schemed {
 		mark(x.byProduct[r.Product])
@@ -4222,7 +4250,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		if wk := productid.WithoutKind(cp); wk != cp { // the row's product without its kind word
 			mark(x.byKey[cv+"\x00"+wk])
 		}
-		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)]) // a line's loose name (identity.fold)
+		loose(c.listName())
 		if !winNamed && winNamesWindows(c) {
 			winNamed = true
 			mark(x.win)
@@ -4241,7 +4269,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		if wk := productid.WithoutKind(cp); wk != cp {
 			mark(x.byKey[cv+"\x00"+wk])
 		}
-		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)])
+		loose(c.listName())
 	}
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])

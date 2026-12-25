@@ -1,101 +1,98 @@
 package findings
 
 import (
-	"slices"
-	"strings"
+	"cmp"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
 )
 
-// A program or picked line is also known by a few further stems of its names (productid.LineForms: without the release written after
-// them, with or without a last word "server" or "suite"). A list's name is never changed. Such a stem is weaker than the line's own
-// names, so it only opens: it is read where the own names say nothing, and it never proves a version outside a range or closes anything
-// (readNames, rangeProofs).
+// A program or picked line is also known by further names (productid.Names): its name without the version, channel or edition written in
+// it, its maker under a longer or a shorter name, a project under its own name, and the reviewed names of content/programs. The line's own
+// names come first: where they say anything of an entry, that is the answer, whatever the further ones would say. Where they say nothing,
+// the line is read with all its names, and that reading counts whole: what opened a finding also closes it once the version leaves the
+// range (readNames; the closing gate reads the names the match read).
 
-// shortMark starts a row key made of a further stem (shortKeys): compared with an entry's loose key only, never for "Multiple Products".
-const shortMark = "\x01"
+// rowNames are a row's exploited-list keys as keyedBy compares them (rowKeys), and its further names.
+type rowNames struct {
+	keys    []string
+	further *productid.Names
+}
 
-// lineForms are the further stems of line s (read as in): none for anything but a program the agent read or a line a person gave, so
-// none for a distribution's package, a device's firmware or an operating system.
-func lineForms(s Software, in swInfo) []string {
+// own is n without the further names.
+func (n rowNames) own() rowNames { return rowNames{keys: n.keys} }
+
+// furtherNames are the further names of line s: nil for anything but a program the agent read or a line a person gave, so none for a
+// distribution's package, a device's firmware or an operating system.
+func furtherNames(s Software) *productid.Names {
 	program := s.builtBy() == "agent" && !s.Packaged || s.Source == "manual"
-	if !program || s.Guess || ownFirmware(s) || firmwareLine(s, in) || in.hasCPE && (partIs(in.cpe.Part, "o") || partIs(in.cpe.Part, "h")) {
+	if !program || s.Guess || ownFirmware(s) {
 		return nil
 	}
-	return productid.LineForms(s.Vendor, s.Product)
-}
-
-// withShort adds the further stems of line s to ids, as loose names (withFold) flagged short.
-func withShort(ids []identity, s Software, in swInfo) []identity {
-	forms := lineForms(s, in)
-	if len(forms) == 0 {
-		return ids
-	}
-	maker := productid.MakerKey(s.Vendor)
-	for _, f := range forms {
-		if !slices.ContainsFunc(ids, func(i identity) bool { return i.fold && !i.short && i.vendor == maker && i.product == f }) {
-			ids = append(ids, identity{vendor: maker, product: f, fold: true, short: true})
-		}
-	}
-	return ids
-}
-
-// shortKeys are the row keys of line s's further stems (rowKeys).
-func shortKeys(s Software) []string {
 	var in swInfo
+	var known [][2]string // the names the line is known by already: the reviewed names are found by them too
 	if s.CPE != "" {
 		if c, err := ParseCPE(s.CPE); err == nil {
 			in.cpe, in.hasCPE = c, true
+			if v, p, ok := c.normNames(); ok {
+				known = append(known, [2]string{v, p})
+			}
 		}
 	}
-	forms := lineForms(s, in)
-	if len(forms) == 0 {
+	if firmwareLine(s, in) || in.hasCPE && partIs(in.cpe.Part, "h") {
 		return nil
 	}
-	maker := productid.MakerKey(s.Vendor)
-	out := make([]string, len(forms))
-	for i, f := range forms {
-		out[i] = shortMark + maker + "|" + f
+	for _, a := range cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}] {
+		if !a.prefix && !a.record {
+			known = append(known, [2]string{a.vendor, a.product})
+		}
 	}
-	return out
+	return productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
 }
 
-func shortKeyed(key string) bool { return strings.HasPrefix(key, shortMark) }
-
-// ownKeys are the row keys without those of the further stems.
-func ownKeys(keys []string) []string {
-	if !slices.ContainsFunc(keys, shortKeyed) {
-		return keys
-	}
-	return slices.DeleteFunc(slices.Clone(keys), shortKeyed)
-}
-
-func (in swInfo) hasShort() bool {
-	return slices.ContainsFunc(in.ids, func(i identity) bool { return i.short })
-}
-
-// exact is the row's reading without the further stems of its names.
+// exact is the row's reading without its further names.
 func (in swInfo) exact() swInfo {
-	if in.hasShort() {
-		in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(i identity) bool { return i.short })
-	}
+	in.further = nil
 	return in
 }
 
+// furtherReach says one of n's names, a line's further ones, is a name entry v (ek: keyOf) gives a product: only then can they say anything
+// of it (foldReach, keyedBy).
+func furtherReach(n *productid.Names, v Vuln, ek entryKey) bool {
+	if n == nil {
+		return false
+	}
+	if !ek.none && !ek.multi && n.Reaches(&ek.list) {
+		return true
+	}
+	var last *productid.ListedName
+	for _, afs := range [3][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists} {
+		for _, af := range afs {
+			c, err := af.cpe()
+			if err != nil {
+				continue
+			}
+			if l := c.listName(); l != nil && l != last { // the rows of one CPE share it (ParseCPEs)
+				if last = l; n.Reaches(l) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // fixNames is the line read as in, and entry v's key when it reaches the line (keys: rowKeys), as the readers of a fix read them: by the
-// line's own names alone where one of them meets the entry, as the match then decides the line (readNames), else by its further stems too.
+// line's own names alone where one of them meets the entry, as the match then decides the line (readNames), else by its further names too.
 // So the fix named is one of the product the finding rests on.
-func fixNames(in swInfo, keys []string, v Vuln) (swInfo, []identity) {
+func fixNames(in swInfo, keys rowNames, v Vuln) (swInfo, []identity) {
 	ek := keyOf(v)
-	if own := ownKeys(keys); in.hasShort() || len(own) != len(keys) {
-		exact := in.exact()
-		if keyedBy(own, ek) {
-			return exact, keyIDs(v)
-		}
-		if len(fixedPartsOf(exact, v, nil).ents) > 0 {
-			return exact, nil
-		}
+	exact := in.exact()
+	if keyedBy(keys.own(), ek) {
+		return exact, keyIDs(v)
+	}
+	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, nil).ents) > 0 {
+		return exact, nil
 	}
 	if keyedBy(keys, ek) {
 		return in, keyIDs(v)
@@ -103,23 +100,70 @@ func fixNames(in swInfo, keys []string, v Vuln) (swInfo, []identity) {
 	return in, nil
 }
 
-// readNames is matchOne of one row by all its names (keys: rowKeys; key: keyIDs of v, or nil). Where the line has further stems, its
-// reading without them decides whenever it says anything; the one with them is taken only for a finding or a question the own names do
-// not reach. So an exact name's answer never changes and a further stem never says "not affected". in and keyed are those of the reading
-// returned.
-func readNames(a Asset, s Software, in swInfo, v Vuln, keys []string, ek entryKey, key []identity, named bool, now time.Time) (Match, outcome, swInfo, bool) {
-	keyed := keyedBy(keys, ek)
+// readNames is matchOne of one row by all its names (keys: rowKeys; key: keyIDs of v, or nil): the reading by its own names where that
+// says anything, or says the entry is about another product; else, where a further name reaches the entry, the reading with them. in and
+// keyed are those of the reading returned.
+func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKey, key []identity, named bool, now time.Time) (Match, outcome, swInfo, bool) {
+	exact, keyed := in.exact(), keyedBy(keys.own(), ek)
 	if keyed && key == nil {
 		key = keyIDs(v)
 	}
-	m, out := matchOne(a, s, in, v, keyed, key, named, now)
-	if !in.hasShort() && !slices.ContainsFunc(keys, shortKeyed) {
-		return m, out, in, keyed
+	m, out := matchOne(a, s, exact, v, keyed, key, named, now)
+	if out != outNone || m.otherProduct || !furtherReach(cmp.Or(in.further, keys.further), v, ek) {
+		return m, out, exact, keyed
 	}
-	exact, exactKeyed := in.exact(), keyedBy(ownKeys(keys), ek)
-	m0, out0 := matchOne(a, s, exact, v, exactKeyed, key, named, now)
-	if out0 != outNone || out != outMatch && out != outQuestion {
-		return m0, out0, exact, exactKeyed
+	if keyed = keyedBy(keys, ek); keyed && key == nil {
+		key = keyIDs(v)
 	}
+	m, out = matchOne(a, s, in, v, keyed, key, named, now)
 	return m, out, in, keyed
+}
+
+// furtherCandidates are, per row of sws, the entries of vulns whose rows give a product one of the row's further names.
+func furtherCandidates(sws []Software, vulns []Vuln) []map[int]bool {
+	out := make([]map[int]bool, len(sws))
+	rows := map[string][]int{}
+	names := make([]*productid.Names, len(sws))
+	for i, s := range sws {
+		if names[i] = furtherNames(s); names[i] != nil {
+			for _, k := range names[i].Keys() {
+				rows[k] = append(rows[k], i)
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return out
+	}
+	for vi, v := range vulns {
+		eachListName(v, func(l *productid.ListedName) {
+			for _, k := range l.Keys() {
+				for _, i := range rows[k] {
+					if !out[i][vi] && names[i].Reaches(l) {
+						if out[i] == nil {
+							out[i] = map[int]bool{}
+						}
+						out[i][vi] = true
+					}
+				}
+			}
+		})
+	}
+	return out
+}
+
+// eachListName calls f with each name v's rows give a product; one repeated on the next row (a Windows CVE has hundreds) once.
+func eachListName(v Vuln, f func(l *productid.ListedName)) {
+	var last *productid.ListedName
+	for _, afs := range [2][]Affected{v.Affected, v.StatedUnaffected} {
+		for _, af := range afs {
+			c, err := af.cpe()
+			if err != nil {
+				continue
+			}
+			if l := c.listName(); l != nil && (last == nil || l != last && (l.Vendor != last.Vendor || l.Product != last.Product)) {
+				last = l
+				f(l)
+			}
+		}
+	}
 }

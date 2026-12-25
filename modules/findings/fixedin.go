@@ -90,13 +90,13 @@ type devRows struct {
 	a       Asset
 	sws     []Software
 	infos   []swInfo
-	keys    [][]string // rowKeys of each row
+	keys    []rowNames // rowKeys of each row
 	vendors [][]string // rowVendors of each row; nil until nvdRows needs them
 }
 
 func newDevRows(a Asset) *devRows {
 	sws := deviceSoftware(a)
-	infos, keys := make([]swInfo, len(sws)), make([][]string, len(sws))
+	infos, keys := make([]swInfo, len(sws)), make([]rowNames, len(sws))
 	for i, s := range sws {
 		infos[i], keys[i] = swInfoOn(s, a), rowKeys(s)
 	}
@@ -190,7 +190,7 @@ func (d *devRows) nvdRows(vulns []Vuln) map[string]string {
 	}
 	sws := d.sws
 	need := false // a row the matcher may match through NVD's list; else no need to run it
-	for i, named := range nvdCandidatesOf(d.rowVendors(), vulns) {
+	for i, named := range withCandidates(nvdCandidatesOf(d.rowVendors(), vulns), furtherCandidates(d.sws, vulns)) {
 		for vi := range named {
 			need = need || !keyedBy(d.keys[i], keyOf(vulns[vi]))
 		}

@@ -71,7 +71,7 @@ func TestKeyedTo_TheListsKeyUnderEverySpellingOfTheMaker(t *testing.T) {
 			t.Errorf("%s|%s: keyedBy %v, want %v", tc.v.Vendor, tc.v.Product, got, tc.want)
 		}
 	}
-	if keys := rowKeys(s); !slices.Contains(keys, "fortinet technologies inc|fortios") {
+	if keys := rowKeys(s).keys; !slices.Contains(keys, "fortinet technologies inc|fortios") {
 		t.Errorf("row keys %q lost the line's own key", keys)
 	}
 }

@@ -57,7 +57,7 @@ type installedRelease struct {
 // for. A distribution's package is backported by the distribution, an operating system is dated as a system, and another maker's build
 // of a product (a rebuild of a language runtime) has that maker's own dates, or none: none of those is one.
 func makersBuild(a Asset, s Software) (installedRelease, bool) {
-	in := swInfoOn(s, a).own()
+	in := swInfoOn(s, a).unchosen()
 	if s.ID == "" || in.pkgBuilt() || distroBuilt(in) || pkgReleaseText(in.ver) || !versionKnown(in.ver) || notPlainRelease(in.ver) {
 		return installedRelease{}, false
 	}

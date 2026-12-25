@@ -51,19 +51,19 @@ type CPE struct {
 	names *normedNames
 }
 
-// normedNames are productid.Norm of a CPE's vendor and product literals, with the attributes they were read from: a CPE whose vendor or
-// product changed since reads them again.
+// normedNames are a CPE's vendor and product literals as names compare them, with the attributes they were read from: a CPE whose vendor
+// or product changed since reads them again.
 type normedNames struct {
-	of              [2]Attr
-	vendor, product string
+	of   [2]Attr
+	list productid.ListedName
 }
 
-// withNames is c with its normalised names kept (normNames reads them for every software line the matcher compares c with).
+// withNames is c with its normalised names kept (normNames and listName read them for every software line the matcher compares c with).
 func (c CPE) withNames() CPE {
 	v, okV := c.Vendor.Literal()
 	p, okP := c.Product.Literal()
 	if okV && okP {
-		c.names = &normedNames{of: [2]Attr{c.Vendor, c.Product}, vendor: productid.Norm(v), product: productid.Norm(p)}
+		c.names = &normedNames{of: [2]Attr{c.Vendor, c.Product}, list: productid.ListedNameOf(productid.Norm(v), productid.Norm(p))}
 	}
 	return c
 }
@@ -71,7 +71,7 @@ func (c CPE) withNames() CPE {
 // normNames is productid.Norm of c's vendor and product literals; false when either is not a literal (ANY, NA, a wildcard).
 func (c CPE) normNames() (vendor, product string, ok bool) {
 	if n := c.names; n != nil && n.of == [2]Attr{c.Vendor, c.Product} {
-		return n.vendor, n.product, true
+		return n.list.Vendor, n.list.Product, true
 	}
 	v, okV := c.Vendor.Literal()
 	p, okP := c.Product.Literal()
@@ -79,6 +79,19 @@ func (c CPE) normNames() (vendor, product string, ok bool) {
 		return "", "", false
 	}
 	return productid.Norm(v), productid.Norm(p), true
+}
+
+// listName is c's normalised names with their loose forms; nil where normNames gives none.
+func (c CPE) listName() *productid.ListedName {
+	if n := c.names; n != nil && n.of == [2]Attr{c.Vendor, c.Product} {
+		return &n.list
+	}
+	v, p, ok := c.normNames()
+	if !ok {
+		return nil
+	}
+	l := productid.ListedNameOf(v, p)
+	return &l
 }
 
 func (c *CPE) fields() [11]*Attr {

@@ -47,9 +47,13 @@ func zimbraLine(version string) Software {
 	return formsLine("manual", "Synacor", "Zimbra Collaboration", version)
 }
 
-// A program or picked line whose name differs from the list's by a release or a last word opens the finding.
-func TestMatch_AFurtherStemOfTheLineOpensTheFinding(t *testing.T) {
+// A program or picked line whose name differs from the list's by a release, an edition, what its installer writes after its version, its
+// maker's longer name, or a project filed under its own name opens the finding.
+func TestMatch_AFurtherNameOfTheLineOpensTheFinding(t *testing.T) {
 	t.Parallel()
+	row := func(vendor, product, end string) Vuln {
+		return formsVuln("CVE-2026-0003", "", "", Affected{CPE: "cpe:2.3:a:" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: end}})
+	}
 	for _, c := range []struct {
 		name string
 		s    Software
@@ -58,55 +62,95 @@ func TestMatch_AFurtherStemOfTheLineOpensTheFinding(t *testing.T) {
 		{"a release year after the name", sharePointLine("2019", "16.0.10417.20027"), sharePointVuln()},
 		{"an edition after the name", sharePointLine("Subscription Edition", "16.0.18526.20424"), sharePointVuln()},
 		{"a last word the lists write", zimbraLine("10.0.8"), zimbraVuln()},
+		{"words after the version", formsLine("agent", "Quillstack Inc.", "Quillstore 7.0.4 2008R2Plus SSL (64 bit)", "7.0.4"), row("quillstack", "quillstore", "7.0.14")},
+		{"the maker's longer name", formsLine("agent", "Quillstack Web Services", "Fernwheel", "2.1.0"), row("quillstack", "fernwheel", "2.1.4")},
+		{"a project under its own name", formsLine("agent", "Jo Doe", "Fernwheel Studio", "2.1.0"), row("fernwheelstudio", "fernwheel_studio", "2.1.4")},
+		{"the list's word for the desktop build", formsLine("agent", "Quillstack Inc.", "Fernwheel", "2.1.0"), row("quillstack", "fernwheel_desktop", "2.1.4")},
 	} {
 		res := MatchAsset(formsAsset(c.s), []Vuln{c.v}, nil, formsNow)
 		if got := newCVEs(res); !slices.Equal(got, []string{c.v.CVE}) {
 			t.Errorf("%s: findings %v, want %s", c.name, got, c.v.CVE)
 		}
+		// every reader that picks the entries of a device takes the pair: a pair one of them leaves out is silent for good
+		a := formsAsset(c.s)
+		cpe, _ := c.v.Affected[0].cpe()
+		cv, cp, _ := cpe.normNames()
+		if !NewMatchScope([]Asset{a}, nil).Keep(cv, cp, false) {
+			t.Errorf("%s: the scope does not ask the catalogue for %s:%s", c.name, cv, cp)
+		}
+		unlisted := c.v
+		unlisted.Vendor, unlisted.Product = "", ""
+		if got := newMatchSet([]Vuln{unlisted}).forDevice(a); len(got) != 1 {
+			t.Errorf("%s: the pass does not compare the entry with the device", c.name)
+		}
 	}
-	// a finding whose version was compared under the longer name says how the names differ
+	// a finding whose version was compared under the longer name says how NVD writes the product
 	res := MatchAsset(formsAsset(zimbraLine("10.0.8")), []Vuln{zimbraVuln()}, nil, formsNow)
-	if len(res.New) != 1 || !strings.Contains(res.New[0].Evidence.Summary, "synacor:zimbra_collaboration_suite: the same name apart from") {
+	if len(res.New) != 1 || !strings.Contains(res.New[0].Evidence.Summary, "writes this product as synacor:zimbra_collaboration_suite;") {
 		t.Errorf("the evidence does not say how NVD writes the product: %+v", res.New)
 	}
 	// and one a spelling alone reaches keeps the sentence for a spelling
 	s := formsLine("agent", "Acme, Inc.", "Acme Widget Suite 12.1.3", "12.1.3")
 	v := formsVuln("CVE-2024-0002", "", "", Affected{CPE: "cpe:2.3:a:acme:widget_suite:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "13.0"}})
-	if n := foldNote(rowInfo(s, formsAsset(s)), v); !strings.Contains(n, "legal-form words") || strings.Contains(n, "suite\" ") {
+	if n := foldNote(rowInfo(s, formsAsset(s)), v); !strings.Contains(n, "legal-form words") {
 		t.Errorf("a line its spelling reaches says %q", n)
 	}
 }
 
-// A further stem never says a version is outside: after an update there is no "not affected", no proof and no close from it, and an
-// open finding is held by the closing gate.
-func TestMatch_AFurtherStemProvesNothingAfterAnUpdate(t *testing.T) {
+// An exploited-list entry reaches a line by its further names, its vendor's "Multiple Products" by none.
+func TestKeyedBy_AFurtherName(t *testing.T) {
 	t.Parallel()
+	keys := rowKeys(formsLine("agent", "Quillstack Web Services", "Fernwheel Studio Community 2022", "2.1.0"))
+	for _, c := range []struct {
+		vendor, product string
+		want            bool
+	}{
+		{"Quillstack", "Fernwheel Studio", true},
+		{"Quillstack", "Fernwheel", false},
+		{"Quillstack", "Multiple Products", false},
+		{"Otherworks", "Fernwheel Studio", false},
+	} {
+		if got := keyedBy(keys, keyOf(Vuln{Vendor: c.vendor, Product: c.product})); got != c.want {
+			t.Errorf("%s|%s: keyed %v, want %v", c.vendor, c.product, got, c.want)
+		}
+	}
+}
+
+// What a further name opened it also closes: after the update the line is not affected, proved by the rows that name it, and the closing
+// gate lets the finding go; a release still inside the range keeps it.
+func TestMatch_AFurtherNameClosesWhatItOpened(t *testing.T) {
+	t.Parallel()
+	store := func(version string) Software {
+		return formsLine("agent", "Quillstack Inc.", "Quillstore "+version+" 2008R2Plus SSL (64 bit)", version)
+	}
+	storeVuln := formsVuln("CVE-2026-0004", "", "", Affected{CPE: "cpe:2.3:a:quillstack:quillstore:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "7.0.0", EndExcl: "7.0.14"}})
 	for _, c := range []struct {
 		name          string
 		before, after Software
+		fixed         bool
 		v             Vuln
 	}{
-		{"an edition after the name", sharePointLine("Subscription Edition", "16.0.18526.20424"),
-			sharePointLine("Subscription Edition", "16.0.18526.20508"), sharePointVuln()},
-		{"a last word the lists write", zimbraLine("10.0.8"), zimbraLine("10.0.9"), zimbraVuln()},
+		{"words after the version", store("7.0.4"), store("7.0.14"), true, storeVuln},
+		{"a last word the lists write", zimbraLine("10.0.8"), zimbraLine("10.0.9"), true, zimbraVuln()},
+		{"another release inside the range", zimbraLine("10.0.7"), zimbraLine("10.0.8"), false, zimbraVuln()},
 	} {
 		open := MatchAsset(formsAsset(c.before), []Vuln{c.v}, nil, formsNow)
 		if len(open.New) != 1 {
 			t.Fatalf("%s: findings %+v, want one", c.name, open.New)
 		}
-		a := formsAsset(c.after)
+		a, s := formsAsset(c.after), c.after
 		res := MatchAsset(a, []Vuln{c.v}, map[string]bool{c.v.CVE: true}, formsNow)
-		if len(res.New) != 0 || len(res.Existing) != 0 || len(res.NotAffected) != 0 {
-			t.Errorf("%s: new %v, existing %v, not affected %v after the update, want none", c.name, res.New, res.Existing, res.NotAffected)
+		if gone := len(res.New)+len(res.Existing) == 0 && len(res.NotAffected) == 1; gone != c.fixed {
+			t.Errorf("%s: new %v, existing %v, not affected %v after the update", c.name, res.New, res.Existing, res.NotAffected)
 		}
-		s := c.after
-		if would, _, _ := gateWould(a, s, rowInfo(s, a), c.v, gateStepsOf(a, c.v, nil, storedLine(s.ID), formsNow)); would == gateWouldNotAffected || would == gateWouldExit {
-			t.Errorf("%s: the gate would close the finding (%s)", c.name, would)
+		would, cause, _ := gateWould(a, s, rowInfo(s, a), c.v, gateStepsOf(a, c.v, nil, storedLine(s.ID), formsNow))
+		if got := would == gateWouldNotAffected; got != c.fixed {
+			t.Errorf("%s: the gate says %s (%s)", c.name, would, cause)
 		}
 	}
 }
 
-// Where the line's own names say anything, the further stems change nothing: the answer is the one read without them.
+// Where the line's own names say anything, the further names change nothing: the answer is the one read without them.
 func TestMatch_AnExactNamesAnswerIsNeverChanged(t *testing.T) {
 	t.Parallel()
 	exact := func(end string) Affected {
@@ -127,19 +171,19 @@ func TestMatch_AnExactNamesAnswerIsNeverChanged(t *testing.T) {
 		s := zimbraLine("10.0.8")
 		a := formsAsset(s)
 		in, keys := rowInfo(s, a), rowKeys(s)
-		if !in.hasShort() {
-			t.Fatal("the line has no further stem: the test compares nothing")
+		if in.further == nil {
+			t.Fatal("the line has no further name: the test compares nothing")
 		}
 		named := nvdCandidates([]Software{s}, []Vuln{v})[0][0]
 		m, out, _, _ := readNames(a, s, in, v, keys, keyOf(v), nil, named, formsNow)
-		m0, out0 := matchOne(a, s, in.exact(), v, keyedBy(ownKeys(keys), keyOf(v)), keyIDs(v), named, formsNow)
+		m0, out0 := matchOne(a, s, in.exact(), v, keyedBy(keys.own(), keyOf(v)), keyIDs(v), named, formsNow)
 		if out != c.want || out != out0 || !reflect.DeepEqual(m, m0) {
-			t.Errorf("%s: outcome %v and %+v, want outcome %v as without the further stems (%v, %+v)", c.name, out, m, c.want, out0, m0)
+			t.Errorf("%s: outcome %v and %+v, want outcome %v as without the further names (%v, %+v)", c.name, out, m, c.want, out0, m0)
 		}
 	}
 }
 
-// The fix named is one of the product the finding rests on: where the line's own name meets the entry, the rows of a further stem name none.
+// The fix named is one of the product the finding rests on: where the line's own name meets the entry, the rows of a further name name none.
 func TestFixOf_FollowsTheNameTheFindingRestsOn(t *testing.T) {
 	t.Parallel()
 	v := formsVuln("CVE-2024-0001", "Microsoft", "Visual Studio 2019",
@@ -147,8 +191,8 @@ func TestFixOf_FollowsTheNameTheFindingRestsOn(t *testing.T) {
 		Affected{CPE: "cpe:2.3:a:microsoft:visual_studio:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "15.0", EndExcl: "17.8.0"}})
 	s := formsLine("agent", "Microsoft Corporation", "Visual Studio 2019", "16.11.5")
 	a := formsAsset(s)
-	if !newSWInfo(s, "").hasShort() {
-		t.Fatal("the line has no further stem: the test compares nothing")
+	if newSWInfo(s, "").further == nil {
+		t.Fatal("the line has no further name: the test compares nothing")
 	}
 	if f := FixOf(a, s, v); f.Kind != FixUpdate || f.Version != "16.11.30" {
 		t.Errorf("the fix is %+v, want the release of the line's own name", f)
@@ -158,39 +202,31 @@ func TestFixOf_FollowsTheNameTheFindingRestsOn(t *testing.T) {
 			t.Errorf("fixed in, %s: %+v, want 16.11.30", name, f)
 		}
 	}
-	z := zimbraLine("10.0.8") // only a further stem meets the entry: its rows name the fix
+	z := zimbraLine("10.0.8") // only a further name meets the entry: its rows name the fix
 	if f := FixOf(formsAsset(z), z, zimbraVuln()); f.Kind != FixUpdate || f.Version != "10.0.9" {
-		t.Errorf("the fix of a finding a further stem opened is %+v, want 10.0.9", f)
+		t.Errorf("the fix of a finding a further name opened is %+v, want 10.0.9", f)
 	}
 }
 
-// A rule that opens nothing (a version past every affected one, evidence too old) finds nothing to rule out in a further stem's reading:
-// the pair is as if the names never met, with no row, no reason and no verdict.
-func TestMatch_AFurtherStemIsNeverRuledOut(t *testing.T) {
+// A rule that opens nothing (a version past every affected one, evidence too old) rules the pair out whichever name reached it.
+func TestMatch_AFurtherNamesReadingIsRuledOutAsAnyOther(t *testing.T) {
 	t.Parallel()
 	aged := sharePointVuln()
 	aged.Published, aged.EvidenceAt = formsNow.AddDate(-EvidenceAge-1, 0, 0), formsNow.AddDate(-EvidenceAge-1, 0, 0)
-	for name, c := range map[string]struct {
-		s Software
-		v Vuln
-	}{
-		"past every affected version": {sharePointLine("Subscription Edition", "16.0.18526.20508"), sharePointVuln()},
-		"evidence too old":            {sharePointLine("Subscription Edition", "16.0.18526.20424"), aged},
-	} {
-		dm := newDevMatch(formsAsset(c.s), []Vuln{c.v}, formsNow)
-		if e := dm.read(0); len(e.outs) != 0 || len(e.silenced) != 0 || len(e.unchecked) != 0 {
-			t.Errorf("%s: outcomes %+v, silenced %+v, unchecked %+v, want none", name, e.outs, e.silenced, e.unchecked)
-		}
+	s := sharePointLine("Subscription Edition", "16.0.18526.20424")
+	res := MatchAsset(formsAsset(s), []Vuln{aged}, nil, formsNow)
+	if len(res.New) != 0 || len(res.Unchecked) != 0 || len(res.Silenced) != 1 {
+		t.Errorf("evidence too old: new %+v, unchecked %+v, silenced %+v, want the pair silenced alone", res.New, res.Unchecked, res.Silenced)
 	}
 }
 
-// Only a program the agent read or a line a person gave has further stems: a distribution's package, a device's firmware, an operating
+// Only a program the agent read or a line a person gave has further names: a distribution's package, a device's firmware, an operating
 // system, hardware and a guess have none, neither as names nor as keys.
-func TestLineForms_OnlyProgramsAndPickedLines(t *testing.T) {
+func TestFurtherNames_OnlyProgramsAndPickedLines(t *testing.T) {
 	t.Parallel()
 	base := sharePointLine("2019", "16.0.10417.20027")
-	if len(shortKeys(base)) == 0 || !newSWInfo(base, "").hasShort() {
-		t.Fatal("an installed program has no further stem: the test tells nothing apart")
+	if rowKeys(base).further == nil || newSWInfo(base, "").further == nil {
+		t.Fatal("an installed program has no further name: the test tells nothing apart")
 	}
 	for name, change := range map[string]func(*Software){
 		"a package":           func(s *Software) { s.Packaged = true },
@@ -202,8 +238,8 @@ func TestLineForms_OnlyProgramsAndPickedLines(t *testing.T) {
 	} {
 		s := base
 		change(&s)
-		if keys := shortKeys(s); len(keys) != 0 || newSWInfo(s, "").hasShort() {
-			t.Errorf("%s has further stems: keys %v", name, keys)
+		if rowKeys(s).further != nil || newSWInfo(s, "").further != nil {
+			t.Errorf("%s has further names", name)
 		}
 	}
 }

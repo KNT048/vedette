@@ -721,7 +721,7 @@ func TestIdentityScrubber(t *testing.T) {
 func moreWidgets(t *testing.T, e *env) {
 	t.Helper()
 	a := e.inv.match["pc-01"]
-	for _, n := range []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"} {
+	for _, n := range []string{"Golf", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"} {
 		a.Software = append(a.Software, Software{ID: "sw-pc-01-widget-" + n, Display: "Widget Studio " + n, Vendor: "Acme Software, Inc.", Product: "Widget Studio " + n,
 			Version: "1.0.1", Source: "agent"})
 	}

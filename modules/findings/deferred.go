@@ -508,7 +508,7 @@ func (s *Service) unsupportedAnchors(ctx context.Context, items []PossibleItem, 
 // it does not hold. The row must reach the line by its own names, never through the product the AI chose for it (own): an anchor is
 // never the AI's.
 func lineCovered(a Asset, s Software, v Vuln) bool {
-	in := swInfoOn(s, a).own()
+	in := swInfoOn(s, a).unchosen()
 	if !in.given {
 		return false
 	}

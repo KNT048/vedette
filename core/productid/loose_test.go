@@ -36,6 +36,18 @@ func TestMakerKey_EverySpellingOfOneMakerIsOne(t *testing.T) {
 		{"Brother Industries, Ltd.", "brother_industries"},
 		{"sudo_project", "Sudo"},
 		{"Fortinet", "fortinet"},
+		{"Northwind s.r.o.", "northwind"}, // a legal form written with dots or a slash
+		{"Northwind, spol. s r.o.", "northwind"},
+		{"NORTHWIND S.p.A.", "northwind"},
+		{"Northwind B.V.", "northwind"},
+		{"Northwind A/S", "northwind"},
+		{"Northwind U.S. L.P.", "northwind"},
+		{"Northwind Corporation Pvt. Ltd.", "northwindcorp"},
+		{"The Northwind Foundation", "thenorthwind"}, // a record's vendor is stored as one word
+		{"The Northwind Project", "thenorthwindproject"},
+		{"The Northwind Authors", "northwind"},
+		{"Northwind Project Developers", "northwind_project"},
+		{"Northwind Inc. & Contributors", "northwind"},
 	} {
 		if !SameMakerName(tc.a, tc.b) {
 			t.Errorf("%q and %q: keys %q and %q, want one maker", tc.a, tc.b, MakerKey(tc.a), MakerKey(tc.b))
@@ -54,6 +66,8 @@ func TestMakerKey_TwoMakersStayTwo(t *testing.T) {
 		{"Zoom Communications, Inc.", "Zoho Corporation"},
 		{"Cisco Systems", "Citrix Systems"},
 		{"", ""},
+		{"Northwind A", "Northwind"}, // one letter is a name's, not a legal form
+		{"Theta", "ta"},
 	} {
 		if SameMakerName(tc.a, tc.b) {
 			t.Errorf("%q and %q: both %q, want two makers", tc.a, tc.b, MakerKey(tc.a))

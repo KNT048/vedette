@@ -62,8 +62,15 @@ func (e *Engine) attribute(r *Row) actor {
 	if r.From.IsValid() {
 		out.addr = signature.ActorAddr(r.From)
 	}
-	if !r.From.IsValid() && r.Who != "" {
-		sessions := e.liveLinks(groupKey{LinkSigned, r.SourceID + "|" + r.Who}, at, signedLife)
+	// A sign-in is never given the address of an earlier one: it may be somebody else who signs in.
+	if !r.From.IsValid() && r.Who != "" && r.Type != signature.EventSignin {
+		group := groupKey{LinkSigned, r.SourceID + "|" + r.Who}
+		// Devices seldom say that somebody left: a session with a line in the last hour is live, and one that was quiet for longer
+		// counts only when there is no such.
+		sessions := e.liveLinks(group, at, adminLife)
+		if len(sessions) == 0 {
+			sessions = e.liveLinks(group, at, signedLife)
+		}
 		switch len(sessions) {
 		case 0:
 		case 1:

@@ -11,8 +11,9 @@ import (
 type State struct {
 	GotIn  bool `json:"got_in,omitempty"` // somebody guessed a password
 	Public bool `json:"public,omitempty"` // the person came from the internet
-	// Entry is the source the person came in through.
-	Entry string `json:"entry,omitempty"`
+	// Entry is the source the person came in through, and EntryWho the account.
+	Entry    string `json:"entry,omitempty"`
+	EntryWho string `json:"entry_who,omitempty"`
 	// NewPlace is the account that signed in from a place it had not used.
 	NewPlace string `json:"new_place,omitempty"`
 	Guessing bool   `json:"guessing,omitempty"` // many names tried from inside: kept for a day

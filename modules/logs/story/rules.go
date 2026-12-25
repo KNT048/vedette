@@ -132,25 +132,17 @@ func (e *Engine) feed(r Row) {
 				return
 			}
 		} else {
-			for _, h := range e.holds {
-				if h.Why == "copy" && h.Key == key {
-					e.unhold(h)
-				}
+			for _, h := range e.waiting(func(h *Hold) bool { return h.Why == "copy" && h.Key == key }) {
+				e.unhold(h)
 			}
 			e.originals = append(e.originals, original{key, r.At})
 		}
 	}
 	if r.Type == signature.EventLoggingOff && r.Action == signature.ActionAdded {
-		var removed []*Hold
-		for _, h := range e.holds {
-			if h.Why == "logserver" && h.Row.SourceID == r.SourceID {
-				removed = append(removed, h)
-			}
-		}
+		removed := e.waiting(func(h *Hold) bool { return h.Why == "logserver" && h.Row.SourceID == r.SourceID })
 		if len(removed) == 0 {
 			r.Type, r.Action = signature.EventSettings, ""
 		} else {
-			slices.SortFunc(removed, func(a, b *Hold) int { return int(a.Row.ID - b.Row.ID) })
 			for _, h := range removed {
 				e.unhold(h)
 				h.Row.Action = signature.ActionChanged
@@ -277,6 +269,10 @@ func (e *Engine) absorb(s *Story, a actor, r *Row) {
 			continue
 		}
 		e.addStep(s, a, q.row, LevelNone)
+		// Where the person came in from the internet, when that was before anything worth telling.
+		if q.row.Type == signature.EventSignin && e.public(a.addr) && s.State.Entry == "" {
+			s.State.Entry, s.State.EntryWho, s.State.Public = q.row.SourceID, q.row.Who, true
+		}
 		if q.kind != "" {
 			addKind(s, Kind{Kind: q.kind, Source: q.row.SourceID})
 		}
@@ -331,12 +327,13 @@ func (e *Engine) done(s *Story, a actor, r *Row) {
 	}
 	if s.Level >= LevelMedium {
 		for _, st := range s.Steps {
-			if st.Level >= LevelMedium && st.At.After(s.Weighty) {
-				s.Weighty = st.At
+			last := st.At
+			if st.Until.After(last) {
+				last = st.Until
 			}
-		}
-		if s.Weighty.IsZero() {
-			s.Weighty = s.Last
+			if st.Level >= LevelMedium && last.After(s.Weighty) {
+				s.Weighty = last
+			}
 		}
 	}
 	e.describe(s)
@@ -527,7 +524,7 @@ func (e *Engine) accepted(a actor, r *Row) {
 	s.State.GotIn = s.State.GotIn || gotIn
 	s.State.Public = s.State.Public || public
 	if s.State.Entry == "" && (public || gotIn) {
-		s.State.Entry = r.SourceID
+		s.State.Entry, s.State.EntryWho = r.SourceID, a.who
 	}
 	if why == whyPlace {
 		s.State.NewPlace = a.who
@@ -593,6 +590,7 @@ func (e *Engine) refused(a actor, r *Row) {
 		step := e.addStep(s, a, r, LevelNone)
 		step.Tell = step.Tell || back
 		if s.State.NewPlace != "" && burst {
+			step.Level = LevelCritical
 			e.raise(s, LevelCritical, Head{Why: whyPlaceGuess, Address: a.addr, Source: r.SourceID, Outside: true}, r)
 		}
 		e.done(s, a, r)

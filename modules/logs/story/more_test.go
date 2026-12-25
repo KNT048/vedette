@@ -790,3 +790,83 @@ func TestAFloodOfNewNamesAndAddressesStaysBounded(t *testing.T) {
 		t.Fatal(len(e.stories), len(e.actors.items), len(e.links.items), len(e.holds), len(e.door["fw"]))
 	}
 }
+
+func TestWhoIsNamedForAChangeAfterComingFromTheInternet(t *testing.T) {
+	vpn := accepted(0, "fw", "vpn", "anna", outside, 0)
+	vpn.Assigned = ip("10.8.0.5")
+	s := newSite(t).feed(vpn, accepted(mins(5), "srv", "server", "anna", "10.8.0.5", 0),
+		change(mins(9), "srv", signature.EventAccountAdded, "svc", "10.8.0.5", "svc_admin"))
+	if st := s.person(); !strings.HasPrefix(st.Title, "Someone got into fw from the internet and added an administrator on srv") {
+		t.Fatalf("%q", st.Title)
+	}
+	s = newSite(t).feed(accepted(0, "fw", "admin", "admin", outside, 0), change(mins(2), "fw", signature.EventAccessOpened, "admin", outside, "x"))
+	if st := s.person(); st.Title != "admin opened new access on fw from the internet" {
+		t.Fatalf("%q", st.Title)
+	}
+}
+
+func TestASessionQuietForHoursDoesNotHideWhoIsThereNow(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "srv", "server", "anna", inside, 0),
+		accepted(hour(6), "srv", "server", "anna", outside, 6),
+		change(hour(6)+mins(5), "srv", signature.EventAccountAdded, "anna", "", "admin9"))
+	st := s.person()
+	if st.Address.String() != outside || st.Level != LevelCritical {
+		t.Fatalf("%v %v", st.Address, st.Level)
+	}
+}
+
+func TestASignInWithoutAddressIsNotGivenOne(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "srv", "server", "anna", outside, 0), accepted(mins(5), "srv", "admin", "anna", "", 0),
+		refused(mins(6), "srv", "server", "anna", "", 9))
+	for _, st := range s.all() {
+		if st.Kind == KindActor || st.Address.IsValid() {
+			t.Fatal(titles(s.all()))
+		}
+	}
+}
+
+func TestOneStepAnHourAfterGettingInStaysOneStory(t *testing.T) {
+	s := newSite(t).feed(refused(0, "fw", "admin", "admin", outside, 6), accepted(mins(1), "fw", "admin", "admin", outside, 6))
+	for i := 1; i <= 40; i += 3 {
+		s.feed(change(hour(i)+mins(5), "fw", signature.EventAccessOpened, "admin", outside, fmt.Sprint(i)))
+	}
+	st := s.person()
+	if st.Level != LevelCritical || len(st.Steps) < 14 {
+		t.Fatalf("%v %d", st.Level, len(st.Steps))
+	}
+}
+
+func TestEveryRowHasItsSentence(t *testing.T) {
+	w := newBox()
+	text := func(r Row) string { return StepText(r, w) }
+	out := account(row(0, "fw", signature.EventSignout), "a;rm -rf")
+	out.From = ip(inside)
+	rows := map[string]Row{
+		"anna signed in from 192.168.1.20 on fw (VPN)":                     accepted(0, "fw", "vpn", "anna", inside, 0),
+		"3 wrong passwords from 192.168.1.20 on fw for anna":               refused(0, "fw", "vpn", "anna", inside, 3),
+		`"John Smith" signed in from 192.168.1.20 on fw`:                   accepted(0, "fw", "", "John Smith", inside, 0),
+		"an unusual name signed out from 192.168.1.20 on fw":               out,
+		"Nguyễn signed in from 192.168.1.20 on fw":                         accepted(0, "fw", "", "Nguyễn", inside, 0),
+		"admin from 192.168.1.20 added the account bob on fw":              change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
+		"admin changed settings on fw (address not in the line)":           change(0, "fw", signature.EventSettings, "admin", "", "x"),
+		"Someone from 192.168.1.20 removed a snapshot of vm1 on esx":       change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
+		"192.168.1.20 tried 15 devices inside the network, seen on mirror": scanRow(0, inside),
+	}
+	for want, r := range rows {
+		if got := text(r); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	types := []string{signature.EventSignin, signature.EventSignout, signature.EventSession, signature.EventAccountAdded,
+		signature.EventAccountRights, signature.EventSettings, signature.EventAccessOpened, signature.EventConfigExported,
+		signature.EventLoggingOff, signature.EventMgmtChanged, signature.EventScriptAdded, signature.EventServiceAdded,
+		signature.EventVMOff, signature.EventSnapshotRemoved, signature.EventBackupDeleted, RowScan, RowListed, RowReport, RowAnswer,
+		RowLearned}
+	for _, typ := range types {
+		r := row(0, "gone", typ)
+		r.Listed = &Listed{Dest: "bad.example", Lists: "a list"}
+		if got := text(r); got == "" || !strings.Contains(got, "a device") && typ != RowListed && typ != RowAnswer {
+			t.Errorf("%s: %q", typ, got)
+		}
+	}
+}

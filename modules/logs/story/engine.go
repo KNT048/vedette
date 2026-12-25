@@ -183,13 +183,17 @@ func (e *Engine) warm() {
 		r := rows[i]
 		e.maxSeq = max(e.maxSeq, r.Seq)
 		a := e.attribute(&r)
+		if _, waits := e.holds[r.ID]; waits {
+			continue // it has not been applied yet
+		}
+		said := r.Copy && slices.ContainsFunc(e.originals, func(o original) bool { return o.key == copyKey(&r) })
 		switch {
 		case r.Type == signature.EventSignin && !r.OK:
 			e.countRefused(a, &r)
 		case taken[r.ID]:
 		case r.Type == signature.EventSignin && (r.Class == signature.ClassAdmin || e.public(a.addr)):
 			e.keepQuiet(a, &r, "", LevelNone)
-		case isChange(r.Type) && !r.Copy:
+		case isChange(r.Type) && !said:
 			if isStop(r.Type) {
 				e.countStop(a, &r)
 			}
@@ -383,15 +387,22 @@ func (e *Engine) unhold(h *Hold) {
 	e.holdOut = append(e.holdOut, gone)
 }
 
-// release applies the events that waited until upto, the earliest first.
-func (e *Engine) release(upto, now time.Time) {
-	var due []*Hold
+// waiting lists the held events that match, in the order of their rows.
+func (e *Engine) waiting(match func(*Hold) bool) []*Hold {
+	var out []*Hold
 	for _, h := range e.holds {
-		if !h.Due.After(upto) {
-			due = append(due, h)
+		if match(h) {
+			out = append(out, h)
 		}
 	}
-	slices.SortFunc(due, func(a, b *Hold) int { return cmp.Or(a.Due.Compare(b.Due), cmp.Compare(a.Row.ID, b.Row.ID)) })
+	slices.SortFunc(out, func(a, b *Hold) int { return cmp.Compare(a.Row.ID, b.Row.ID) })
+	return out
+}
+
+// release applies the events that waited until upto, the earliest first.
+func (e *Engine) release(upto, now time.Time) {
+	due := e.waiting(func(h *Hold) bool { return !h.Due.After(upto) })
+	slices.SortStableFunc(due, func(a, b *Hold) int { return a.Due.Compare(b.Due) })
 	for _, h := range due {
 		e.unhold(h)
 		e.old = now.Sub(h.Row.At) > oldRow

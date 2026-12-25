@@ -320,7 +320,12 @@ func (e *Engine) describe(s *Story) {
 		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
 	default: // a sensitive change
 		title = person + " " + phrase(worst) + " on " + sourceName(e.w, worst.Source)
-		if s.State.Public {
+		switch {
+		// Somebody who came in somewhere else, or as someone else, is told from where they came in: the account of the change alone
+		// would not say that an outsider is behind it.
+		case s.State.Public && s.State.Entry != "" && (s.State.Entry != worst.Source || s.State.EntryWho != signature.NormAccount(h.Account)):
+			title = gotTitle
+		case s.State.Public:
 			title += " from the internet"
 		}
 		switch h.Why {

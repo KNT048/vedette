@@ -123,9 +123,8 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 				k := connKey{c.Local, d.Kind, d.Value}
 				if o := b.conns[k]; o.source == "" {
 					b.conns[k] = connObs{source: l.SourceID, at: l.At, blocked: c.Blocked}
-				} else if o.blocked && !c.Blocked { // one line of the batch that went through makes the pair a connection
-					o.blocked = false
-					b.conns[k] = o
+				} else if o.blocked && !c.Blocked { // one line of the batch that went through makes the pair a connection, and that line says it
+					b.conns[k] = connObs{source: l.SourceID, at: l.At}
 				}
 			}
 		}

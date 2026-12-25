@@ -3,6 +3,7 @@ package feeds
 import (
 	"database/sql"
 	"maps"
+	"slices"
 	"testing"
 )
 
@@ -85,5 +86,51 @@ func TestWriteRecords_KeepsTheCNAsFixTagOnceNVDHasReferences(t *testing.T) {
 	}
 	if want := map[string]FixRef{noNVD: FixRefShipped, patched: FixRefShipped, noNVDAdvice: FixRefShipped}; !maps.Equal(got, want) {
 		t.Fatalf("fix referenced after the second read %v, want %v", got, want)
+	}
+}
+
+// An exploited list and the CVE's record may file one product under two vendors: the record's versions are the list entry's all the same,
+// so a fixed version is told from an affected one. A product of another name in that record stays another.
+func TestKevAffected_ARecordNamesTheListedProductUnderAnotherVendor(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	applyV(t, db, epoch0, "vulncheck-kev", []Vuln{vuln("CVE-2026-1001", "Quillgate", "Quillgate", "2026-11-01"), vuln("CVE-2026-1002", "Quillgate", "Quillgate", "2026-11-01"),
+		vuln("CVE-2026-1003", "Quillgate", "Quillgate", "2026-11-01")}, false)
+	var recs []CVERecord
+	for cve, vp := range map[string][2]string{"CVE-2026-1001": {"MarbleAI", "quillgate"}, "CVE-2026-1002": {"MarbleAI", "quillgate-form-plugin"}, "CVE-2026-1003": {"MarbleAI", "quillgate"}} {
+		r, err := ParseCVERecord(wpRecord(cve, "github_m", `[{"vendor":"`+vp[0]+`","product":"`+vp[1]+`","versions":[{"version":"< 1.9.0","status":"affected"}]}]`), cve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		recs = append(recs, r)
+	}
+	write(t, db, func(tx *sql.Tx) error { // NVD answered for the third
+		_, err := applyAffected(t.Context(), tx, map[string][]AffectedRow{"CVE-2026-1003": {{CPE: "cpe:2.3:a:quillgate:quillgate:*:*:*:*:*:*:*:*", EndExcl: "1.8.0"}}}, false, epoch0)
+		return err
+	})
+	write(t, db, func(tx *sql.Tx) error {
+		k, err := recordKeepOf(t.Context(), tx, epoch0, nil)
+		if err != nil {
+			return err
+		}
+		_, err = writeRecords(t.Context(), tx, recs, k, epoch0)
+		return err
+	})
+	aff, err := s.KevAffected(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := aff["CVE-2026-1001"]; len(got) != 1 || got[0].CPE != "cpe:2.3:*:quillgate:quillgate:*:*:*:*:*:*:*:*" || got[0].EndExcl != "1.9.0" || got[0].AffectedOnly {
+		t.Errorf("the record's versions under another vendor's name: %+v, want the listed product before 1.9.0", got)
+	}
+	if got := aff["CVE-2026-1002"]; len(got) != 0 {
+		t.Errorf("another product of the record is read as the listed one: %+v", got)
+	}
+	if got := aff["CVE-2026-1003"]; len(got) == 0 || got[0].EndExcl != "1.8.0" || slices.ContainsFunc(got[1:], func(r AffectedRow) bool { return !r.AffectedOnly }) {
+		t.Errorf("with NVD's ranges: %+v, want NVD's and the record's beside them only ever affected", got)
+	}
+	src, err := s.RangesFromCVEOrg(t.Context())
+	if err != nil || src["CVE-2026-1001"] != rangesCVEOrgPartial || src["CVE-2026-1002"] != "" || src["CVE-2026-1003"] != "" {
+		t.Errorf("where the ranges come from: %v %v", src, err)
 	}
 }

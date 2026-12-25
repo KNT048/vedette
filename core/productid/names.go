@@ -45,6 +45,16 @@ func ListedNameOf(vendor, product string) ListedName {
 	return l
 }
 
+// SameProduct says two lists' names of what one CVE is about are one product: one maker and stem, or one product name whoever each says
+// makes it.
+func (l ListedName) SameProduct(m *ListedName) bool {
+	if l.Maker != "" && l.Maker == m.Maker && l.Stem != "" && l.Stem == m.Stem {
+		return true
+	}
+	p := WithoutKind(l.Product)
+	return len(p) >= 3 && p == WithoutKind(m.Product)
+}
+
 // Keys are the keys a list name is found by among those of Names.Keys; one may repeat.
 func (l ListedName) Keys() [3]string { return [3]string{l.Stem, WithoutKind(l.Product), l.short} }
 

@@ -243,3 +243,49 @@ func TestFurtherNames_OnlyProgramsAndPickedLines(t *testing.T) {
 		}
 	}
 }
+
+// A part of an installation, registered beside the program at its version, says nothing of its own: the program's line has the finding, and
+// the device has it once. Alone, or at another version, the line is read as the product.
+func TestMatch_APartLeavesTheProductToTheProgramsLine(t *testing.T) {
+	t.Parallel()
+	line := func(id, vendor, product, version string) Software {
+		s := formsLine("agent", vendor, product, version)
+		s.ID = id
+		return s
+	}
+	row := func(product, end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:quillstack:" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: end}}
+	}
+	for _, c := range []struct {
+		name  string
+		lines []Software
+		v     Vuln
+		want  []string
+	}{
+		{"beside the line whose own name it is", []Software{line("part", "Quillstack Inc.", "Quillstore Enterprise 2024", "7.0.4"), line("program", "Quillstack Inc.", "Quillstore", "7.0.4")},
+			formsVuln("CVE-2026-0005", "", "", row("quillstore", "7.0.14")), []string{"program"}},
+		{"on the exploited list", []Software{line("part", "Quillstack Inc.", "Quillstore Enterprise 2024", "7.0.4"), line("program", "Quillstack Inc.", "Quillstore", "7.0.4")},
+			formsVuln("CVE-2026-0005", "Quillstack", "Quillstore", row("quillstore", "7.0.14")), []string{"program"}},
+		{"beside the line its name starts with", []Software{line("part", "Quillstack Web Services", "Fernwheel Enterprise 2024", "2.1.0"), line("program", "Quillstack Web Services", "Fernwheel", "2.1.0")},
+			formsVuln("CVE-2026-0005", "", "", row("fernwheel", "2.1.4")), []string{"program"}},
+		{"of another version", []Software{line("part", "Quillstack Inc.", "Quillstore Enterprise 2024", "7.0.3"), line("program", "Quillstack Inc.", "Quillstore", "7.0.4")},
+			formsVuln("CVE-2026-0005", "", "", row("quillstore", "7.0.14")), []string{"part", "program"}},
+		{"alone", []Software{line("part", "Quillstack Inc.", "Quillstore Enterprise 2024", "7.0.4")},
+			formsVuln("CVE-2026-0005", "", "", row("quillstore", "7.0.14")), []string{"part"}},
+		{"beside another product", []Software{line("part", "Quillstack Inc.", "Quillstore Enterprise 2024", "7.0.4"), line("program", "Quillstack Inc.", "Quillpress", "7.0.4")},
+			formsVuln("CVE-2026-0005", "", "", row("quillstore", "7.0.14")), []string{"part"}},
+	} {
+		a := Asset{ID: "a-1", Name: "box", Software: c.lines}
+		var got []string
+		for _, m := range MatchAsset(a, []Vuln{c.v}, nil, formsNow).New {
+			got = append(got, m.SoftwareID)
+			for _, l := range m.Lines {
+				got = append(got, l.SoftwareID)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: findings on %v, want %v", c.name, got, c.want)
+		}
+	}
+}

@@ -341,6 +341,7 @@ microsoft|arcenabledserversazureconnectedmachineagent	Microsoft Corporation|Azur
 microsoft|globalsecureaccess microsoft|globalsecureaccessgsa	Microsoft Corporation|Global Secure Access Client Installer
 vfsforgit|vfsforgit	Microsoft Corporation|GVFS
 microsoft|netsdk	Microsoft Corporation|Microsoft .NET Core SDK
+!microsoft|netframework	Microsoft Corporation|Microsoft .NET Framework
 microsoft|m365copilotfordesktop	Microsoft Corporation|Microsoft 365 Copilot
 microsoft|servicefabric	Microsoft Corporation|Microsoft Azure Service Fabric
 microsoft|configurationmanager	Microsoft Corporation|Microsoft Configuration Manager Primary Site Setup	Microsoft Corporation|System Center Configuration Manager Primary Site Setup
@@ -414,7 +415,7 @@ nomachine|nomachine	NoMachine S.a.r.l.|NoMachine Cloud Server	NoMachine S.a.r.l.
 nordvpn|nordvpn	Nord Security|NordVPN
 dail8859|notepadnext	Notepad Next|Notepad Next
 notepadplusplus|notepadplusplus vuldb|notepad	Notepad++ Team|Notepad++
-nullsoft|scriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
+nullsoft|nullsoftscriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
 nvidia|physx	NVIDIA Corporation|NVIDIA PhysX System Software
 obsidian|desktop	Obsidian|Obsidian
 octopusdeploy|octopusserver	Octopus Deploy Pty. Ltd.|Octopus Deploy Server
@@ -451,7 +452,7 @@ linuxfoundation|osquery	osquery|osquery
 o2sh|onefetch	Ossama Hjaji|onefetch	Ossama Hjaji|onefetch version
 anthropic|bun bun|bun	Oven-sh|Bun	Oven-sh|Bun Baseline	Oven-sh|Bun Baseline Profile	Oven-sh|Bun Profile
 freedesktop|poppler	Owen Schwartz|Poppler
-paloalto|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
+paloaltonetworks|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
 papercut|ngmf papercut|papercutng papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut MF
 papercut|ngmf papercut|papercutmf papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut NG
 parallels|rasclient	Parallels International GmbH|Parallels Client	Parallels International GmbH|Parallels Client portable
@@ -502,7 +503,6 @@ esengine|deepseekreasonix esengine|reasonix	reasonix|Reasonix	reasonix|Reasonix 
 redhat|virtiowin	Red Hat, Inc.|Virtio-win-guest-tools
 podmanproject|podman podmancontainertools|podman containers|podman vuldb|podman !redhat|podmandesktop	Red Hat|Podman
 linuxfoundation|podmandesktop	RedHat|Podman Desktop
-rejetto|httpfileserver rejetto|hfs2	rejetto|hfs
 estonianinformationsystemauthorityria|digidoc4 digidoc|4	RIA|DigiDoc4 Client
 estonianinformationsystemauthorityria|libdigidocpp	RIA|Libdigidocpp
 !rocketchat|rocketchat	Rocket.Chat Support|Rocket.Chat

@@ -130,3 +130,24 @@ func TestReviewedNames_FoundByAnotherPublisherOrListName(t *testing.T) {
 		t.Errorf("a line known as %s:%s is not read by the table's other names of it", l.Vendor, l.Product)
 	}
 }
+
+// Two lists name the product of one CVE under two makers, or under one maker's two spellings; an extension of it is another product.
+func TestListedName_SameProduct(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		v1, p1, v2, p2 string
+		want           bool
+	}{
+		{"MarbleAI", "quillgate", "Quillgate", "Quillgate", true},
+		{"quillgate_project", "quill_gate", "marble", "quillgate", true},
+		{"Marble Labs", "Quillgate Server", "marble", "quillgate_server", true},
+		{"marble", "quillgate_firmware", "acme", "quillgate", true},
+		{"marble", "quillgate_form_plugin", "marble", "quillgate", false},
+		{"marble", "7", "acme", "7", false},
+	} {
+		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
+		if a.SameProduct(&b) != c.want || b.SameProduct(&a) != c.want {
+			t.Errorf("%s:%s and %s:%s one product: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
+		}
+	}
+}

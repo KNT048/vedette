@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -101,6 +102,8 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 		st.Line, st.LineAt = r.LineLast, r.LineAt
 	}
 
+	weigh(s, lv, r.At)
+
 	at, _ := slices.BinarySearchFunc(s.Steps, st.At, func(x Step, t time.Time) int {
 		if x.At.After(t) {
 			return 1
@@ -127,6 +130,14 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 		}
 	}
 	return &s.Steps[at]
+}
+
+// weigh notes when something of LevelMedium or higher last happened. It goes by what is new, never by the step it joins: the sign-in a person
+// said is theirs, seen again, is one more line of a step that was serious once, and opens nothing after its incident was closed.
+func weigh(s *Story, lv Level, at time.Time) {
+	if lv >= LevelMedium && at.After(s.Weighty) {
+		s.Weighty = at
+	}
 }
 
 // pairText is the step of the story that asks about who signed in while a source was learned.
@@ -241,7 +252,11 @@ func (e *Engine) describe(s *Story) {
 	if s.State.Public {
 		gotTitle = "Someone got into " + sourceName(e.w, entry) + " from the internet" + and
 	}
-	fix := []string{"If this was not you: change the password of " + account + " now.",
+	password := "the password of " + account
+	if in := s.State.EntryWho; in != "" && h.Account != "" && in != signature.NormAccount(h.Account) {
+		password = "the passwords of " + quoted(in) + " and " + account // the person came in with one and went on with the other
+	}
+	fix := []string{"If this was not you: change " + password + " now.",
 		"Switch on two-step sign-in, or close this sign-in to the internet.", "Check what was changed on " + src + "."}
 	if undo[worst.Kind] != "" {
 		fix[1] = undo[worst.Kind]
@@ -251,7 +266,7 @@ func (e *Engine) describe(s *Story) {
 	var action []string
 	switch h.Why {
 	case whyGuessed:
-		what = fmt.Sprintf("A sign-in as %s was accepted after %d wrong passwords. That is what a guessed password looks like.", account, h.N)
+		what = fmt.Sprintf("A sign-in as %s was accepted after %s wrong passwords. That is what a guessed password looks like.", account, atLeast(h.N))
 		action = fix
 	case whySlow:
 		title = gotTitle
@@ -260,7 +275,7 @@ func (e *Engine) describe(s *Story) {
 		action = fix
 	case whyMistyped:
 		title = account + " signed in to " + src + " after wrong passwords" + and
-		what = fmt.Sprintf("A sign-in was accepted after %d wrong passwords, from an address this account uses. Most likely a typing mistake.", h.N)
+		what = fmt.Sprintf("A sign-in was accepted after %s wrong passwords, from an address this account uses. Most likely a typing mistake.", atLeast(h.N))
 		action = []string{"If this was not you, change the password of " + account + "."}
 	case whyAdmin:
 		title = "Administrator " + account + " signed in to " + src + " from the internet" + and
@@ -339,7 +354,7 @@ func (e *Engine) describe(s *Story) {
 			what = "Two different sensitive changes came one after the other."
 		}
 		what = strings.TrimSpace(what + " " + strings.Join(all[:min(len(all), 3)], " "))
-		first := "If this was not you or your IT provider: change the password of " + account + "."
+		first := "If this was not you or your IT provider: change " + password + "."
 		action = []string{first}
 		for _, k := range s.State.Kinds {
 			if len(action) < 3 && undo[k.Kind] != "" {
@@ -352,6 +367,14 @@ func (e *Engine) describe(s *Story) {
 		title = gotTitle
 	}
 	s.Title, s.What, s.Action = cut(capital(title), 200), cut(what, 600), strings.Join(action[:min(len(action), 3)], "\n")
+}
+
+// atLeast says a number of wrong passwords: the counters of an hour stop at gotInAfter.
+func atLeast(n int) string {
+	if n <= gotInAfter {
+		return strconv.Itoa(gotInAfter) + " or more"
+	}
+	return strconv.Itoa(n)
 }
 
 // capital starts a sentence, unless it starts with a name from a log or an address.

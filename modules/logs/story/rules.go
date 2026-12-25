@@ -325,17 +325,6 @@ func (e *Engine) done(s *Story, a actor, r *Row) {
 	if r.At.After(s.Last) {
 		s.Last = r.At
 	}
-	if s.Level >= LevelMedium {
-		for _, st := range s.Steps {
-			last := st.At
-			if st.Until.After(last) {
-				last = st.Until
-			}
-			if st.Level >= LevelMedium && last.After(s.Weighty) {
-				s.Weighty = last
-			}
-		}
-	}
 	e.describe(s)
 	e.touch(s)
 	e.mark(r.ID, a.key, s)
@@ -529,6 +518,9 @@ func (e *Engine) accepted(a actor, r *Row) {
 	if why == whyPlace {
 		s.State.NewPlace = a.who
 	}
+	if !a.hidden && r.From.IsValid() {
+		before = max(before, r.RefusedAddrDay) // the counter of the hour stops at gotInAfter
+	}
 	e.raise(s, lv, Head{Why: why, Account: a.account, Address: a.addr, Source: r.SourceID, Class: r.Class, N: before, Outside: public}, r)
 	if ask && learned && public && lv >= LevelMedium {
 		e.ask(s, AskSignin, a, r)
@@ -591,6 +583,7 @@ func (e *Engine) refused(a actor, r *Row) {
 		step.Tell = step.Tell || back
 		if s.State.NewPlace != "" && burst {
 			step.Level = LevelCritical
+			weigh(s, LevelCritical, r.At)
 			e.raise(s, LevelCritical, Head{Why: whyPlaceGuess, Address: a.addr, Source: r.SourceID, Outside: true}, r)
 		}
 		e.done(s, a, r)
@@ -1040,6 +1033,7 @@ func (e *Engine) learned(r *Row) {
 	}
 	s.Sources = []string{r.SourceID}
 	e.raise(s, LevelMedium, Head{Why: whyLearned, Source: r.SourceID, N: len(s.Steps)}, r)
+	weigh(s, LevelMedium, r.At)
 	s.State.Asked = r.At
 	e.askDay[utcDay(r.At)]++
 	e.asking[s.ID] = true

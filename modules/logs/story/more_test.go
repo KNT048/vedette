@@ -121,6 +121,19 @@ func TestWhoIsBehindALine(t *testing.T) {
 		if st.Address.String() != outside || st.Level != LevelCritical || !strings.Contains(st.Title, "from the internet") {
 			t.Fatalf("got %v %v %q", st.Address, st.Level, st.Title)
 		}
+		// whoever it is holds both passwords
+		if !strings.Contains(st.Action, "change the passwords of anna and root") {
+			t.Fatalf("what to do: %q", st.Action)
+		}
+	})
+	t.Run("the number of wrong passwords is the real one, also past where the counter of the hour stops", func(t *testing.T) {
+		for n, want := range map[int]string{5: "after 5 or more wrong passwords", 41: "after 41 wrong passwords"} {
+			in := accepted(0, "fw", "vpn", "anna", outside, 5)
+			in.RefusedAddrDay = n
+			if st := newSite(t).feed(in).person(); !strings.Contains(st.What, want) {
+				t.Errorf("%d: %q", n, st.What)
+			}
+		}
 	})
 	t.Run("a VPN address that goes to somebody else is no longer the first person", func(t *testing.T) {
 		other := accepted(mins(5), "fw", "vpn", "ben", outside2, 0)
@@ -323,6 +336,14 @@ func TestQuestions(t *testing.T) {
 		s.feed(admin(days(5), "admin", outside))
 		if len(s.all()) != 1 {
 			t.Fatal(titles(s.all()))
+		}
+	})
+	t.Run("the same sign-in after a yes is nothing new", func(t *testing.T) {
+		s := newSite(t).feed(admin(0, "admin", outside))
+		st := s.only()
+		s.feed(answer(st, mins(5), AnswerYes), admin(mins(20), "admin", outside))
+		if got := s.only(); !got.Weighty.Equal(st.Weighty) || got.Steps[0].N != 2 {
+			t.Fatalf("weighty %v, was %v; steps %+v", got.Weighty, st.Weighty, got.Steps)
 		}
 	})
 	t.Run("no makes it critical for good", func(t *testing.T) {

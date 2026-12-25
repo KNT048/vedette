@@ -173,6 +173,9 @@ func TestVendorFormsAreAnchored(t *testing.T) {
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "see the notes of v7.4.1,build0787", ""},
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "FortiSwitch 248E v7.4.1,build0787", ""},
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "v7.4.1,build0787", "FortiSwitchOS 7.4.1"},
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "1.20.60.60", "iDRAC10 1.20.60.60"},
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "1.57.57", ""}, // an iDRAC7
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "2.86.86.86", ""},
 	} {
 		_, os, _ := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
 		if os != c.os {

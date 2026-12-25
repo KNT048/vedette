@@ -44,7 +44,7 @@ const panosVersion = `([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}(?:-h[0-9]{1,3})?)`
 
 var idracForm = vendorForm{
 	re: regexp.MustCompile(`^([3-7]\.[0-9]{2}(?:\.[0-9]{2}){1,2})$`), out: "iDRAC9 $1",
-	or: &vendorForm{re: regexp.MustCompile(`^(1\.[0-9]{2}(?:\.[0-9]{2}){1,2})$`), out: "iDRAC10 $1"},
+	or: &vendorForm{re: regexp.MustCompile(`^(1\.[0-9]{2}(?:\.[0-9]{2}){2})$`), out: "iDRAC10 $1"}, // "1.57.57" is an iDRAC7's
 }
 
 // vendorForms is by the id of a row of sensorlink's table (TestVendorFormsCoverTheTable).
@@ -68,7 +68,8 @@ var vendorForms = map[string]vendorForm{
 	"sfos": {re: regexp.MustCompile(`^([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,3})(?: |$)`), out: "SFOS $1"},
 	// uOS releases carry no "V", as the other systems of Zyxel do, whose releases one object states alike.
 	"zyxel": {re: regexp.MustCompile(`^([12]\.[0-9]{2}\([A-Z]{4}\.[0-9]{1,2}\))(?:C[0-9]{1,2})?(?: |$)`), out: "uOS $1", maker: "Zyxel"},
-	// iDRAC's generation is its release's first number: 3 to 7 are iDRAC9, 1 is iDRAC10 (2 is the 12th and 13th servers' and names none).
+	// iDRAC's generation is its release's first number: 3 to 7 are iDRAC9, 1 with four numbers is iDRAC10 (2, and 1 with three, are the 12th
+	// and 13th servers' and name none).
 	"idrac":        idracForm,
 	"idrac-cmc":    idracForm,
 	"f5":           {re: regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,2}){2,3})$`), out: "BIG-IP $1"},

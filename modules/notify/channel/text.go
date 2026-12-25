@@ -169,12 +169,17 @@ func (m Message) lines(link string) []string {
 	if m.What != "" {
 		l = append(l, m.What)
 	}
+	var action, items []string
 	if m.Action != "" {
-		l = append(l, "What to do first: "+m.Action)
+		action = []string{"What to do first: " + m.Action}
 	}
 	for _, it := range m.Items {
-		l = append(l, "- "+it)
+		items = append(items, "- "+it)
 	}
+	if m.IncidentKind == "access" { // the items are what happened: they come before what to do about it
+		action, items = items, action
+	}
+	l = append(append(l, action...), items...)
 	last := "Details: " + link
 	if link == "" {
 		last = openVedetteLine

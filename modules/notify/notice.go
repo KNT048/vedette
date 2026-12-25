@@ -143,7 +143,7 @@ func GroupHeld(ns []Notice, floor Severity) []Batch { return group(ns, held, flo
 func group(ns []Notice, window time.Duration, floor Severity) []Batch {
 	sorted := make([]Notice, 0, len(ns))
 	for _, n := range ns {
-		if n.Sendable() && (n.Forced || MeetsMin(n.Severity, floor)) {
+		if n.Sendable() && (n.Forced || n.Asks || MeetsMin(n.Severity, floor)) {
 			sorted = append(sorted, n)
 		}
 	}
@@ -240,7 +240,7 @@ func (b Batch) Message() (channel.Message, error) {
 		return channel.Message{}, ErrUnsendable
 	}
 	for _, n := range b.Notices {
-		if !n.Sendable() || !n.Forced && !MeetsMin(n.Severity, b.min) {
+		if !n.Sendable() || !n.Forced && !n.Asks && !MeetsMin(n.Severity, b.min) {
 			return channel.Message{}, ErrUnsendable
 		}
 	}
@@ -253,6 +253,9 @@ func (b Batch) Message() (channel.Message, error) {
 		}
 		if first.Kind == KindIncident && len(first.Lines) > 0 { // a grouped system alert
 			m.Items, m.More = slices.Clone(first.Lines), first.More
+		}
+		if first.IncidentKind == string(IncidentAccess) { // what happened, a line each
+			m.Items, m.More = slices.Clone(first.StepLines), max(first.More, 0)
 		}
 		if first.Kind == KindVuln {
 			m.Items = slices.Clone(first.CVEs)

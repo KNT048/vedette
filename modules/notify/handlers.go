@@ -11,7 +11,7 @@ import (
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
-// NotifyHandlers implements the 20 operations of the notify module. Embed it in the composite handler of
+// NotifyHandlers implements the 21 operations of the notify module. Embed it in the composite handler of
 // cmd/vedette. The role of each route comes from the route table, so nothing here checks roles.
 //
 // ogen generates a separate struct per operation for the same schema, so answers are built from the
@@ -67,6 +67,19 @@ func (h *NotifyHandlers) NotifyPatchNotifyIncidentsID(ctx context.Context, req *
 		return nil, err
 	}
 	return convert[oas.NotifyPatchNotifyIncidentsIDOK](d)
+}
+
+// NotifyPostNotifyIncidentsIDAnswer implements POST /notify/incidents/{id}/answer (operator).
+func (h *NotifyHandlers) NotifyPostNotifyIncidentsIDAnswer(ctx context.Context, req *oas.NotifyPostNotifyIncidentsIDAnswerReq, params oas.NotifyPostNotifyIncidentsIDAnswerParams) (*oas.NotifyPostNotifyIncidentsIDAnswerOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.AnswerIncident(ctx, who, params.ID, string(req.Answer), string(req.Remember.Or("")), int64(req.SeenRev))
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.NotifyPostNotifyIncidentsIDAnswerOK](d)
 }
 
 // NotifyPostNotifyIncidentsStatus implements POST /notify/incidents/status (operator, INV-25).

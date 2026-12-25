@@ -99,9 +99,13 @@ func askIncidentRow(i notify.Incident) ai.AskRow {
 	if slices.Contains(askWhatKinds, i.Kind) {
 		what = aiVal(i.What, 240)
 	}
+	action := aiVal(i.Action, 240)
+	if i.Kind == notify.IncidentAccess { // what to do names the account, and the account names of a log are not for the AI yet
+		action = ""
+	}
 	devs, find := askDevices(i.Devices)
 	return ai.AskRow{Href: "/incidents/" + i.ID, Find: find, Cells: []string{aiVal(i.Title, 200), string(i.Severity), string(i.Status), devs, i.LastSeen,
-		strconv.Itoa(i.Count), what, aiVal(i.Action, 240)}}
+		strconv.Itoa(i.Count), what, action}}
 }
 
 // askDevicesNamed and askDevicesLen bound the devices of a row: a cell is cut at 240 characters, and a list cut there would not say

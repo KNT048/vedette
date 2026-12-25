@@ -301,6 +301,7 @@ var boundedPayloads = map[string]string{
 	"logs.anomaly.detected":             "one anomaly, its items cut by the logs module",
 	"logs.bad_address.detected":         "one hit and the lists that name it",
 	"logs.ioc_hit.detected":             "one hit and the lists that name it",
+	"logs.story.changed":                "one story: at most 40 steps and 20 devices, their texts cut by the logs module",
 	"notify.incident.created":           "one incident's id, kind and severity",
 	"response.decision.made":            "one request's id and decision",
 }

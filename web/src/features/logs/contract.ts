@@ -181,7 +181,7 @@ export const ACTIVITY_GROUPS = ['signins', 'refused', 'changes', 'connections'] 
 export const ActivityItem = z.object({
   id: z.string(),
   at: iso.describe('Receive time of its latest line'), first_at: iso.describe('Receive time of its first line'),
-  type: z.string().regex(/^[a-z_]{1,40}$/).describe('What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, backup_deleted, listed, scan. An open vocabulary'),
+  type: z.string().regex(/^[a-z_]{1,40}$/).describe('What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, snapshot_removed, backup_deleted, listed, scan. An open vocabulary'),
   ok: z.boolean().nullable().describe('signin: accepted (true) or refused; null for the others'),
   text: z.string().describe('One plain sentence, written by the box from the fields; never a raw line'),
   account: z.string().nullable(), address: z.string().nullable().describe('Where the person came from, never the device that sent the log'),
@@ -190,16 +190,19 @@ export const ActivityItem = z.object({
   count: z.number().int().min(1).describe('How many lines it stands for'),
   line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when the source does not save its lines'),
   story: z.string().nullable().describe('The story it is a step of, when that story is an incident: /incidents/<story> opens it'),
-  weighty: z.boolean().describe('A step that matters by itself: a new administrator, logging switched off, settings downloaded'),
+  weighty: z.boolean().describe('It matters by itself: a new administrator, logging switched off, settings downloaded'),
+  reported: z.boolean().describe('A person said that this was not them'),
 })
 export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0) })
 export const LinesResponse = z.object({ items: z.array(LogEvent).describe('The stored lines whose id, source and time all match; a line that is no longer kept is left out') })
-/** A sign-in a person said is theirs: it is not asked about again until it runs out. */
-export const KnownSignin = z.object({
-  id: z.string(), source_id: z.string(), source_name: z.string(), account: z.string(),
-  address: z.string().nullable().describe('null = from any address'), until: iso, created_at: iso, created_by: z.string(),
+/** What a person said is theirs: it is not asked about again until it runs out. */
+export const KnownItem = z.object({
+  id: z.string(), kind: z.enum(['signin', 'scan']).describe('signin: this account signs in from there; scan: this computer is meant to look at the others'),
+  source_id: z.string(), source_name: z.string(), account: z.string().nullable(),
+  address: z.string().nullable().describe('null = from any address'), device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
+  until: iso, created_at: iso, created_by: z.string(),
 })
-export const KnownResponse = z.object({ items: z.array(KnownSignin) })
+export const KnownResponse = z.object({ items: z.array(KnownItem) })
 
 export const SiemFormat = z.enum(['syslog', 'cef', 'json'])
 export const SiemEvent = z.enum(['findings', 'alerts', 'honeypot', 'bad_conn'])
@@ -249,8 +252,8 @@ export const endpoints = defineEndpoints([
     response: ActivityResponse, example: { query: { window: '24h', q: '', offset: '0', limit: '50' } } },
   { method: 'post', path: '/logs/activity/{id}/not-us', summary: 'A person says that this was not them or their company: it becomes a critical incident with what the same person did around it. 409 already_reported', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'operator', params: id, response: null },
   { method: 'get', path: '/logs/lines', summary: 'The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400 bad_ref', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'viewer', query: z.object({ refs: z.string().min(1).max(8000) }), response: LinesResponse, example: { query: { refs: '1.ls-1.1766650000000' } } },
-  { method: 'get', path: '/logs/known', summary: 'Sign-ins people said are theirs, which Vedette does not ask about again', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'viewer', response: KnownResponse },
-  { method: 'delete', path: '/logs/known/{id}', summary: 'Forget a remembered sign-in: the next one is asked about again', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'operator', params: id, response: null },
+  { method: 'get', path: '/logs/known', summary: 'What people said is theirs, which Vedette does not ask about again: sign-ins, and computers meant to look at the others', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'viewer', response: KnownResponse },
+  { method: 'delete', path: '/logs/known/{id}', summary: 'Forget what a person said is theirs: the next one is asked about again', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'operator', params: id, response: null },
   { method: 'put', path: '/logs/sources/{id}/storage', summary: 'Change how a source keeps its lines (id "span" is the mirror port): saved or only read, for how long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found', stories: ['S-LOG-1', 'S-LOG-4'], role: 'admin', params: id, body: SourceStorage, response: SourceStorage },
   { method: 'put', path: '/logs/storage-limit', summary: 'Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or null for automatic (70% of the space there is for logs). It lowers the automatic limit and never raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the most, down to 90% of it. 400 bad_storage_limit', stories: ['S-LOG-1'], role: 'admin', body: StorageLimit, response: StorageLimit },
   { method: 'get', path: '/logs/siem', summary: 'SIEM forwarding configuration (without the signing key)', stories: ['S-LOG-3'], role: 'admin', response: SiemConfig },

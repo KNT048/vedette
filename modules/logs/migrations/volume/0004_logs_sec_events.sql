@@ -29,12 +29,10 @@ CREATE TABLE logs_sec_events (
     line_first INTEGER NOT NULL CHECK (line_first >= 0),
     line_last  INTEGER NOT NULL CHECK (line_last >= 0),
     line_at    TEXT    NOT NULL,
-    fold       TEXT    CHECK (fold IS NULL OR length(fold) BETWEEN 1 AND 200),
+    fold       TEXT    UNIQUE CHECK (fold IS NULL OR length(fold) BETWEEN 1 AND 200),
     actor      TEXT    NOT NULL DEFAULT '' CHECK (length(actor) <= 200),
     story      TEXT    NOT NULL DEFAULT '' CHECK (length(story) <= 96)
 );
-
-CREATE UNIQUE INDEX logs_sec_events_fold ON logs_sec_events (fold) WHERE fold IS NOT NULL;
 
 CREATE INDEX logs_sec_events_at ON logs_sec_events (at);
 
@@ -118,7 +116,6 @@ CREATE TABLE logs_hold (
     row      TEXT    NOT NULL CHECK (json_valid(row))
 );
 
--- When the hit was announced: one that was stored and never announced (a restart in between) is announced by the next pass. The hits
--- already there count as announced.
-ALTER TABLE logs_ioc_hits ADD COLUMN announced_at TEXT;
-UPDATE logs_ioc_hits SET announced_at = ts;
+-- 1 from when a hit is stored until it was announced: a restart in between leaves it, and the next pass announces it. The hits already
+-- there, and those an older binary stores, count as announced.
+ALTER TABLE logs_ioc_hits ADD COLUMN unannounced INTEGER NOT NULL DEFAULT 0;

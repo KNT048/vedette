@@ -187,6 +187,9 @@ type Service struct {
 	authSent      int
 	authCapLogged int64
 	siemSendFn    func(ctx context.Context, cfg siemRow, recs []siemRecord) (string, error) // tests only
+	// sec is what Ingest remembers between batches about sign-ins (seccount.go); stories is the loop that makes stories (stories.go).
+	sec     secCounters
+	stories storyLoop
 }
 
 // NewService returns the service. Config, Volume, Audit and Log are required, and Config and Volume must differ.
@@ -203,6 +206,9 @@ func NewService(cfg Config) (*Service, error) {
 	}
 	sigs, err := signature.Load(profileFiles, "data/profiles")
 	if err != nil { // fail closed: a box with a broken profile must not run its digest on half a rule
+		return nil, fmt.Errorf("logs: creating service: %w", err)
+	}
+	if err := sigs.LoadEvents(eventFiles, "data/events"); err != nil {
 		return nil, fmt.Errorf("logs: creating service: %w", err)
 	}
 	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
@@ -311,7 +317,8 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 	}
 	now := s.now()
 	for _, r := range rows {
-		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never", Policy: pol[r.ID].Policy, Kept: kept[r.ID]}
+		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never", Policy: pol[r.ID].Policy, Kept: kept[r.ID],
+			Coverage: Coverage{Reads: s.sigs.Reads(r.Kind)}}
 		if t, ok := seen[r.ID]; ok {
 			src.LastReceived = &t
 			src.State = "receiving"

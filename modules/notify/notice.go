@@ -73,6 +73,11 @@ type Notice struct {
 	// NotBefore is the end of that wait, set when the notice is queued and kept with it: a row that also waits for quiet hours
 	// does not leave before it.
 	NotBefore time.Time `json:",omitzero"`
+	// Asks: the notice asks a person a question (an access incident). The minimum of the trigger and of the channels does not hold it back;
+	// a trigger that is off and quiet hours do.
+	Asks bool `json:",omitempty"`
+	// StepLines are what happened, one line each ("14:05 admin signed in to fw-01 from 203.0.113.7"), at most 6: every channel shows them.
+	StepLines []string `json:",omitempty"`
 }
 
 // Sendable implements INV-2: a vulnerability notice needs at least one matched

@@ -118,11 +118,6 @@ func secRows(ctx context.Context, db querier, q string, args ...any) ([]story.Ro
 	return out, nil
 }
 
-// querier is what a read needs: a database or a transaction.
-type querier interface {
-	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
-}
-
 func fillRow(r *story.Row, first, at, from, detail, lineAt string) error {
 	var d secDetail
 	errs := []error{json.Unmarshal([]byte(detail), &d)}

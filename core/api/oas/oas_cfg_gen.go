@@ -37,6 +37,7 @@ var regexMap = map[string]ogenregex.Regexp{
 	"^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)+(:[A-Za-z0-9._-]{1,96})?$": ogenregex.MustCompile("^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)+(:[A-Za-z0-9._-]{1,96})?$"),
 	"^[a-z][a-z0-9_]{0,19}$":                                ogenregex.MustCompile("^[a-z][a-z0-9_]{0,19}$"),
 	"^[a-z_][a-z0-9_-]{0,31}$":                              ogenregex.MustCompile("^[a-z_][a-z0-9_-]{0,31}$"),
+	"^[a-z_]{1,40}$":                                        ogenregex.MustCompile("^[a-z_]{1,40}$"),
 	"^\\d{4}-\\d{2}-\\d{2}$":                                ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}$"),
 	"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$": ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"),
 	"^https:\\/\\/":                                         ogenregex.MustCompile("^https:\\/\\/"),

@@ -88,18 +88,19 @@ export const NotSent = z.object({
 /** Most incidents one bulk change may name (INV-25): the page shows at most 500. */
 export const MAX_BULK_INCIDENTS = 500
 export const AnswerValue = z.enum(['yes', 'no', 'unsure'])
-/** The one question of an incident of kind access: was this sign-in you or your IT provider? */
+/** The one question of an incident of kind access. */
 export const IncidentQuestion = z.object({
-  account: z.string(), address: z.string(), source_id: z.string(), source: z.string().describe('The name of the log source that saw the sign-in'),
-  class: z.enum(['admin', 'vpn', 'server', 'other']).describe('What the account signed in to'),
-  answer: AnswerValue.nullable(), answered_by: z.string().nullable(), answered_at: iso.nullable(),
+  kind: z.enum(['signin', 'scan', 'learned']).describe('signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?'),
+  account: z.string().nullable(), address: z.string().nullable(), source_id: z.string().nullable(), source: z.string().nullable().describe('The name of the log source that saw it'),
+  class: z.enum(['admin', 'vpn', 'server', 'other']).nullable().describe('What the account signed in to'),
+  answer: AnswerValue.nullable().describe('unsure is a mark for the others who read the page: the question stays open'), answered_by: z.string().nullable(), answered_at: iso.nullable(),
 })
 /** One step of an incident: a sentence the box wrote from what it read, never a raw line. */
 export const IncidentStep = z.object({
   key: z.string(), at: iso, until: iso.nullable().describe('The latest line, when it stands for several'), count: z.number().int().min(1),
-  type: z.string().regex(/^[a-z_]{1,40}$/), text: z.string(), account: z.string().nullable(), address: z.string().nullable(),
-  source_id: z.string(), source: z.string(), line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when it was not saved'),
-  weighty: z.boolean().describe('A step that matters by itself; the others are how it came about'),
+  type: z.string().regex(/^[a-z_]{1,40}$/), level: Severity.describe('How serious the step is by itself; info = it only says how the rest came about'),
+  text: z.string(), account: z.string().nullable(), address: z.string().nullable(),
+  source_id: z.string().nullable(), source: z.string().nullable(), line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when it was not saved'),
 })
 export const Incident = z.object({
   id: z.string(),
@@ -125,10 +126,13 @@ export const Incident = z.object({
   question: IncidentQuestion.nullable().describe('kind access: the question it asks, with its answer; null when it asks none'),
   account: z.string().nullable().describe('kind access: the account of the step that made it as serious as it is'),
   address: z.string().nullable().describe('kind access: where that person came from'),
+  rev: z.number().int().min(0).describe('kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev'),
+  more_devices: z.number().int().min(0).describe('kind access: devices past those listed'),
+  steps_total: z.number().int().min(0).describe('kind access: how many steps there are'),
 })
 export const Preview = z.object({ channel: ChannelType, subject: z.string().optional(), text: z.string() })
 export const IncidentDetail = z.object({ incident: Incident, previews: z.array(Preview),
-  steps: z.array(IncidentStep).describe('kind access: what happened, in order (at most 200, the weighty ones always among them); empty for the other kinds'),
+  steps: z.array(IncidentStep).describe('kind access: what happened, in order (at most 200, those of medium or higher always among them); empty for the other kinds'),
   steps_left_out: z.number().int().min(0).describe('Steps past the 200') })
 export const IncidentsResponse = z.object({ incidents: z.array(Incident) })
 export const HistoryItem = z.object({
@@ -183,8 +187,8 @@ const type = z.object({ type: ChannelType })
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/notify/incidents', summary: 'List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities', stories: ['S-ALERT-3'], role: 'viewer', response: IncidentsResponse },
-  { method: 'post', path: '/notify/incidents/{id}/answer', summary: 'Answer the question of an incident of kind access: yes closes it (and may remember the sign-in for 90 days), no makes it critical, unsure leaves it open. 409 no_question or already_resolved', stories: ['S-ALERT-3'], role: 'operator', params: id,
-    body: z.object({ answer: AnswerValue, remember: z.enum(['address', 'account']).optional().describe('With yes: do not ask again about this account from this address, or from any address') }), response: IncidentDetail },
+  { method: 'post', path: '/notify/incidents/{id}/answer', summary: 'Answer the question of an incident of kind access. yes closes it when nothing else in it is serious (and may remember the sign-in for 90 days), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)', stories: ['S-ALERT-3'], role: 'operator', params: id,
+    body: z.object({ answer: AnswerValue, remember: z.enum(['address', 'account']).optional().describe('With yes: do not ask again about this account from this address, or from any address'), seen_rev: z.number().int().min(0).describe('Incident.rev as the person saw it') }), response: IncidentDetail },
   { method: 'get', path: '/notify/incidents/{id}', summary: 'Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…) finds its incident', stories: ['S-ALERT-3'], role: 'viewer', params: id, response: IncidentDetail, example: { params: { id: 'al-4' } } },
   { method: 'patch', path: '/notify/incidents/{id}', summary: 'Acknowledge, resolve or reopen an incident, with a note', stories: ['S-ALERT-3'], role: 'operator', params: id, body: z.object({ status: IncidentStatus, note: z.string().max(500).optional() }), response: IncidentDetail },
   { method: 'post', path: '/notify/incidents/status', summary: 'Acknowledge or resolve up to 500 incidents with one note; one audit row per changed incident, all or nothing; resolved incidents keep their state, acknowledging an acknowledged one changes nothing', stories: ['S-ALERT-3'], role: 'operator',

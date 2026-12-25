@@ -77,6 +77,8 @@ type Source struct {
 	State        string       `json:"state"` // receiving | silent | never
 	CreatedAt    time.Time    `json:"created_at"`
 	ClientCert   *string      `json:"client_cert_sha256"` // nil: no pin
+	// Coverage is what the box reads from its lines besides connections.
+	Coverage Coverage `json:"coverage"`
 	Policy
 	Kept
 }

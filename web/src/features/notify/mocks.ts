@@ -13,7 +13,7 @@ import { identityStore, isLinked } from '@/features/response/state'
 import { CHANNEL_TYPES, FIELDS, OWN_TEXT, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { OAUTH_HOST, emailBinding, emailProvider, isOAuth, isUserSignin, savedFor } from './emailProviders'
-import type { AlertTrigger, AlertTriggerView, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
+import type { AlertTrigger, AlertTriggerView, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, IncidentStep, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
 
 const SEV: Record<Severity, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' }
 
@@ -35,7 +35,7 @@ const rules = collection<{ quiet: Quiet }>('notify_rules', () => ({
   quiet: { enabled: true, from: '22:00', to: '06:30', allow_critical: true },
 }))
 // Alert triggers: the box's defaults (modules/notify/triggers.go defaultTriggers), the stored rule over them.
-const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium'], ['system', true, 'high']] as const)
+const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['access', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium'], ['system', true, 'high']] as const)
   .map(([id, on, min]) => ({ id, on, min, default_on: on, default_min: min }))
 // A few of the box's catalogue (core/health), as GET /notify/channels lists it: most serious first.
 const SYSTEM_PROBLEMS = [
@@ -49,7 +49,7 @@ const SYSTEM_PROBLEMS = [
 const triggers = collection<AlertTriggerView[]>('notify_triggers', () => TRIGGER_DEFAULTS.map((t) => ({ ...t })))
 // The vulnerability trigger: on or off only (a finding alerts only when exploited, always Critical).
 const vulnTrigger = collection<{ on: boolean; default_on: boolean }>('notify_vuln_trigger', () => ({ on: true, default_on: true }))
-const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
+const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', access: 'sign-ins and changes', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
 const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on' : `on from ${t.min}`)
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
@@ -73,7 +73,9 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
   return [{ id: 'ap-1', at: t, what: 'Approval request: block 185.220.101.47 on the firewall', send: s('sd-12', 'slack', '#it-alerts', t) }]
 }, () => [])
 
-interface StoredIncident extends Omit<Incident, 'devices'> { asset_ids: string[] }
+// What only an incident of kind access has: the others leave it out.
+type AccessFields = Pick<Incident, 'question' | 'account' | 'address' | 'rev' | 'more_devices'>
+interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | keyof AccessFields>, Partial<AccessFields> { asset_ids: string[]; steps?: IncidentStep[] }
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
 export function systemIncidents(): StoredIncident[] {
   return [
@@ -139,8 +141,8 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
 }, () => [])
 
 const withDevices = (a: StoredIncident): Incident => {
-  const { asset_ids, ...rest } = a
-  return { ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
+  const { asset_ids, steps, ...rest } = a
+  return { question: null, account: null, address: null, rev: 0, more_devices: 0, steps_total: steps?.length ?? 0, ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
 }
 
 function compose(a: Incident, type: ChannelType): Preview {
@@ -157,7 +159,7 @@ function compose(a: Incident, type: ChannelType): Preview {
 const detail = (a: StoredIncident): IncidentDetail => {
   const pub = withDevices(a)
   const types = [...new Set(a.sends.map((x) => x.channel))]
-  return { incident: pub, previews: types.map((t) => compose(pub, t)) }
+  return { incident: pub, previews: types.map((t) => compose(pub, t)), steps: a.steps ?? [], steps_left_out: 0 }
 }
 
 const kevData = kev as { generated_at: string; vulns: { cve: string; date_added: string }[] }

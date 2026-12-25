@@ -21,6 +21,9 @@ var volumeFiles embed.FS
 //go:embed data/profiles/*.json
 var profileFiles embed.FS
 
+//go:embed data/events/*.json
+var eventFiles embed.FS
+
 // ConfigMigrations are the migrations of the main database (store.Migrate(ctx, db, "logs", ConfigMigrations)).
 var ConfigMigrations = mustSub(configFiles, "migrations/config")
 

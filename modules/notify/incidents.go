@@ -696,7 +696,7 @@ func (s *Service) incidentDetail(ctx context.Context, q dbtx, id string) (Incide
 	}
 	msg := channel.Message{ID: i.ID, Kind: "incident", IncidentKind: string(i.Kind), Severity: string(i.Severity), Title: i.Title, Device: joinDevices(names),
 		Devices: deviceRefs(names, ids), What: i.What, Action: i.Action, Link: s.link("/incidents/" + i.ID)}
-	d := IncidentDetail{Incident: i, Previews: []Preview{}}
+	d := IncidentDetail{Incident: i, Previews: []Preview{}, Steps: []Step{}}
 	seen := map[channel.Type]bool{}
 	for _, sd := range i.Sends {
 		if seen[sd.Channel] {

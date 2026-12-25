@@ -11,9 +11,9 @@ import { KEEP_HOURS } from './contract'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
 import { SIEM_EVENTS } from './types'
-import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SourceStorage, SpikeItem, UnknownSender } from './types'
+import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceCoverage, SourceInput, SourceKind, SourceStorage, SpikeItem, UnknownSender } from './types'
 
-type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'kept_bytes' | 'oldest_line_at'>
+type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'coverage' | 'kept_bytes' | 'oldest_line_at'>
 
 const KEEP: SourceStorage = { save_lines: true, keep_hours: 720, max_bytes: null }
 const sources = collection<Stored[]>('logs_sources', () => [
@@ -150,10 +150,11 @@ const BOX_TLS = {
   pem: '-----BEGIN CERTIFICATE-----\nU2FtcGxlIGNlcnRpZmljYXRlIGZvciB0aGUgbW9jayBib3gu\n-----END CERTIFICATE-----\n',
 }
 
+const NO_COVERAGE: SourceCoverage = { reads: 'none', signin_at: null, refused_at: null, change_at: null, events_24h: 0, unread_24h: 0, over_24h: 0 }
 const toSource = (s: Stored): LogSource => {
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
-  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
+  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: NO_COVERAGE, ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
 }
 const nameOf = (id: string) => sources.get().find((s) => s.id === id)?.name ?? id
 

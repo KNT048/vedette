@@ -774,8 +774,8 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 	}
 }
 
-// "Do you have it?" agrees with the findings: a picked line whose list name is one word longer, and a program an agent reports with a
-// release year after its name, run the listed product.
+// "Do you have it?" agrees with the findings: a picked line whose list name is one word longer, a program an agent reports with a
+// release year after its name, and a package its vendor built, run the listed product; the distribution's package of that name does not.
 func TestDevicesRunning_AFurtherStemOfTheLine(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{}}))
@@ -785,12 +785,24 @@ func TestDevicesRunning_AFurtherStemOfTheLine(t *testing.T) {
 		Vendor: "Microsoft Corporation", Product: "Microsoft SharePoint Server 2019", Version: "16.0.10417.20027", Confidence: 0.95}}); err != nil {
 		t.Fatal(err)
 	}
+	pkg := func(ip, origin string) string {
+		id := e.addDevice(inventory.AddInput{Vendor: "Acme", Product: "Server", IP: ip})
+		if err := e.svc.ReplaceSoftware(e.ctx(), observe.AssetHint{IP: netip.MustParseAddr(ip), Agent: "osquery:" + origin}, observe.Osquery, nil, []observe.Software{{Display: "zufel-server",
+			Vendor: "zufel-server", Product: "zufel-server", Version: "7.1.2", Packaged: true, PkgVersion: "7.1.2-1", PkgSource: "zufel-server", Confidence: 0.95,
+			Meta: observe.PkgMeta{Origin: origin, Maint: "quillstack.example"}}}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	vendors := pkg("192.168.30.11", observe.OriginVendor)
+	pkg("192.168.30.12", observe.OriginDistribution)
 	for _, c := range []struct {
 		q    inventory.ProductQuery
 		want string
 	}{
 		{inventory.ProductQuery{Vendor: "Synacor", Product: "Zimbra Collaboration Suite (ZCS)"}, picked},
 		{inventory.ProductQuery{Vendor: "Microsoft", Product: "SharePoint"}, reported},
+		{inventory.ProductQuery{Vendor: "Quillstack", Product: "Zufel"}, vendors},
 	} {
 		got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{c.q})
 		if err != nil {

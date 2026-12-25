@@ -442,7 +442,11 @@ WHERE `+source+` IN ('cisa-kev', 'vulncheck-kev')`+filter+`
 			if nvd[cve] {
 				per = describedAside(per) // NVD's rows decide instead of the CNA's "X lessThan X" (matchRows)
 			}
-			if rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product); len(rows) > 0 {
+			rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product)
+			if len(rows) == 0 && !nvd[cve] {
+				rows, source = KEVRecordRows(asListed(per, owners[cve].vendor, owners[cve].product), owners[cve].vendor, owners[cve].product)
+			}
+			if len(rows) > 0 {
 				aff[cve], src[cve] = rows, source
 			}
 			if nvd[cve] {
@@ -451,6 +455,35 @@ WHERE `+source+` IN ('cisa-kev', 'vulncheck-kev')`+filter+`
 		}
 	}
 	return aff, src, nvd, nil
+}
+
+// asListed is one exploited-list CVE's record ranges, those of the product its list entry names under that entry's name when the record
+// files the product under another vendor or spelling ("LiteLLM" "LiteLLM" of the list is "BerriAI" "litellm" of the record; the maker's
+// longer name). One CVE is about one flaw, so a product of the same name in both is one product, whoever each calls its maker; a product of
+// another name (a plugin, a component, an edition) stays another. Where none has the entry's name and the entry or the record gives only the
+// maker's ("XWiki" "xwiki" of the list is "xwiki" "platform" of the record), the maker's rows are read under both names. Without it the rows
+// go unread, and every version of the product, a fixed one too, is a finding of an exploited CVE that no version can be compared for. A
+// WordPress folder's rows are kevSlugView's.
+func asListed(ranges []Range, vendor, product string) []Range {
+	k, l := RecordProductKey(vendor, product), productid.ListedNameOf(vendor, product)
+	out, named := slices.Clone(ranges), false
+	for i, r := range out {
+		n := productid.ListedNameOf(r.Vendor, r.Product)
+		if !IsWordPressSlugVendor(r.Vendor) && n.SameProduct(&l) {
+			out[i].Vendor, out[i].Product, named = k.Vendor, k.Product, true
+		}
+	}
+	if named {
+		return out
+	}
+	for _, r := range ranges {
+		n := productid.ListedNameOf(r.Vendor, r.Product)
+		if !IsWordPressSlugVendor(r.Vendor) && l.MakersOwn(&n) {
+			r.Vendor, r.Product = k.Vendor, k.Product
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // otherRecordRows are, of one exploited-list CVE's record ranges, the CNA's rows of the products its list entry does not name (an entry

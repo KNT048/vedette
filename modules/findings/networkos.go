@@ -548,7 +548,7 @@ func notComparable(os Software, vulns []Vuln) []NotComparable {
 	var out []NotComparable
 	seen := map[string]bool{}
 	for _, v := range vulns {
-		if !ValidCVE(v.CVE) || seen[v.CVE] || !keyedTo(os, v) || isMultiProduct(v.Product) && !listsRow(in, v) {
+		if !ValidCVE(v.CVE) || seen[v.CVE] || !keyedTo(os, in, v) || isMultiProduct(v.Product) && !listsRow(in, v) {
 			continue
 		}
 		seen[v.CVE] = true

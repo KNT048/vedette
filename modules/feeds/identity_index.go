@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -20,7 +19,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/communityfeed"
-	"github.com/knt048/vedette/core/domainfence/proofat"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
@@ -72,56 +70,16 @@ const (
 	identityProduct   = "product"
 )
 
-// distributionDomains are the registrable domains of the projects that build operating system distributions. A package maintained
-// at one of these domains is the distribution's build (or a person's who also works on the distribution), never a sign of a vendor
-// of its own: a domain here is never a signal, and a label naming a CNA with an address at one of them is not either. One row per
-// distribution project, never per product.
-var distributionDomains = map[string]bool{
-	"debian.org": true, "debian.net": true, // Debian
-	"ubuntu.com": true, "canonical.com": true, "launchpad.net": true, // Ubuntu and its build service
-	"fedoraproject.org": true, "redhat.com": true, "centos.org": true, // Fedora, Red Hat Enterprise Linux, CentOS
-	"rockylinux.org": true, "almalinux.org": true, // Rocky Linux, AlmaLinux
-	"opensuse.org": true, "suse.com": true, "suse.de": true, // openSUSE, SUSE Linux Enterprise
-	"alpinelinux.org": true, "archlinux.org": true, "gentoo.org": true, // Alpine, Arch, Gentoo
-}
-
-// sharedDomains are registrable domains of services that many unrelated organizations use for their projects: code hosts, mailing
-// list services and hosted pages. Vendor repositories set them as a package's Homepage (a project page on a code host) or Maintainer
-// (a code host's noreply address), and a CNA may have its own address there (the code host's CNA, a project whose security list is a
-// hosted group), so the CNA list's platform rule (identityPlatformCNAs) keeps them. They say nothing about who made a package: a
-// domain here is never a signal. One row per service.
-var sharedDomains = map[string]bool{
-	"github.com": true, "gitlab.com": true, "bitbucket.org": true, "sourceforge.net": true, // code hosts
-	"codeberg.org": true, "gitee.com": true, "sr.ht": true, "pagure.io": true,
-	"googlegroups.com": true, "groups.io": true, "openwall.com": true, // mailing list services and archives
-	"sharepoint.com": true, // hosted pages and forms
-}
-
-// registrableDomain is the domain one label below the longest public suffix of host (the Public Suffix List with its private
-// section: "mongodb.org" of repo.mongodb.org, "example.github.io" of a project page), "" for an address, a public suffix itself, or
-// what is not a DNS name. Two hosts of one registrable domain are one owner's; two registrable domains are two owners as far as
-// names tell (mongodb.com and mongodb.org are not joined by their names).
-func registrableDomain(host string) string {
-	h := observe.URLHost(host)
-	if h == "" {
-		return ""
-	}
-	if _, err := netip.ParseAddr(h); err == nil {
-		return ""
-	}
-	d, ok := proofat.Registered(h)
-	if !ok {
-		return ""
-	}
-	return d
-}
+// A distribution project's domain (productid.DistributionDomain) is never a signal, and a label naming a CNA with an address at one of them
+// is not either. Nor is a domain of a service many organizations use (productid.SharedDomain): a CNA may have its own address there (the
+// code host's CNA, a project whose security list is a hosted group), so the CNA list's platform rule (identityPlatformCNAs) keeps them.
 
 // mailRegistrable is the registrable domain of an e-mail address, "" when it is none.
 func mailRegistrable(addr string) string {
 	if !strings.Contains(addr, "@") {
 		return ""
 	}
-	return registrableDomain(observe.MailDomain(addr))
+	return productid.RegistrableDomain(observe.MailDomain(addr))
 }
 
 // urlRegistrable is the registrable domain of an http(s) address, "" when it is none.
@@ -130,7 +88,7 @@ func urlRegistrable(raw string) string {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
 		return ""
 	}
-	return registrableDomain(u.Hostname())
+	return productid.RegistrableDomain(u.Hostname())
 }
 
 // rawLink is an address of the CNA list ({"label": ..., "url": ...}).
@@ -403,7 +361,7 @@ func identityRefs(ctx context.Context, q *sql.DB, own map[string]bool) ([]identi
 				_ = rows.Close()
 				return fmt.Errorf("feeds: read identity references: %w", err)
 			}
-			if d := registrableDomain(auth); d != "" {
+			if d := productid.RegistrableDomain(auth); d != "" {
 				each(cna, vendor, d, n)
 			}
 		}
@@ -547,7 +505,7 @@ type IdentityVendor struct {
 // IdentityAnswer is the candidates of one package.
 type IdentityAnswer struct {
 	Vendors []IdentityVendor // by the number of signals, then short name
-	// Distribution names the fields whose domain is a distribution project's (distributionDomains): they point at no vendor.
+	// Distribution names the fields whose domain is a distribution project's (productid.DistributionDomain): they point at no vendor.
 	Distribution []string
 }
 
@@ -587,11 +545,11 @@ func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (Identi
 		return ans, err
 	}
 	for _, f := range []struct{ field, host string }{{IdentityMaintainer, q.Maint}, {IdentityHomepage, q.Home}, {IdentityRepository, q.Repo}} {
-		d := registrableDomain(f.host)
-		if d == "" || sharedDomains[d] {
+		d := productid.RegistrableDomain(f.host)
+		if d == "" || productid.SharedDomain(d) {
 			continue
 		}
-		if distributionDomains[d] {
+		if productid.DistributionDomain(d) {
 			ans.Distribution = append(ans.Distribution, f.field)
 			continue
 		}
@@ -674,7 +632,7 @@ func (s *Store) IdentityStamp(ctx context.Context) (string, error) {
 
 // VendorDomains is the registrable domains (Public Suffix List, both sections) the CVE Program's CNA list gives for the vendors' own
 // CNAs: the contact rows of each CNA that may be a vendor (feeds_cna may_be_vendor) whose short name or organization name is one of the
-// vendors' names (ownCNA's first and third rules), without the domains of services many organizations use (sharedDomains). Sorted,
+// vendors' names (ownCNA's first and third rules), without the domains of services many organizations use (productid.SharedDomain). Sorted,
 // each once; empty when the list holds no CNA of theirs (not pulled yet, or the vendor is no CNA). The domains come from the CNA list
 // only, never from package metadata: a consumer may read them as where the vendor publishes its own documents.
 func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, error) {
@@ -699,7 +657,7 @@ func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, 
 		if err := scan(&d); err != nil {
 			return err
 		}
-		if !sharedDomains[d] {
+		if !productid.SharedDomain(d) {
 			out = append(out, d)
 		}
 		return nil
@@ -781,7 +739,7 @@ func entrySites(c rawCNA, domains []string) []communityfeed.Site {
 	var out []communityfeed.Site
 	for _, l := range links {
 		s, ok := communityfeed.SiteOf(l.URL)
-		if ok && slices.Contains(domains, urlRegistrable(l.URL)) && !sharedDomains[urlRegistrable(l.URL)] && !slices.Contains(out, s) {
+		if ok && slices.Contains(domains, urlRegistrable(l.URL)) && !productid.SharedDomain(urlRegistrable(l.URL)) && !slices.Contains(out, s) {
 			out = append(out, s)
 		}
 	}
@@ -789,7 +747,7 @@ func entrySites(c rawCNA, domains []string) []communityfeed.Site {
 }
 
 // VendorDomains is the contact domains of the vendors' own CNAs (any CNA the list types a vendor or an open-source project, whatever
-// its scope says of others' reports), without sharedDomains; sorted, each once.
+// its scope says of others' reports), without shared domains; sorted, each once.
 func (x *CNAIndex) VendorDomains(vendors []string) []string {
 	key := strings.Join(vendors, "\x00")
 	if d, ok := x.asked.Load(key); ok {
@@ -801,7 +759,7 @@ func (x *CNAIndex) VendorDomains(vendors []string) []string {
 			out = append(out, x.domains[short]...)
 		}
 	}
-	out = slices.DeleteFunc(out, func(d string) bool { return sharedDomains[d] })
+	out = slices.DeleteFunc(out, func(d string) bool { return productid.SharedDomain(d) })
 	slices.Sort(out)
 	out = slices.Compact(out)
 	x.asked.Store(key, out)
@@ -849,9 +807,9 @@ func eachRow(ctx context.Context, q *sql.DB, query string, args []any, each func
 	return nil
 }
 
-// distributionDomainsJSON is distributionDomains as a JSON array, for json_each.
+// distributionDomainsJSON is productid.DistributionDomains as a JSON array, for json_each.
 func distributionDomainsJSON() string {
-	b, _ := json.Marshal(slices.Sorted(maps.Keys(distributionDomains)))
+	b, _ := json.Marshal(productid.DistributionDomains())
 	return string(b)
 }
 

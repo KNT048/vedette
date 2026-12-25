@@ -64,14 +64,14 @@ func TestKeyedTo_TheListsKeyUnderEverySpellingOfTheMaker(t *testing.T) {
 		{Vuln{Vendor: "Fortra", Product: "FortiOS"}, false},
 		{Vuln{Vendor: "Fortra", Product: "Multiple Products"}, false},
 	} {
-		if got := keyedTo(s, tc.v); got != tc.want {
+		if got := keyedTo(s, newSWInfo(s, ""), tc.v); got != tc.want {
 			t.Errorf("%s|%s: keyed %v, want %v", tc.v.Vendor, tc.v.Product, got, tc.want)
 		}
-		if got := keyedBy(rowKeys(s), keyOf(tc.v)); got != tc.want {
+		if got := keyedBy(rowKeys(s, newSWInfo(s, "")), keyOf(tc.v)); got != tc.want {
 			t.Errorf("%s|%s: keyedBy %v, want %v", tc.v.Vendor, tc.v.Product, got, tc.want)
 		}
 	}
-	if keys := rowKeys(s); !slices.Contains(keys, "fortinet technologies inc|fortios") {
+	if keys := rowKeys(s, newSWInfo(s, "")).keys; !slices.Contains(keys, "fortinet technologies inc|fortios") {
 		t.Errorf("row keys %q lost the line's own key", keys)
 	}
 }

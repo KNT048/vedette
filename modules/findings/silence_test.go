@@ -1027,3 +1027,23 @@ func TestSilence_TheCoverageNamesTheRule(t *testing.T) {
 		t.Errorf("decided %+v, want none", c.Decided)
 	}
 }
+
+// A record of another party than the vendor lists each release line up to its fix. A program past the fix of its own line has nothing to ask
+// about, though the record goes on with a later line; one of a line the record leaves out is still asked about.
+func TestMatch_PastTheFixOfItsOwnLineAsksNothing(t *testing.T) {
+	t.Parallel()
+	rng := func(start, end string) Affected {
+		return Affected{CPE: "cpe:2.3:*:acme:exchange:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: start, EndExcl: end}, CNARow: true}
+	}
+	v := Vuln{CVE: "CVE-2099-0201", NVDAnswered: true, Origin: RangeCNA, RangesFrom: RangesCVEOrgPartial, Published: uncNew,
+		Affected: []Affected{rng("", "20.20.1"), rng("21.0.0-pre1", "21.12.3"), rng("22.0.0-pre1", "22.10.1"), rng("24.0.0-pre1", "24.4.1")}}
+	for ver, want := range map[string]struct{ findings, asked int }{
+		"22.9.4": {1, 0}, "22.12.0": {0, 0}, "20.21.0": {0, 0}, "24.4.1": {0, 0}, "25.1.0": {0, 0}, "23.5.0": {0, 1},
+	} {
+		s := Software{ID: "s", Display: "Acme Exchange", Vendor: "Acme", Product: "Exchange", Version: ver, Source: "agent"}
+		res := MatchAsset(Asset{ID: "a", Name: "a", Software: []Software{s}}, []Vuln{v}, nil, uncNow)
+		if len(res.New) != want.findings || len(res.Unchecked) != want.asked {
+			t.Errorf("%s: %d findings and %d questions, want %+v", ver, len(res.New), len(res.Unchecked), want)
+		}
+	}
+}

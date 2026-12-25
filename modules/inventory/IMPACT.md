@@ -74,3 +74,8 @@ matches; scan has no internal targets; feeds answers `you_have: null`.
 ## Modifying: the UPnP description kind (`upnpdesc.go`, `upnppolicy.go`; INV-65)
 - **sensor-active** reads `UPnPPolicy` before it keeps and before it asks (its INV-47): a refusal reason added or renamed here is a count on the sensor's card (`upnp_reads.not_asked`, words in `inventory.json` `sensors.counts.upnp_reads.not_asked`), and a rule loosened here is a request sent to more devices (PRIVACY.md says which).
 - **The text's form** ("manufacturer=…; …") is written by sensor-active's `upnpText` and read by `readUPnPDesc`: change both together. `upnpStacks` decides which roots give no maker: a row removed lets a software's name through as a maker.
+
+## Modifying: device systems (`statedos.go`, productid `ReadSystem`, `content/catalog/products/systems.json`)
+- A system added to the catalogue or a new name a list holds gives stored statements a software line at the next start only through `identifyRules` or the catalogue revision (`reidentify.go`); findings compares the new line, so measure the findings it opens on a copy.
+- The reading of a device's SNMP answer itself (maker, system) is sensor-active's: a change there reaches a stored device at its next read, not at start.
+

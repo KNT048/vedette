@@ -49,7 +49,7 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 			return winFixOf(ci, f)
 		}
 	}
-	in, key := fixNames(in, rowKeys(s), v)
+	in, key := fixNames(in, rowKeys(s, in), v)
 	exact := func() (Fix, bool) { // an exact release the CVE record's CNA lists, and the fix on its train its finding rests on
 		fix, ok := cnaExactFixOf(s, in, v, key)
 		return Fix{Kind: FixUpdate, Version: fix}, ok
@@ -84,7 +84,7 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	}
 	// the exploited list states the product end of life, and the line is that product (the entry's key names it, or its own rows do
 	// with no bound): no fix will come (INV-4n)
-	if _, eol := v.endOfLife(); eol && (keyedTo(s, v) || eolUnbounded(in, v, nil)) {
+	if _, eol := v.endOfLife(); eol && (keyedTo(s, in, v) || eolUnbounded(in, v, nil)) {
 		return Fix{Kind: FixEndOfLife}
 	}
 	if f, ok := listedFix(a, s, v); ok { // no range names a fix, and the vendor's list of what each release fixes does

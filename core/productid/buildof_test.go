@@ -12,7 +12,8 @@ func TestBuildOf(t *testing.T) {
 		"msopenjdk-17":                "Microsoft",
 		"openjdk-17-jre-headless":     "OpenJDK",
 		"Java SE":                     "",
-		"jdk-17":                      "",
+		"jdk-17":                      "Oracle",
+		"runtime-17":                  "",
 	} {
 		if got := BuildOf("oracle|java se", name); got != want {
 			t.Errorf("BuildOf(%q) = %q, want %q", name, got, want)

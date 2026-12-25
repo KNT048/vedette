@@ -42,6 +42,9 @@ type Set struct {
 	makers     map[string]bool
 }
 
+// Shared is Load, once for the process: the readers of the box hold one copy of the compiled patterns.
+var Shared = sync.OnceValues(Load)
+
 // Load reads the embedded data, compiling every pattern now, so no read ever compiles one.
 func Load() (*Set, error) { return LoadFS(recogdata.Files) }
 

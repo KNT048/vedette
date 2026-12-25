@@ -1407,7 +1407,8 @@ func (s *Service) insertSNMPProbe(ctx context.Context, jobID string, rate int, t
 	slices.Sort(how)
 	asked := "GET sysDescr sysObjectID sysName entPhysical.1 class model softwareRev serialNum mtxrLicVersion.0; timeout 2s retries 1"
 	if vendor {
-		asked += "; then, for a maker with objects listed in the fixed table, one more GET of up to 3 of its version or model objects, timeout 1s no retry"
+		asked += fmt.Sprintf("; then, for a maker with objects listed in the fixed table, one more GET of up to %d of its version or model objects, timeout 1s no retry",
+			sensorlink.MaxVendorObjects)
 	}
 	flags := clip(asked+"; each device's own settings at its read address: "+strings.Join(how, ", "), 450)
 	var id int64

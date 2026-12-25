@@ -522,9 +522,8 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 			vendor: "Mozilla", product: "Firefox", probes: probes("149.0.1", "undecided", "149.0.2", "na", "160.0", "na")}},
 		// Jenkins: affected except 2.568.3 to the end of the 2.568 LTS line and 2.580 on (complementEntry), beside NVD's rows
 		{"CVE-2026-84645", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:lts:*:*:*", endExcl: "2.568.3"}, {cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:-:*:*:*", endExcl: "2.580"}},
-			// 2.568.3: the vendor states it unaffected, NVD's row of the weekly line ("-": before 2.580) may hold it, and the line
-			// states no edition: the vendor's word against NVD's is not closed by itself
-			vendor: "Jenkins", product: "Jenkins", probes: probes("2.568.2", "open", "2.568.3", "undecided", "2.575", "open", "2.579", "open", "2.580", "na", "2.590", "na")}},
+			// 2.568.3 is the LTS line's own fix, as the vendor states too: NVD's row of the weekly line ("-": before 2.580) is not its
+			vendor: "Jenkins", product: "Jenkins", probes: probes("2.568.2", "open", "2.568.3", "na", "2.575", "open", "2.579", "open", "2.580", "na", "2.590", "na")}},
 		// the Apache Software Foundation's complete list on an exploited CVE: 2.4.62 is past it and NVD's range
 		{"CVE-2024-38474", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", startIncl: "2.4.0", endExcl: "2.4.60"},
 			{cpe: "cpe:2.3:o:netapp:clustered_data_ontap:9.0:*:*:*:*:*:*:*"}},

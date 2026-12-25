@@ -102,6 +102,43 @@
         ["1.03(B)", "<", "1.04"],
         ["1.13(H)", "<", "1.15"]
       ]
+    },
+    {
+      "id": "qnap-build",
+      "vendors": ["qnap"],
+      "re": "^(?:[hH])?(?P<line>[0-9]\\.[0-9]\\.[0-9])(?:\\.(?P<build>[0-9]{3,5}))?(?:\\s+(?i:build)\\s+[0-9]{8})?$",
+      "line": "line",
+      "build": ["build"],
+      "claims": ["build"],
+      "missing": "unknown",
+      "proof": {
+        "url": "https://www.qnap.com/en/security-advisories",
+        "why": "QNAP names a fixed release by its version, its build number and the build date (\"QTS 5.2.0.2782 build 20240601 and later\"): a version without its build number, as a device states it over SNMP, does not say whether it is before or after that build."
+      },
+      "tests": [
+        ["4.3.4", "?", "4.3.4.1282"],
+        ["4.3.4.0899", "<", "4.3.4.1282 build 20200408"],
+        ["4.3.3", "<", "4.3.4.1282"],
+        ["5.2.0", ">", "4.3.4.1282"],
+        ["4.3.4", "=", "4.3.4"]
+      ]
+    },
+    {
+      "id": "minio-release",
+      "vendors": ["minio"],
+      "re": "^(?:(?i:release)\\.)?(?P<year>20[0-9]{2})-?(?P<month>[0-9]{2})-?(?P<day>[0-9]{2})(?i:t)?(?P<hour>[0-9]{2})-?(?P<minute>[0-9]{2})-?(?P<second>[0-9]{2})(?i:z)?(?:\\.0\\.0)?$",
+      "line": "year",
+      "build": ["month", "day", "hour", "minute", "second"],
+      "proof": {
+        "url": "https://github.com/minio/minio/releases",
+        "why": "MinIO names a release by the UTC time it was made (\"RELEASE.2025-10-15T17-29-55Z\"); its Linux packages write the same time as one number (\"20251015172955.0.0\")."
+      },
+      "tests": [
+        ["20250907161309.0.0", "<", "RELEASE.2025-10-15T17-29-55Z"],
+        ["20250907161309.0.0", ">", "2023-03-20t20-16-18z"],
+        ["20251015172955.0.0", "=", "RELEASE.2025-10-15T17-29-55Z"],
+        ["RELEASE.2023-03-20T20-16-18Z", "<", "RELEASE.2023-03-24T21-41-23Z"]
+      ]
     }
   ]
 }

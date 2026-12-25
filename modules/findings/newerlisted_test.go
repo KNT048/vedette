@@ -222,6 +222,33 @@ func TestUnchecked_NewerThanListed_Class(t *testing.T) {
 			t.Errorf("%s: past every affected %v, want %v", name, got, tc.want)
 		}
 	}
+	// a range from above the version is of a later line: the fix of the version's own line decides, where the rows name one
+	rng := func(start, end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: start, EndExcl: end}}
+	}
+	lastTested := Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "22.0.0", EndIncl: "22.10.0"}}
+	vendorSays := lastTested
+	vendorSays.VendorCNA = true
+	for name, tc := range map[string]struct {
+		own  []Affected
+		ver  string
+		want bool
+	}{
+		"past its major line's fix, below a later major":   {[]Affected{rng("", "20.20.1"), rng("21.0.0-pre1", "21.12.3"), rng("22.0.0-pre1", "22.10.1"), rng("23.0.0-pre1", "23.4.1")}, "22.12.0", true},
+		"past its minor line's fix, below a later minor":   {[]Affected{rng("3.0.0", "3.0.5"), rng("3.2.0", "3.2.4")}, "3.0.9", true},
+		"a minor line between two listed ones":             {[]Affected{rng("3.0.0", "3.0.5"), rng("3.2.0", "3.2.4")}, "3.1.10", false},
+		"a major line between two listed ones":             {[]Affected{rng("15.0", "15.42.0"), rng("40.0", "40.17.0")}, "28.11.0", false},
+		"a line older than every listed one":               {[]Affected{rng("24.0.0", "24.24.0"), rng("25.0.0", "26.15.0")}, "22.24.0", false},
+		"past the last release a third party tested":       {[]Affected{lastTested, rng("23.0.0", "23.4.1")}, "22.12.0", false},
+		"past the last affected release the vendor states": {[]Affected{vendorSays, rng("23.0.0", "23.4.1")}, "22.12.0", true},
+		"numbered by the year, then on from it":            {[]Affected{rng("", "2019.2.4"), rng("3000", "3000.2")}, "3008.7", true},
+		"numbered by the year":                             {[]Affected{rng("", "2023.3.2")}, "2024.1.1", true},
+		"an edition named by its year":                     {exact("2016"), "2019", false},
+	} {
+		if _, got := pastEveryAffected(swInfo{}, nil, tc.own, tc.ver, false); got != tc.want {
+			t.Errorf("%s: past every affected %v, want %v", name, got, tc.want)
+		}
+	}
 	complete := exact("1.0", "1.1") // the vendor's own complete record: every unlisted version unaffected
 	for i := range complete {
 		complete[i].VendorList = true

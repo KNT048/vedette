@@ -599,7 +599,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`lineProduct`, `productid.BuildOf`: an agent's package row keeps the product's name as its display, Temurin's `temurin-17-jre` reads
   "Java SE"). The OpenJDK advisories' fix holds only for the builds that number their releases as OpenJDK does (line-sources.json
   `builds`: Temurin, Zulu, Microsoft, Liberica, Semeru, Red Hat; Corretto writes its build in the fourth number, 1:17.0.20.8-1, so it
-  is affected below a train's release and never fixed past it). The catalogue's names of those builds keep the release with up to five
+  is fixed when the three before it are past the train's release, `withoutOwnBuild`: 17.0.21.10 past 17.0.20.1, never 17.0.20.8). The catalogue's names of those builds keep the release with up to five
   numbers before its "+" ("Eclipse Temurin JDK with Hotspot 17.0.20.1+1" is 17.0.20.1: three numbers would be 17.0.20, the newest
   affected release of the out-of-band advisory of 2026-08-18, a finding the patch release does not have), Red Hat's up to four (its
   fifth is its build), Corretto's, Oracle's and a name of OpenJDK alone three; the agent's intake and inventory read the release from the
@@ -1120,9 +1120,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   anchors of the deferred group. It confirms the product, never a CVE: an exploited CVE below the first affected release stays
   undecided (`Gate`'s `belowIntroduced`). Only a metadata identity is confirmed (the AI's choice is 404 `not_found`); a product the
   line no longer gives is 409 `identity_changed`; a second click changes nothing. "Not this product" deletes every confirmation of the
-  package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme),
-  `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
-  exploited CVE, end to end).
+  package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme). A package's names (INV-4l) are read
+  before it: the identity speaks where they say nothing of an entry.
 - **P-9f A stated line whose first match found no CVE gets one AI check** (`firstmatch.go`). After a match pass, every line a device
   or a person states (not an agent's program list, not a distribution's package, not a guess, not a Windows release; a version the
   device or a person gave; no product a package's metadata, a person's confirmation, another box's AI or a `family` answer chose) with no open finding and no unanswered question on it
@@ -1551,7 +1550,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   ("(64-bit)", "x64", "(x86)"), or a product that ships one only (SQL Server 2016 and later: x64), or a 32-bit system; the system family
   its own agent reports (`platformOS`); Mozilla's version shape for Firefox and Thunderbird (an ESR build is M.N.x with N of 1 or more on
   an ESR major, a normal release M.0 or M.0.x on another major); Node.js's "-" and "lts" are release phases of one line, so its version
-  alone decides. A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`)
+  alone decides; for every other product, the edition its name states (`ownEdition`, a package's "-ee" and "-ce" written out): the rows of
+  that edition are its own, and beside them a row of another edition, of the plain product or of a release the product is named by
+  (SharePoint "2019" beside its Subscription Edition) is another build's; so is, for a program named by the year of its release, a row of the
+  edition its maker renews or serves instead (`renewed`: subscription, saas, cloud, online); a community build is none of an enterprise row
+  (`TestMatchAsset_TheEditionTheNameStates`). Where the editions NVD's rows name are release channels (`channelWords`: LTS, long-term, stable,
+  continuous delivery), each channel numbers its own releases, so the version says which one a build is: a row of any channel that holds it
+  decides, except where another channel's row ends on the version's own line at or below it (Jenkins 2.426.3 past "lts before 2.426.3",
+  whatever "- before 2.442" says: `otherChannel`). A version another channel may have numbered, past a release that channel lists on the same
+  first number, says no channel and is asked about (`mayBeOther`: Acrobat Classic 2020's 20.005 inside the Continuous track's range). "-" where no row of the CVE names an edition of the product is every build, and so is a
+  target_sw that only names what the program is written for (`runtimes`: node.js, python, go), never the host application of an add-on
+  (`TestMatchAsset_TheVersionSaysTheReleaseChannel`). A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`)
   only when the CVE's rows of that product also speak for the build's own edition. When they name no row of it at all (an ESR build
   and no "esr" row; a normal release and only "esr" rows), the rows of the other edition say nothing of the build, either way and
   whatever its version (`unspoken`: NVD may name the normal release alone while the advisory states ESR fixes too, as for
@@ -1616,14 +1625,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
   (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under any spelling (`MatchScope.keep`), the pass's
   index and the candidate index reach a maker's rows under every spelling (`matchSet.byMaker`, `nvdCandidatesOf`, `rowVendors`), and
-  `Products` names the rule (`scopeRule`, `rule:names-4-<stamps>`: the loose name and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  `Products` names the rule (`scopeRule`, `rule:names-6-<stamps>`: the loose name, the dictionary's short model names and the further names below, the stamps naming the data they read, `productid.ModelAliasesStamp`, `cpenames.Stamp`, `programs.Stamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
   change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
   `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
   a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads
   a firmware or hardware row, and a firmware line (a CPE of part o, or a name ending in "firmware") never reads an application row built
   for a platform (`target_sw` one system or "-"); a row with no bound and no exact
   version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
-  start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`).
+  start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`);
+  not so for a program its maker built with a version it states, which has one numbering however a list writes its name. A list name the
+  reviewed table below calls another product is none of a program's loose names (`TestMatch_ANameReviewedAsAnotherProductIsNot`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
   range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
   `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,
@@ -1631,18 +1642,34 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
   `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,
   `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
-  A program's or picked line (the agent's program row or a person's line: never a package, firmware, an operating system, hardware
-  or a guess) is also known by a few further stems of its name (`productid.LineForms`, `nameforms.go`: without a release year, edition
-  or language written after it, without the maker's company word in front, without a last word "server" or "suite" where NVD's
-  dictionary has no product under the shorter name, and with one where it has none under the line's and a list has the longer). No
-  list's name, stored key or product name is changed, and no product or maker is named in the rule. A further stem only opens: where
-  the line's own names say anything about a CVE, that answer stands unchanged; else it may open a finding or a question, never a "not
-  affected", a ruled-out reading, a proof or a close, so an open finding is held after an update until a person confirms (`readNames`,
-  `rangeProofs`; "Do you have it?" reads the same stems, inventory INV-15). The fix named follows the same order (`fixNames`). `scopeRule` is `rule:names-4-<stamps>`.
-  `TestMatch_AFurtherStemOfTheLineOpensTheFinding`, `TestMatch_AFurtherStemProvesNothingAfterAnUpdate`,
-  `TestMatch_AnExactNamesAnswerIsNeverChanged`, `TestMatch_AFurtherStemIsNeverRuledOut`, `TestFixOf_FollowsTheNameTheFindingRestsOn`,
-  `TestLineForms_OnlyProgramsAndPickedLines`, `TestLineForms_EveryExploitedName`
-  (core/productid).
+  A program (the agent's row), a package another party than the distribution built (`vendorPackage`) and a line a person picked, never
+  firmware, an operating system, hardware or a guess, are also known by further names (`productid.Names`, `nameforms.go`): by rules for any
+  maker, its name without the version, channel, bitness, release year, language or edition written in it, "and" as "&" or left out, its
+  maker under a longer or a shorter name of it, a project filed under its own name (never a name of everyday words alone, `everydayName`); for a package, the makers its metadata names (the
+  domains of its repository, homepage and maintainer, an rpm's vendor, an archive's label) and its name without the packager's words; and
+  by the reviewed table `content/programs/names.tsv`, which joins what no rule can see (a former owner, a renamed product) and says which
+  list names a rule would take for the program are another product ("!"). No list's name, stored key or product name is changed, and no
+  product or maker is named in a rule. The line's own names are read first. A reading by them that settles the pair stands (`settles`: a
+  finding with a version, a proof or a sentence that rules it out, a question only a person can answer, an entry of another product);
+  where they say nothing or leave it open, the entry is read by all the names, and that reading counts whole: what it opened, it closes
+  (`readNames`; the closing gate and the fix, `fixNames`, read the names the match read). A further name says something of an entry only
+  when the CVE is exploited or a row it reaches compares with the line's version (`speaks`: a build without a release number, or a release
+  from before its maker numbered by the year, is not asked about each CVE of the product). An entry that names both the line's edition and
+  the plain product is read by the edition alone (`EditionOf`: "Vault Enterprise" beside "Vault"). Of the parts one installation registers
+  at one version, or a product's packages, only the program's own line speaks of the product (`setBeside`, `PartOf`). An entry whose
+  name goes on with a part's word (`partWords`: documentation, a driver, an extension, an SDK) is a part of the program, not the program.
+  What no name reaches stays silent.
+  `TestMatch_AFurtherNameOfTheLineOpensTheFinding`, `TestMatch_AFurtherNameClosesWhatItOpened`, `TestMatch_AnExactNamesAnswerIsNeverChanged`,
+  `TestMatch_AFurtherNamesReadingIsRuledOutAsAnyOther`, `TestMatch_AnEntryNamesTheLinesEditionApart`,
+  `TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName`, `TestMatch_APartLeavesTheProductToTheProgramsLine`,
+  `TestMatch_AVendorsPackageIsItsMakersProduct`, `TestMatch_OneLineOfAProductsPackages`, `TestFixOf_FollowsTheNameTheFindingRestsOn`,
+  `TestFurtherNames_OnlyProgramsAndPickedLines`; `TestLineNames_RulesForAnyMaker`, `TestReviewedNames_AreRead`, `TestPackageNames`,
+  `TestLineForms_EveryExploitedName` (core/productid); `TestFurtherNames_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette, end to end).
+  The catalogue's NVD names of a product are found by any spelling of its maker and name (`aliasesOf`: "Extreme Networks" for "Extreme"),
+  so a record filed under the catalogue's name still meets a line a person typed (`TestAliasesOf_AnySpellingOfTheCataloguesNames`).
+  A device's stated system that no row of `network-os.json` reads is a software line (core/productid `ReadSystem`), matched like any
+  catalogue product. It counts from the device's SNMP answer, or from an announcement on the maker's card. A version that cannot be ordered
+  gives a question or nothing, never "not affected".
 - **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
   row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
   1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"; the model letter of Brother's CVE
@@ -1679,6 +1706,20 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   of every finding of such an entry on a line its key or its own unbounded rows name, that names no release, is `end_of_life` (`FixOf`:
   a release that fixes it stays the fix).
   `TestEndOfLife_*`, `TestWiringEndOfLifeOpensAFindingOnAVersionlessLine` (cmd/vedette).
+- **INV-4o** A version is read past what says only which build of a release it is. A commit id or the day of a build after the
+  release ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "9.4.57.v20241219", "9.0.2-20261031") places nothing (`buildMark`); two builds of one
+  release order by their days, by nothing else, a release beside one build of it not at all; a day that counts on in the numbers
+  ("6.6.8.20251023") is one of them. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
+  Canary, unstable, insider and early-access builds and milestones ("11.0.0-M1") come before their release, like a beta. A word before the
+  number that names a build ("Build 268273") makes it no release number. A package its maker built is compared at the release it holds,
+  without its packager's words for the distribution, the edition or the repackaging (core/versionscheme `PackageRelease`:
+  "3.5.4.2~bookworm", "2.1.1+ent", "13.0.5.citus"); a count of the maker's own builds ("+k3s1", "+security-04") is kept. A build of
+  Java 8 is read at its update however its maker numbers it for Windows (`javaUpdate`: "8.0.514.5", "1.8.0.514"), and is 8.0.514 beside a
+  range numbered by the feature release (`javaPlain`: "before 8"; `TestJavaRanges_NumberedByTheFeatureRelease`). No row says whether .NET
+  Framework holds a fix, since Windows shows its release and never its updates: it is asked about, never found affected nor not affected
+  (`frameworkRelease`; `TestMatchAsset_DotNetFrameworksUpdatesAreNotInItsVersion`). A program no
+  catalogue names takes the release its name states when the installer's version is that release written another way (inventory,
+  core/versionscheme `Named`). `TestVersionRange_Contains`, `TestVersionRange_Contains_TailsAtBoundary`, `TestLaterThan`, `TestPackageRelease`, `TestNamed`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS
@@ -2146,7 +2187,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version's is that line's own and is skipped, provided an exact release of the version's own line is listed and the version is past
   it (Temurin 17.0.21.1 beside Oracle's 17.0.20.1 and 21.0.12.1; with none of its own line listed the pair stays asked), and an Oracle
   JRE or JDK row of the version's own line 8 or older bounds only Oracle's own build (`oracleBuilt`; Oracle numbers its Java 8 updates
-  apart from OpenJDK's, 8u503 beside 8u504), deciding nothing for any other; no row is open (every
+  apart from OpenJDK's, 8u503 beside 8u504) and any other build of a later quarter (`javaQuarterPast`: an update ten or more above),
+  deciding nothing for one of about that quarter; in plain release numbers a range that starts above the
+  version is one of later releases and is skipped when the highest bound the version is past is a fix of the version's own line that
+  still holds at it (`fixReaches`: Asterisk 22.12.0 past the fix 22.10.1, beside a range from 23.0.0; the line is the first two numbers, or
+  the first where the rows name lines by their major; never when a row starts again on that line above the fix, nor past a third party's
+  last affected release; `TestMatch_PastTheFixOfItsOwnLineAsksNothing`); a release numbered by the year ("2023.3.2") orders like any
+  other, a year alone ("2016") does not; no row is open (every
   version, "-", a range with no end), a distribution's release (`distroRelease`: decide reads none as the version of the package it
   shipped, so "Ubuntu Linux 22.04" keyed to the kernel stays a product match of CVE-2021-3493), or of a product name that does not read
   (any vendor, a wildcard), and the record reader lost no row naming the line (`lostRow`, as the matcher reads it); a row limited to an

@@ -317,7 +317,7 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 // box's own answer, a product, none or unsure, always wins over the feed's.
 func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
 	if len(ids.ai) == 0 && len(ids.shared) == 0 || sw.CPE != "" || sw.Guess ||
-		len(cpeAliases[identity{vendor: productid.Norm(sw.Vendor), product: productid.Norm(sw.Product)}]) > 0 {
+		len(aliasesOf(sw.Vendor, sw.Product)) > 0 {
 		return nil
 	}
 	if !aiPackage(sw) || sw.Packaged && newSWInfo(sw, osName).pkgBuilt() {

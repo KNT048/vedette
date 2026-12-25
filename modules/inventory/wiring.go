@@ -798,7 +798,7 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 		}
 		product := strings.ToLower(p.Product)
 		multi := strings.TrimSpace(product) == multiProducts
-		loose, maker := productid.LooseKey(p.Vendor, p.Product), productid.MakerKey(p.Vendor)
+		loose, maker, name := productid.LooseKey(p.Vendor, p.Product), productid.MakerKey(p.Vendor), productid.ListedNameOf(p.Vendor, p.Product)
 		shown := map[string]string{}
 		var exact, byVendor []string
 		for _, l := range lines {
@@ -807,8 +807,8 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 				hit = hit || (k == key || !multi && loose != "" && l.loose[i] == loose) && (!multi || l.product == product)
 				vendorHit = vendorHit || multi && maker != "" && l.makers[i] == maker
 			}
-			// the further stems findings also opens on (productid.LineForms), so this answer agrees with the findings
-			hit = hit || !multi && loose != "" && slices.Contains(l.forms, loose)
+			// the further names findings also reads the line by (productid.Names), so this answer agrees with the findings
+			hit = hit || !multi && l.further != nil && l.further.Reaches(&name)
 			switch {
 			case hit: // an exact match names its own line before a vendor-only one
 				if !slices.Contains(exact, l.assetID) {
@@ -873,22 +873,30 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 type keyedLine struct {
 	assetID, product, display string // product lower case
 	keys, loose, makers       []string
-	forms                     []string // MakerKey|stem of the line's further stems (lineForms)
+	further                   *productid.Names // furtherNames
 }
 
-// lineForms are the further stems of a line, as findings reads them (its lineForms): only a program the agent read or a line a person
-// gave, never a distribution's package, firmware, an operating system or hardware.
-func lineForms(vendor, product, source, cpe string, packaged bool) []string {
-	if source != "manual" && (!agentSource(source) || packaged) || strings.HasPrefix(cpe, "cpe:2.3:o:") || strings.HasPrefix(cpe, "cpe:2.3:h:") ||
-		strings.HasSuffix(productid.Norm(product), "firmware") {
+// furtherNames are the further names of a line, as findings reads them (its furtherNames): only a program the agent read, a package the
+// device's package manager says another party than the distribution built (meta) or a line a person gave has them, never a distribution's
+// package, firmware, an operating system or hardware.
+func furtherNames(vendor, product, display, version, source, cpe string, packaged bool, meta observe.PkgMeta) *productid.Names {
+	if source != sourceManual && (!agentSource(source) || packaged && meta.Origin != observe.OriginVendor) || strings.HasPrefix(cpe, "cpe:2.3:o:") ||
+		strings.HasPrefix(cpe, "cpe:2.3:h:") || strings.HasSuffix(productid.Norm(product), "firmware") {
 		return nil
 	}
-	maker := productid.MakerKey(vendor)
-	var out []string
-	for _, f := range productid.LineForms(vendor, product) {
-		out = append(out, maker+"|"+f)
+	var known [][2]string
+	if p, ok := productid.ResolveStored(vendor, product, "", cpe); ok {
+		known = append(known, [2]string{p.Vendor, p.Product})
+		for _, c := range p.CPEs {
+			if !c.Prefix {
+				known = append(known, [2]string{c.Vendor, c.Product})
+			}
+		}
 	}
-	return out
+	if packaged && productid.Norm(vendor) == productid.Norm(product) { // no catalogue names it: the line is the package's name
+		return productid.PackageNames(product, meta, known...)
+	}
+	return productid.LineNames(vendor, product, display, version, known...)
 }
 
 // deviceMaker is a device and the maker it states (its vendor), for a list entry that names only a maker.
@@ -914,7 +922,9 @@ func (s *Service) deviceMakers(ctx context.Context) ([]deviceMaker, error) {
 
 // keyedLines reads every software line that counts for matching, with its match keys (matchKeys), ordered by device.
 func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged, ifnull(s.version, ''),
+	`+packagerLine+`
+	FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read match keys: %w", err)
 	}
@@ -922,9 +932,9 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 	out := []keyedLine{}
 	for rows.Next() {
 		var l keyedLine
-		var key, vendor, source, cpe string
+		var key, vendor, source, cpe, version, meta string
 		var guess, packaged bool
-		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged); err != nil {
+		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged, &version, &meta); err != nil {
 			return nil, fmt.Errorf("inventory: read match keys: %w", err)
 		}
 		if l.keys = matchKeys(key, guess); len(l.keys) > 0 {
@@ -932,7 +942,7 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 				v, _, _ := strings.Cut(k, "|")
 				l.loose, l.makers = append(l.loose, productid.LooseOfKey(k)), append(l.makers, productid.MakerKey(v))
 			}
-			l.forms = lineForms(vendor, l.product, source, cpe, packaged)
+			l.further = furtherNames(vendor, l.product, l.display, version, source, cpe, packaged, metaOf(meta))
 			out = append(out, l)
 		}
 	}

@@ -7,6 +7,256 @@
 -->
 <overlay>
   <fingerprints file="snmp_sysdescr">
+    <fingerprint pattern="^(?:ArubaOS|AOS-8) \(MODEL: [A-Za-z0-9-]{1,32}\), Version ([0-9]{1,2}(?:\.[0-9]{1,3}){3})(?:-[0-9A-Za-z.]{1,20})?(?: |$)" certainty="0.9">
+      <description>arubaos</description>
+      <example>ArubaOS (MODEL: Aruba7005), Version 8.6.0.4 (74969)</example>
+      <example negative="true">ArubaOS (MODEL: Aruba7005)</example>
+      <param pos="0" name="hw.vendor" value="Aruba"/>
+      <param pos="0" name="os.vendor" value="Aruba"/>
+      <param pos="0" name="os.product" value="ArubaOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^ArubaOS Version ([0-9]{1,2}(?:\.[0-9]{1,3}){3})(?:-[0-9.]{1,20})?(?: |$)" certainty="0.9">
+      <description>arubaos-controller</description>
+      <example>ArubaOS Version 6.5.1.2</example>
+      <example negative="true">ArubaOS Version</example>
+      <param pos="0" name="hw.vendor" value="Aruba"/>
+      <param pos="0" name="os.vendor" value="Aruba"/>
+      <param pos="0" name="os.product" value="ArubaOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:(?:Aruba|HPE ANW) [A-Z]{1,2}[0-9]{3}[A-Z] [^,]{0,60}?)? ?(?:FL|GL|PL|ML|LL|RL|DL|XL)\.([0-9]{2}\.[0-9]{2}\.[0-9]{4})$" certainty="0.9">
+      <description>aos-cx</description>
+      <example>Aruba JL658A GL.10.09.1010</example>
+      <example negative="true">Aruba JL658A 6300M</example>
+      <param pos="0" name="hw.vendor" value="HPE"/>
+      <param pos="0" name="os.vendor" value="HPE"/>
+      <param pos="0" name="os.product" value="AOS-CX"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^&quot;?Dell (?:EMC )?(?:SmartFabric )?OS10[ -]Enterprise\..{0,200}?OS Version: ([0-9]{1,2}(?:\.[0-9]{1,3}){2,3})" certainty="0.9">
+      <description>dell-os10</description>
+      <example>Dell EMC SmartFabric OS10 Enterprise. Copyright (c) 1999-2020. System Description: OS10 Enterprise. OS Version: 10.5.2.3</example>
+      <example negative="true">Dell EMC Networking OS10 Enterprise.</example>
+      <param pos="0" name="hw.vendor" value="Dell"/>
+      <param pos="0" name="os.vendor" value="Dell"/>
+      <param pos="0" name="os.product" value="SmartFabric OS10"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^EdgeSwitch [^,]{1,40}, ([0-9]{1,2}\.[0-9]{1,3}\.[0-9]{1,3})(?:\.[0-9]{1,10})?, Linux " certainty="0.9">
+      <description>edgeswitch</description>
+      <example>EdgeSwitch 48-Port 500W, 1.9.3.5415987, Linux 3.6.5-abc</example>
+      <example negative="true">EdgeSwitch 48-Port 500W</example>
+      <param pos="0" name="hw.vendor" value="Ubiquiti"/>
+      <param pos="0" name="os.vendor" value="Ubiquiti"/>
+      <param pos="0" name="os.product" value="EdgeSwitch"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="BIG-IP software release ([0-9]{1,2}(?:\.[0-9]{1,3}){2,3})" certainty="0.9">
+      <description>big-ip</description>
+      <example>BIG-IP 4200v : Linux 3.10.0 : BIG-IP software release 15.1.2, build 0.0.9</example>
+      <example negative="true">BIG-IP 4200v : Linux 3.10.0</example>
+      <param pos="0" name="hw.vendor" value="F5"/>
+      <param pos="0" name="os.vendor" value="F5"/>
+      <param pos="0" name="os.product" value="BIG-IP"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^F5 [^:]{1,40} : Linux .{1,120} : Appliance services version ([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2})" certainty="0.9">
+      <description>f5os</description>
+      <example>F5 rSeries-r4800 : Linux 3.10.0 : Appliance services version 1.5.1-12345</example>
+      <example negative="true">F5 rSeries-r4800 : Linux 3.10.0</example>
+      <param pos="0" name="hw.vendor" value="F5"/>
+      <param pos="0" name="os.vendor" value="F5"/>
+      <param pos="0" name="os.product" value="F5OS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Cisco (?:Firepower|FirePOWER) Threat Defense, Version ([0-9]{1,2}(?:\.[0-9]{1,3}){2,3})" certainty="0.9">
+      <description>ftd</description>
+      <example>Cisco Firepower Threat Defense, Version 7.2.5 (Build 208), ASA Version 9.18(3)53</example>
+      <example negative="true">Cisco Firepower Threat Defense</example>
+      <param pos="0" name="hw.vendor" value="Cisco"/>
+      <param pos="0" name="os.vendor" value="Cisco"/>
+      <param pos="0" name="os.product" value="Firepower Threat Defense"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^IronPort Model [A-Za-z0-9]{2,10}, AsyncOS Version: ([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}(?:-[0-9]{1,5})?)," certainty="0.9">
+      <description>asyncos</description>
+      <example>IronPort Model C170, AsyncOS Version: 9.7.1-066, Build Date: 2015-01-01</example>
+      <example negative="true">IronPort Model C170</example>
+      <param pos="0" name="hw.vendor" value="Cisco"/>
+      <param pos="0" name="os.vendor" value="Cisco"/>
+      <param pos="0" name="os.product" value="AsyncOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:SSG|NS|ISG)[A-Za-z0-9-]{0,20} version ([0-9]\.[0-9]\.[0-9]r[0-9]{1,2}(?:\.[0-9])?) \(SN: " certainty="0.9">
+      <description>screenos</description>
+      <example>SSG140 version 6.3.0r19.0 (SN: 1234567890, Firewall+VPN)</example>
+      <example negative="true">SSG140 (SN: 1234567890)</example>
+      <param pos="0" name="hw.vendor" value="Juniper"/>
+      <param pos="0" name="os.vendor" value="Juniper"/>
+      <param pos="0" name="os.product" value="ScreenOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^pfSense (?:[^ ]{1,63} )?([0-9]\.[0-9]{1,2}(?:\.[0-9]{1,2})?)-RELEASE(?:-p[0-9]{1,2})? pfSense FreeBSD " certainty="0.9">
+      <description>pfsense</description>
+      <example>pfSense fw.example 2.6.0-RELEASE pfSense FreeBSD 12.3-STABLE amd64</example>
+      <example negative="true">pfSense fw.example</example>
+      <param pos="0" name="hw.vendor" value="Netgate"/>
+      <param pos="0" name="os.vendor" value="Netgate"/>
+      <param pos="0" name="os.product" value="pfSense"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^OPNsense (?:[^ ]{1,63} )?([0-9]{2}\.[0-9]{1,2}(?:\.[0-9]{1,2})?)(?:-[0-9a-f]{6,12})? OPNsense FreeBSD " certainty="0.9">
+      <description>opnsense</description>
+      <example>OPNsense gw.example 23.7.4-0f1c2a3b4 OPNsense FreeBSD 13.2-RELEASE amd64</example>
+      <example negative="true">OPNsense gw.example</example>
+      <param pos="0" name="hw.vendor" value="OPNsense"/>
+      <param pos="0" name="os.vendor" value="OPNsense"/>
+      <param pos="0" name="os.product" value="OPNsense"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^TrueNAS-(1[23]\.[0-9](?:-U[0-9]{1,2}(?:\.[0-9])?)?)(?: \([0-9a-f]{6,16}\))?\. Hardware: " certainty="0.9">
+      <description>truenas-core</description>
+      <example>TrueNAS-12.0-U8.1. Hardware: amd64 Intel</example>
+      <example negative="true">TrueNAS-24.10.1. Hardware: x86_64</example>
+      <param pos="0" name="hw.vendor" value="TrueNAS"/>
+      <param pos="0" name="os.vendor" value="TrueNAS"/>
+      <param pos="0" name="os.product" value="TrueNAS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^TrueNAS(?:-SCALE)?-(2[2-9]\.[0-9]{2}(?:\.[0-9]{1,2}){0,3})(?: \([0-9a-f]{6,16}\))?\. Hardware: " certainty="0.9">
+      <description>truenas</description>
+      <example>TrueNAS-25.10.4. Hardware: x86_64 Intel</example>
+      <example>TrueNAS-SCALE-24.04.2.2. Hardware: x86_64 Intel</example>
+      <example negative="true">TrueNAS-25.10-BETA.1. Hardware: x86_64</example>
+      <param pos="0" name="hw.vendor" value="TrueNAS"/>
+      <param pos="0" name="os.vendor" value="TrueNAS"/>
+      <param pos="0" name="os.product" value="TrueNAS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Ubiquiti UniFi (U(?:DM|DR|DW|CG|X7|CK|NVR)[A-Za-z0-9-]{0,16}|(?:EFG|ENVR)[A-Za-z0-9-]{0,16}) ([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,3}) Linux " certainty="0.9">
+      <description>ubiquiti-unifi-os</description>
+      <example>Ubiquiti UniFi UCG-Ultra 6.0.17 Linux 5.4.213 ipq5322</example>
+      <example negative="true">Ubiquiti UniFi UNAS-Pro 6.0.17 Linux 5.4.213 ipq5322</example>
+      <param pos="0" name="hw.vendor" value="Ubiquiti"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="os.vendor" value="Ubiquiti"/>
+      <param pos="0" name="os.product" value="UniFi OS"/>
+      <param pos="2" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Linux TS-[A-Za-z0-9-]{1,20} ([45]\.[0-9]\.[0-9])$" certainty="0.9">
+      <description>qnap-qts</description>
+      <example>Linux TS-453D 5.0.1</example>
+      <example negative="true">Linux fileserver 5.0.1</example>
+      <param pos="0" name="hw.vendor" value="QNAP"/>
+      <param pos="0" name="os.vendor" value="QNAP"/>
+      <param pos="0" name="os.product" value="QTS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^NetApp Release (9\.[0-9]{1,2}(?:\.[0-9]{1,2})?(?:P[0-9]{1,2})?): " certainty="0.9">
+      <description>ontap</description>
+      <example>NetApp Release 9.8P3: Mon Jan 01 00:00:00 UTC 2021</example>
+      <example negative="true">NetApp Release 8.3 7-Mode: Mon Jan 01 2015</example>
+      <param pos="0" name="hw.vendor" value="NetApp"/>
+      <param pos="0" name="os.vendor" value="NetApp"/>
+      <param pos="0" name="os.product" value="ONTAP"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Data Domain OS ([0-9]\.[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2})(?:-[0-9]{1,8})?$" certainty="0.9">
+      <description>data-domain</description>
+      <example>Data Domain OS 7.2.0.5-659000</example>
+      <example negative="true">Data Domain OS</example>
+      <param pos="0" name="hw.vendor" value="Dell"/>
+      <param pos="0" name="os.vendor" value="Dell"/>
+      <param pos="0" name="os.product" value="Data Domain OS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Integrated Lights-Out ([457]) ([0-9]\.[0-9]{2}(?:\.[0-9]{2})?)(?: |$)" certainty="0.9">
+      <description>ilo</description>
+      <example>Integrated Lights-Out 5 1.40 Feb 05 2019</example>
+      <example negative="true">Integrated Lights-Out 5</example>
+      <param pos="0" name="hw.vendor" value="HPE"/>
+      <param pos="0" name="os.vendor" value="HPE"/>
+      <param pos="0" name="os.product" value="Integrated Lights-Out {ilo.generation}"/>
+      <param pos="1" name="ilo.generation"/>
+      <param pos="2" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Cisco Integrated Management Controller\(Cisco IMC\) .{1,60}?, Firmware Version ([0-9]\.[0-9]\([0-9A-Za-z.]{1,12}\))" certainty="0.9">
+      <description>cimc</description>
+      <example>Cisco Integrated Management Controller(Cisco IMC) [UCS C240 M5], Firmware Version 4.1(2b)</example>
+      <example negative="true">Cisco Integrated Management Controller(Cisco IMC)</example>
+      <param pos="0" name="hw.vendor" value="Cisco"/>
+      <param pos="0" name="os.vendor" value="Cisco"/>
+      <param pos="0" name="os.product" value="Integrated Management Controller"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^VMware ESXi ([5-9]\.[0-9]\.[0-9]) build-([0-9]{5,9}) VMware, Inc\. " certainty="0.9">
+      <description>esxi</description>
+      <example>VMware ESXi 8.0.1 build-21495797 VMware, Inc. x86_64</example>
+      <example negative="true">VMware ESXi 8.0.1</example>
+      <param pos="0" name="hw.vendor" value="VMware"/>
+      <param pos="0" name="os.vendor" value="VMware"/>
+      <param pos="0" name="os.product" value="ESXi"/>
+      <param pos="0" name="os.version" value="{esxi.release}-{esxi.build}"/>
+      <param pos="1" name="esxi.release"/>
+      <param pos="2" name="esxi.build"/>
+    </fingerprint>
+    <fingerprint pattern="^VMware-vCenter-Server-Appliance ([5-9]\.[0-9]\.[0-9])(?:\.[0-9]{1,6})? " certainty="0.9">
+      <description>vcenter</description>
+      <example>VMware-vCenter-Server-Appliance 8.0.2.00100 generic build 22617221 VMware, Inc. x86_64</example>
+      <example negative="true">VMware-vCenter-Server-Appliance</example>
+      <param pos="0" name="hw.vendor" value="VMware"/>
+      <param pos="0" name="os.vendor" value="VMware"/>
+      <param pos="0" name="os.product" value="vCenter Server"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:IP 500(?: V2)?|IPO-Linux-PC|S-Edition Expansion \(V2\)) ([0-9]{1,2}(?:\.[0-9]{1,3}){2,3}) build [0-9]{1,6}$" certainty="0.9">
+      <description>ip-office</description>
+      <example>IP 500 V2 11.0.4.2 build 58</example>
+      <example negative="true">IP 500 V2</example>
+      <param pos="0" name="hw.vendor" value="Avaya"/>
+      <param pos="0" name="os.vendor" value="Avaya"/>
+      <param pos="0" name="os.product" value="IP Office"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Westermo [A-Za-z]{2,20}, primary: v([0-9]\.[0-9]{1,3}\.[0-9]{1,3})," certainty="0.9">
+      <description>weos</description>
+      <example>Westermo Lynx, primary: v4.33.1, backup: v4.32.0, bootloader: v2017</example>
+      <example negative="true">Westermo Lynx</example>
+      <param pos="0" name="hw.vendor" value="Westermo"/>
+      <param pos="0" name="os.vendor" value="Westermo"/>
+      <param pos="0" name="os.product" value="WeOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^ ?; AXIS [^;]{1,60}; [^;]{0,40}Camera; ([0-9]{1,2}\.[0-9]{1,3}\.[0-9]{1,3}); " certainty="0.9">
+      <description>axis-os</description>
+      <example>; AXIS M3106; Network Camera; 9.80.3; Jan 01 2022 10:00; 1; 1;</example>
+      <example negative="true">; AXIS M3106; Network Camera</example>
+      <param pos="0" name="hw.vendor" value="Axis"/>
+      <param pos="0" name="os.vendor" value="Axis"/>
+      <param pos="0" name="os.product" value="AXIS OS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^Siemens, SIMATIC NET, SCALANCE (X[BCPR][0-9]{3}|SC[0-9]{3}-2C)[A-Za-z0-9 -]{0,30}, .{0,120}?FW: Version V([0-9]{2}\.[0-9]{2}\.[0-9]{2})" certainty="0.9">
+      <description>scalance</description>
+      <example>Siemens, SIMATIC NET, SCALANCE XC216-4C, 6GK5 216-4BS00-2AC2, HW: Version 2, FW: Version V04.03.01, SVPL</example>
+      <example negative="true">Siemens, SIMATIC NET, SCALANCE XC216-4C</example>
+      <param pos="0" name="hw.vendor" value="Siemens"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="os.vendor" value="Siemens"/>
+      <param pos="0" name="os.product" value="SCALANCE {hw.model} firmware"/>
+      <param pos="2" name="os.version"/>
+    </fingerprint>
+    <fingerprint pattern="^DrayTek Corporation, Router Model: (Vigor[0-9A-Za-z]{2,12})(?: Series)?, Version: ([0-9]\.[0-9]{1,2}\.[0-9]{1,2}(?:\.[0-9]{1,2})?)" certainty="0.9">
+      <description>draytek-fw</description>
+      <example>DrayTek Corporation, Router Model: Vigor2865, Version: 4.4.1, Build Date/Time:Jan 01 2023</example>
+      <example negative="true">DrayTek Corporation, Router Model: Vigor2865</example>
+      <param pos="0" name="hw.vendor" value="DrayTek"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="os.vendor" value="DrayTek"/>
+      <param pos="0" name="os.product" value="{hw.model} firmware"/>
+      <param pos="2" name="os.version"/>
+    </fingerprint>
     <fingerprint pattern="^(?:Pulse Secure, ?LLC|Juniper Networks, ?Inc\.?|Ivanti(?:, Inc\.?)?),(?:(?:Pulse|Ivanti) Connect Secure,)?([A-Za-z0-9-]{2,24}),([0-9]{1,2}\.[0-9]{1,2}R[0-9]{1,2}(?:\.[0-9]{1,3})?) \(build [0-9]{1,6}\)" certainty="0.9">
       <description>pulse-ics-legacy</description>
       <example>Pulse Secure,LLC,MAG-4610,8.1R15 (build 12345)</example>
@@ -24,7 +274,7 @@
       <param pos="0" name="hw.vendor" value="SonicWall"/>
       <param pos="1" name="hw.model"/>
       <param pos="0" name="os.vendor" value="SonicWall"/>
-      <param pos="0" name="os.product" value="SMA firmware"/>
+      <param pos="0" name="os.product" value="SMA 100"/>
       <param pos="2" name="os.version"/>
     </fingerprint>
     <fingerprint pattern="^WS6-(DGS-1210-[0-9]{2}[A-Z]{0,3})/([A-Z][0-9]) ([0-9]{1,2}\.[0-9]{2}\.[0-9A-Z]{3,4})$" certainty="0.9">

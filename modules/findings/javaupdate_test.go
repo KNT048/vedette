@@ -78,3 +78,31 @@ func TestJavaUpdateRows_DecideEverySpelling(t *testing.T) {
 		}
 	}
 }
+
+// A range numbered by the feature release ("before 8") calls Java 8's own "1.8.0_514" 8.0.514, whichever way the build's maker numbers it.
+func TestJavaRanges_NumberedByTheFeatureRelease(t *testing.T) {
+	t.Parallel()
+	row := func(r VersionRange) Affected {
+		return Affected{CPE: "cpe:2.3:a:oracle:openjdk:*:*:*:*:*:*:*:*", Range: r}
+	}
+	line := func(display, version string) Software {
+		return Software{ID: "s", Display: display, Vendor: "Oracle", Product: "Java SE", Version: version, Source: "agent"}
+	}
+	for _, c := range []struct {
+		name string
+		sw   Software
+		row  Affected
+		want int
+	}{
+		{"Java 8 past \"before 8\"", line("Eclipse Temurin JDK with Hotspot 8u514-b01 (x64)", "1.8.0_514"), row(VersionRange{EndExcl: "8"}), 0},
+		{"Java 8 as Amazon lists it", line("Amazon Corretto 8", "1.8.0.514"), row(VersionRange{EndExcl: "8"}), 0},
+		{"Java 7 before 8", line("Azul Zulu JDK 7.56.0.11 (7u352), 64-bit", "1.7.0_352"), row(VersionRange{EndExcl: "8"}), 1},
+		{"Java 8 inside its own range", line("Amazon Corretto 8", "1.8.0.362"), row(VersionRange{StartIncl: "8", EndExcl: "8.0.372"}), 1},
+		{"Java 8 past its own range", line("Amazon Corretto 8", "1.8.0.382"), row(VersionRange{StartIncl: "8", EndExcl: "8.0.372"}), 0},
+		{"a range in Java's own form", line("Eclipse Temurin JDK with Hotspot 8u362-b09 (x64)", "1.8.0_362"), row(VersionRange{EndIncl: "1.8.0_372"}), 1},
+	} {
+		if r := MatchAsset(Asset{ID: "a", Name: "pc", Software: []Software{c.sw}}, []Vuln{formsVuln("CVE-2026-0013", "", "", c.row)}, nil, formsNow); len(r.New) != c.want {
+			t.Errorf("%s: %d findings, want %d: %+v", c.name, len(r.New), c.want, r.New)
+		}
+	}
+}

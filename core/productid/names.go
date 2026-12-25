@@ -20,7 +20,7 @@ import (
 // LooseKey and the stored keys stay as they are: the matcher reads Names only where a line's own names say nothing.
 type Names struct {
 	by     []makerNames // its names per maker it is said to be of: one for a program, several for a package (packageMakers)
-	wholes []string     // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
+	wholes []rankedName // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
 	listed []listKey    // the list names the table gives it
 	other  []listKey    // the list names the table says are another product
 	keys   []string     // what every list name that reaches it is indexed under (Keys)
@@ -30,8 +30,32 @@ type Names struct {
 
 // makerNames are a program's names as one maker's.
 type makerNames struct {
-	maker string   // its MakerKey
-	stems []string // ProductStem of the program's name and of each shorter form of it
+	maker string       // its MakerKey
+	exact bool         // a list's maker must be this one, not a longer or shorter name of it (kin)
+	stems []rankedName // ProductStem of the program's name and of each shorter form of it
+}
+
+// rankedName is a form of a program's name, and how much shorter than the whole name it is (Names.Rank).
+type rankedName struct {
+	name string
+	rank int
+}
+
+func addRanked(l []rankedName, name string, rank int) []rankedName {
+	if name == "" || rankOf(l, name) >= 0 {
+		return l
+	}
+	return append(l, rankedName{name, rank})
+}
+
+// rankOf is the rank of name in l, -1 when l has it not.
+func rankOf(l []rankedName, name string) int {
+	for _, x := range l {
+		if x.name == name {
+			return x.rank
+		}
+	}
+	return -1
 }
 
 // listKey is a list name's MakerKey and ProductStem.
@@ -102,27 +126,31 @@ func newNames(vendor, product, display, version string, known [][2]string) *Name
 	if display != "" && display != product { // the installer's own name of a program the catalogue calls otherwise
 		forms = append(nameForms(display, version), forms...)
 	}
-	n.addMaker(vendor, forms, LineForms(vendor, product)...)
-	for _, f := range forms {
-		if w := wholeName(f); distinctive(f, w) {
-			n.wholes = addName(n.wholes, w)
-		}
-	}
+	n.addMaker(vendor, false, forms, LineForms(vendor, product)...)
+	n.addWholes(forms)
 	n.read(forms, []string{vendor}, known)
 	return n.indexed()
 }
 
 // addMaker adds the names forms give the program as one of maker, and the stems more.
-func (n *Names) addMaker(maker string, forms []string, more ...string) {
-	b := makerNames{maker: MakerKey(maker)}
-	for _, f := range forms {
-		b.stems = addName(addName(b.stems, ProductStem(f, maker)), withoutShortMaker(f, b.maker))
+func (n *Names) addMaker(maker string, exact bool, forms []string, more ...string) {
+	b := makerNames{maker: MakerKey(maker), exact: exact}
+	for i, f := range forms {
+		b.stems = addRanked(addRanked(b.stems, ProductStem(f, maker), i), withoutShortMaker(f, b.maker), i)
 	}
 	for _, s := range more {
-		b.stems = addName(b.stems, s)
+		b.stems = addRanked(b.stems, s, len(forms))
 	}
-	if b.maker != "" && len(b.stems) > 0 && !slices.ContainsFunc(n.by, func(x makerNames) bool { return x.maker == b.maker && slices.Equal(x.stems, b.stems) }) {
+	if b.maker != "" && len(b.stems) > 0 && !slices.ContainsFunc(n.by, func(x makerNames) bool { return x.maker == b.maker && x.exact == b.exact }) {
 		n.by = append(n.by, b)
+	}
+}
+
+func (n *Names) addWholes(forms []string) {
+	for i, f := range forms {
+		if w := wholeName(f); distinctive(f, w) {
+			n.wholes = addRanked(n.wholes, w, i)
+		}
 	}
 }
 
@@ -133,11 +161,11 @@ func (n *Names) indexed() *Names {
 	}
 	for _, b := range n.by {
 		for _, s := range b.stems {
-			n.keys = addName(n.keys, s)
+			n.keys = addName(n.keys, s.name)
 		}
 	}
 	for _, w := range n.wholes {
-		n.keys = addName(n.keys, w)
+		n.keys = addName(n.keys, w.name)
 	}
 	for _, k := range n.listed {
 		n.keys = addName(n.keys, k.stem)
@@ -156,26 +184,43 @@ func addName(l []string, s string) []string {
 // Reaches says whether list name l names the program: a name the table gives it; else a name of the same maker, written in full or
 // shorter, with one of the program's stems (a list's word for the desktop or Windows build aside); else a product filed under its own name
 // instead of a company's. Never a name the table says is another product.
-func (n *Names) Reaches(l *ListedName) bool {
+func (n *Names) Reaches(l *ListedName) bool { return n.Rank(l) >= 0 }
+
+// Rank is how closely list name l names the program: 0 by its whole name or a name the table gives it, more the more words of its name
+// were left out; -1 when l does not name it (Reaches). An entry that names both "Acme Vault Enterprise" and "Acme Vault" speaks of the
+// program "Acme Vault Enterprise" by the first.
+func (n *Names) Rank(l *ListedName) int {
 	if l.Maker != "" && l.Stem != "" {
 		k := listKey{l.Maker, l.Stem}
 		if slices.Contains(n.other, k) {
-			return false
+			return -1
 		}
 		if slices.Contains(n.listed, k) {
-			return true
+			return 0
 		}
+		best := -1
 		for _, b := range n.by {
-			if (l.Maker == b.maker || kin(l.Maker, b.maker)) && (slices.Contains(b.stems, l.Stem) || !n.pkg && slices.Contains(b.stems, l.short)) {
-				return true
+			if l.Maker != b.maker && (b.exact || !kin(l.Maker, b.maker)) {
+				continue
+			}
+			r := rankOf(b.stems, l.Stem)
+			if r < 0 && !n.pkg {
+				r = rankOf(b.stems, l.short)
+			}
+			if r >= 0 && (best < 0 || r < best) {
+				best = r
 			}
 		}
+		if best >= 0 {
+			return best
+		}
 	}
-	if len(n.wholes) == 0 {
-		return false
+	if len(n.wholes) > 0 {
+		if w := WithoutKind(l.Product); ownProject(l.Vendor, w) {
+			return rankOf(n.wholes, w)
+		}
 	}
-	w := WithoutKind(l.Product)
-	return slices.Contains(n.wholes, w) && ownProject(l.Vendor, w)
+	return -1
 }
 
 // PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1". Of two packages that
@@ -201,13 +246,19 @@ func plainName(name string) string {
 // Keys are what every list name that reaches the program is indexed under (ListedName.Keys); Reaches decides. Read only.
 func (n *Names) Keys() []string { return n.keys }
 
-// kin says two makers' keys are one company under a longer and a shorter name: one starts with the other.
+// kin says two makers' keys are one company under a longer and a shorter name: one starts with the other, and is no everyday word.
 func kin(a, b string) bool {
 	if len(a) > len(b) {
 		a, b = b, a
 	}
-	return len(a) >= 3 && strings.HasPrefix(b, a)
+	return len(a) >= 3 && strings.HasPrefix(b, a) && !everydayMakers[a]
 }
+
+// everydayMakers are maker keys that are everyday words many companies' names begin with ("openproject" is "open" as a key: another maker
+// than "openises").
+var everydayMakers = map[string]bool{"open": true, "free": true, "easy": true, "smart": true, "cloud": true, "data": true, "micro": true, "digital": true,
+	"simple": true, "super": true, "secure": true, "net": true, "web": true, "app": true, "the": true, "all": true, "one": true, "pro": true, "code": true,
+	"home": true, "auto": true, "first": true, "real": true, "true": true, "fast": true, "quick": true, "soft": true, "tech": true}
 
 // withoutShortMaker is the stem of name f without the first words that are the maker's shorter name ("Acme Vault" of "Acme Web Services" is
 // "vault", as the lists that file it under acme write it); "" when it starts with none.
@@ -452,9 +503,11 @@ func (n *Names) read(forms, makers []string, known [][2]string) {
 func (n *Names) readPackage(forms, makers []string, known [][2]string) {
 	table.once.Do(loadTable)
 	for _, f := range forms {
-		if i, ok := table.packages[f]; ok {
-			n.take(i)
-			return
+		for _, k := range [2]string{f, withoutNumbers(f)} {
+			if i, ok := table.packages[k]; ok {
+				n.take(i)
+				return
+			}
 		}
 	}
 	n.read(forms, makers, known)

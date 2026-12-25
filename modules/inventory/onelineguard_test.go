@@ -83,8 +83,8 @@ func matchInputCaller(rel, name string) bool {
 }
 
 // linePredicates are constants of the line model other readers may use: guessLine says whether a line's value is only nmap's guess
-// (no version, no match key); it reads no reading's version.
-var linePredicates = map[string]bool{"guessLine": true}
+// (no version, no match key), packagerLine who built its package; neither reads a reading's version.
+var linePredicates = map[string]bool{"guessLine": true, "packagerLine": true}
 
 func TestGuard_SoftwareReadingsAreReadOnlyThroughTheLine(t *testing.T) {
 	t.Parallel()

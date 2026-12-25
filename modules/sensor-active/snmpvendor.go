@@ -76,6 +76,8 @@ var vendorForms = map[string]vendorForm{
 	"fabricos":     {re: regexp.MustCompile(`^v([0-9]\.[0-9]\.[0-9][a-z]?[0-9]?)$`), out: "Fabric OS $1"},
 	"zonedirector": {re: regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,3}){3}) build [0-9]{1,5}$`), out: "ZoneDirector $1"},
 	"unleashed":    {re: regexp.MustCompile(`^([0-9]{3}(?:\.[0-9]{1,3}){3}) build [0-9]{1,5}$`), out: "Unleashed $1"},
+	// "12.10.4.B702842": the release, then the build. A cluster's text that names two releases is read as neither.
+	"fireware": {re: regexp.MustCompile(`^v?([0-9]{2}(?:[0-9]{2})?(?:\.[0-9]{1,2}){1,2})(?:[. ]B?[0-9]{4,8})?$`), out: "Fireware $1"},
 	// "RUT9_R_00.07.06.16" is release 7.06.16, as the lists write it.
 	"rutos": {re: regexp.MustCompile(`^[A-Z0-9]{3,8}_R_00\.0?([0-9]{1,2}(?:\.[0-9]{1,2}){1,3})$`), out: "RutOS $1", maker: "Teltonika"},
 }

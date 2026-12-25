@@ -886,6 +886,7 @@ func furtherNames(vendor, product, display, version, source, cpe string, package
 	}
 	var known [][2]string
 	if p, ok := productid.ResolveStored(vendor, product, "", cpe); ok {
+		known = append(known, [2]string{p.Vendor, p.Product})
 		for _, c := range p.CPEs {
 			if !c.Prefix {
 				known = append(known, [2]string{c.Vendor, c.Product})
@@ -922,7 +923,7 @@ func (s *Service) deviceMakers(ctx context.Context) ([]deviceMaker, error) {
 // keyedLines reads every software line that counts for matching, with its match keys (matchKeys), ordered by device.
 func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged, ifnull(s.version, ''),
-	CASE WHEN s.packaged THEN ifnull((SELECT r.pkg_meta FROM inv_software_reading r WHERE r.software_id = s.id AND r.pkg_meta LIKE '%"origin":"`+observe.OriginVendor+`"%' LIMIT 1), '') ELSE '' END
+	`+packagerLine+`
 	FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read match keys: %w", err)

@@ -1,4 +1,4 @@
-# product names of the lists, then the names installers register (publisher|name), tab separated: see programs.go
+# product names of the lists, then the names installers register (publisher|name) and those of Linux packages, tab separated: see programs.go
 lenovo|smartconnect	(C) Motorola|Ready For Assistant / Smart Connect
 rakutenviber|cloakwindows rakuten|viber	2010-2024 Viber Media S.a.r.l|Viber
 2brightsparks|syncbackfree	2BrightSparks|SyncBackSE
@@ -77,7 +77,7 @@ binisoft|windowsfirewallcontrol	BiniSoft.org|Malwarebytes Windows Firewall Contr
 bluestacks|appplayer	BlueStack Systems, Inc.|BlueStacks	now.gg, Inc.|BlueStacks
 vim|vim vuldb|vim	Bram Moolenaar et al.|Vim
 brave|browser	Brave Software Inc|Brave	Brave Software Inc|Brave Beta	Brave Software Inc|Brave Dev	Brave Software Inc|Brave Nightly
-brave|brave brave|browser	Brave Software Inc|Brave Origin	Brave Software Inc|Brave Origin Nightly
+brave|brave brave|browser	Brave Software Inc|Brave Origin	Brave Software Inc|Brave Origin Nightly	brave-origin
 spring|toolsforeclipse broadcom|springtools	Broadcom Inc.|Spring Tools for Eclipse
 brotherindustries|iprintscandesktopforwindows	Brother Industries, Ltd.|Brother iPrint&Scan
 ffmpeg|ffmpeg	BtbN|FFmpeg	Defisym|FFmpeg	Gyan|FFmpeg	The Jellyfin Project|Jellyfin FFmpeg
@@ -146,7 +146,7 @@ digitalvolcano|duplicatecleanerpro	DigitalVolcano Software Ltd|Duplicate Cleaner
 digitalvolcano|textcrawlerpro	DigitalVolcano Software Ltd|TextCrawler Free
 avbdiscsoft|daemontoolslite	Disc Soft Ltd|DAEMON Tools Lite
 discord|client	Discord Inc.|Discord	Discord Inc.|Discord Canary	Discord Inc.|Discord PTB
-docker|engine moby|moby docker|commandlineinterface docker|daemon moby|dockerengine	Docker Inc.|Docker CLI
+docker|engine mobyproject|moby docker|commandlineinterface docker|daemon moby|dockerengine	Docker Inc.|Docker CLI
 docker|docker	Docker Inc.|Docker Desktop
 docker|desktop docker|docker	Docker Inc.|Docker Desktop Edge
 docker|dockersandboxes	Docker Inc|Dash by Docker
@@ -158,13 +158,13 @@ duckdb|duckdb	DuckDB|DuckDB CLI
 canop|broot	Dystroy|Broot
 dvcrn|markright	d|MarkRight
 badlogic|pimono	EARENDIL INC.|pi
-eclipse|mosquitto	Eclipse Foundation|Eclipse Mosquitto MQTT broker
+eclipse|mosquitto	Eclipse Foundation|Eclipse Mosquitto MQTT broker	mosquitto
 elastic|filebeat	Elastic|Beats filebeat
 elastic|metricbeat	Elastic|Beats metricbeat
 elastic|packetbeat elasticsearch|packetbeat	Elastic|Beats packetbeat
 elastic|winlogbeat	Elastic|Beats winlogbeat
 spesmilo|electrum	Electrum Technologies GmbH|Electrum
-elementhq|elementweb	Element|Element
+elementhq|elementweb	Element|Element	element-web
 gitifyapp|gitify	Emmanouil Konstantinidis|Gitify
 esetspolsro|esetavremoverstandalone	ESET, spol. s r.o.|ESET AV Remover
 eshare|pro	EShare|EShare
@@ -250,7 +250,7 @@ intel|rgraphicssoftware	Intel Corporation|Intel Graphics Software
 intel|oneapi intel|vtunetmprofilersoftwareandintelroneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
 intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|driverandsupportassistant intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
 intel|endpointmanagementassistantemasoftware	Intel|Intel Endpoint Management Assistant
-isc|bind9 isc|bind	Internet Systems Consortium|Bind 9
+isc|bind9 isc|bind	Internet Systems Consortium|Bind 9	isc-bind-bind
 flexhex|flexhex	Inv Softworks LLC|FlexHEX
 iobit|advancedsystemcareservice	IObit|Advanced SystemCare
 iobit|malwarefighter	IObit|IObit Malware Fighter 12
@@ -270,7 +270,7 @@ nikkhokkho|fileoptimizer	Javier Gutiérrez Chamorro (Guti)|FileOptimizer
 justiceavsolutions|viewer	JAVS, Inc.|Viewer
 jdx|mise	jdx|mise-en-place
 gnu|wget gnuproject|wget debian|wget gnuwgetwindowsbuilds|wget thegnuprojec|gnuwget	Jernej Simoncic|Wget
-jgraph|drawio diagrams|drawio jgraph|drawiodesktop	JGraph|Draw	JGraph|diagrams.net
+jgraph|drawio diagrams|drawio jgraph|drawiodesktop	JGraph|Draw	JGraph|diagrams.net	draw.io
 diagrams|drawio	JGraph|draw.io
 igniterealtime|openfire	Jive Software|Openfire
 gitforwindows|git	Johannes Schindelin|Git
@@ -297,7 +297,7 @@ kubetailorg|githubcomkubetailorgkubetailmodulescli	Kubetail|Kubetail CLI
 adventdevinc|kudu	Kudu Contributors|Kudu
 ibm|langflowoss ibm|langflowdesktop langflow|langflowdesktop ibm|langflow	LangflowDesktop|Langflow
 bytedance|larkdesktop	Lark Technologies Pte. Ltd.|Lark
-laurent22|joplin joplinapp|joplin	Laurent Cozic|Joplin
+laurent22|joplin joplinapp|joplin	Laurent Cozic|Joplin	joplin
 !ledger|live	Ledger Live Team|Ledger Live
 wisecleaner|wisecare wisecleaner|wisecare365	Lespeed Technology Co., Ltd.|Wise Care 365
 wisecleaner|wisediskcleaner	Lespeed Technology Co., Ltd.|Wise Disk Cleaner
@@ -382,7 +382,7 @@ microsoft|odbcdriver17forsqlserveronwindows microsoft|odbcdriverforsqlserver mic
 mobatek|mobaxtermpersonaleditionportable mobatek|mobaxtermhomeedition	Mobatek|MobaXterm
 microsoft|minecraftbedrockdedicatedserver	Mojang|Bedrock Dedicated Server	Mojang|Minecraft Bedrock Dedicated Server
 mongodb|server	MongoDB Inc.|MongoDB 2008R2Plus SSL
-mongodb|mongosh	MongoDB Inc.|MongoDB Shell
+mongodb|mongosh	MongoDB Inc.|MongoDB Shell	percona-mongodb-mongosh	mongodb-mongosh
 mongodb|databasetools	MongoDB Inc.|MongoDB Tools	MongoDB Inc.|MongoDB Tools 100
 mongodb|compass	MongoDB Inc|MongoDB Compass Isolated Edition	MongoDB Inc|MongoDB Compass Readonly
 gopeedlab|gopeed	monkeyWie|Gopeed	monkeyWie|Gopeed Web
@@ -407,7 +407,7 @@ cxasm|notepad	ndd开源组织|Notepad--
 netdata|netdata	Netdata Inc.|Netdata Agent
 gravitl|netmaker	Netmaker|Netmaker
 networkoptix|nxwitnessvms	Network Optix|Nx Meta Bundle	Network Optix|Nx Witness Bundle	Network Optix|Nx Witness Server
-drakkan|sftpgo sftpgoproject|sftpgo	Nicola Murino|SFTPGo
+drakkan|sftpgo sftpgoproject|sftpgo	Nicola Murino|SFTPGo	sftpgo
 kochavastudios|witsy	Nicolas Bonamy|Witsy
 gonitro|nitropdfpro	Nitro|Nitro PDF Pro
 nodejs|node	Node.js Foundation|Node.js	Node.js Foundation|Node.js 12	Node.js Foundation|Node.js 14	Node.js Foundation|Node.js 15	Node.js Foundation|Node.js 16	Node.js Foundation|Node.js 18	Node.js Foundation|Node.js 20	Node.js Foundation|Node.js 22	Node.js Foundation|Node.js 23	Node.js Foundation|Node.js 24	Node.js Foundation|Node.js 4
@@ -415,11 +415,11 @@ nomachine|nomachine	NoMachine S.a.r.l.|NoMachine Cloud Server	NoMachine S.a.r.l.
 nordvpn|nordvpn	Nord Security|NordVPN
 dail8859|notepadnext	Notepad Next|Notepad Next
 notepadplusplus|notepadplusplus vuldb|notepad	Notepad++ Team|Notepad++
-nullsoft|nullsoftscriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
+nullsoft|scriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
 nvidia|physx	NVIDIA Corporation|NVIDIA PhysX System Software
 obsidian|desktop	Obsidian|Obsidian
 octopusdeploy|octopusserver	Octopus Deploy Pty. Ltd.|Octopus Deploy Server
-octopusdeploy|octopustentacle	Octopus Deploy Pty. Ltd.|Octopus Deploy Tentacle
+octopusdeploy|octopustentacle	Octopus Deploy Pty. Ltd.|Octopus Deploy Tentacle	tentacle
 tencentcloud|octop	Octop|Octop
 9001|copyparty	ocv.me|copyparty
 gnu|nano	okibcn|nano for Windows
@@ -428,7 +428,7 @@ vuldb|exiftool	Oliver Betz|ExifTool	Oliver Betz|ExifTool version	|ExifTool versi
 usestrix|strix	OmniSecure, Inc.|Strix
 vmware|horizonviewclientforwindows vmware|horizonclient vmware|horizonclientforwindows	Omnissa, LLC|Omnissa Horizon Client
 onlook|repo	Onlook|Onlook
-ascensio|onlyofficedesktopeditors	ONLYOFFICE|Desktop Editors
+ascensio|onlyofficedesktopeditors	ONLYOFFICE|Desktop Editors	onlyoffice-desktopeditors	onlyoffice-desktopeditors-enterprise
 oisf|suricata openinformationsecurity|suricata	Open Information Security Foundation|Suricata IDS/IPS
 openpolicyagent|opa	Open Policy Agent|Open Policy Agent
 osgeo|geoserver geoserver|orggeoserverwebgswebapp geoserver|orggeoservergsmain geoserver|orggeoserverwebgswebseccore	Open Source Geospatial Foundation|GeoServer
@@ -441,7 +441,7 @@ oplist|openlist	OpenList Team|OpenList
 calcprogrammer1|openrgb	OpenRGB|OpenRGB
 opensc|opensc	OpenSC Project|OpenSC smartcard framework	OpenSC Project|OpenSC smartcard framework Light
 openshot|qt	OpenShot Studios, LLC|OpenShot Video Editor
-opera|operabrowser	Opera Software|Opera beta	Opera Software|Opera developer
+opera|operabrowser	Opera Software|Opera beta	Opera Software|Opera developer	opera-stable	opera-beta	opera-developer
 !oracle|linux	Oracle America, Inc.|Oracle Linux
 !oracle|mysql	Oracle Corporation|MySQL Installer
 oracle|ociclioforacleopensourceprojects	Oracle|oci-cli
@@ -509,7 +509,7 @@ estonianinformationsystemauthorityria|libdigidocpp	RIA|Libdigidocpp
 rubylang|ruby	RubyInstaller Team|Ruby	RubyInstaller Team|Ruby with MSYS2
 akeo|rufus pbatard|rufus	Rufus|Rufus
 rustlang|rust	Rustlang|rust-gnu
-vmware|salt saltstack|salt saltproject|salt	SaltStack, Inc|Salt Minion
+vmware|salt saltstack|salt saltproject|salt	SaltStack, Inc|Salt Minion	salt	salt-common	salt-master	salt-minion	salt-api	salt-ssh	salt-syndic	salt-cloud
 altairgraphql|altair	Samuel Imolorhe|Altair GraphQL Client
 newellbrands|dymoid	Sanford, L.P.|DYMO ID
 sante|pacsserver	Santesoft LTD|Sante Free PACS Server	Santesoft LTD|Sante PACS Server PG
@@ -570,7 +570,7 @@ tenable|agent tenable|nessustenablenessusagent	Tenable, Inc.|Nessus Agent
 !tesseractocr|tesseract	Tesseract team|Tesseract
 tesseractocr|tesseract	Tesseract-OCR community|Tesseract-OCR - open source OCR engine
 thalesgroup|safenetauthenticationclientservice thalesgroup|safenetauthenticationclientsistokenengine	Thales|SafeNet Authentication Client
-google|chrome	The Chromium Authors|Chromium	The Chromium Authors|Chromium Installer
+google|chrome	The Chromium Authors|Chromium	The Chromium Authors|Chromium Installer	google-chrome-unstable	google-chrome-canary
 gnome|gimp	The GIMP Team|GIMP	The GIMP Team|GIMP Nightly
 gitscm|git git|git	The Git Client Team at GitHub|Microsoft Git	The Git Fundamentals Team at GitHub|Microsoft Git
 gitea|actrunner	The Gitea Authors|Gitea Runner
@@ -662,3 +662,172 @@ bilibili|desktop	哔哩哔哩|哔哩哔哩
 maotoumao|musicfreedesktop	猫头猫|MusicFree
 netease|cloudmusicforwindows	网易公司|网易云音乐
 lenovo|appstore	联想（北京）有限公司|联想应用商店
+microsoft|azureadsshloginextensionforlinux	aadsshlogin
+aws|amazonefsutils	amazon-efs-utils
+arangodb|arangodb arangodb|communityedition	arangodb
+asterisk|asterisk sangoma|asterisk	asterisk
+axigen|axigenmailserver axigen|mailserver	axigen
+microsoft|azureconnectedmachineagent microsoft|arcenabledserversazureconnectedmachineagent	azcmagent
+enterprisedb|barman	barman
+centreon|centreon centreon|inframonitoring centreon|centreonweb centreon|web	centreon	centreon-web	centreon-central
+centreon|dynamicservicemanagement	centreon-dsm
+ceph|ceph	ceph	ceph-osd	ceph-mon	ceph-mgr	ceph-mds	radosgw	ceph-radosgw
+!ceph|ceph	ceph-common
+northerntech|cfengine	cfengine-community	cfengine-nova	cfengine-nova-hub
+cisco|secureclient	cisco-secure-client-vpn
+cloudpanel|communityedition	cloudpanel
+apache|cloudstack apachesoftwarefoundation|apachecloudstack	cloudstack-management
+microsoft|visualstudiocode microsoft|visualstudiocodeforlinux	code-insiders	code-exploration
+!confluent|confluentkafka	confluent-kafka
+containerd|containerd linuxfoundation|containerd	containerd.io	moby-containerd
+collaboraonline|online	coolwsd
+paloaltonetworks|cortexxdragent	cortex-agent
+anysphere|cursor cursor|cursor	cursor	cursor-nightly
+!datadog|agent	datadog-agent
+datadog|agent	datadog-apm-inject
+docker|buildx	docker-buildx-plugin	moby-buildx
+docker|engine moby|moby mobyproject|moby !docker|docker	docker-ce	moby-engine
+docker|cli	docker-ce-cli	moby-cli
+docker|compose	docker-compose-plugin	moby-compose
+docker|desktop docker|dockerdesktop !docker|docker	docker-desktop
+dolibarr|dolibarr dolibarr|erpcrm dolibarr|dolibarrerpcrm	dolibarr
+openxchange|oxdovecotce dovecot|dovecot	dovecot-core	plesk-dovecot
+dragonflydb|dragonfly !dragonflyoss|dragonfly	dragonfly
+apache|httpserver	ea-apache24
+nodejs|nodejs nodejs|node	ea-nodejs
+apache|tomcat	ea-tomcat101	ea-tomcat85	ea-tomcat90
+processone|ejabberd	ejabberd
+elementhq|elementdesktop	element-desktop
+!elementhq|elementweb !elementhq|elementdesktop	element-nightly
+envoyproxy|envoy	envoy	envoy-contrib	hashicorp-envoy
+erlang|erlangotp erlang|otp	esl-erlang	erlang	erlang-base	erlang-ssh
+etcdio|etcd etcd|etcd	etcd
+forgejo|forgejo	forgejo-sqlite
+fortinet|forticlient fortinet|forticlientlinux	forticlient
+php|frankenphp	frankenphp
+frrouting|frrouting frrouting|frr	frr
+github|cli	gh
+paloaltonetworks|globalprotect	globalprotect
+gocd|gocd !go|go	go-server
+gravitee|apimanagement	graviteeio-apim
+graylog|graylog graylog2|server graylog2|graylog	graylog-server	graylog-enterprise
+nextcloud|nextcloudserver nextcloud|server	grommunio-files
+apache|hadoop	hadoop
+apache|hbase	hbase
+perforce|helixauthenticationservice	helix-auth-svc
+perforce|helixcoreserverp4d	helix-p4d	p4-server
+perforce|p4helixcore perfoce|p4helixcore	helix-p4search	p4-search
+hestiacp|hestiacp hestiacp|controlpanel hestiacontrolpanel|hestiacontrolpanel	hestia
+apache|hive	hive
+icinga|2 icinga|icinga	icinga	icinga-bin	icinga-common	icinga2	icinga2-bin	icinga2-common
+isc|kea isc|keadhcp	isc-kea	isc-kea-dhcp4	isc-kea-dhcp6	isc-kea-dhcp4-server	isc-kea-dhcp6-server	isc-kea-ctrl-agent	isc-kea-common
+jfrog|artifactory	jfrog-artifactory-jcr	jfrog-artifactory-cpp-ce
+apache|kafka	kafka
+gfiusa|gfikerioconnect	kerio-connect
+cznic|knotdns	knot
+nic|knotresolver cznic|knotresolver	knot-resolver
+konghq|konggateway kong|gateway	kong
+kong|gatewayenterprise kong|enterprisegateway kong|enteprisegateway konghq|konggateway	kong-enterprise-edition
+kopia|kopia	kopia	kopia-ui
+krakend|ce	krakend
+kubernetes|kubernetes	kubelet
+coredns|coredns corednsio|coredns	kubernetes-coredns
+lemonldapng|lemonldapng	lemonldap-ng	liblemonldap-ng-portal-perl
+thedocument|libreoffice libreoffice|libreoffice	libreoffice	libobasis-core
+php|php phpgroup|php	lsphp	lsphp-common	ea-php	ea-php-php-common	ea-php-php-fpm	ea-php-php-cli	hestia-php	php-php-common	php-php-fpm	php-php-cli
+lxc|lxc linuxcontainers|lxc	lxc-pve
+manticoresoftware|manticoresearch	manticore	manticore-server
+elementhq|synapse element|synapse	matrix-synapse	matrix-synapse-py3
+mattermost|mattermost mattermost|mattermostserver !mattermost|mattermostdesktop	mattermost	grommunio-chat
+microsoft|defenderforendpoint microsoft|defenderforendpointforlinux microsoft|defenderforendpointedrsensor	mdatp
+trellix|agent mcafee|agent	MFEcma
+microsoft|edge microsoft|edgechromium	microsoft-edge-canary
+moritzbunkus|mkvtoolnix	mkvtoolnix
+linuxfoundation|runc opencontainers|runc	moby-runc
+mongodb|server mongodb|mongodb	mongodb-org	mongodb-org-server	mongodb-org-mongos	mongodb-enterprise	mongodb-enterprise-server	percona-server-mongodb	percona-server-mongodb-server	percona-server-mongodb-mongos
+microsoft|odbcdriverforsqlserver microsoft|odbcdriver17forsqlserveronlinux microsoft|odbcdriver17forsqlserver	msodbcsql17
+microsoft|odbcdriverforsqlserver microsoft|odbcdriver18forsqlserveronlinux microsoft|odbcdriver18forsqlserver	msodbcsql18
+oracle|mysqlcluster	mysql-cluster-community-server	mysql-cluster-community-data-node	mysql-cluster-community-management-server
+oracle|mysqlserver oracle|mysql	mysql-community-server	percona-server-server	percona-xtradb-cluster	percona-xtradb-cluster-server
+oracle|mysqlconnectorj	mysql-connector-j
+oracle|mysqlconnectorpython	mysql-connector-python
+oracle|mysqlworkbench	mysql-workbench-community
+nanomq|nanomq emqx|nanomq	nanomq
+neo4j|neo4j neo4j|communityedition	neo4j
+neo4j|enterpriseedition neo4j|neo4j	neo4j-enterprise
+tenable|nessus	nessus
+tenable|nessusagent tenable|agent	nessusagent
+sonicwall|netextender	netextender
+f5|nginxplus	nginx-plus
+nodejs|nodejs nodejs|node	nsolid
+ntop|ng ntop|ntopng	ntopng
+tplink|omadacontroller tplink|omadasoftwarecontroller tplink|omadasoftwarecontrollerlinux tplinksystem|omadasoftwarecontroller tplink|omadasdncontroller	omadac	omada-controller
+microsoft|openmanagementinfrastructure	omi
+onlyoffice|communityserver onlyoffice|onlyoffice	onlyoffice-communityserver
+onlyoffice|documentserver onlyoffice|docsdocumentserver ascensio|onlyofficedocumentserver	onlyoffice-documentserver	onlyoffice-documentserver-ee	onlyoffice-documentserver-de
+theopennmsgroup|horizon	opennms	opennms-server	opennms-webapp-jetty
+opf|openproject openproject|openproject	openproject
+openssl|openssl	openresty-openssl
+pcre|pcre2 pcre2project|pcre2	openresty-pcre2
+zlib|zlib	openresty-zlib
+openvpn|openvpnaccessserver openvpn|accessserver	openvpn-as
+!openvpn|openvpn	openvpn3	openvpn3-client
+openziti|openziti openziti|ziti	openziti	openziti-controller
+owncloud|10 owncloud|owncloudserver owncloud|core owncloud|owncloud	owncloud-complete-files
+powerdns|authoritative	pdns	pdns-server
+powerdns|recursor	pdns-recursor
+haproxy|haproxy	percona-haproxy
+postgresql|pgbouncer pgbouncer|pgbouncer	percona-pgbouncer	pgbouncer
+postgresql|postgresql	percona-postgresql
+pgpoolglobaldevelopmentgroup|pgpoolii	pgpool2	percona-pgpool2	pgpool-II
+coreruleset|coreruleset owasp|owaspmodsecuritycoreruleset	plesk-modsecurity-crs
+webpros|plesk webpros|pleskobsidian	plesk-release
+roundcube|webmail	plesk-roundcube
+pgpartman|pgpartman	postgresql-partman
+postgresql|pgvector pgvectorproject|pgvector	postgresql-pgvector
+postgis|postgis postgis|addressstandardizer	postgresql-postgis
+!prosody|prosody	prosody-13.0	prosody-trunk
+proxmoxserversolutions|proxmoxvirtualenvironmentve	proxmox-ve	pve-manager
+sysown|proxysql proxysql|proxysql	proxysql
+phpmyadmin|phpmyadmin	psa-phpmyadmin
+proftpdproject|proftpd proftpd|proftpd	psa-proftpd
+rabbitmq|server broadcom|rabbitmqserver	rabbitmq-server
+redpandadata|redpandaconsole	redpanda-console
+enterprisedb|repmgr	repmgr	postgresql-repmgr
+google|gvisor	runsc
+rustdesk|rustdesk rustdeskclient|rustdeskclient	rustdesk
+okta|privilegedaccessclient	scaleft-client-tools
+semaphoreui|semaphore semaphoreui|semaphoreui	semaphore
+alinto|sogo alintosogo|sogo	sogo
+apache|spark	spark-core
+splunk|enterprise splunk|splunk	splunk
+splunk|universalforwarder	splunkforwarder
+sublimehqpty|sublimetext4 sublimehqpty|sublimetext3	sublime-text
+f5|nginxopensource f5|nginx	sw-nginx	ea-nginx	hestia-nginx
+openldap|openldap	symas-openldap-server
+nestybox|sysboxcommunityedition	sysbox-ce
+teamviewer|fullclient teamviewer|teamviewer teamviewer|remote	teamviewer
+teamviewer|teamviewer teamviewer|host	teamviewer-host	teamviewer-host-suse
+gravitational|teleport	teleport	teleport-ent
+cendio|thinlinc	thinlinc-server
+timescale|timescaledb	timescaledb-postgresql
+ibm|storageprotectclient	TIVsm-BA
+opentofu|opentofu	tofu
+trinodb|trino trino|trino	trino-server-rpm	trino-server
+ubiquiti|unifinetworkapplication ui|unifinetworkapplication ubiquiti|unifinetworkcontroller	unifi
+f5|nginxunit	unit
+varnish|cache varnishcacheproject|varnishcache thevinylcacheproject|varnishcachepresplit	varnish	varnish-plus
+veeam|agentforlinux	veeam	veeam-nosnap
+rapid7|velociraptor velocidex|velociraptor	velociraptor-server	velociraptor-client
+opentext|vertica	vertica
+oracle|vmvirtualbox oracle|virtualbox	virtualbox
+devin|desktop	windsurf	devin-desktop
+!xen|xapi	xapi-core
+xwiki|platform xwiki|xwiki xwiki|commons	xwiki-common	xwiki-tomcat-mariadb	xwiki-tomcat-mysql	xwiki-tomcat-pgsql
+zabbix|zabbix	zabbix-server-mysql	zabbix-server-pgsql	zabbix-proxy-mysql	zabbix-proxy-pgsql	zabbix-proxy-sqlite
+zabbix|zabbix zabbix|frontend	zabbix-web	zabbix-web-mysql	zabbix-web-pgsql	zabbix-frontend-php
+openzfs|openzfs	zfsutils-linux
+apache|zookeeper	zookeeper	zookeeper-server
+zoom|workplace zoom|workplacedesktop zoomcommunications|zoomworkplaceapps zoomcommunications|zoomworkplace zoomcommunications|zoomclients zoom|workplaceapp	zoom
+openziti|zrok netfoundry|zrok	zrok	zrok-controller
+!zulip|zulip	zulip

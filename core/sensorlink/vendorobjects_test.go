@@ -70,6 +70,7 @@ func TestVendorObjectsForTheGates(t *testing.T) {
 		"1.3.6.1.4.1.1588.2.1.1.1":      "fabricos",
 		"1.3.6.1.4.1.25053.3.1.5.15":    "zonedirector unleashed",
 		"1.3.6.1.4.1.48690":             "rutos",
+		"1.3.6.1.4.1.3097.1.5.49":       "fireware",
 		"":                              "",
 		"not an oid":                    "",
 	} {

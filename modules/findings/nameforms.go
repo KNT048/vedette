@@ -1,7 +1,6 @@
 package findings
 
 import (
-	"cmp"
 	"slices"
 	"time"
 
@@ -29,6 +28,8 @@ type rowNames struct {
 type lineNames struct {
 	*productid.Names
 	beside []besideLine
+	// rank: of the names one entry gives, only those this close to the line's whole name count (of); -1 for every one
+	rank int
 }
 
 // besideLine is another program of the device at a line's version, with its further names when the line is a part of it.
@@ -39,7 +40,11 @@ type besideLine struct {
 
 // reaches says list name l is one of the line's further names.
 func (n *lineNames) reaches(l *productid.ListedName) bool {
-	return n != nil && n.Names.Reaches(l) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) })
+	if n == nil {
+		return false
+	}
+	r := n.Names.Rank(l)
+	return r >= 0 && (n.rank < 0 || r == n.rank) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) })
 }
 
 // is says l names the program by its own names, or by a further one.
@@ -112,6 +117,9 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 			known = append(known, [2]string{a.vendor, a.product})
 		}
 	}
+	if _, ok := productid.ByKey(productid.Key(s.Vendor, s.Product)); ok { // a catalogue product's own name may be a list's
+		known = append(known, [2]string{s.Vendor, s.Product})
+	}
 	var n *productid.Names
 	if vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product) { // no catalogue names it: the line is the package's name
 		n = productid.PackageNames(s.Product, s.Version, s.Meta, known...)
@@ -121,7 +129,7 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	if n == nil {
 		return nil
 	}
-	return &lineNames{Names: n}
+	return &lineNames{Names: n, rank: -1}
 }
 
 // exact is the row's reading without its further names.
@@ -130,15 +138,14 @@ func (in swInfo) exact() swInfo {
 	return in
 }
 
-// furtherReach says one of n's names, a line's further ones, is a name entry v (ek: keyOf) gives a product: only then can they say anything
-// of it (foldReach, keyedBy).
-func furtherReach(n *lineNames, v Vuln, ek entryKey) bool {
+// of is n, a line's further names, for entry v (ek: keyOf): nil when none is a name the entry gives a product, so they say nothing of it
+// (foldReach, keyedBy). An entry that names the line's product closely and by fewer words too ("Acme Vault Enterprise" and "Acme Vault",
+// each with its own releases) is read by the closest name alone.
+func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
 	if n == nil {
-		return false
+		return nil
 	}
-	if !ek.none && !ek.multi && n.reaches(&ek.list) {
-		return true
-	}
+	best, more := -1, false
 	var last *productid.ListedName
 	for _, afs := range [3][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists} {
 		for _, af := range afs {
@@ -146,14 +153,27 @@ func furtherReach(n *lineNames, v Vuln, ek entryKey) bool {
 			if err != nil {
 				continue
 			}
-			if l := c.listName(); l != nil && l != last { // the rows of one CPE share it (ParseCPEs)
-				if last = l; n.reaches(l) {
-					return true
-				}
+			l := c.listName()
+			if l == nil || l == last { // the rows of one CPE share it (ParseCPEs)
+				continue
+			}
+			if last = l; !n.reaches(l) {
+				continue
+			}
+			r := n.Rank(l)
+			more = more || best >= 0 && r != best
+			if best < 0 || r < best {
+				best = r
 			}
 		}
 	}
-	return false
+	switch {
+	case more:
+		return &lineNames{Names: n.Names, beside: n.beside, rank: best}
+	case best >= 0 || !ek.none && !ek.multi && n.reaches(&ek.list):
+		return n
+	}
+	return nil
 }
 
 // fixNames is the line read as in, and entry v's key when it reaches the line (keys: rowKeys), as the readers of a fix read them: by the
@@ -168,6 +188,7 @@ func fixNames(in swInfo, keys rowNames, v Vuln) (swInfo, []identity) {
 	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, nil).ents) > 0 {
 		return exact, nil
 	}
+	in.further = in.further.of(v, ek)
 	if keyedBy(keys, ek) {
 		return in, keyIDs(v)
 	}
@@ -183,7 +204,10 @@ func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKe
 		key = keyIDs(v)
 	}
 	m, out := matchOne(a, s, exact, v, keyed, key, named, now)
-	if out != outNone || m.otherProduct || !furtherReach(cmp.Or(in.further, keys.further), v, ek) {
+	if out != outNone || m.otherProduct {
+		return m, out, exact, keyed
+	}
+	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
 		return m, out, exact, keyed
 	}
 	if keyed = keyedBy(keys, ek); keyed && key == nil {

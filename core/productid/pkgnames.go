@@ -105,14 +105,15 @@ func PackageNames(pkg, version string, m observe.PkgMeta, known ...[2]string) *N
 	return keptNames("\x01"+pkg+"\x00"+strings.Join(makers, "\x00"), known, func() *Names {
 		n := &Names{pkg: true, name: strings.Join(packageWords(pkg), " ")}
 		forms := packageForms(pkg)
-		for _, mk := range append([]string{pkg}, makers...) { // an open project's package is filed under its own name as the vendor
-			n.addMaker(mk, forms)
+		for _, mk := range makers {
+			n.addMaker(mk, false, forms)
 		}
-		for _, f := range forms {
-			if w := wholeName(f); distinctive(f, w) {
-				n.wholes = addName(n.wholes, w)
+		for _, f := range forms { // an open project's package is filed under its own name as the vendor
+			if len(letters(f)) >= 3 {
+				n.addMaker(f, len(makers) > 0, forms)
 			}
 		}
+		n.addWholes(forms)
 		n.readPackage(forms, makers, known)
 		return n.indexed()
 	})
@@ -130,13 +131,18 @@ var packageTails = map[string]bool{
 	"latest": true, "release": true, "lts": true, "nightly": true, "standalone": true,
 }
 
-// joinedNumber is a word with the program's major release written onto it: "acmedb8", "acme8.3".
-var joinedNumber = regexp.MustCompile(`^([a-z][a-z+.]*[a-z+])\d+(?:\.\d+)*$`)
+var (
+	// joinedNumber is a word with the program's major release written onto it: "acmedb8", "acme8.3".
+	joinedNumber = regexp.MustCompile(`^([a-z][a-z+.]*[a-z+])\d+(?:\.\d+)*$`)
+	// numberWord is a release written as a word of a package's name: "17", "7.1", "4x".
+	numberWord = regexp.MustCompile(`^\d[\d.]*x?$`)
+)
 
 // packageForms are a package's name in words, then every shorter form of it: without a version, a major release or a word of packageTails at
-// its end, one step at a time.
+// its end, one step at a time; last the whole name without the releases inside it ("acmedb 17 search 3" is "acmedb search").
 func packageForms(pkg string) []string {
 	ws := packageWords(pkg)
+	whole := withoutNumbers(strings.Join(ws, " "))
 	var out []string
 	for len(ws) > 0 {
 		out = addName(out, strings.Join(ws, " "))
@@ -145,10 +151,24 @@ func packageForms(pkg string) []string {
 			ws = append(slices.Clone(ws[:len(ws)-1]), m[1])
 			continue
 		}
-		if len(ws) == 1 || !packageTails[w] && !allDigits(strings.ReplaceAll(w, ".", "")) {
+		if len(ws) == 1 || !packageTails[w] && !numberWord.MatchString(w) {
 			break
 		}
 		ws = ws[:len(ws)-1]
 	}
-	return out
+	return addName(out, whole)
+}
+
+// withoutNumbers is a package's name in words without the releases written in it: one row of the table serves every release.
+func withoutNumbers(form string) string {
+	var out []string
+	for i, w := range strings.Fields(form) {
+		if m := joinedNumber.FindStringSubmatch(w); m != nil && len(m[1]) >= 3 {
+			w = m[1]
+		} else if i > 0 && numberWord.MatchString(w) {
+			continue
+		}
+		out = append(out, w)
+	}
+	return strings.Join(out, " ")
 }

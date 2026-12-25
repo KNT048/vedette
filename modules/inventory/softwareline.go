@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/pkgrel"
 	"github.com/knt048/vedette/core/platformid"
 )
@@ -118,6 +119,11 @@ type AlsoSeen struct {
 // reading of nmap backs it. Such a line has no match key.
 const guessLine = `(s.source = 'nmap' AND EXISTS (SELECT 1 FROM inv_software_reading gr WHERE gr.software_id = s.id AND gr.source = 'nmap' AND gr.instance = '` +
 	instanceOSGuess + `') AND NOT EXISTS (SELECT 1 FROM inv_software_reading gr WHERE gr.software_id = s.id AND gr.source = 'nmap' AND gr.instance <> '` + instanceOSGuess + `'))`
+
+// packagerLine is, of a packaged software line (alias s), what the package manager says of a vendor's own build of it (pkg_meta, metaOf);
+// '' for a package its distribution built, or whose builder no agent states. It reads no version.
+const packagerLine = `CASE WHEN s.packaged = 1 THEN ifnull((SELECT pr.pkg_meta FROM inv_software_reading pr WHERE pr.software_id = s.id AND pr.pkg_meta LIKE '%"origin":"` +
+	observe.OriginVendor + `"%' LIMIT 1), '') ELSE '' END`
 
 // shownLine is the SQL condition on a software line (alias s) that a device shows it: not removed, never an nmap OS guess the device
 // does not use (hiddenGuess). A line a person said is not installed is shown, marked.

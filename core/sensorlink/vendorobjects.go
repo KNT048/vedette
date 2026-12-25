@@ -62,6 +62,7 @@ var vendorTable = []VendorObject{
 	{ID: "fabricos", OID: "1.3.6.1.4.1.1588.2.1.1.1.1.6.0", Object: "swFirmwareVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.1588")},
 	{ID: "zonedirector", OID: "1.3.6.1.4.1.25053.1.2.1.1.1.1.18.0", Object: "ruckusZDSystemVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.25053.3.1.5")},
 	{ID: "unleashed", OID: "1.3.6.1.4.1.25053.1.15.1.1.1.1.18.0", Object: "ruckusUnleashedSystemVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.25053.3.1.5")},
+	{ID: "fireware", OID: "1.3.6.1.4.1.3097.6.3.1.0", Object: "wgSoftwareVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.3097")},
 	{ID: "rutos", OID: "1.3.6.1.4.1.48690.1.6.0", Object: "fwVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.48690", "1.3.6.1.4.1.8072", "1.3.6.1.4.1.2021")},
 }
 

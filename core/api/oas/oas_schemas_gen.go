@@ -71322,6 +71322,7 @@ type DetectionGetDetectionOverviewOKKindsItemKind string
 
 const (
 	DetectionGetDetectionOverviewOKKindsItemKindTrap          DetectionGetDetectionOverviewOKKindsItemKind = "trap"
+	DetectionGetDetectionOverviewOKKindsItemKindAccess        DetectionGetDetectionOverviewOKKindsItemKind = "access"
 	DetectionGetDetectionOverviewOKKindsItemKindBadAddress    DetectionGetDetectionOverviewOKKindsItemKind = "bad_address"
 	DetectionGetDetectionOverviewOKKindsItemKindLogAnomaly    DetectionGetDetectionOverviewOKKindsItemKind = "log_anomaly"
 	DetectionGetDetectionOverviewOKKindsItemKindUnknownDevice DetectionGetDetectionOverviewOKKindsItemKind = "unknown_device"
@@ -71332,6 +71333,7 @@ const (
 func (DetectionGetDetectionOverviewOKKindsItemKind) AllValues() []DetectionGetDetectionOverviewOKKindsItemKind {
 	return []DetectionGetDetectionOverviewOKKindsItemKind{
 		DetectionGetDetectionOverviewOKKindsItemKindTrap,
+		DetectionGetDetectionOverviewOKKindsItemKindAccess,
 		DetectionGetDetectionOverviewOKKindsItemKindBadAddress,
 		DetectionGetDetectionOverviewOKKindsItemKindLogAnomaly,
 		DetectionGetDetectionOverviewOKKindsItemKindUnknownDevice,
@@ -71343,6 +71345,8 @@ func (DetectionGetDetectionOverviewOKKindsItemKind) AllValues() []DetectionGetDe
 func (s DetectionGetDetectionOverviewOKKindsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case DetectionGetDetectionOverviewOKKindsItemKindTrap:
+		return []byte(s), nil
+	case DetectionGetDetectionOverviewOKKindsItemKindAccess:
 		return []byte(s), nil
 	case DetectionGetDetectionOverviewOKKindsItemKindBadAddress:
 		return []byte(s), nil
@@ -71362,6 +71366,9 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalText(data []byte
 	switch DetectionGetDetectionOverviewOKKindsItemKind(data) {
 	case DetectionGetDetectionOverviewOKKindsItemKindTrap:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindTrap
+		return nil
+	case DetectionGetDetectionOverviewOKKindsItemKindAccess:
+		*s = DetectionGetDetectionOverviewOKKindsItemKindAccess
 		return nil
 	case DetectionGetDetectionOverviewOKKindsItemKindBadAddress:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindBadAddress
@@ -293120,6 +293127,7 @@ type ReportsGetReportsDocumentOKBriefUnexplainedItemKind string
 
 const (
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap          ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess        ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "access"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "bad_address"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "unknown_device"
@@ -293131,6 +293139,7 @@ const (
 func (ReportsGetReportsDocumentOKBriefUnexplainedItemKind) AllValues() []ReportsGetReportsDocumentOKBriefUnexplainedItemKind {
 	return []ReportsGetReportsDocumentOKBriefUnexplainedItemKind{
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice,
@@ -293143,6 +293152,8 @@ func (ReportsGetReportsDocumentOKBriefUnexplainedItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
 		return []byte(s), nil
@@ -293164,6 +293175,9 @@ func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKBriefUnexplainedItemKind(data) {
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress
@@ -293587,6 +293601,7 @@ type ReportsGetReportsDocumentOKDetectionsByKindItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap          ReportsGetReportsDocumentOKDetectionsByKindItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess        ReportsGetReportsDocumentOKDetectionsByKindItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsByKindItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsByKindItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsByKindItemKind = "unknown_device"
@@ -293597,6 +293612,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsByKindItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsByKindItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsByKindItemKind{
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindUnknownDevice,
@@ -293608,6 +293624,8 @@ func (ReportsGetReportsDocumentOKDetectionsByKindItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKDetectionsByKindItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress:
 		return []byte(s), nil
@@ -293627,6 +293645,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsByKindItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKDetectionsByKindItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress
@@ -293792,6 +293813,7 @@ type ReportsGetReportsDocumentOKDetectionsGroupsItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap          ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess        ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "unknown_device"
@@ -293802,6 +293824,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsGroupsItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsGroupsItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsGroupsItemKind{
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice,
@@ -293813,6 +293836,8 @@ func (ReportsGetReportsDocumentOKDetectionsGroupsItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
 		return []byte(s), nil
@@ -293832,6 +293857,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKDetectionsGroupsItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress
@@ -294025,6 +294053,7 @@ type ReportsGetReportsDocumentOKDetectionsTopItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsTopItemKindTrap          ReportsGetReportsDocumentOKDetectionsTopItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsTopItemKindAccess        ReportsGetReportsDocumentOKDetectionsTopItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsTopItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsTopItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsTopItemKind = "unknown_device"
@@ -294035,6 +294064,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsTopItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsTopItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsTopItemKind{
 		ReportsGetReportsDocumentOKDetectionsTopItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsTopItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindUnknownDevice,
@@ -294046,6 +294076,8 @@ func (ReportsGetReportsDocumentOKDetectionsTopItemKind) AllValues() []ReportsGet
 func (s ReportsGetReportsDocumentOKDetectionsTopItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsTopItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress:
 		return []byte(s), nil
@@ -294065,6 +294097,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsTopItemKind) UnmarshalText(data []
 	switch ReportsGetReportsDocumentOKDetectionsTopItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress
@@ -303235,6 +303270,7 @@ type ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap          ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess        ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "unknown_device"
@@ -303246,6 +303282,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind{
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice,
@@ -303258,6 +303295,8 @@ func (ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
 		return []byte(s), nil
@@ -303279,6 +303318,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress
@@ -303702,6 +303744,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "unknown_device"
@@ -303712,6 +303755,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindUnknownDevice,
@@ -303723,6 +303767,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress:
 		return []byte(s), nil
@@ -303742,6 +303788,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress
@@ -303907,6 +303956,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "unknown_device"
@@ -303917,6 +303967,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice,
@@ -303928,6 +303979,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
 		return []byte(s), nil
@@ -303947,6 +304000,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress
@@ -304140,6 +304196,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "unknown_device"
@@ -304150,6 +304207,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindUnknownDevice,
@@ -304161,6 +304219,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) AllValues() []R
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress:
 		return []byte(s), nil
@@ -304180,6 +304240,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) UnmarshalTex
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress

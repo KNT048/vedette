@@ -135153,6 +135153,8 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) Decode(d *jx.Decoder) err
 	switch DetectionGetDetectionOverviewOKKindsItemKind(v) {
 	case DetectionGetDetectionOverviewOKKindsItemKindTrap:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindTrap
+	case DetectionGetDetectionOverviewOKKindsItemKindAccess:
+		*s = DetectionGetDetectionOverviewOKKindsItemKindAccess
 	case DetectionGetDetectionOverviewOKKindsItemKindBadAddress:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindBadAddress
 	case DetectionGetDetectionOverviewOKKindsItemKindLogAnomaly:
@@ -445136,6 +445138,8 @@ func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) Decode(d *jx.Decod
 	switch ReportsGetReportsDocumentOKBriefUnexplainedItemKind(v) {
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly:
@@ -446272,6 +446276,8 @@ func (s *ReportsGetReportsDocumentOKDetectionsByKindItemKind) Decode(d *jx.Decod
 	switch ReportsGetReportsDocumentOKDetectionsByKindItemKind(v) {
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap
+	case ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindLogAnomaly:
@@ -446675,6 +446681,8 @@ func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) Decode(d *jx.Decod
 	switch ReportsGetReportsDocumentOKDetectionsGroupsItemKind(v) {
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly:
@@ -447072,6 +447080,8 @@ func (s *ReportsGetReportsDocumentOKDetectionsTopItemKind) Decode(d *jx.Decoder)
 	switch ReportsGetReportsDocumentOKDetectionsTopItemKind(v) {
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindTrap
+	case ReportsGetReportsDocumentOKDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindAccess
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindLogAnomaly:
@@ -462435,6 +462445,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Decode(d 
 	switch ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(v) {
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly:
@@ -463571,6 +463583,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) Decode(d 
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind(v) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindLogAnomaly:
@@ -463974,6 +463988,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Decode(d 
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(v) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly:
@@ -464371,6 +464387,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) Decode(d *jx
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind(v) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindLogAnomaly:

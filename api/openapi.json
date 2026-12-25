@@ -33686,6 +33686,7 @@
                             "type": "string",
                             "enum": [
                               "trap",
+                              "access",
                               "bad_address",
                               "log_anomaly",
                               "unknown_device",
@@ -104490,6 +104491,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -107320,6 +107322,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -107355,6 +107358,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -107438,6 +107442,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -108575,6 +108580,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -111405,6 +111411,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -111440,6 +111447,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -111523,6 +111531,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",

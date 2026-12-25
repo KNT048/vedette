@@ -504,7 +504,7 @@ function Detections({ d, charts }: { d: ReportDetections; charts: boolean }) {
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
             {charts ? (
               <div className="report-block rounded-lg border border-rule bg-surface p-4">
-                <BarList label={t('sr.section.detections')} rows={[...d.by_kind].sort((a, b) => b.n - a.n).map((k) => ({ key: k.kind, label: t(`sr.dkind.${k.kind}`), n: k.n, bar: k.kind === 'intrusion' || k.kind === 'trap' ? 'bg-exploited' : 'bg-heat-4' }))} />
+                <BarList label={t('sr.section.detections')} rows={[...d.by_kind].sort((a, b) => b.n - a.n).map((k) => ({ key: k.kind, label: t(`sr.dkind.${k.kind}`), n: k.n, bar: k.kind === 'intrusion' || k.kind === 'trap' || k.kind === 'access' ? 'bg-exploited' : 'bg-heat-4' }))} />
               </div>
             ) : (
               <StaticTable caption={t('sr.section.detections')} columns={[{ label: t('sr.kindCol') }, { label: t('sr.countCol'), className: 'text-right' }, { label: t('sr.lastCol') }]}>

@@ -99,7 +99,7 @@ func (s *Service) tellSession(ctx context.Context, tx *sql.Tx, r opened, in Inci
 	case r.raisedFrom != "":
 		n.ID, n.Severity, why = raisedNoticeID(r.id, in.Severity), in.Severity, "raised to "+string(in.Severity)
 	case pause && status == string(StatusAcknowledged):
-		n.ID, n.Severity, why = moreNoticeID(r.id, s.now()), Severity(severity), "another visit of the decoy"
+		n.ID, n.Severity, why = moreNoticeID(r.id, s.now(), ""), Severity(severity), "another visit of the decoy"
 		n.What = s.hitLine(ctx, at, r.firstSeen, in.Title) + "\n\n" + storedWhat
 	default:
 		return nil

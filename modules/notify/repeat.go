@@ -208,7 +208,8 @@ const (
 )
 
 // tellNewDevices tells the devices of an incident that no notice has named: a channel with a notice of the incident still waiting
-// takes them into it, the others get one more notice with the words of the repeat.
+// takes them into it when its words hold for them too (as serious, and also about a blocked attempt or also not), the others get one
+// more notice with the words of the repeat.
 func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, at time.Time) error {
 	untold, err := incidentDevices(ctx, tx, incidentID, true)
 	if err != nil || len(untold) == 0 {
@@ -220,6 +221,9 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 	}
 	has := map[channel.Type]bool{}
 	for _, w := range waiting {
+		if in.Severity.rank() > w.notice.Severity.rank() || in.Attempt != w.notice.Attempt {
+			continue
+		}
 		has[w.ch] = true
 		for _, d := range untold {
 			if len(w.notice.Devices) < maxNoticeItems && !slices.Contains(w.notice.DeviceIDs, d.ID) {
@@ -255,9 +259,13 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 	now := s.now()
 	untold = untold[:min(len(untold), maxNoticeItems)]
 	names, ids := splitDevices(untold)
-	return s.queueIncident(ctx, tx, incidentID, Notice{ID: moreNoticeID(incidentID, now), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
+	about := "-" + string(in.Severity)
+	if in.Attempt {
+		about += "-attempt"
+	}
+	return s.queueIncident(ctx, tx, incidentID, Notice{ID: moreNoticeID(incidentID, now, about), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
 		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + incidentID), At: at,
-		Only: only, After: after})
+		Only: only, After: after, Attempt: in.Attempt})
 }
 
 // devicesWait is how long the next notice about later devices waits: until the last message about the incident (without one, its
@@ -280,10 +288,10 @@ func (s *Service) devicesWait(ctx context.Context, tx *sql.Tx, incidentID, first
 	return max(0, t.Add(pause).Sub(s.now())), nil
 }
 
-// moreNoticeID is the id of a later notice of an incident (new devices, another visit of the decoy). Incident ids are store ids
-// (prefix-base32), so none contains "-more-".
-func moreNoticeID(incidentID string, at time.Time) string {
-	return incidentID + "-more-" + strconv.FormatInt(at.UnixMilli(), 36)
+// moreNoticeID is the id of a later notice of an incident (new devices, another visit of the decoy). about tells two of one moment apart:
+// a notice whose id is already queued is taken for the same one. Incident ids are store ids (prefix-base32), so none contains "-more-".
+func moreNoticeID(incidentID string, at time.Time, about string) string {
+	return incidentID + "-more-" + strconv.FormatInt(at.UnixMilli(), 36) + about
 }
 
 // raise is a repeat at a higher severity than the incident had: an attack at a device that is affected (critical), a known-bad
@@ -327,7 +335,7 @@ func (s *Service) raise(ctx context.Context, tx *sql.Tx, r opened, in IncidentIn
 	}
 	names, ids := splitDevices(devs[:min(len(devs), maxNoticeItems)])
 	return s.queueIncident(ctx, tx, r.id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: title, What: what, Action: action,
-		Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + r.id), At: at})
+		Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + r.id), At: at, Attempt: in.Attempt && r.attempt})
 }
 
 // newLink is the link an incident takes from a repeat that says more: a logs incident follows the event to its lines, and keeps a
@@ -359,7 +367,7 @@ func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput
 		return err
 	}
 	for _, w := range waiting {
-		w.notice.Title, w.notice.What, w.notice.Action = title, what, in.Action
+		w.notice.Title, w.notice.What, w.notice.Action, w.notice.Attempt = title, what, in.Action, in.Attempt
 		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err
 		}

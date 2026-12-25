@@ -668,3 +668,52 @@ func TestANoticeAboutLaterDevicesQueuedBeforeQuietHoursIsNotSentBeforeThem(t *te
 	e.clock.Add(time.Hour)
 	wantMessages(t, e.told(&seen), 1, "pc-2", "pc-3")
 }
+
+// What a waiting message says must hold for every device it names: a device that connected does not join a message about a blocked
+// attempt, nor the reverse.
+func TestADeviceThatConnectedIsNotAddedToAMessageAboutABlockedAttempt(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.pubBadAddress(badEvent("high", "w", "pc-1"))
+	wantMessages(t, e.told(&seen), 1, "pc-1")
+	e.clock.Add(time.Minute)
+	blocked := badEvent("high", "it was blocked", "pc-2")
+	blocked["title"], blocked["blocked"] = "pc-2 tried to reach 198.51.100.47", true
+	e.pubBadAddress(blocked)
+	e.clock.Add(time.Minute)
+	e.pubBadAddress(badEvent("high", "w", "pc-3"))
+	e.clock.Add(time.Minute)
+	blocked["devices"] = devicesOf("pc-4")
+	e.pubBadAddress(blocked)
+	e.clock.Add(10 * time.Minute)
+	got := e.told(&seen)
+	wantMessages(t, got, 2)
+	for _, m := range got {
+		attempt := strings.Contains(m, "tried to reach")
+		if strings.Contains(m, "pc-2") != attempt || strings.Contains(m, "pc-4") != attempt || strings.Contains(m, "pc-3") == attempt {
+			t.Errorf("a message names a device its words do not hold for: %s", m)
+		}
+	}
+}
+
+// A critical event about a new device is not put into a high message that quiet hours hold back.
+func TestACriticalDeviceDoesNotWaitInAHighMessage(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	ev := intrusion("critical", "198.51.100.9 fired Log4j at nas-01", "/detection/alerts/ida-1")
+	e.pubIntrusion(ev)
+	wantMessages(t, e.told(&seen), 1, "nas-01")
+	e.rules(notify.Quiet{Enabled: true, From: "10:05", To: "18:00", AllowCritical: true}) // now is 10:00
+	e.clock.Add(20 * time.Minute)
+	ev = intrusion("high", "198.51.100.9 fired Log4j at pc-2", "/detection/alerts/ida-2")
+	ev["devices"] = devicesOf("pc-2")
+	e.pubIntrusion(ev)
+	wantMessages(t, e.told(&seen), 0)
+	ev = intrusion("critical", "198.51.100.9 fired Log4j at nas-03", "/detection/alerts/ida-3")
+	ev["devices"] = devicesOf("nas-03")
+	e.pubIntrusion(ev)
+	got := e.told(&seen)
+	wantMessages(t, got, 1, "nas-03", "at nas-03")
+}

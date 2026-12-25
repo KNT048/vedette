@@ -1,0 +1,153 @@
+package logs
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/netip"
+	"time"
+
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/signature"
+)
+
+// What a person said is theirs (logs_known, main database): it is not asked about again until it runs out (KnownKeep).
+
+// Kinds of logs_known.
+const (
+	knownSignin = "signin" // an account signs in from an address ("" = from anywhere)
+	knownScan   = "scan"   // a computer is meant to look at the others
+)
+
+// KnownItem is one thing that is not asked about (KnownItem of contract.ts).
+type KnownItem struct {
+	ID         string        `json:"id"`
+	Kind       string        `json:"kind"`
+	SourceID   string        `json:"source_id"`
+	SourceName string        `json:"source_name"`
+	Account    *string       `json:"account"`
+	Address    *string       `json:"address"`
+	Device     *ActivityHost `json:"device"`
+	Until      time.Time     `json:"until"`
+	CreatedAt  time.Time     `json:"created_at"`
+	CreatedBy  string        `json:"created_by"`
+}
+
+// knownAddr is an address as logs_known holds it: an IPv6 address by its /64, "" for any.
+func knownAddr(a netip.Addr) string {
+	if !a.IsValid() {
+		return ""
+	}
+	return signature.ActorAddr(a).String()
+}
+
+// remember notes that by said this is theirs: the account at the source from the address (none: from anywhere), or for a scan the
+// computer at the address. Said again, it runs for KnownKeep from now.
+func (s *Service) remember(ctx context.Context, by, kind, source, account string, address netip.Addr) error {
+	account = clip(account, 64)
+	who := clip(signature.NormAccount(account), 64)
+	if kind == knownScan {
+		source, account, who = "", "", ""
+	}
+	now := s.ts()
+	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_known (id, kind, source_id, who, account, address, until_at, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (kind, source_id, who, address) DO UPDATE SET account = excluded.account, until_at = excluded.until_at, created_at = excluded.created_at, created_by = excluded.created_by`,
+			store.NewID("lk"), kind, source, who, account, knownAddr(address), store.FormatTS(now.Add(KnownKeep)), store.FormatTS(now), by); err != nil {
+			return fmt.Errorf("logs: remembering: %w", err)
+		}
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: "logs.known_add", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, knownAddr(address))})
+	})
+}
+
+// isKnown says whether a person said that this is theirs: a sign-in of who at the source from the address, or a scan by the address.
+func (s *Service) isKnown(ctx context.Context, kind, source, who string, address netip.Addr) (bool, error) {
+	q := `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'signin' AND source_id = ? AND who = ? AND address IN ('', ?))`
+	args := []any{store.FormatTS(s.now()), source, who, knownAddr(address)}
+	if kind == knownScan {
+		q = `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'scan' AND address = ?)`
+		args = []any{store.FormatTS(s.now()), knownAddr(address)}
+	}
+	var yes bool
+	if err := s.cfg.Config.Reader().QueryRowContext(ctx, q, args...).Scan(&yes); err != nil {
+		return false, fmt.Errorf("logs: reading what is known: %w", err)
+	}
+	return yes, nil
+}
+
+// Known lists what people said is theirs and still holds, the latest first (GET /logs/known).
+func (s *Service) Known(ctx context.Context) ([]KnownItem, error) {
+	rows, err := s.cfg.Config.Reader().QueryContext(ctx, `SELECT id, kind, source_id, account, address, until_at, created_at, created_by FROM logs_known WHERE until_at > ? ORDER BY created_at DESC, id`, store.FormatTS(s.now()))
+	if err != nil {
+		return nil, fmt.Errorf("logs: reading what is known: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []KnownItem{}
+	var addrs []netip.Addr
+	for rows.Next() {
+		var k KnownItem
+		var account, address, until, created string
+		if err := rows.Scan(&k.ID, &k.Kind, &k.SourceID, &account, &address, &until, &created, &k.CreatedBy); err != nil {
+			return nil, fmt.Errorf("logs: reading what is known: %w", err)
+		}
+		var err1, err2 error
+		k.Until, err1 = time.Parse(time.RFC3339Nano, until)
+		k.CreatedAt, err2 = time.Parse(time.RFC3339Nano, created)
+		if err := errors.Join(err1, err2); err != nil {
+			return nil, fmt.Errorf("logs: reading what is known: %w", err)
+		}
+		if account != "" {
+			k.Account = &account
+		}
+		if address != "" {
+			k.Address = &address
+			if a, err := netip.ParseAddr(address); err == nil {
+				addrs = append(addrs, a)
+			}
+		}
+		out = append(out, k)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("logs: reading what is known: %w", err)
+	}
+	devices, err := s.namedDevices(ctx, addrs)
+	if err != nil {
+		return nil, err
+	}
+	names, _, err := s.sourceNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].SourceID != "" {
+			out[i].SourceName = orID(names[out[i].SourceID], out[i].SourceID)
+		}
+		if out[i].Address == nil {
+			continue
+		}
+		if a, err := netip.ParseAddr(*out[i].Address); err == nil {
+			if d, ok := devices[a]; ok {
+				out[i].Device = &d
+			}
+		}
+	}
+	return out, nil
+}
+
+// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again.
+func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
+	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
+		var kind, account, address string
+		err := tx.QueryRowContext(ctx, `DELETE FROM logs_known WHERE id = ? RETURNING kind, account, address`, id).Scan(&kind, &account, &address)
+		if errors.Is(err, sql.ErrNoRows) {
+			return apierr.New(404, "not_found", "No such entry.")
+		}
+		if err != nil {
+			return fmt.Errorf("logs: forgetting: %w", err)
+		}
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.known_delete", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, address)})
+	})
+}

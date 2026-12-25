@@ -216,3 +216,54 @@ func (h *LogsHandlers) LogsPostLogsSiemTest(ctx context.Context) (*oas.LogsPostL
 	}
 	return into[oas.LogsPostLogsSiemTestOK](v)
 }
+
+// LogsGetLogsActivity implements logs_get_logs_activity (viewer).
+func (h *LogsHandlers) LogsGetLogsActivity(ctx context.Context, params oas.LogsGetLogsActivityParams) (*oas.LogsGetLogsActivityOK, error) {
+	num := func(v oas.OptString) int { n, _ := strconv.Atoi(v.Or("0")); return n } // the contract allows digits only
+	v, err := h.svc.Activity(ctx, ActivityQuery{Window: string(params.Window), Type: string(params.Type.Or("")), Source: params.Source.Or(""), Story: params.Story.Or(""),
+		Q: params.Q.Or(""), Offset: num(params.Offset), Limit: num(params.Limit)})
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsGetLogsActivityOK](v)
+}
+
+// LogsPostLogsActivityIDNotUs implements logs_post_logs_activity_id_not_us (operator).
+func (h *LogsHandlers) LogsPostLogsActivityIDNotUs(ctx context.Context, params oas.LogsPostLogsActivityIDNotUsParams) error {
+	user, err := actor(ctx)
+	if err != nil {
+		return err
+	}
+	return h.svc.NotUs(ctx, user, params.ID)
+}
+
+// LogsGetLogsLines implements logs_get_logs_lines (viewer).
+func (h *LogsHandlers) LogsGetLogsLines(ctx context.Context, params oas.LogsGetLogsLinesParams) (*oas.LogsGetLogsLinesOK, error) {
+	v, err := h.svc.Lines(ctx, params.Refs)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsGetLogsLinesOK](struct {
+		Items []Event `json:"items"`
+	}{v})
+}
+
+// LogsGetLogsKnown implements logs_get_logs_known (viewer).
+func (h *LogsHandlers) LogsGetLogsKnown(ctx context.Context) (*oas.LogsGetLogsKnownOK, error) {
+	v, err := h.svc.Known(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsGetLogsKnownOK](struct {
+		Items []KnownItem `json:"items"`
+	}{v})
+}
+
+// LogsDeleteLogsKnownID implements logs_delete_logs_known_id (operator).
+func (h *LogsHandlers) LogsDeleteLogsKnownID(ctx context.Context, params oas.LogsDeleteLogsKnownIDParams) error {
+	user, err := actor(ctx)
+	if err != nil {
+		return err
+	}
+	return h.svc.ForgetKnown(ctx, user, params.ID)
+}

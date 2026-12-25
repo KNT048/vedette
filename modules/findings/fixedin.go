@@ -80,7 +80,7 @@ func FixedInOn(a Asset, s Software, v Vuln) *FixedIn {
 	if f, ok := windowsFixedIn(in, v); ok {
 		return f
 	}
-	in, key := fixNames(in, rowKeys(s), v)
+	in, key := fixNames(in, rowKeys(s, in), v)
 	return newDevRows(a).withRestart(s, fixedInSoftware(in, v, key))
 }
 
@@ -90,15 +90,16 @@ type devRows struct {
 	a       Asset
 	sws     []Software
 	infos   []swInfo
-	keys    [][]string // rowKeys of each row
+	keys    []rowNames // rowKeys of each row
 	vendors [][]string // rowVendors of each row; nil until nvdRows needs them
 }
 
 func newDevRows(a Asset) *devRows {
 	sws := deviceSoftware(a)
-	infos, keys := make([]swInfo, len(sws)), make([][]string, len(sws))
+	infos, keys := make([]swInfo, len(sws)), make([]rowNames, len(sws))
 	for i, s := range sws {
-		infos[i], keys[i] = swInfoOn(s, a), rowKeys(s)
+		infos[i] = swInfoOn(s, a)
+		keys[i] = rowKeys(s, infos[i])
 	}
 	return &devRows{a: a, sws: sws, infos: infos, keys: keys}
 }
@@ -190,7 +191,7 @@ func (d *devRows) nvdRows(vulns []Vuln) map[string]string {
 	}
 	sws := d.sws
 	need := false // a row the matcher may match through NVD's list; else no need to run it
-	for i, named := range nvdCandidatesOf(d.rowVendors(), vulns) {
+	for i, named := range withCandidates(nvdCandidatesOf(d.rowVendors(), vulns), furtherCandidates(furtherOf(d.infos), vulns)) {
 		for vi := range named {
 			need = need || !keyedBy(d.keys[i], keyOf(vulns[vi]))
 		}
@@ -247,7 +248,7 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of the other edition, the line's own unnamed: it neither lists nor fixes the line
 		}
-		c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		c, ok := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib)
 		if !ok {
 			continue // a row about another build than the line's (install attributes): it neither lists nor fixes the line
 		}

@@ -22,8 +22,8 @@ func javaLineRows(lines ...string) []Affected {
 // advisory, which states the fix beside that release of the version's own line (the next release of the line ships it). With no
 // release of its own line listed, or at or before it, the version stays asked: a line the CVE does not list is not ruled out by the
 // releases of the others, and past older lines' releases alone an advisory is no fix (a patch tag still is). Oracle numbers its Java 8
-// updates apart from OpenJDK's (8u503 beside 8u504 of the same quarter), so a Java 8 build that is not Oracle's is never placed against
-// Oracle's Java 8 release; Oracle's own build is.
+// updates apart from OpenJDK's (8u503 beside 8u504 of the same quarter), so a Java 8 build that is not Oracle's is placed against Oracle's
+// Java 8 release only from the next quarter on; Oracle's own build is.
 func TestSilence_AJavaVersionPastItsOwnLineIsNotHeldByTheReleasesOfLaterLines(t *testing.T) {
 	t.Parallel()
 	every := []string{"1.8.0:update503:*", "11.0.32.1:*:*", "17.0.20.1:*:*", "21.0.12.1:*:*", "25.0.4.1:*:*", "27:*:*"}
@@ -41,6 +41,8 @@ func TestSilence_AJavaVersionPastItsOwnLineIsNotHeldByTheReleasesOfLaterLines(t 
 		return silProgram("s-tem", "Eclipse Temurin JDK with Hotspot "+ver+" (x64)", "Eclipse Adoptium", "Temurin", ver, "oracle|java se")
 	}
 	temurin8 := silProgram("s-tem", "Eclipse Temurin JDK with Hotspot 8u504-b07 (x64)", "Eclipse Adoptium", "Temurin", "1.8.0_504", "oracle|java se")
+	temurin8Next := silProgram("s-tem", "Eclipse Temurin JDK with Hotspot 8u514-b01 (x64)", "Eclipse Adoptium", "Temurin", "1.8.0_514", "oracle|java se")
+	liberica8 := silProgram("s-lib", "Liberica JDK 8 (64-bit)", "BellSoft", "Liberica JDK", "8.0.514.5", "oracle|java se")
 	oracle8 := silProgram("s-java", "Java 8 Update 511", "Oracle", "Java SE", "8.0.5110.10", "oracle|java se")
 	for _, tc := range []struct {
 		name string
@@ -53,6 +55,8 @@ func TestSilence_AJavaVersionPastItsOwnLineIsNotHeldByTheReleasesOfLaterLines(t 
 		{"Temurin 17.0.21.1 on an exploited CVE whose list says apply updates", temurin("17.0.21.1"), exploited, "ruled out line_after_fix"},
 		{"Temurin 21.0.13 past 21.0.12.1, 27 listed for its own line", temurin("21.0.13"), cpu("CVE-2026-87297", "advisory", every), "ruled out line_after_fix"},
 		{"Oracle's own Java 8 Update 511 past its 8u503", oracle8, cpu("CVE-2026-87298", "advisory", every), "ruled out line_after_fix"},
+		{"Temurin 8u514, a quarter past Oracle's 8u503", temurin8Next, cpu("CVE-2026-87308", "advisory", every), "ruled out line_after_fix"},
+		{"Liberica 8 as Windows lists it, 8.0.514.5, a quarter past Oracle's 8u503", liberica8, cpu("CVE-2026-87309", "advisory", every), "ruled out line_after_fix"},
 		{"Temurin 21.0.7 past a CVE of Java 8 only, a patch linked", temurin("21.0.7"), cpu("CVE-2026-87306", "patch", older), "ruled out line_after_fix"},
 		// stays asked
 		{"Temurin 17.0.21.1 with no fix known", temurin("17.0.21.1"), cpu("CVE-2026-87299", "", every), "asked"},

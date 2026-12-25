@@ -746,7 +746,7 @@ func buildRow(in swInfo, c CPE, r VersionRange, sib *siblings) bool {
 	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
 		return false
 	}
-	j, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+	j, ok := in.install.judge(c, r, in.cpe, in.hasCPE, sib)
 	if !ok {
 		return false
 	}

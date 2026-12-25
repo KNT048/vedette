@@ -1,0 +1,213 @@
+package productid
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/knt048/vedette/content/programs"
+	"github.com/knt048/vedette/core/observe"
+)
+
+func reaches(n *Names, vendor, product string) bool {
+	l := ListedNameOf(vendor, product)
+	return n != nil && n.Reaches(&l)
+}
+
+// A program and a list write one product in different words: the rules join them for any maker, and keep a part, a companion and another
+// maker's product of the same name apart.
+func TestLineNames_RulesForAnyMaker(t *testing.T) {
+	t.Parallel()
+	type name = [2]string
+	for _, c := range []struct {
+		publisher, program, version string
+		yes, no                     []name
+	}{
+		{"Quillforge Inc.", "Quillforge Server 7.0.4 2008R2Plus SSL (64 bit)", "7.0.4",
+			[]name{{"quillforge", "server"}, {"quillforge", "quillforge_server"}}, []name{{"quillforge", "client"}, {"otherco", "server"}}},
+		{"Brightloom LLC", "Brightloom Studio Community 2022", "17.4.2",
+			[]name{{"brightloom", "studio"}, {"brightloom", "studio_2022"}, {"brightloom", "studio_community"}}, []name{{"brightloom", "studio_code"}}},
+		{"Brightloom LLC", "Brightloom Reader Beta", "3.1", []name{{"brightloom", "reader"}, {"brightloom", "reader_desktop"}, {"brightloom", "reader_for_windows"}}, nil},
+		{"Quillforge Inc.", "Quillforge Script 3.13.7 Documentation (64-bit)", "3.13.7", nil, []name{{"quillforge", "script"}}},
+		{"Quillforge Inc.", "Quillforge Sync - Provider Services", "2.1", nil, []name{{"quillforge", "sync"}}},
+		{"Quillforge Inc.", "Quillforge Backup & Sync", "4.1", []name{{"quillforge", "backup_and_sync"}, {"quillforge", "quillforge_backup_&_sync"}}, []name{{"quillforge", "backup"}}},
+		{"Quillforge Inc.", "Quillforge Brand and Style", "4.1", []name{{"quillforge", "brand_&_style"}, {"quillforge", "brand_and_style"}}, []name{{"quillforge", "br_style"}}},
+		{"Quillforge Web Services", "Quillforge Vault", "1.2", []name{{"quillforge", "vault"}, {"quillforgewebservices", "vault"}}, []name{{"quill", "vaults"}}},
+		{"Brightloom LLC", "Brightloom Shell 7-x64", "7.4.0.0", []name{{"brightloom", "shell"}, {"brightloom", "shell_7"}}, nil},
+		{"Brightloom LLC", "Brightloom Shell 7-preview-arm64", "7.4.0.0", []name{{"brightloom", "shell"}}, nil},
+		{"Brightloom LLC", "Brightloom Converter 2-in-1", "3.0", nil, []name{{"brightloom", "converter"}}},
+		// a project a list files under its own name, whoever signs its installer
+		{"Jane Example", "Marblewren", "9.1", []name{{"marblewren", "marblewren"}, {"marblewren_project", "marblewren"}}, []name{{"acme", "marblewren"}}},
+		{"Jane Example", "Wren", "9.1", nil, []name{{"wren", "wren"}}}, // a short common word may be two products
+		{"Marblewren Contributors", "marblewren-1.13", "1.13", []name{{"marblewren", "marblewren"}}, nil},
+	} {
+		n := LineNames(c.publisher, c.program, c.program, c.version)
+		for _, x := range c.yes {
+			if !reaches(n, x[0], x[1]) {
+				t.Errorf("%s | %s is not read as %s:%s", c.publisher, c.program, x[0], x[1])
+			}
+		}
+		for _, x := range c.no {
+			if reaches(n, x[0], x[1]) {
+				t.Errorf("%s | %s is read as %s:%s", c.publisher, c.program, x[0], x[1])
+			}
+		}
+	}
+}
+
+// Every list name that reaches a program is found by its keys: the matcher asks Reaches only of the names they lead to.
+func TestNames_KeysLeadToEveryNameReached(t *testing.T) {
+	t.Parallel()
+	programs.Each(func(p programs.Program) {
+		for _, x := range p.Installed {
+			n := LineNames(x.Publisher, x.Name, x.Name, "")
+			for _, l := range slices.Concat(p.Listed, p.Other) {
+				name := ListedNameOf(l.Vendor, l.Product)
+				k := name.Keys()
+				if n.Reaches(&name) && !slices.ContainsFunc(k[:], func(k string) bool { return slices.Contains(n.Keys(), k) }) {
+					t.Errorf("%s | %s reaches %s:%s, and no key of it leads there: %v, %v", x.Publisher, x.Name, l.Vendor, l.Product, k, n.Keys())
+				}
+			}
+		}
+	})
+}
+
+// The reviewed table does what it says: each program is read by every list name it is given and by none it is told is another product,
+// and no row says what another row or the program's own name contradicts.
+func TestReviewedNames_AreRead(t *testing.T) {
+	t.Parallel()
+	installed, packages, rows := map[string]string{}, map[string]bool{}, 0
+	programs.Each(func(p programs.Program) {
+		rows++
+		if len(p.Installed)+len(p.Packages) == 0 || len(p.Listed)+len(p.Other) == 0 {
+			t.Fatalf("a row with no program or no list name: %+v", p)
+		}
+		row := slices.Concat(p.Packages, []string{""})[0]
+		if len(p.Installed) > 0 {
+			row = p.Installed[0].Name
+		}
+		for _, l := range slices.Concat(p.Listed, p.Other) {
+			if l.Vendor == "" || l.Product == "" || Norm(l.Vendor) != l.Vendor || Norm(l.Product) != l.Product {
+				t.Errorf("%s: the list name %q %q is not two names in letters and digits", row, l.Vendor, l.Product)
+			}
+			if m := MakerKey(l.Vendor); m == "java" || m == "openjdk" || Norm(l.Product) == "jdk" || Norm(l.Product) == "jre" {
+				t.Errorf("%s: a build of Java belongs to the catalogue (its version schemes), not to this table", row)
+			}
+		}
+		for _, x := range p.Packages {
+			if k := strings.Join(packageWords(x), " "); packages[k] {
+				t.Errorf("package %s is in the table twice", x)
+			} else {
+				packages[k] = true
+			}
+			n := PackageNames(x, observe.PkgMeta{})
+			for _, l := range p.Listed {
+				if !reaches(n, l.Vendor, l.Product) {
+					t.Errorf("package %s is not read as its list name %s:%s", x, l.Vendor, l.Product)
+				}
+			}
+			for _, l := range p.Other {
+				if reaches(n, l.Vendor, l.Product) {
+					t.Errorf("package %s is read as %s:%s, which the table says is another product", x, l.Vendor, l.Product)
+				}
+			}
+		}
+		for _, x := range p.Installed {
+			if strings.Contains(x.Publisher+x.Name, "@") {
+				t.Errorf("%s | %s holds an address", x.Publisher, x.Name)
+			}
+			if strings.TrimSpace(x.Name) == "" || strings.TrimSpace(x.Name) != x.Name {
+				t.Errorf("a program with no name, or with spaces around it: %q", x.Name)
+				continue
+			}
+			k := installedKey(x.Publisher, nameForms(x.Name, "")[0])
+			if other, dup := installed[k]; dup {
+				t.Errorf("%s | %s is in the table twice: also as %s", x.Publisher, x.Name, other)
+			}
+			installed[k] = x.Publisher + " | " + x.Name
+			n := LineNames(x.Publisher, x.Name, x.Name, "")
+			for _, l := range p.Listed {
+				if !reaches(n, l.Vendor, l.Product) {
+					t.Errorf("%s | %s is not read as its list name %s:%s", x.Publisher, x.Name, l.Vendor, l.Product)
+				}
+			}
+			for _, l := range p.Other {
+				if reaches(n, l.Vendor, l.Product) {
+					t.Errorf("%s | %s is read as %s:%s, which the table says is another product", x.Publisher, x.Name, l.Vendor, l.Product)
+				}
+			}
+		}
+	})
+	if rows < 500 {
+		t.Errorf("the table has %d products: it was cut", rows)
+	}
+}
+
+// A program the table knows by its publisher is also read under a publisher written otherwise, by its name when that is distinctive, and by
+// a list name it is already known by.
+func TestReviewedNames_FoundByAnotherPublisherOrListName(t *testing.T) {
+	t.Parallel()
+	var p programs.Program
+	programs.Each(func(x programs.Program) {
+		if p.Installed == nil && len(x.Listed) > 0 && len(x.Installed) > 0 && len(strings.Fields(x.Installed[0].Name)) == 2 && len(x.Other) == 0 {
+			p = x
+		}
+	})
+	l := p.Listed[0]
+	if n := LineNames("Somebody Else Entirely", p.Installed[0].Name, p.Installed[0].Name, ""); !reaches(n, l.Vendor, l.Product) {
+		t.Errorf("%s of another publisher is not read as %s:%s", p.Installed[0].Name, l.Vendor, l.Product)
+	}
+	if name := p.Installed[0].Name + " Plus"; reaches(LineNames("Somebody Else Entirely", name, name, ""), l.Vendor, l.Product) {
+		t.Errorf("%s of another publisher is read as %s:%s", name, l.Vendor, l.Product)
+	}
+	if reaches(LineNames("Somebody Else Entirely", "Remote Desktop", "Remote Desktop", ""), "microsoft", "remote_desktop_client") {
+		t.Error("a name of everyday words is one maker's product whoever publishes it")
+	}
+	if n := LineNames("Somebody Else Entirely", "Zz", "Zz", "", [2]string{l.Vendor, l.Product}); !reaches(n, p.Listed[len(p.Listed)-1].Vendor, p.Listed[len(p.Listed)-1].Product) {
+		t.Errorf("a line known as %s:%s is not read by the table's other names of it", l.Vendor, l.Product)
+	}
+}
+
+// Two lists name the product of one CVE under two makers, or under one maker's two spellings; an extension of it is another product.
+func TestListedName_SameProduct(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		v1, p1, v2, p2 string
+		want           bool
+	}{
+		{"MarbleAI", "quillgate", "Quillgate", "Quillgate", true},
+		{"quillgate_project", "quill_gate", "marble", "quillgate", true},
+		{"Marble Labs", "Quillgate Server", "marble", "quillgate_server", true},
+		{"marble", "quillgate_firmware", "acme", "quillgate", true},
+		{"marble", "quillgate_form_plugin", "marble", "quillgate", false},
+		{"marble", "7", "acme", "7", false},
+		{"Marble", `marble_backup_\&_sync`, "marble", "backupandsync", true},
+		{"marble", "marble", "marble", "platform", false}, // the maker's own name: MakersOwn
+	} {
+		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
+		if a.SameProduct(&b) != c.want || b.SameProduct(&a) != c.want {
+			t.Errorf("%s:%s and %s:%s one product: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
+		}
+	}
+}
+
+// A list may know a maker by its one product, and give the maker's name for it.
+func TestListedName_MakersOwn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		v1, p1, v2, p2 string
+		want           bool
+	}{
+		{"Marblewren", "marblewren", "marblewren", "platform", true},
+		{"Marblewren Labs", "Marblewren", "marblewren", "oss", true},
+		{"marblewren", "Marblewren CMS", "marblewren", "marblewren", true},
+		{"marblewren", "studio", "marblewren", "platform", false},
+		{"acme", "marblewren", "marblewren", "platform", false}, // another maker's
+		{"", "", "marblewren", "marblewren", false},
+	} {
+		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
+		if a.MakersOwn(&b) != c.want || b.MakersOwn(&a) != c.want {
+			t.Errorf("%s:%s and %s:%s by the maker's name: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
+		}
+	}
+}

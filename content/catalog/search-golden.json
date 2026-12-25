@@ -2,7 +2,7 @@
  "search": [
   {
    "q": "",
-   "total": 659,
+   "total": 663,
    "items": [
     {
      "id": "fortigate",
@@ -77,11 +77,17 @@
     },
     {
      "id": "sophos-xg-xgs-firewall",
-     "kev_count": 5,
+     "kev_count": 4,
      "kev": [
       "sophos|sfos",
       "sophos|xg firewall",
-      "sophos|firewall",
+      "sophos|firewall"
+     ]
+    },
+    {
+     "id": "sophos-cyberoam-firewall-cyberoamos",
+     "kev_count": 1,
+     "kev": [
       "sophos|cyberoamos"
      ]
     },
@@ -93,16 +99,22 @@
      ]
     },
     {
-     "id": "sonicwall-sma-remote-access",
-     "kev_count": 13,
+     "id": "sonicwall-sma-100-series-remote-access",
+     "kev_count": 7,
      "kev": [
-      "sonicwall|sma 100 appliances",
       "sonicwall|sma100",
       "sonicwall|sma100 appliances",
-      "sonicwall|sma1000 appliance",
-      "sonicwall|sma1000 appliances",
+      "sonicwall|sma 100 appliances",
       "sonicwall|secure remote access (sra)",
       "sonicwall|sslvpn sma100"
+     ]
+    },
+    {
+     "id": "sonicwall-sma-1000-series-remote-access",
+     "kev_count": 6,
+     "kev": [
+      "sonicwall|sma1000 appliance",
+      "sonicwall|sma1000 appliances"
      ]
     },
     {
@@ -268,26 +280,12 @@
      "kev": [
       "isp|modem"
      ]
-    },
-    {
-     "id": "linksys-router",
-     "kev_count": 0,
-     "kev": [
-      "linksys|routers"
-     ]
-    },
-    {
-     "id": "aruba-hpe-procurve-switch",
-     "kev_count": 0,
-     "kev": [
-      "hpe|procurve"
-     ]
     }
    ]
   },
   {
    "q": "forti",
-   "total": 3,
+   "total": 5,
    "items": [
     {
      "id": "fortigate",
@@ -308,14 +306,26 @@
      ]
     },
     {
-     "id": "fortinet-fortimail-fortiweb-fortimanager",
-     "kev_count": 10,
+     "id": "fortinet-fortimail-fortiweb-fortisandbox",
+     "kev_count": 6,
      "kev": [
       "fortinet|fortimail",
       "fortinet|fortiweb",
-      "fortinet|fortimanager",
-      "fortinet|fortisandbox",
+      "fortinet|fortisandbox"
+     ]
+    },
+    {
+     "id": "kev:fortinet:forticlient-ems",
+     "kev_count": 3,
+     "kev": [
       "fortinet|forticlient ems"
+     ]
+    },
+    {
+     "id": "fortinet-fortimanager",
+     "kev_count": 1,
+     "kev": [
+      "fortinet|fortimanager"
      ]
     }
    ]
@@ -425,7 +435,7 @@
   },
   {
    "q": "tuong lua",
-   "total": 5,
+   "total": 6,
    "items": [
     {
      "id": "fortigate",
@@ -459,11 +469,17 @@
     },
     {
      "id": "sophos-xg-xgs-firewall",
-     "kev_count": 5,
+     "kev_count": 4,
      "kev": [
       "sophos|sfos",
       "sophos|xg firewall",
-      "sophos|firewall",
+      "sophos|firewall"
+     ]
+    },
+    {
+     "id": "sophos-cyberoam-firewall-cyberoamos",
+     "kev_count": 1,
+     "kev": [
       "sophos|cyberoamos"
      ]
     },
@@ -1271,7 +1287,7 @@
   },
   {
    "q": "vpn",
-   "total": 13,
+   "total": 14,
    "items": [
     {
      "id": "ivanti-connect-secure-pulse-secure-vpn",
@@ -1305,16 +1321,22 @@
      ]
     },
     {
-     "id": "sonicwall-sma-remote-access",
-     "kev_count": 13,
+     "id": "sonicwall-sma-100-series-remote-access",
+     "kev_count": 7,
      "kev": [
-      "sonicwall|sma 100 appliances",
       "sonicwall|sma100",
       "sonicwall|sma100 appliances",
-      "sonicwall|sma1000 appliance",
-      "sonicwall|sma1000 appliances",
+      "sonicwall|sma 100 appliances",
       "sonicwall|secure remote access (sra)",
       "sonicwall|sslvpn sma100"
+     ]
+    },
+    {
+     "id": "sonicwall-sma-1000-series-remote-access",
+     "kev_count": 6,
+     "kev": [
+      "sonicwall|sma1000 appliance",
+      "sonicwall|sma1000 appliances"
      ]
     },
     {
@@ -1476,15 +1498,21 @@
   },
   {
    "q": "sophos",
-   "total": 3,
+   "total": 4,
    "items": [
     {
      "id": "sophos-xg-xgs-firewall",
-     "kev_count": 5,
+     "kev_count": 4,
      "kev": [
       "sophos|sfos",
       "sophos|xg firewall",
-      "sophos|firewall",
+      "sophos|firewall"
+     ]
+    },
+    {
+     "id": "sophos-cyberoam-firewall-cyberoamos",
+     "kev_count": 1,
+     "kev": [
       "sophos|cyberoamos"
      ]
     },
@@ -1506,7 +1534,7 @@
   },
   {
    "q": "tường lửa",
-   "total": 5,
+   "total": 6,
    "items": [
     {
      "id": "fortigate",
@@ -1540,11 +1568,17 @@
     },
     {
      "id": "sophos-xg-xgs-firewall",
-     "kev_count": 5,
+     "kev_count": 4,
      "kev": [
       "sophos|sfos",
       "sophos|xg firewall",
-      "sophos|firewall",
+      "sophos|firewall"
+     ]
+    },
+    {
+     "id": "sophos-cyberoam-firewall-cyberoamos",
+     "kev_count": 1,
+     "kev": [
       "sophos|cyberoamos"
      ]
     },
@@ -1581,7 +1615,7 @@
   },
   {
    "q": "a",
-   "total": 280,
+   "total": 283,
    "items": [
     {
      "id": "aruba-hpe-procurve-switch",

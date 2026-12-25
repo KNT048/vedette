@@ -108,7 +108,7 @@ func TestMatchKeys_PickedNameGainsNoOtherProductsNames(t *testing.T) {
 		{"Cisco", "Identity Services Engine", "cisco|identity services engine"},
 		{"Cisco", "Secure Firewall Management Center (FMC)", "cisco|secure firewall management center (fmc)"},
 		{"SolarWinds", "Serv-U", "solarwinds|serv-u"},
-		{"SonicWall", "SMA1000 Appliance", "sonicwall|sma1000 appliance"},
+		{"SonicWall", "Email Security Appliance", "sonicwall|email security appliance"},
 		{"D-Link", "DNS-320 Storage Device", "d-link|dns-320 storage device"},
 		{"Check Point", "SmartConsole", "check point|smartconsole"},
 		{"DrayTek", "VigorConnect", "draytek|vigorconnect"},
@@ -116,6 +116,7 @@ func TestMatchKeys_PickedNameGainsNoOtherProductsNames(t *testing.T) {
 		{"Microsoft", "Edge and Internet Explorer", "microsoft|internet explorer"}, // names the catalogue gives their product
 		{"Mozilla", "Firefox and Thunderbird", "mozilla|firefox"},
 		{"Microsoft", "Word", "microsoft|office"},
+		{"SonicWall", "SMA1000 Appliance", "sonicwall|sma1000"},
 	} {
 		key := productid.Key(c.vendor, c.product)
 		for _, source := range []string{"manual", "nmap", "snmp"} {

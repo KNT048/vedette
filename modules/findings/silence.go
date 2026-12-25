@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -508,13 +509,18 @@ type pastRead struct {
 // patches (Oracle's 8u503, 11.0.32.1, 17.0.20.1, 21.0.12.1) states, with an exact release of a later line, the last affected release of
 // that line only: such a row is skipped (returned apart, pastRead.later, for the sentence) when an exact release of the version's own line is
 // listed too and the version is past it. With none of its own line the pair stays undecided: a line the CVE does not list is not ruled
-// out by the releases of the others. Ranges and the rows of older lines are read as above. Oracle numbers its Java 8 (and older)
+// out by the releases of the others. Rows of older lines are read as above. In any other notation a range that starts above the version
+// is one of later releases, skipped the same way (Asterisk 22.12.0 past the fix 22.10.1 of its line, beside a range from 23.0.0), when the
+// highest bound the version is past still holds at it (fixReaches): on that bound's own line of two numbers, or of one where the rows name
+// the lines by their major (namesMajors). Oracle numbers its Java 8 (and older)
 // updates apart from OpenJDK's builds (8u503 beside OpenJDK's 8u504 of the same quarter), so an Oracle JRE or JDK row of the version's
-// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so); for any other build such a row decides
-// nothing.
+// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so) and any other build of a later quarter
+// (javaQuarterPast); for another build of about that quarter such a row decides nothing.
 func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, oracleBuild bool) (pastRead, bool) {
 	var bounds, later []string
 	ownLine, ownRelease := false, false
+	above, passed, fixed := false, "", false // a range from above the version was skipped; the highest end the version is past, and whether it is a fix
+	var spans []VersionRange
 	for _, af := range own {
 		c, err := af.cpe()
 		if err != nil || distroRelease(c) {
@@ -532,12 +538,12 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, ora
 			}
 			continue
 		}
-		if _, applies := in.install.judge(c, in.cpe, in.hasCPE, sib); !applies {
+		if _, applies := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib); !applies {
 			continue // about another edition, platform or hardware than the line's build
 		}
 		if o, exact, known := affectedLine(c, af, ver); known {
 			switch {
-			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild:
+			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild && !javaQuarterPast(c, af, ver):
 				return pastRead{}, false // Oracle's Java 8 update numbers are not another build's
 			case o < 0 && exact: // the last affected release of a later line: about that line only
 				lit, _, _ := exactRow(af)
@@ -548,6 +554,19 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, ora
 			case o == 0 && exact:
 				ownLine = true // passed below, or the pair is not ruled out
 				ownRelease = ownRelease || af.VendorCNA
+			}
+		} else if r := af.Range; !r.IsZero() && numberedPlainly(c, r, ver) {
+			spans = append(spans, r)
+			if st := rangeStarts(r); len(st) == 1 {
+				if o, ok := compareBound(ver, st[0]); ok && o < 0 {
+					above, later = true, append(later, st[0]+" and later")
+					continue
+				}
+			}
+			end := cmp.Or(r.EndExcl, r.EndIncl)
+			if o, ok := compareBound(end, passed); passed == "" || ok && o > 0 {
+				_, _, exact := exactRow(af)
+				passed, fixed = end, r.EndExcl != "" || af.VendorCNA && !exact // a vendor's own "up to" ends where its fix begins
 			}
 		}
 		var bound string
@@ -586,10 +605,49 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, ora
 			bounds = append(bounds, bound)
 		}
 	}
-	if len(later) > 0 && !ownLine {
+	switch {
+	case above:
+		if !fixed || !fixReaches(ver, passed, own, spans) {
+			return pastRead{}, false // the version may be of a line between two listed ones, or its line's fix is not known
+		}
+	case len(later) > 0 && !ownLine:
 		return pastRead{}, false // no release of the version's own line listed: the later lines' releases do not rule it out
 	}
 	return pastRead{bounds: bounds, later: later, ownRelease: ownRelease}, len(bounds) > 0
+}
+
+// numberedPlainly says row c with range r and ver compare as plain release numbers: no scheme of the product's own reads them.
+func numberedPlainly(c CPE, r VersionRange, ver string) bool {
+	if _, own := releaseRule(c, r, false, ver); own || osScheme(c) != "" || isJunos(c) || schemeClash(r, ver) {
+		return false
+	}
+	_, noted := notedScheme(c, r, ver)
+	return !noted
+}
+
+// fixReaches says a fix at end holds at ver, a version below the next start of the rows own (spans: their ranges): both are of one line, and
+// no row starts on that line above the fix (4.8.0 fixed, 4.8.2 affected again: 4.8.1 may be of either side).
+func fixReaches(ver, end string, own []Affected, spans []VersionRange) bool {
+	width := 2
+	if namesMajors(spans) {
+		width = 1
+	}
+	line := leadingNumbers(end, width)
+	if len(line) == 0 || !slices.Equal(line, leadingNumbers(ver, width)) {
+		return false
+	}
+	for _, af := range own {
+		starts := rangeStarts(af.Range)
+		if lit, _, ok := exactRow(af); ok {
+			starts = []string{lit}
+		}
+		for _, st := range starts {
+			if o, ok := compareBound(st, ver); !ok || o > 0 && slices.Equal(line, leadingNumbers(st, width)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // esrFixCarried says a normal Mozilla release ver carries the fix a row of the ESR edition states (its excluded end M.k): Mozilla

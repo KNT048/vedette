@@ -246,13 +246,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and others' add-ons (apt.postgresql.org ships postgresql-16 and postgresql-16-pgvector, both pointing at PostgreSQL), so a consumer
   must also require the package name to fit a candidate product, and a product of `Fit` 0 (named after the vendor) with words
   `Left` is not that package's product: the server's CVEs never open on an extension. A repository host that no maintainer or
-  homepage agrees with is the weakest signal. A domain of a distribution project (`distributionDomains`) is
+  homepage agrees with is the weakest signal. A domain of a distribution project (core/productid `DistributionDomain`) is
   never a signal, nor is a label naming a CNA with an address there, nor is a domain of a service many organizations use
-  (`sharedDomains`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
+  (core/productid `SharedDomain`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
   an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it (findings
   P-9m is its consumer). `IdentityStamp` changes with the index's rows, so a consumer keeps answers for one stamp. `VendorDomains`
   gives the contact domains of the vendors' own CNAs only (a CNA that may be a vendor, by short name or organization name, without
-  `sharedDomains`): they come from the CNA list, never from package metadata, so findings P-4 reads them as where a vendor's own
+  `SharedDomain`): they come from the CNA list, never from package metadata, so findings P-4 reads them as where a vendor's own
   CSAF or OpenVEX document may come from (`TestVendorDomains_TheVendorsOwnCNA`). `CNAIndex` (`ReadCNAIndex`) reads the same list in
   memory for the shared feed's aggregator (`cmd/vedette-feed`, which keeps no database) and answers `VendorDomains` as the stored
   list does but for a vendor whose scope also takes others' reports, which keeps its domains there (the aggregator reads them only
@@ -489,7 +489,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   containers is one, and two ADP containers that disagree on a product give the union of their affected rows), in `matchRows` and in the exploited-list view (`kevADPRows`, which sets aside a row that calls another train's fix affected, `callsAFixAffected`): it only ever says "affected" for a version it
   states (`AffectedOnly`, `AffectedRow.ADPRow`), never a complete list, its `defaultStatus: unaffected` read as unknown, and a product
   another origin names keeps that origin's fixed and not-affected statements, whatever the ADP lists. A finding only an ADP row calls
-  affected stores `range_origin` `adp` (`recordDecidedBy`). Without NVD's rows the record's rows are read as before.
+  affected stores `range_origin` `adp` (`recordDecidedBy`). Without NVD's rows the record's rows are read as before, but an ADP row that
+  names no system is read on the systems every CNA row of its product is limited to (`onCNASystems`: the CNA knows where the flaw is, and an
+  ADP that writes the versions anew may leave the system out; `TestMatchRows_AnADPRowIsReadOnTheCNAsSystems`).
   (`TestMatchRows_AnADPRowOfAnotherProductIsReadBesideNVD`, `TestMatchRows_AnADPRowNeverOverridesAnotherOriginsWordOnTheSameProduct`,
   `TestKevAffectedAndRanges_ADPRowsBesideNVD`). `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
   the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
@@ -756,7 +758,12 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (Server Core installation)") is that release's NVD product (o:microsoft:windows_11_26h2, `windowsRelease` through core/winrel, the
   learned releases too), read by the generic comparison and findings' Windows rules although Microsoft is one of `recordSkipVendors`
   (`windowsReleaseRow`), and an exploited-list entry of Microsoft's Windows reads the record's rows of every Windows release
-  (`KEVRecordRows`). An entry that names a package of a collection in place of a vendor and product ("collectionURL":
+  (`KEVRecordRows`). An exploited CVE that NVD has no rows for reads the record's rows of its list entry's product although the record files
+  it under another vendor or spelling (`asListed`: one product name whoever each calls the maker, a maker's longer or shorter name, "&" for
+  "and"; where none has the entry's name and one of the two gives the product by its maker's name alone, the maker's rows,
+  `productid.ListedName.SameProduct`, `MakersOwn`): one CVE is about one flaw, and unread rows made every version of the product, a fixed
+  one too, an exploited finding no version could close. A plugin, a component and an edition stay other products
+  (`TestKevAffected_ARecordNamesTheListedProductUnderAnotherVendor`). An entry that names a package of a collection in place of a vendor and product ("collectionURL":
   "https://github.com/util-linux/util-linux", "packageName": "util-linux") is the package's project when the collection is its own
   source repository (`sourceRepository`: a code host's owner/repository, github.com, gitlab.com, a GitLab of its own, bitbucket.org,
   codeberg.org, or a git repository's address ending in the name and ".git"): the catalogue's product of that source package name, by
@@ -810,7 +817,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   older than the one it would read, at most once per 24 hours (the start time is kept in `feeds_nvd_cursor`, row `cve_record_own`, so a
   restart does not reset it), through the same download, rate and fetch log as any whole-list read; that read stamps the CVEs the list
   does not hold, so they start no second one.
-- **INV-68** Every bump of `recordReader` makes each box read every stored CVE record again once, with the new reader. This is
+- **INV-68** Every bump of `recordReader` makes each box read every stored CVE record again once, with the new reader; a change of the
+  catalogue's products with a version scheme needs one as a change of the reader does (`TestRecordReader_ChangesWithTheNamesItReads`). This is
   intended and must stay whole: ranges an older reader stored can miss or misplace affected versions, and which stored records a new
   rule changes cannot be told in advance, so skipping the re-read, narrowing it to "changed" products or to the records a new rule
   seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads

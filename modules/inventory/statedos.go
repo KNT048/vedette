@@ -64,7 +64,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	var wants []*listed
 	switch {
 	case corrected: // a person's OS (INV-41) is what the device runs in place of every statement it corrects
-		if st, ok := productid.ReadStatement(person); ok {
+		if st, ok := productid.ReadStatementFor(maker, "", person); ok { // with no model: never the maker's own firmware
 			w := statedReading(st.Product, st.Version, sourceManual, setAt)
 			w.reading.SetBy, w.reading.Confidence = setBy, 1
 			wants = append(wants, w)

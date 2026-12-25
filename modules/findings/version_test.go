@@ -22,6 +22,17 @@ func TestCompareVersions(t *testing.T) {
 		{"7.0.0 build 1234", "7.0.1", -1},
 		{"7.0.0 build 1234", "7.0.0 build 9999", 0},
 		{"1.1.1w", "1.1.1", 1},
+		{"1.17.12-d3ba1c85", "1.17.12", 0}, // the commit it was built from
+		{"3.15.85.m0c2bba80", "3.15.85", 0},
+		{"2.8.13.1ec003e", "2.8.13", 0},
+		{"9.4.57.v20241219", "9.4.56", 1}, // the day of the build, as a tag writes it
+		{"9.0.2-20261031", "9.0.2", 0},    // or alone
+		{"11.0.0-M1", "11.0.0", -1},       // milestones come before the release and its candidates
+		{"9.0.0.M27", "9.0.0.M4", 1},
+		{"10.1.0-RC1", "10.1.0-M17", 1},
+		{"11.0.5", "11.0.0-M1", 1},
+		{"4.2-milestone-2", "4.2", -1},
+		{"1.150.0-insider", "1.150.0", -1},
 		{"1.1.1w", "1.1.1v", 1},
 		{"1.1.1a", "1.1.2", -1},
 		{"1.1.1za", "1.1.1z", 1}, // OpenSSL after "z": za, zb ... zz
@@ -74,7 +85,7 @@ func TestCompareVersions(t *testing.T) {
 func TestCompareVersions_NotComparable(t *testing.T) {
 	t.Parallel()
 	for _, s := range []string{
-		"", "   ", "unknown", "latest", "n/a", "x86_64", "R2", "(1.2)", "1.2.3-foo", "1.0-ubuntu", "1.0.git2023",
+		"", "   ", "unknown", "latest", "n/a", "Build 268273", "patch 3", "x86_64", "R2", "(1.2)", "1.2.3-foo", "1.0-ubuntu", "1.0.git2023",
 		"7.2.x", ".", strings.Repeat("1.", 40) + "1", strings.Repeat("9", 40), strings.Repeat("a", 200) + "1",
 		"1.99999999999999999999999",
 	} {
@@ -112,6 +123,20 @@ func TestVersionRange_Contains(t *testing.T) {
 		{"3.5.0 vs before 0.9.8za", VersionRange{EndExcl: "0.9.8za"}, "3.5.0", No},
 		{"1.0.2zc in 1.0.2 to 1.0.2zd", VersionRange{StartIncl: "1.0.2", EndExcl: "1.0.2zd"}, "1.0.2zc", Yes},
 		{"1.1.1zk vs up to 1.1.1z", VersionRange{StartIncl: "1.1.1", EndIncl: "1.1.1z"}, "1.1.1zk", No},
+		{"from a milestone", VersionRange{StartIncl: "11.0.0-M1", EndIncl: "11.0.27"}, "11.0.9", Yes},
+		{"a commit after the release", VersionRange{EndExcl: "1.17.12"}, "1.17.12-d3ba1c85", No},
+		{"a commit after the last affected release", VersionRange{EndIncl: "1.17.12"}, "1.17.12-d3ba1c85", Yes},
+		{"two builds of one release", VersionRange{EndExcl: "1.17.12-a1b2c3d"}, "1.17.12-d3ba1c85", Unknown},
+		{"the day a build was made", VersionRange{EndExcl: "9.0.3"}, "9.0.2-20261031", Yes},
+		{"the day a build was made, fixed", VersionRange{EndExcl: "9.0.2"}, "9.0.2-20261031", No},
+		{"two builds of one release by their days", VersionRange{EndExcl: "6.5-20251213"}, "6.5-20240427", Yes},
+		{"the release against one build of it", VersionRange{EndExcl: "6.6.8-20251023"}, "6.6.8", Unknown},
+		{"a day counted in the numbers", VersionRange{EndExcl: "6.6.8.20251023"}, "6.6.8", Yes},
+		{"a day counted in the numbers, a year's line", VersionRange{EndExcl: "23.1.20260601"}, "23.1.5", Yes},
+		{"a number that is no day", VersionRange{EndExcl: "2.0-20269999"}, "2.0-20269998", Yes},
+		{"build metadata is not before its release", VersionRange{EndExcl: "11.6.14"}, "11.6.14+security-04", No},
+		{"build metadata at the last affected release", VersionRange{EndIncl: "11.6.14"}, "11.6.14+security-04", Unknown},
+		{"build metadata, counted", VersionRange{EndExcl: "11.6.14+security-04"}, "11.6.14+security~03", Yes},
 		{"unparseable version", VersionRange{StartIncl: "7.0"}, "weird", Unknown},
 		{"empty version", VersionRange{EndExcl: "7.0"}, "", Unknown},
 		{"unparseable bound", VersionRange{EndExcl: "next"}, "1.0", Unknown},

@@ -169,7 +169,7 @@ func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 		}
 	}
 	for _, id := range in.ids {
-		if id.vendor != "" && id.product != "" && !id.weak && !id.short {
+		if id.vendor != "" && id.product != "" && !id.weak {
 			a.own[productid.NormKey(id.vendor, id.product)] = true
 		}
 	}

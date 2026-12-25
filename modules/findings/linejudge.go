@@ -478,7 +478,9 @@ func lowerWho(name string) string {
 // where NVD has none): either way a held one decides nothing and names the clash. A convention's "unaffected" (a convention row of the
 // source, or a line it does not list) holds only from a fresh source whose statement is not older than the CVE, and only when no NVD
 // row covers the version. A version past the vendor's affected releases of the line is fixed only for the builds the source numbers
-// (LineCover.Builds): another build numbers its releases its own way. On a disagreement within the rank the affected side wins.
+// (LineCover.Builds), or for one it speaks for (OnlyBuilds) that writes its own build after the release, when the release alone is past them
+// (Corretto 17.0.21.10 past 17.0.20.1, never 17.0.20.8): another build numbers its releases its own way. On a disagreement within the rank
+// the affected side wins.
 func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers map[string]LineCover, rk sourceRank) lineRead {
 	line := p.Line(ver)
 	out := lineRead{product: p, line: line, ver: ver}
@@ -527,7 +529,8 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 			case Yes:
 				got = lineAffected
 			case No:
-				if len(c.Builds) == 0 || slices.Contains(c.Builds, p.Distribution) {
+				if len(c.Builds) == 0 || slices.Contains(c.Builds, p.Distribution) ||
+					slices.Contains(c.OnlyBuilds, p.Distribution) && lineContains(p, r, withoutOwnBuild(ver)) == No {
 					got = lineFixed
 				}
 			}
@@ -711,6 +714,14 @@ func conventionClears(c LineCover, sup LineSupport, published time.Time) (held, 
 		return false, false
 	}
 	return true, c.Absent == AbsentUnaffectedIfSupported && !c.Stale && !c.StatedAt.Before(utcDay(published))
+}
+
+// withoutOwnBuild is the release a version of plain numbers names, its first three: a build's own fourth number is left out.
+func withoutOwnBuild(ver string) string {
+	if n := strings.SplitN(ver, ".", 4); plainNumeric(ver) && len(n) == 4 {
+		return strings.Join(n[:3], ".")
+	}
+	return ver
 }
 
 // lineContains says ver is inside a vendor row's affected releases of its line. In the product's version scheme where it reads the

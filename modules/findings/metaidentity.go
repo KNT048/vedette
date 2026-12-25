@@ -108,7 +108,7 @@ func metaQueryOf(s Software, in swInfo) (MakerQuery, bool) {
 	if m.Maint == "" && m.Home == "" && m.Repo == "" && m.Vendor == "" && m.Archive == "" {
 		return MakerQuery{}, false
 	}
-	if len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0 {
+	if len(aliasesOf(s.Vendor, s.Product)) > 0 {
 		return MakerQuery{}, false // the catalogue names it
 	}
 	pkg := strings.TrimSpace(cmpNonEmpty(s.Product, s.Display))

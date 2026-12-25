@@ -16,8 +16,8 @@ import (
 // "firmware o: vulnerable, hardware h: not" pairs, and its older style with a vulnerable h row); an installed program never reads a
 // firmware or hardware row and a firmware line never reads an application row built for a platform (one stem of one vendor may name an app
 // and a device: amazon:kindle and kindle_firmware); a row that states every version says
-// nothing (no finding from a name alone); and a row whose bounds are in another notation than the line's version is not read
-// (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
+// nothing (no finding from a name alone); and, except for a program its maker built, a row whose bounds are in another notation than the
+// line's version is not read (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
 // row of the line's own name, so what opened a finding also closes it once the version leaves the range.
 
 // withFold adds the loose name of vendor and product to ids, once: the maker as any list spells it (productid.MakerKey: "Fortinet, Inc."
@@ -32,9 +32,9 @@ func withFold(ids []identity, vendor, product string) []identity {
 	return append(ids, f)
 }
 
-// foldMatches is identity.matches of a loose name (withFold): the row's vendor and product (normalised) are another spelling of it.
-func (i identity) foldMatches(vendor, product string) bool {
-	return productid.MakerKey(vendor) == i.vendor && productid.ProductStem(product, vendor) == i.product && productid.NormKey(vendor, product) != i.from
+// foldMatches is identity.matches of a loose name (withFold): the row's vendor and product are another spelling of it.
+func (i identity) foldMatches(l *productid.ListedName) bool {
+	return l.Maker == i.vendor && l.Stem == i.product && productid.NormKey(l.Vendor, l.Product) != i.from
 }
 
 // foldRead is how a row that only a kind fold of the line's names reaches is read.
@@ -70,10 +70,15 @@ func (in swInfo) foldRow(c CPE, af Affected) foldRead {
 	return in.foldReach(c, af)
 }
 
-// foldReach reads row af (parsed c) when a kind fold of the line's names reaches it, for a row no other name of the line reaches.
+// foldReach reads row af (parsed c) when a kind fold of the line's names, or a further one of them (nameforms.go), reaches it, for a row
+// no other name of the line reaches.
 func (in swInfo) foldReach(c CPE, af Affected) foldRead {
-	cv, cp, ok := c.normNames()
-	if !ok || !slices.ContainsFunc(in.ids, func(i identity) bool { return i.fold && i.matches(cv, cp) }) {
+	l := c.listName()
+	if l == nil {
+		return foldNone
+	}
+	folds := slices.ContainsFunc(in.ids, func(i identity) bool { return i.fold && i.foldMatches(l) }) && !in.reviewed.Another(l)
+	if !folds && !in.further.reaches(l) {
 		return foldNone
 	}
 	if partIs(c.Part, "h") || in.hasCPE && partIs(in.cpe.Part, "h") || !boundedRow(c, af) {
@@ -82,13 +87,14 @@ func (in swInfo) foldReach(c CPE, af Affected) foldRead {
 	// one vendor's stem may name two products, an app and a device's firmware (amazon:kindle and kindle_firmware, westerndigital:my_cloud
 	// and my_cloud_firmware): an installed program never reads a firmware or hardware row, and a firmware line never reads an application
 	// row built for a platform (target_sw one system or "-")
-	if k := kindOf(cp); in.program && (k == "firmware" || k == "hardware") {
+	if k := kindOf(l.Product); in.program && (k == "firmware" || k == "hardware") {
 		return foldApart
 	}
 	if in.firmwareLine && partIs(c.Part, "a") && (c.TargetSW.Kind == Value || c.TargetSW.Kind == NA) {
 		return foldApart
 	}
-	if otherNotation(c, af, in.ver) {
+	// a program has one numbering, whichever way a list writes its name: its versions compare as those of a row of its own name do
+	if (!in.program || in.packaged || !in.given) && !in.further.reaches(l) && otherNotation(c, af, in.ver) {
 		return foldUnread
 	}
 	return foldOwn
@@ -144,9 +150,9 @@ func boundedRow(c CPE, af Affected) bool {
 
 // foldNote is the sentence a finding adds when only a kind fold of the line's names reaches v's rows (no row names the line's own
 // product): how NVD writes the product, so the reader sees why the line and the CVE meet. "" otherwise. in is the reading the match
-// took: it holds further stems only when they opened the finding (readNames).
+// took: it holds further names only when they opened the finding (readNames).
 func foldNote(in swInfo, v Vuln) string {
-	if in.hasShort() {
+	if in.further != nil {
 		if n := foldNote(in.exact(), v); n != "" {
 			return n
 		}
@@ -169,9 +175,8 @@ func foldNote(in swInfo, v Vuln) string {
 	if named == "" {
 		return ""
 	}
-	if in.hasShort() {
-		return fmt.Sprintf("NVD writes this product as %s: the same name apart from a release year, an edition, the maker's company word or a last word "+
-			"\"server\" or \"suite\".", clean(named))
+	if in.further != nil {
+		return fmt.Sprintf("The vulnerability data writes this product as %s; Vedette reads both names as one product.", clean(named))
 	}
 	return fmt.Sprintf("NVD writes this product as %s; Vedette reads one maker's product as one however each list spells it: "+
 		"the maker's legal-form words, a version or note after the name, and a trailing \"firmware\", \"hardware\" or \"software\" aside.", clean(named))

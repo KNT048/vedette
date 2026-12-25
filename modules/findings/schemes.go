@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -70,6 +71,28 @@ func officeEdition(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
 		}
 	}
 	return No, true
+}
+
+// frameworkRelease reads a row of .NET Framework against ver, what Windows shows of it: its release ("4.7.2"), or the release with its build
+// ("4.8.03761"). Its updates come with the monthly ones of Windows and change neither, so no row says whether an installation holds a fix: a
+// row bounded by an update's file version on the same release line ("4.8 or later, before 4.8.04690.02") is not comparable, and one that names
+// a release alone lists it, as every list of single releases, for a person to check (UndecidedExactOnly).
+func frameworkRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
+	if !netFramework(c) {
+		return Unknown, false
+	}
+	if exact {
+		return No, true
+	}
+	row, line := leadingNumbers(cmp.Or(r.StartIncl, r.StartExcl, r.EndExcl, r.EndIncl), 2), leadingNumbers(ver, 2)
+	return Unknown, len(row) > 0 && slices.Equal(row, line)
+}
+
+// netFramework says c names .NET Framework.
+func netFramework(c CPE) bool {
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	return okV && okP && productid.Norm(v) == "microsoft" && productid.Norm(p) == "netframework"
 }
 
 // sqlServerMajors maps the release names NVD gives SQL Server ("cpe:...:microsoft:sql_server:2014:sp3") to the major of
@@ -143,7 +166,8 @@ func sqlServerRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool)
 // schemeClash reports whether the range and the version are written in two different schemes, so that ordering
 // them means nothing: one side starts with a year or a build-sized number (2016, 1607) and the other with a small
 // one (16.0.1, 10.0.14393), or one side starts with a date or timestamp written as one number (20221005, 20251015172955)
-// and the other with a number of another length (a year "2023-03-20", a date of another precision). Unparseable sides are
+// and the other with a number of another length (a year "2023-03-20", a date of another precision), or the version is a build number
+// alone ("268273") beside dotted releases ("2023.5.4"). Unparseable sides are
 // left to the ordinary comparison (it answers Unknown).
 func schemeClash(r VersionRange, ver string) bool {
 	sv, ok := parseVersion(ver)
@@ -155,7 +179,7 @@ func schemeClash(r VersionRange, ver string) bool {
 			continue
 		}
 		bv, ok := parseVersion(b)
-		if ok && ((bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) || dateSized(bv.rel[0], sv.rel[0])) {
+		if ok && ((bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) || dateSized(bv.rel[0], sv.rel[0]) || len(sv.rel) == 1 && sv.rel[0] >= 10_000 && len(bv.rel) > 1) {
 			return true
 		}
 	}
@@ -256,7 +280,7 @@ func laterThan(c CPE, lit, ver string) bool {
 		rl, ru, rok := javaRelease(ver)
 		return ok && rok && (rl > el || rl == el && ru > eu)
 	}
-	return laterRelease(lit, ver)
+	return laterRelease(lit, javaPlain(VersionRange{StartIncl: lit}, ver))
 }
 
 // lineOrder compares the release line of the software version ver with that of lit, the one version an exact NVD configuration c
@@ -323,6 +347,18 @@ func javaNumberedApart(ver string) bool {
 	return ok && l <= 8
 }
 
+// javaQuarterPast says ver, a build of Java 8 or older whoever made it, is of a later quarter than the release an Oracle row names or ends
+// at. Each quarter's updates stand about ten above the last one's (8u492 and Oracle's 8u491, then 8u502 and 8u501), and those of one quarter
+// have never been five apart (8u345 beside Oracle's 8u341), so an update ten above is no build of that quarter.
+func javaQuarterPast(c CPE, af Affected, ver string) bool {
+	line, update, ok := javaRelease(cmp.Or(af.Range.EndExcl, af.Range.EndIncl))
+	if lit, _, exact := exactRow(af); exact {
+		line, update, _, ok = javaEntry(c, lit)
+	}
+	l, u, okV := javaRelease(ver)
+	return ok && okV && l == line && update < math.MaxUint64-10 && u >= update+10
+}
+
 // oracleBuilt says the line is Oracle's own build of Java SE: the catalogue reads Oracle's installer names ("Java 8 Update 491",
 // "Java(TM) SE Development Kit 8u511": productid Distribution "Oracle"). A build its name does not tell (no distribution stated, a row
 // resolved by its CPE alone) is not known to be Oracle's.
@@ -361,12 +397,12 @@ func leadingRelease(s string) ([]uint64, bool) {
 // OpenSSH's "9.6p1", "8.0.3 build-24022510") is a step inside that release, so it never makes a version later than a higher release
 // number nor earlier than a lower one: 8.0.3 is later than esxi:6.5:update1 and DSM 7.2.1-69057-5 than 4.3-3810, while 8.0.3 is not
 // later than esxi:8.0:update_3 (the same release numbers). Never later: a version that does not start with a release number ("v7.2",
-// "r28.3.9", an epoch), a release named by its year or a build-sized number ("2016" of Exchange or ColdFusion against a typed
-// "2019"), and two ways of writing versions (schemeClash).
+// "r28.3.9", an epoch), a release named by its year or a build-sized number alone ("2016" of Exchange or ColdFusion against a typed
+// "2019"; "2023.2.1" is a release number like any other), and two ways of writing versions (schemeClash).
 func laterRelease(lit, ver string) bool {
 	ln, okL := leadingRelease(lit)
 	rn, okR := leadingRelease(ver)
-	if !okL || !okR || ln[0] >= 1000 || schemeClash(VersionRange{StartIncl: joinRelease(ln)}, joinRelease(rn)) {
+	if !okL || !okR || len(ln) == 1 && ln[0] >= 1000 || schemeClash(VersionRange{StartIncl: joinRelease(ln)}, joinRelease(rn)) {
 		return false
 	}
 	for i, n := range ln {
@@ -448,6 +484,33 @@ var javaWinRE = regexp.MustCompile(`^([5-8])\.0\.(\d+)(?:\.\d+)?$`)
 
 // javaUnderscoreRE is the version Java SE 5 to 8 reports itself ("java -version"): "1.8.0_491".
 var javaUnderscoreRE = regexp.MustCompile(`^1\.([5-8])\.0_(\d+)(?:-b\d+)?$`)
+
+// javaBuildRE is Java 8 as the makers of OpenJDK builds number it for Windows: "8.0.514.5", "1.8.0.514" (the update as it is).
+var javaBuildRE = regexp.MustCompile(`^(?:1\.)?8\.0\.\d{1,3}(?:\.\d{1,3})?$`)
+
+// javaUpdate is version ver of line s as Java writes its release 8 and older, "1.8.0_514", when a build of OpenJDK numbers it another way
+// (the catalogue's version_map); Oracle's own form ("8.0.4910.10") and every other version stay as they are.
+func javaUpdate(s Software, ver string) string {
+	if !javaBuildRE.MatchString(ver) {
+		return ver
+	}
+	if p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE); ok && p.Scheme == "java" {
+		if v := p.Canonical(ver); !strings.Contains(v, "-b") {
+			return v
+		}
+	}
+	return ver
+}
+
+// javaPlain is ver as range r numbers Java: a bound that begins with the feature release ("before 8", "11 to 11.0.18") is no bound of
+// "1.8.0_514", which it calls 8.0.514.
+func javaPlain(r VersionRange, ver string) string {
+	m := javaUnderscoreRE.FindStringSubmatch(ver)
+	if m == nil || slices.ContainsFunc([]string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl}, func(b string) bool { return strings.HasPrefix(b, "1.") }) {
+		return ver
+	}
+	return m[1] + ".0." + m[2]
+}
 
 // javaRelease reads a Java SE version as its line and update: "8.0.4910.10" and "1.8.0_491" are line 8 update 491; "17.0.10" is
 // line 17 (from Java 9 on the version is the release, later than every update of an earlier line).

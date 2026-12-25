@@ -30,6 +30,12 @@
 - **GUI** `AssistantPage.tsx` reads `hooks[].step`: only `question` is "The AI was not asked", `answer` is "the answer was held back"; changing a value = changing `contract.ts` (`AskHookHit`), `api/openapi.json`, `core/api/oas`, the mock.
 - `notIDForms` loosens the ID-number finder for every call (question, data, tool result, memory, knowledge base): adding a form = a run of ID-number digits that can slip through; keep `TestContract_INV12_IDNumbersInEveryFormAreBlocked`, `TestIDNumbersAndTheFormsTheyAreNot` and `TestPersonalDataNextToVersionsIsStillFound` (every ID-number string placed next to each form) green; a new form needs a word in `formNeeds` so that 1 MiB of text still finishes well under `HookTimeout`.
 
+## Modifying: the runs of the log jobs (`logruns.go`, `loglimits.go`, `JobSpec.LogRun`/`Answer`, `logAllowance` in `budget.go`, `hooks_lines.go`)
+- **The AI watch, the AI check and the test of a model** (inside the module) are the callers: they queue (`queueLogRun`), claim (`claimLogRun`), finish in the Store of `RunJob` (`finishLogRun`) or retry (`retryLogRun` with `logRunCause(err)`), and ask `logAllowance` before a run, a person's before it is queued. Changing a reason code or an order changes what their pages say.
+- **`ai_log_run`** has an export policy row (`modules/core/export_policy.go`): a new column must be added there.
+- **Every job that is not a log job**: `autoStop` moves where its scheduled runs stop (`scheduledPause`, `AutoReadState().Paused`); a share or the order of the sums changes when response plans, the automatic reading and research pause.
+- **Lines** reach a model only as `SourceLogLines` or as the result of a tool with `lines: true`; a block of log text under another source goes through the built-in checks and can stop a run.
+
 ## Modifying: `Router.Candidates(job) ([]Profile, []string)` (choosing primary/fallback, INV-3)
 - Every `RunJob`. Changing the logic that excludes cloud profiles → may leak internal data; the INV-3 tests must stay green.
 
@@ -98,7 +104,7 @@
 
 ### Router, meter, profile: additional functions
 - `Router.SetConfig(profiles, assignments)`, `Router.Probe(ctx, profile, now)`; `NewRouter` rechecks every profile; each attempt inside `Call` rereads the current settings. `Service` calls `SetConfig` after every change of profile/assignment/`internal_only`.
-- `Meter.Reserve(profileID, profileCap, estimate) (*Reservation, error)` + `Reservation.Settle/Cancel`; `Meter.Record` now only remains for a call without a reservation.
+- `Meter.Reserve(profileID, profileCap, estimate) (*Reservation, error)` + `Reservation.Settle/Cancel` (the input as charged, `chargedInput`); `Meter.Record` now only remains for a call without a reservation.
 - `Profile.AnthropicVersion`; `provider.Config.InternalOnly`, `provider.IsInternalAddr`; `provider.ErrRefused` (+ `Error.Category`, `Error.Usage`), `Response.Raw`/`Message.Raw` (the assistant content of Anthropic, replayed verbatim).
 - `Tool.Public`, `Tool.ConnectorID`; `Offered` returns exactly the tool that `ForModel` handed out (with `ConnectorID`).
 - `HookRunner.RunPersonalData`, `WrapToolResult(ctx, hooks, prompt, tool, content)`, `PromptInput.WithTools`, `MaxCustomHooks`, `MaxRegexProgram`.

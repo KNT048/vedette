@@ -782,6 +782,13 @@ describe('core: privacy (S-CORE-4)', () => {
     expect(screen.queryByText(/Sending every hour/)).toBeNull()
   })
 
+  it('says what the box keeps about people from the logs, and that the AI model reads log lines', async () => {
+    renderApp('/settings/privacy')
+    const table = await screen.findByRole('table', { name: 'Data flows that leave the box' })
+    expect(within(table).getByText('What each job needs, log lines included, to your provider with your key.')).toBeInTheDocument()
+    expect(await screen.findByText('What the box keeps about people.')).toBeInTheDocument()
+  })
+
   it('flows 8 and 9 follow the module state', async () => {
     setModule('exposure', false)
     renderApp('/settings/privacy')

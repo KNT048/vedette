@@ -1144,16 +1144,19 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
 	}
 	// what each named product gets: its own lines, else its first dated sibling's under its own name and the sibling's (the release a
-	// device runs is matched under either)
+	// device runs is matched under either). Neither which product borrows first nor which entry of the batch spells a name first may
+	// show in what an entry gets: an entry that reads otherwise after a write that changed nothing has its devices matched again.
 	gets := map[string][]string{}
+	own := maps.Clone(byKey) // a sibling lends its own lines alone, never borrowed ones
 	for k, others := range siblings {
-		if _, ok := byKey[k]; ok {
+		if _, ok := own[k]; ok {
 			gets[k] = []string{k}
 			continue
 		}
 		for _, s := range others {
-			if pr, ok := byKey[s]; ok {
-				byKey[k] = findings.ProductReleases{Product: findings.ProductRef{Vendor: asked[k].Vendor, Product: asked[k].Product}, Lines: pr.Lines}
+			if pr, ok := own[s]; ok {
+				vendor, product, _ := strings.Cut(k, "|")
+				byKey[k] = findings.ProductReleases{Product: findings.ProductRef{Vendor: vendor, Product: product}, Lines: pr.Lines}
 				gets[k] = []string{k, s}
 				break
 			}

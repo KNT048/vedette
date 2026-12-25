@@ -29,10 +29,12 @@ import (
 //     change of the findings (Service.changed: a match pass, a person's action), every pull that moved the feeds (FeedsMoved) and
 //     every change of a device the lists show (DevicesChanged), whether or not anyone looks; the writes and device changes once they
 //     are quiet (a match pass writes device after device), a pull at once. The new answer replaces the kept one when it is done.
-//   - After a person's own action (a write or a device change made in a person's request) or a change of what the AI reads allow
-//     (ReadState), the next request computes the answer, or waits for a computation started after the change: what the person did
-//     shows at once. After any other change the request gets the kept answer at once with stale set, and the page asks again a few
-//     seconds later; asking does not hurry the background.
+//   - After a person's own action (a write or a device change made in their request) their next request, and after a change of what the
+//     AI reads allow (ReadState) every request, computes the answer or waits for a computation started after the change: what the
+//     person did shows to them at once. After any other change, another person's among them, the request gets the kept answer at once
+//     with stale set, and the page asks again a few seconds later; asking does not hurry the background.
+//   - Requests that need a newer answer share one computation, and at most keptAtOnce of a list run at the same time: a pass that
+//     writes device after device, or several people at work, never makes each request compute the list for itself.
 //   - An answer older than keptTTL (device names and other modules' data it shows) is served as it is and renewed in the background.
 //   - A failed computation is tried again after a growing wait; after keptFailures in a row a request gets the error, as Home does.
 //   - Only a box that never kept one of these answers (its first start, or a kept body of another build's shape) answers 503
@@ -49,6 +51,8 @@ const (
 	keptBackoffMax  = 5 * time.Minute
 	keptRetry       = 2 // seconds: Retry-After of findings_preparing
 	keptPreparingID = "findings_preparing"
+
+	keptAtOnce = 2 // computations of one list at the same time
 
 	keptOpened    = 3                  // the lists people opened that stay kept beside the defaults, the last asked for
 	keptOpenedFor = 7 * 24 * time.Hour // how long one nobody asks for stays
@@ -165,7 +169,8 @@ type keptEntry struct {
 	opened bool      // no default: a list people opened (keptOp.opens)
 	asked  time.Time // when an opened one was last asked for
 
-	flight   *keptFlight // the computation running, if any
+	flight   *keptFlight // the computation started last, while it runs
+	running  int         // the computations of it that run
 	failures int         // failed computations in a row, the last error and when the next may start
 	lastErr  error
 	retryAt  time.Time // on the wall clock, as the timer that tries again then
@@ -188,6 +193,7 @@ type keptReads struct {
 	order   []*keptEntry          // the defaults in keptDefaults' order, then the opened ones; replaced, never changed in place
 	outside uint64                // FeedsMoved, DevicesChanged and PublicChanged calls
 	person  uint64                // changes made in a person's request
+	acted   map[string]uint64     // the last of them each person made, by their id: what their own requests must show
 	seq     uint64                // computations started
 
 	once    sync.Once     // fnd_reads_kept read
@@ -218,7 +224,7 @@ func (c serviceLife) Done() <-chan struct{}       { return c.base.Done() }
 func (c serviceLife) Err() error                  { return c.base.Err() }
 
 func newKeptReads(base context.Context, s *Service) *keptReads {
-	k := &keptReads{svc: s, base: base, m: map[string]*keptEntry{}, urgent: make(chan struct{}, 1)}
+	k := &keptReads{svc: s, base: base, m: map[string]*keptEntry{}, acted: map[string]uint64{}, urgent: make(chan struct{}, 1)}
 	for _, d := range keptDefaults {
 		raw, err := json.Marshal(d.args)
 		if err != nil {
@@ -345,7 +351,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	rs := k.svc.ReadState(ctx)
 	now := k.svc.now()
 	k.mu.Lock()
-	cur := k.stateNow(rs)
+	cur, mine := k.stateNow(rs), k.actedBy(ctx)
 	switch {
 	case e.body != nil && e.state == cur:
 		body, old := e.body, now.Sub(e.at) >= keptTTL || now.Before(e.at)
@@ -354,36 +360,35 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 			k.wake(ctx, false)
 		}
 		return body, false, nil
-	case e.body != nil && (e.state.person != cur.person || e.state.gen != staleGen && e.state.rs != cur.rs):
-		// a person's own change (also right after a restart), or what the AI reads allow changed: the answer computed after it
-		f := k.flightLocked(ctx, e, cur)
+	case e.body != nil && (e.state.person < mine || e.state.gen != staleGen && e.state.rs != cur.rs):
+		// this person's own change (also right after a restart), or what the AI reads allow changed: the answer computed after it
 		old := e.body
+		f, err := k.flightAfter(ctx, e, mine, rs)
 		k.mu.Unlock()
+		if err != nil {
+			return nil, false, err
+		}
 		select {
 		case <-f.done:
 		case <-ctx.Done():
 			return nil, false, ctx.Err()
 		}
-		if f.err == nil {
-			return f.body, false, nil
-		}
 		k.mu.Lock()
-		failures := e.failures
+		failures, later := e.failures, k.stateNow(rs) != f.state
 		k.mu.Unlock()
+		if f.err == nil {
+			return f.body, later, nil // later: the system changed something since it started, and a newer answer is coming
+		}
 		if failures >= keptFailures {
 			return nil, false, f.err
 		}
 		return old, true, nil
-	case e.body != nil && e.state.gen == staleGen: // a previous run's answer: shown at once, the new one in the background
-		body := e.body
-		k.mu.Unlock()
-		k.wake(ctx, true)
-		return body, true, nil
 	case e.body != nil:
-		// the system changed the findings, or a pull or a device moved: the kept answer now, the new one in the background
-		body, failures, lastErr := e.body, e.failures, e.lastErr
+		// the system or another person changed the findings, a pull or a device moved, or a previous run kept it: the kept answer now, the
+		// new one in the background
+		body, failures, lastErr, before := e.body, e.failures, e.lastErr, e.state.gen == staleGen
 		k.mu.Unlock()
-		k.wake(ctx, false) // after failures too: the pass tries again once the wait is over
+		k.wake(ctx, before) // after failures too: the pass tries again once the wait is over
 		if failures >= keptFailures {
 			return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
 		}
@@ -410,6 +415,42 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	return nil, false, ErrPreparing{Done: done, Total: total}
 }
 
+// actedBy is the last change the person of ctx made (k.person after it), 0 for none. k.mu is held.
+func (k *keptReads) actedBy(ctx context.Context) uint64 {
+	p, _ := server.PrincipalFrom(ctx)
+	return k.acted[p.ID]
+}
+
+// personChanged counts a change made in a person's request; a change of the system counts nothing here. k.mu is held.
+func (k *keptReads) personChanged(ctx context.Context) {
+	if p, ok := server.PrincipalFrom(ctx); ok {
+		k.person++
+		k.acted[p.ID] = k.person
+	}
+}
+
+// flightAfter is a computation of e that shows the person's change mine under rs: the one started last when it began after that change,
+// else a new one, once fewer than keptAtOnce run. k.mu is held, and let go while it waits.
+func (k *keptReads) flightAfter(ctx context.Context, e *keptEntry, mine uint64, rs ReadState) (*keptFlight, error) {
+	for {
+		f := e.flight
+		if f != nil && f.state.person >= mine && f.state.rs == rs {
+			return f, nil
+		}
+		if f == nil || e.running < keptAtOnce {
+			return k.flightLocked(ctx, e, k.stateNow(rs)), nil
+		}
+		k.mu.Unlock()
+		select {
+		case <-f.done:
+			k.mu.Lock()
+		case <-ctx.Done():
+			k.mu.Lock()
+			return nil, ctx.Err()
+		}
+	}
+}
+
 // flightLocked is the computation of e under cur: the one running when it started under cur, else a new one. It runs apart from the
 // request that started it (a person leaving the page ends nothing), within keptTimeout. k.mu is held.
 func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptState) *keptFlight {
@@ -419,6 +460,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 	k.seq++
 	seq, f := k.seq, &keptFlight{state: cur, done: make(chan struct{})}
 	e.flight = f
+	e.running++
 	at := k.svc.now()
 	go func() {
 		cctx, cancel := context.WithTimeout(k.life(ctx), keptTimeout)
@@ -434,6 +476,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 			body, err = nil, errPartial
 		}
 		f.body, f.err = body, err
+		e.running--
 		if e.flight == f {
 			e.flight = nil
 		}
@@ -465,31 +508,26 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 }
 
 // changed counts a write of the service (Service.changed): a pass once the writes are quiet, from the first request or StartKept on;
-// a person's write makes the next request compute its answer.
+// a person's write makes their next request compute its answer.
 func (k *keptReads) changed(ctx context.Context) {
 	if !k.started.Load() {
 		return
 	}
-	if _, person := server.PrincipalFrom(ctx); person {
-		k.mu.Lock()
-		k.person++
-		k.mu.Unlock()
-	}
+	k.mu.Lock()
+	k.personChanged(ctx)
+	k.mu.Unlock()
 	k.asks.Add(1)
 	k.wake(ctx, false)
 }
 
 // outsideChanged counts a change of what the lists read outside the findings (a pull, a device's name or state): every kept answer is
-// computed again; urgent: at once, else once such changes are quiet (a scan changes device after device). A person's change makes the
+// computed again; urgent: at once, else once such changes are quiet (a scan changes device after device). A person's change makes their
 // next request compute its answer.
 func (k *keptReads) outsideChanged(ctx context.Context, urgent bool) {
 	k.start(ctx)
-	_, person := server.PrincipalFrom(ctx)
 	k.mu.Lock()
 	k.outside++
-	if person {
-		k.person++
-	}
+	k.personChanged(ctx)
 	k.mu.Unlock()
 	k.asks.Add(1)
 	k.wake(ctx, urgent)

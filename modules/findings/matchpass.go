@@ -236,7 +236,7 @@ type matchSet struct {
 	// names find them by (productid.ListedName.Keys); read when a device with such a program is first asked for (named).
 	nameOnce  sync.Once
 	listNames []nameEntries
-	byName    map[string][]int32
+	byName    map[string][]int
 	// backlog and recent are the CVEs of the set's backlog and recent entries (Service.judgedParts), split once per pass at splitAt;
 	// every device's entries are split at the same time, so an entry that ages out of RecentKEV during the pass stays in one part.
 	splitOnce       sync.Once
@@ -384,13 +384,13 @@ func (m *matchSet) forDevice(a Asset) []Vuln {
 // nameEntries is a name the catalogue's entries give a product, and those entries.
 type nameEntries struct {
 	name *productid.ListedName
-	at   []int32
+	at   []int
 }
 
 // named are the catalogue's entries one of whose rows a further name of n reaches; an entry may repeat.
 func (m *matchSet) named(n *productid.Names) (out []int) {
 	m.nameOnce.Do(func() {
-		m.byName = map[string][]int32{}
+		m.byName = map[string][]int{}
 		seen := map[[2]string]int{}
 		listed := map[int]bool{}
 		for _, i := range m.listed {
@@ -407,13 +407,13 @@ func (m *matchSet) named(n *productid.Names) (out []int) {
 					seen[[2]string{l.Vendor, l.Product}] = at
 					m.listNames = append(m.listNames, nameEntries{name: l})
 					for _, k := range l.Keys() {
-						if x := m.byName[k]; len(x) == 0 || x[len(x)-1] != int32(at) {
-							m.byName[k] = append(x, int32(at))
+						if x := m.byName[k]; len(x) == 0 || x[len(x)-1] != at {
+							m.byName[k] = append(x, at)
 						}
 					}
 				}
-				if e := m.listNames[at].at; len(e) == 0 || e[len(e)-1] != int32(i) {
-					m.listNames[at].at = append(e, int32(i))
+				if e := m.listNames[at].at; len(e) == 0 || e[len(e)-1] != i {
+					m.listNames[at].at = append(e, i)
 				}
 			})
 		}
@@ -421,9 +421,7 @@ func (m *matchSet) named(n *productid.Names) (out []int) {
 	for _, k := range n.Keys() {
 		for _, x := range m.byName[k] {
 			if n.Reaches(m.listNames[x].name) {
-				for _, i := range m.listNames[x].at {
-					out = append(out, int(i))
-				}
+				out = append(out, m.listNames[x].at...)
 			}
 		}
 	}

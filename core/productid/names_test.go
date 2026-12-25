@@ -100,7 +100,7 @@ func TestReviewedNames_AreRead(t *testing.T) {
 			} else {
 				packages[k] = true
 			}
-			n := PackageNames(x, "", observe.PkgMeta{})
+			n := PackageNames(x, observe.PkgMeta{})
 			for _, l := range p.Listed {
 				if !reaches(n, l.Vendor, l.Product) {
 					t.Errorf("package %s is not read as its list name %s:%s", x, l.Vendor, l.Product)

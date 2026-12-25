@@ -7,8 +7,6 @@ import (
 	"github.com/knt048/vedette/core/observe"
 )
 
-const firewallMAC = "00:1b:17:00:01:02" // an IEEE block of Palo Alto Networks
-
 // A device that states its system in its SNMP answer has that system as a software line, for a maker no row of network-os.json names;
 // an announcement of a system counts on its maker's card only.
 func TestStatedSystemIsALine(t *testing.T) {

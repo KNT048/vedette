@@ -12,12 +12,13 @@ import (
 	"github.com/knt048/vedette/content/programs"
 )
 
-// A program often calls itself by more words than the lists do: its version in the middle, a release channel, an edition, an installer's
-// word ("Acme Server 7.0.4 2008R2Plus SSL (64 bit)", "Acme Reader Beta", "Acme Studio Community 2022"). A list often files a program under
-// another vendor than the company that signs its installer: the maker's longer or shorter name (amazon for "Amazon Web Services"), or the
-// project's own name (vim of vim). And some names no rule joins: a former owner, a renamed product. Names are all of these for one
-// program: general rules for any maker, and the reviewed table content/programs for what the rules cannot see. A list's name, ProductStem,
-// LooseKey and the stored keys stay as they are: the matcher reads Names only where a line's own names say nothing.
+// Names are what the lists may call one program. A program often calls itself by more words than the lists do: its version in the middle,
+// a release channel, an edition, an installer's word ("Acme Server 7.0.4 2008R2Plus SSL (64 bit)", "Acme Reader Beta", "Acme Studio
+// Community 2022"). A list often files a program under another vendor than the company that signs its installer: the maker's longer or
+// shorter name (amazon for "Amazon Web Services"), or the project's own name (vim of vim). And some names no rule joins: a former owner,
+// a renamed product. Names hold all of these for one program: general rules for any maker, and the reviewed table content/programs for
+// what the rules cannot see. A list's name, ProductStem, LooseKey and the stored keys stay as they are: the matcher reads Names only
+// where a line's own names say nothing.
 type Names struct {
 	by     []makerNames // its names per maker it is said to be of: one for a program, several for a package (packageMakers)
 	wholes []string     // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)

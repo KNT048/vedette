@@ -894,7 +894,7 @@ func furtherNames(vendor, product, display, version, source, cpe string, package
 		}
 	}
 	if packaged && productid.Norm(vendor) == productid.Norm(product) { // no catalogue names it: the line is the package's name
-		return productid.PackageNames(product, version, meta, known...)
+		return productid.PackageNames(product, meta, known...)
 	}
 	return productid.LineNames(vendor, product, display, version, known...)
 }

@@ -98,9 +98,9 @@ func packageMakers(m observe.PkgMeta) []string {
 	return out
 }
 
-// PackageNames are the names of package pkg at version, which another party than the distribution built and m says who (Names of a program:
+// PackageNames are the names of package pkg, which another party than the distribution built and m says who (Names of a program:
 // LineNames). known are as LineNames'. nil when nothing names it.
-func PackageNames(pkg, version string, m observe.PkgMeta, known ...[2]string) *Names {
+func PackageNames(pkg string, m observe.PkgMeta, known ...[2]string) *Names {
 	makers := packageMakers(m)
 	return keptNames("\x01"+pkg+"\x00"+strings.Join(makers, "\x00"), known, func() *Names {
 		n := &Names{pkg: true, name: strings.Join(packageWords(pkg), " ")}

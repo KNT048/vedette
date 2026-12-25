@@ -74,7 +74,7 @@ func (n *lineNames) reaches(l *productid.ListedName) bool {
 	if n == nil {
 		return false
 	}
-	return n.Names.Reaches(l) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) }) &&
+	return n.Reaches(l) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) }) &&
 		!slices.ContainsFunc(n.apart, func(a *productid.ListedName) bool { return a.Vendor == l.Vendor && a.Product == l.Product })
 }
 
@@ -153,7 +153,7 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	}
 	var n *productid.Names
 	if vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product) { // no catalogue names it: the line is the package's name
-		n = productid.PackageNames(s.Product, s.Version, s.Meta, known...)
+		n = productid.PackageNames(s.Product, s.Meta, known...)
 	} else {
 		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
 	}

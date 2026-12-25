@@ -74,7 +74,7 @@ func TestPackageNames(t *testing.T) {
 		{"zufel", observe.PkgMeta{Home: "zufel-project.example"}, "zufelproject", "zufel", true},
 	} {
 		l := ListedNameOf(c.vendor, c.product)
-		n := PackageNames(c.pkg, "7.1.2", c.meta)
+		n := PackageNames(c.pkg, c.meta)
 		if got := n != nil && n.Reaches(&l); got != c.want {
 			t.Errorf("package %q (%+v) is %s|%s: %v, want %v", c.pkg, c.meta, c.vendor, c.product, got, c.want)
 		} else if got && !slices.ContainsFunc(n.Keys(), func(k string) bool { ks := l.Keys(); return slices.Contains(ks[:], k) }) {
@@ -87,7 +87,7 @@ func TestPackageNames(t *testing.T) {
 func TestPartOf_PackagesOfOneProduct(t *testing.T) {
 	t.Parallel()
 	m := observe.PkgMeta{Maint: "quillstack.example"}
-	a, b, c := PackageNames("fernwheel-server", "7.1", m), PackageNames("fernwheel-common-static", "7.1", m), PackageNames("fernwheel-static", "7.1", m)
+	a, b, c := PackageNames("fernwheel-server", m), PackageNames("fernwheel-common-static", m), PackageNames("fernwheel-static", m)
 	if a.PartOf(b) || !b.PartOf(a) || a.PartOf(c) == c.PartOf(a) || a.PartOf(a) {
 		t.Errorf("parts: server of common %v, common of server %v, server of static %v, static of server %v", a.PartOf(b), b.PartOf(a), a.PartOf(c), c.PartOf(a))
 	}

@@ -52,7 +52,7 @@ func TestTheGeneralReaderReadsSignInsInWordsTheMakersShare(t *testing.T) {
 			t.Errorf("%q: %+v", line, got)
 		}
 	}
-	if set.Reads("syslog-generic") != ReadsSignins || set.Reads("watchguard") != ReadsSignins || set.Reads("apache") != ReadsNone || set.Reads("linux-rsyslog") != ReadsNone {
+	if set.Reads("syslog-generic") != ReadsSignins || set.Reads("aruba-cx") != ReadsSignins || set.Reads("apache") != ReadsNone || set.Reads("linux-rsyslog") != ReadsNone {
 		t.Error("what is read by kind")
 	}
 }

@@ -977,7 +977,7 @@
     "leftOut_one": "{{count}} more step is not listed here. It is in Logs.",
     "leftOut_other": "{{count}} more steps are not listed here. They are in Logs.",
     "line": {
-      "show": "Show the log line",
+      "of": "Log line of {{time}}",
       "gone": "This line is no longer kept.",
       "label": "Log line",
       "loading": "Reading the line…"

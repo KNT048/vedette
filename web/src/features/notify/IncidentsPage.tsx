@@ -43,9 +43,11 @@ function Who({ c }: { c: Case }) {
   const { t } = useTranslation('notify')
   const i = c.items[0]!
   if (i.kind !== 'access') return null
-  const who = [i.account, i.address].filter(Boolean).join(' · ')
+  // each fact once: what the title says is not said again under it
+  const who = [i.account, i.address].filter((x) => x && !i.title.includes(x)).join(' · ')
+  if (!who && !asks(i)) return null
   return (
-    <span className="flex shrink-0 items-center gap-2">
+    <span className="flex flex-wrap items-center gap-2">
       {who ? <span className="text-meta text-muted [overflow-wrap:anywhere]">{who}</span> : null}
       {asks(i) ? <Chip tone="accent">{t('incidents.asks')}</Chip> : null}
     </span>
@@ -143,8 +145,8 @@ function Content() {
       return <><Checkbox checked={on === page.length ? true : on > 0 ? 'indeterminate' : false} onCheckedChange={(v) => set(v === true)} aria-label={t('bulk.selectPage', { count: page.length })} /><PageWatch ids={page} onChange={onPage} /></>
     }, cell: ({ row: { original: c } }) => pick(c) } satisfies ColumnDef<Case>] : []),
     { id: 'incident', header: t('incidents.col.incident'), accessorFn: (c) => [caseTitle(c), kindLabel(c), ...c.items.map((i) => i.title), ...c.devices.map((d) => d.name)].join(' '), cell: ({ row: { original: c } }) => (
-      <span className="flex min-w-0 items-center gap-2">
-        {title(c)}
+      <span className="grid min-w-0 gap-0.5">
+        <span className="flex min-w-0">{title(c)}</span>
         <Who c={c} />
       </span>
     ) },

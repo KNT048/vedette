@@ -47,7 +47,7 @@ function Content() {
                   <Section id="facts" title={t('detail.details')}>
                     <Card>
                       <Facts items={a.kind === 'access' ? [
-                        { label: t('detail.devices'), value: <DeviceLinks key={a.id} devices={a.devices} /> },
+                        ...(a.devices.length ? [{ label: t('detail.devices'), value: <DeviceLinks key={a.id} devices={a.devices} /> }] : []),
                         ...accessFacts(t, d),
                       ] : [
                         { label: t('detail.devices'), value: <DeviceLinks key={a.id} devices={a.devices} /> },

@@ -4,11 +4,13 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Copy } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
+import { ExpandToggle } from '@/components/common/ListParts'
 import { SeverityChip } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { CopyButton, Field, Textarea } from '@/components/ui/input'
+import { copyText, Field, Textarea } from '@/components/ui/input'
 import { dayOf, fmtDate, fmtDateTime, fmtTime } from '@/lib/format'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
@@ -30,9 +32,11 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   return (
     <>
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
-      <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
-        {denied ? <div className="rounded-md bg-danger-soft px-3 py-2 text-sm text-ink ring-1 ring-inset ring-exploited-line">{list}</div> : <div className="text-sm text-ink">{list}</div>}
-      </Part>
+      {a.status !== 'resolved' ? (
+        <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
+          {denied ? <div className="rounded-md bg-danger-soft px-3 py-2 text-sm text-ink ring-1 ring-inset ring-exploited-line">{list}</div> : <div className="text-sm text-ink">{list}</div>}
+        </Part>
+      ) : null}
       <Part id="why" title={t('access.why')}><p className="whitespace-pre-line text-sm text-ink">{a.what}</p></Part>
       <Part id="steps" title={t('access.steps')}><Steps key={a.id} d={d} /></Part>
     </>
@@ -161,9 +165,21 @@ function ProviderDialog({ d, error }: { d: IncidentDetail; error: ReturnType<typ
     <DialogContent title={t('access.q.unsureTitle')} description={t('access.q.unsureBody')}>
       <Field label={t('access.q.textLabel')} htmlFor="provider-text"><Textarea id="provider-text" readOnly rows={10} value={text} /></Field>
       <DialogFooter error={error}>
-        <CopyButton value={text} label={t('access.q.copy')} />
+        <CopyText text={text} />
       </DialogFooter>
     </DialogContent>
+  )
+}
+
+/** Copies the text and says whether it did. */
+function CopyText({ text }: { text: string }) {
+  const { t } = useTranslation('notify')
+  const [copied, setCopied] = useState<boolean | null>(null)
+  return (
+    <>
+      <span role="status" className={cn('self-center text-meta', copied === false ? 'text-danger' : 'text-muted')}>{copied === null ? '' : t(copied ? 'common:copied' : 'common:form.copyFailed')}</span>
+      <Button variant="primary" onClick={() => void copyText(text).then(setCopied)}><Copy />{t('access.q.copy')}</Button>
+    </>
   )
 }
 
@@ -208,7 +224,7 @@ function Step({ s, day, gap, showSource }: { s: IncidentStep; day: string | null
           {strong ? <SeverityChip severity={s.level} /> : null}
           <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
-          {s.line ? <Button size="sm" variant="link" className="text-meta" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t('access.line.show')}</Button> : null}
+          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
           {s.line && open ? <Line line={s.line} /> : null}
         </div>
       </div>

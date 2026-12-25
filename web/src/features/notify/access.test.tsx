@@ -25,7 +25,9 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(text.indexOf('Check when you can')).toBeGreaterThan(text.indexOf('admin signed in to FW-HQ'))
     // the question makes a medium incident one that needs you; a medium one without a question waits
     expect(text.indexOf('The sign-in page of FW-HQ')).toBeGreaterThan(text.indexOf('Check when you can'))
-    expect(within(table).getByText('admin · 198.51.100.77')).toBeInTheDocument()
+    // what the title already says is not repeated under it; the address of the scanning computer is not in its title
+    expect(within(table).getByText('192.168.10.105')).toBeInTheDocument()
+    expect(within(table).queryByText('admin · 198.51.100.77')).not.toBeInTheDocument()
     expect(within(table).getAllByText('Question for you').length).toBeGreaterThan(0)
     expect(screen.getByRole('radio', { name: /^Sign-ins and changes/ })).toBeInTheDocument()
   })
@@ -72,14 +74,16 @@ describe('notify: incidents of sign-ins and changes', () => {
   })
 
   it('Not sure gives a text for the IT provider and leaves the question open', async () => {
+    const user = userEvent.setup() // gives the page a clipboard
     await open('in-acc-admin')
-    await userEvent.click(within(card()).getByRole('button', { name: 'Not sure' }))
+    await user.click(within(card()).getByRole('button', { name: 'Not sure' }))
     const dialog = await screen.findByRole('dialog')
     const text = within(dialog).getByRole('textbox', { name: 'Text for your IT provider' })
     expect((text as HTMLTextAreaElement).value).toContain('admin signed in to FW-HQ from 198.51.100.77')
     expect((text as HTMLTextAreaElement).value).toContain('/incidents/in-acc-admin')
-    expect(within(dialog).getByRole('button', { name: 'Copy the text' })).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Copy the text' }))
+    expect(await navigator.clipboard.readText()).toContain('/incidents/in-acc-admin')
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(card()).toHaveTextContent('marked "Not sure"'))
     expect(within(card()).getByRole('button', { name: 'Yes, it was us' })).toBeEnabled()
   })
@@ -134,7 +138,7 @@ describe('notify: incidents of sign-ins and changes', () => {
       : HttpResponse.json({ items: answer === 'gone' ? [] : [{ id: '1', ts: new Date().toISOString(), source_id: 'ls-1', source_name: 'FW-HQ', line: 'type=event user="admin" action=login', host: null, app: null, message: 'x' }] })))
     await open('in-acc-takeover')
     const first = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')[0]!
-    const toggle = within(first).getByRole('button', { name: 'Show the log line' })
+    const toggle = within(first).getByRole('button', { name: /^Log line of / })
     await userEvent.click(toggle)
     expect(await within(first).findByRole('alert')).toHaveTextContent('could not read the line')
     answer = 'line'
@@ -143,7 +147,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     answer = 'gone'
     const second = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')[1]!
-    await userEvent.click(within(second).getByRole('button', { name: 'Show the log line' }))
+    await userEvent.click(within(second).getByRole('button', { name: /^Log line of / }))
     expect(await within(second).findByText('This line is no longer kept.')).toBeInTheDocument()
   })
 
@@ -166,6 +170,7 @@ describe('notify: incidents of sign-ins and changes', () => {
     await open('in-acc-yes')
     expect(screen.getByText(/it@acme\.example answered that it was you/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Yes, it was us' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Do this' })).not.toBeInTheDocument()
   })
 
   it('the drawer of an access incident has the question and the steps', async () => {

@@ -27,6 +27,25 @@ const visible = (l: ReturnType<Page['locator']>) => l.locator('visible=true').fi
 const APPROVE = 'Approve actions from this channel'
 
 test.describe('notify: incidents (S-ALERT-3)', () => {
+  test('sign-ins and changes: what needs you comes first, the question is answered, the page is accessible', async ({ page }) => {
+    const errors = collectErrors(page)
+    await startWithSample(page)
+    await page.goto('/incidents')
+    await expect(visible(page.getByText(/^Needs you now/))).toBeVisible()
+    await visible(page.getByRole('link', { name: /^admin signed in to FW-HQ/ })).click()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Was this you or your IT provider?' })).toBeVisible()
+    await page.goto('/incidents/in-acc-admin')
+    await expect(page.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveCount(2)
+    await expectAccessible(page, 'a question')
+    await noHorizontalScroll(page)
+    await page.getByRole('button', { name: 'No, it was not us' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'No, it was not us' }).click()
+    await expect(page.getByRole('region', { name: 'Do this now' })).toBeVisible()
+    await expect(page.getByText(/answered that it was not you/)).toBeVisible()
+    await expectAccessible(page, 'answered no')
+    expect(errors).toEqual([])
+  })
+
   test('list, filter by kind and status, open the detail, come back with Back', async ({ page }) => {
     const errors = collectErrors(page)
     await startWithSample(page)

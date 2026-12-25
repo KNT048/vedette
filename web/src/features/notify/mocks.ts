@@ -151,7 +151,7 @@ export function accessIncidents(): StoredIncident[] {
       steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in over the VPN from ${a}`, { account: 'marta', address: a })) }),
     make({ id: 'in-acc-yes', severity: 'medium', asset_ids: [], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
       title: 'marta signed in over the VPN from a new address',
-      what: 'A new place can mean somebody else uses the account.', action: 'Nothing: it was them.',
+      what: 'A new place can mean somebody else uses the account.', action: 'Ask marta where she signed in from.',
       question: { ...ask('signin', 'marta', '198.51.100.9', 'vpn'), answer: 'yes' as const, answered_by: 'it@acme.example', answered_at: at(30) },
       steps: [step(at(31), 'signin', 'medium', 'marta signed in over the VPN from 198.51.100.9', { account: 'marta', address: '198.51.100.9' })] }),
     make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-web01'], account: 'backup-admin', address: '203.0.113.90',

@@ -282,9 +282,9 @@ func TestHeldNotes_FollowTheData(t *testing.T) {
 	}
 }
 
-// With the pull jobs running, a read that finds the sentence older than its data shows it and wakes the light lane, which counts it
-// again once; no request counts a sentence twice, and nothing is counted for a read whose sentence is current.
-func TestHeldNotes_AnOlderSentenceIsShownWhileTheLaneCountsAgain(t *testing.T) {
+// With the pull jobs running no read counts: one that finds no sentence (right after a start), or one older than its data, shows what
+// there is and wakes the light lane, which counts it once; nothing is counted for a read whose sentence is current.
+func TestHeldNotes_TheLaneCountsAndAReadNeverWaits(t *testing.T) {
 	t.Parallel()
 	e, _ := pullEnv(t)
 	e.only()
@@ -303,8 +303,16 @@ func TestHeldNotes_AnOlderSentenceIsShownWhileTheLaneCountsAgain(t *testing.T) {
 			t.Fatalf("%q, lane woken %v; want %q, %d times", got, w.all(), want, woken)
 		}
 	}
-	read(first, 0)
-	read(first, 0)
+	lane := func() {
+		t.Helper()
+		if err := e.svc.RunPull(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read("", 1)
+	lane()
+	read(first, 1)
+	read(first, 1)
 	e.setNow(e.clock().Add(time.Minute))
 	write(t, e.db, func(tx *sql.Tx) error { // the CISA list gains the other CVE
 		if _, _, err := applyVulns(t.Context(), tx, epoch0, kevFeedID, []Vuln{vuln("CVE-2025-1111", "Haxx", "curl", "2026-11-03")}, false); err != nil {
@@ -312,9 +320,7 @@ func TestHeldNotes_AnOlderSentenceIsShownWhileTheLaneCountsAgain(t *testing.T) {
 		}
 		return recordOutcome(t.Context(), tx, kevFeedID, outcome{Started: e.clock(), Finished: e.clock(), OK: true, NotModified: true})
 	})
-	read(first, 1)
-	if err := e.svc.RunPull(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	read(second, 1)
+	read(first, 2)
+	lane()
+	read(second, 2)
 }

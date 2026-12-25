@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import type { z } from 'zod'
 import { api } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
 import { MAX_SEEN } from './contract'
-import type { AlertTrigger, AlertTriggerView, VulnerabilityTriggerView, EmailSignin, EmailSigninStart, FindingNotices, HistoryItem, HistoryResponse, IncidentDetail, IncidentsResponse, IncidentStatus, Channel, ChannelInput, ChannelsResponse, ChannelType, Quiet, TestResult, LinkApprover, LinkApprovers, ZaloContacts, ZaloFound, ZaloLogin, TelegramChat, UnsentNotice } from './types'
+import type { LinesResponse as Lines } from '@/features/logs/contract'
+import type { AlertTrigger, AlertTriggerView, VulnerabilityTriggerView, EmailSignin, EmailSigninStart, FindingNotices, HistoryItem, HistoryResponse, IncidentDetail, IncidentsResponse, IncidentStatus, Channel, ChannelInput, ChannelsResponse, ChannelType, Quiet, TestResult, LinkApprover, LinkApprovers, ZaloContacts, ZaloFound, ZaloLogin, TelegramChat, UnsentNotice, AnswerValue } from './types'
+
+type LinesResponse = z.infer<typeof Lines>
 
 export const INCIDENTS_KEY = ['notify', 'incidents']
 // The page reads it again by itself (useLiveRead), which holds off while the person works on the rows: no reconnect refetch.
@@ -28,6 +32,21 @@ function useInvalidating<V, R>(fn: (v: V) => Promise<R>) {
 export const useBulkIncidents = () => useInvalidating((v: { ids: string[]; status: 'acknowledged' | 'resolved'; note?: string }) =>
   api.post<{ updated: number; already_resolved: number; already_acknowledged: number }>('/notify/incidents/status', v))
 export const useSetStatus = () => useInvalidating(({ id, status, note }: { id: string; status: IncidentStatus; note?: string }) => api.patch<IncidentDetail>(`/notify/incidents/${encodeURIComponent(id)}`, { status, note }))
+/** The answer to the question of an access incident. A state the person has not seen (409 changed) is read again before they answer. */
+export function useAnswerIncident(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { answer: AnswerValue; remember?: 'address' | 'account'; seen_rev: number }) => api.post<IncidentDetail>(`/notify/incidents/${encodeURIComponent(id)}/answer`, v),
+    onSuccess: (d) => {
+      qc.setQueryData(['notify', 'incident', id], d)
+      void qc.invalidateQueries({ queryKey: INCIDENTS_KEY })
+      void qc.invalidateQueries({ queryKey: ['findings', 'model', 'overview'] })
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: ['notify', 'incident', id] }),
+  })
+}
+/** The stored log line behind a step; read only when the person opens it. */
+export const useLogLine = (ref: string, enabled: boolean) => useQuery({ queryKey: ['logs', 'lines', ref], queryFn: () => api.get<LinesResponse>(`/logs/lines?refs=${encodeURIComponent(ref)}`), enabled, retry: false })
 export const useResend = () => useInvalidating((id: string) => api.post<HistoryItem>(`/notify/history/${encodeURIComponent(id)}/resend`))
 /** Marks messages that did not arrive as seen, or takes the mark back; Home and the top bar count them again from the box. */
 export function useMarkSeen() {

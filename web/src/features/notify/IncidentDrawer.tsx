@@ -16,6 +16,8 @@ import { useIncident } from './api'
 import { BulkDialog, HandleActions, IncidentSections, isGroup, useCaseTitle, useKindLabel, namedDevices, type Case } from './incidentParts'
 import { IncidentStatusChip } from './shared'
 
+const InDrawer = ({ title, children }: { title: string; children: ReactNode }) => <DrawerSection title={title}>{children}</DrawerSection>
+
 const ICON = 'grid size-8 shrink-0 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink'
 
 /** `cases`: the list's cases, so a case link finds its incidents. `setupChannel`: the page's "Set up alert channels" button. */
@@ -67,7 +69,7 @@ function OneIncident({ id, open, onClose, back, backLabel, setupChannel }: { id:
           : (
             <>
               <div className="px-5 pt-4.5"><p className="text-base font-semibold text-ink [overflow-wrap:anywhere]">{q.data.incident.title}</p></div>
-              <IncidentSections d={q.data} admin={admin} onSetupChannel={setupChannel} Part={({ title, children }) => <DrawerSection title={title}>{children}</DrawerSection>} />
+              <IncidentSections d={q.data} admin={admin} onSetupChannel={setupChannel} Part={InDrawer} />
             </>
           )}
     </Drawer>

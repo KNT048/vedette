@@ -230,7 +230,9 @@ func TestMatchAsset_TheVersionSaysTheReleaseChannel(t *testing.T) {
 // release, or bounds it by the file version of an update, is asked about, for an exploited CVE too, and never a finding nor a "not affected".
 func TestMatchAsset_DotNetFrameworksUpdatesAreNotInItsVersion(t *testing.T) {
 	t.Parallel()
-	exact := func(release string) Affected { return Affected{CPE: "cpe:2.3:a:microsoft:.net_framework:" + release + ":*:*:*:*:*:*:*"} }
+	exact := func(release string) Affected {
+		return Affected{CPE: "cpe:2.3:a:microsoft:.net_framework:" + release + ":*:*:*:*:*:*:*"}
+	}
 	fixed := Affected{CPE: "cpe:2.3:a:microsoft:.net_framework:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "4.8", EndExcl: "4.8.04690.02"}}
 	for _, c := range []struct {
 		name, release, version string

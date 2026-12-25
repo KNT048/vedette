@@ -3123,6 +3123,7 @@ func newSWInfo(s Software, osName string) swInfo {
 	if in.ver == "" && in.hasCPE {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
+	in.ver = javaUpdate(s, in.ver)
 	in.given = versionGiven(in.ver)
 	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
@@ -3170,8 +3171,8 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
-	if s.builtBy() == "agent" && !in.packaged { // the release, without the commit or the day it was built from (buildMark)
-		if rel, mark := buildMark(foldCase(in.ver)); mark != "" {
+	if s.builtBy() == "agent" && !in.packaged { // the release, without the commit it was built from (buildMark)
+		if rel, mark := buildMark(foldCase(in.ver)); mark != "" && !buildDay(mark) { // a day orders two builds: it stays
 			in.ver = in.ver[:len(rel)]
 		}
 	}
@@ -3923,6 +3924,9 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 	} else if schemeClash(r, ver) {
 		t = Unknown // "2016" against "16.0.1", "1607" against "10.0.14393": two ways of writing versions
 	} else if c.Update.Kind == Any {
+		if !exact {
+			ver = javaPlain(r, ver)
+		}
 		t = r.Contains(ver)
 		if t == No && exact {
 			t = looseExact(r, ver)

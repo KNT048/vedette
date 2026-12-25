@@ -514,8 +514,8 @@ type pastRead struct {
 // highest bound the version is past still holds at it (fixReaches): on that bound's own line of two numbers, or of one where the rows name
 // the lines by their major (namesMajors). Oracle numbers its Java 8 (and older)
 // updates apart from OpenJDK's builds (8u503 beside OpenJDK's 8u504 of the same quarter), so an Oracle JRE or JDK row of the version's
-// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so); for any other build such a row decides
-// nothing.
+// own line 8 or older bounds only Oracle's own build (oracleBuild: the catalogue reads it so) and any other build of a later quarter
+// (javaQuarterPast); for another build of about that quarter such a row decides nothing.
 func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, oracleBuild bool) (pastRead, bool) {
 	var bounds, later []string
 	ownLine, ownRelease := false, false
@@ -543,7 +543,7 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, ora
 		}
 		if o, exact, known := affectedLine(c, af, ver); known {
 			switch {
-			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild:
+			case o == 0 && oracleJava(c) && javaNumberedApart(ver) && !oracleBuild && !javaQuarterPast(c, af, ver):
 				return pastRead{}, false // Oracle's Java 8 update numbers are not another build's
 			case o < 0 && exact: // the last affected release of a later line: about that line only
 				lit, _, _ := exactRow(af)

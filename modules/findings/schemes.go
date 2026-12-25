@@ -280,7 +280,7 @@ func laterThan(c CPE, lit, ver string) bool {
 		rl, ru, rok := javaRelease(ver)
 		return ok && rok && (rl > el || rl == el && ru > eu)
 	}
-	return laterRelease(lit, ver)
+	return laterRelease(lit, javaPlain(VersionRange{StartIncl: lit}, ver))
 }
 
 // lineOrder compares the release line of the software version ver with that of lit, the one version an exact NVD configuration c
@@ -345,6 +345,18 @@ func oracleJava(c CPE) bool {
 func javaNumberedApart(ver string) bool {
 	l, _, ok := javaRelease(ver)
 	return ok && l <= 8
+}
+
+// javaQuarterPast says ver, a build of Java 8 or older whoever made it, is of a later quarter than the release an Oracle row names or ends
+// at. Each quarter's updates stand about ten above the last one's (8u492 and Oracle's 8u491, then 8u502 and 8u501), and those of one quarter
+// have never been five apart (8u345 beside Oracle's 8u341), so an update ten above is no build of that quarter.
+func javaQuarterPast(c CPE, af Affected, ver string) bool {
+	line, update, ok := javaRelease(cmp.Or(af.Range.EndExcl, af.Range.EndIncl))
+	if lit, _, exact := exactRow(af); exact {
+		line, update, _, ok = javaEntry(c, lit)
+	}
+	l, u, okV := javaRelease(ver)
+	return ok && okV && l == line && update < math.MaxUint64-10 && u >= update+10
 }
 
 // oracleBuilt says the line is Oracle's own build of Java SE: the catalogue reads Oracle's installer names ("Java 8 Update 491",
@@ -472,6 +484,33 @@ var javaWinRE = regexp.MustCompile(`^([5-8])\.0\.(\d+)(?:\.\d+)?$`)
 
 // javaUnderscoreRE is the version Java SE 5 to 8 reports itself ("java -version"): "1.8.0_491".
 var javaUnderscoreRE = regexp.MustCompile(`^1\.([5-8])\.0_(\d+)(?:-b\d+)?$`)
+
+// javaBuildRE is Java 8 as the makers of OpenJDK builds number it for Windows: "8.0.514.5", "1.8.0.514" (the update as it is).
+var javaBuildRE = regexp.MustCompile(`^(?:1\.)?8\.0\.\d{1,3}(?:\.\d{1,3})?$`)
+
+// javaUpdate is version ver of line s as Java writes its release 8 and older, "1.8.0_514", when a build of OpenJDK numbers it another way
+// (the catalogue's version_map); Oracle's own form ("8.0.4910.10") and every other version stay as they are.
+func javaUpdate(s Software, ver string) string {
+	if !javaBuildRE.MatchString(ver) {
+		return ver
+	}
+	if p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE); ok && p.Scheme == "java" {
+		if v := p.Canonical(ver); !strings.Contains(v, "-b") {
+			return v
+		}
+	}
+	return ver
+}
+
+// javaPlain is ver as range r numbers Java: a bound that begins with the feature release ("before 8", "11 to 11.0.18") is no bound of
+// "1.8.0_514", which it calls 8.0.514.
+func javaPlain(r VersionRange, ver string) string {
+	m := javaUnderscoreRE.FindStringSubmatch(ver)
+	if m == nil || slices.ContainsFunc([]string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl}, func(b string) bool { return strings.HasPrefix(b, "1.") }) {
+		return ver
+	}
+	return m[1] + ".0." + m[2]
+}
 
 // javaRelease reads a Java SE version as its line and update: "8.0.4910.10" and "1.8.0_491" are line 8 update 491; "17.0.10" is
 // line 17 (from Java 9 on the version is the release, later than every update of an earlier line).

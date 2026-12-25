@@ -137,16 +137,16 @@ func parseVersion(s string) (version, bool) {
 }
 
 // buildMark cuts from version s (lower case) the mark after its release that says which build of it this is: the commit it was built from
-// ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "2.3-388-g12f06af94") or its day as a tag writes it ("9.4.57.v20241219"). Lists of affected
-// versions name the release alone. A number, or a date with one letter ("20230605a"), is no commit.
+// ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "2.3-388-g12f06af94") or its day ("9.4.57.v20241219", "9.0.2-20261031"). Lists of affected
+// versions name the release alone. Another number, or a date with one letter ("20230605a"), is no commit.
 func buildMark(s string) (release, mark string) {
 	i := strings.LastIndexAny(s, "-.~_+")
 	if i <= 0 || len(s)-i < 8 {
 		return s, ""
 	}
 	m := s[i+1:]
-	if m[0] == 'v' && len(m) == 9 && allDigits(m[1:]) {
-		return s[:i], m
+	if d := strings.TrimPrefix(m, "v"); buildDay(d) {
+		return s[:i], d
 	}
 	id := strings.TrimLeft(m[:1], "gm") + m[1:]
 	if len(id) < 7 || len(id) > 40 {
@@ -167,6 +167,11 @@ func buildMark(s string) (release, mark string) {
 		return s, ""
 	}
 	return s[:i], m
+}
+
+// buildDay says d is a day as a build writes it: "20261031".
+func buildDay(d string) bool {
+	return len(d) == 8 && allDigits(d) && (d[:2] == "19" || d[:2] == "20") && d[4:6] >= "01" && d[4:6] <= "12" && d[6:] >= "01" && d[6:] <= "31"
 }
 
 func allDigits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
@@ -430,8 +435,8 @@ func compareBound(a, b string) (int, bool) {
 	if c := va.compare(vb); c != 0 {
 		return c, true
 	}
-	if va.mark != "" && vb.mark != "" && va.mark != vb.mark { // two builds of one release: which came first, nothing says
-		return 0, false
+	if va.mark != "" && vb.mark != "" && va.mark != vb.mark { // two builds of one release: which came first, only their days say
+		return strings.Compare(va.mark, vb.mark), buildDay(va.mark) && buildDay(vb.mark)
 	}
 	return compareTail(va.tail, vb.tail)
 }

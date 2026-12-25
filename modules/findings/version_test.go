@@ -26,6 +26,7 @@ func TestCompareVersions(t *testing.T) {
 		{"3.15.85.m0c2bba80", "3.15.85", 0},
 		{"2.8.13.1ec003e", "2.8.13", 0},
 		{"9.4.57.v20241219", "9.4.56", 1}, // the day of the build, as a tag writes it
+		{"9.0.2-20261031", "9.0.2", 0},    // or alone
 		{"11.0.0-M1", "11.0.0", -1},       // milestones come before the release and its candidates
 		{"9.0.0.M27", "9.0.0.M4", 1},
 		{"10.1.0-RC1", "10.1.0-M17", 1},
@@ -126,6 +127,10 @@ func TestVersionRange_Contains(t *testing.T) {
 		{"a commit after the release", VersionRange{EndExcl: "1.17.12"}, "1.17.12-d3ba1c85", No},
 		{"a commit after the last affected release", VersionRange{EndIncl: "1.17.12"}, "1.17.12-d3ba1c85", Yes},
 		{"two builds of one release", VersionRange{EndExcl: "1.17.12-a1b2c3d"}, "1.17.12-d3ba1c85", Unknown},
+		{"the day a build was made", VersionRange{EndExcl: "9.0.3"}, "9.0.2-20261031", Yes},
+		{"the day a build was made, fixed", VersionRange{EndExcl: "9.0.2"}, "9.0.2-20261031", No},
+		{"two builds of one release by their days", VersionRange{EndExcl: "6.5-20251213"}, "6.5-20240427", Yes},
+		{"a number that is no day", VersionRange{EndExcl: "2.0-20269999"}, "2.0-20269998", Yes},
 		{"build metadata is not before its release", VersionRange{EndExcl: "11.6.14"}, "11.6.14+security-04", No},
 		{"build metadata at the last affected release", VersionRange{EndIncl: "11.6.14"}, "11.6.14+security-04", Unknown},
 		{"build metadata, counted", VersionRange{EndExcl: "11.6.14+security-04"}, "11.6.14+security~03", Yes},

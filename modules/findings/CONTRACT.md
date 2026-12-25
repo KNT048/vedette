@@ -599,7 +599,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`lineProduct`, `productid.BuildOf`: an agent's package row keeps the product's name as its display, Temurin's `temurin-17-jre` reads
   "Java SE"). The OpenJDK advisories' fix holds only for the builds that number their releases as OpenJDK does (line-sources.json
   `builds`: Temurin, Zulu, Microsoft, Liberica, Semeru, Red Hat; Corretto writes its build in the fourth number, 1:17.0.20.8-1, so it
-  is affected below a train's release and never fixed past it). The catalogue's names of those builds keep the release with up to five
+  is fixed when the three before it are past the train's release, `withoutOwnBuild`: 17.0.21.10 past 17.0.20.1, never 17.0.20.8). The catalogue's names of those builds keep the release with up to five
   numbers before its "+" ("Eclipse Temurin JDK with Hotspot 17.0.20.1+1" is 17.0.20.1: three numbers would be 17.0.20, the newest
   affected release of the out-of-band advisory of 2026-08-18, a finding the patch release does not have), Red Hat's up to four (its
   fifth is its build), Corretto's, Oracle's and a name of OpenJDK alone three; the agent's intake and inventory read the release from the
@@ -1704,13 +1704,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   of every finding of such an entry on a line its key or its own unbounded rows name, that names no release, is `end_of_life` (`FixOf`:
   a release that fixes it stays the fix).
   `TestEndOfLife_*`, `TestWiringEndOfLifeOpensAFindingOnAVersionlessLine` (cmd/vedette).
-- **INV-4o** A version is read past what says only which build of a release it is. A commit id or a tag's day after the release
-  ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "9.4.57.v20241219") places nothing (`buildMark`); two builds of one release with different
-  marks do not order. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
+- **INV-4o** A version is read past what says only which build of a release it is. A commit id or the day of a build after the
+  release ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "9.4.57.v20241219", "9.0.2-20261031") places nothing (`buildMark`); two builds of one
+  release order by their days, by nothing else. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
   Canary, unstable, insider and early-access builds and milestones ("11.0.0-M1") come before their release, like a beta. A word before the
   number that names a build ("Build 268273") makes it no release number. A package its maker built is compared at the release it holds,
   without its packager's words for the distribution, the edition or the repackaging (core/versionscheme `PackageRelease`:
-  "3.5.4.2~bookworm", "2.1.1+ent", "13.0.5.citus"); a count of the maker's own builds ("+k3s1", "+security-04") is kept. A program no
+  "3.5.4.2~bookworm", "2.1.1+ent", "13.0.5.citus"); a count of the maker's own builds ("+k3s1", "+security-04") is kept. A build of
+  Java 8 is read at its update however its maker numbers it for Windows (`javaUpdate`: "8.0.514.5", "1.8.0.514"), and is 8.0.514 beside a
+  range numbered by the feature release (`javaPlain`: "before 8"; `TestJavaRanges_NumberedByTheFeatureRelease`). No row says whether .NET
+  Framework holds a fix, since Windows shows its release and never its updates: it is asked about, never found affected nor not affected
+  (`frameworkRelease`; `TestMatchAsset_DotNetFrameworksUpdatesAreNotInItsVersion`). A program no
   catalogue names takes the release its name states when the installer's version is that release written another way (inventory,
   core/versionscheme `Named`). `TestVersionRange_Contains`, `TestVersionRange_Contains_TailsAtBoundary`, `TestLaterThan`, `TestPackageRelease`, `TestNamed`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
@@ -2180,7 +2184,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version's is that line's own and is skipped, provided an exact release of the version's own line is listed and the version is past
   it (Temurin 17.0.21.1 beside Oracle's 17.0.20.1 and 21.0.12.1; with none of its own line listed the pair stays asked), and an Oracle
   JRE or JDK row of the version's own line 8 or older bounds only Oracle's own build (`oracleBuilt`; Oracle numbers its Java 8 updates
-  apart from OpenJDK's, 8u503 beside 8u504), deciding nothing for any other; in plain release numbers a range that starts above the
+  apart from OpenJDK's, 8u503 beside 8u504) and any other build of a later quarter (`javaQuarterPast`: an update ten or more above),
+  deciding nothing for one of about that quarter; in plain release numbers a range that starts above the
   version is one of later releases and is skipped when the highest bound the version is past is a fix of the version's own line that
   still holds at it (`fixReaches`: Asterisk 22.12.0 past the fix 22.10.1, beside a range from 23.0.0; the line is the first two numbers, or
   the first where the rows name lines by their major; never when a row starts again on that line above the fix, nor past a third party's

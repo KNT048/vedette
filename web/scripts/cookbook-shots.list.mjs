@@ -640,6 +640,21 @@ export const SHOTS = [
       await shoot({ area: d, fixed: true })
     },
   },
+  // 10 System log
+  {
+    name: '10-system-log', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/settings/log')
+      const now = page.getByRole('list', { name: 'Open now' })
+      const first = now.getByRole('listitem').first()
+      await mark(page.getByRole('tablist').last(), 1)
+      await mark(first.locator('p').first(), 2)
+      await mark(first.getByRole('button').first(), 3, { tight: true })
+      await mark(first.getByRole('link', { name: /^Open what/ }), 4, { tight: true })
+      await mark(first.getByRole('link', { name: /^Open the incident/ }), 5, { tight: true })
+      await shoot({ area: main(page) })
+    },
+  },
 ]
 
 /** The README's pictures (docs/images/): the Home page of the sample box, light and dark. */

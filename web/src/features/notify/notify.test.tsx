@@ -327,8 +327,8 @@ describe('notify: incidents (S-ALERT-3)', () => {
     installStore.set({ kind: 'container' })
     try {
       renderApp('/incidents')
-      expect(await screen.findByText(/^When a machine connects to a known-bad address/)).toBeInTheDocument()
-      expect(screen.queryByText(/When a trap is touched/)).toBeNull()
+      expect(await screen.findByText(/^When someone gets in or changes an account or a setting, a machine connects/)).toBeInTheDocument()
+      expect(screen.queryByText(/a trap is touched/)).toBeNull()
     } finally { installStore.set({ kind: 'appliance' }) }
   })
 

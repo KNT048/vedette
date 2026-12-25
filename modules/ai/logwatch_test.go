@@ -173,7 +173,7 @@ func TestALookIsGivenTheNewsAndReadsTheLogsByItself(t *testing.T) {
 	b.work()
 	reqs := b.requests()
 	first := sent(reqs[0])
-	for _, want := range []string{"anna signed in from an address never seen", "L1 ", "srcip=203.0.113.7", "DEED anna", "STORY a door", "answer_watch", "never evidence"} {
+	for _, want := range []string{"anna signed in from an address never seen", "L1 ", "srcip=203.0.113.7", "DEED anna", "STORY a door", "answer_watch", "found nobody needed is no evidence"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("the first request lacks %q", want)
 		}

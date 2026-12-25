@@ -144,7 +144,7 @@ func noteText(res lookResult) string {
 		return ""
 	case res.Call == "no":
 		return "It called nobody. That does not prove that nothing happened."
-	case !incidentWhat(res.What):
+	case !noticedIncident(res.What):
 		return "A note only: this kind of thing never becomes an incident. Look at it if it matters to you."
 	case res.Unchecked:
 		return "The AI raised this, but its lines could not be checked."

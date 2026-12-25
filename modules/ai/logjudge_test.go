@@ -92,19 +92,10 @@ func TestTheTextsOfAnAnswerAreCutAndHoldNoWebAddress(t *testing.T) {
 	}
 }
 
-func TestAnAnswerOutsideItsFormatIsRefused(t *testing.T) {
+func TestTheAnswerOfACheckOutsideItsFormatIsRefused(t *testing.T) {
 	t.Parallel()
-	good := `{"call":"no","what":"nothing","sentence":"","lines":[],"innocent":"","not_checked":[]}`
-	if _, err := parseWatch(good); err != nil {
-		t.Fatal(err)
-	}
-	for _, bad := range []string{`{"call":"later","what":"nothing"}`, `{"call":"no","what":"hacked"}`, strings.TrimSuffix(good, "}") + `,"close":true}`, "fine"} {
-		if _, err := parseWatch(bad); !errors.Is(err, ErrBadOutput) {
-			t.Errorf("%s: %v", bad, err)
-		}
-	}
-	goodC := `{"verdict":"attack","text":"","points":[],"more":[],"not_checked":[]}`
-	if _, err := parseCheck(goodC); err != nil {
+	good := `{"verdict":"attack","text":"","points":[],"more":[],"not_checked":[]}`
+	if _, err := parseCheck(good); err != nil {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{`{"verdict":"ordinary"}`, `{"verdict":"attack","close":true}`, `{"verdict":"attack","points":[{"text":"x","level":"low"}]}`} {

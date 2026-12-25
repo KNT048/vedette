@@ -9,16 +9,6 @@ import (
 	"strings"
 )
 
-// watchAnswer is the answer of a look (answer_watch).
-type watchAnswer struct {
-	Call       string   `json:"call"` // now | today | no
-	What       string   `json:"what"`
-	Sentence   string   `json:"sentence"`
-	Lines      []string `json:"lines"` // the numbers of lines: "L3"
-	Innocent   string   `json:"innocent"`
-	NotChecked []string `json:"not_checked"`
-}
-
 // answerPoint is one point of a check.
 type answerPoint struct {
 	Text  string   `json:"text"`
@@ -34,12 +24,6 @@ type checkAnswer struct {
 	NotChecked []string      `json:"not_checked"`
 }
 
-var watchAnswerTool = &AnswerTool{Name: "answer_watch", Description: "Give your answer about what is new. It ends the look.", Schema: []byte(
-	`{"type":"object","properties":{"call":{"type":"string","enum":["now","today","no"]},` +
-		`"what":{"type":"string","enum":["break_in","takeover","data_leaving","malware","logging_off","unconfirmed_change","policy","fault","nothing"]},` +
-		`"sentence":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}},"innocent":{"type":"string"},` +
-		`"not_checked":{"type":"array","items":{"type":"string"}}},"required":["call","what","sentence","lines","innocent","not_checked"],"additionalProperties":false}`)}
-
 var checkAnswerTool = &AnswerTool{Name: "answer_check", Description: "Give your answer about the evidence. It ends the check.", Schema: []byte(
 	`{"type":"object","properties":{"verdict":{"type":"string","enum":["attack","likely","nothing_found","cannot_tell"]},"text":{"type":"string"},` +
 		`"points":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}}},` +
@@ -53,31 +37,12 @@ const (
 	verdictUnclear = "unclear"
 )
 
-// parseWatch and parseCheck read an answer strictly: the format only. What it says about lines is judged, not refused, so a call for
-// "now" with a wrong number is never thrown away.
-func parseWatch(text string) (watchAnswer, error) {
-	return decodeAnswer(text, func(a *watchAnswer) error {
-		if err := oneOf("call", a.Call, "now", "today", "no"); err != nil {
-			return err
-		}
-		return oneOf("what", a.What, NoticedBreakIn, NoticedTakeover, NoticedDataLeaving, NoticedMalware, NoticedLoggingOff, NoticedChange,
-			NoticedPolicy, NoticedFault, NoticedNothing)
-	})
-}
-
+// parseCheck reads an answer strictly: the format only, as parseWatchAnswer does (logwatch_task.go). What it says about lines is
+// judged, not refused.
 func parseCheck(text string) (checkAnswer, error) {
 	return decodeAnswer(text, func(a *checkAnswer) error {
 		return oneOf("verdict", a.Verdict, "attack", "likely", "nothing_found", "cannot_tell")
 	})
-}
-
-// incidentWhat says a finding of this kind may become an incident; the others are notes only.
-func incidentWhat(what string) bool {
-	switch what {
-	case NoticedBreakIn, NoticedTakeover, NoticedDataLeaving, NoticedMalware, NoticedLoggingOff:
-		return true
-	}
-	return false
 }
 
 // The limits of what is kept of an answer.
@@ -194,13 +159,13 @@ type lookResult struct {
 func judgeWatch(a watchAnswer, seen *logSeen) lookResult {
 	r := lookResult{Call: a.Call, What: a.What, Says: aiText(a.Sentence, sayRunes), Innocent: aiText(a.Innocent, innocentRunes),
 		NotChecked: aiList(a.NotChecked), Lines: refsOf(seen, a.Lines, maxLookLines), Instruct: seen.spokeToAI(), Withheld: seen.withheld}
-	if a.Call == "no" || !incidentWhat(a.What) {
+	if a.Call == callNo || !noticedIncident(a.What) {
 		return r
 	}
 	switch {
 	case len(r.Lines) == 0:
 		r.Unchecked = true
-	case a.Call == "now":
+	case a.Call == callNow:
 		r.Todo = todoConfirm
 	default:
 		r.Todo, r.Level = todoTell, "medium"

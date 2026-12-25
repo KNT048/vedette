@@ -186,6 +186,11 @@ type Result struct {
 	// of signatures a device can make is small whatever it sends. Every other result (the miner, a profile whose text is free) is
 	// counted in the quota of the miner.
 	Bounded bool
+	// Event is what the line says happened (event.go); Read says that a rule of the device's own format knew the line, whether or not
+	// anything happened in it; Inside is the connection between two addresses of the office network it is about.
+	Event  Event
+	Read   bool
+	Inside InsideConn
 }
 
 var idRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)

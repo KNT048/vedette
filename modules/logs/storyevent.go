@@ -53,6 +53,8 @@ type StoryStep struct {
 	Source   string `json:"source,omitempty"`
 	Line     string `json:"line,omitempty"`
 	LineAt   string `json:"line_at,omitempty"`
+	// Activity is the row of the diary a person can say "This was not us" about: set for each address of a learned source (KindLearned).
+	Activity string `json:"activity,omitempty"`
 	Tell     bool   `json:"tell,omitempty"`
 }
 

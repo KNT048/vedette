@@ -418655,6 +418655,10 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 		s.Account.Encode(e)
 	}
 	{
+		e.FieldStart("activity")
+		s.Activity.Encode(e)
+	}
+	{
 		e.FieldStart("address")
 		s.Address.Encode(e)
 	}
@@ -418700,19 +418704,20 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyIncidentsIDOKStepsItem = [12]string{
+var jsonFieldsNameOfNotifyGetNotifyIncidentsIDOKStepsItem = [13]string{
 	0:  "account",
-	1:  "address",
-	2:  "at",
-	3:  "count",
-	4:  "key",
-	5:  "level",
-	6:  "line",
-	7:  "source",
-	8:  "source_id",
-	9:  "text",
-	10: "type",
-	11: "until",
+	1:  "activity",
+	2:  "address",
+	3:  "at",
+	4:  "count",
+	5:  "key",
+	6:  "level",
+	7:  "line",
+	8:  "source",
+	9:  "source_id",
+	10: "text",
+	11: "type",
+	12: "until",
 }
 
 // Decode decodes NotifyGetNotifyIncidentsIDOKStepsItem from json.
@@ -418734,8 +418739,18 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"account\"")
 			}
-		case "address":
+		case "activity":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Activity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"activity\"")
+			}
+		case "address":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Address.Decode(d); err != nil {
 					return err
@@ -418745,7 +418760,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"address\"")
 			}
 		case "at":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.At = v
@@ -418757,7 +418772,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"at\"")
 			}
 		case "count":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -418769,7 +418784,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "key":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Key = string(v)
@@ -418781,7 +418796,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"key\"")
 			}
 		case "level":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Level.Decode(d); err != nil {
 					return err
@@ -418791,7 +418806,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"level\"")
 			}
 		case "line":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Line.Decode(d); err != nil {
 					return err
@@ -418801,7 +418816,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"line\"")
 			}
 		case "source":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Source.Decode(d); err != nil {
 					return err
@@ -418811,7 +418826,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
 		case "source_id":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.SourceID.Decode(d); err != nil {
 					return err
@@ -418821,7 +418836,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"source_id\"")
 			}
 		case "text":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Text = string(v)
@@ -418833,7 +418848,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"text\"")
 			}
 		case "type":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Type = string(v)
@@ -418845,7 +418860,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"type\"")
 			}
 		case "until":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -418865,7 +418880,7 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -424092,6 +424107,10 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 		s.Account.Encode(e)
 	}
 	{
+		e.FieldStart("activity")
+		s.Activity.Encode(e)
+	}
+	{
 		e.FieldStart("address")
 		s.Address.Encode(e)
 	}
@@ -424137,19 +424156,20 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyPatchNotifyIncidentsIDOKStepsItem = [12]string{
+var jsonFieldsNameOfNotifyPatchNotifyIncidentsIDOKStepsItem = [13]string{
 	0:  "account",
-	1:  "address",
-	2:  "at",
-	3:  "count",
-	4:  "key",
-	5:  "level",
-	6:  "line",
-	7:  "source",
-	8:  "source_id",
-	9:  "text",
-	10: "type",
-	11: "until",
+	1:  "activity",
+	2:  "address",
+	3:  "at",
+	4:  "count",
+	5:  "key",
+	6:  "level",
+	7:  "line",
+	8:  "source",
+	9:  "source_id",
+	10: "text",
+	11: "type",
+	12: "until",
 }
 
 // Decode decodes NotifyPatchNotifyIncidentsIDOKStepsItem from json.
@@ -424171,8 +424191,18 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"account\"")
 			}
-		case "address":
+		case "activity":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Activity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"activity\"")
+			}
+		case "address":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Address.Decode(d); err != nil {
 					return err
@@ -424182,7 +424212,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"address\"")
 			}
 		case "at":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.At = v
@@ -424194,7 +424224,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"at\"")
 			}
 		case "count":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -424206,7 +424236,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "key":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Key = string(v)
@@ -424218,7 +424248,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"key\"")
 			}
 		case "level":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Level.Decode(d); err != nil {
 					return err
@@ -424228,7 +424258,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"level\"")
 			}
 		case "line":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Line.Decode(d); err != nil {
 					return err
@@ -424238,7 +424268,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"line\"")
 			}
 		case "source":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Source.Decode(d); err != nil {
 					return err
@@ -424248,7 +424278,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
 		case "source_id":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.SourceID.Decode(d); err != nil {
 					return err
@@ -424258,7 +424288,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"source_id\"")
 			}
 		case "text":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Text = string(v)
@@ -424270,7 +424300,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"text\"")
 			}
 		case "type":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Type = string(v)
@@ -424282,7 +424312,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"type\"")
 			}
 		case "until":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -424302,7 +424332,7 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -428240,6 +428270,10 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) encodeFields(e *jx.Encode
 		s.Account.Encode(e)
 	}
 	{
+		e.FieldStart("activity")
+		s.Activity.Encode(e)
+	}
+	{
 		e.FieldStart("address")
 		s.Address.Encode(e)
 	}
@@ -428285,19 +428319,20 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfNotifyPostNotifyIncidentsIDAnswerOKStepsItem = [12]string{
+var jsonFieldsNameOfNotifyPostNotifyIncidentsIDAnswerOKStepsItem = [13]string{
 	0:  "account",
-	1:  "address",
-	2:  "at",
-	3:  "count",
-	4:  "key",
-	5:  "level",
-	6:  "line",
-	7:  "source",
-	8:  "source_id",
-	9:  "text",
-	10: "type",
-	11: "until",
+	1:  "activity",
+	2:  "address",
+	3:  "at",
+	4:  "count",
+	5:  "key",
+	6:  "level",
+	7:  "line",
+	8:  "source",
+	9:  "source_id",
+	10: "text",
+	11: "type",
+	12: "until",
 }
 
 // Decode decodes NotifyPostNotifyIncidentsIDAnswerOKStepsItem from json.
@@ -428319,8 +428354,18 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"account\"")
 			}
-		case "address":
+		case "activity":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Activity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"activity\"")
+			}
+		case "address":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Address.Decode(d); err != nil {
 					return err
@@ -428330,7 +428375,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"address\"")
 			}
 		case "at":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.At = v
@@ -428342,7 +428387,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"at\"")
 			}
 		case "count":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -428354,7 +428399,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "key":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Key = string(v)
@@ -428366,7 +428411,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"key\"")
 			}
 		case "level":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Level.Decode(d); err != nil {
 					return err
@@ -428376,7 +428421,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"level\"")
 			}
 		case "line":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Line.Decode(d); err != nil {
 					return err
@@ -428386,7 +428431,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"line\"")
 			}
 		case "source":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Source.Decode(d); err != nil {
 					return err
@@ -428396,7 +428441,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"source\"")
 			}
 		case "source_id":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.SourceID.Decode(d); err != nil {
 					return err
@@ -428406,7 +428451,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"source_id\"")
 			}
 		case "text":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Text = string(v)
@@ -428418,7 +428463,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"text\"")
 			}
 		case "type":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Type = string(v)
@@ -428430,7 +428475,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"type\"")
 			}
 		case "until":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -428450,7 +428495,7 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) Decode(d *jx.Decoder) err
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

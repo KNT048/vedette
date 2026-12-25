@@ -40,7 +40,7 @@ func signinQuestion() map[string]any {
 func (e *env) story(rev int, level string, steps ...map[string]any) *storyAt {
 	return &storyAt{e, map[string]any{"story": "st-1", "rev": rev, "kind": "actor", "level": level, "title": "admin signed in to fw-edge from 203.0.113.7",
 		"what": "An administrator signed in from the internet.", "action": "Check that it was you.", "account": "admin", "address": "203.0.113.7",
-		"link": "/logs?view=activity&activity.story=st-1", "first": e.ts(0), "last": e.ts(0), "weighty": e.ts(0),
+		"link": "/logs?view=activity&story=st-1", "first": e.ts(0), "last": e.ts(0), "weighty": e.ts(0),
 		"devices": []map[string]any{{"id": "d1", "name": "fw-edge"}}, "steps": steps}}
 }
 
@@ -109,6 +109,19 @@ func TestAStoryOpensOneIncidentAndOneReadableMessage(t *testing.T) {
 	}
 	if d = e.full(i.ID); len(d.Previews) != 1 || !strings.Contains(d.Previews[0].Text, "support2") {
 		t.Fatalf("preview %+v", d.Previews)
+	}
+}
+
+// In the list of a learned source each address carries the diary row a person can say "This was not us" about; other steps carry none.
+func TestAnAddressOfALearnedSourceCarriesItsDiaryRow(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	one := e.step("p0", "signin", "medium", "anna signed in from 203.0.113.7")
+	one["activity"] = "41"
+	e.story(10, "medium", one, e.step("p1", "signin", "medium", "bob signed in from 203.0.113.8")).with("question", map[string]any{"kind": "learned", "source_id": "src-1", "source": "fw-edge"}).publish()
+	d := e.full(e.access().ID)
+	if len(d.Steps) != 2 || d.Steps[0].Activity == nil || *d.Steps[0].Activity != "41" || d.Steps[1].Activity != nil {
+		t.Fatalf("steps %+v", d.Steps)
 	}
 }
 

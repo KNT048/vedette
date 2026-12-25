@@ -100770,6 +100770,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -100784,7 +100791,8 @@
                           "address",
                           "source_id",
                           "source",
-                          "line"
+                          "line",
+                          "activity"
                         ],
                         "additionalProperties": false
                       },
@@ -101399,6 +101407,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -101413,7 +101428,8 @@
                           "address",
                           "source_id",
                           "source",
-                          "line"
+                          "line",
+                          "activity"
                         ],
                         "additionalProperties": false
                       },
@@ -102041,6 +102057,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -102055,7 +102078,8 @@
                           "address",
                           "source_id",
                           "source",
-                          "line"
+                          "line",
+                          "activity"
                         ],
                         "additionalProperties": false
                       },

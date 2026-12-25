@@ -270976,10 +270976,13 @@ func (s *NotifyGetNotifyIncidentsIDOKPreviewsItemChannel) UnmarshalText(data []b
 
 type NotifyGetNotifyIncidentsIDOKStepsItem struct {
 	Account NilString `json:"account"`
-	Address NilString `json:"address"`
-	At      time.Time `json:"at"`
-	Count   int       `json:"count"`
-	Key     string    `json:"key"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	Key      string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyGetNotifyIncidentsIDOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -270995,6 +270998,11 @@ type NotifyGetNotifyIncidentsIDOKStepsItem struct {
 // GetAccount returns the value of Account.
 func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetAccount() NilString {
 	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetActivity() NilString {
+	return s.Activity
 }
 
 // GetAddress returns the value of Address.
@@ -271055,6 +271063,11 @@ func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetUntil() NilDateTime {
 // SetAccount sets the value of Account.
 func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetAccount(val NilString) {
 	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
 }
 
 // SetAddress sets the value of Address.
@@ -274251,10 +274264,13 @@ func (s *NotifyPatchNotifyIncidentsIDOKPreviewsItemChannel) UnmarshalText(data [
 
 type NotifyPatchNotifyIncidentsIDOKStepsItem struct {
 	Account NilString `json:"account"`
-	Address NilString `json:"address"`
-	At      time.Time `json:"at"`
-	Count   int       `json:"count"`
-	Key     string    `json:"key"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	Key      string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyPatchNotifyIncidentsIDOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -274270,6 +274286,11 @@ type NotifyPatchNotifyIncidentsIDOKStepsItem struct {
 // GetAccount returns the value of Account.
 func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetAccount() NilString {
 	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetActivity() NilString {
+	return s.Activity
 }
 
 // GetAddress returns the value of Address.
@@ -274330,6 +274351,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetUntil() NilDateTime {
 // SetAccount sets the value of Account.
 func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetAccount(val NilString) {
 	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
 }
 
 // SetAddress sets the value of Address.
@@ -276878,10 +276904,13 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel) UnmarshalText(d
 
 type NotifyPostNotifyIncidentsIDAnswerOKStepsItem struct {
 	Account NilString `json:"account"`
-	Address NilString `json:"address"`
-	At      time.Time `json:"at"`
-	Count   int       `json:"count"`
-	Key     string    `json:"key"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	Key      string    `json:"key"`
 	// How serious the step is by itself; info = it only says how the rest came about.
 	Level NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel `json:"level"`
 	// What GET /logs/lines takes to show the line; null when it was not saved.
@@ -276897,6 +276926,11 @@ type NotifyPostNotifyIncidentsIDAnswerOKStepsItem struct {
 // GetAccount returns the value of Account.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetAccount() NilString {
 	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetActivity() NilString {
+	return s.Activity
 }
 
 // GetAddress returns the value of Address.
@@ -276957,6 +276991,11 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetUntil() NilDateTime {
 // SetAccount sets the value of Account.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetAccount(val NilString) {
 	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
 }
 
 // SetAddress sets the value of Address.

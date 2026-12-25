@@ -266,6 +266,7 @@ type Step struct {
 	SourceID *string  `json:"source_id"`
 	Source   *string  `json:"source"`
 	Line     *string  `json:"line"` // what GET /logs/lines takes to show the line; nil when it was not saved
+	Activity *string  `json:"activity"` // in the list of a learned source: the activity row a person can say "This was not us" about
 }
 
 // NotSentReason is why an incident or a vulnerability notice reached no channel (INV-24).

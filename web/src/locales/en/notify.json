@@ -1000,9 +1000,7 @@
         "ask": "Do you know all of these?",
         "yes": "Yes, we know them all",
         "yesDoes": "Sign-ins from these addresses are normal from now on.",
-        "no": "No, not all of them",
-        "noDoes": "Marks it critical and shows what to do now.",
-        "one": "If you do not know only one of them, open it in Logs and press \"This was not us\"."
+        "one": "One of them is not yours? Press \"This was not us\" next to it in the list below."
       },
       "unsure": "Not sure",
       "unsureDoes": "Gives you a text for your IT provider. The question stays open.",

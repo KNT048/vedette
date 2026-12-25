@@ -16,6 +16,7 @@ import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
+import { NotUs } from '@/features/logs/NotUs'
 import { useAnswerIncident, useLogLine } from './api'
 import { mainSteps, newSince, providerText, serious } from './access'
 import type { Part } from './incidentParts'
@@ -105,11 +106,11 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
       {can ? (
         <ul className="grid gap-2">
           {choice('yes', t(`access.q.${q.kind}.yes`), t(`access.q.${q.kind}.yesDoes`))}
-          {choice('no', t(`access.q.${q.kind}.no`), t(`access.q.${q.kind}.noDoes`))}
+          {q.kind === 'learned' ? null : choice('no', t(`access.q.${q.kind}.no`), t(`access.q.${q.kind}.noDoes`))}
           {choice('unsure', t('access.q.unsure'), t('access.q.unsureDoes'))}
         </ul>
       ) : <p className="text-meta text-muted">{t('access.q.viewer')}</p>}
-      {q.kind === 'learned' ? <p className="text-meta text-muted">{t('access.q.learned.one')} <Link to={a.link} className="link">{t('detail.open.access')}</Link></p> : null}
+      {q.kind === 'learned' && can ? <p className="text-meta text-muted">{t('access.q.learned.one')}</p> : null}
       <Dialog open={!!asking} onOpenChange={(o) => { if (!o) setAsking(null) }}>
         {asking?.value === 'unsure' ? (
           <ProviderDialog d={d} error={answer} />
@@ -121,7 +122,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
   )
 }
 
-/** Confirms yes or no; with yes, what not to ask about again. */
+/** Confirms yes or no; with yes, what not to ask about again. The list of a learned source has no "no": a person points at the one that is not theirs. */
 function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   d: IncidentDetail; value: 'yes' | 'no'; mutation: ReturnType<typeof useAnswerIncident>; onClose: () => void; onSend: (remember?: 'address' | 'account') => void
 }) {
@@ -152,7 +153,7 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
       ) : null}
       <DialogFooter error={mutation}>
         <Button onClick={onClose}>{t('common:cancel')}</Button>
-        <Button variant={value === 'no' ? 'danger' : 'primary'} busy={mutation.isPending} busyLabel={t('access.q.sending')} onClick={() => onSend(remember || undefined)}>{t(`access.q.${q.kind}.${value}`)}</Button>
+        <Button variant={value === 'no' ? 'danger' : 'primary'} busy={mutation.isPending} busyLabel={t('access.q.sending')} onClick={() => onSend(remember || undefined)}>{value === 'no' && q.kind !== 'learned' ? t(`access.q.${q.kind}.no`) : t(`access.q.${q.kind}.yes`)}</Button>
       </DialogFooter>
     </DialogContent>
   )
@@ -190,22 +191,28 @@ function Steps({ d }: { d: IncidentDetail }) {
   const main = mainSteps(d.steps)
   const shown = all ? d.steps : main.shown
   const sources = new Set(d.steps.map((s) => s.source).filter(Boolean)).size
+  const operator = useCan('operator')
+  const [meant, setMeant] = useState<IncidentStep | null>(null)
+  const q = d.incident.question
+  // each address of a learned source can be pointed at while the list is still a question
+  const points = operator && q?.kind === 'learned' && q.answer !== 'yes' && q.answer !== 'no' && d.incident.status !== 'resolved'
   return (
     <div className="grid gap-2 text-sm">
       <ol aria-label={t('access.stepsList')} className="grid">
         {shown.map((s, i) => (
           <Step key={s.key} s={s} showSource={sources > 1} day={i === 0 || dayOf(shown[i - 1]!.at) !== dayOf(s.at) ? fmtDate(s.at) : null}
-            gap={!all && main.gap === i ? main.hidden : 0} />
+            gap={!all && main.gap === i ? main.hidden : 0} onNotUs={points && s.activity ? () => setMeant(s) : undefined} />
         ))}
       </ol>
       {main.hidden > 0 && d.steps.length > 0 ? <Button size="sm" variant="link" className="justify-self-start" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? t('access.showMain') : t('access.showAll', { count: d.steps.length })}</Button> : null}
       {d.steps_left_out ? <p className="text-meta text-muted">{t('access.leftOut', { count: d.steps_left_out })}</p> : null}
       <p><Link to={d.incident.link} className="link">{t('detail.open.access')}</Link></p>
+      {meant?.activity ? <NotUs row={{ id: meant.activity, source_id: meant.source_id ?? '', account: meant.account, address: meant.address, text: meant.text, story: null }} onClose={() => setMeant(null)} /> : null}
     </div>
   )
 }
 
-function Step({ s, day, gap, showSource }: { s: IncidentStep; day: string | null; gap: number; showSource: boolean }) {
+function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
   const { t } = useTranslation('notify')
   const [open, setOpen] = useState(false)
   const strong = serious(s)
@@ -225,6 +232,7 @@ function Step({ s, day, gap, showSource }: { s: IncidentStep; day: string | null
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
           {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
           {s.line && open ? <Line line={s.line} /> : null}
+          {onNotUs ? <Button size="sm" className="mt-1" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
         </div>
       </div>
     </li>

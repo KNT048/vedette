@@ -46,6 +46,7 @@ type storyStep struct {
 	Source   string `json:"source"`
 	Line     string `json:"line"`
 	LineAt   string `json:"line_at"`
+	Activity string `json:"activity"`
 	Tell     bool   `json:"tell"`
 }
 
@@ -144,6 +145,7 @@ func (s *Service) readStory(data any) (storyState, error) {
 		}
 		t.Account, t.Address = clipOr(t.Account, maxAccount), clipOr(t.Address, maxAccount)
 		t.SourceID, t.Source, t.Line = clipOr(t.SourceID, 96), clipOr(t.Source, maxObject), clipOr(t.Line, maxObject)
+		t.Activity = clipOr(t.Activity, 64)
 	}
 	if q := e.Question; q != nil {
 		if q.Kind != "signin" && q.Kind != "scan" && q.Kind != "learned" {
@@ -436,13 +438,13 @@ func (s *Service) saveState(ctx context.Context, tx *sql.Tx, id string, e storyS
 		if cut != "" && t.At <= cut {
 			told = cut
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, account, address, source_id, source, line, line_at, told_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, account, address, source_id, source, line, line_at, activity, told_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (incident_id, key) DO UPDATE SET at = excluded.at, until = excluded.until, count = max(count, excluded.count), type = excluded.type,
 				level = excluded.level, text = excluded.text, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
-				source = excluded.source, line = excluded.line, line_at = excluded.line_at`,
+				source = excluded.source, line = excluded.line, line_at = excluded.line_at, activity = excluded.activity`,
 			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
-			nullable(t.Line), nullable(t.LineAt), told); err != nil {
+			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told); err != nil {
 			return nil, fmt.Errorf("notify: save a step: %w", err)
 		}
 	}

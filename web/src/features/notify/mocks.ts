@@ -97,10 +97,10 @@ export function systemIncidents(): StoredIncident[] {
 export function accessIncidents(): StoredIncident[] {
   const at = (hours: number, min = 0) => new Date(Date.now() - hours * 36e5 + min * 6e4).toISOString()
   let n = 100, stories = 0
-  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line'>>
+  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
   const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
     const id = ++n
-    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, ...extra }
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
   }
   type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
   const make = ({ steps, ...f }: Fields): StoredIncident => {
@@ -147,7 +147,8 @@ export function accessIncidents(): StoredIncident[] {
       title: 'Do you know all of these sign-ins on FW-HQ?',
       what: 'These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too.',
       action: 'Say yes if all of them are you or your IT provider.\nOtherwise mark the one that is not yours.',
-      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in from ${a} on FW-HQ (VPN)`, { account: 'marta', address: a })) }),
+      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in from ${a} on FW-HQ (VPN)`, { account: 'marta', address: a }))
+        .map((x) => ({ ...x, activity: `ev-${x.key.slice(1)}` })) }),
     make({ id: 'in-acc-door', severity: 'medium', asset_ids: ['a-fw01'], address: null,
       title: 'Your sign-in page on FW-HQ is being tried from the internet',
       what: 'The sign-in page is open to anybody on the internet, who can keep trying passwords until one works.',

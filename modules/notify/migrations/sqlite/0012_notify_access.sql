@@ -33,6 +33,7 @@ CREATE TABLE notify_incident_step (
     source      TEXT,
     line        TEXT,
     line_at     TEXT,
+    activity    TEXT,
     told_at     TEXT,
     PRIMARY KEY (incident_id, key)
 );

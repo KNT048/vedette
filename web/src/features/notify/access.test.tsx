@@ -114,10 +114,23 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(within(card()).getByRole('heading', { name: 'Is this computer meant to look at the others?' })).toBeInTheDocument()
   })
 
-  it('the list of the first two weeks asks whether all are known, and points to Logs for one that is not', async () => {
+  it('the list of the first two weeks asks whether all are known, and each address can be pointed at', async () => {
+    const reported: string[] = []
+    server.use(http.post('*/api/v1/logs/activity/:id/not-us', ({ params }) => { reported.push(String(params.id)); return new HttpResponse(null, { status: 204 }) }))
     await open('in-acc-learned')
     expect(within(card()).getByRole('heading', { name: 'Do you know all of these?' })).toBeInTheDocument()
-    expect(within(card()).getByRole('link', { name: 'Open in Logs' })).toHaveAttribute('href', expect.stringContaining('/logs?view=activity'))
+    // no "no" for the whole list: it would not say who
+    expect(within(card()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Yes, we know them all', 'Not sure'])
+    await userEvent.click(screen.getByRole('button', { name: 'This was not us: marta signed in from 203.0.113.201 on FW-HQ (VPN)' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Was this somebody else?' })).getByRole('button', { name: 'Yes, it was not us' }))
+    await waitFor(() => expect(reported).toHaveLength(1))
+    expect(reported[0]).toMatch(/^ev-/)
+    await expectNoA11yViolations()
+  })
+
+  it('nobody but the list of a learned source has that button on its steps', async () => {
+    await open('in-acc-admin')
+    expect(screen.queryByRole('button', { name: /^This was not us/ })).not.toBeInTheDocument()
   })
 
   it('serious steps stand out with their level and the others do not', async () => {

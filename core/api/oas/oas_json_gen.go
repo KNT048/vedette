@@ -425873,6 +425873,8 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) Decode(d *jx.Decoder)
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed
 	default:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKind(v)
 	}
@@ -428070,6 +428072,8 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) Decode(d *jx.Decod
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed
 	default:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind(v)
 	}
@@ -431325,6 +431329,8 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) Decode(d *jx.Decode
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed
 	default:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind(v)
 	}
@@ -435488,6 +435494,8 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) Decode(d *jx.D
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed
 	default:
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind(v)
 	}

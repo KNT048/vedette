@@ -2865,6 +2865,35 @@ CREATE TABLE ai_asked (
 
 CREATE INDEX ai_asked_item ON ai_asked (kind, item, last_at);
 
+CREATE TABLE ai_log_run (
+    id          TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+    kind        TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
+    subject     TEXT    NOT NULL DEFAULT '' CHECK (length(subject) <= 96),
+    story_rev   INTEGER NOT NULL DEFAULT 0,
+    steps       INTEGER NOT NULL DEFAULT 0 CHECK (steps >= 0),
+    asked_by    TEXT    NOT NULL DEFAULT '' CHECK (length(asked_by) <= 320), -- a person; '' the box itself
+    urgent      INTEGER NOT NULL DEFAULT 0 CHECK (urgent IN (0, 1)),
+    state       TEXT    NOT NULL CHECK (state IN ('waiting', 'running', 'done', 'failed', 'dropped')),
+    due_at      TEXT    NOT NULL,
+    tries       INTEGER NOT NULL DEFAULT 0 CHECK (tries >= 0),
+    reason      TEXT    NOT NULL DEFAULT '' CHECK (length(reason) <= 40), -- a code: why it waits, failed or was dropped
+    result      TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(result) AND length(result) <= 20000),
+    profile     TEXT    NOT NULL DEFAULT '' CHECK (length(profile) <= 96),
+    model       TEXT    NOT NULL DEFAULT '' CHECK (length(model) <= 200),
+    tokens      INTEGER NOT NULL DEFAULT 0 CHECK (tokens >= 0), -- charged: cached input counts one tenth
+    created_at  TEXT    NOT NULL,
+    started_at  TEXT,
+    finished_at TEXT
+);
+
+CREATE UNIQUE INDEX ai_log_run_waiting_ux ON ai_log_run (kind, subject) WHERE state = 'waiting';
+
+CREATE INDEX ai_log_run_state_ix ON ai_log_run (state, due_at);
+
+CREATE INDEX ai_log_run_subject_ix ON ai_log_run (subject, created_at);
+
+CREATE INDEX ai_log_run_created_ix ON ai_log_run (kind, created_at);
+
 -- module reports
 
 CREATE TABLE rep_definition (
@@ -3132,3 +3161,23 @@ CREATE TABLE logs_hold (
     key      TEXT    NOT NULL CHECK (length(key) <= 400),
     row      TEXT    NOT NULL CHECK (json_valid(row))
 );
+
+CREATE TABLE logs_news (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    key       TEXT    NOT NULL UNIQUE CHECK (length(key) BETWEEN 1 AND 400),
+    kind      TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
+    source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
+    at        TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    signature TEXT    NOT NULL DEFAULT '' CHECK (length(signature) <= 400),
+    count     INTEGER NOT NULL DEFAULT 1 CHECK (count > 0),
+    event_id  INTEGER NOT NULL DEFAULT 0 CHECK (event_id >= 0), -- the row of the diary, 0 none
+    line      INTEGER NOT NULL DEFAULT 0 CHECK (line >= 0),     -- a stored line that shows it, 0 none
+    line_at   TEXT    NOT NULL DEFAULT '',
+    sample    TEXT    NOT NULL DEFAULT '' CHECK (length(sample) <= 600),
+    seen_by   TEXT    NOT NULL DEFAULT '' CHECK (length(seen_by) <= 64),
+    seen_at   TEXT    NOT NULL DEFAULT ''
+);
+
+CREATE INDEX logs_news_waiting ON logs_news (id) WHERE seen_by = '';
+
+CREATE INDEX logs_news_at ON logs_news (at);

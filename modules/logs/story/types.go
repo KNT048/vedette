@@ -20,6 +20,7 @@ const (
 	RowReport  = "report"  // a person said "this was not us" about an activity row (Report)
 	RowAnswer  = "answer"  // a person answered the question of a story, or closed its incident (Answer)
 	RowLearned = "learned" // a source has been read for as long as it takes to know what is usual
+	RowNoticed = "noticed" // the AI noticed something in stored lines (Noticed): the fields of the row are those of the line, never the AI's
 )
 
 // Row is one stored event: a line read as an event, many alike folded into one, or something the box noted itself.
@@ -43,14 +44,25 @@ type Row struct {
 	LineFirst, LineLast int64     // ids of its stored lines; 0: not saved
 	LineAt              time.Time // receive time of LineLast
 
-	Targets int     // RowScan: how many addresses it tried
-	Listed  *Listed // RowListed
-	Report  int64   // RowReport: the ID of the row it is about; the event fields are copied from it
-	Answer  *Answer // RowAnswer
+	Targets int      // RowScan: how many addresses it tried
+	Listed  *Listed  // RowListed
+	Report  int64    // RowReport: the ID of the row it is about; the event fields are copied from it
+	Answer  *Answer  // RowAnswer
+	Noticed *Noticed // RowNoticed
 }
 
 // MaxTried is how many of the names tried a row keeps.
 const MaxTried = 5
+
+// Noticed is what the AI says about a stored line. Who it is about and from where are the fields of the row, taken by the box from that
+// line. It is the weakest of all rows: it raises a story to high at most, teaches the rules nothing about what is usual, and the first
+// step of medium or higher that a rule reads takes over the title and the person.
+type Noticed struct {
+	Story string `json:"story,omitempty"` // the story it belongs to (a check of an incident); "": the rules decide
+	What  string `json:"what"`            // break_in, takeover, data_leaving, malware, logging_off
+	Level Level  `json:"level,omitempty"` // LevelMedium or LevelHigh; LevelNone, only with Story: a line that belongs to it
+	Run   string `json:"run"`             // the run of the AI that says so (ai_log_run)
+}
 
 // Listed is the destination of a RowListed. From is the inside address that reached it.
 type Listed struct {
@@ -165,6 +177,7 @@ const (
 	AskSignin  = "signin"  // was this sign-in you, or your IT provider?
 	AskScan    = "scan"    // is this computer meant to look at the others?
 	AskLearned = "learned" // do you know all of these?
+	AskNoticed = "noticed" // is this expected? (a story that only the AI's findings opened)
 )
 
 // Question is the one thing a story asks.
@@ -174,6 +187,7 @@ type Question struct {
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`
 	Class    string     `json:"class,omitempty"`
+	What     string     `json:"what,omitempty"` // AskNoticed: Noticed.What
 	At       time.Time  `json:"at"`
 }
 

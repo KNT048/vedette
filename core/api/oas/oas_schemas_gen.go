@@ -274939,7 +274939,8 @@ type NotifyGetNotifyIncidentsIDOKIncidentQuestion struct {
 	// What the account signed in to.
 	Class NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyGetNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -275140,13 +275141,15 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data [
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyGetNotifyIncidentsIDOKIncidentQuestionKind string
 
 const (
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "signin"
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "scan"
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionKind values.
@@ -275155,6 +275158,7 @@ func (NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyGetN
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin,
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan,
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -275166,6 +275170,8 @@ func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byte,
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -275183,6 +275189,9 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data []
 		return nil
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -276404,7 +276413,8 @@ type NotifyGetNotifyIncidentsOKIncidentsItemQuestion struct {
 	// What the account signed in to.
 	Class NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass `json:"class"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -276605,13 +276615,15 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) UnmarshalText(dat
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind string
 
 const (
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin  NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "signin"
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan    NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "scan"
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "learned"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind values.
@@ -276620,6 +276632,7 @@ func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) AllValues() []NotifyG
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin,
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan,
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed,
 	}
 }
 
@@ -276631,6 +276644,8 @@ func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) MarshalText() ([]by
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan:
 		return []byte(s), nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -276648,6 +276663,9 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) UnmarshalText(data
 		return nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -278227,7 +278245,8 @@ type NotifyPatchNotifyIncidentsIDOKIncidentQuestion struct {
 	// What the account signed in to.
 	Class NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -278428,13 +278447,15 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind string
 
 const (
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "signin"
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "scan"
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind values.
@@ -278443,6 +278464,7 @@ func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyPa
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin,
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan,
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -278454,6 +278476,8 @@ func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byt
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -278471,6 +278495,9 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data 
 		return nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -280867,7 +280894,8 @@ type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion struct {
 	// What the account signed in to.
 	Class NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass `json:"class"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -281068,13 +281096,15 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) UnmarshalText
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind string
 
 const (
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin  NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "signin"
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "scan"
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "learned"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind values.
@@ -281083,6 +281113,7 @@ func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) AllValues() []Not
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin,
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan,
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -281094,6 +281125,8 @@ func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) MarshalText() (
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -281111,6 +281144,9 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) UnmarshalText(
 		return nil
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

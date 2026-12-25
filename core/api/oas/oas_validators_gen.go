@@ -131143,6 +131143,8 @@ func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) Validate() error {
 		return nil
 	case "learned":
 		return nil
+	case "noticed":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -131791,6 +131793,8 @@ func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) Validate() error {
 	case "scan":
 		return nil
 	case "learned":
+		return nil
+	case "noticed":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -132759,6 +132763,8 @@ func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) Validate() error {
 	case "scan":
 		return nil
 	case "learned":
+		return nil
+	case "noticed":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -134004,6 +134010,8 @@ func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) Validate() erro
 	case "scan":
 		return nil
 	case "learned":
+		return nil
+	case "noticed":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

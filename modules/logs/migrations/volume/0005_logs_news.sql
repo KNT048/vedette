@@ -1,0 +1,24 @@
+-- +goose Up
+-- What waits for a look of the AI: a kind of message never seen before, one that comes far more often than usual, and what the diary shows
+-- somebody doing for the first time. key is what makes it one item (kind, source and, for a kind of message, the day). It waits until a look
+-- that had it before it has finished (seen_by names that run). sample is the line when none is stored, masked. Every text was written by a
+-- device or by whoever talked to it. At most 2,000 rows, 30 days (the purge). Add-only: an older binary ignores the table. No Down section.
+CREATE TABLE logs_news (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    key       TEXT    NOT NULL UNIQUE CHECK (length(key) BETWEEN 1 AND 400),
+    kind      TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
+    source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
+    at        TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    signature TEXT    NOT NULL DEFAULT '' CHECK (length(signature) <= 400),
+    count     INTEGER NOT NULL DEFAULT 1 CHECK (count > 0),
+    event_id  INTEGER NOT NULL DEFAULT 0 CHECK (event_id >= 0), -- the row of the diary, 0 none
+    line      INTEGER NOT NULL DEFAULT 0 CHECK (line >= 0),     -- a stored line that shows it, 0 none
+    line_at   TEXT    NOT NULL DEFAULT '',
+    sample    TEXT    NOT NULL DEFAULT '' CHECK (length(sample) <= 600),
+    seen_by   TEXT    NOT NULL DEFAULT '' CHECK (length(seen_by) <= 64),
+    seen_at   TEXT    NOT NULL DEFAULT ''
+);
+
+CREATE INDEX logs_news_waiting ON logs_news (id) WHERE seen_by = '';
+
+CREATE INDEX logs_news_at ON logs_news (at);

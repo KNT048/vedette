@@ -90,7 +90,7 @@ export const MAX_BULK_INCIDENTS = 500
 export const AnswerValue = z.enum(['yes', 'no', 'unsure'])
 /** The one question of an incident of kind access. */
 export const IncidentQuestion = z.object({
-  kind: z.enum(['signin', 'scan', 'learned']).describe('signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?'),
+  kind: z.enum(['signin', 'scan', 'learned', 'noticed']).describe('signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?'),
   account: z.string().nullable(), address: z.string().nullable(), source_id: z.string().nullable(), source: z.string().nullable().describe('The name of the log source that saw it'),
   class: z.enum(['admin', 'vpn', 'server', 'other']).nullable().describe('What the account signed in to'),
   answer: AnswerValue.nullable().describe('unsure is a mark for the others who read the page: the question stays open'), answered_by: z.string().nullable(), answered_at: iso.nullable(),

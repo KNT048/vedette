@@ -179,7 +179,7 @@ export const LogDigest = z.object({
   memories_suggested: z.number().int().min(0).describe('memories the AI suggested while making this digest (0 when read back); they wait for an administrator (S-AI-7)'),
 })
 
-// ---- The AI on the logs (S-LOG-4, S-ALERT-3): it watches what is new and checks incidents. It reads masked lines, never acts, and never
+// ---- The AI on the logs (S-AI-4, S-ALERT-3): it watches what is new and checks incidents. It reads masked lines, never acts, and never
 // says that something is fine.
 /** Why the AI does not look at the logs now. */
 export const LogStop = z.enum(['off', 'no_model', 'internal_only', 'skill_off', 'logs_off', 'no_source', 'untested', 'not_good_enough', 'too_slow', 'reads_too_little', 'paused', 'budget', 'model_failing'])
@@ -323,13 +323,13 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/cve/{id}/cached', summary: 'Previously generated explanation and news for a CVE', stories: ['S-AI-2', 'S-AI-3'], role: 'viewer', params: z.object({ id: cve }), response: CachedCve, example: { params: { id: 'CVE-2022-27593' } } },
   { method: 'post', path: '/ai/cve/{id}/explain', summary: 'Ask my AI: four answers about a CVE in terms of my devices', stories: ['S-AI-2'], role: 'operator', params: z.object({ id: cve }), response: ExplainResult },
   { method: 'post', path: '/ai/cve/{id}/news', summary: 'Box fetches advisories/PoC/RSS for a CVE, then the AI summarizes them', stories: ['S-AI-3'], role: 'operator', params: z.object({ id: cve }), response: NewsResult },
-  { method: 'get', path: '/ai/logs/watch', summary: 'The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest first', stories: ['S-LOG-4'], role: 'viewer', query: z.object({ offset: z.coerce.number().int().min(0).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }), response: LogWatch },
-  { method: 'post', path: '/ai/logs/watch', summary: 'Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an hour', stories: ['S-LOG-4'], role: 'operator', response: LogWatch },
-  { method: 'get', path: '/ai/logs/checks/{story}', summary: 'What the AI found when it checked an incident of kind access, by its story', stories: ['S-ALERT-3', 'S-LOG-4'], role: 'viewer', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
-  { method: 'post', path: '/ai/logs/checks/{story}', summary: 'Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429 rate_limited past 6 an hour', stories: ['S-ALERT-3', 'S-LOG-4'], role: 'operator', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
-  { method: 'get', path: '/ai/logs/test', summary: 'The test of the models that would watch the logs, by profile', stories: ['S-LOG-4'], role: 'viewer', response: z.object({ profiles: z.record(z.string(), LogModelTest) }) },
-  { method: 'post', path: '/ai/logs/test/{profile}', summary: 'Test again whether this model is good enough to watch the logs (about 60,000 tokens)', stories: ['S-LOG-4'], role: 'admin', params: z.object({ profile: z.string() }), response: LogModelTest },
-  { method: 'post', path: '/ai/logs/notice', summary: 'Close the notice that the AI now reads log lines; turn_off also switches that off', stories: ['S-LOG-4'], role: 'admin', body: z.object({ turn_off: z.boolean() }), response: AiConfigView },
+  { method: 'get', path: '/ai/logs/watch', summary: 'The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest first', stories: ['S-AI-4'], role: 'viewer', query: z.object({ offset: z.coerce.number().int().min(0).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }), response: LogWatch },
+  { method: 'post', path: '/ai/logs/watch', summary: 'Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an hour', stories: ['S-AI-4'], role: 'operator', response: LogWatch },
+  { method: 'get', path: '/ai/logs/checks/{story}', summary: 'What the AI found when it checked an incident of kind access, by its story', stories: ['S-ALERT-3', 'S-AI-4'], role: 'viewer', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
+  { method: 'post', path: '/ai/logs/checks/{story}', summary: 'Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429 rate_limited past 6 an hour', stories: ['S-ALERT-3', 'S-AI-4'], role: 'operator', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
+  { method: 'get', path: '/ai/logs/test', summary: 'The test of the models that would watch the logs, by profile', stories: ['S-AI-4'], role: 'viewer', response: z.object({ profiles: z.record(z.string(), LogModelTest) }) },
+  { method: 'post', path: '/ai/logs/test/{profile}', summary: 'Test again whether this model is good enough to watch the logs (about 60,000 tokens)', stories: ['S-AI-4'], role: 'admin', params: z.object({ profile: z.string() }), response: LogModelTest },
+  { method: 'post', path: '/ai/logs/notice', summary: 'Close the notice that the AI now reads log lines; turn_off also switches that off', stories: ['S-AI-4'], role: 'admin', body: z.object({ turn_off: z.boolean() }), response: AiConfigView },
   { method: 'get', path: '/ai/logs/digest', summary: 'AI log digest for the selected tier (null = none generated yet; no AI call, INV-6)', stories: ['S-AI-4'], role: 'viewer', response: z.object({ digest: LogDigest.nullable() }) },
   { method: 'post', path: '/ai/logs/digest', summary: 'Regenerate the log digest now', stories: ['S-AI-4'], role: 'operator', response: z.object({ digest: LogDigest }) },
 ])

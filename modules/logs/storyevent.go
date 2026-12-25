@@ -60,12 +60,13 @@ type StoryStep struct {
 
 // StoryQuestion is what a story asks.
 type StoryQuestion struct {
-	Kind     string `json:"kind"` // signin | scan | learned
+	Kind     string `json:"kind"` // signin | scan | learned | noticed
 	Account  string `json:"account,omitempty"`
 	Address  string `json:"address,omitempty"`
 	SourceID string `json:"source_id,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Class    string `json:"class,omitempty"`
+	What     string `json:"what,omitempty"` // noticed: what the AI thinks it is
 }
 
 // AnswerEvent is the data of notify.incident.answered.

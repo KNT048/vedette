@@ -62,7 +62,10 @@ type toolImpl struct {
 	// catalog is what the connection's server wrote about a connection tool (its name, its connection, the values it allows), one
 	// line of the fenced data block of connection tools; "" for a tool of the box.
 	catalog string
-	run     func(ctx context.Context, args map[string]any) (toolOut, error)
+	// lines says that the result is lines of the logs (or tells of them): of the built-in checks only the masking of secrets runs on it,
+	// the administrator's own checks line by line, and its arguments are not masked (an e-mail address is a word to search for).
+	lines bool
+	run   func(ctx context.Context, args map[string]any) (toolOut, error)
 }
 
 // Limits of the result of one call. Every turn of a question sends the whole conversation again, so a result is paid for

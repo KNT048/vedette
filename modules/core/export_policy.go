@@ -56,6 +56,7 @@ var exportPolicy = map[string]tablePolicy{
 	"ai_setting":             {export: "key updated_at updated_by", json: "value"},
 	"ai_run_key":             {export: "day job key runs"},
 	"ai_asked":               {export: "kind item print state fail tries lost resume next_at mark profile asked_by answered_at first_at last_at activity_id"},
+	"ai_log_run":             {export: "id kind subject story_rev steps asked_by urgent state due_at tries reason profile model tokens created_at started_at finished_at", skip: "result"}, // what a model said about lines stays on the box
 	"core_audit":             {export: "seq id prev_hash hash ts user action target detail ip via session"},
 	"core_chain_anchor":      {export: "chain last_pruned_id last_pruned_hash pruned_at"},
 	"core_chain_head":        {export: "chain last_hash count updated_at"},

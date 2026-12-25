@@ -5710,7 +5710,7 @@
         ],
         "x-stories": [
           "S-ALERT-3",
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "viewer",
         "parameters": [
@@ -6014,7 +6014,7 @@
         ],
         "x-stories": [
           "S-ALERT-3",
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "operator",
         "parameters": [
@@ -6676,7 +6676,7 @@
           "ai"
         ],
         "x-stories": [
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "admin",
         "requestBody": {
@@ -7035,7 +7035,7 @@
           "ai"
         ],
         "x-stories": [
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "viewer",
         "responses": {
@@ -7145,7 +7145,7 @@
           "ai"
         ],
         "x-stories": [
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "admin",
         "parameters": [
@@ -7250,7 +7250,7 @@
           "ai"
         ],
         "x-stories": [
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "viewer",
         "parameters": [
@@ -7663,7 +7663,7 @@
           "ai"
         ],
         "x-stories": [
-          "S-LOG-4"
+          "S-AI-4"
         ],
         "x-min-role": "operator",
         "responses": {
@@ -102046,9 +102046,10 @@
                                     "enum": [
                                       "signin",
                                       "scan",
-                                      "learned"
+                                      "learned",
+                                      "noticed"
                                     ],
-                                    "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                    "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                   },
                                   "account": {
                                     "type": [
@@ -102512,9 +102513,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [
@@ -103149,9 +103151,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [
@@ -103799,9 +103802,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [

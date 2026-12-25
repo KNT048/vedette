@@ -24,17 +24,18 @@ import type { IncidentDetail } from './types'
 
 const TONE = { attack: 'text-danger', likely: 'text-warn', unclear: 'text-ink' } as const
 
-/** The check of the incident's story; nothing is asked while the AI module is off. */
-function useAiCheck(d: IncidentDetail) {
+/** The check of the incident's story, read once for the line and the block; nothing is asked while the AI module is off. */
+export function useAiCheck(d: IncidentDetail) {
   const story = storyOf(d.incident)
   const on = useModuleEnabled('ai') === true && !!story
   return { on, story, q: useLogCheck(story, on) }
 }
+type Check = ReturnType<typeof useAiCheck>
 
 /** Under the title: what the check made of it and when, with the way down to the block. */
-export function AiCheckLine({ d }: { d: IncidentDetail }) {
+export function AiCheckLine({ check }: { check: Check }) {
   const { t } = useTranslation('notify')
-  const r = useAiCheck(d).q.data?.result
+  const r = check.q.data?.result
   if (!r?.verdict) return null
   const old = r.after > 0
   const down = (e: MouseEvent) => {
@@ -50,9 +51,8 @@ export function AiCheckLine({ d }: { d: IncidentDetail }) {
   )
 }
 
-export function AiCheck({ d, Part }: { d: IncidentDetail; Part: Part }) {
+export function AiCheck({ d, check: { on, story, q }, Part }: { d: IncidentDetail; check: Check; Part: Part }) {
   const { t } = useTranslation('notify')
-  const { on, story, q } = useAiCheck(d)
   const c = q.data
   // a finished check may have added steps to the incident
   const qc = useQueryClient()

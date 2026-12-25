@@ -17,7 +17,7 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { NotUs } from '@/features/logs/NotUs'
 import { StoredLines } from '@/features/logs/StoredLines'
-import { AiCheck, AiCheckLine } from './AiCheck'
+import { AiCheck, AiCheckLine, useAiCheck } from './AiCheck'
 import { useAnswerIncident } from './api'
 import { mainSteps, newSince, providerText, serious } from './access'
 import type { Part } from './incidentParts'
@@ -26,6 +26,7 @@ import type { AnswerValue, IncidentDetail, IncidentStep } from './types'
 export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   const { t } = useTranslation('notify')
   const a = d.incident
+  const check = useAiCheck(d)
   const denied = a.question?.answer === 'no' && a.status !== 'resolved'
   const todo = a.action.split('\n').filter(Boolean)
   const list = todo.length > 1
@@ -33,7 +34,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
     : <p>{a.action}</p>
   return (
     <>
-      <AiCheckLine key={`line-${a.id}`} d={d} />
+      <AiCheckLine check={check} />
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
       {a.status !== 'resolved' ? (
         <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
@@ -42,7 +43,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
       ) : null}
       <Part id="why" title={t('access.why')}><p className="whitespace-pre-line text-sm text-ink">{a.what}</p></Part>
       <Part id="steps" title={t('access.steps')}><Steps key={a.id} d={d} /></Part>
-      <AiCheck key={`check-${a.id}`} d={d} Part={Part} />
+      <AiCheck key={`check-${a.id}`} d={d} check={check} Part={Part} />
     </>
   )
 }

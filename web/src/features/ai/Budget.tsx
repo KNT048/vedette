@@ -7,7 +7,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useMe } from '@/lib/session'
 import { SkipButton, useSkips } from '@/features/core/skips'
 import { useAiConfig, useProfiles } from './api'
-import { LogsNotice } from './LogsSettings'
+import { LogsNotice } from './LogsNotice'
 import { PausedNotice } from './SafetyLimits'
 
 /** The share of a monthly budget used, rounded down, as the box counts it (80 % warns, 100 % stops). */

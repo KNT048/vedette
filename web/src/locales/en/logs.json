@@ -462,7 +462,7 @@
     },
     "times_one": "{{count}} time",
     "times_other": "{{count}} times",
-    "onDevice": "Device at that address: {{name}}",
+    "onDevice": "From {{name}}",
     "important": "Important",
     "reported": "You said: not us",
     "partOf": "Part of an incident",

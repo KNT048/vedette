@@ -164,7 +164,7 @@ export function ActivityView({ sources }: { sources: { id: string; name: string 
   const columns: ColumnDef<ActivityItem>[] = [
     { id: 'time', header: t('activity.col.time'), cell: ({ row }) => time(row.original) },
     { id: 'what', header: t('activity.col.what'), cell: ({ row }) => <Sentence r={row.original} story={story} /> },
-    { id: 'source', header: t('activity.col.source'), cell: ({ row }) => <span className="text-meta text-muted">{row.original.source_name}</span> },
+    { id: 'source', header: t('activity.col.source'), cell: ({ row }) => <span className="whitespace-nowrap text-meta text-muted">{row.original.source_name}</span> },
     ...(story ? [{ id: 'actions', header: () => <span className="sr-only">{t('activity.notUs.button')}</span>, cell: ({ row }) => stepAction(row.original) } satisfies ColumnDef<ActivityItem>] : []),
   ]
   return (

@@ -37,16 +37,22 @@ function seed(): Row[] {
     add({ day: d, at: '08:12', who: 'jonas', from: people[2][1], src: 'ls-3', type: 'signin', ok: true, text: 'jonas signed in to SRV-AD from 192.168.10.108.' })
     add({ day: d, at: '17:41', who: 'anna', from: people[0][1], src: 'ls-1', type: 'signout', text: 'anna signed out of the VPN.' })
     if (d % 2 === 0) add({ day: d, at: '09:30', who: 'priya', from: people[1][1], src: 'ls-1', type: 'signin', ok: true, story: 4, text: 'priya signed in to the VPN from 198.51.100.40.' })
+    add({ day: d, at: '08:05', who: 'anna', from: people[0][1], src: 'ls-1', type: 'session', text: 'anna got an office address over the VPN.' })
+    if (d % 2 === 1) add({ day: d, at: '18:02', who: 'jonas', from: people[2][1], src: 'ls-3', type: 'signout', text: 'jonas signed out of SRV-AD.' })
     if (d % 3 === 1) add({ day: d, at: '11:15', who: 'marco', from: people[3][1], src: 'ls-2', type: 'signin', ok: true, text: 'marco signed in to the management of RT-BACKUP from 192.168.10.113.' })
   }
   add({ day: 1, at: '14:20', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_added', weighty: true, text: 'marco added the account lea.' })
   add({ day: 1, at: '14:22', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_rights', text: 'marco set the password of lea.' })
   add({ day: 2, at: '10:05', who: 'marco', from: '192.168.10.113', src: 'ls-1', type: 'settings_changed', n: 4, text: 'marco changed the firewall rules of FW-HQ.' })
-  add({ day: 3, at: '16:48', who: 'jonas', from: '192.168.10.108', src: 'ls-3', type: 'signin', ok: false, n: 2, text: 'jonas typed a wrong password on SRV-AD.' })
+  add({ day: 3, at: '16:48', who: 'jonas', from: '192.168.10.108', src: 'ls-3', type: 'signin', ok: false, n: 2, text: 'jonas was refused a sign-in to SRV-AD.' })
   add({ day: 4, at: '12:02', who: 'marco', from: '192.168.10.113', src: 'ls-2', type: 'settings_changed', text: 'marco changed the DHCP settings of RT-BACKUP.' })
+  add({ day: 0, at: '09:41', who: 'marco', from: '192.168.10.113', src: 'ls-2', type: 'signin', ok: true, text: 'marco signed in to the management of RT-BACKUP from 192.168.10.113.' })
+  add({ day: 2, at: '19:26', who: 'priya', from: '198.51.100.40', src: 'ls-1', type: 'signout', text: 'priya signed out of the VPN.' })
+  add({ day: 3, at: '07:58', who: 'priya', from: '198.51.100.40', src: 'ls-1', type: 'session', text: 'priya got an office address over the VPN.' })
+  add({ day: 4, at: '09:14', who: 'marco', from: '192.168.10.113', src: 'ls-3', type: 'account_rights', text: 'marco reset the password of jonas.' })
   // a1: in from the internet, then an administrator of their own and the settings taken away.
-  add({ day: 0, at: '02:07', src: 'ls-1', type: 'signin', ok: false, who: 'admin', from: '203.0.113.66', n: 9, story: 1, weighty: true, text: '9 refused sign-ins as admin to the VPN from 203.0.113.66.' })
-  add({ day: 0, at: '02:11', src: 'ls-1', type: 'signin', ok: true, who: 'admin', from: '203.0.113.66', story: 1, weighty: true, text: 'admin signed in to the VPN from 203.0.113.66 after 9 refused tries.' })
+  add({ day: 0, at: '02:07', src: 'ls-1', type: 'signin', ok: false, who: 'admin', from: '203.0.113.66', n: 9, story: 1, weighty: true, text: 'Refused sign-ins as admin to the VPN from 203.0.113.66.' })
+  add({ day: 0, at: '02:11', src: 'ls-1', type: 'signin', ok: true, who: 'admin', from: '203.0.113.66', story: 1, weighty: true, text: 'admin signed in to the VPN from 203.0.113.66 after refused tries.' })
   add({ day: 0, at: '02:14', src: 'ls-1', type: 'account_added', who: 'admin', from: '203.0.113.66', story: 1, weighty: true, text: 'admin added the account support_tmp.' })
   add({ day: 0, at: '02:15', src: 'ls-1', type: 'account_rights', who: 'admin', from: '203.0.113.66', story: 1, weighty: true, text: 'admin made support_tmp an administrator.' })
   add({ day: 0, at: '02:19', src: 'ls-1', type: 'config_exported', who: 'support_tmp', from: '203.0.113.66', story: 1, weighty: true, text: 'support_tmp downloaded the settings of FW-HQ.' })
@@ -57,12 +63,12 @@ function seed(): Row[] {
   // a3: a computer inside that looks at all the others.
   add({ day: 2, at: '13:50', src: 'ls-1', type: 'scan', from: '192.168.10.105', story: 3, weighty: true, text: '192.168.10.105 tried to reach 40 computers inside within 10 minutes.' })
   // a5: the sign-in page tried from the internet.
-  add({ day: 0, at: '04:30', src: 'ls-1', type: 'signin', ok: false, who: 'administrator', from: '192.0.2.151', n: 38, story: 5, text: '38 refused sign-ins to the VPN from 192.0.2.151.' })
-  add({ day: 1, at: '04:12', src: 'ls-1', type: 'signin', ok: false, who: 'root', from: '192.0.2.77', n: 21, story: 5, text: '21 refused sign-ins to the VPN from 192.0.2.77.' })
-  add({ day: 2, at: '03:58', src: 'ls-1', type: 'signin', ok: false, who: 'test', from: '192.0.2.203', n: 17, story: 5, text: '17 refused sign-ins to the VPN from 192.0.2.203.' })
+  add({ day: 0, at: '04:30', src: 'ls-1', type: 'signin', ok: false, who: 'administrator', from: '192.0.2.151', n: 38, story: 5, text: 'Refused sign-ins to the VPN from 192.0.2.151.' })
+  add({ day: 1, at: '04:12', src: 'ls-1', type: 'signin', ok: false, who: 'root', from: '192.0.2.77', n: 21, story: 5, text: 'Refused sign-ins to the VPN from 192.0.2.77.' })
+  add({ day: 2, at: '03:58', src: 'ls-1', type: 'signin', ok: false, who: 'test', from: '192.0.2.203', n: 17, story: 5, text: 'Refused sign-ins to the VPN from 192.0.2.203.' })
   // a6: wrong passwords from a computer inside.
-  add({ day: 3, at: '09:02', src: 'ls-3', type: 'signin', ok: false, who: 'jonas', from: '192.168.10.157', n: 25, story: 6, weighty: true, text: '25 refused sign-ins to SRV-AD from 192.168.10.157.' })
-  add({ day: 3, at: '09:20', src: 'ls-3', type: 'signin', ok: false, who: 'administrator', from: '192.168.10.157', n: 12, story: 6, weighty: true, text: '12 refused sign-ins as administrator to SRV-AD from 192.168.10.157.' })
+  add({ day: 3, at: '09:02', src: 'ls-3', type: 'signin', ok: false, who: 'jonas', from: '192.168.10.157', n: 25, story: 6, weighty: true, text: 'Refused sign-ins to SRV-AD from 192.168.10.157.' })
+  add({ day: 3, at: '09:20', src: 'ls-3', type: 'signin', ok: false, who: 'administrator', from: '192.168.10.157', n: 12, story: 6, weighty: true, text: 'Refused sign-ins as administrator to SRV-AD from 192.168.10.157.' })
   // a7: backups deleted.
   add({ day: 5, at: '23:41', src: 'ls-3', type: 'service_installed', who: 'svc_backup', from: '192.168.10.157', story: 7, weighty: true, text: 'svc_backup installed a new service on SRV-AD.' })
   add({ day: 5, at: '23:47', src: 'ls-3', type: 'backup_deleted', who: 'svc_backup', from: '192.168.10.157', story: 7, weighty: true, text: 'svc_backup deleted the backup copies on SRV-AD.' })
@@ -75,7 +81,8 @@ function seed(): Row[] {
   return specs.map((s, i) => {
     const [h = 0, m = 0] = s.at.split(':').map(Number)
     let ts = midnight.getTime() - s.day * 864e5 + (h * 60 + m) * 60e3
-    if (ts > Date.now()) ts -= 864e5
+    // a time of today that has not come yet is last week's, so no day shows the same row twice
+    if (ts > Date.now()) ts -= 7 * 864e5
     const at = new Date(ts).toISOString()
     const n = s.n ?? 1
     const src = s.src ?? 'ls-1'
@@ -141,7 +148,7 @@ export const activityHandlers = [
     const r = rows.get().find((x) => x.id === params.id)
     if (!r) return fail(404, 'not_found', 'This activity is no longer kept.')
     if (r.reported) return fail(409, 'already_reported', 'This was already marked as not you.')
-    // the box makes the incident by itself; the sample has one of its own for a row that had none
+    // the box makes the incident by itself; the sample shows its first one for a row that had none
     rows.update((l) => l.map((x) => (x.id === r.id ? { ...x, reported: true, weighty: true, story: x.story ?? `${STORY}1` } : x)))
     audit('logs.activity_not_us', r.text)
     return new HttpResponse(null, { status: 204 })

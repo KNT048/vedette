@@ -158,11 +158,12 @@
 - **Data flow 8 (PRIVACY.md) names the hosts explicitly**, flow 3 adds a sentence about fetched public text sent to the provider.
 
 
-## Modifying: what the AI reads of the logs (`Config.Logs`, `ai.LogBox` in `logport.go`, `Config.MaskLine`)
-- **logs** implements it (`cmd/vedette/ailogs.go` translates one type into the other): a new field of a method's answer is log data that may leave the box. It passes the masking of lines (logs INV-11) and is named in PRIVACY.md flow 3 and `privacy.flow.3.*`, in the same change.
-- **The callers** are the AI watch, the AI check, the test of a model and Ask's log lookups. A line reaches a model only as INV-26 says; a new caller that builds a block of log text any other way goes around the line-by-line hooks and the count of withheld lines.
-- **notify** and the incident pages: what a finding becomes is decided by `logs` (`Notice`), not by the text the model wrote. A new word of `what` needs its title, its steps and its question there.
-- **GUI** (`web/src/features/ai`, `features/notify` AI check, `features/logs`): the stop codes of the watch and the check have their words and their way out per role; a new code without them shows a bare sentence.
+## Modifying: `Config.LogDigest`, `Service.CachedLogDigest`, `Service.LogDigest`
+- **logs** (`Service.Digest`, adapter `cmd/vedette/ailogdigest.go`): adding a field to `LogDigestData` = adding log data that leaves the box (PRIVACY flow 3, `privacy.flow.3.*`); never add `sample` or the original line (INV-11 of logs). Renaming a JSON field of `GET /logs/digest` → the adapter that copies through JSON will lose that field (test `TestAILogDigestReadsKindsAndCountsNotLines`). `LogDigestBadConn.asset_id` is only for the box to link an entry to a device, and never enters the data block that is sent (`TestLogDigestLinksItemsToDevicesFromTheBoxOwnIds`); renaming the `asset_id` of `logs.IocHit` loses the "View device" link.
+- **GUI** (`web/src/features/ai/LogsPanel.tsx`, slot `logs.panels`): `GET` may return `digest: null`; `LogDigest` in `contract.ts` is the contract of the result.
+- `Config.LogAround` (`events_around` of `log-investigate`): the adapter `aiLogAround` copies each field of `logs.Around`; adding a field to `LogAroundData` = adding log data that leaves the box (PRIVACY flow 3); never the original line. Changing `productTool`/`Jobs` of `search_assets`, `lookup_ioc`, `lookup_cve` changes the tools of both Ask and Log investigation. Dropping `Schema` in `converse` applies to every job with tools (currently only Ask, which has no schema, and log-investigate). `remember` in the digest schema calls `SuggestMemory` (INV-8): changing the suggestion rule affects the Memory queue.
+- `provider.Config.Own` is a `provider.OwnSources{Machine, Self}` (`OwnSources.Own(ip, port)`); `ai.Config.SelfAddrs` (the honeypot's decoys) joins `Config.BoxAddrs`.
+- `provider.HostAliasNames` and `provider.OwnHostAlias(host, port)`: `host.docker.internal` / `host.containers.internal` on a port of 8443/8444/8765/514/6514 is refused at save, update and Test (`Profile.checkOwn`, `invalid_base_url`, the shared `OwnText`); at call time the dialer refuses the resolved address; other ports stay allowed. cmd/vedette's alias resolver uses the same list.
 
 ## Modifying: `provider.ListModels`, `POST /ai/profiles/models` (POST-8)
 - **Add/Edit AI profile dialog** (`web/src/features/ai/AiSettings.tsx`): changing the shape of `{models}` or the error codes → the "List models" button shows the wrong thing.

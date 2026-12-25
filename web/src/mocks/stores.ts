@@ -64,7 +64,7 @@ export const assetsStore = collection<Asset[]>('inv_assets', seedAssets, () => [
 export const findingsStore = collection<Finding[]>('fnd_finding', seedFindings, () => [])
 
 // core_audit is a hash chain (DATA_MODEL §5.3). Newest first here; each entry's prev_hash is the hash of the one before it in time.
-export interface AuditEntry { id: string; ts: string; user: string; action: string; target: string; detail: string | null; prev_hash: string; hash: string; ip?: string; via?: string }
+export interface AuditEntry { id: string; ts: string; user: string; action: string; target: string; detail: string | null; prev_hash: string; hash: string; ip?: string; via?: string; via_gateway?: boolean; new_address?: boolean }
 export const auditStore = collection<AuditEntry[]>('core_audit', () => [])
 
 /** SYS-3: every mutation writes an audit entry. The preview keeps the latest 1000 lines only because they live in browser storage; the box keeps

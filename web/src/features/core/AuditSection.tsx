@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -61,22 +61,33 @@ const detailText = (s: string) => (CODE.test(s) ? s.charAt(0).toUpperCase() + s.
 /** Device (a-…) and finding (f-…) ids in a target or detail. */
 const ID_RE = /\b[af]-[a-z0-9]{1,64}\b/g // the same as auditIDRE in modules/core/handlers_audit.go
 
-/** A text this long shows two lines of it, then "Show all": the reason of an accepted answer or a list of changes made one line of the log
- *  as tall as ten. */
-const LONG = 120
+/** A stored text this short (one id) stands under the name shown for it; a longer one is under the whole text, once that is opened. */
+const BRIEF = 40
 
-/** A target or detail with the ids the box could name replaced by their names. The text as the box stored it (its ids) is on hover, and
- *  under the whole text once a long one is opened. */
-function Said({ text, names, className }: { text: string; names: Record<string, string>; className?: string }) {
+/** A target or a detail in two lines at most, with the ids the box could name replaced by their names; `code`: a detail that may be one
+ *  stored code (CODE). "Show all" opens the rest: what the two lines cut (read from the element, so it never opens nothing), and the text
+ *  as the box stored it. Give it the row's id as key: the table reuses a row's place for the next page's row. */
+function Said({ text, names, code = false, className }: { text: string; names: Record<string, string>; code?: boolean; className?: string }) {
   const { t } = useTranslation('core')
+  const el = useRef<HTMLSpanElement>(null)
   const [whole, setWhole] = useState(false)
-  const shown = CODE.test(text) ? detailText(text) : text.replace(ID_RE, (id) => names[id] ?? id)
-  const long = shown.length > LONG
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const e = el.current
+    if (whole || !e) return // opened: what it cuts when closed stays known, so its button stays in place
+    const ro = new ResizeObserver(() => setCut(e.scrollHeight > e.clientHeight + 1))
+    ro.observe(e)
+    return () => ro.disconnect()
+  }, [whole])
+  const words = code && CODE.test(text)
+  const shown = words ? detailText(text) : text.replace(ID_RE, (id) => names[id] ?? id)
+  const named = !words && shown !== text
+  const brief = named && text.length <= BRIEF
   return (
     <span className={cn('grid justify-items-start gap-0.5', className)}>
-      <span title={shown === text || whole ? undefined : text} className={cn('[overflow-wrap:anywhere]', long && !whole && 'line-clamp-2')}>{shown}</span>
-      {whole && shown !== text ? <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">{text}</span> : null}
-      {long ? <button type="button" className="link text-meta" aria-expanded={whole} onClick={() => setWhole((v) => !v)}>{t(whole ? 'audit.less' : 'audit.all')}</button> : null}
+      <span ref={el} title={words ? text : undefined} className={cn('[overflow-wrap:anywhere]', !whole && 'line-clamp-2')}>{shown}</span>
+      {brief || (named && whole) ? <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">{text}</span> : null}
+      {whole || cut || (named && !brief) ? <button type="button" className="link text-meta" aria-expanded={whole} onClick={() => setWhole((v) => !v)}>{t(whole ? 'audit.less' : 'audit.all')}</button> : null}
     </span>
   )
 }
@@ -133,10 +144,10 @@ export default function AuditSection() {
     { id: 'action', header: t('audit.col.action'), accessorFn: (r) => actionLabel(t, r.action), cell: ({ row }) => (
       <div className="grid w-52 gap-0.5 2xl:w-64">
         <span title={row.original.action}>{actionLabel(t, row.original.action)}</span>
-        {row.original.target ? <Said text={row.original.target} names={names} className="text-meta text-muted" /> : null}
+        {row.original.target ? <Said key={row.original.id} text={row.original.target} names={names} className="text-meta text-muted" /> : null}
       </div>
     ) },
-    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (row.original.detail ? <Said text={row.original.detail} names={names} /> : <span className="text-muted">–</span>) },
+    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (row.original.detail ? <Said key={row.original.id} code text={row.original.detail} names={names} /> : <span className="text-muted">–</span>) },
   ]
 
   return (
@@ -173,11 +184,14 @@ export default function AuditSection() {
             <DataTable urlKey="audit" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('audit.caption')} pageSize={AUDIT_PAGE} server={{ total: d.total, list }}
               fillColumn="detail" listBelow={48}
               mobileRow={(r) => (
-                <div className="grid gap-0.5 text-meta">
+                <div key={r.id} className="grid gap-0.5 text-meta">
                   <span className="font-medium">{actionLabel(t, r.action)}</span>
                   {r.target ? <Said text={r.target} names={names} className="text-muted" /> : null}
-                  {r.detail ? <Said text={r.detail} names={names} /> : null}
-                  <span className="text-caption text-muted">{[fmtDateTime(r.ts), r.user, r.ip, via(r.via), r.new_address ? t('audit.newAddress') : ''].filter(Boolean).join(', ')}</span>
+                  {r.detail ? <Said code text={r.detail} names={names} /> : null}
+                  <span className="text-caption text-muted">
+                    {[fmtDateTime(r.ts), r.user, r.ip, via(r.via), r.new_address ? t('audit.newAddress') : ''].filter(Boolean).join(', ')}
+                    {r.via_gateway ? <>, <span title={t('audit.gatewayInfo')}>{t('audit.gateway')}</span></> : null}
+                  </span>
                 </div>
               )}
               empty={t('audit.empty')} filtered={filtered} onClearFilters={clear}

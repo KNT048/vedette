@@ -1489,7 +1489,7 @@ describe('core: audit log (S-CORE-3)', () => {
     await expectNoA11yViolations()
   })
 
-  it('names devices and findings by name with the stored text on hover, says the retention, and hides automatic lines on request', async () => {
+  it('names devices and findings by name with the id below, says the retention, and hides automatic lines on request', async () => {
     const u = user()
     const asset = assetsStore.get().find((a) => a.hostname)!
     auditStore.set([
@@ -1502,8 +1502,9 @@ describe('core: audit log (S-CORE-3)', () => {
     await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     const table = await screen.findByRole('table', { name: 'Audit log' })
     await within(table).findByText(asset.hostname!)
-    expect(within(table).getByText(asset.hostname!)).toHaveAttribute('title', asset.id) // the target, by name; the id on hover
-    expect(within(table).getByText(`CVE-2026-0001 on ${asset.hostname}, basis product, high`)).toHaveAttribute('title', `CVE-2026-0001 on ${asset.id}, basis product, high`)
+    expect(within(table).getByText(asset.hostname!)).toBeInTheDocument() // the target, by name
+    expect(within(table).getAllByText(asset.id).length).toBeGreaterThan(0) // the id, below it
+    expect(within(table).getByText(`CVE-2026-0001 on ${asset.hostname}, basis product, high`)).toBeInTheDocument()
     expect(within(table).getByText('f-gone')).toBeInTheDocument() // an id the box no longer has stays as it is
     await u.click(screen.getByRole('checkbox', { name: "Show the system's own" }))
     expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument() // the list's toolbar line; the title names the page
@@ -1511,26 +1512,85 @@ describe('core: audit log (S-CORE-3)', () => {
     await expectNoA11yViolations()
   })
 
-  it('a long detail shows its start; Show all opens the whole of it, and the text as the box stored it', async () => {
+  it('a detail shows two lines; Show all opens the rest and the text as the box stored it, on that row alone', async () => {
     const u = user()
-    const asset = assetsStore.get().find((a) => a.hostname)!
-    const long = (who: string) => `CVE-2026-0001 on ${who}: confirmed the AI proposal not affected (likely) (the question: the CVE names the product but gives no versions that decide this one)`
+    const [one, two] = assetsStore.get().filter((a) => a.hostname)
+    const said = (who: string) => `CVE-2026-0001 on ${who}: confirmed the AI proposal not affected (likely)`
+    const line = { ts: new Date().toISOString(), user: 'admin@acme.example', ...NOHASH }
     auditStore.set([
-      { id: 'a1', ts: new Date().toISOString(), user: 'admin@acme.example', action: 'findings.proposal_confirmed', target: 'q-1', detail: long(asset.id), ...NOHASH },
-      { id: 'a2', ts: new Date().toISOString(), user: 'admin@acme.example', action: 'inventory.update', target: 'web-01', detail: 'name: web-01', ...NOHASH },
+      { ...line, id: 'a1', action: 'findings.proposal_confirmed', target: 'q-1', detail: said(one!.id) },
+      { ...line, id: 'a2', action: 'findings.proposal_confirmed', target: 'q-2', detail: said(two!.id) },
+      { ...line, id: 'a3', action: 'inventory.update', target: 'web-01', detail: 'name: web-01' },
     ])
     renderApp('/settings/audit')
     const table = await screen.findByRole('table', { name: 'Audit log' })
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['When', 'Who', 'What was done', 'Detail'])
-    const text = await within(table).findByText(long(asset.hostname!))
+    const text = await within(table).findByText(said(one!.hostname!))
     expect(text).toHaveClass('line-clamp-2')
-    expect(within(table).queryByText(long(asset.id))).toBeNull()
-    await u.click(within(table).getByRole('button', { name: 'Show all' })) // one: a short detail is shown whole
+    expect(within(table).queryByText(said(one!.id))).toBeNull()
+    expect(within(table).getAllByRole('button', { name: 'Show all' })).toHaveLength(2) // not on "name: web-01": nothing more to show
+    await u.click(within(text.closest('tr')!).getByRole('button', { name: 'Show all' }))
     expect(text).not.toHaveClass('line-clamp-2')
-    expect(within(table).getByText(long(asset.id))).toBeInTheDocument()
-    await u.click(within(table).getByRole('button', { name: 'Show less', expanded: true }))
-    expect(text).toHaveClass('line-clamp-2')
+    expect(within(table).getByText(said(one!.id))).toBeInTheDocument()
     await expectNoA11yViolations()
+    // another row in its place (a filter, the next page) is closed
+    await u.type(screen.getByLabelText('Search text'), 'q-2')
+    expect(await screen.findByText('1 log line matches the filters')).toBeInTheDocument()
+    expect(within(table).getByText(said(two!.hostname!))).toHaveClass('line-clamp-2')
+    expect(within(table).queryByText(said(two!.id))).toBeNull()
+    await u.clear(screen.getByLabelText('Search text'))
+    await u.click(within((await within(table).findByText(said(one!.hostname!))).closest('tr')!).getByRole('button', { name: 'Show all' }))
+    await u.click(within(table).getByRole('button', { name: 'Show less', expanded: true }))
+    expect(within(table).queryByText(said(one!.id))).toBeNull()
+  })
+
+  it('Show all is on a text its two lines cut, and on no other; the target is shown as stored', async () => {
+    const u = user()
+    const line = { ts: new Date().toISOString(), user: 'admin@acme.example', ...NOHASH }
+    const cut = 'tier=max, monthly_budget=20000000, warn_at=80'
+    auditStore.set([
+      { ...line, id: 'a1', action: 'ai.settings', target: 'core_audit', detail: cut },
+      { ...line, id: 'a2', action: 'honeypot.token_add', target: 'svc_backup', detail: 'not_relevant' },
+    ])
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (e: { contentRect: { width: number } }[]) => void
+      constructor(cb: (e: { contentRect: { width: number } }[]) => void) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: 900 } }]) }
+      disconnect() {}
+    })
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) { return this.textContent === cut ? 60 : 0 })
+    try {
+      renderApp('/settings/audit')
+      const table = await screen.findByRole('table', { name: 'Audit log' })
+      const text = await within(table).findByText(cut)
+      await u.click(within(table).getByRole('button', { name: 'Show all' })) // the only one
+      expect(text).not.toHaveClass('line-clamp-2')
+      const less = within(table).getByRole('button', { name: 'Show less', expanded: true })
+      await u.click(less)
+      expect(text).toHaveClass('line-clamp-2')
+      expect(less).toHaveFocus() // the same button, now "Show all"
+      expect(less).toHaveTextContent('Show all')
+      expect(within(table).getByText('svc_backup')).toBeInTheDocument() // a name a person gave, never "Svc backup"
+      expect(within(table).getByText('core_audit')).toBeInTheDocument()
+      expect(within(table).getByText('Not relevant')).toHaveAttribute('title', 'not_relevant')
+    } finally { height.mockRestore(); vi.unstubAllGlobals() }
+  })
+
+  it('on a narrow page the log is a list with the same facts: the address, the way in, the container gateway', async () => {
+    auditStore.set([{ id: 'a1', ts: new Date().toISOString(), user: 'it@acme.example', action: 'inventory.update', target: 'web-01', detail: 'name: web-01', ip: '172.18.0.1', via: 'web', via_gateway: true, ...NOHASH }])
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (e: { contentRect: { width: number } }[]) => void
+      constructor(cb: (e: { contentRect: { width: number } }[]) => void) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: 700 } }]) }
+      disconnect() {}
+    })
+    try {
+      renderApp('/settings/audit')
+      const list = await screen.findByRole('list', { name: 'Audit log' })
+      const row = within(list).getByRole('listitem')
+      for (const x of ['web-01', 'name: web-01', 'it@acme.example', '172.18.0.1', 'Container gateway']) expect(row).toHaveTextContent(x)
+      expect(within(row).getByText('Container gateway')).toHaveAttribute('title', "The connection came through the container's network gateway, so the machine that acted is not known.")
+    } finally { vi.unstubAllGlobals() }
   })
 
   it('every action reads in words: the label, never the stored code; an action without a label yet is said by its kind', async () => {

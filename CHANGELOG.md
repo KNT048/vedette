@@ -7,6 +7,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 ### Upgrade notes
 - After the update the box reads its Ubuntu, Debian and Alpine files, its vendor lists and the release dates once more in full, at its first start, and matches every device again. On one test box's data no finding opened or closed, and "Needs review" went from 230 rows to 16 that need a person.
 - The source package's version of Ubuntu and Debian packages comes with the next report of each device; until then a package whose program has a version of its own can still show as undecided.
+- Running the containers alone on your own Docker or Podman is no longer supported or tested. The supported install is `install.sh` on Ubuntu 24.04, Ubuntu 26.04 or Debian 13. Nothing is switched off on a box that already runs this way, but a release can break it: copy its data volume before an update, and move to a supported install when you can.
 
 ### Added
 - Vedette reports its own problems: what worked and has stopped (a silent log source, a failed backup, update or scan, a full disk, a sensor, trap, agent or channel in trouble, and more) is listed in Settings, System log, with since when and what to do, and told through your alert channels from the level you choose. It says when it works again. The same problem is told once.

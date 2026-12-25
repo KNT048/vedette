@@ -45,7 +45,7 @@ body:
       label: Install type
       options:
         - Appliance (install.sh)
-        - Containers only
+        - Containers only (no longer supported)
         - From source (make dev)
     validations:
       required: true

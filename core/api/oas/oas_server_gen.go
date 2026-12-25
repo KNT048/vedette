@@ -131,12 +131,31 @@ type Handler interface {
 	//
 	// GET /ai/knowledge
 	AiGetAiKnowledge(ctx context.Context) (*AiGetAiKnowledgeOK, error)
+	// AiGetAiLogsChecksStory implements ai_get_ai_logs_checks_story operation.
+	//
+	// What the AI found when it checked an incident of kind access, by its story.
+	//
+	// GET /ai/logs/checks/{story}
+	AiGetAiLogsChecksStory(ctx context.Context, params AiGetAiLogsChecksStoryParams) (*AiGetAiLogsChecksStoryOK, error)
 	// AiGetAiLogsDigest implements ai_get_ai_logs_digest operation.
 	//
 	// AI log digest for the selected tier (null = none generated yet; no AI call, INV-6).
 	//
 	// GET /ai/logs/digest
 	AiGetAiLogsDigest(ctx context.Context) (*AiGetAiLogsDigestOK, error)
+	// AiGetAiLogsTest implements ai_get_ai_logs_test operation.
+	//
+	// The test of the models that would watch the logs, by profile.
+	//
+	// GET /ai/logs/test
+	AiGetAiLogsTest(ctx context.Context) (*AiGetAiLogsTestOK, error)
+	// AiGetAiLogsWatch implements ai_get_ai_logs_watch operation.
+	//
+	// The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest
+	// first.
+	//
+	// GET /ai/logs/watch
+	AiGetAiLogsWatch(ctx context.Context, params AiGetAiLogsWatchParams) (*AiGetAiLogsWatchOK, error)
 	// AiGetAiMemory implements ai_get_ai_memory operation.
 	//
 	// What the AI remembers about this network, plus memories it suggests.
@@ -212,12 +231,38 @@ type Handler interface {
 	//
 	// POST /ai/knowledge
 	AiPostAiKnowledge(ctx context.Context, req *AiPostAiKnowledgeReq) (*AiPostAiKnowledgeOK, error)
+	// AiPostAiLogsChecksStory implements ai_post_ai_logs_checks_story operation.
+	//
+	// Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429
+	// rate_limited past 6 an hour.
+	//
+	// POST /ai/logs/checks/{story}
+	AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (*AiPostAiLogsChecksStoryOK, error)
 	// AiPostAiLogsDigest implements ai_post_ai_logs_digest operation.
 	//
 	// Regenerate the log digest now.
 	//
 	// POST /ai/logs/digest
 	AiPostAiLogsDigest(ctx context.Context) (*AiPostAiLogsDigestOK, error)
+	// AiPostAiLogsNotice implements ai_post_ai_logs_notice operation.
+	//
+	// Close the notice that the AI now reads log lines; turn_off also switches that off.
+	//
+	// POST /ai/logs/notice
+	AiPostAiLogsNotice(ctx context.Context, req *AiPostAiLogsNoticeReq) (*AiPostAiLogsNoticeOK, error)
+	// AiPostAiLogsTestProfile implements ai_post_ai_logs_test_profile operation.
+	//
+	// Test again whether this model is good enough to watch the logs (about 60,000 tokens).
+	//
+	// POST /ai/logs/test/{profile}
+	AiPostAiLogsTestProfile(ctx context.Context, params AiPostAiLogsTestProfileParams) (*AiPostAiLogsTestProfileOK, error)
+	// AiPostAiLogsWatch implements ai_post_ai_logs_watch operation.
+	//
+	// Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an
+	// hour.
+	//
+	// POST /ai/logs/watch
+	AiPostAiLogsWatch(ctx context.Context) (*AiPostAiLogsWatchOK, error)
 	// AiPostAiMemory implements ai_post_ai_memory operation.
 	//
 	// Add a memory by hand.

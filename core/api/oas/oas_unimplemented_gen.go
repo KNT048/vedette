@@ -196,12 +196,40 @@ func (UnimplementedHandler) AiGetAiKnowledge(ctx context.Context) (r *AiGetAiKno
 	return r, ht.ErrNotImplemented
 }
 
+// AiGetAiLogsChecksStory implements ai_get_ai_logs_checks_story operation.
+//
+// What the AI found when it checked an incident of kind access, by its story.
+//
+// GET /ai/logs/checks/{story}
+func (UnimplementedHandler) AiGetAiLogsChecksStory(ctx context.Context, params AiGetAiLogsChecksStoryParams) (r *AiGetAiLogsChecksStoryOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiGetAiLogsDigest implements ai_get_ai_logs_digest operation.
 //
 // AI log digest for the selected tier (null = none generated yet; no AI call, INV-6).
 //
 // GET /ai/logs/digest
 func (UnimplementedHandler) AiGetAiLogsDigest(ctx context.Context) (r *AiGetAiLogsDigestOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiGetAiLogsTest implements ai_get_ai_logs_test operation.
+//
+// The test of the models that would watch the logs, by profile.
+//
+// GET /ai/logs/test
+func (UnimplementedHandler) AiGetAiLogsTest(ctx context.Context) (r *AiGetAiLogsTestOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiGetAiLogsWatch implements ai_get_ai_logs_watch operation.
+//
+// The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest
+// first.
+//
+// GET /ai/logs/watch
+func (UnimplementedHandler) AiGetAiLogsWatch(ctx context.Context, params AiGetAiLogsWatchParams) (r *AiGetAiLogsWatchOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -316,12 +344,50 @@ func (UnimplementedHandler) AiPostAiKnowledge(ctx context.Context, req *AiPostAi
 	return r, ht.ErrNotImplemented
 }
 
+// AiPostAiLogsChecksStory implements ai_post_ai_logs_checks_story operation.
+//
+// Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429
+// rate_limited past 6 an hour.
+//
+// POST /ai/logs/checks/{story}
+func (UnimplementedHandler) AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (r *AiPostAiLogsChecksStoryOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiPostAiLogsDigest implements ai_post_ai_logs_digest operation.
 //
 // Regenerate the log digest now.
 //
 // POST /ai/logs/digest
 func (UnimplementedHandler) AiPostAiLogsDigest(ctx context.Context) (r *AiPostAiLogsDigestOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiPostAiLogsNotice implements ai_post_ai_logs_notice operation.
+//
+// Close the notice that the AI now reads log lines; turn_off also switches that off.
+//
+// POST /ai/logs/notice
+func (UnimplementedHandler) AiPostAiLogsNotice(ctx context.Context, req *AiPostAiLogsNoticeReq) (r *AiPostAiLogsNoticeOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiPostAiLogsTestProfile implements ai_post_ai_logs_test_profile operation.
+//
+// Test again whether this model is good enough to watch the logs (about 60,000 tokens).
+//
+// POST /ai/logs/test/{profile}
+func (UnimplementedHandler) AiPostAiLogsTestProfile(ctx context.Context, params AiPostAiLogsTestProfileParams) (r *AiPostAiLogsTestProfileOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiPostAiLogsWatch implements ai_post_ai_logs_watch operation.
+//
+// Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an
+// hour.
+//
+// POST /ai/logs/watch
+func (UnimplementedHandler) AiPostAiLogsWatch(ctx context.Context) (r *AiPostAiLogsWatchOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

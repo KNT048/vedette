@@ -144,7 +144,7 @@ export function Answer({ r }: { r: AskResult }) {
               )}
               {commands.length ? table : null}
               {masked.length ? <div className="grid gap-1"><p className="font-medium text-ink">{t('ask.hooksTitle')}</p><Hooks hooks={masked} /></div> : null}
-              {r.memories_suggested > 0 ? <p className="text-muted">{t('logs.suggested', { count: r.memories_suggested })} {admin ? <Link to="/settings/ai?tab=memory" className="link">{t('logs.suggestedLink')}</Link> : null}</p> : null}
+              {r.memories_suggested > 0 ? <p className="text-muted">{t('ask.suggestedMemory', { count: r.memories_suggested })} {admin ? <Link to="/settings/ai?tab=memory" className="link">{t('ask.suggestedMemoryLink')}</Link> : null}</p> : null}
             </div>
           </details>
         ) : null}

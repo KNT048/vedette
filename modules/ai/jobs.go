@@ -108,7 +108,9 @@ const (
 	MinMonthlyBudget = 1
 	MaxMonthlyBudget = 1<<53 - 1
 	// DefaultMonthlyBudget is the shared budget of a fresh box and the limit a profile form offers when one is switched on.
-	DefaultMonthlyBudget = 6_000_000
+	DefaultMonthlyBudget = 12_000_000
+	// earlierMonthlyBudget was that default before the AI read log lines: a box that had a model then keeps it (settleBudget).
+	earlierMonthlyBudget = 6_000_000
 	// legacyMaxBudget is the highest budget a release before unlimited budgets reads; what this release stores for those releases
 	// (legacyBudget) stays within it, so a rollback reads a valid value.
 	legacyMinBudget = 1_000

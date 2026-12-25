@@ -1148,7 +1148,7 @@ func quoteIn(q quoteFolds, texts []string, byLine bool) (string, bool) {
 // The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's Check with
 // AI is held only by the budget itself).
 const (
-	DefaultResearchShare = 50
+	DefaultResearchShare = 25
 	maxResearchShare     = 100
 )
 

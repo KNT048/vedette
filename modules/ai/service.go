@@ -121,8 +121,8 @@ func (s *Service) hookTimeout() time.Duration {
 	return 5 * time.Second
 }
 
-// DefaultSettings is what a fresh box starts with. The budget is 6,000,000 tokens a month (the earlier 200,000 a day times 30):
-// a few dollars with a Haiku-class model, and no single day of an incident is cut short by a daily cap.
+// DefaultSettings is what a fresh box starts with. The budget is 12,000,000 tokens a month, of which the log watch may take 45 % and the
+// check of incidents 15 %; no single day of an incident is cut short by a daily cap.
 func DefaultSettings() Settings {
 	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true, RunLimit: DefaultRunLimit, RepeatLimit: DefaultRepeatLimit, HourlyLimit: DefaultHourlyLimit, ConversationLimit: DefaultConversationLimit}
 }
@@ -354,6 +354,9 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	s.skillsOff.Store(&none)
 	sn, err := s.load(ctx)
 	if err == nil {
+		err = s.settleBudget(ctx, sn)
+	}
+	if err == nil {
 		err = s.build(sn, loc)
 	}
 	if err == nil {
@@ -391,6 +394,9 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 			return nil, err
 		}
 	}
+	if err := s.recoverLogRuns(ctx); err != nil {
+		cfg.Log.WarnContext(ctx, "ai: could not end the runs of the logs a restart cut off; they stay running until the next start", "error", err)
+	}
 	if err := s.checkFTS(ctx); err != nil {
 		cfg.Log.WarnContext(ctx, "ai: could not check the knowledge index", "error", err)
 	}
@@ -401,6 +407,35 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 		cfg.Log.WarnContext(ctx, "ai: could not mark the questions a new build may ask again; they keep their wait", "error", err)
 	}
 	return s, nil
+}
+
+// budgetSettledKey marks, in ai_setting, that the box's budget was settled when the default changed.
+const budgetSettledKey = "budget_settled"
+
+// settleBudget runs once, at the first start of a box with this default. A box that has a model and stored no setting of its own spent
+// at most the earlier default: that number is written, so an update never raises what a box may spend. A box without a model, a fresh
+// one too, takes the new default. A stored setting is left as it is.
+func (s *Service) settleBudget(ctx context.Context, sn *snapshot) error {
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { //nolint:wrapcheck // wrapped below, or the store's own error
+		now := s.cfg.Clock()
+		r, err := tx.ExecContext(ctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES (?, '{}', ?, 'system') ON CONFLICT (key) DO NOTHING`,
+			budgetSettledKey, store.FormatTS(now))
+		if err != nil {
+			return fmt.Errorf("ai: settle the budget: %w", err)
+		}
+		if first, _ := r.RowsAffected(); first == 0 || len(sn.profiles) == 0 {
+			return nil
+		}
+		r, err = tx.ExecContext(ctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES ('config', ?, ?, 'system') ON CONFLICT (key) DO NOTHING`,
+			fmt.Sprintf(`{"budget":%d,"monthly_budget":%d}`, earlierMonthlyBudget, earlierMonthlyBudget), store.FormatTS(now))
+		if err != nil {
+			return fmt.Errorf("ai: keep the budget: %w", err)
+		}
+		if kept, _ := r.RowsAffected(); kept == 1 {
+			sn.cfg.MonthlyBudget = earlierMonthlyBudget
+		}
+		return nil
+	})
 }
 
 // own is where the self-connection rule reads the addresses of Vedette itself.

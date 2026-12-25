@@ -944,3 +944,20 @@ func TestEveryRowHasItsSentence(t *testing.T) {
 		}
 	}
 }
+
+// A line that does not name the account still makes sentences: "someone" did it, and there is an account to act on.
+func TestASignInThatNamesNobodyReadsWell(t *testing.T) {
+	guessed := accepted(mins(1), "srv", "server", "", outside, 6)
+	s := newSite(t).feed(refused(0, "srv", "server", "", outside, 6), guessed)
+	st := s.person()
+	if st.What != "A sign-in was accepted after 6 wrong passwords. That is what a guessed password looks like." && st.What != "A sign-in was accepted after 5 or more wrong passwords. That is what a guessed password looks like." {
+		t.Errorf("what = %q", st.What)
+	}
+	if !strings.HasPrefix(st.Action, "If this was not you: change the password of the account that signed in now.") {
+		t.Errorf("action = %q", st.Action)
+	}
+	s = newSite(t).feed(accepted(0, "fw", "admin", "", outside, 0))
+	if st := s.person(); st.Title != "An administrator signed in to fw from the internet" {
+		t.Errorf("title = %q", st.Title)
+	}
+}

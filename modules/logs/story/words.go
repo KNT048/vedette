@@ -283,9 +283,10 @@ func (e *Engine) describe(s *Story) {
 	default:
 		person = "Someone"
 	}
-	account := "the account"
+	// The line may not name the account: then it is "someone" who signed in, and "the account that signed in" to act on.
+	account, who, signIn, admin := "the account that signed in", "Someone", "A sign-in", "An administrator"
 	if name != "" {
-		account = name
+		account, who, signIn, admin = name, name, "A sign-in as "+name, "Administrator "+name
 	}
 
 	var worst Kind
@@ -328,26 +329,26 @@ func (e *Engine) describe(s *Story) {
 	var action []string
 	switch h.Why {
 	case whyGuessed:
-		what = fmt.Sprintf("A sign-in as %s was accepted after %s wrong passwords. That is what a guessed password looks like.", account, atLeast(h.N))
+		what = fmt.Sprintf("%s was accepted after %s wrong passwords. That is what a guessed password looks like.", signIn, atLeast(h.N))
 		action = fix
 	case whySlow:
 		title = gotTitle
 		what = fmt.Sprintf("%s signed in from a new address after %d wrong passwords over the last day. Somebody who guesses slowly looks like this.",
-			capital(account), h.N)
+			who, h.N)
 		action = fix
 	case whyMistyped:
-		title = account + " signed in to " + src + " after wrong passwords" + and
+		title = who + " signed in to " + src + " after wrong passwords" + and
 		what = fmt.Sprintf("A sign-in was accepted after %s wrong passwords, from an address this account uses. Most likely a typing mistake.", atLeast(h.N))
 		action = []string{"If this was not you, change the password of " + account + "."}
 	case whyAdmin:
-		title = "Administrator " + account + " signed in to " + src + " from the internet" + and
+		title = admin + " signed in to " + src + " from the internet" + and
 		what = "Only you or your IT provider should be able to do that."
 		if e.w.Source(h.Source).AtRisk {
 			what = "This device has a flaw that attackers are using now. " + what
 		}
 		action = fix
 	case whyPlace:
-		title = account + " signed in to " + src + " from a new place" + and
+		title = who + " signed in to " + src + " from a new place" + and
 		what = "This account has not signed in from this part of the internet before. A stolen password is used like this."
 		action = fix
 	case whyPlaceOther:

@@ -501,8 +501,8 @@ func NewWebhook(cfg WebhookConfig) (Sender, error) {
 func (*webhookSender) Type() Type { return Webhook }
 
 type webhookPayload struct {
-	Event    string      `json:"event"`          // incident.created, incident.resolved, vuln.created, summary.daily, approval.requested or test
-	Kind     string      `json:"kind,omitempty"` // incidents: trap, bad_address, log_anomaly or unknown_device
+	Event    string      `json:"event"`          // incident.created, incident.updated, incident.resolved, vuln.created, summary.daily, approval.requested or test
+	Kind     string      `json:"kind,omitempty"` // incidents: IncidentKinds of the notify module
 	ID       string      `json:"id"`
 	Severity string      `json:"severity"`
 	Title    string      `json:"title"`
@@ -524,8 +524,11 @@ func newWebhookPayload(n Message, link string) webhookPayload {
 	case KindSummary:
 		event += ".daily"
 	}
-	if n.Resolved {
+	switch {
+	case n.Resolved:
 		event = n.Kind + ".resolved"
+	case n.Updated:
+		event = n.Kind + ".updated"
 	}
 	id := n.ID
 	if n.Incident != "" {

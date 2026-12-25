@@ -81,6 +81,7 @@ func (m Message) norm() Message {
 		IncidentKind: one(m.IncidentKind, 30),
 		Incident:     one(m.Incident, 100),
 		Resolved:     m.Resolved,
+		Updated:      m.Updated,
 		Doc:          m.Doc, // cleaned and escaped when it is rendered
 	}
 	for i, d := range m.Devices {

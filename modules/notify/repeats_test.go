@@ -2,7 +2,10 @@ package notify_test
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -753,4 +756,44 @@ func TestAnUnknownSecondComputerOnASeriousIncidentIsTold(t *testing.T) {
 	e.clock.Add(2 * time.Hour)
 	from("192.0.2.16")
 	wantMessages(t, e.told(&seen), 0)
+}
+
+// webhookCalls is what the webhook got: event, incident and severity of each call.
+func (e *env) webhookCalls() []string {
+	e.t.Helper()
+	var out []string
+	for _, c := range e.net.to("hooks.company.com") {
+		var p struct{ Event, ID, Severity string }
+		if err := json.Unmarshal([]byte(c.Body), &p); err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, p.Event+" "+p.ID+" "+p.Severity)
+	}
+	return out
+}
+
+// A ticket system behind the webhook opens one ticket per incident: what is told later names the same incident and says it is an update.
+// The first a webhook hears of an incident is always incident.created, also when it was told elsewhere before.
+func TestALaterMessageOfAnIncidentIsAnUpdateOfItOnAWebhook(t *testing.T) {
+	for _, tc := range []struct {
+		floor notify.Severity
+		want  []string
+	}{{notify.Low, []string{"incident.created %s medium", "incident.updated %s high"}}, {notify.High, []string{"incident.created %s high"}}} {
+		t.Run(string(tc.floor), func(t *testing.T) {
+			e := logBench(t)
+			e.svc.SetWebhookClientForTest(&http.Client{Transport: e.net})
+			e.save(channel.Webhook, notify.ChannelInput{Enabled: true, Fields: map[string]string{"url": "https://hooks.company.com/vedette"}, Secret: "0123456789abcdef0123", MinSeverity: tc.floor})
+			for _, sev := range []string{"medium", "high"} {
+				e.pubBadAddress(badEvent(sev, "what", "one"))
+				e.flush()
+			}
+			var want []string
+			for _, w := range tc.want {
+				want = append(want, fmt.Sprintf(w, e.only().ID))
+			}
+			if got := e.webhookCalls(); !slices.Equal(got, want) {
+				t.Errorf("webhook calls = %v, want %v", got, want)
+			}
+		})
+	}
 }

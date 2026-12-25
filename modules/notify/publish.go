@@ -715,6 +715,16 @@ func fallbackMessage(n Notice) channel.Message {
 	return channel.Message{ID: n.ID, Kind: n.Kind, Severity: string(n.Severity), Title: n.Title, Device: joinDevices(n.Devices), What: n.What, Action: n.Action, Link: n.Link}
 }
 
+// toldBefore says whether a message about the incident reached the channel already. A send is kept under the incident, or (Vedette's own
+// problems) under the id of the message, which begins with it.
+func toldBefore(ctx context.Context, q dbtx, incident string, ch channel.Type) (told bool, err error) {
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND (ref_id = ?1 OR ref_id GLOB ?1 || '-*') AND channel = ?2 AND ok = 1)`,
+		incident, string(ch)).Scan(&told); err != nil {
+		return false, fmt.Errorf("notify: read what a channel was told: %w", err)
+	}
+	return told, nil
+}
+
 func (s *Service) deliver(ctx context.Context, cl claim) error {
 	first := cl.batch.Notices[0]
 	msg, merr := cl.batch.Message()
@@ -722,6 +732,13 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 	var snd channel.Sender
 	if err == nil && merr == nil {
 		snd, err = s.savedSender(ctx, c, nil)
+	}
+	if merr == nil && msg.Incident != "" && !msg.Resolved {
+		told, terr := toldBefore(ctx, s.cfg.DB.Reader(), msg.Incident, cl.channel)
+		if terr != nil && ctx.Err() == nil { // the alert goes out all the same, as a new one
+			s.cfg.Log.WarnContext(ctx, "notify: reading what a channel was told failed", "error", terr)
+		}
+		msg.Updated = told
 	}
 	if err != nil && ctx.Err() != nil { // not attempted because the run ended, not because the settings are bad
 		s.release(ctx, []claim{cl})

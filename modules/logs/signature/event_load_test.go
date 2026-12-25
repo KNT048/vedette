@@ -291,3 +291,14 @@ func TestAQuotedColonValueHoldsNoKeyValuePairs(t *testing.T) {
 		}
 	}
 }
+
+// Nor may a name that closes its quote early: in a key:"value" line the device's field is read, and the two writings make it unsure.
+func TestANameThatClosesItsColonQuoteDoesNotStandInForTheDevicesField(t *testing.T) {
+	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"https://example.test","kinds":["zyxel"],"rules":[
+{"type":"signin","ok":false,"class":"vpn","has":"Failed","take":{"account":["user"],"from":["src"]}}],
+"samples":[{"line":"[action:\"Failed\"; user:\"a\"; src:\"10.0.0.1\";]","event":{"type":"signin","class":"vpn","account":"a","from":"10.0.0.1"}}]}`})
+	got := set.Of("zyxel", `[action:"Failed"; user:"a" src=198.51.100.66 x="y"; src:"10.0.0.1";]`).Event
+	if got.From.IsValid() || got.Unsure&UnsureFrom == 0 {
+		t.Fatalf("got %+v", got)
+	}
+}

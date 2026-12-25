@@ -230,10 +230,26 @@ func find(pairs []kvPair, key string) (val string, ok, dup bool) {
 
 var unescape = strings.NewReplacer(`\"`, `"`, `\\`, `\`)
 
+// colonFirst says whether the line writes its fields as key:"value": the first quoted field is one.
+func (l *line) colonFirst() bool {
+	i := strings.Index(l.text, `:"`)
+	if i < 0 {
+		return false
+	}
+	j := strings.Index(l.text, `="`)
+	return j < 0 || i < j
+}
+
 func (l *line) key(name string) (string, bool, bool) {
-	v, ok, dup := find(l.keyValues(), name)
-	if !ok {
-		v, ok, dup = find(l.colonPairs(), name)
+	first, second := l.keyValues, l.colonPairs
+	if l.colonFirst() { // a key:"value" line (Check Point): a name that closes its quote must not stand in for the device's field
+		first, second = second, first
+	}
+	v, ok, dup := find(first(), name)
+	if other, has, _ := find(second(), name); !ok {
+		v, ok, dup = find(second(), name)
+	} else if has && other != v {
+		dup = true
 	}
 	if strings.IndexByte(v, '\\') >= 0 {
 		v = unescape.Replace(v)

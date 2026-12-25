@@ -1,6 +1,9 @@
 package sensorlink
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // The vendor objects: the software version or model that some makers' own SNMP objects state and their sysDescr does not. When a
 // job allows it (SNMPJob.VendorObjects, which core sets only for a worker whose heartbeat says snmp_vendor) and the first GET of
@@ -10,7 +13,7 @@ import "strings"
 // The rows state facts of the makers' public MIB files (an object identifier and its name); no MIB text is copied.
 
 // MaxVendorObjects is the most objects one second GET carries.
-const MaxVendorObjects = 3
+const MaxVendorObjects = 6
 
 // MaxVendorValue is the longest value of a vendor object core accepts (an SNMP DisplayString is at most 255 octets, RFC 2579).
 const MaxVendorValue = 255
@@ -50,6 +53,16 @@ var vendorTable = []VendorObject{
 	{ID: "dsm", OID: "1.3.6.1.4.1.6574.1.5.3.0", Object: "version", Field: VendorOS, gate: under("1.3.6.1.4.1.8072", "1.3.6.1.4.1.2021")},
 	{ID: "dsm-model", OID: "1.3.6.1.4.1.6574.1.5.1.0", Object: "modelName", Field: VendorModel, gate: under("1.3.6.1.4.1.8072", "1.3.6.1.4.1.2021")},
 	{ID: "netscaler", OID: "1.3.6.1.4.1.5951.4.1.1.1.0", Object: "sysBuildVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.5951")},
+	{ID: "gaia", OID: "1.3.6.1.4.1.2620.1.6.4.1.0", Object: "svnVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.2620", "1.3.6.1.4.1.8072", "1.3.6.1.4.1.2021")},
+	{ID: "sfos", OID: "1.3.6.1.4.1.2604.5.1.1.3.0", Object: "sfosDeviceFWVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.2604.5")},
+	{ID: "zyxel", OID: "1.3.6.1.4.1.890.1.15.3.1.6.0", Object: "sysSwVersionString", Field: VendorOS, gate: under("1.3.6.1.4.1.890", "1.3.6.1.4.1.8072")},
+	{ID: "idrac", OID: "1.3.6.1.4.1.674.10892.5.1.1.8.0", Object: "racFirmwareVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.674.10892.5")},
+	{ID: "idrac-cmc", OID: "1.3.6.1.4.1.674.10892.2.1.2.1.0", Object: "drsFirmwareVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.674.10892.5")},
+	{ID: "f5", OID: "1.3.6.1.4.1.3375.2.1.4.2.0", Object: "sysProductVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.3375")},
+	{ID: "fabricos", OID: "1.3.6.1.4.1.1588.2.1.1.1.1.6.0", Object: "swFirmwareVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.1588")},
+	{ID: "zonedirector", OID: "1.3.6.1.4.1.25053.1.2.1.1.1.1.18.0", Object: "ruckusZDSystemVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.25053.3.1.5")},
+	{ID: "unleashed", OID: "1.3.6.1.4.1.25053.1.15.1.1.1.1.18.0", Object: "ruckusUnleashedSystemVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.25053.3.1.5")},
+	{ID: "rutos", OID: "1.3.6.1.4.1.48690.1.6.0", Object: "fwVersion", Field: VendorOS, gate: under("1.3.6.1.4.1.48690", "1.3.6.1.4.1.8072", "1.3.6.1.4.1.2021")},
 }
 
 // VendorTable is a copy of the table, for tests and for core's interpretation to check it covers every row.
@@ -61,7 +74,7 @@ func VendorObjectsFor(id string) []VendorObject {
 	id = strings.TrimPrefix(strings.TrimSpace(id), ".")
 	var out []VendorObject
 	for _, o := range vendorTable {
-		if o.gate(id) && len(out) < MaxVendorObjects {
+		if o.gate(id) && len(out) < MaxVendorObjects && !slices.ContainsFunc(out, func(x VendorObject) bool { return x.OID == o.OID }) {
 			out = append(out, o)
 		}
 	}

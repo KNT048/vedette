@@ -35,7 +35,22 @@
     {"number": 1248, "vendor": "Epson", "kind": "printer"},
     {"number": 367, "vendor": "Ricoh", "kind": "printer"},
     {"number": 641, "vendor": "Lexmark", "kind": "printer"},
-    {"number": 1347, "vendor": "Kyocera", "kind": "printer"}
+    {"number": 1347, "vendor": "Kyocera", "kind": "printer"},
+    {"number": 232, "vendor": "HPE"},
+    {"number": 674, "vendor": "Dell"},
+    {"number": 789, "vendor": "NetApp", "kind": "nas"},
+    {"number": 1588, "vendor": "Brocade"},
+    {"number": 1916, "vendor": "Extreme"},
+    {"number": 3097, "vendor": "WatchGuard", "kind": "firewall"},
+    {"number": 3375, "vendor": "F5"},
+    {"number": 5951, "vendor": "Citrix"},
+    {"number": 12276, "vendor": "F5"},
+    {"number": 12532, "vendor": "Ivanti"},
+    {"number": 48690, "vendor": "Teltonika", "kind": "router"},
+    {"number": 19746, "vendor": "Dell"},
+    {"number": 6889, "vendor": "Avaya"},
+    {"number": 15497, "vendor": "Cisco"},
+    {"number": 16177, "vendor": "Westermo"}
   ],
   "descr": [
     {"phrase": "ethernet switch", "kind": "switch"},

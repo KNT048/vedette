@@ -50,8 +50,8 @@ func TestVendorObjectsForTheGates(t *testing.T) {
 		"1.3.6.1.4.1.12356.112.1.1":      "fortiadc",
 		"1.3.6.1.4.1.25461.2.3.30":       "panos",
 		"1.3.6.1.4.1.11863.5.1":          "tplink tplink-model",
-		"1.3.6.1.4.1.8072.3.2.10":        "dsm dsm-model", // a Net-SNMP agent: a DiskStation answers with it
-		"1.3.6.1.4.1.2021.250.10":        "dsm dsm-model",
+		"1.3.6.1.4.1.8072.3.2.10":        "dsm dsm-model gaia zyxel rutos", // a Net-SNMP agent: a DiskStation answers with it
+		"1.3.6.1.4.1.2021.250.10":        "dsm dsm-model gaia rutos",
 		"1.3.6.1.4.1.5951.1.1":           "netscaler",
 		// not gated: FortiProxy under the FortiGate branch (its id is not a FortiGate model), FortiProxy's own branch, FortiAP,
 		// a number that only starts like a prefix, other makers, nothing
@@ -62,7 +62,14 @@ func TestVendorObjectsForTheGates(t *testing.T) {
 		"1.3.6.1.4.1.12356.1060.1":      "",
 		"1.3.6.1.4.1.257461.1":          "",
 		"1.3.6.1.4.1.2636.1.1.1.2.31":   "",
-		"1.3.6.1.4.1.2620.1.6":          "", // Check Point: no object carries the take
+		"1.3.6.1.4.1.2620.1.6":          "gaia",
+		"1.3.6.1.4.1.2604.5":            "sfos",
+		"1.3.6.1.4.1.890.1.15":          "zyxel",
+		"1.3.6.1.4.1.674.10892.5":       "idrac idrac-cmc",
+		"1.3.6.1.4.1.3375.2.1.3.4.43":   "f5",
+		"1.3.6.1.4.1.1588.2.1.1.1":      "fabricos",
+		"1.3.6.1.4.1.25053.3.1.5.15":    "zonedirector unleashed",
+		"1.3.6.1.4.1.48690":             "rutos",
 		"":                              "",
 		"not an oid":                    "",
 	} {

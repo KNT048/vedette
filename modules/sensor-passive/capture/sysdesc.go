@@ -50,6 +50,11 @@ var (
 	// "NetScaler NS11.1: Build 51.26.nc, Date: Jan 31 2017, 00:12:01": release 11.1, build 51.26, written as Citrix names a
 	// release ("13.1-49.15").
 	descNetScaler = regexp.MustCompile(`^NetScaler NS([0-9]{1,2}\.[0-9]{1,2}): Build ([0-9]{1,3}\.[0-9]{1,3})(?:\.[a-z]{1,4})?,`)
+	// "ArubaOS (MODEL: Aruba7210), Version 8.2.0.2 (62929)", "AOS-8 (MODEL: 515), Version 8.13.0.1-8.13.0.1 LSR": controllers and
+	// access points; the release is four numbers.
+	descArubaOS = regexp.MustCompile(`^(?:ArubaOS|AOS-8) \(MODEL: ([A-Za-z0-9][A-Za-z0-9-]{0,31})\), Version ([0-9]{1,2}(?:\.[0-9]{1,3}){3})(?:[^0-9.]|$)`)
+	// "ExtremeXOS (X440-24p) version 15.5.1.6 v1551b6 by release-manager on …"
+	descEXOS = regexp.MustCompile(`^ExtremeXOS \(([A-Za-z0-9][A-Za-z0-9+-]{1,39})\) version ([0-9]{1,2}(?:\.[0-9]{1,3}){3}) `)
 	// lldpd: "Ubuntu 22.04.3 LTS Linux 5.15.0-91-generic #101-Ubuntu SMP …"
 	descLinux = regexp.MustCompile(`^((?:Ubuntu|Debian GNU/Linux|Debian|Fedora Linux|Fedora|Rocky Linux|AlmaLinux|Red Hat Enterprise Linux|CentOS Stream|CentOS Linux|Alpine Linux|openSUSE Leap|Arch Linux|Raspbian GNU/Linux|OpenWrt) [0-9][A-Za-z0-9 .()-]{0,30}?) Linux [0-9][A-Za-z0-9._+-]{0,60} #`)
 	// net-snmp on Linux answers sysDescr with uname -a: "Linux gw-lab01 6.18.63-0-lts #1-Alpine SMP PREEMPT_DYNAMIC 2026-11-11 01:31:28
@@ -111,6 +116,9 @@ func sysDescLayout(desc string) (model, os string, ok bool) {
 
 func sysDescVendor(desc string) (model, os string, ok bool) {
 	if m := descJuniper.FindStringSubmatch(desc); m != nil {
+		if v, evolved := strings.CutPrefix(m[2], "JUNOS "); evolved && strings.HasSuffix(v, "-EVO") {
+			return strings.ToUpper(m[1]), "Junos OS Evolved " + v, true // another system than Junos OS, under the same word
+		}
 		return strings.ToUpper(m[1]), m[2], true
 	}
 	if m := descCisco.FindStringSubmatch(desc); m != nil {
@@ -164,6 +172,12 @@ func sysDescMore(desc string) (model, os string, ok bool) {
 	}
 	if m := descNetScaler.FindStringSubmatch(desc); m != nil {
 		return "", "NetScaler " + m[1] + "-" + m[2], true
+	}
+	if m := descArubaOS.FindStringSubmatch(desc); m != nil {
+		return m[1], "ArubaOS " + m[2], true
+	}
+	if m := descEXOS.FindStringSubmatch(desc); m != nil {
+		return m[1], "ExtremeXOS " + m[2], true
 	}
 	return "", "", false
 }

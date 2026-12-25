@@ -2,7 +2,7 @@
  "search": [
   {
    "q": "",
-   "total": 659,
+   "total": 661,
    "items": [
     {
      "id": "fortigate",
@@ -287,7 +287,7 @@
   },
   {
    "q": "forti",
-   "total": 3,
+   "total": 5,
    "items": [
     {
      "id": "fortigate",
@@ -308,14 +308,26 @@
      ]
     },
     {
-     "id": "fortinet-fortimail-fortiweb-fortimanager",
-     "kev_count": 10,
+     "id": "fortinet-fortimail-fortiweb-fortisandbox",
+     "kev_count": 6,
      "kev": [
       "fortinet|fortimail",
       "fortinet|fortiweb",
-      "fortinet|fortimanager",
-      "fortinet|fortisandbox",
+      "fortinet|fortisandbox"
+     ]
+    },
+    {
+     "id": "kev:fortinet:forticlient-ems",
+     "kev_count": 3,
+     "kev": [
       "fortinet|forticlient ems"
+     ]
+    },
+    {
+     "id": "fortinet-fortimanager",
+     "kev_count": 1,
+     "kev": [
+      "fortinet|fortimanager"
      ]
     }
    ]
@@ -1581,7 +1593,7 @@
   },
   {
    "q": "a",
-   "total": 280,
+   "total": 281,
    "items": [
     {
      "id": "aruba-hpe-procurve-switch",

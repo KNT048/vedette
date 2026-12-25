@@ -114,8 +114,8 @@ func TestVendorSecondGetFailureKeepsTheFirstAnswer(t *testing.T) {
 	}
 }
 
-// A Synology DiskStation answers with its Net-SNMP agent's number: both of its objects are asked of any Net-SNMP agent, in one GET;
-// a v3 read costs the discovery, the GET and the second GET.
+// A Synology DiskStation answers with its Net-SNMP agent's number: both of its objects are asked of any Net-SNMP agent, in one GET
+// with the objects of the other systems that run that agent; a v3 read costs the discovery, the GET and the second GET.
 func TestVendorNetSNMPAgentIsAskedForSynologysObjects(t *testing.T) {
 	t.Parallel()
 	values := map[string]any{snmptest.SysDescr: "Linux DiskStation 4.4.302+ #69057 SMP", snmptest.SysObjectID: snmptest.Object(".1.3.6.1.4.1.8072.3.2.10"), snmptest.SysName: "DiskStation",
@@ -132,11 +132,12 @@ func TestVendorNetSNMPAgentIsAskedForSynologysObjects(t *testing.T) {
 	}
 	var vendor [][]string
 	for _, q := range nas.Asked() {
-		if len(q) == 2 {
+		if slices.Contains(q, dsmVersion) {
 			vendor = append(vendor, q)
 		}
 	}
-	if len(vendor) != 1 || !slices.Equal(vendor[0], []string{dsmVersion, dsmModel}) {
+	if len(vendor) != 1 || !slices.Equal(vendor[0], []string{dsmVersion, dsmModel, ".1.3.6.1.4.1.2620.1.6.4.1.0",
+		".1.3.6.1.4.1.890.1.15.3.1.6.0", ".1.3.6.1.4.1.48690.1.6.0"}) {
 		t.Errorf("asked %v", nas.Asked())
 	}
 	if nas.Requests() != 3 {

@@ -72,7 +72,7 @@ func TestVendorObjectsAreReadInTheirCanonicalForm(t *testing.T) {
 		// a key of another maker's row is not read, whatever the value says
 		{"a PAN-OS value under a FortiGate id", idFG, "1.3.6.1.4.1.25461.2.1.2.1.1.0", "10.1.14", "", ""},
 	} {
-		model, os := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: strings.TrimPrefix(c.sysObjectID, ".")}, "", "")
+		model, os, _ := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: strings.TrimPrefix(c.sysObjectID, ".")}, "", "")
 		if os != c.os || model != c.model {
 			t.Errorf("%s: model %q os %q, want %q %q", c.name, model, os, c.model, c.os)
 		}
@@ -88,7 +88,7 @@ func TestEntitySoftwareWritesNoOSForGatedMakers(t *testing.T) {
 		{"1.3.6.1.4.1.47196.4.1.1.3.1.1", "11", "ML.10.07.0005"},
 		{"1.3.6.1.4.1.171.10.137.2.1", "3", "1.01.003"},
 	} {
-		_, os := applyVendorObjects(sensorlink.SNMPValues{SysObjectID: c.sysObjectID, EntClass: c.class, EntSoftware: c.rev}, SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
+		_, os, _ := applyVendorObjects(sensorlink.SNMPValues{SysObjectID: c.sysObjectID, EntClass: c.class, EntSoftware: c.rev}, SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
 		if os != "" {
 			t.Errorf("%s %q: wrote %q", c.sysObjectID, c.rev, os)
 		}
@@ -111,6 +111,16 @@ func TestEveryVendorFormWritesATextAnOrderReads(t *testing.T) {
 		"tplink":             {".1.3.6.1.4.1.11863.5.1", "1.3.6.1.4.1.11863.6.1.1.6.0", "3.0.6 Build 20200805 Rel.55968", "tp-link firmware"},
 		"dsm":                {".1.3.6.1.4.1.8072.3.2.10", "1.3.6.1.4.1.6574.1.5.3.0", "DSM 7.2.1-69057 Update 5", "dsm"},
 		"netscaler":          {".1.3.6.1.4.1.5951.1.1", "1.3.6.1.4.1.5951.4.1.1.1.0", "NetScaler NS13.1: Build 49.15.nc, Date: Feb 26 2024", "netscaler"},
+		"gaia":               {".1.3.6.1.4.1.2620.1.1", "1.3.6.1.4.1.2620.1.6.4.1.0", "R81.20", "system"},
+		"sfos":               {".1.3.6.1.4.1.2604.5", "1.3.6.1.4.1.2604.5.1.1.3.0", "19.5.3 MR-3-Build652", "system"},
+		"zyxel":              {".1.3.6.1.4.1.890.1.15", "1.3.6.1.4.1.890.1.15.3.1.6.0", "1.21(ABXF.1)C0 | 05/01/2025", "system"},
+		"idrac":              {".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "6.10.30.00", "system"},
+		"idrac-cmc":          {".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.2.1.2.1.0", "1.20.60.60", "system"},
+		"f5":                 {".1.3.6.1.4.1.3375.2.1.3.4.100", "1.3.6.1.4.1.3375.2.1.4.2.0", "17.1.1.3", "system"},
+		"fabricos":           {".1.3.6.1.4.1.1588.2.1.1.1", "1.3.6.1.4.1.1588.2.1.1.1.1.6.0", "v9.1.1b", "system"},
+		"zonedirector":       {".1.3.6.1.4.1.25053.3.1.5.15", "1.3.6.1.4.1.25053.1.2.1.1.1.1.18.0", "10.4.1.0 build 272", "system"},
+		"unleashed":          {".1.3.6.1.4.1.25053.3.1.5.20", "1.3.6.1.4.1.25053.1.15.1.1.1.1.18.0", "200.14.6.1 build 203", "system"},
+		"rutos":              {".1.3.6.1.4.1.8072.3.2.10", "1.3.6.1.4.1.48690.1.6.0", "RUTX_R_00.07.11.2", "system"},
 	}
 	for _, r := range sensorlink.VendorTable() {
 		if r.Field != sensorlink.VendorOS {
@@ -124,7 +134,7 @@ func TestEveryVendorFormWritesATextAnOrderReads(t *testing.T) {
 		if r.OID != ex.oid || !sensorlink.VendorKeyAllowed(ex.sysObjectID, ex.oid) {
 			t.Errorf("%s: example object %s is not the row's", r.ID, ex.oid)
 		}
-		_, out := applyVendorObjects(vendorAnswer(ex.sysObjectID, map[string]string{ex.oid: ex.value}), SNMPFacts{SysObjectID: ex.sysObjectID}, "", "")
+		_, out, maker := applyVendorObjects(vendorAnswer(ex.sysObjectID, map[string]string{ex.oid: ex.value}), SNMPFacts{SysObjectID: strings.TrimPrefix(ex.sysObjectID, ".")}, "", "")
 		if out == "" {
 			t.Errorf("%s: wrote nothing", r.ID)
 			continue
@@ -137,6 +147,13 @@ func TestEveryVendorFormWritesATextAnOrderReads(t *testing.T) {
 		case "name": // dotted "<name> x.y.z": the inventory's first-number order reads it, and the name is the product's own
 			if name, ver, _ := strings.Cut(out, " "); !strings.HasPrefix(name, "Forti") || !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(ver) {
 				t.Errorf("%s: %q is not '<Forti product> x.y.z'", r.ID, out)
+			}
+		case "system": // the maker's system by name (productid ReadSystem), with the maker the row or the object id gives
+			if maker == "" {
+				maker = identifySNMP(sensorlink.SNMPValues{SysObjectID: ex.sysObjectID}).Vendor
+			}
+			if st, ok := productid.ReadSystem(maker, out); !ok || !st.Orderable() {
+				t.Errorf("%s: %q of %q is no system statement that orders", r.ID, out, maker)
 			}
 		default:
 			if line, _, ok := versionscheme.OSLine(out); !ok || line != ex.line {
@@ -156,8 +173,11 @@ func TestVendorFormsAreAnchored(t *testing.T) {
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "see the notes of v7.4.1,build0787", ""},
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "FortiSwitch 248E v7.4.1,build0787", ""},
 		{"fortiswitch", ".1.3.6.1.4.1.12356.106.1.2", "1.3.6.1.4.1.12356.106.4.1.1.0", "v7.4.1,build0787", "FortiSwitchOS 7.4.1"},
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "1.20.60.60", "iDRAC10 1.20.60.60"},
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "1.57.57", ""}, // an iDRAC7
+		{"idrac", ".1.3.6.1.4.1.674.10892.5", "1.3.6.1.4.1.674.10892.5.1.1.8.0", "2.86.86.86", ""},
 	} {
-		_, os := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
+		_, os, _ := applyVendorObjects(vendorAnswer(c.sysObjectID, map[string]string{c.oid: c.value}), SNMPFacts{SysObjectID: c.sysObjectID}, "", "")
 		if os != c.os {
 			t.Errorf("%s %q: %q, want %q", c.id, c.value, os, c.os)
 		}

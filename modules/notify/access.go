@@ -14,7 +14,7 @@ import (
 const (
 	// EventLogStory is the state of a story of the logs after it changed; its fields are documented in modules/logs/storyevent.go.
 	EventLogStory = "logs.story.changed"
-	// EventIncidentAnswered tells the logs what a person answered, or that the incident was closed without an answer.
+	// EventIncidentAnswered tells the logs what a person answered, or that the incident of a story was closed.
 	EventIncidentAnswered = "notify.incident.answered"
 )
 

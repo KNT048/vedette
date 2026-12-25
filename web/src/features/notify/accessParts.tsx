@@ -225,7 +225,7 @@ function Steps({ d }: { d: IncidentDetail }) {
 
 /** `plain`: a list of sign-ins to go through, none of them worse than the others. */
 function Step({ s, plain, day, gap, showSource, onNotUs }: { s: IncidentStep; plain: boolean; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
-  const { t } = useTranslation('notify')
+  const { t } = useTranslation(['notify', 'logs'])
   const [open, setOpen] = useState(false)
   const strong = serious(s) && !plain
   const meta = [
@@ -257,7 +257,7 @@ function Step({ s, plain, day, gap, showSource, onNotUs }: { s: IncidentStep; pl
 }
 
 function Line({ line }: { line: string }) {
-  const { t } = useTranslation('notify')
+  const { t } = useTranslation(['notify', 'logs'])
   const q = useLogLine(line, true)
   if (q.isError) {
     return (

@@ -369135,20 +369135,15 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) encodeFields(e *jx.Encoder) {
 		e.FieldStart("signin_at")
 		s.SigninAt.Encode(e, json.EncodeDateTime)
 	}
-	{
-		e.FieldStart("unread_24h")
-		e.Int(s.Unread24h)
-	}
 }
 
-var jsonFieldsNameOfLogsGetLogsSourcesOKSourcesItemCoverage = [7]string{
+var jsonFieldsNameOfLogsGetLogsSourcesOKSourcesItemCoverage = [6]string{
 	0: "change_at",
 	1: "events_24h",
 	2: "over_24h",
 	3: "reads",
 	4: "refused_at",
 	5: "signin_at",
-	6: "unread_24h",
 }
 
 // Decode decodes LogsGetLogsSourcesOKSourcesItemCoverage from json.
@@ -369224,18 +369219,6 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"signin_at\"")
 			}
-		case "unread_24h":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				v, err := d.Int()
-				s.Unread24h = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"unread_24h\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -369246,7 +369229,7 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -370957,20 +370940,15 @@ func (s *LogsPostLogsSourcesCreatedCoverage) encodeFields(e *jx.Encoder) {
 		e.FieldStart("signin_at")
 		s.SigninAt.Encode(e, json.EncodeDateTime)
 	}
-	{
-		e.FieldStart("unread_24h")
-		e.Int(s.Unread24h)
-	}
 }
 
-var jsonFieldsNameOfLogsPostLogsSourcesCreatedCoverage = [7]string{
+var jsonFieldsNameOfLogsPostLogsSourcesCreatedCoverage = [6]string{
 	0: "change_at",
 	1: "events_24h",
 	2: "over_24h",
 	3: "reads",
 	4: "refused_at",
 	5: "signin_at",
-	6: "unread_24h",
 }
 
 // Decode decodes LogsPostLogsSourcesCreatedCoverage from json.
@@ -371046,18 +371024,6 @@ func (s *LogsPostLogsSourcesCreatedCoverage) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"signin_at\"")
 			}
-		case "unread_24h":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				v, err := d.Int()
-				s.Unread24h = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"unread_24h\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -371068,7 +371034,7 @@ func (s *LogsPostLogsSourcesCreatedCoverage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -373821,20 +373787,15 @@ func (s *LogsPutLogsSourcesIDOKCoverage) encodeFields(e *jx.Encoder) {
 		e.FieldStart("signin_at")
 		s.SigninAt.Encode(e, json.EncodeDateTime)
 	}
-	{
-		e.FieldStart("unread_24h")
-		e.Int(s.Unread24h)
-	}
 }
 
-var jsonFieldsNameOfLogsPutLogsSourcesIDOKCoverage = [7]string{
+var jsonFieldsNameOfLogsPutLogsSourcesIDOKCoverage = [6]string{
 	0: "change_at",
 	1: "events_24h",
 	2: "over_24h",
 	3: "reads",
 	4: "refused_at",
 	5: "signin_at",
-	6: "unread_24h",
 }
 
 // Decode decodes LogsPutLogsSourcesIDOKCoverage from json.
@@ -373910,18 +373871,6 @@ func (s *LogsPutLogsSourcesIDOKCoverage) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"signin_at\"")
 			}
-		case "unread_24h":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				v, err := d.Int()
-				s.Unread24h = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"unread_24h\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -373932,7 +373881,7 @@ func (s *LogsPutLogsSourcesIDOKCoverage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

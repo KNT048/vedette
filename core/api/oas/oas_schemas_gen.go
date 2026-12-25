@@ -224375,8 +224375,6 @@ type LogsGetLogsSourcesOKSourcesItemCoverage struct {
 	RefusedAt NilDateTime `json:"refused_at"`
 	// The latest accepted sign-in read from this source; null when none was seen.
 	SigninAt NilDateTime `json:"signin_at"`
-	// Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows.
-	Unread24h int `json:"unread_24h"`
 }
 
 // GetChangeAt returns the value of ChangeAt.
@@ -224409,11 +224407,6 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetSigninAt() NilDateTime {
 	return s.SigninAt
 }
 
-// GetUnread24h returns the value of Unread24h.
-func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetUnread24h() int {
-	return s.Unread24h
-}
-
 // SetChangeAt sets the value of ChangeAt.
 func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetChangeAt(val NilDateTime) {
 	s.ChangeAt = val
@@ -224442,11 +224435,6 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetRefusedAt(val NilDateTime) 
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
-}
-
-// SetUnread24h sets the value of Unread24h.
-func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetUnread24h(val int) {
-	s.Unread24h = val
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
@@ -225607,8 +225595,6 @@ type LogsPostLogsSourcesCreatedCoverage struct {
 	RefusedAt NilDateTime `json:"refused_at"`
 	// The latest accepted sign-in read from this source; null when none was seen.
 	SigninAt NilDateTime `json:"signin_at"`
-	// Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows.
-	Unread24h int `json:"unread_24h"`
 }
 
 // GetChangeAt returns the value of ChangeAt.
@@ -225641,11 +225627,6 @@ func (s *LogsPostLogsSourcesCreatedCoverage) GetSigninAt() NilDateTime {
 	return s.SigninAt
 }
 
-// GetUnread24h returns the value of Unread24h.
-func (s *LogsPostLogsSourcesCreatedCoverage) GetUnread24h() int {
-	return s.Unread24h
-}
-
 // SetChangeAt sets the value of ChangeAt.
 func (s *LogsPostLogsSourcesCreatedCoverage) SetChangeAt(val NilDateTime) {
 	s.ChangeAt = val
@@ -225674,11 +225655,6 @@ func (s *LogsPostLogsSourcesCreatedCoverage) SetRefusedAt(val NilDateTime) {
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsPostLogsSourcesCreatedCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
-}
-
-// SetUnread24h sets the value of Unread24h.
-func (s *LogsPostLogsSourcesCreatedCoverage) SetUnread24h(val int) {
-	s.Unread24h = val
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
@@ -227786,8 +227762,6 @@ type LogsPutLogsSourcesIDOKCoverage struct {
 	RefusedAt NilDateTime `json:"refused_at"`
 	// The latest accepted sign-in read from this source; null when none was seen.
 	SigninAt NilDateTime `json:"signin_at"`
-	// Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows.
-	Unread24h int `json:"unread_24h"`
 }
 
 // GetChangeAt returns the value of ChangeAt.
@@ -227820,11 +227794,6 @@ func (s *LogsPutLogsSourcesIDOKCoverage) GetSigninAt() NilDateTime {
 	return s.SigninAt
 }
 
-// GetUnread24h returns the value of Unread24h.
-func (s *LogsPutLogsSourcesIDOKCoverage) GetUnread24h() int {
-	return s.Unread24h
-}
-
 // SetChangeAt sets the value of ChangeAt.
 func (s *LogsPutLogsSourcesIDOKCoverage) SetChangeAt(val NilDateTime) {
 	s.ChangeAt = val
@@ -227853,11 +227822,6 @@ func (s *LogsPutLogsSourcesIDOKCoverage) SetRefusedAt(val NilDateTime) {
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsPutLogsSourcesIDOKCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
-}
-
-// SetUnread24h sets the value of Unread24h.
-func (s *LogsPutLogsSourcesIDOKCoverage) SetUnread24h(val int) {
-	s.Unread24h = val
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines

@@ -41,7 +41,7 @@ func (s *Service) coverage(ctx context.Context, sources []sourceRow) (map[string
 			continue
 		}
 		if class == quotaLines {
-			c.Events24h, c.Unread24h = kept, over
+			c.Events24h = kept
 		} else {
 			c.Over24h += over
 		}

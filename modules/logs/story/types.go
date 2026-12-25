@@ -206,9 +206,8 @@ type World interface {
 	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address). It is about exactly this
 	// address: no address asks whether the account was remembered from anywhere.
 	Known(kind, source, who string, address netip.Addr) bool
-	// Pairs lists who signed in to a source from the internet, the rarest first, at most MaxSteps, and how many there are in all:
-	// what RowLearned asks about.
-	Pairs(source string) ([]Pair, int)
+	// Pairs lists who signed in to a source from the internet, the rarest first: what RowLearned asks about.
+	Pairs(source string) []Pair
 }
 
 // Pair is an account and an address of the internet it signed in from.
@@ -240,6 +239,7 @@ const (
 	HabitService = "service"    // who: account@source; value: the command
 	HabitDoor    = "door"       // who: the source; value: ""
 	HabitLearned = "learned"    // who: the source; value: "": its RowLearned was written
+	HabitBlamed  = "blamed"     // who: an address of the internet; value: "": it was part of a high or critical story, or a person refused it
 )
 
 // HabitRef names a habit.

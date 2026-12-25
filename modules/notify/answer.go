@@ -14,8 +14,8 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// A person answers the question of an access incident, or closes it without answering; the logs module is told either way, in the same
-// write (notify.incident.answered).
+// A person answers the question of an access incident, or an access incident is closed without an answer; the logs module is told either
+// way, in the same write (notify.incident.answered): what is done again after it is news to it.
 
 const notMe = "You said this was not you or your IT provider."
 
@@ -26,13 +26,16 @@ type answerEvent struct {
 	Answer   string        `json:"answer"`
 	Remember string        `json:"remember,omitempty"`
 	By       string        `json:"by"`
+	At       string        `json:"at"` // an incident that was opened again can be closed again
 	Question storyQuestion `json:"question"`
 }
 
 func (s *Service) announceAnswer(ctx context.Context, tx *sql.Tx, id, story, question, answer, remember, by string) error {
-	e := answerEvent{Incident: id, Story: story, Answer: answer, Remember: remember, By: by}
-	if err := json.Unmarshal([]byte(question), &e.Question); err != nil {
-		return fmt.Errorf("notify: read a question: %w", err)
+	e := answerEvent{Incident: id, Story: story, Answer: answer, Remember: remember, By: by, At: store.FormatTS(s.now())}
+	if question != "" {
+		if err := json.Unmarshal([]byte(question), &e.Question); err != nil {
+			return fmt.Errorf("notify: read a question: %w", err)
+		}
 	}
 	return s.announce(ctx, tx, events.Event{Name: EventIncidentAnswered, Data: e})
 }
@@ -173,7 +176,7 @@ func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q story
 }
 
 // resolved is what follows when an incident is resolved in any way: its waiting later notices go (nothing more is news), a waiting one
-// that asks stops asking, and the logs module hears that an open question was closed.
+// that asks stops asking, and the logs module hears that the incident of a story was closed.
 func (s *Service) resolved(ctx context.Context, tx *sql.Tx, id, by string) error {
 	waiting, err := waitingNotices(ctx, tx, id)
 	if err != nil {
@@ -185,16 +188,14 @@ func (s *Service) resolved(ctx context.Context, tx *sql.Tx, id, by string) error
 	if err := s.dropQuestion(ctx, tx, id); err != nil {
 		return err
 	}
-	var story, question, answer string
-	err = tx.QueryRowContext(ctx, `SELECT ifnull(story, ''), ifnull(question, ''), ifnull(answer, '') FROM notify_incident WHERE id = ? AND kind = ?`, id, string(IncidentAccess)).
-		Scan(&story, &question, &answer)
+	var story, question string
+	err = tx.QueryRowContext(ctx, `SELECT story, ifnull(question, '') FROM notify_incident WHERE id = ? AND kind = ? AND ifnull(story, '') <> ''`, id, string(IncidentAccess)).
+		Scan(&story, &question)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil
 	case err != nil:
 		return fmt.Errorf("notify: read a closed incident: %w", err)
-	case question == "" || answered(answer):
-		return nil
 	}
 	return s.announceAnswer(ctx, tx, id, story, question, AnswerClosed, "", by)
 }

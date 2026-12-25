@@ -56,10 +56,7 @@ func (b *box) Places(who string) (out []string) {
 	}
 	return out
 }
-func (b *box) Pairs(source string) ([]Pair, int) {
-	p := b.pairs[source]
-	return p[:min(len(p), MaxSteps)], len(p)
-}
+func (b *box) Pairs(source string) []Pair { return b.pairs[source] }
 
 // forgets drops what was not seen for 90 days, as the purge does.
 func (b *box) forgets(now time.Time) {

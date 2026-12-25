@@ -346,20 +346,6 @@ func TestEvents_AFloodOfSessionsNeverHidesSomebodyWhoGotIn(t *testing.T) {
 	wantEvents(t, eventsOf(e.events(), "192.168.10.31"), `signin true x50 "backup" before=0/0 day=0/0 tried=[]`, `signout false x50 "backup"`)
 }
 
-func TestEvents_LinesNothingCouldReadAreCounted(t *testing.T) {
-	t.Parallel()
-	e, src := secEnv(t)
-	e.feed(src, "some words", 3)
-	e.feed(src, "NOTHING", 2)
-	view, err := e.svc.Sources(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c := view.Sources[0].Coverage; c.Unread24h != 3 || c.Events24h != 0 || c.Reads != signature.ReadsChanges {
-		t.Fatalf("%+v", c)
-	}
-}
-
 func TestEvents_AreStoredWhileStoringLinesIsPaused(t *testing.T) {
 	t.Parallel()
 	e, src := secEnv(t)

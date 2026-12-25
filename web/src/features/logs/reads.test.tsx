@@ -11,7 +11,7 @@ import type { ActivityItem, SourceCoverage } from './types'
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(() => { vi.useRealTimers() })
 
-const COVERAGE: SourceCoverage = { reads: 'changes', signin_at: '2026-11-13T10:00:00Z', refused_at: null, change_at: null, events_24h: 41, unread_24h: 3, over_24h: 7 }
+const COVERAGE: SourceCoverage = { reads: 'changes', signin_at: '2026-11-13T10:00:00Z', refused_at: null, change_at: null, events_24h: 41, over_24h: 7 }
 
 /** The box lists three sources, the first with the given coverage. */
 function stubSources(first: Partial<SourceCoverage> = {}, reads: SourceCoverage['reads'][] = ['changes', 'signins', 'none']) {

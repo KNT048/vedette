@@ -95701,12 +95701,6 @@
                                 "maximum": 9007199254740991,
                                 "description": "Lines read as an event in the last 24 hours"
                               },
-                              "unread_24h": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991,
-                                "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                              },
                               "over_24h": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -95720,7 +95714,6 @@
                               "refused_at",
                               "change_at",
                               "events_24h",
-                              "unread_24h",
                               "over_24h"
                             ],
                             "additionalProperties": false
@@ -96512,12 +96505,6 @@
                           "maximum": 9007199254740991,
                           "description": "Lines read as an event in the last 24 hours"
                         },
-                        "unread_24h": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                        },
                         "over_24h": {
                           "type": "integer",
                           "minimum": 0,
@@ -96531,7 +96518,6 @@
                         "refused_at",
                         "change_at",
                         "events_24h",
-                        "unread_24h",
                         "over_24h"
                       ],
                       "additionalProperties": false
@@ -97041,12 +97027,6 @@
                           "maximum": 9007199254740991,
                           "description": "Lines read as an event in the last 24 hours"
                         },
-                        "unread_24h": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                        },
                         "over_24h": {
                           "type": "integer",
                           "minimum": 0,
@@ -97060,7 +97040,6 @@
                         "refused_at",
                         "change_at",
                         "events_24h",
-                        "unread_24h",
                         "over_24h"
                       ],
                       "additionalProperties": false

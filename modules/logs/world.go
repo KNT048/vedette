@@ -325,12 +325,12 @@ func (w *world) Places(who string) []string {
 	return out
 }
 
-// Pairs lists who signed in to a source from the internet, the rarest first, and how many there are in all.
-func (w *world) Pairs(source string) ([]story.Pair, int) {
+// Pairs lists who signed in to a source from the internet, the rarest first.
+func (w *world) Pairs(source string) []story.Pair {
 	rows, err := secRows(w.ctx, w.s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 ORDER BY at`, source)
 	if err != nil {
 		w.fail(err)
-		return nil, 0
+		return nil
 	}
 	type key struct {
 		who  string
@@ -356,5 +356,5 @@ func (w *world) Pairs(source string) ([]story.Pair, int) {
 	slices.SortFunc(out, func(a, b story.Pair) int {
 		return cmp.Or(cmp.Compare(a.Days, b.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
 	})
-	return out[:min(len(out), story.MaxSteps)], len(out)
+	return out
 }

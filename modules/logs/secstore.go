@@ -22,7 +22,7 @@ const (
 	quotaSessions = "sessions" // VPN sessions and sign-outs
 	quotaPlain    = "plain"    // changes of settings
 	quotaWeighty  = "weighty"
-	// quotaLines is not a quota: kept counts the lines read as an event, over the lines nothing could read.
+	// quotaLines is not a quota: kept counts the lines read as an event.
 	quotaLines = "lines"
 	// refusedReserve is the room past the refused quota that only an address with several refusals gets: the one worth a row.
 	refusedReserve  = 200
@@ -287,16 +287,13 @@ type closeKey struct {
 // storeEvents writes what the lines of a batch say happened, in the batch's own transaction: one upsert per row, one write per
 // source and class of quota, one step of the change counter. ids are the ids of the stored lines by their place in the batch (0: not
 // saved). It reports whether a row was written.
-func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, unread map[secSourceHour]int, ids []int64) (wrote bool, err error) {
+func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, ids []int64) (wrote bool, err error) {
 	quota := map[quotaKey]*quotaCount{}
 	count := func(k quotaKey) *quotaCount {
 		if quota[k] == nil {
 			quota[k] = &quotaCount{}
 		}
 		return quota[k]
-	}
-	for k, n := range unread {
-		count(quotaKey{k, quotaLines}).over += n
 	}
 	for _, l := range lines {
 		if l.ev.Type != story.RowScan {

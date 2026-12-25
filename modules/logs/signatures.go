@@ -73,7 +73,6 @@ type sigBatch struct {
 	commit *pendingUpdate          // what storeAddrs leaves in memory once the batch is stored
 	conns  map[connKey]connObs     // the connections the lines are about, the first line of each
 	events []secLine               // what the lines say happened, in receive order
-	unread map[secSourceHour]int   // the lines of a source whose format is known that nothing could read
 }
 
 // tally turns a batch of sanitized lines (in receive order) into counter increments. kinds maps a declared source id to its device
@@ -82,7 +81,7 @@ type sigBatch struct {
 func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, keep []Line, never func(netip.Addr) bool) sigBatch {
 	type memoKey struct{ kind, text string }
 	memo := map[memoKey]signature.Result{}
-	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}, unread: map[secSourceHour]int{}}
+	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
 	for i, l := range keep {
 		kind := kinds[l.SourceID]
 		r, ok := memo[memoKey{kind, l.Text}]
@@ -96,8 +95,6 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 				ev.From = netip.Addr{}
 			}
 			b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, ev: ev})
-		} else if !r.Read && s.reads(kind) == signature.ReadsChanges {
-			b.unread[secSourceHour{l.SourceID, l.At.Unix() / 3600}]++
 		}
 		if c := r.Inside; c.Dst.IsValid() && !never(c.Src) {
 			if n := s.scanned(c, l.At); n > 0 {

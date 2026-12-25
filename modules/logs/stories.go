@@ -582,9 +582,9 @@ func readHabit(row *sql.Row) (h story.Habit, ok bool, err error) {
 	return h, true, errors.Join(e1, e2)
 }
 
-// answered is the durable handler of notify.incident.answered. It only puts the answer among the events, once per incident and
-// answer: the loop applies it like any other, so it alone writes stories. What the person asks to have remembered is written here, in
-// the main database, with its audit row.
+// answered is the durable handler of notify.incident.answered. It only puts the answer among the events, once however often it is
+// delivered: the loop applies it like any other, so it alone writes stories. What the person asks to have remembered is written here,
+// in the main database, with its audit row.
 func (s *Service) answered(ctx context.Context, e events.Event) error {
 	var a AnswerEvent
 	if err := events.Decode(e.Data, &a); err != nil {
@@ -622,7 +622,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	ev, _ := cleanEvent(signature.Event{Type: story.RowAnswer, Account: q.Account, From: addr, Class: q.Class})
 	r := story.Row{Event: ev, SourceID: clip(q.SourceID, 64), FirstAt: now, At: now, Count: 1, Who: clip(signature.NormAccount(q.Account), 64),
 		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200)}}
-	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer}, "|"), 200)
+	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer, a.At}, "|"), 200)
 	wrote := false
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		var there bool

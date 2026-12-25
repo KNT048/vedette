@@ -104,7 +104,7 @@ export function coverageOf(sourceId: string, reads: SourceReads): SourceCoverage
   return {
     reads, signin_at: last((r) => r.type === 'signin' && r.ok === true), refused_at: last((r) => r.type === 'signin' && r.ok === false), change_at: last((r) => group(r) === 'changes'),
     events_24h: own.filter((r) => new Date(r.at).getTime() >= day).reduce((n, r) => n + r.count, 0),
-    unread_24h: sourceId === 'ls-1' && own.length ? 14 : 0, over_24h: sourceId === 'ls-1' && own.length ? 120 : 0,
+    over_24h: sourceId === 'ls-1' && own.length ? 120 : 0,
   }
 }
 

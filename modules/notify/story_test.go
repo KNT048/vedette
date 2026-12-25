@@ -338,7 +338,7 @@ func TestYesClosesAMediumSignInAndTellsTheLogsWhatToRemember(t *testing.T) {
 	if i := d.Incident; i.Status != notify.StatusResolved || *i.HandledBy != "it@acme.example" || *i.Question.Answer != "yes" || *i.Question.AnsweredBy != "it@acme.example" {
 		t.Fatalf("incident %+v", i)
 	}
-	want := map[string]any{"incident": id, "story": "st-1", "answer": "yes", "remember": "address", "by": "it@acme.example",
+	want := map[string]any{"incident": id, "story": "st-1", "answer": "yes", "remember": "address", "by": "it@acme.example", "at": (*got)[0]["at"],
 		"question": map[string]any{"kind": "signin", "account": "admin", "address": "203.0.113.7", "source_id": "src-1", "source": "fw-edge", "class": "admin"}}
 	if len(*got) != 1 || !reflect.DeepEqual((*got)[0], want) {
 		t.Fatalf("told %v", *got)
@@ -503,6 +503,34 @@ func TestResolvingAnOpenQuestionTellsTheLogsAndDropsTheLaterMessages(t *testing.
 	}
 }
 
+// The incident of a story that is closed is told to the logs whether or not it asked something, each time it is closed: what is done
+// again afterwards is news.
+func TestClosingAnAccessIncidentTellsTheLogs(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	got := e.answered()
+	e.story(10, "high", e.step("k1", "access_opened", "high", "admin opened a port")).publish()
+	id := e.access().ID
+	e.handle(id, notify.StatusAcknowledged)
+	e.bus.idle()
+	if len(*got) != 0 {
+		t.Fatalf("acknowledging told %v", *got)
+	}
+	e.handle(id, notify.StatusResolved)
+	e.clock.Add(time.Hour)
+	e.handle(id, notify.StatusNew)
+	e.handle(id, notify.StatusResolved)
+	e.bus.idle()
+	if len(*got) != 2 || (*got)[0]["at"] == (*got)[1]["at"] {
+		t.Fatalf("told %v", *got)
+	}
+	for _, m := range *got {
+		if m["answer"] != "closed" || m["story"] == "" || m["incident"] != id || m["by"] != "it@acme.example" {
+			t.Fatalf("told %v", m)
+		}
+	}
+}
+
 func TestOnlyAMediumAccessIncidentWithNothingToAnswerClosesByItself(t *testing.T) {
 	e := newEnv(t)
 	e.svc.Subscribe(e.bus)
@@ -520,7 +548,8 @@ func TestOnlyAMediumAccessIncidentWithNothingToAnswerClosesByItself(t *testing.T
 	e.clock.Add(4 * 24 * time.Hour)
 	e.autoClose()
 	open := e.count(`SELECT count(*) FROM notify_incident WHERE status <> 'resolved'`)
-	if open != 3 || e.count(`SELECT count(*) FROM notify_incident WHERE status = 'resolved' AND story = 'st-0'`) != 1 || len(*got) != 0 {
+	e.bus.idle()
+	if open != 3 || len(*got) != 1 || (*got)[0]["story"] != "st-0" || (*got)[0]["answer"] != "closed" {
 		t.Fatalf("%d open, told %v", open, *got)
 	}
 }

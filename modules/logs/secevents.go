@@ -195,6 +195,5 @@ type Coverage struct {
 	RefusedAt *time.Time      `json:"refused_at"`
 	ChangeAt  *time.Time      `json:"change_at"`
 	Events24h int             `json:"events_24h"`
-	Unread24h int             `json:"unread_24h"`
 	Over24h   int             `json:"over_24h"`
 }

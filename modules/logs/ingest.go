@@ -155,7 +155,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 				}
 			}
 		}
-		if noted, err = s.storeEvents(ctx, tx, sigs.events, sigs.unread, ids); err != nil {
+		if noted, err = s.storeEvents(ctx, tx, sigs.events, ids); err != nil {
 			return err
 		}
 		for k, n := range buckets {

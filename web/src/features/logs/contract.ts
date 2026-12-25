@@ -33,7 +33,6 @@ export const SourceCoverage = z.object({
   refused_at: iso.nullable().describe('The latest refused sign-in read from this source'),
   change_at: iso.nullable().describe('The latest change of settings, accounts or logging read from this source'),
   events_24h: z.number().int().min(0).describe('Lines read as an event in the last 24 hours'),
-  unread_24h: z.number().int().min(0).describe('Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows'),
   over_24h: z.number().int().min(0).describe('Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold'),
 })
 

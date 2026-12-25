@@ -193,8 +193,11 @@ func sessionRead(l *line, e *Event) {
 		return
 	}
 	low := l.lower()
-	assign := containsAny(low, assignStems) && slices.ContainsFunc(assignPatterns, func(w wordTest) bool { return containsAny(low, w.lits) }) && !strings.Contains(low, "dhcp")
-	out := e.Type == "" && containsAny(low, outLits) && containsAny(low, vpnLits)
+	// A line that speaks of an end, even in quoted words, starts no session: a device writes the address of the one that ends.
+	ends := containsAny(low, outLits)
+	assign := (signin || !ends) && containsAny(low, assignStems) && !strings.Contains(low, "dhcp") &&
+		slices.ContainsFunc(assignPatterns, func(w wordTest) bool { return containsAny(low, w.lits) })
+	out := e.Type == "" && ends && containsAny(low, vpnLits)
 	if !assign && !out {
 		return
 	}
@@ -239,7 +242,7 @@ func sessionRead(l *line, e *Event) {
 			return
 		}
 	}
-	if out {
+	if out && containsAny(place, outLits) {
 		if name := account(); name != "" {
 			*e = Event{Type: EventSignout, Account: name, General: true}
 		}

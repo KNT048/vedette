@@ -69,6 +69,7 @@ func TestTheSessionReaderReadsAnAddressHandedOutAndTheEndOfASession(t *testing.T
 		`<14>x: virtual ip 8.8.8.8 for user=bob`:                                                        {},
 		`<14>x: virtual ip 10.81.234.6`:                                                                 {},
 		`<14>x: client disconnected user=bob`:                                                           {},
+		`<14>x: user_name=bob leased_ip="10.81.234.6" message="SSL VPN user 'bob' disconnected"`:        {},
 		`<14>x: request "assigned address 10.81.234.6 user=bob" denied`:                                 {},
 	} {
 		if got := set.Of("watchguard", line).Event; got != want {

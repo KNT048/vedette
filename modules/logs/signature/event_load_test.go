@@ -252,3 +252,27 @@ func TestTheConnectionInsideComesFromTheSignatureProfileWhereItNamesTheFields(t 
 		t.Fatalf("sonicwall: %+v", r.Inside)
 	}
 }
+
+// The patterns as they are to be written: ^, and to the end behind a name. A name that writes an address or an outcome of its own
+// changes neither.
+func TestAnAnchoredPatternReadsToTheEndSoANameCannotSupplyTheAddress(t *testing.T) {
+	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"s","kinds":["zyxel"],"rules":[
+{"type":"signin","ok":false,"class":"server","has":"Failed ","pattern":"^Failed password for (?:invalid user )?(?P<account>.*) from (?P<from>[0-9a-fA-F.:]+) port [0-9]+(?: ssh2)?$"},
+{"type":"signin","ok":false,"class":"admin","has":"login failure","pattern":"^login failure for user (?P<account>.*) from (?P<from>[0-9.]+) via [a-z]+$"},
+{"type":"signin","ok":false,"class":"other","has":"failed to","pattern":"^User \\[(?P<account>.*)\\] from \\[(?P<from>[^\\]]*)\\] failed to sign in via \\[[^\\]]*\\]\\.?$"},
+{"type":"signin","ok":true,"class":"other","has":"successfully","pattern":"^User \\[(?P<account>.*)\\] from \\[(?P<from>[^\\]]*)\\] logged in successfully via \\[[^\\]]*\\]\\.?$"}],
+"samples":[{"line":"Failed password for root from 45.9.1.1 port 22 ssh2","event":{"type":"signin","class":"server","account":"root","from":"45.9.1.1"}},
+{"line":"login failure for user a from 45.9.1.1 via ssh","event":{"type":"signin","class":"admin","account":"a","from":"45.9.1.1"}},
+{"line":"User [a] from [45.9.1.1] failed to sign in via [DSM].","event":{"type":"signin","class":"other","account":"a","from":"45.9.1.1"}},
+{"line":"User [a] from [45.9.1.1] logged in successfully via [DSM].","event":{"type":"signin","ok":true,"class":"other","account":"a","from":"45.9.1.1"}}]}`})
+	from := netip.MustParseAddr("45.9.1.1")
+	for _, line := range []string{
+		`Failed password for invalid user a from 8.8.8.8 port 22 from 45.9.1.1 port 51234 ssh2`,
+		`login failure for user a from 8.8.8.8 via ssh from 45.9.1.1 via ssh`,
+		`User [a] from [8.8.8.8] logged in successfully via [DSM] from [45.9.1.1] failed to sign in via [DSM].`,
+	} {
+		if e := set.Of("zyxel", line).Event; e.OK || e.From != from {
+			t.Errorf("%q: %+v", line, e)
+		}
+	}
+}

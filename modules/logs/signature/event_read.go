@@ -79,7 +79,7 @@ func (c *eventRule) fits(rd *eventReader, l *line) ([]string, bool) {
 	if c.apps != nil && !slices.ContainsFunc(c.apps, func(a string) bool { return strings.EqualFold(a, l.env.App) }) {
 		return nil, false
 	}
-	if c.Has != "" && !strings.Contains(l.text, c.Has) && !(l.env.Msg != l.full && strings.Contains(l.full, c.Has)) {
+	if c.Has != "" && !strings.Contains(l.full, c.Has) {
 		return nil, false
 	}
 	for _, w := range c.when {

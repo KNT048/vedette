@@ -95,9 +95,10 @@ func TestKevAffected_ARecordNamesTheListedProductUnderAnotherVendor(t *testing.T
 	t.Parallel()
 	s, db := newStore(t)
 	applyV(t, db, epoch0, "vulncheck-kev", []Vuln{vuln("CVE-2026-1001", "Quillgate", "Quillgate", "2026-11-01"), vuln("CVE-2026-1002", "Quillgate", "Quillgate", "2026-11-01"),
-		vuln("CVE-2026-1003", "Quillgate", "Quillgate", "2026-11-01")}, false)
+		vuln("CVE-2026-1003", "Quillgate", "Quillgate", "2026-11-01"), vuln("CVE-2026-1004", "Quillgate", "Quillgate", "2026-11-01")}, false)
 	var recs []CVERecord
-	for cve, vp := range map[string][2]string{"CVE-2026-1001": {"MarbleAI", "quillgate"}, "CVE-2026-1002": {"MarbleAI", "quillgate-form-plugin"}, "CVE-2026-1003": {"MarbleAI", "quillgate"}} {
+	for cve, vp := range map[string][2]string{"CVE-2026-1001": {"MarbleAI", "quillgate"}, "CVE-2026-1002": {"MarbleAI", "quillgate-form-plugin"}, "CVE-2026-1003": {"MarbleAI", "quillgate"},
+		"CVE-2026-1004": {"quillgate", "platform"}} { // the list gives the product by its maker's name alone
 		r, err := ParseCVERecord(wpRecord(cve, "github_m", `[{"vendor":"`+vp[0]+`","product":"`+vp[1]+`","versions":[{"version":"< 1.9.0","status":"affected"}]}]`), cve)
 		if err != nil {
 			t.Fatal(err)
@@ -125,6 +126,11 @@ func TestKevAffected_ARecordNamesTheListedProductUnderAnotherVendor(t *testing.T
 	}
 	if got := aff["CVE-2026-1002"]; len(got) != 0 {
 		t.Errorf("another product of the record is read as the listed one: %+v", got)
+	}
+	if got := aff["CVE-2026-1004"]; !slices.ContainsFunc(got, func(r AffectedRow) bool {
+		return r.CPE == "cpe:2.3:*:quillgate:quillgate:*:*:*:*:*:*:*:*" && r.EndExcl == "1.9.0"
+	}) {
+		t.Errorf("the maker's one product of the record: %+v, want it under the list's name", got)
 	}
 	if got := aff["CVE-2026-1003"]; len(got) == 0 || got[0].EndExcl != "1.8.0" || slices.ContainsFunc(got[1:], func(r AffectedRow) bool { return !r.AffectedOnly }) {
 		t.Errorf("with NVD's ranges: %+v, want NVD's and the record's beside them only ever affected", got)

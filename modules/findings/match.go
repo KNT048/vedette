@@ -2930,7 +2930,7 @@ func agentSummary(name string, s Software, in swInfo, v Vuln, within VersionRang
 type swInfo struct {
 	cpe    CPE
 	hasCPE bool
-	ver    string     // the version, or the CPE's when the software has none
+	ver    string     // the version, or the CPE's when the software has none; of a package its maker built, the release it holds (PackageRelease)
 	given  bool       // ver says something about the version (versionGiven); it may still be unreadable
 	ids    []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
 	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
@@ -3133,6 +3133,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		switch d, upstream := distroBuild(osName, s); {
 		case upstream:
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
+			in.ver = versionscheme.PackageRelease(in.ver)
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
 			if sv := s.Meta.SourceVersion; comparesSource(d, in.pkgSrc, in.pkgVer, sv) {
@@ -3163,6 +3164,11 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
+	if s.builtBy() == "agent" && !in.packaged { // the release, without the commit or the day it was built from (buildMark)
+		if rel, mark := buildMark(foldCase(in.ver)); mark != "" {
+			in.ver = in.ver[:len(rel)]
+		}
+	}
 	in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution) // vendorPackage
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one

@@ -54,10 +54,13 @@ type version struct {
 	rel  []uint64
 	q    qual
 	tail string // ignored for ordering, see compareTail
+	mark string // which build of the release this is, and nothing of its place among the releases (buildMark)
+	plus bool   // the tail stands after a "+": build metadata
 }
 
 var preRelease = map[string]int{
-	"dev": 1, "snapshot": 1, "nightly": 1, "alpha": 2, "beta": 3, "pre": 4, "preview": 4, "rc": 5, "cr": 5,
+	"dev": 1, "snapshot": 1, "nightly": 1, "canary": 1, "unstable": 1, "alpha": 2, "beta": 3, "milestone": 3, "eap": 3, "pre": 4, "preview": 4,
+	"insider": 4, "rc": 5, "cr": 5,
 }
 
 var postRelease = map[string]bool{
@@ -75,14 +78,14 @@ const sepChars = " -_+~."
 
 // parseVersion understands real vendor strings: "7.2.4", "v2.4.57", "1.1.1w",
 // "7.0.0 build 1234", "10.0.19045.3693", "DSM 7.1.1-42962", "8.9p1", "1.0-rc1",
-// PAN-OS "10.2.9-h1", Junos "22.4R2-S1", Ivanti "22.7R2.4".
+// PAN-OS "10.2.9-h1", Junos "22.4R2-S1", Ivanti "22.7R2.4", Tomcat "11.0.0-M1".
 // ok is false when the string has no usable numeric release or an unknown
 // qualifier, so callers get "unknown" instead of a guess.
 func parseVersion(s string) (version, bool) {
 	if s == "" || len(s) > maxVersionLen {
 		return version{}, false
 	}
-	s = strings.ToLower(strings.TrimSpace(s))
+	s, mark := buildMark(strings.ToLower(strings.TrimSpace(s)))
 	i := 0
 	for i < len(s) && !isDigit(s[i]) {
 		i++
@@ -126,8 +129,43 @@ func parseVersion(s string) (version, bool) {
 	if !ok {
 		return version{}, false
 	}
-	return version{rel: rel, q: q, tail: tail}, true
+	return version{rel: rel, q: q, tail: tail, mark: mark, plus: tail != "" && s[i] == '+'}, true
 }
+
+// buildMark cuts from version s (lower case) the mark after its release that says which build of it this is: the commit it was built from
+// ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "2.3-388-g12f06af94") or its day as a tag writes it ("9.4.57.v20241219"). Lists of affected
+// versions name the release alone. A number, or a date with one letter ("20230605a"), is no commit.
+func buildMark(s string) (release, mark string) {
+	i := strings.LastIndexAny(s, "-.~_+")
+	if i <= 0 || len(s)-i < 8 {
+		return s, ""
+	}
+	m := s[i+1:]
+	if m[0] == 'v' && len(m) == 9 && allDigits(m[1:]) {
+		return s[:i], m
+	}
+	id := strings.TrimLeft(m[:1], "gm") + m[1:]
+	if len(id) < 7 || len(id) > 40 {
+		return s, ""
+	}
+	digits, letters := 0, 0
+	for j := range len(id) {
+		switch c := id[j]; {
+		case isDigit(c):
+			digits++
+		case c >= 'a' && c <= 'f':
+			letters++
+		default:
+			return s, ""
+		}
+	}
+	if digits == 0 || len(id) == len(m) && (letters == 0 || letters == 1 && !isDigit(id[len(id)-1])) {
+		return s, ""
+	}
+	return s[:i], m
+}
+
+func allDigits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
 
 // parseQual reads what follows the numeric release. It returns the ordering
 // qualifier and the ignored tail (build number, distro revision, metadata), kept
@@ -186,6 +224,9 @@ func parseQual(tail string) (qual, string, bool) {
 	case preRelease[w] != 0:
 		n, left, ok := num()
 		return withTail(qual{class: -1, sub: preRelease[w], num: n}, left, ok)
+	case w == "m" && sep != 0 && after != "" && isDigit(after[0]): // a milestone before the release: "11.0.0-M1", "9.0.0.M27"
+		n, left, ok := num()
+		return withTail(qual{class: -1, sub: preRelease["milestone"], num: n}, left, ok)
 	case len(w) == 1 && sep == 0 && after == "": // OpenSSL style 1.1.1w
 		return qual{class: 1, sub: 1, num: uint64(w[0]-'a') + 1}, "", true
 	case len(w) == 2 && w[0] == 'z' && sep == 0 && after == "": // OpenSSL after "z": 1.1.1za ... 1.1.1zz, 0.9.8za, 1.0.2zl
@@ -385,6 +426,9 @@ func compareBound(a, b string) (int, bool) {
 	if c := va.compare(vb); c != 0 {
 		return c, true
 	}
+	if va.mark != "" && vb.mark != "" && va.mark != vb.mark { // two builds of one release: which came first, nothing says
+		return 0, false
+	}
 	return compareTail(va.tail, vb.tail)
 }
 
@@ -395,6 +439,13 @@ func buildOfRelease(v, bound string) bool {
 	vv, okV := parseVersion(v)
 	vb, okB := parseVersion(bound)
 	return okV && okB && vv.compare(vb) == 0 && vb.tail == "" && vv.tail != ""
+}
+
+// builtOnRelease says v is the release bound names with build metadata after it ("11.6.14+security-04" and "11.6.14"): never before it.
+func builtOnRelease(v, bound string) bool {
+	vv, okV := parseVersion(v)
+	vb, okB := parseVersion(bound)
+	return okV && okB && vv.plus && vb.tail == "" && vv.compare(vb) == 0
 }
 
 // isPlaceholder reports whether s is an all-zero version ("0", "0.0.0"): agents
@@ -473,6 +524,9 @@ func (r VersionRange) Contains(v string) Tri {
 		return No
 	}
 	if unknown {
+		if r.EndExcl != "" && builtOnRelease(v, r.EndExcl) {
+			return No
+		}
 		return Unknown
 	}
 	return Yes

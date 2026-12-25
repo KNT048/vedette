@@ -22,6 +22,16 @@ func TestCompareVersions(t *testing.T) {
 		{"7.0.0 build 1234", "7.0.1", -1},
 		{"7.0.0 build 1234", "7.0.0 build 9999", 0},
 		{"1.1.1w", "1.1.1", 1},
+		{"1.17.12-d3ba1c85", "1.17.12", 0}, // the commit it was built from
+		{"3.15.85.m0c2bba80", "3.15.85", 0},
+		{"2.8.13.1ec003e", "2.8.13", 0},
+		{"9.4.57.v20241219", "9.4.56", 1}, // the day of the build, as a tag writes it
+		{"11.0.0-M1", "11.0.0", -1},       // milestones come before the release and its candidates
+		{"9.0.0.M27", "9.0.0.M4", 1},
+		{"10.1.0-RC1", "10.1.0-M17", 1},
+		{"11.0.5", "11.0.0-M1", 1},
+		{"4.2-milestone-2", "4.2", -1},
+		{"1.150.0-insider", "1.150.0", -1},
 		{"1.1.1w", "1.1.1v", 1},
 		{"1.1.1a", "1.1.2", -1},
 		{"1.1.1za", "1.1.1z", 1}, // OpenSSL after "z": za, zb ... zz
@@ -112,6 +122,13 @@ func TestVersionRange_Contains(t *testing.T) {
 		{"3.5.0 vs before 0.9.8za", VersionRange{EndExcl: "0.9.8za"}, "3.5.0", No},
 		{"1.0.2zc in 1.0.2 to 1.0.2zd", VersionRange{StartIncl: "1.0.2", EndExcl: "1.0.2zd"}, "1.0.2zc", Yes},
 		{"1.1.1zk vs up to 1.1.1z", VersionRange{StartIncl: "1.1.1", EndIncl: "1.1.1z"}, "1.1.1zk", No},
+		{"from a milestone", VersionRange{StartIncl: "11.0.0-M1", EndIncl: "11.0.27"}, "11.0.9", Yes},
+		{"a commit after the release", VersionRange{EndExcl: "1.17.12"}, "1.17.12-d3ba1c85", No},
+		{"a commit after the last affected release", VersionRange{EndIncl: "1.17.12"}, "1.17.12-d3ba1c85", Yes},
+		{"two builds of one release", VersionRange{EndExcl: "1.17.12-a1b2c3d"}, "1.17.12-d3ba1c85", Unknown},
+		{"build metadata is not before its release", VersionRange{EndExcl: "11.6.14"}, "11.6.14+security-04", No},
+		{"build metadata at the last affected release", VersionRange{EndIncl: "11.6.14"}, "11.6.14+security-04", Unknown},
+		{"build metadata, counted", VersionRange{EndExcl: "11.6.14+security-04"}, "11.6.14+security~03", Yes},
 		{"unparseable version", VersionRange{StartIncl: "7.0"}, "weird", Unknown},
 		{"empty version", VersionRange{EndExcl: "7.0"}, "", Unknown},
 		{"unparseable bound", VersionRange{EndExcl: "next"}, "1.0", Unknown},

@@ -361,12 +361,12 @@ func leadingRelease(s string) ([]uint64, bool) {
 // OpenSSH's "9.6p1", "8.0.3 build-24022510") is a step inside that release, so it never makes a version later than a higher release
 // number nor earlier than a lower one: 8.0.3 is later than esxi:6.5:update1 and DSM 7.2.1-69057-5 than 4.3-3810, while 8.0.3 is not
 // later than esxi:8.0:update_3 (the same release numbers). Never later: a version that does not start with a release number ("v7.2",
-// "r28.3.9", an epoch), a release named by its year or a build-sized number ("2016" of Exchange or ColdFusion against a typed
-// "2019"), and two ways of writing versions (schemeClash).
+// "r28.3.9", an epoch), a release named by its year or a build-sized number alone ("2016" of Exchange or ColdFusion against a typed
+// "2019"; "2023.2.1" is a release number like any other), and two ways of writing versions (schemeClash).
 func laterRelease(lit, ver string) bool {
 	ln, okL := leadingRelease(lit)
 	rn, okR := leadingRelease(ver)
-	if !okL || !okR || ln[0] >= 1000 || schemeClash(VersionRange{StartIncl: joinRelease(ln)}, joinRelease(rn)) {
+	if !okL || !okR || len(ln) == 1 && ln[0] >= 1000 || schemeClash(VersionRange{StartIncl: joinRelease(ln)}, joinRelease(rn)) {
 		return false
 	}
 	for i, n := range ln {

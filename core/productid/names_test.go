@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/knt048/vedette/content/programs"
+	"github.com/knt048/vedette/core/observe"
 )
 
 func reaches(n *Names, vendor, product string) bool {
@@ -29,6 +30,8 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Brightloom LLC", "Brightloom Reader Beta", "3.1", []name{{"brightloom", "reader"}, {"brightloom", "reader_desktop"}, {"brightloom", "reader_for_windows"}}, nil},
 		{"Quillforge Inc.", "Quillforge Script 3.13.7 Documentation (64-bit)", "3.13.7", nil, []name{{"quillforge", "script"}}},
 		{"Quillforge Inc.", "Quillforge Sync - Provider Services", "2.1", nil, []name{{"quillforge", "sync"}}},
+		{"Quillforge Inc.", "Quillforge Backup & Sync", "4.1", []name{{"quillforge", "backup_and_sync"}, {"quillforge", "quillforge_backup_&_sync"}}, []name{{"quillforge", "backup"}}},
+		{"Quillforge Inc.", "Quillforge Brand and Style", "4.1", []name{{"quillforge", "brand_&_style"}, {"quillforge", "brand_and_style"}}, []name{{"quillforge", "br_style"}}},
 		{"Quillforge Web Services", "Quillforge Vault", "1.2", []name{{"quillforge", "vault"}, {"quillforgewebservices", "vault"}}, []name{{"quill", "vaults"}}},
 		// a project a list files under its own name, whoever signs its installer
 		{"Jane Example", "Marblewren", "9.1", []name{{"marblewren", "marblewren"}, {"marblewren_project", "marblewren"}}, []name{{"acme", "marblewren"}}},
@@ -70,18 +73,40 @@ func TestNames_KeysLeadToEveryNameReached(t *testing.T) {
 // and no row says what another row or the program's own name contradicts.
 func TestReviewedNames_AreRead(t *testing.T) {
 	t.Parallel()
-	installed, rows := map[string]string{}, 0
+	installed, packages, rows := map[string]string{}, map[string]bool{}, 0
 	programs.Each(func(p programs.Program) {
 		rows++
-		if len(p.Installed) == 0 || len(p.Listed)+len(p.Other) == 0 {
+		if len(p.Installed)+len(p.Packages) == 0 || len(p.Listed)+len(p.Other) == 0 {
 			t.Fatalf("a row with no program or no list name: %+v", p)
+		}
+		row := slices.Concat(p.Packages, []string{""})[0]
+		if len(p.Installed) > 0 {
+			row = p.Installed[0].Name
 		}
 		for _, l := range slices.Concat(p.Listed, p.Other) {
 			if l.Vendor == "" || l.Product == "" || Norm(l.Vendor) != l.Vendor || Norm(l.Product) != l.Product {
-				t.Errorf("%s: the list name %q %q is not two names in letters and digits", p.Installed[0].Name, l.Vendor, l.Product)
+				t.Errorf("%s: the list name %q %q is not two names in letters and digits", row, l.Vendor, l.Product)
 			}
 			if m := MakerKey(l.Vendor); m == "java" || m == "openjdk" || Norm(l.Product) == "jdk" || Norm(l.Product) == "jre" {
-				t.Errorf("%s: a build of Java belongs to the catalogue (its version schemes), not to this table", p.Installed[0].Name)
+				t.Errorf("%s: a build of Java belongs to the catalogue (its version schemes), not to this table", row)
+			}
+		}
+		for _, x := range p.Packages {
+			if k := strings.Join(packageWords(x), " "); packages[k] {
+				t.Errorf("package %s is in the table twice", x)
+			} else {
+				packages[k] = true
+			}
+			n := PackageNames(x, "", observe.PkgMeta{})
+			for _, l := range p.Listed {
+				if !reaches(n, l.Vendor, l.Product) {
+					t.Errorf("package %s is not read as its list name %s:%s", x, l.Vendor, l.Product)
+				}
+			}
+			for _, l := range p.Other {
+				if reaches(n, l.Vendor, l.Product) {
+					t.Errorf("package %s is read as %s:%s, which the table says is another product", x, l.Vendor, l.Product)
+				}
 			}
 		}
 		for _, x := range p.Installed {
@@ -144,10 +169,33 @@ func TestListedName_SameProduct(t *testing.T) {
 		{"marble", "quillgate_firmware", "acme", "quillgate", true},
 		{"marble", "quillgate_form_plugin", "marble", "quillgate", false},
 		{"marble", "7", "acme", "7", false},
+		{"Marble", `marble_backup_\&_sync`, "marble", "backupandsync", true},
+		{"marble", "marble", "marble", "platform", false}, // the maker's own name: MakersOwn
 	} {
 		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
 		if a.SameProduct(&b) != c.want || b.SameProduct(&a) != c.want {
 			t.Errorf("%s:%s and %s:%s one product: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
+		}
+	}
+}
+
+// A list may know a maker by its one product, and give the maker's name for it.
+func TestListedName_MakersOwn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		v1, p1, v2, p2 string
+		want           bool
+	}{
+		{"Marblewren", "marblewren", "marblewren", "platform", true},
+		{"Marblewren Labs", "Marblewren", "marblewren", "oss", true},
+		{"marblewren", "Marblewren CMS", "marblewren", "marblewren", true},
+		{"marblewren", "studio", "marblewren", "platform", false},
+		{"acme", "marblewren", "marblewren", "platform", false}, // another maker's
+		{"", "", "marblewren", "marblewren", false},
+	} {
+		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
+		if a.MakersOwn(&b) != c.want || b.MakersOwn(&a) != c.want {
+			t.Errorf("%s:%s and %s:%s by the maker's name: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
 		}
 	}
 }

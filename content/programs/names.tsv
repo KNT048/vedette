@@ -228,8 +228,6 @@ grafana|grafana	Grafana Labs|GrafanaOSS
 redhat|gstreamer	GStreamer Project|GStreamer	GStreamer Project|GStreamer version
 gurayyarar|snipcommand	Güray Yarar|SnipCommand
 haivision|srt	Haivision Systems Inc.|libsrt
-hashicorp|boundaryenterprise	HashiCorp|HashiCorp Boundary
-hashicorp|consulenterprise	HashiCorp|HashiCorp Consul
 haystack|arqbackup	Haystack Software LLC|Arq
 zettlr|zettlr	Hendrik Erz|Zettlr	Hendrik Erz|Zettlr Beta
 hexrays|ida	Hex-Rays SA|IDA Freeware	Hex-Rays SA|IDA Freeware and Hex-Rays Decompilers
@@ -248,7 +246,7 @@ imagemagick|imagemagick	ImageMagick Studio LLC|ImageMagick Q16	ImageMagick Studi
 intel|rcomputingimprovementprogramadvisory	Intel Corporation|Intel Computing Improvement Program
 intel|rgraphicssoftware	Intel Corporation|Intel Graphics Software
 intel|oneapi intel|vtunetmprofilersoftwareandintelroneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
-intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|driverandsupportassistant intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
+intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
 intel|endpointmanagementassistantemasoftware	Intel|Intel Endpoint Management Assistant
 isc|bind9 isc|bind	Internet Systems Consortium|Bind 9	isc-bind-bind
 flexhex|flexhex	Inv Softworks LLC|FlexHEX
@@ -452,7 +450,7 @@ linuxfoundation|osquery	osquery|osquery
 o2sh|onefetch	Ossama Hjaji|onefetch	Ossama Hjaji|onefetch version
 anthropic|bun bun|bun	Oven-sh|Bun	Oven-sh|Bun Baseline	Oven-sh|Bun Baseline Profile	Oven-sh|Bun Profile
 freedesktop|poppler	Owen Schwartz|Poppler
-paloaltonetworks|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
+paloalto|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
 papercut|ngmf papercut|papercutng papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut MF
 papercut|ngmf papercut|papercutmf papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut NG
 parallels|rasclient	Parallels International GmbH|Parallels Client	Parallels International GmbH|Parallels Client portable

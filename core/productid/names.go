@@ -66,24 +66,52 @@ type ListedName struct {
 	Vendor, Product string // Norm
 	Maker, Stem     string // MakerKey and ProductStem
 	short           string // Stem without a list's word for the desktop or Windows build (withoutPlatform)
+	other           string // Stem as a list writes it that puts "and" for "&", or leaves the word out (otherAnd); "" for a name without one
 }
 
 // ListedNameOf reads a list's vendor and product, as the list writes them or normalised.
 func ListedNameOf(vendor, product string) ListedName {
 	l := ListedName{Vendor: Norm(vendor), Product: Norm(product), Maker: MakerKey(vendor), Stem: ProductStem(product, vendor)}
 	l.short = withoutPlatform(l.Stem)
+	if o := otherAnd(product); o != "" {
+		l.other = ProductStem(o, vendor)
+	}
 	return l
 }
 
 // SameProduct says two lists' names of what one CVE is about are one product: one maker and stem, or one product name whoever each says
 // makes it.
 func (l ListedName) SameProduct(m *ListedName) bool {
-	if l.Maker != "" && l.Maker == m.Maker && l.Stem != "" && l.Stem == m.Stem {
+	if l.Maker != "" && l.Maker == m.Maker && l.Stem != "" && (l.Stem == m.Stem || l.other != "" && l.other == m.Stem || m.other != "" && m.other == l.Stem) {
 		return true
 	}
 	p := WithoutKind(l.Product)
 	return len(p) >= 3 && p == WithoutKind(m.Product)
 }
+
+// MakersOwn says one of two lists' names of what one CVE is about gives the product by its maker's name alone ("Acme" "Acme" beside "acme"
+// "server"), so it is the product the other one names: a maker known by its one product.
+func (l ListedName) MakersOwn(m *ListedName) bool {
+	if l.Maker == "" || l.Maker != m.Maker && !kin(l.Maker, m.Maker) {
+		return false
+	}
+	a, b := WithoutKind(l.Product), WithoutKind(m.Product)
+	return len(a) >= 3 && (a == m.Vendor || a == l.Vendor) || len(b) >= 3 && (b == m.Vendor || b == l.Vendor)
+}
+
+// otherAnd is a name's other spelling where it joins two words: "Backup and Sync" for "Backup & Sync" (a CPE's "backup_\&_sync"), "Backup Sync",
+// which is what a list's key keeps of an "&", for "Backup and Sync". "" for a name without either.
+func otherAnd(name string) string {
+	if strings.Contains(name, "&") {
+		return strings.ReplaceAll(name, "&", " and ")
+	}
+	if o := andWord.ReplaceAllString(name, "$1$2"); o != name {
+		return o
+	}
+	return ""
+}
+
+var andWord = regexp.MustCompile(`(?i)([^a-z0-9])and([^a-z0-9])`)
 
 // Keys are the keys a list name is found by among those of Names.Keys; one may repeat.
 func (l ListedName) Keys() [3]string { return [3]string{l.Stem, WithoutKind(l.Product), l.short} }
@@ -137,6 +165,9 @@ func (n *Names) addMaker(maker string, exact bool, forms []string, more ...strin
 	b := makerNames{maker: MakerKey(maker), exact: exact}
 	for i, f := range forms {
 		b.stems = addRanked(addRanked(b.stems, ProductStem(f, maker), i), withoutShortMaker(f, b.maker), i)
+		if o := otherAnd(f); o != "" {
+			b.stems = addRanked(b.stems, ProductStem(o, maker), i)
+		}
 	}
 	for _, s := range more {
 		b.stems = addRanked(b.stems, s, len(forms))

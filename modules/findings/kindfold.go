@@ -16,8 +16,8 @@ import (
 // "firmware o: vulnerable, hardware h: not" pairs, and its older style with a vulnerable h row); an installed program never reads a
 // firmware or hardware row and a firmware line never reads an application row built for a platform (one stem of one vendor may name an app
 // and a device: amazon:kindle and kindle_firmware); a row that states every version says
-// nothing (no finding from a name alone); and a row whose bounds are in another notation than the line's version is not read
-// (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
+// nothing (no finding from a name alone); and, except for a program its maker built, a row whose bounds are in another notation than the
+// line's version is not read (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
 // row of the line's own name, so what opened a finding also closes it once the version leaves the range.
 
 // withFold adds the loose name of vendor and product to ids, once: the maker as any list spells it (productid.MakerKey: "Fortinet, Inc."
@@ -89,7 +89,8 @@ func (in swInfo) foldReach(c CPE, af Affected) foldRead {
 	if in.firmwareLine && partIs(c.Part, "a") && (c.TargetSW.Kind == Value || c.TargetSW.Kind == NA) {
 		return foldApart
 	}
-	if otherNotation(c, af, in.ver) {
+	// a program has one numbering, whichever way a list writes its name: its versions compare as those of a row of its own name do
+	if (!in.program || in.packaged) && !in.further.reaches(l) && otherNotation(c, af, in.ver) {
 		return foldUnread
 	}
 	return foldOwn

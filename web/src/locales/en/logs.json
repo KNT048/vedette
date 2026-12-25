@@ -534,7 +534,6 @@
     "never": "Not seen yet",
     "counts": "Last 24 hours",
     "events": "Read as activity",
-    "unread": "Lines it could not read",
     "overLimit": "Too many to keep one by one",
     "overHint": "They are still counted.",
     "noneBody": "Vedette cannot read sign-ins or changes from this kind of device yet. Its lines are stored and can be searched.",

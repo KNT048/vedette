@@ -2005,6 +2005,7 @@ CREATE TABLE notify_incident_step (
     source      TEXT,
     line        TEXT,
     line_at     TEXT,
+    activity    TEXT,
     told_at     TEXT,
     PRIMARY KEY (incident_id, key)
 );
@@ -2561,7 +2562,7 @@ CREATE TABLE logs_ignored_senders (
 
 CREATE TABLE logs_known (
     id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
-    kind       TEXT NOT NULL CHECK (kind IN ('signin', 'scan')),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
     source_id  TEXT NOT NULL CHECK (length(source_id) <= 64),
     who        TEXT NOT NULL CHECK (length(who) <= 64),
     account    TEXT NOT NULL CHECK (length(account) <= 64),

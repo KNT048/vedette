@@ -538,7 +538,7 @@ func pastEveryAffected(in swInfo, sib *siblings, own []Affected, ver string, ora
 			}
 			continue
 		}
-		if _, applies := in.install.judge(c, in.cpe, in.hasCPE, sib); !applies {
+		if _, applies := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib); !applies {
 			continue // about another edition, platform or hardware than the line's build
 		}
 		if o, exact, known := affectedLine(c, af, ver); known {

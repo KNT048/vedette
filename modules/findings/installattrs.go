@@ -29,7 +29,9 @@ import (
 type installAttrs struct {
 	edition  string // mozillaESR or mozillaPlain (Mozilla Firefox and Thunderbird)
 	esrLine  uint64 // edition mozillaESR: the ESR line (major) of the build, 0 when not read
+	split    bool   // the product's own rule reads its editions (Mozilla): one it cannot tell stays open
 	phases   bool   // the product's sw_edition values name release phases of one code line, not builds (Node.js "-" and "lts")
+	named    string // the words of the line's name (editionText): the edition of its product they state (says)
 	platform string // the device's OS family (osFamilies): "windows", "macos", "linux"
 	arch     string // "x64", "x86", "arm64"
 	// what says so, for the evidence: "Mozilla numbers ESR builds M.N.x", "its name says 64-bit"
@@ -51,6 +53,63 @@ const (
 	mozillaESR   = "esr"
 	mozillaPlain = "-"
 )
+
+// editionShort are the short forms makers put in a program's or a package's name for the edition it is ("gitlab-ee", "docker-ce").
+var editionShort = map[string]string{"ee": "enterprise", "ce": "community"}
+
+// editionText is the words of a name or of an sw_edition value (nameWords) with a space around each, the short forms written out.
+func editionText(s string) string {
+	words := nameWords(s)
+	for i, w := range words {
+		words[i] = cmp.Or(editionShort[w], w)
+	}
+	return " " + strings.Join(words, " ") + " "
+}
+
+// says reports whether the line's name states edition val, an sw_edition value: "SharePoint Server Subscription Edition" is
+// "subscription", "Splunk Enterprise" is "enterprise".
+func (at installAttrs) says(val string) bool {
+	w := editionText(val)
+	return len(w) > 2 && strings.Contains(at.named, w)
+}
+
+// ownEdition reads the sw_edition of row c by the edition the line's name states. ok is false when the row is about another build:
+//   - rows of the CVE name the line's edition, and c pins another one, the plain product ("-"), or a release the product is named
+//     by and the line's name does not give (SharePoint "2019" beside its Subscription Edition's own row);
+//   - the line is the community build and c is the enterprise edition's: what only the paid edition carries.
+//
+// stated is true when c names the line's own edition, which then decides nothing: the version does. The enterprise build is not ruled
+// out by a community row alone: it carries the community code.
+func (at installAttrs) ownEdition(c CPE, sib *siblings) (stated, ok bool) {
+	if at.named == "" || at.edition != "" || at.phases {
+		return false, true
+	}
+	a := c.fields()[attrSWEdition]
+	lit, _ := a.Literal()
+	if a.Kind == Value && at.says(lit) {
+		return true, true
+	}
+	release := ""
+	if a.Kind == Any {
+		if release, _ = c.Version.Literal(); c.Version.Kind != Value || !bareYear(release) || strings.Contains(at.named, " "+release+" ") {
+			return false, true
+		}
+	}
+	if sib.editions() {
+		for val := range sib.of(c)[attrSWEdition] {
+			if at.says(val) {
+				return false, false
+			}
+		}
+	}
+	return false, a.Kind != Value || !strings.EqualFold(lit, "enterprise") || !at.says("community")
+}
+
+// bareYear says a version is a release year alone ("2019").
+func bareYear(v string) bool {
+	n, err := strconv.Atoi(v)
+	return err == nil && len(v) == 4 && n >= 1990 && n < 2100
+}
 
 // installRule is what one product's own release practice says about its builds.
 type installRule struct {
@@ -243,7 +302,7 @@ func familyOf(osText string) string {
 // installOf derives the install attributes of line s of device a from evidence the box holds. The line's own CPE wins for an attribute
 // it states (judge reads it first).
 func installOf(s Software, a Asset) installAttrs {
-	var at installAttrs
+	at := installAttrs{named: editionText(s.Display)}
 	ids := []identity{{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}}
 	ver := s.Version
 	for _, r := range installRules {
@@ -251,6 +310,7 @@ func installOf(s Software, a Asset) installAttrs {
 			continue
 		}
 		if r.edition != nil {
+			at.split = true
 			at.edition, at.editionWhy = r.edition(s.Display, ver)
 			if pv, ok := parseVersion(ver); ok && at.edition == mozillaESR && len(pv.rel) > 0 {
 				at.esrLine = pv.rel[0]
@@ -337,6 +397,99 @@ type siblings struct {
 	esrLines map[string][][2]uint64
 	// plainRows: the products with a row that speaks for the normal release: "-" in sw_edition, or no edition pinned.
 	plainRows map[string]bool
+	// rows: by product, the sw_edition ("-" for NA, "*" for any) and the range of each of its rows.
+	rows map[string][]editionRow
+	// looked and named: whether a row of the CVE names an sw_edition at all (editions), the question most CVEs end at.
+	looked, named bool
+}
+
+// editions says a row of the CVE names an sw_edition.
+func (s *siblings) editions() bool {
+	if s == nil || s.v == nil {
+		return false
+	}
+	if !s.looked {
+		s.looked = true
+		s.named = slices.ContainsFunc(s.v.Affected, func(af Affected) bool {
+			c, err := af.cpe()
+			return err == nil && c.SWEdition.Kind == Value
+		})
+	}
+	return s.named
+}
+
+type editionRow struct {
+	edition string
+	r       VersionRange
+}
+
+// channelWords are the sw_edition values that name a release channel of one product, not another build of the same release: each channel
+// numbers its own releases (Jenkins 2.426.3 is LTS and 2.442 weekly, RouterOS 6.48.7 long-term and 6.49.7 stable), so the version says
+// which one a build is.
+var channelWords = map[string]bool{"lts": true, "ltr": true, "ltsr": true, "ltsf": true, "long term": true, "long term support": true, "stable": true,
+	"extended stable": true, "latest": true, "testing": true, "ga": true, "cd": true, "sc2": true, "classic": true, "continuous": true,
+	"continuous delivery": true, "continuous releases": true}
+
+// runtimes are the target_sw values that name what a program is written for, not a system or a host application another build would name.
+var runtimes = map[string]bool{"node.js": true, "python": true, "rust": true, "go": true, "ruby": true, "perl": true, "php": true, "java": true,
+	".net": true, "asp.net": true, "c#": true, "c++": true, "swift": true}
+
+// channels says the rows of c's product are split by release channel: every edition they name is a channel, and there is more than one kind
+// of row ("-" or none is the main channel's).
+func (s *siblings) channels(c CPE) bool {
+	if !s.editions() {
+		return false
+	}
+	named := s.of(c)[attrSWEdition]
+	if len(named) == 0 {
+		return false
+	}
+	for val := range named {
+		if !channelWords[strings.TrimSpace(editionText(val))] {
+			return false
+		}
+	}
+	rows := s.rows[c.Vendor.Value+":"+c.Product.Value]
+	return slices.ContainsFunc(rows, func(x editionRow) bool { return x.edition != rows[0].edition })
+}
+
+// otherChannel says row c with range r is another channel's than version ver's: a row of a channel c is not ends on ver's own line of
+// releases at or below ver, which so carries that channel's fix, while r ends on another line (Jenkins LTS 2.426.3 is past "lts before
+// 2.426.3", whatever the weekly row "before 2.442" says).
+func (s *siblings) otherChannel(c CPE, r VersionRange, ver string) bool {
+	end := cmp.Or(r.EndExcl, r.EndIncl)
+	if end == "" || sameReleaseLine(end, ver) {
+		return false
+	}
+	mine := editionOf(c)
+	return slices.ContainsFunc(s.rows[c.Vendor.Value+":"+c.Product.Value], func(x editionRow) bool {
+		last := cmp.Or(x.r.EndExcl, x.r.EndIncl)
+		if x.edition == mine || last == "" || !sameReleaseLine(last, ver) {
+			return false
+		}
+		o, ok := compareBound(ver, last)
+		return ok && (o > 0 || o == 0 && x.r.EndExcl != "")
+	})
+}
+
+// editionOf is row c's sw_edition as editionRow keeps it.
+func editionOf(c CPE) string {
+	switch a := c.fields()[attrSWEdition]; a.Kind {
+	case NA:
+		return "-"
+	case Value:
+		lit, _ := a.Literal()
+		return strings.ToLower(lit)
+	}
+	return "*"
+}
+
+// sameReleaseLine says two plain versions have the same numbers but for the last: 2.426.3 and 2.426.2, 9.4.0.30 and 9.4.0.20.
+func sameReleaseLine(a, b string) bool {
+	x, ok := parseVersion(a)
+	y, ok2 := parseVersion(b)
+	n := len(x.rel)
+	return ok && ok2 && n > 1 && n == len(y.rel) && slices.Equal(x.rel[:n-1], y.rel[:n-1])
 }
 
 func siblingsOf(v *Vuln) *siblings { return &siblings{v: v} }
@@ -393,6 +546,7 @@ func (s *siblings) read() map[string]*[11]map[string]bool {
 	out := map[string]*[11]map[string]bool{}
 	s.esrLines = map[string][][2]uint64{}
 	s.plainRows = map[string]bool{}
+	s.rows = map[string][]editionRow{}
 	major := func(v string, none uint64) uint64 {
 		if pv, ok := parseVersion(v); ok && len(pv.rel) > 0 {
 			return pv.rel[0]
@@ -405,6 +559,7 @@ func (s *siblings) read() map[string]*[11]map[string]bool {
 			continue
 		}
 		k := c.Vendor.Value + ":" + c.Product.Value
+		s.rows[k] = append(s.rows[k], editionRow{editionOf(c), af.Range})
 		if e := c.fields()[attrSWEdition].Kind; e == NA || e == Any {
 			s.plainRows[k] = true
 		}
@@ -433,20 +588,35 @@ func (s *siblings) read() map[string]*[11]map[string]bool {
 	return out
 }
 
-// judge reads NVD row c for a line with the derived attributes at: c with every attribute they satisfy set to ANY, and ok false when
+// judge reads NVD row c with range r for a line with the derived attributes at: c with every attribute they satisfy set to ANY, and ok false when
 // an attribute names another build than the line's (the row does not apply). An attribute the line's own CPE states is left to
 // pinnedAttrs. sib gives the values the other rows of c's product take (siblingsOf), for NVD's "-" in a platform attribute.
-func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, bool) {
+func (at installAttrs) judge(c CPE, r VersionRange, sw CPE, hasSW bool, sib *siblings) (CPE, bool) {
 	f := c.fields()
 	var sf [11]*Attr
 	if hasSW {
 		sf = sw.fields()
 	}
 	stated := func(i int) bool { return hasSW && sf[i].Kind != Any }
+	if !stated(attrSWEdition) { // the edition the line's name states
+		own, ok := at.ownEdition(c, sib)
+		if !ok {
+			return c, false
+		}
+		if own {
+			*f[attrSWEdition] = Attr{Kind: Any}
+		}
+	}
+	channels := !at.split && !at.phases && !stated(attrSWEdition) && sib.channels(c)
+	if channels && sib.otherChannel(c, r, at.ver) {
+		return c, false
+	}
 	// sw_edition
 	if a := f[attrSWEdition]; a.Kind != Any && !stated(attrSWEdition) {
 		lit, _ := a.Literal()
 		switch {
+		case channels || a.Kind == NA && !at.split && len(sib.of(c)[attrSWEdition]) == 0:
+			*a = Attr{Kind: Any} // the version says which channel it is; "-" where no row names an edition is every build
 		case at.phases && (a.Kind == NA || strings.EqualFold(lit, "lts")):
 			*a = Attr{Kind: Any}
 		case at.edition != "":
@@ -487,6 +657,8 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 				w = p.word(lit)
 			}
 			switch {
+			case p.i == attrTargetSW && runtimes[strings.ToLower(lit)] && len(sib.of(c)[attrTargetSW]) == 1: // what the product is written for, as every row says
+				*a = Attr{Kind: Any}
 			case p.i == attrTargetSW && w != "" && p.have == "" && at.saidNotOn(w): // a person said the line runs on none of these
 				return c, false
 			case p.i == attrTargetSW && w != "" && p.have == "" && sib.everyOS(c, at.ver, sw, hasSW): // every system holds the version: any is the line's
@@ -588,7 +760,7 @@ func (in swInfo) eval(c CPE, af Affected, ver string, sib *siblings) (Tri, Versi
 	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
 		return Unknown, r
 	}
-	c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+	c, ok := in.install.judge(c, r, in.cpe, in.hasCPE, sib)
 	if !ok {
 		return No, r
 	}
@@ -622,7 +794,7 @@ func (at installAttrs) unspoken(c CPE, r VersionRange, sw CPE, hasSW bool, sib *
 	}
 	bare := c
 	*bare.fields()[attrSWEdition] = Attr{Kind: Any}
-	if _, ok := at.judge(bare, sw, hasSW, sib); !ok {
+	if _, ok := at.judge(bare, r, sw, hasSW, sib); !ok {
 		return false // a row of another system or architecture
 	}
 	if at.edition == mozillaESR && at.esrLine != 0 && r.EndExcl != "" {
@@ -676,6 +848,7 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 	}
 	sib := siblingsOf(&v)
 	used := map[int]bool{}
+	byName := false     // the edition the line's name states took part (ownEdition)
 	var runsOn []string // the systems of the rows set aside by their running-on condition (runsElsewhere), named
 	for _, af := range v.Affected {
 		c, err := af.cpe()
@@ -691,10 +864,12 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 			}
 			continue
 		}
-		j, ok := at.judge(c, in.cpe, in.hasCPE, sib)
+		j, ok := at.judge(c, af.Range, in.cpe, in.hasCPE, sib)
 		if within != nil && (!ok || af.Range != *within) || within == nil && ok {
 			continue
 		}
+		own, keeps := at.ownEdition(c, sib)
+		byName = byName || own && within != nil || !keeps
 		f, g := c.fields(), j.fields()
 		for _, i := range []int{attrSWEdition, attrTargetSW, attrTargetHW} {
 			if within == nil && f[i].Kind != Any || within != nil && f[i].Kind != Any && g[i].Kind == Any {
@@ -712,6 +887,9 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 		case at.edition == mozillaPlain:
 			says = append(says, "this is the normal release, not ESR ("+at.editionWhy+")")
 		}
+	}
+	if byName {
+		says = append(says, "its name states the edition")
 	}
 	if len(runsOn) > 0 {
 		says = append(says, "NVD lists the product only running on "+strings.Join(runsOn, "; "))
@@ -770,7 +948,7 @@ func blockingAttribute(in swInfo, v Vuln, key []identity) string {
 			found[AttrUnlistedLine] = true
 			continue
 		}
-		j, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		j, ok := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib)
 		if !ok {
 			continue
 		}

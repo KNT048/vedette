@@ -3352,7 +3352,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		if ar.asideOf(af) {
 			continue // a record row across lines beside a fix of the version's own line: it says nothing of this version
 		}
-		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		c, applies := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib)
 		if !applies {
 			continue // a row about another build than the line's (install attributes)
 		}

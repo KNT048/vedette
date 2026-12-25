@@ -93,8 +93,8 @@ func TestMatch_EnteredVersionWithoutAPersonStaysSuspected(t *testing.T) {
 // only while the vendor states an ESR fix too (CVE-2026-8388), so the pair is asked whether the build's line is affected, in either
 // direction, and never closed by them. An M.0.x build of an
 // ESR major (153.0.1) can be either: inside every edition's range it is affected whichever it is, inside some only it is a question
-// that asks for the edition. A row that states its edition is judged by it, and for a product with no such rule (Jenkins) NA never
-// covers an edition the row leaves unstated (#906).
+// that asks for the edition. A row that states its edition is judged by it. Jenkins' editions are release channels: the version says which
+// one a build is.
 func TestMatchAsset_EditionOfTheBuildDecides(t *testing.T) {
 	t.Parallel()
 	tb := func(edition, end string) Affected {
@@ -154,15 +154,15 @@ func TestMatchAsset_EditionOfTheBuildDecides(t *testing.T) {
 			t.Errorf("%s: the question asks for %q, want %q", tc.name, r.Unchecked[0].Attribute, wantAttr)
 		}
 	}
-	// Jenkins: NVD's "-" (weekly) before 2.442 and LTS before 2.426.3; 2.430 is past the LTS fix, so the edition decides
+	// Jenkins: NVD's "-" (weekly) before 2.442 and LTS before 2.426.3; 2.430 is a weekly release, 2.426.3 the LTS line's fix
 	jenkins := Vuln{CVE: "CVE-2024-23897", Vendor: "Jenkins", Product: "Jenkins Command Line Interface (CLI)", NVDAnswered: true, Published: uncNew, DateAdded: uncNew,
 		Affected: []Affected{{CPE: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:-:*:*:*", Range: VersionRange{EndExcl: "2.442"}},
 			{CPE: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:lts:*:*:*", Range: VersionRange{EndExcl: "2.426.3"}}}}
-	for ver, want := range map[string]int{"2.430": 0, "2.400": 1} {
+	for ver, want := range map[string]int{"2.430": 1, "2.400": 1, "2.426.2": 1, "2.426.3": 0, "2.442": 0} {
 		a := Asset{ID: "ci", Name: "ci", Software: []Software{{ID: "j", Display: "Jenkins", Vendor: "Jenkins", Product: "Jenkins", Version: ver, Source: "agent",
 			KevKeys: []string{productid.Key(jenkins.Vendor, jenkins.Product)}}}}
-		if r := MatchAsset(a, []Vuln{jenkins}, nil, t0); len(r.New) != want || want == 0 && len(r.Unchecked)+len(r.NameOnly) == 0 {
-			t.Errorf("Jenkins %s: %+v, want %d version finding(s), else a question", ver, r, want)
+		if r := MatchAsset(a, []Vuln{jenkins}, nil, t0); len(r.New) != want || len(r.Unchecked)+len(r.NameOnly) != 0 || want == 1 && r.New[0].Basis != BasisVersion {
+			t.Errorf("Jenkins %s: %+v, want %d version finding(s) and no question", ver, r, want)
 		}
 	}
 }

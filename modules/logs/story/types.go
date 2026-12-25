@@ -107,6 +107,8 @@ type Story struct {
 	Level Level `json:"level"`
 	// Rose is the level this state reached for the first time; LevelNone when it did not rise. It is told once and not stored.
 	Rose Level `json:"-"`
+	// Quiet: every change since the last Take came from events older than a day (the module was off): the state is stored, not told.
+	Quiet bool `json:"-"`
 
 	Title  string `json:"title"`  // at most 200 characters, from the step that set the level
 	What   string `json:"what"`   // why it matters, at most 600
@@ -241,6 +243,27 @@ const (
 	HabitNo                 // a person said it was not them
 	HabitYes                // a person said it was them
 )
+
+// Seen is the habit after one more sighting of it: how a HabitUse is added to what is stored.
+func (h Habit) Seen(at time.Time, flags int) Habit {
+	switch {
+	case h.Days == 0:
+		h.First, h.Last, h.Days = at, at, 1
+	case utcDay(at) > utcDay(h.Last):
+		h.Days++
+	}
+	if at.After(h.Last) {
+		h.Last = at
+	}
+	if at.Before(h.First) {
+		h.First = at
+	}
+	h.Flags |= flags
+	return h
+}
+
+// utcDay numbers the days of the calendar.
+func utcDay(t time.Time) int64 { return t.Unix() / 86400 }
 
 // HabitUse is one sighting to add to a habit.
 type HabitUse struct {

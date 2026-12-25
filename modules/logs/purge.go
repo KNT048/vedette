@@ -32,8 +32,8 @@ type PurgeResult struct {
 // newest keepMin bytes when the bound comes from the disk (limits.cutTo). It deletes in chunks of s.chunk rows, one transaction each, so the writer of logs.db is free between two chunks and
 // ctx is honoured between them; after deleting, it hands the free pages back to the filesystem (shrink). It also drops counters older
 // than two days and the marks of sources that no longer exist. With nothing to delete it runs no delete of lines and writes no audit
-// row. A cut for the shared bound is recorded in logs_volume, and a cut by the disk floor tells the administrators once (tellDisk); a
-// pause of storing that started or ended is recorded and told once (tellPause), and a pass that starts a pause sends only the pause's
+// row. A cut for the shared bound is recorded in logs_volume, and a cut by the disk floor is marked for the system log (markDisk); a
+// pause of storing that started or ended is recorded and marked (markPause).
 // notice.
 //
 // Audit (SYS-3): the two databases cannot share a transaction, so a purge that has something to delete first writes
@@ -166,11 +166,10 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	if p, err = measure(ctx, s.cfg.Volume.Reader()); err != nil {
 		return res, err
 	}
-	paused, err := s.tellPause(ctx, lim)
-	if err != nil {
+	if err := s.markPause(ctx, lim); err != nil {
 		return res, err
 	}
-	return res, s.tellDisk(ctx, lim, p.used, cutByDisk, paused) // one notice for one event: the pause's
+	return res, s.markDisk(ctx, lim, p.used, cutByDisk)
 }
 
 // boundText says, for the audit, what bounds the space of the logs at this purge.
@@ -357,7 +356,7 @@ func (s *Service) dropStale(ctx context.Context, pol map[string]namedPolicy) err
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_anomaly_sent WHERE sent_at < ?`, store.FormatTS(now.Add(-72*time.Hour))); err != nil {
 			return fmt.Errorf("logs: dropping old announcements: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_source_buckets WHERE bucket < ?`, s.now().Add(-48*time.Hour).Unix()/bucketSeconds); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_source_buckets WHERE bucket < ?`, s.now().Add(-bucketKeep).Unix()/bucketSeconds); err != nil {
 			return fmt.Errorf("logs: dropping old counters: %w", err)
 		}
 		q, args := `DELETE FROM logs_source_seen`, []any(nil)
@@ -412,13 +411,13 @@ func (s *Service) forgetDeleted(ctx context.Context, pol map[string]namedPolicy)
 // Core records one history row when Run ends, so the history shows one long run per process, not one per hour.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{
-		{Module: ModuleID, Name: "purge", Every: PurgeEvery, Housekeeping: true, Run: svc.purgeLoop},
+		{Module: ModuleID, Name: "purge", Every: PurgeEvery, Housekeeping: true, Run: svc.purgeLoop, LongLived: "waits for the next purge until the box stops"},
 		// The syslog listener is NOT housekeeping: it opens ports, so it runs only while the module is on (SYS-5).
-		{Module: ModuleID, Name: "syslog", Every: SyslogRetry, Run: svc.runSyslog},
+		{Module: ModuleID, Name: "syslog", Every: SyslogRetry, Run: svc.runSyslog, LongLived: "holds the syslog ports while the module is on"},
 		// Not housekeeping either: it announces, so it runs only while the module is on (SYS-5).
 		anomalyJob(svc),
 		// Not housekeeping: it sends data out, so it runs only while the module is on (SYS-5, FORBID-3).
-		{Module: ModuleID, Name: "siem", Every: SyslogRetry, Run: svc.runSiem},
+		{Module: ModuleID, Name: "siem", Every: SyslogRetry, Run: svc.runSiem, LongLived: "forwards records as they come while the module is on"},
 	}
 }
 

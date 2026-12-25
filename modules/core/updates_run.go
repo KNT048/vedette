@@ -56,6 +56,9 @@ const (
 	runFailed   = "failed"
 	runReverted = "reverted"
 
+	// notRestoredWhy ends the reason of an update whose undo failed too (the system log tells it apart).
+	notRestoredWhy = "putting the running version back failed too."
+
 	callSkipped = "skipped" // a call of the plan that a failure before it made pointless
 )
 
@@ -1121,7 +1124,7 @@ func updateReason(ctx context.Context, code, msg string) string {
 	case api.CodeUnitFailed:
 		return "it did not become healthy."
 	case api.CodeRollbackRevertFailed:
-		return "putting the running version back failed too. Check the services on the box (RUNBOOK, update journal)."
+		return notRestoredWhy + " Check the services on the box (RUNBOOK, update journal)."
 	case api.CodeTimeout:
 		return "it took too long."
 	case CodeSnapshotFailed:

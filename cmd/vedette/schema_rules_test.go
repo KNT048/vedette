@@ -27,7 +27,8 @@ var jsonColumnAllowList = []string{
 	"ai_rule.jobs",
 	"ai_setting.value",
 	"core_connection.allow",
-	"core_event_log.data", // an event's payload (core/events): its readers decode the field names the publisher documents
+	"core_event_log.data",         // an event's payload (core/events): its readers decode the field names the publisher documents
+	"core_health_episode.devices", // the devices of a problem, read and shown whole
 	"core_schedule.weekdays",
 	"core_schedule.window_days",
 	"core_setting.value",

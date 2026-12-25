@@ -10231,6 +10231,17 @@ func (s *CoreGetCoreAuditOK) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if s.Actions == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "actions",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Groups == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -10238,6 +10249,17 @@ func (s *CoreGetCoreAuditOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "groups",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Ips == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ips",
 			Error: err,
 		})
 	}
@@ -10830,6 +10852,496 @@ func (s CoreGetCoreGeneralOKOsTimeZoneState) Validate() error {
 	case "failed":
 		return nil
 	case "not_managed":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthLinesLevel) Validate() error {
+	switch s {
+	case "WARN":
+		return nil
+	case "ERROR":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CoreGetCoreHealthLinesOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Items == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Items {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Total)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "total",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CoreGetCoreHealthLinesOKItemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Count)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "count",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCoreHealthProblemsArea) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "backup":
+		return nil
+	case "updates":
+		return nil
+	case "threat_data":
+		return nil
+	case "sensors":
+		return nil
+	case "logs":
+		return nil
+	case "traps":
+		return nil
+	case "scanning":
+		return nil
+	case "exposure":
+		return nil
+	case "agents":
+		return nil
+	case "notifications":
+		return nil
+	case "ai":
+		return nil
+	case "response":
+		return nil
+	case "accounts":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsExportArea) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "backup":
+		return nil
+	case "updates":
+		return nil
+	case "threat_data":
+		return nil
+	case "sensors":
+		return nil
+	case "logs":
+		return nil
+	case "traps":
+		return nil
+	case "scanning":
+		return nil
+	case "exposure":
+		return nil
+	case "agents":
+		return nil
+	case "notifications":
+		return nil
+	case "ai":
+		return nil
+	case "response":
+		return nil
+	case "accounts":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsExportLevel) Validate() error {
+	switch s {
+	case "low":
+		return nil
+	case "medium":
+		return nil
+	case "high":
+		return nil
+	case "critical":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsExportState) Validate() error {
+	switch s {
+	case "open":
+		return nil
+	case "ended":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsLevel) Validate() error {
+	switch s {
+	case "low":
+		return nil
+	case "medium":
+		return nil
+	case "high":
+		return nil
+	case "critical":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CoreGetCoreHealthProblemsOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Items == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Items {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Open.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "open",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Total)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "total",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CoreGetCoreHealthProblemsOKItemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Area.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "area",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Devices == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "devices",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.EndReason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "end_reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Level.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "level",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Sent.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sent",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCoreHealthProblemsOKItemsItemArea) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "backup":
+		return nil
+	case "updates":
+		return nil
+	case "threat_data":
+		return nil
+	case "sensors":
+		return nil
+	case "logs":
+		return nil
+	case "traps":
+		return nil
+	case "scanning":
+		return nil
+	case "exposure":
+		return nil
+	case "agents":
+		return nil
+	case "notifications":
+		return nil
+	case "ai":
+		return nil
+	case "response":
+		return nil
+	case "accounts":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) Validate() error {
+	switch s {
+	case "recovered":
+		return nil
+	case "turned_off":
+		return nil
+	case "removed":
+		return nil
+	case "replaced":
+		return nil
+	case "restored":
+		return nil
+	case "quiet":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsOKItemsItemLevel) Validate() error {
+	switch s {
+	case "low":
+		return nil
+	case "medium":
+		return nil
+	case "high":
+		return nil
+	case "critical":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreHealthProblemsOKItemsItemSent) Validate() error {
+	switch s {
+	case "delivered":
+		return nil
+	case "pending":
+		return nil
+	case "failed":
+		return nil
+	case "withheld":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CoreGetCoreHealthProblemsOKOpen) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Critical)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "critical",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.High)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "high",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Low)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "low",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Medium)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "medium",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCoreHealthProblemsState) Validate() error {
+	switch s {
+	case "open":
+		return nil
+	case "ended":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -126295,6 +126807,34 @@ func (s *NotifyGetNotifyChannelsOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.SystemProblems == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.SystemProblems {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "system_problems",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Triggers == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -126465,6 +127005,44 @@ func (s *NotifyGetNotifyChannelsOKQuiet) Validate() error {
 	return nil
 }
 
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Level.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "level",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Validate() error {
+	switch s {
+	case "critical":
+		return nil
+	case "high":
+		return nil
+	case "medium":
+		return nil
+	case "low":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *NotifyGetNotifyChannelsOKTriggersItem) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -126536,6 +127114,8 @@ func (s NotifyGetNotifyChannelsOKTriggersItemID) Validate() error {
 	case "log_anomaly":
 		return nil
 	case "unknown_device":
+		return nil
+	case "system":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -130083,6 +130663,8 @@ func (s NotifyPutNotifyTriggersOKTriggersItemID) Validate() error {
 		return nil
 	case "unknown_device":
 		return nil
+	case "system":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -130196,6 +130778,8 @@ func (s NotifyPutNotifyTriggersReqTriggersItemID) Validate() error {
 	case "log_anomaly":
 		return nil
 	case "unknown_device":
+		return nil
+	case "system":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

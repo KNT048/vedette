@@ -52,7 +52,7 @@ func (s *Service) HandleIncidents(ctx context.Context, actor string, ids []strin
 		at := store.FormatTS(s.now())
 		for _, id := range uniq {
 			var title, cur string
-			if err := tx.QueryRowContext(ctx, `SELECT title, status FROM notify_incident WHERE id = ?`, id).Scan(&title, &cur); errors.Is(err, sql.ErrNoRows) {
+			if err := tx.QueryRowContext(ctx, `SELECT title, status FROM notify_incident WHERE id = ? AND `+visible, id, seesAccounts(ctx)).Scan(&title, &cur); errors.Is(err, sql.ErrNoRows) {
 				return notFound("One of the selected incidents no longer exists. Reload the page and try again.")
 			} else if err != nil {
 				return fmt.Errorf("notify: read incident: %w", err)

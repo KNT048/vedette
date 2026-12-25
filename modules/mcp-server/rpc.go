@@ -11,10 +11,13 @@ import (
 	"math"
 	"mime"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/knt048/vedette/core/audit"
 )
 
 // Protocol versions. The server is dual-era: a request that carries the 2026-07-28 per-request _meta is served
@@ -100,7 +103,12 @@ func writeJSON(w http.ResponseWriter, status int, id json.RawMessage, a answer) 
 }
 
 // Handler is the MCP endpoint (Streamable HTTP, POST only).
-func (s *Service) Handler() http.Handler { return http.HandlerFunc(s.serveMCP) }
+func (s *Service) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		peer, _ := netip.ParseAddrPort(r.RemoteAddr) // an address that does not parse is the zero one: the line says via MCP alone
+		s.serveMCP(w, r.WithContext(audit.WithOrigin(r.Context(), audit.Origin{IP: peer.Addr(), Via: audit.ViaMCP})))
+	})
+}
 
 func (s *Service) serveMCP(w http.ResponseWriter, r *http.Request) {
 	if !s.mods.Enabled(ModuleID) { // the listener is closing: answer as if it were gone

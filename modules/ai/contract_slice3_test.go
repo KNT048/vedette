@@ -252,7 +252,7 @@ func TestPruneJob(t *testing.T) {
 	a.want("POST", "/ai/profiles/test", "admin", cloudBody("Draft", keyA), 200, "")
 	a.ageing(500)
 	js := a.svc.Jobs()
-	if len(js) != 1 || js[0].Module != "ai" || js[0].Name != "activity-prune" || js[0].Every < time.Hour || js[0].Run == nil {
+	if len(js) != 2 || js[1].Name != "activity-verify" || js[0].Module != "ai" || js[0].Name != "activity-prune" || js[0].Every < time.Hour || js[0].Run == nil {
 		t.Fatalf("jobs = %+v", js)
 	}
 	if err := js[0].Run(a.ctx()); err != nil {
@@ -377,8 +377,8 @@ func TestPruneIsOffWithoutAPruner(t *testing.T) {
 	if n, err := svc.PruneActivity(a.ctx()); !errors.Is(err, ai.ErrNoPruner) || n != 0 {
 		t.Fatalf("prune without a pruner = %d, %v", n, err)
 	}
-	if len(svc.Jobs()) != 0 {
-		t.Fatal("a job is offered without a pruner")
+	if js := svc.Jobs(); len(js) != 1 || js[0].Name != "activity-verify" {
+		t.Fatalf("without a pruner only the chain check runs: %+v", js)
 	}
 	if rows := a.activity(); len(rows) != 1 {
 		t.Fatalf("rows = %d: nothing may be removed without core's helper", len(rows))

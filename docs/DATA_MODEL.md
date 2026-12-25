@@ -72,6 +72,7 @@ turns finding events into notices. Every mutation by a person or the system writ
 | `core_connection`, `core_connection_tool` | Connections to devices and services that the AI and response modules use, with their allowed tools. |
 | `core_sensor_cert` | Serials of the issued sensor certificates (the CA key is a `core_secret`). |
 | `core_job_run` | Internal housekeeping ticks (`core/jobs`): the last 200 runs per job. Not shown as runs. |
+| `core_health_episode`, `core_health_line`, `core_health_state` | The system log (`core/health`): one row per episode of a problem, the folded warning and error lines of the box, and the engine's own values. |
 | `core_event_log`, `core_event_cursor` | The event log (`core/events`): every event written with the change it announces, and the place of each durable reader in it. |
 | `core_run`, `core_run_step`, `core_run_item`, `core_run_log` | Every user-visible piece of scanning work (section 5.7). |
 | `core_schedule` | Every schedule a person can set (section 5.7). |
@@ -300,7 +301,9 @@ A finding is one CVE on one software line of one device. Its columns fall in thr
 
 - **Formula** (`core/chain`): `hash` = lowercase hex SHA-256 of `prev_hash` + `"\n"` + `canon(entry)`, where `entry` is every
   field of the row except `hash` and `seq`, and `canon` is JSON with keys sorted by code point, no whitespace, no HTML escaping.
-  The first row's `prev_hash` is 64 zeros. Shared test vectors: `modules/core/testdata/chain_vectors.json`.
+  The first row's `prev_hash` is 64 zeros. Shared test vectors: `modules/core/testdata/chain_vectors.json`. One exception:
+  `core_audit.ip`, `via` and `session` are part of `entry` only when they hold a value, so rows written before those columns
+  keep their hash, and a row whose value was removed no longer verifies.
 - **Writing.** A row is appended in the same transaction as the change it records, and `chainhead.Advance` moves
   `core_chain_head` (newest hash and row count) in that transaction. Triggers refuse updates and `INSERT OR REPLACE`.
 - **Verification** reads the chain from the anchor or the genesis value and checks every link and the head; deleting the newest
@@ -443,6 +446,8 @@ The tables that grow with the network or with time, and what bounds them:
 | `ai_activity` | the configured retention (default 365 days, minimum 90) |
 | `core_run` and children | ended runs 400 days; log lines 30 days, at most 2,000 per run |
 | `core_job_run` | the last 200 runs per job |
+| `core_health_episode` | ended episodes 365 days, at most 20,000 rows (open ones kept) |
+| `core_health_line` | 30 days since a line was last seen, at most 2,000 rows |
 | `core_event_log` | until every reader passed the row (cleaned at most once a minute); a row a durable reader keeps failing on is given up after 24 hours |
 | `sa_probe` | 365 days |
 | `scan_probe` | 90 days |

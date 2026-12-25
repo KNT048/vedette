@@ -200,10 +200,6 @@ type Config struct {
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
-	// Alert raises an incident notice (notify: every enabled channel whose minimum severity it meets). The daily verify of the
-	// activity log calls it when the chain is broken (S-AI-8), the budget watch at 80 % and 100 % of a monthly budget; high
-	// = severity high, otherwise medium. nil = neither job is offered. The adapter is in cmd/vedette.
-	Alert func(ctx context.Context, id, title, text string, high bool) error
 	// AskTimeout bounds one question in all: every model turn and every tool call. 0 = 2 minutes. Tests set a tiny one.
 	AskTimeout time.Duration
 	// HookTimeout bounds the after_ai hooks of one call and one hook test. 0 = 5 seconds. Tests set a tiny one to run out of time.
@@ -296,6 +292,8 @@ type Service struct {
 	asking       progressBook             // the running questions, for the page
 	drafts       map[string]draftTest     // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
 	alerted      atomic.Pointer[string]   // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
+	started      time.Time                // when this process built the service (healthchecks.go)
+	verified     atomic.Bool              // the chain was verified at least once since the start
 	news         *newsFetcher             // the box's own fetcher of public pages for CVE news (S-AI-3)
 	refs         *refFetcher              // the box's own fetcher of a possible CVE's reference pages
 	fuseMu       sync.Mutex               // guards fuse
@@ -338,7 +336,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil)}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)

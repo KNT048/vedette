@@ -175,3 +175,7 @@ No `/response/*` routes (including `approve/{token}` and `blocklist/{token}.txt`
 6. ~~`Trigger.confidence` 0..100 versus `IocHit.confidence` 0..1~~ Unified to 0..1; the trigger field `confidence` and rule templates use 0.8, 0.9…
 7. ~~A public two-step code verification function is needed~~ **Settled**: `core/auth.(*Service).VerifyTwoStep(ctx, userID, code, purpose, summary)`, one code per approval, no time window.
 8. Turning the module off while actions are still in force: block the turn-off or warn (S-CORE-1)?
+
+## System log (`health.go`)
+
+`response.failed`: a request of the last 30 days with a failed action; `response.breaker`; `response.blocklist_unavailable`: the list could not be served, or a firewall that fetched it has not for a day while it has entries.

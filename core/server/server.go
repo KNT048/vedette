@@ -5,6 +5,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -45,6 +47,14 @@ type Config struct {
 	// rate_limited past it. 0 = no limit (tests that are not about it, and a container-only install, where the port proxy may show
 	// every client as one address); cmd/vedette sets PublicPerMinuteDefault on an appliance.
 	PublicPerMinute int
+	// Refused is told of every state-changing request of a signed-in person that was answered 403 (audit.Refusals). Nil records
+	// none.
+	Refused Refused
+}
+
+// Refused records a write the box refused.
+type Refused interface {
+	Refused(ctx context.Context, user, operation string)
 }
 
 // PublicPerMinuteDefault is the box's limit of requests without a session per client address (API_CONVENTIONS §8).
@@ -274,10 +284,17 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 	if !a.opLimit(w, r, route.OperationID()) {
 		return
 	}
+	// Where the request came from, for every audit line it leads to: no handler sets it.
+	origin := audit.Origin{IP: Exchange{R: r}.ClientAddr(), Via: audit.ViaWeb}
+	if strings.HasPrefix(op.Path, approvalPath) {
+		origin.Via = audit.ViaApproval
+	}
+	// ctx, not r, carries what is added below: every context of this request stays one derived from r.Context().
+	ctx := audit.WithOrigin(r.Context(), origin)
 	mod := ModuleOf(op)
 	if op.MinRole == routes.Public {
 		if a.pub != nil && pubCounted(route.OperationID()) {
-			if _, err := a.cfg.Auth.Authenticate(r); err != nil { // a signed-in page (it polls GET /setup) is never counted
+			if _, err := a.cfg.Auth.Authenticate(r.WithContext(ctx)); err != nil { // a signed-in page (it polls GET /setup) is never counted
 				if ok, wait := a.pub.allow(r); !ok {
 					apierr.Write(w, pubLimited(wait))
 					return
@@ -290,7 +307,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// Authenticate first: an off module must not tell an anonymous client that its routes exist.
-		p, aerr := a.authenticate(r)
+		p, aerr := a.authenticate(r.WithContext(ctx))
 		if aerr != nil {
 			apierr.Write(w, aerr)
 			return
@@ -298,6 +315,22 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		if !a.cfg.Modules.Enabled(mod) {
 			apierr.Write(w, apierr.NotFound())
 			return
+		}
+		origin.Session = p.SessionID
+		if p.SSO {
+			origin.Via = audit.ViaSSO
+		}
+		ctx = audit.WithOrigin(ctx, origin)
+		if a.cfg.Refused != nil && !slices.Contains(safeMethods, r.Method) {
+			// Every way a write is refused (role, password change, CSRF, the handler's own rule) answers 403.
+			status := &statusWriter{ResponseWriter: w}
+			w = status
+			told, user, opID := ctx, p.Email, route.OperationID()
+			defer func() {
+				if status.code == http.StatusForbidden {
+					a.cfg.Refused.Refused(told, user, opID)
+				}
+			}()
 		}
 		if rank(p.Role) < rank(op.MinRole) {
 			apierr.Write(w, apierr.Forbidden())
@@ -308,7 +341,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !slices.Contains(safeMethods, r.Method) {
-			if err := a.cfg.Auth.CheckCSRF(r, p); err != nil {
+			if err := a.cfg.Auth.CheckCSRF(r.WithContext(ctx), p); err != nil {
 				if e, ok := apierr.As(err); ok {
 					apierr.Write(w, e)
 				} else {
@@ -317,7 +350,7 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		r = r.WithContext(WithPrincipal(r.Context(), p))
+		ctx = WithPrincipal(ctx, p)
 	}
 	var body *startedBody
 	if r.Body != nil && r.Body != http.NoBody {
@@ -325,11 +358,30 @@ func (a *api) route(w http.ResponseWriter, r *http.Request) {
 		r.Body = body
 	}
 	tw := &typedWriter{ResponseWriter: w}
-	a.oas.ServeHTTP(tw, r.WithContext(withExchange(r.Context(), tw, r)))
+	r = r.WithContext(ctx)
+	a.oas.ServeHTTP(tw, r.WithContext(withExchange(ctx, tw, r)))
 	if body != nil {
 		body.drain()
 	}
 }
+
+// approvalPath starts the paths of the approval links: an answer through one is an approval, not a browser session.
+const approvalPath = "/response/approve/"
+
+// statusWriter keeps the status of the answer.
+type statusWriter struct {
+	http.ResponseWriter
+	code int
+}
+
+func (s *statusWriter) WriteHeader(code int) {
+	if s.code == 0 {
+		s.code = code
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // startedBody notes whether the handler read any of the request body, so the rest can be read after it answered (drain).
 type startedBody struct {

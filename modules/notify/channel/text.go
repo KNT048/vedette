@@ -79,6 +79,8 @@ func (m Message) norm() Message {
 		Action:       multi(m.Action, maxLine),
 		Link:         m.Link,
 		IncidentKind: one(m.IncidentKind, 30),
+		Incident:     one(m.Incident, 100),
+		Resolved:     m.Resolved,
 		Doc:          m.Doc, // cleaned and escaped when it is rendered
 	}
 	for i, d := range m.Devices {
@@ -150,7 +152,7 @@ func Listed(t Type, m Message) int {
 // score), so "Critical:" over a finding the app shows as Low 2.7 would contradict the app. A test message and the daily summary are
 // their title too.
 func (m Message) head() string {
-	if m.Kind == "vuln" || m.Kind == "test" || m.Kind == KindSummary {
+	if m.Kind == "vuln" || m.Kind == "test" || m.Kind == KindSummary || m.Resolved {
 		return m.Title
 	}
 	return severityLabel[m.Severity] + ": " + m.Title

@@ -1,7 +1,6 @@
 package ai_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -11,61 +10,36 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/modules/ai"
 )
 
-type sentAlert struct {
-	id, title, text string
-	high            bool
-}
-
-// budgetWatch builds a service over a's database with Alert wired (a restart: the meter is seeded from ai_activity) and returns its
-// budget-watch job.
-func budgetWatch(t *testing.T, a *api, alerts *[]sentAlert) func(context.Context) error {
+// budget is what the system log says of the monthly budgets now.
+func budget(t *testing.T, a *api) []health.Problem {
 	t.Helper()
-	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now,
-		Alert: func(_ context.Context, id, title, text string, high bool) error {
-			*alerts = append(*alerts, sentAlert{id, title, text, high})
-			return nil
-		}})
+	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, j := range svc.Jobs() {
-		if j.Name == "budget-watch" {
-			if j.Housekeeping {
-				t.Fatal("the budget watch calls out, so it is not housekeeping")
-			}
-			return j.Run
-		}
-	}
-	t.Fatal("no budget-watch job although Alert is wired")
-	return nil
+	return checked(t, svc, "ai/budget")
 }
 
-// The box's monthly budget warns once at 80 % (medium) and once at 100 % (high), across restarts; raising the budget arms its
-// alerts again. The text says the use, the renewal day and where to raise it.
-func TestBudgetWatchWarnsAt80AndStopsAt100(t *testing.T) {
+// The box's monthly budget is a problem from 80 % (medium), high once it is used up, and none after it was raised or a new
+// month began. A restart reads the same.
+func TestTheBudgetIsReportedAt80AndWhenUsedUp(t *testing.T) {
 	a := newAPI(t)
 	a.withProfile()
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":10000,"redact_pii":true}`, 200, "")
-	var alerts []sentAlert
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("nothing used: %v %v", err, alerts)
+	if p := budget(t, a); len(p) != 0 {
+		t.Fatalf("nothing used: %+v", p)
 	}
 	a.fake.setUsage(4000, 4500)
 	a.explain("CVE-2022-27593", 200, "")
-	for range 2 { // a second run and a restart send nothing more
-		if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil {
-			t.Fatal(err)
-		}
+	p := budget(t, a)
+	if len(p) != 1 || p[0].Code != "ai.budget" || p[0].Level != health.Medium || p[0].ObjectID != "box" ||
+		!strings.Contains(p[0].Detail, "8,500 of 10,000 tokens used") || !strings.Contains(p[0].Detail, "renews on 1 Dec 2026") {
+		t.Fatalf("at 85 %%: %+v", p)
 	}
-	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].title, "80 %") ||
-		!strings.Contains(alerts[0].text, "8,500 of 10,000 tokens used this month (85 %)") || !strings.Contains(alerts[0].text, "renews on 1 Dec 2026") ||
-		!strings.Contains(alerts[0].text, "Settings, AI") {
-		t.Fatalf("alerts at 85 %% = %+v", alerts)
-	}
-	// past 100 %: the call that passed it keeps its answer, the next is refused, and one high alert goes out
 	a.facts.mu.Lock()
 	a.facts.assets["CVE-2022-27593"][0].Name = "NAS-2"
 	a.facts.mu.Unlock()
@@ -77,43 +51,33 @@ func TestBudgetWatchWarnsAt80AndStopsAt100(t *testing.T) {
 	if msg := a.explain("CVE-2022-27593", 429, "budget_reached")["error"].(map[string]any)["message"].(string); !strings.HasPrefix(msg, "This month's AI budget of 10,000 tokens is used up, so AI jobs are stopped until it renews on 1 Dec 2026.") {
 		t.Fatalf("message = %q", msg)
 	}
-	for range 2 {
-		if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil {
-			t.Fatal(err)
-		}
+	if p := budget(t, a); len(p) != 1 || p[0].Level != health.High {
+		t.Fatalf("used up: %+v", p)
 	}
-	if len(alerts) != 2 || !alerts[1].high || !strings.Contains(alerts[1].title, "is used up") || !strings.Contains(alerts[1].text, "AI jobs are stopped until the budget renews") {
-		t.Fatalf("alerts at 105 %% = %+v", alerts)
-	}
-	// a higher budget arms its alerts again: at 105 % of 10,000 that is 42 % of 25,000, so nothing yet
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":25000,"redact_pii":true}`, 200, "")
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 2 {
-		t.Fatalf("after raising: %v %+v", err, alerts)
+	if p := budget(t, a); len(p) != 0 {
+		t.Fatalf("after raising: %+v", p)
 	}
-	// a new month starts again from nothing
 	a.clock.Add(31 * 24 * time.Hour)
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":10000,"redact_pii":true}`, 200, "")
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 2 {
-		t.Fatalf("new month: %v %+v", err, alerts)
+	if p := budget(t, a); len(p) != 0 {
+		t.Fatalf("new month: %+v", p)
 	}
 }
 
-// A profile's own budget warns with the profile's name; the box's budget, far from 80 %, says nothing.
-func TestBudgetWatchNamesTheProfile(t *testing.T) {
+// A profile's own budget is reported with the profile's name; the box's budget, far from 80 %, is not.
+func TestTheBudgetOfAProfileIsNamed(t *testing.T) {
 	a := newAPI(t)
 	a.addProfile(strings.Replace(cloudBody("Claude", keyA), `"monthly_budget":60000`, `"monthly_budget":10000`, 1))
 	a.fake.setAnswer(goodExplain)
 	a.fake.setUsage(4000, 4500)
 	a.explain("CVE-2022-27593", 200, "")
-	var alerts []sentAlert
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil {
-		t.Fatal(err)
+	p := budget(t, a)
+	if len(p) != 1 || p[0].Level != health.Medium || !strings.Contains(p[0].Object, `Claude`) || !strings.Contains(p[0].Detail, "8,500 of 10,000") {
+		t.Fatalf("problems = %+v", p)
 	}
-	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].text, `The own monthly limit of the AI model "Claude"`) || !strings.Contains(alerts[0].text, "8,500 of 10,000") {
-		t.Fatalf("alerts = %+v", alerts)
-	}
-	if p := a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any)[0].(map[string]any); p["used_month"] != float64(8500) || p["monthly_budget"] != float64(10000) {
-		t.Fatalf("profile = %v", p)
+	if v := a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any)[0].(map[string]any); v["used_month"] != float64(8500) || v["monthly_budget"] != float64(10000) {
+		t.Fatalf("profile = %v", v)
 	}
 }
 
@@ -303,39 +267,6 @@ func TestScheduledJobsUseTheFallbackOfAUsedUpProfile(t *testing.T) {
 
 // Review of #688: with the alert channels off (notify off) the budget watch is not an error every 5 minutes; it sends the notice once
 // they are on again.
-func TestBudgetWatchWaitsQuietlyWhileAlertsAreOff(t *testing.T) {
-	a := newAPI(t)
-	a.withProfile()
-	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":10000,"redact_pii":true}`, 200, "")
-	a.fake.setUsage(4000, 4500)
-	a.explain("CVE-2022-27593", 200, "")
-	off, sent := true, 0
-	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now,
-		Alert: func(context.Context, string, string, string, bool) error {
-			if off {
-				return fmt.Errorf("%w: notify: the module is off", ai.ErrAlertOff)
-			}
-			sent++
-			return nil
-		}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var run func(context.Context) error
-	for _, j := range svc.Jobs() {
-		if j.Name == "budget-watch" {
-			run = j.Run
-		}
-	}
-	if err := run(a.ctx()); err != nil || sent != 0 {
-		t.Fatalf("notify off: %v, sent %d", err, sent)
-	}
-	off = false
-	if err := run(a.ctx()); err != nil || sent != 1 {
-		t.Fatalf("notify on again: %v, sent %d", err, sent)
-	}
-}
-
 // A profile's own monthly limit is a second, lower limit: when it stops the AI, raising the box's budget (what an administrator tries
 // first) does not help, so the refusal names the model's own limit and says it is not the box's budget. Removing the own limit, or
 // raising it, lets the next call go at once, without a restart. A new profile has no own limit unless one is set.
@@ -439,10 +370,9 @@ func TestAnyBudgetOrUnlimited(t *testing.T) {
 		a.facts.mu.Unlock()
 		a.explain("CVE-2022-27593", 200, "")
 	}
-	// ... the budget watch has no box budget to warn about, and the research has no share to use up
-	var alerts []sentAlert
-	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("alerts on an unlimited box = %v %v", alerts, err)
+	// ... there is no box budget to warn about, and the research has no share to use up
+	if p := budget(t, a); len(p) != 0 {
+		t.Fatalf("problems on an unlimited box = %+v", p)
 	}
 	if a.svc.ResearchShareUsed(a.ctx()) {
 		t.Fatal("the research share is used up on an unlimited box")

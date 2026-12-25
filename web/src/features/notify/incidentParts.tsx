@@ -170,12 +170,12 @@ export function HandleActions({ a, respond }: { a: Incident; respond: boolean })
           <Button variant="primary" disabled={!can} title={need} onClick={ask('resolved')}>{t('detail.resolve')}</Button>
         </>
       )}
-      <HandleDialog id={a.id} status={asking} onClose={() => setAsking(null)} opener={opener} />
+      <HandleDialog id={a.id} kind={a.kind} status={asking} onClose={() => setAsking(null)} opener={opener} />
     </>
   )
 }
 
-function HandleDialog({ id, status, onClose, opener }: { id: string; status: 'acknowledged' | 'resolved' | null; onClose: () => void; opener: RefObject<HTMLButtonElement | null> }) {
+function HandleDialog({ id, kind, status, onClose, opener }: { id: string; kind: string; status: 'acknowledged' | 'resolved' | null; onClose: () => void; opener: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation('notify')
   const set = useSetStatus()
   const [note, setNote] = useState('')
@@ -187,7 +187,7 @@ function HandleDialog({ id, status, onClose, opener }: { id: string; status: 'ac
   }
   return (
     <Dialog open={status !== null} onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={status ? t(`detail.dialog.${status}`) : ''} description={t('detail.dialog.description')} onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus() }}>
+      <DialogContent title={status ? t(`detail.dialog.${status}`) : ''} description={t(kind === 'system' && status === 'acknowledged' ? 'detail.dialog.acknowledgedSystem' : 'detail.dialog.description')} onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus() }}>
         <Field label={t('detail.note')} htmlFor="al-note"><Textarea id="al-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={t('detail.notePlaceholder')} /></Field>
         <DialogFooter error={set}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>

@@ -65,3 +65,37 @@ func (h *History) Recent(ctx context.Context, module, job string, limit int) ([]
 	}
 	return out, nil
 }
+
+// Streak is how many of the job's newest runs failed in a row, and when the oldest of them started. A cancelled run neither
+// counts nor ends the row. It sees at most the KeepRuns runs the history holds.
+func (h *History) Streak(ctx context.Context, module, job string) (int, time.Time, error) {
+	runs, err := h.Recent(ctx, module, job, KeepRuns)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	var n int
+	var since time.Time
+	for _, r := range runs {
+		if r.Status == StatusOK {
+			break
+		}
+		if r.Status == StatusError {
+			n, since = n+1, r.StartedAt
+		}
+	}
+	return n, since, nil
+}
+
+// LastOK is when the job's newest successful run ended; ok false when the history holds none.
+func (h *History) LastOK(ctx context.Context, module, job string) (at time.Time, ok bool, err error) {
+	runs, err := h.Recent(ctx, module, job, KeepRuns)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	for _, r := range runs {
+		if r.Status == StatusOK {
+			return r.FinishedAt, true, nil
+		}
+	}
+	return time.Time{}, false, nil
+}

@@ -56,23 +56,26 @@ var exportPolicy = map[string]tablePolicy{
 	"ai_setting":             {export: "key updated_at updated_by", json: "value"},
 	"ai_run_key":             {export: "day job key runs"},
 	"ai_asked":               {export: "kind item print state fail tries lost resume next_at mark profile asked_by answered_at first_at last_at activity_id"},
-	"core_audit":             {export: "seq id prev_hash hash ts user action target detail"},
+	"core_audit":             {export: "seq id prev_hash hash ts user action target detail ip via session"},
 	"core_chain_anchor":      {export: "chain last_pruned_id last_pruned_hash pruned_at"},
 	"core_chain_head":        {export: "chain last_hash count updated_at"},
 	tblCoreConnection:        {export: "id name name_key kind asset_id auth_type username key_fp pin pin_seen enabled status updated_at", json: "allow last_test", url: "target", skip: "secret_id"},
 	"core_connection_tool":   {export: "connection_id name pos access description enabled ident"},
 	"core_email_code":        {skipAll: true, skip: "user_id code_hash expires_at tries sent_at"},
 	"core_email_code_send":   {skipAll: true, skip: "user_id sent_at kind"},
-	"core_event_cursor":      {skipAll: true, skip: "subscriber seq names failing_since last_error skipped skipped_at updated_at"}, // the readers' places in the event log: the box's own state
-	"core_event_log":         {skipAll: true, skip: "seq name at baseline data"},                                                   // events not yet handled by every reader: their effects are exported, not the messages
+	"core_event_cursor":      {skipAll: true, skip: "subscriber seq names failing_since last_error skipped skipped_at updated_at"},                                                                                      // the readers' places in the event log: the box's own state
+	"core_event_log":         {skipAll: true, skip: "seq name at baseline data"},                                                                                                                                        // events not yet handled by every reader: their effects are exported, not the messages
+	"core_health_episode":    {export: "id code object_id object check_name level detail link first_seen opened_at ended_at end_reason incident_id send_state closed_at tries next_try_at updated_at", json: "devices"}, // the system log (core/health)
+	"core_health_line":       {skipAll: true, skip: "id module level message error count first_at last_at"},                                                                                                             // technical lines: the box's own, for its administrators
+	"core_health_state":      {skipAll: true, skip: "key value updated_at"},                                                                                                                                             // the engine's own state
 	"core_job_run":           {export: "id module job started_at finished_at status error"},
 	"core_module":            {export: "id enabled enabled_at disabled_at version"},
 	"core_org":               {export: "id name timezone setup_complete data_mode install_id"},
-	"core_run":               {export: "id module kind lane title trigger trigger_note requested_by schedule_id subject_kind subject_id subject_label parent_id status waiting_for stop_reason error total done queued_at started_at ended_at updated_at priority slot"}, // runs (core/run): what the box scanned, when and how it ended
+	"core_run":               {export: "id module kind lane title trigger trigger_note requested_by schedule_id subject_kind subject_id subject_label parent_id status waiting_for stop_reason error total done queued_at started_at ended_at updated_at priority slot origin_ip origin_via origin_session"}, // runs (core/run): what the box scanned, when and how it ended
 	"core_run_item":          {export: "run_id seq subject_kind subject_id label outcome note"},
 	"core_run_log":           {export: "id run_id ts level text"},
 	"core_run_step":          {export: "run_id seq name status total done note started_at ended_at cause"},
-	"core_schedule":          {export: "id owner_module owner_key enabled paused_until freq every_minutes at_time month_day once_at tz window_mode window_from window_to next_due_at last_due_at last_run_id last_skip_reason last_skip_at updated_by updated_at", json: "weekdays window_days"}, // schedules (core/schedule): when each kind of work runs
+	"core_schedule":          {export: "id owner_module owner_key enabled paused_until freq every_minutes at_time month_day once_at tz window_mode window_from window_to next_due_at last_due_at last_run_id last_skip_reason last_skip_at updated_by updated_at skip_fault fault_streak fault_since", json: "weekdays window_days"}, // schedules (core/schedule): when each kind of work runs
 	"core_secret":            {skipAll: true, skip: "id purpose nonce ciphertext key_version last4 created_at rotated_at"},
 	"core_sensor_cert":       {skipAll: true, skip: "serial role not_after retired_at"},
 	"core_session":           {skipAll: true, skip: "id user_id token_hash csrf_hash device ip started_at last_seen expires_at revoked_at"},
@@ -187,7 +190,9 @@ var exportPolicy = map[string]tablePolicy{
 	"notify_notice":          {export: "id event created_at product title severity unsent unsent_floor unsent_channel", json: "cves"},
 	"notify_notice_finding":  {export: "notice_id finding_id layer"},
 	"notify_pending":         {export: "id channel notice_id reason due_at state claimed_at created_at attempts", json: "notice"},
-	"notify_send":            {export: "id kind ref_id channel at ok error what link recipient delayed resend_of seen_at seen_by", json: "message", url: "to"},
+	"notify_system":          {export: "incident_id episode_id code object_id"}, // which problem of the system log an incident tells
+	"notify_system_notice":   {export: "notice_id incident_id level"},
+	"notify_send":            {export: "id kind ref_id channel at ok error what link recipient delayed resend_of seen_at seen_by signin_refused", json: "message", url: "to"},
 	"intake_agent_tokens":    {export: "id name kind last4 created_at expires_at last_received created_by first_enrolled_at device_id", skip: "token_hash"},                                                                                                                                                                                                                                                           // the hash never leaves (agent-intake INV-3)
 	"intake_wazuh":           {export: "id username password_last4 tls_pin tls_pin_first_seen generation status last_sync next_pull agents packages error resume_after pass_packages updated_at", url: "url", skip: "secret_id"},                                                                                                                                                                                      // the password stays in core_secret (agent-intake INV-6)
 	"intake_osquery_nodes":   {export: "id token_id host_identifier hostname platform osquery_version enrolled_at last_seen last_call_at last_result_at bound_ip bound_mac reported approved_at kernel win_name win_version win_target report_asked_at software_taken_at os_taken_at refresh_at call_every_s call_gap_s report_every_s reporter_version kernel_package run_since replaced_at", skip: "node_key_hash"}, // the key hash never leaves

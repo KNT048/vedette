@@ -83,8 +83,7 @@ func (s *Service) PruneActivity(ctx context.Context) (int, error) {
 const verifyEvery = 24 * time.Hour
 
 // Jobs are the scheduled jobs of the module. "activity-prune" is offered only when core's ChainPruner is wired; it only deletes rows
-// past the retention, so it is housekeeping and keeps its timer while the module is off. "activity-verify" is offered only
-// when Alert is wired, and so is "budget-watch"; they call out to notify, so they are no housekeeping and run only while the
+// past the retention, so it is housekeeping and keeps its timer while the module is off. "activity-verify" runs while the
 // module is on.
 func (s *Service) Jobs() []jobs.Job {
 	var out []jobs.Job
@@ -94,21 +93,17 @@ func (s *Service) Jobs() []jobs.Job {
 			return err
 		}})
 	}
-	if s.cfg.Alert != nil {
-		out = append(out, jobs.Job{Module: "ai", Name: "activity-verify", Every: verifyEvery, Run: s.verifyAndAlert})
-	}
-	return append(out, s.budgetJobs()...)
+	return append(out, jobs.Job{Module: "ai", Name: "activity-verify", Every: verifyEvery, Run: s.verify})
 }
 
-// verifyAndAlert checks the chain (INV-18) and, when it is broken, raises one incident notice (S-AI-8). The text names the
-// count and the first bad row, never the content of a row. The same break (the first bad row, or "tail" when rows are missing at the end) is raised once per process: the
-// box does not repeat a notice every day, and a restart raises a break that is still there once more. A chain that verifies again
-// (the log was restored) clears the memory, so a new break is raised.
-func (s *Service) verifyAndAlert(ctx context.Context) error {
+// verify checks the chain (INV-18) and keeps the break it finds (the first bad row, or "tail" when rows are missing at the
+// end) for the system log (healthchecks.go). A chain that verifies again (the log was restored) clears it.
+func (s *Service) verify(ctx context.Context) error {
 	res, err := s.VerifyActivity(ctx)
 	if err != nil {
 		return err
 	}
+	defer s.verified.Store(true)
 	if res.OK {
 		s.alerted.Store(nil)
 		return nil
@@ -116,16 +111,6 @@ func (s *Service) verifyAndAlert(ctx context.Context) error {
 	key := res.EntryID // the first bad row; rows added after the break change Count, not this
 	if key == "" {
 		key = "tail" // rows missing at the end of the log
-	}
-	if last := s.alerted.Load(); last != nil && *last == key {
-		return nil
-	}
-	text := fmt.Sprintf("The hash chain of the AI activity log is broken at row %d of %d (entry %s). Someone may have edited or removed rows of the log. Open AI, Activity and use Verify to see it.", res.BrokenAt, res.Count, res.EntryID)
-	if res.EntryID == "" {
-		text = fmt.Sprintf("The hash chain of the AI activity log does not match what the box recorded (%d rows). Rows at the end of the log may have been removed. Open AI, Activity and use Verify to see it.", res.Count)
-	}
-	if err := s.cfg.Alert(ctx, "ai-activity-chain-"+key, "The AI activity log failed its check", text, true); err != nil {
-		return fmt.Errorf("ai: raise the broken chain: %w", err)
 	}
 	s.alerted.Store(&key)
 	return nil

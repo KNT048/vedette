@@ -43,6 +43,8 @@ const (
 	restoreTimeout  = 35 * time.Minute // backup.restore's own limit is 30 minutes
 	codeConfirmReq  = "confirm_required"
 	codeRunLost     = "run_lost" // core's copy says running but the host's recent runs have no such restore
+	// restoreNotBackWhy begins the reason of a restore that failed and could not be undone.
+	restoreNotBackWhy = "The restored data did not start and the box could not put back the data it had before."
 	// restoreRunsTTL is how long the host's run list answers the restore reads: the page polls while a restore
 	// runs, and every open tab must not spend the host's 60 requests a minute (as stateTTL for the OS state).
 	restoreRunsTTL = 5 * time.Second
@@ -116,7 +118,7 @@ func restoreReason(ctx context.Context, h *OSHandlers, e *api.RunError) string {
 	case codeRunLost:
 		return "The box has no record of how this restore ended. Check the list of backups and the box log."
 	case "restore_revert_failed":
-		return "The restored data did not start and the box could not put back the data it had before. The copy from before the restore is still in the list of backups; see the RUNBOOK (restore a backup)."
+		return restoreNotBackWhy + " The copy from before the restore is still in the list of backups; see the RUNBOOK (restore a backup)."
 	}
 	msg := ""
 	if e != nil {

@@ -74,7 +74,7 @@ func honeypotJobs(d deps) []jobs.Job {
 		return nil
 	}
 	return []jobs.Job{
-		{Module: "honeypot", Name: "run", Every: 15 * time.Second, Run: d.Honeypot.Run},
+		{Module: "honeypot", Name: "run", Every: 15 * time.Second, Run: d.Honeypot.Run, LongLived: "follows the traps' log while the module is on"},
 		{Module: "honeypot", Name: "prune", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := d.Honeypot.Prune(ctx)
 			return err

@@ -41,7 +41,7 @@ CREATE TABLE core_audit (
     action    TEXT    NOT NULL CHECK (length(action) > 0),
     target    TEXT    NOT NULL CHECK (length(target) > 0),
     detail    TEXT
-);
+, ip TEXT, via TEXT, session TEXT);
 
 CREATE TABLE core_chain_anchor (
     chain            TEXT NOT NULL PRIMARY KEY CHECK (chain IN ('core_audit', 'ai_activity', 'resp_log')),
@@ -230,7 +230,7 @@ CREATE TABLE core_run (
     queued_at     TEXT    NOT NULL CHECK (queued_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     started_at    TEXT    CHECK (started_at IS NULL OR started_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     ended_at      TEXT    CHECK (ended_at IS NULL OR ended_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_at    TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), priority INTEGER NOT NULL DEFAULT 2, slot INTEGER,
+    updated_at    TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), priority INTEGER NOT NULL DEFAULT 2, slot INTEGER, origin_ip TEXT, origin_via TEXT, origin_session TEXT,
     CHECK ((subject_kind IS NULL) = (subject_id IS NULL))
 );
 
@@ -305,7 +305,7 @@ CREATE TABLE core_schedule (
     last_skip_reason TEXT    CHECK (last_skip_reason IS NULL OR length(last_skip_reason) BETWEEN 1 AND 300),
     last_skip_at     TEXT    CHECK (last_skip_at IS NULL OR last_skip_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     updated_by       TEXT    NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320), -- an email, or system
-    updated_at       TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_at       TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), skip_fault INTEGER NOT NULL DEFAULT 0, fault_streak INTEGER NOT NULL DEFAULT 0, fault_since TEXT,
     CHECK (enabled = 1 OR next_due_at IS NULL),
     CHECK ((last_skip_reason IS NULL) = (last_skip_at IS NULL)),
     CHECK (window_mode = 'custom' OR (window_days IS NULL AND window_from IS NULL AND window_to IS NULL)),
@@ -338,6 +338,55 @@ CREATE TABLE core_event_cursor (
 CREATE UNIQUE INDEX core_run_live ON core_run (lane, COALESCE(slot, 0)) WHERE status IN ('running', 'stopping');
 
 CREATE INDEX core_run_queue_idx ON core_run (lane, status, priority, queued_at);
+
+CREATE TABLE core_health_episode (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    code        TEXT    NOT NULL CHECK (length(code) BETWEEN 3 AND 64),
+    object_id   TEXT    NOT NULL DEFAULT '' CHECK (length(object_id) <= 200),
+    object      TEXT    NOT NULL DEFAULT '' CHECK (length(object) <= 300),
+    check_name  TEXT    NOT NULL CHECK (length(check_name) BETWEEN 1 AND 100),
+    level       TEXT    NOT NULL CHECK (length(level) BETWEEN 1 AND 16),
+    detail      TEXT    NOT NULL DEFAULT '' CHECK (length(detail) <= 2000),
+    link        TEXT    NOT NULL DEFAULT '' CHECK (length(link) <= 500),
+    devices     TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(devices) AND length(devices) <= 16384),
+    first_seen  TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    opened_at   TEXT    CHECK (opened_at IS NULL OR opened_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), -- NULL while the grace runs
+    ended_at    TEXT    CHECK (ended_at IS NULL OR ended_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    end_reason  TEXT    CHECK (end_reason IS NULL OR length(end_reason) <= 32),
+    incident_id TEXT    CHECK (incident_id IS NULL OR length(incident_id) <= 64),
+    send_state  TEXT    CHECK (send_state IS NULL OR length(send_state) <= 16),
+    closed_at   TEXT    CHECK (closed_at IS NULL OR closed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), -- a person closed the incident
+    tries       INTEGER NOT NULL DEFAULT 0 CHECK (tries >= 0),
+    next_try_at TEXT    CHECK (next_try_at IS NULL OR next_try_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_at  TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE UNIQUE INDEX core_health_episode_open_idx ON core_health_episode (code, object_id) WHERE ended_at IS NULL;
+
+CREATE INDEX core_health_episode_opened_idx ON core_health_episode (opened_at);
+
+CREATE INDEX core_health_episode_ended_idx ON core_health_episode (ended_at);
+
+CREATE TABLE core_health_line (
+    id       TEXT    NOT NULL PRIMARY KEY, -- hash of module, level and message: the fold key
+    module   TEXT    NOT NULL CHECK (length(module) <= 32),
+    level    TEXT    NOT NULL CHECK (length(level) <= 16),
+    message  TEXT    NOT NULL CHECK (length(message) BETWEEN 1 AND 300),
+    error    TEXT    NOT NULL DEFAULT '' CHECK (length(error) <= 1000), -- the last one, scrubbed
+    count    INTEGER NOT NULL CHECK (count >= 1),
+    first_at TEXT    NOT NULL CHECK (first_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    last_at  TEXT    NOT NULL CHECK (last_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE INDEX core_health_line_last_idx ON core_health_line (last_at);
+
+CREATE TABLE core_health_state (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 64),
+    value      TEXT NOT NULL CHECK (length(value) <= 4096),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE INDEX core_run_ended_idx ON core_run (module, kind, ended_at, id) WHERE ended_at IS NOT NULL;
 
 -- module auth-oidc
 
@@ -1820,7 +1869,7 @@ CREATE TABLE notify_send (
     message TEXT    NOT NULL CHECK (json_valid(message) AND length(message) <= 16384),
     -- Who the message went to when it went to one person (an approver's address): a resend goes to the same person, not to the alert list.
     recipient TEXT  CHECK (recipient IS NULL OR length(recipient) BETWEEN 1 AND 254)
-, delayed INTEGER NOT NULL DEFAULT 0 CHECK (delayed IN (0, 1)), resend_of TEXT, seen_at TEXT, seen_by TEXT);
+, delayed INTEGER NOT NULL DEFAULT 0 CHECK (delayed IN (0, 1)), resend_of TEXT, seen_at TEXT, seen_by TEXT, signin_refused INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE notify_send_notice (
     send_id   TEXT NOT NULL REFERENCES notify_send (id) ON DELETE CASCADE,
@@ -1922,6 +1971,22 @@ CREATE TABLE notify_summary (
 CREATE INDEX notify_summary_due_ix ON notify_summary (due_at);
 
 CREATE INDEX notify_send_channel_at_ix ON notify_send (channel, at);
+
+CREATE TABLE notify_system (
+    incident_id TEXT NOT NULL PRIMARY KEY CHECK (length(incident_id) BETWEEN 1 AND 96),
+    episode_id  TEXT NOT NULL UNIQUE CHECK (length(episode_id) BETWEEN 1 AND 128),
+    code        TEXT NOT NULL CHECK (length(code) BETWEEN 1 AND 80),
+    object_id   TEXT NOT NULL CHECK (length(object_id) <= 400)
+);
+
+CREATE TABLE notify_system_notice (
+    notice_id   TEXT NOT NULL CHECK (length(notice_id) BETWEEN 1 AND 128),
+    incident_id TEXT NOT NULL CHECK (length(incident_id) BETWEEN 1 AND 96),
+    level       TEXT NOT NULL CHECK (level IN ('critical', 'high', 'medium', 'low', 'over')),
+    PRIMARY KEY (notice_id, incident_id)
+);
+
+CREATE INDEX notify_system_notice_incident_ix ON notify_system_notice (incident_id);
 
 -- module sensor-passive
 

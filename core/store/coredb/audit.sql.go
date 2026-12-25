@@ -7,6 +7,7 @@ package coredb
 
 import (
 	"context"
+	"strings"
 )
 
 const countAuditFiltered = `-- name: CountAuditFiltered :one
@@ -16,10 +17,12 @@ WHERE seq <= ?1
   AND (?2 IS NULL OR ts >= ?2)
   AND (?3 IS NULL OR ts <= ?3)
   AND (?4 IS NULL OR user = ?4)
-  AND (?5 IS NULL OR substr(action, 1, instr(action, '.') - 1) = ?5)
-  AND (?6 IS NULL OR (user <> 'system' AND substr(user, 1, 7) <> 'system:'))
-  AND (?7 IS NULL OR instr(lower(action || ' ' || target || ' ' || COALESCE(detail, '') || ' ' || user), ?7) > 0
-       OR instr(COALESCE(?8, ''), ',' || action || ',') > 0)
+  AND (?5 IS NULL OR ip = ?5)
+  AND (?6 IS NULL OR action = ?6)
+  AND (?7 IS NULL OR substr(action, 1, instr(action, '.') - 1) = ?7)
+  AND (?8 IS NULL OR (user <> 'system' AND substr(user, 1, 7) <> 'system:'))
+  AND (?9 IS NULL OR instr(lower(action || ' ' || target || ' ' || COALESCE(detail, '') || ' ' || user || ' ' || COALESCE(ip, '')), ?9) > 0
+       OR instr(COALESCE(?10, ''), ',' || action || ',') > 0)
 `
 
 type CountAuditFilteredParams struct {
@@ -27,6 +30,8 @@ type CountAuditFilteredParams struct {
 	FromTs  interface{}
 	ToTs    interface{}
 	Who     interface{}
+	Ip      interface{}
+	Act     interface{}
 	Grp     interface{}
 	People  interface{}
 	Needle  interface{}
@@ -39,6 +44,8 @@ func (q *Queries) CountAuditFiltered(ctx context.Context, arg CountAuditFiltered
 		arg.FromTs,
 		arg.ToTs,
 		arg.Who,
+		arg.Ip,
+		arg.Act,
 		arg.Grp,
 		arg.People,
 		arg.Needle,
@@ -68,8 +75,8 @@ func (q *Queries) GetChainAnchor(ctx context.Context, chain string) (CoreChainAn
 }
 
 const insertAudit = `-- name: InsertAudit :exec
-INSERT INTO core_audit (id, prev_hash, hash, ts, user, action, target, detail)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO core_audit (id, prev_hash, hash, ts, user, action, target, detail, ip, via, session)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAuditParams struct {
@@ -81,6 +88,9 @@ type InsertAuditParams struct {
 	Action   string
 	Target   string
 	Detail   *string
+	Ip       *string
+	Via      *string
+	Session  *string
 }
 
 func (q *Queries) InsertAudit(ctx context.Context, arg InsertAuditParams) error {
@@ -93,6 +103,9 @@ func (q *Queries) InsertAudit(ctx context.Context, arg InsertAuditParams) error 
 		arg.Action,
 		arg.Target,
 		arg.Detail,
+		arg.Ip,
+		arg.Via,
+		arg.Session,
 	)
 	return err
 }
@@ -108,8 +121,35 @@ func (q *Queries) LastAuditHash(ctx context.Context) (string, error) {
 	return hash, err
 }
 
+const listAuditActions = `-- name: ListAuditActions :many
+SELECT DISTINCT action FROM core_audit ORDER BY action
+`
+
+func (q *Queries) ListAuditActions(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditActions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var action string
+		if err := rows.Scan(&action); err != nil {
+			return nil, err
+		}
+		items = append(items, action)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuditAfter = `-- name: ListAuditAfter :many
-SELECT seq, id, prev_hash, hash, ts, user, action, target, detail
+SELECT seq, id, prev_hash, hash, ts, user, action, target, detail, ip, via, session
 FROM core_audit
 WHERE seq > ?
 ORDER BY seq
@@ -140,6 +180,9 @@ func (q *Queries) ListAuditAfter(ctx context.Context, arg ListAuditAfterParams) 
 			&i.Action,
 			&i.Target,
 			&i.Detail,
+			&i.Ip,
+			&i.Via,
+			&i.Session,
 		); err != nil {
 			return nil, err
 		}
@@ -155,18 +198,20 @@ func (q *Queries) ListAuditAfter(ctx context.Context, arg ListAuditAfterParams) 
 }
 
 const listAuditFiltered = `-- name: ListAuditFiltered :many
-SELECT seq, id, ts, user, action, target, detail
+SELECT seq, id, ts, user, action, target, detail, ip, via, session
 FROM core_audit
 WHERE seq < ?1
   AND (?2 IS NULL OR ts >= ?2)
   AND (?3 IS NULL OR ts <= ?3)
   AND (?4 IS NULL OR user = ?4)
-  AND (?5 IS NULL OR substr(action, 1, instr(action, '.') - 1) = ?5)
-  AND (?6 IS NULL OR (user <> 'system' AND substr(user, 1, 7) <> 'system:'))
-  AND (?7 IS NULL OR instr(lower(action || ' ' || target || ' ' || COALESCE(detail, '') || ' ' || user), ?7) > 0
-       OR instr(COALESCE(?8, ''), ',' || action || ',') > 0)
+  AND (?5 IS NULL OR ip = ?5)
+  AND (?6 IS NULL OR action = ?6)
+  AND (?7 IS NULL OR substr(action, 1, instr(action, '.') - 1) = ?7)
+  AND (?8 IS NULL OR (user <> 'system' AND substr(user, 1, 7) <> 'system:'))
+  AND (?9 IS NULL OR instr(lower(action || ' ' || target || ' ' || COALESCE(detail, '') || ' ' || user || ' ' || COALESCE(ip, '')), ?9) > 0
+       OR instr(COALESCE(?10, ''), ',' || action || ',') > 0)
 ORDER BY seq DESC
-LIMIT ?10 OFFSET ?9
+LIMIT ?12 OFFSET ?11
 `
 
 type ListAuditFilteredParams struct {
@@ -174,6 +219,8 @@ type ListAuditFilteredParams struct {
 	FromTs    interface{}
 	ToTs      interface{}
 	Who       interface{}
+	Ip        interface{}
+	Act       interface{}
 	Grp       interface{}
 	People    interface{}
 	Needle    interface{}
@@ -183,18 +230,21 @@ type ListAuditFilteredParams struct {
 }
 
 type ListAuditFilteredRow struct {
-	Seq    int64
-	ID     string
-	Ts     string
-	User   string
-	Action string
-	Target string
-	Detail *string
+	Seq     int64
+	ID      string
+	Ts      string
+	User    string
+	Action  string
+	Target  string
+	Detail  *string
+	Ip      *string
+	Via     *string
+	Session *string
 }
 
 // The audit screen and its CSV export (GET /core/audit, /core/audit/export): newest first, keyset on seq
 // (seq < before_seq), every filter optional; the screen pages with skip_rows (the export reads with 0). The text filter is a case-insensitive substring over the
-// same four columns the screen shows; lower() folds ASCII only. actions (",code,code,") are the actions whose label on the screen
+// same columns the screen shows (the IP address included); lower() folds ASCII only. actions (",code,code,") are the actions whose label on the screen
 // holds the search text: a line of one of them matches too, since the screen shows the label and the table stores the code. The
 // group is the part of the action before the first dot. people, when set, leaves out the automatic lines: user "system" or "system:<part>".
 func (q *Queries) ListAuditFiltered(ctx context.Context, arg ListAuditFilteredParams) ([]ListAuditFilteredRow, error) {
@@ -203,6 +253,8 @@ func (q *Queries) ListAuditFiltered(ctx context.Context, arg ListAuditFilteredPa
 		arg.FromTs,
 		arg.ToTs,
 		arg.Who,
+		arg.Ip,
+		arg.Act,
 		arg.Grp,
 		arg.People,
 		arg.Needle,
@@ -225,7 +277,58 @@ func (q *Queries) ListAuditFiltered(ctx context.Context, arg ListAuditFilteredPa
 			&i.Action,
 			&i.Target,
 			&i.Detail,
+			&i.Ip,
+			&i.Via,
+			&i.Session,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAuditFirstSeen = `-- name: ListAuditFirstSeen :many
+SELECT user, CAST(ip AS TEXT) AS ip, CAST(MIN(seq) AS INTEGER) AS first_seq
+FROM core_audit
+WHERE ip IS NOT NULL AND user IN (/*SLICE:users*/?)
+GROUP BY user, ip
+`
+
+type ListAuditFirstSeenRow struct {
+	User     string
+	Ip       string
+	FirstSeq int64
+}
+
+// The first line of every (person, address) pair of these people: the screen marks a line that is a person's first from an
+// address, when the log already had them coming from another one.
+func (q *Queries) ListAuditFirstSeen(ctx context.Context, users []string) ([]ListAuditFirstSeenRow, error) {
+	query := listAuditFirstSeen
+	var queryParams []interface{}
+	if len(users) > 0 {
+		for _, v := range users {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:users*/?", strings.Repeat(",?", len(users))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:users*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAuditFirstSeenRow
+	for rows.Next() {
+		var i ListAuditFirstSeenRow
+		if err := rows.Scan(&i.User, &i.Ip, &i.FirstSeq); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -256,6 +359,33 @@ func (q *Queries) ListAuditGroups(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, grp)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAuditIPs = `-- name: ListAuditIPs :many
+SELECT DISTINCT CAST(ip AS TEXT) AS ip FROM core_audit WHERE ip IS NOT NULL ORDER BY ip
+`
+
+func (q *Queries) ListAuditIPs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditIPs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var ip string
+		if err := rows.Scan(&ip); err != nil {
+			return nil, err
+		}
+		items = append(items, ip)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

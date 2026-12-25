@@ -138,4 +138,17 @@ describe('system health rows from the box status', () => {
     await within(r).findByText(/^Matched/, undefined, { timeout: 8000 })
     expect(within(r).queryByText('Matching cannot start now')).toBeNull()
   }, 20_000)
+
+  it('a low problem of the log does not take the place of a row\'s own worse warning', async () => {
+    server.use(
+      http.get('*/api/v1/core/status', () => HttpResponse.json({ disk: null, scheduled_backup: { last_at: new Date().toISOString(), ok: false }, match: null })),
+      http.get('*/api/v1/core/health/problems', () => HttpResponse.json({
+        items: [{ id: 'he_1', code: 'backup.late', area: 'backup', level: 'low', title: 'A backup is late', meaning: '', action: '', object: 'Scheduled backup', detail: '', link: '', devices: [], since: new Date().toISOString(), ended_at: null, end_reason: null, alert: true, incident_id: null, sent: null }],
+        total: 1, open: { critical: 0, high: 0, medium: 0, low: 1 }, checked_at: new Date().toISOString(),
+      })),
+    )
+    renderApp('/settings/system')
+    expect(await screen.findByText('A backup is late')).toBeTruthy()
+    expect((await row('backup')).textContent).toMatch(/last scheduled backup failed/)
+  })
 })

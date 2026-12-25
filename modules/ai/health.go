@@ -14,7 +14,7 @@ import (
 // Profile health from real calls. A connection test sends a few tokens, so a profile can pass it and still fail every real call (a
 // gateway that cuts a long answer, a model that cannot answer in the format a job needs). The router notes every request it hands to a
 // profile and how it ended (callLog); the Profiles page shows, next to the last test, what the profile's requests of the last 24 hours
-// did, and a profile whose requests of the last hour all failed raises one notice a day. Counted per request, not per activity row: a
+// did, and a profile whose requests of the last hour all failed is a problem in the system log (healthchecks.go). Counted per request, not per activity row: a
 // primary that fails before its fallback answers is a failure of the primary. Only the provider's own outcome counts: a request the
 // caller cancelled, or one never sent (a cap, the privacy rule), is not the profile's doing. Kept in memory: since the box started.
 
@@ -131,34 +131,4 @@ func (s *Service) ProfilesWithHealth(_ context.Context) []ProfileView {
 		views[i].Health = hs[views[i].ID]
 	}
 	return views
-}
-
-// failingNoticeCalls is how many requests of the last hour, all failed, make a profile's notice: fewer is a passing fault.
-const failingNoticeCalls = 3
-
-// watchFailing raises one notice a day per profile whose requests of the last hour all failed (at least failingNoticeCalls): the box's
-// own work (research, identification, reading) and a person's questions are not getting answered, and nothing else would tell. Run by
-// the budget watch, every 5 minutes.
-func (s *Service) watchFailing(ctx context.Context) error {
-	now := s.cfg.Clock()
-	hs := s.calls.health(now.Add(-time.Hour))
-	day := now.In(s.loc).Format("2006-01-02")
-	names := map[string]string{}
-	for _, p := range s.snap.Load().profiles {
-		names[p.ID] = p.Name
-	}
-	for id, h := range hs {
-		name, ok := names[id]
-		if !ok || h.Calls < failingNoticeCalls || h.Failed < h.Calls {
-			continue
-		}
-		title := fmt.Sprintf("The AI model %q failed every call for the last hour", name)
-		text := fmt.Sprintf("%d of %d requests to it failed in the last hour, so the box's AI work (checking possible findings, identifying "+
-			"software, reading advisories) is not getting done. The last one: %s. The work waits and is asked again later. Open Settings, AI: "+
-			"test the model, or route the jobs to another model or add a fallback.", h.Failed, h.Calls, h.LastFailure.Reason)
-		if err := s.cfg.Alert(ctx, "ai-profile-failing-"+day+"-"+id, title, text, false); err != nil {
-			return err
-		}
-	}
-	return nil
 }

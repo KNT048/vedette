@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
@@ -297,4 +299,24 @@ func TestTrapIncidentTimesFollowTheFoldedConnections(t *testing.T) {
 	if l, d := times(); l != 1 || d != 1 {
 		t.Fatalf("honeypot off: list %v, detail %v, want notify's own 1", l, d)
 	}
+}
+
+// A trip that cannot be recorded (the disk is full, the database busy) is recorded once it can be, not lost.
+func TestATripThatCannotBeRecordedIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		waiting := make(chan struct{}, 1)
+		tries := 0
+		recordTrip(t.Context(), slog.New(slog.DiscardHandler), waiting, honeypot.URLTokenOpen{}, func(context.Context, honeypot.URLTokenOpen) error {
+			if tries++; tries < 3 {
+				return errors.New("database or disk is full")
+			}
+			return nil
+		}, 0)
+		<-time.After(time.Hour) // the bubble's clock
+		synctest.Wait()
+		if tries != 3 || len(waiting) != 0 {
+			t.Fatalf("%d attempts, %d still waiting", tries, len(waiting))
+		}
+	})
 }

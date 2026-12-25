@@ -23,7 +23,6 @@ import (
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
 	"github.com/knt048/vedette/modules/mitigation"
-	"github.com/knt048/vedette/modules/notify"
 )
 
 // newAI builds the ai service once, in buildServices (deps.AI): the handlers and the mitigation door share one router and one
@@ -47,21 +46,6 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 			}
 			return m, nil
 		}
-	}
-	// the daily verify of the activity log raises a notify incident when the chain is broken (S-AI-8), and the budget watch
-	// one at 80 % (medium) and 100 % (high) of a monthly AI budget; newNotify is the one instance per database, so this is the
-	// service the rest of the box uses. A notify module that is off answers ErrModuleOff, passed on as ai.ErrAlertOff too: the chain
-	// check tries again at its next run, the budget watch waits quietly for notify to be turned on (Home still shows the banner).
-	cfg.Alert = func(ctx context.Context, id, title, text string, high bool) error {
-		sev := notify.Medium
-		if high {
-			sev = notify.High
-		}
-		err := newNotify(d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: sev, Title: title, What: text, At: d.Clock()})
-		if errors.Is(err, notify.ErrModuleOff) {
-			return fmt.Errorf("%w: %w", ai.ErrAlertOff, err)
-		}
-		return err
 	}
 	// the log-digest job reads the digest of the logs module (ailogdigest.go)
 	cfg.LogDigest = aiLogDigest(d)

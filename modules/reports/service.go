@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -52,6 +53,8 @@ type Service struct {
 	now func() time.Time
 
 	sendMu sync.Mutex // one send at a time: the job and a person's click must not mail the same report twice
+	// retries are the scheduled sends that failed and wait for another try, by definition; only the send job touches them.
+	retries map[string]*retry
 }
 
 // NewService returns the service. DB, Audit, Inventory, Findings, Views, KEV and Log are required.
@@ -209,6 +212,7 @@ const (
 	errBuild    = "The report could not be made, so nothing was sent. Try again in a few minutes."
 	errSendPart = "The mail server took the report for some recipients only. Check the email settings under Alert channels, then send again."
 	errSendFail = "The mail server did not accept the message. Check the email settings under Alert channels, then send again."
+	errLate     = "Vedette or Reports was off for more than a day when this report was due, so it was not sent."
 )
 
 func errNoRecipients() *apierr.Error {
@@ -230,14 +234,15 @@ func (s *Service) SendNow(ctx context.Context, actor string) (SentItem, error) {
 	if ok, _ := s.cfg.Mail.Ready(ctx); !ok {
 		return SentItem{}, apierr.New(409, "email_not_ready", errNotReady)
 	}
-	return s.send(ctx, triggerManual, actor)
+	return s.send(ctx, triggerManual, actor, "")
 }
 
 // send makes the document, mails it and records the attempt with the document. The recipients are read again under the lock, so an
 // address an admin removed while this send waited behind another is not mailed (FORBID-2). Whatever happens once there is a
 // recipient, one history row is written, even if the document could not be made or the caller has gone (POST-1). by is the person
-// for a manual send, "" for the schedule.
-func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error) {
+// for a manual send, "" for the schedule. id is "" for a new attempt; a retry gives the id of its row, which then says how the
+// last try ended.
+func (s *Service) send(ctx context.Context, trigger, by, id string) (SentItem, error) {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
 	def, err := s.Definition(ctx)
@@ -249,7 +254,7 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 		return SentItem{}, errNoRecipients()
 	}
 	now := s.clock()
-	id := store.NewID("rep")
+	id = cmp.Or(id, store.NewID("rep"))
 	status, errText := "sent", ""
 	draft, err := s.Draft(ctx)
 	if err != nil {
@@ -259,9 +264,7 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	switch {
 	case berr != nil:
 		s.cfg.Log.WarnContext(ctx, "reports: the report could not be made", "error", berr)
-		whole := s.follow(ctx, &def)
-		from, to := periodOf(def.Options.Period, whole, now, s.loc(ctx))
-		doc = Document{DefinitionID: def.ID, Title: clip(def.Name, 120), GeneratedAt: ts(now), Period: DocPeriod{Kind: def.Options.Period, From: ts(from), To: ts(to), TZ: s.loc(ctx).String()}, Options: def.Options}
+		doc = s.header(ctx, def, now)
 		status, errText = "failed", errBuild
 	case s.cfg.Mail == nil:
 		status, errText = "failed", errNotReady
@@ -297,7 +300,10 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	defer cancel()
 	err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(wctx, `INSERT INTO rep_history (id, definition_id, ts, title, period_from, period_to, trigger, recipients, status, error, sent_by, document)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET ts = excluded.ts, title = excluded.title, period_from = excluded.period_from,
+				period_to = excluded.period_to, recipients = excluded.recipients, status = excluded.status, error = excluded.error,
+				document = excluded.document`,
 			item.ID, item.DefinitionID, item.SentAt, item.Title, item.Period.From, item.Period.To, trigger, string(rec), status, item.Error, item.SentBy, string(raw)); err != nil {
 			return err
 		}
@@ -312,9 +318,39 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 		return s.auditTx(wctx, tx, actor, "report.send", def.ID, fmt.Sprintf("%s, %s, %d recipients", trigger, status, len(to)))
 	})
 	if err != nil {
-		return SentItem{}, fmt.Errorf("reports: recording the send: %w", err)
+		if status != "sent" && errText != errSendPart {
+			item = SentItem{}
+		} // else the mail went: the caller must not send it again
+		return item, fmt.Errorf("reports: recording the send: %w", err)
 	}
 	return item, nil
+}
+
+// header is a document with nothing in it but what it would have been: for a send that did not happen.
+func (s *Service) header(ctx context.Context, def Definition, now time.Time) Document {
+	whole := s.follow(ctx, &def)
+	from, to := periodOf(def.Options.Period, whole, now, s.loc(ctx))
+	return Document{DefinitionID: def.ID, Title: clip(def.Name, 120), GeneratedAt: ts(now), Period: DocPeriod{Kind: def.Options.Period, From: ts(from), To: ts(to), TZ: s.loc(ctx).String()}, Options: def.Options}
+}
+
+// recordDropped writes the history row of a scheduled send that was found too late to make.
+func (s *Service) recordDropped(ctx context.Context) error {
+	def, err := s.Definition(ctx)
+	if err != nil {
+		return err
+	}
+	now := s.clock()
+	doc := s.header(ctx, def, now)
+	raw, _ := json.Marshal(doc)
+	rec, _ := json.Marshal(append([]string{}, def.Recipients...))
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO rep_history (id, definition_id, ts, title, period_from, period_to, trigger, recipients, status, error, document)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'failed', ?, ?)`,
+			store.NewID("rep"), def.ID, ts(now), doc.Title, doc.Period.From, doc.Period.To, triggerSched, string(rec), errLate, string(raw)); err != nil {
+			return err
+		}
+		return s.auditTx(ctx, tx, "system", "report.send", def.ID, triggerSched+", dropped: more than a day late")
+	})
 }
 
 // mail sends the full report to the recipients who get it and the management page to the others; went says whether one of the two went

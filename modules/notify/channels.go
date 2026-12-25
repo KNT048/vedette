@@ -17,6 +17,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
@@ -263,10 +264,26 @@ func (s *Service) Channels(ctx context.Context) (ChannelsView, error) {
 		return out, err
 	}
 	out.Triggers, out.Vulnerability = triggerViews(ts), vulnView(ts)
+	out.SystemProblems = systemProblems()
 	if out.EmailCodeUsers, err = s.cfg.Users.EmailCodeUsers(ctx); err != nil {
 		return out, fmt.Errorf("notify: count email code users: %w", err)
 	}
 	return out, nil
+}
+
+// systemProblems lists the conditions of the catalogue that alert, the most serious level first.
+func systemProblems() []SystemProblem {
+	out := []SystemProblem{}
+	for _, e := range health.Catalogue() {
+		if !e.Alert {
+			continue
+		}
+		for _, l := range e.Levels {
+			out = append(out, SystemProblem{Level: Severity(l.Level), Title: e.Title, When: l.When})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b SystemProblem) int { return b.Level.rank() - a.Level.rank() })
+	return out
 }
 
 // apiConfigCode maps the adapters' codes to the ones in API_CONVENTIONS 3.3 (the four the adapters add
@@ -564,6 +581,14 @@ var emailSecretName = map[string]string{channel.AuthPassword: "Enter the passwor
 // SaveChannel stores the configuration of one channel (PUT /notify/channels/{type}, PRE-3, INV-1, INV-7, INV-8).
 // An empty Secret, AppToken or BotToken keeps the saved one. Errors are *apierr.Error.
 func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type, in ChannelInput) (Channel, error) {
+	c, err := s.saveChannel(ctx, actor, t, in)
+	if err == nil {
+		s.alertSettingsChanged()
+	}
+	return c, err
+}
+
+func (s *Service) saveChannel(ctx context.Context, actor string, t channel.Type, in ChannelInput) (Channel, error) {
 	if !in.MinSeverity.Valid() || in.MinSeverity == Info {
 		return Channel{}, badRequest("bad_severity", "Choose a minimum severity: Critical, High, Medium or Low.")
 	}

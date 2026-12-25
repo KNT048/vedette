@@ -109,7 +109,7 @@ func (w *startWatch) done(err error, sent bool) {
 	if w.busyOnly {
 		switch {
 		case err == nil:
-			w.retryingSince, w.failed = time.Time{}, false
+			w.retryingSince, w.failed, w.confirmedAt = time.Time{}, false, w.clock()
 		case !hostBusy(err) || w.failed:
 			w.retryingSince, w.failed = time.Time{}, true
 		case w.retryingSince.IsZero():

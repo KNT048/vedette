@@ -124,17 +124,48 @@ export const OidcCallback = z.object({ code: z.string(), state: z.string(), bind
 export const OidcTest = z.object({ ok: z.literal(true), endpoints: z.record(z.string(), z.string()) })
 
 // ---- audit ----
-export const AuditRow = z.object({ id: z.string(), ts, user: z.string(), action: z.string(), target: z.string(), detail: z.string().optional() })
+export const AuditRow = z.object({ id: z.string(), ts, user: z.string(), action: z.string(), target: z.string(), detail: z.string().optional(),
+  ip: z.string().optional().describe('The address the action came from; absent for the box\'s own actions, the command line and lines of older versions'),
+  via: z.string().optional().describe('How it reached the box: web, sso, token, mcp, approval, cli or system; absent on lines of older versions'),
+  via_gateway: z.boolean().optional().describe('ip is the gateway of the container\'s network, so it does not name the machine that acted'),
+  new_address: z.boolean().optional().describe('The first line of this person from this address, while the log already had them coming from another') })
 export const AuditQuery = z.object({ q: z.string().optional(),
   actions: z.string().optional().describe('With q: comma-separated action codes whose label on the screen contains the search text; a line of one of these actions matches q too (the box stores codes, the screen shows labels). At most 400 codes'),
-  user: z.string().optional(), group: z.string().optional(), from: z.string().optional(), to: z.string().optional(),
+  user: z.string().optional(), ip: z.string().optional().describe('Only lines from this IP address'), action: z.string().optional().describe('Only lines of this action code'),
+  group: z.string().optional(), from: z.string().optional(), to: z.string().optional(),
   actor: z.enum(['people']).optional().describe('people: leave out the automatic lines (user "system" or "system:<part>"), so what people and tools did stands out') })
 export const AuditListQuery = AuditQuery.extend({
   offset: z.string().regex(/^[0-9]{1,7}$/).optional().describe('Matching rows to skip, newest first (default 0): the page of the list'),
   limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),
 })
 export const AuditResult = z.object({ items: z.array(AuditRow), total: z.number(), users: z.array(z.string()), groups: z.array(z.string()),
+  ips: z.array(z.string()).describe('The addresses present in the log'), actions: z.array(z.string()).describe('The action codes present in the log'),
   names: z.record(z.string(), z.string()).describe('Display names of the devices and findings whose ids appear in the target or detail of these rows (id to name); an id the box no longer has is left out') })
+
+// ---- system log ----
+const HealthLevel = z.enum(['low', 'medium', 'high', 'critical'])
+const HealthArea = z.enum(['box', 'backup', 'updates', 'threat_data', 'sensors', 'logs', 'traps', 'scanning', 'exposure', 'agents', 'notifications', 'ai', 'response', 'accounts'])
+export const HealthProblem = z.object({
+  id: z.string(), code: z.string(), area: HealthArea, level: HealthLevel, title: z.string(), meaning: z.string(), action: z.string(),
+  object: z.string().describe('The name of what is wrong; empty when it is the box itself'), detail: z.string(),
+  link: z.string().describe('A path inside Vedette to the object; empty when there is none'), devices: z.array(z.object({ id: z.string(), name: z.string() })),
+  since: ts.describe('When the problem was first seen'), ended_at: ts.nullable(),
+  end_reason: z.enum(['recovered', 'turned_off', 'removed', 'replaced', 'restored', 'quiet']).nullable(),
+  alert: z.boolean().describe('false: written in the log only, nobody is told'),
+  incident_id: z.string().nullable().describe('The incident that told it; null when none was made'),
+  sent: z.enum(['delivered', 'pending', 'failed', 'withheld']).nullable().describe('How far the message of an open problem got; failed: no channel has it; null when ended or not sent'),
+})
+export const HealthFilter = z.object({
+  state: z.enum(['open', 'ended']).optional().describe('Default: both, the open ones first'), level: HealthLevel.optional(), area: HealthArea.optional(),
+  q: z.string().optional().describe('Text in the object or the detail'), from: z.string().optional().describe('Keeps the problems that were open on or after this day (YYYY-MM-DD, organization time zone) or UTC time'), to: z.string().optional(),
+})
+export const HealthListQuery = HealthFilter.extend({ offset: z.string().regex(/^[0-9]{1,7}$/).optional(), limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('1 to 200 (default 50)') })
+export const HealthProblems = z.object({ items: z.array(HealthProblem), total: z.number(),
+  open: z.object({ critical: z.number(), high: z.number(), medium: z.number(), low: z.number() }).describe('Open problems a person should act on, whatever the filter'),
+  checked_at: ts.nullable().describe('When the checks last ran, to within a few minutes; null before the first pass') })
+export const HealthLine = z.object({ id: z.string(), module: z.string(), level: z.string(), message: z.string(), error: z.string(), count: z.number(), first_at: ts, last_at: ts })
+export const HealthLineQuery = z.object({ q: z.string().optional(), level: z.enum(['WARN', 'ERROR']).optional(), module: z.string().optional(), offset: z.string().regex(/^[0-9]{1,7}$/).optional(), limit: z.string().regex(/^[0-9]{1,3}$/).optional() })
+export const HealthLines = z.object({ items: z.array(HealthLine), total: z.number() })
 
 // ---- updates ----
 export const UpdateChannel = z.enum(['stable', 'beta'])
@@ -522,6 +553,9 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/core/oidc/test', summary: 'Try reading the IdP discovery document', stories: ['S-CORE-3'], role: 'admin', response: OidcTest },
   // audit
   { method: 'get', path: '/core/audit', summary: 'Audit log filtered by text, user, group and date, newest first, one page of at most 200 rows (offset, limit); total counts every matching row', stories: ['S-CORE-3'], role: 'admin', query: AuditListQuery, response: AuditResult, example: { query: { group: 'core' } } },
+  { method: 'get', path: '/core/health/problems', summary: 'The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems of accounts are left out for anyone but an administrator', stories: ['S-CORE-2'], role: 'viewer', query: HealthListQuery, response: HealthProblems, example: { query: { state: 'open' } } },
+  { method: 'get', path: '/core/health/problems/export', summary: 'Export the system log to CSV with the same filters; the download is audited', stories: ['S-CORE-2'], role: 'admin', query: HealthFilter, response: 'file' },
+  { method: 'get', path: '/core/health/lines', summary: 'Technical warnings and errors of the box, folded by message, latest first', stories: ['S-CORE-2'], role: 'admin', query: HealthLineQuery, response: HealthLines, example: { query: {} } },
   { method: 'get', path: '/core/audit/export', summary: 'Export the audit log to CSV with the same filters', stories: ['S-CORE-3'], role: 'admin', query: AuditQuery, response: 'file' },
   // updates
   { method: 'get', path: '/core/updates', summary: 'Versions, new builds, history and security advisories of Vedette', stories: ['S-CORE-2'], role: 'viewer', response: UpdatesState },

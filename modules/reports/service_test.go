@@ -125,7 +125,7 @@ func TestSendFailuresAreRecordedWithAFixedMessage(t *testing.T) {
 	}
 	e.mail.err = nil
 	e.views.err = errBoom // the document cannot be made: nothing is mailed, the attempt is recorded
-	item, err = e.svc.send(e.ctx(), triggerSched, "")
+	item, err = e.svc.send(e.ctx(), triggerSched, "", "")
 	mustNoErr(t, err)
 	if item.Status != "failed" || *item.Error != errBuild || item.SentBy != nil || item.Trigger != "schedule" || e.mail.count() != 0 {
 		t.Fatalf("item = %+v", item)

@@ -4,7 +4,7 @@ import type { InstallKind, ModuleId } from '@/lib/modules'
 import type { Role } from '@/lib/session'
 import type {
   Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, GeneralView, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
-  UpdateChannel, UpdatesState, MaintenanceWindow, OsRebootBody, OsRun, OsState,
+  UpdateChannel, UpdatesState, MaintenanceWindow, HealthFilter, HealthProblems, HealthLines, OsRebootBody, OsRun, OsState,
   BoxBackups, BoxStatus, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
   NetworkState, IfaceRole, ManagementBody, RestoreBody, RecordedRestoreBody, RecordedKeepBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
 } from './types'
@@ -148,6 +148,24 @@ export const useAudit = (q: AuditQuery, page: { offset: number; limit: number })
   return useQuery({ queryKey: ['core', 'audit', q, page], queryFn: () => api.get<AuditResult>(path), placeholderData: keepPreviousData })
 }
 export const auditExportPath = (q: AuditQuery) => `/core/audit/export${qs(q)}`
+
+// ---- system log ----
+const query = (q: Record<string, string | undefined>) => {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v)
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+/** Read again every minute: the checks run once a minute. */
+export const useHealthProblems = (f: Partial<HealthFilter>, page: { offset: number; limit: number }, enabled = true) => {
+  const path = `/core/health/problems${query({ ...f, offset: page.offset ? String(page.offset) : '', limit: String(page.limit) })}`
+  return useQuery({ queryKey: ['core', 'health', path], queryFn: () => api.get<HealthProblems>(path), placeholderData: keepPreviousData, refetchInterval: 60_000, enabled })
+}
+export const healthExportPath = (f: Partial<HealthFilter>) => `/core/health/problems/export${query(f)}`
+export const useHealthLines = (f: { q: string; level: string }, page: { offset: number; limit: number }) => {
+  const path = `/core/health/lines${query({ ...f, offset: page.offset ? String(page.offset) : '', limit: String(page.limit) })}`
+  return useQuery({ queryKey: ['core', 'health', path], queryFn: () => api.get<HealthLines>(path), placeholderData: keepPreviousData })
+}
 
 // ---- updates ----
 /** Poll every second while the software is updating or rolling back; keep polling when one request fails while Vedette restarts. */

@@ -196,7 +196,7 @@ func (s *Service) pause(ctx context.Context) (*pauseState, error) {
 }
 
 // checkHourly holds background jobs: paused already, or the last hour's tokens reached HourlyLimit, which pauses them now (saved,
-// one alert, one audit line) until an administrator resumes them.
+// one audit line; the system log tells it) until an administrator resumes them.
 func (s *Service) checkHourly(ctx context.Context, job Job) error {
 	p, err := s.pause(ctx)
 	if err != nil {
@@ -254,12 +254,6 @@ func (s *Service) startPause(ctx context.Context, job Job, used, limit int) (*pa
 		return p, nil
 	}
 	s.cfg.Log.WarnContext(ctx, "ai: background AI jobs paused by the hourly limit", "tokens_last_hour", used, "hourly_limit", limit)
-	if s.cfg.Alert != nil {
-		text := fmt.Sprintf("The box used %s AI tokens in the last hour, more than the hourly limit of %s, so background AI jobs (research, automatic reading, response plans) are paused in case something keeps calling the AI. Questions a person asks still run. An administrator can check the AI activity log and resume them in Settings, AI, Safety limits.", number(used), number(limit))
-		if err := s.cfg.Alert(wctx, "ai-pause-"+p.At, "Background AI jobs are paused", text, true); err != nil && !errors.Is(err, ErrAlertOff) {
-			s.cfg.Log.WarnContext(ctx, "ai: could not send the alert of the pause", "error", err)
-		}
-	}
 	return p, nil
 }
 

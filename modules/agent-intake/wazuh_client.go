@@ -65,7 +65,7 @@ func errUnreachable(origin string) *wazuhErr {
 }
 
 func errAuth() *wazuhErr {
-	return &wazuhErr{422, "wazuh_auth", "Wazuh refused the user name or password. Check the read-only API user you created."}
+	return &wazuhErr{422, "wazuh_auth", wazuhRefusedMsg}
 }
 
 func errForbidden() *wazuhErr {

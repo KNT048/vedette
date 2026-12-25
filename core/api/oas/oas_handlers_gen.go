@@ -8428,6 +8428,14 @@ func (s *Server) handleCoreGetCoreAuditRequest(args [0]string, argsEscaped bool,
 					In:   "query",
 				}: params.User,
 				{
+					Name: "ip",
+					In:   "query",
+				}: params.IP,
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
+				{
 					Name: "group",
 					In:   "query",
 				}: params.Group,
@@ -8600,6 +8608,14 @@ func (s *Server) handleCoreGetCoreAuditExportRequest(args [0]string, argsEscaped
 					Name: "user",
 					In:   "query",
 				}: params.User,
+				{
+					Name: "ip",
+					In:   "query",
+				}: params.IP,
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
 				{
 					Name: "group",
 					In:   "query",
@@ -9494,6 +9510,494 @@ func (s *Server) handleCoreGetCoreGeneralRequest(args [0]string, argsEscaped boo
 	}
 
 	if err := encodeCoreGetCoreGeneralResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCoreGetCoreHealthLinesRequest handles core_get_core_health_lines operation.
+//
+// Technical warnings and errors of the box, folded by message, latest first.
+//
+// GET /core/health/lines
+func (s *Server) handleCoreGetCoreHealthLinesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CoreGetCoreHealthLinesOperation,
+			ID:   "core_get_core_health_lines",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CoreGetCoreHealthLinesOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeCoreGetCoreHealthLinesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *CoreGetCoreHealthLinesOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CoreGetCoreHealthLinesOperation,
+			OperationSummary: "Technical warnings and errors of the box, folded by message, latest first",
+			OperationID:      "core_get_core_health_lines",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "level",
+					In:   "query",
+				}: params.Level,
+				{
+					Name: "module",
+					In:   "query",
+				}: params.Module,
+				{
+					Name: "offset",
+					In:   "query",
+				}: params.Offset,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CoreGetCoreHealthLinesParams
+			Response = *CoreGetCoreHealthLinesOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCoreGetCoreHealthLinesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CoreGetCoreHealthLines(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CoreGetCoreHealthLines(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCoreGetCoreHealthLinesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCoreGetCoreHealthProblemsRequest handles core_get_core_health_problems operation.
+//
+// The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems
+// of accounts are left out for anyone but an administrator.
+//
+// GET /core/health/problems
+func (s *Server) handleCoreGetCoreHealthProblemsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CoreGetCoreHealthProblemsOperation,
+			ID:   "core_get_core_health_problems",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CoreGetCoreHealthProblemsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeCoreGetCoreHealthProblemsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *CoreGetCoreHealthProblemsOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CoreGetCoreHealthProblemsOperation,
+			OperationSummary: "The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems of accounts are left out for anyone but an administrator",
+			OperationID:      "core_get_core_health_problems",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "state",
+					In:   "query",
+				}: params.State,
+				{
+					Name: "level",
+					In:   "query",
+				}: params.Level,
+				{
+					Name: "area",
+					In:   "query",
+				}: params.Area,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "offset",
+					In:   "query",
+				}: params.Offset,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CoreGetCoreHealthProblemsParams
+			Response = *CoreGetCoreHealthProblemsOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCoreGetCoreHealthProblemsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CoreGetCoreHealthProblems(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CoreGetCoreHealthProblems(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCoreGetCoreHealthProblemsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCoreGetCoreHealthProblemsExportRequest handles core_get_core_health_problems_export operation.
+//
+// Export the system log to CSV with the same filters; the download is audited.
+//
+// GET /core/health/problems/export
+func (s *Server) handleCoreGetCoreHealthProblemsExportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CoreGetCoreHealthProblemsExportOperation,
+			ID:   "core_get_core_health_problems_export",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CoreGetCoreHealthProblemsExportOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeCoreGetCoreHealthProblemsExportParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CoreGetCoreHealthProblemsExportOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CoreGetCoreHealthProblemsExportOperation,
+			OperationSummary: "Export the system log to CSV with the same filters; the download is audited",
+			OperationID:      "core_get_core_health_problems_export",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "state",
+					In:   "query",
+				}: params.State,
+				{
+					Name: "level",
+					In:   "query",
+				}: params.Level,
+				{
+					Name: "area",
+					In:   "query",
+				}: params.Area,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CoreGetCoreHealthProblemsExportParams
+			Response = CoreGetCoreHealthProblemsExportOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCoreGetCoreHealthProblemsExportParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CoreGetCoreHealthProblemsExport(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CoreGetCoreHealthProblemsExport(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCoreGetCoreHealthProblemsExportResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -27361,10 +27865,10 @@ func (s *Server) handleFindingsGetFindingsDevicesIDFirstMatchRequest(args [1]str
 // handleFindingsGetFindingsFixesRequest handles findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
-// and Review read whole) is answered from a kept answer computed in the background: stale while a
-// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
-// error.total (lists ready). Any other list state is computed on the request.
+// the devices it applies to. The limit=1 count is answered from a kept answer computed in the
+// background, and so is the first page, narrowed by status or not, once it was asked for: stale while
+// a newer one is computed; on a box that never computed the count, 503 findings_preparing with
+// error.done and error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/fixes
 func (s *Server) handleFindingsGetFindingsFixesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27443,7 +27947,7 @@ func (s *Server) handleFindingsGetFindingsFixesRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsFixesOperation,
-			OperationSummary: "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
+			OperationSummary: "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The limit=1 count is answered from a kept answer computed in the background, and so is the first page, narrowed by status or not, once it was asked for: stale while a newer one is computed; on a box that never computed the count, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_fixes",
 			Body:             nil,
 			RawBody:          rawBody,

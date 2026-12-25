@@ -501,7 +501,7 @@ func NewWebhook(cfg WebhookConfig) (Sender, error) {
 func (*webhookSender) Type() Type { return Webhook }
 
 type webhookPayload struct {
-	Event    string      `json:"event"`          // incident.created, vuln.created, approval.requested or test
+	Event    string      `json:"event"`          // incident.created, incident.resolved, vuln.created, summary.daily, approval.requested or test
 	Kind     string      `json:"kind,omitempty"` // incidents: trap, bad_address, log_anomaly or unknown_device
 	ID       string      `json:"id"`
 	Severity string      `json:"severity"`
@@ -524,6 +524,13 @@ func newWebhookPayload(n Message, link string) webhookPayload {
 	case KindSummary:
 		event += ".daily"
 	}
+	if n.Resolved {
+		event = n.Kind + ".resolved"
+	}
+	id := n.ID
+	if n.Incident != "" {
+		id = n.Incident
+	}
 	devices := n.Devices
 	if devices == nil {
 		devices = []DeviceRef{}
@@ -532,7 +539,7 @@ func newWebhookPayload(n Message, link string) webhookPayload {
 	if more := n.moreLine(); more != "" { // the payload keeps its shape: the count is the last item, as "…and more" was
 		items = append(slices.Clone(items), more)
 	}
-	return webhookPayload{Event: event, Kind: n.IncidentKind, ID: n.ID, Severity: n.Severity, Title: n.Title, Devices: devices, What: n.What, Action: n.Action, Items: items, URL: link}
+	return webhookPayload{Event: event, Kind: n.IncidentKind, ID: id, Severity: n.Severity, Title: n.Title, Devices: devices, What: n.What, Action: n.Action, Items: items, URL: link}
 }
 
 // sign returns the signature header value for body at timestamp ts.

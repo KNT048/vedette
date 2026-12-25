@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -63,6 +64,9 @@ type Service struct {
 	mu     sync.Mutex
 	srvErr error // why the last start failed; nil while listening or stopped on purpose
 	srv    *http.Server
+	ln     net.Listener
+	again  func()         // Follow's resync, to open a listener that stopped by itself
+	retry  time.Duration  // startRetry; tests shorten it
 	bound  netip.AddrPort // the address the running listener has; zero while stopped
 }
 
@@ -84,7 +88,7 @@ func New(cfg Config) (*Service, error) {
 		cfg.Version = "dev"
 	}
 	return &Service{db: cfg.DB, audit: cfg.Audit, log: cfg.Log, now: cfg.Clock, src: cfg.Source, mods: cfg.Modules, listen: cfg.Listen,
-		version: cfg.Version, limits: newLimiter(cfg.Clock)}, nil
+		version: cfg.Version, limits: newLimiter(cfg.Clock), retry: startRetry}, nil
 }
 
 // Listening reports whether the listener is open, and why the last start failed (shown on Settings → MCP server, so an
@@ -140,22 +144,68 @@ func (s *Service) Start(ctx context.Context) error {
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return store.Detach(ctx) },
 	}
-	s.srv = srv
+	s.srv, s.ln = srv, ln
 	s.bound = netip.MustParseAddrPort(ln.Addr().String())
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.log.ErrorContext(ctx, "the MCP server stopped", "error", err)
+			s.died(ctx, srv, err)
 		}
 	}()
 	s.log.InfoContext(ctx, "MCP server listening", "address", s.bound.String())
 	return nil
 }
 
+// died records that the listener of srv stopped by itself, so the status says it, and asks Follow to open it again.
+func (s *Service) died(ctx context.Context, srv *http.Server, err error) {
+	s.mu.Lock()
+	if s.srv != srv { // stopped or replaced meanwhile
+		s.mu.Unlock()
+		return
+	}
+	s.srv, s.ln, s.bound = nil, nil, netip.AddrPort{}
+	s.srvErr = fmt.Errorf("mcpserver: the listener stopped: %w", err)
+	again := s.again
+	s.mu.Unlock()
+	_ = srv.Close()
+	if again != nil {
+		s.later(ctx, again)
+	}
+}
+
+// later runs fn after the retry delay, unless ctx ends first.
+func (s *Service) later(ctx context.Context, fn func()) {
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(s.retry):
+			fn()
+		}
+	}()
+}
+
+// HealthChecks reports a server that is turned on and not listening.
+func (s *Service) HealthChecks() []health.Check {
+	return []health.Check{{
+		Name: ModuleID + "/listener", Area: health.AreaBox, Module: ModuleID, Codes: []health.Code{"module.start_failed"},
+		Run: func(context.Context) ([]health.Problem, bool, error) {
+			listening, err := s.Listening()
+			if listening {
+				return nil, true, nil
+			}
+			if err == nil { // not opened yet since the start
+				return []health.Problem{{Code: "module.start_failed", ObjectID: ModuleID, Unknown: true}}, true, nil
+			}
+			return []health.Problem{{Code: "module.start_failed", ObjectID: ModuleID, Object: "MCP server", Detail: "Its port could not be opened.", Link: "/settings/mcp"}}, true, nil
+		},
+	}}
+}
+
 // Stop closes the listener and the open connections: every agent loses the connection (SYS-5). Tokens stay.
 func (s *Service) Stop(ctx context.Context) {
 	s.mu.Lock()
 	srv := s.srv
-	s.srv, s.bound, s.srvErr = nil, netip.AddrPort{}, nil
+	s.srv, s.ln, s.bound, s.srvErr = nil, nil, netip.AddrPort{}, nil
 	s.mu.Unlock()
 	if srv == nil {
 		return
@@ -179,13 +229,7 @@ func (s *Service) Follow(ctx context.Context, onChange func(func(id string, enab
 		}
 		if err := s.Start(ctx); err != nil {
 			s.log.ErrorContext(ctx, "the MCP server could not start; trying again in a while", "error", err)
-			go func() { // the port may be held for a moment (a restart); the page shows the error meanwhile
-				select {
-				case <-ctx.Done():
-				case <-time.After(startRetry):
-					resync()
-				}
-			}()
+			s.later(ctx, resync) // the port may be held for a moment (a restart); the page shows the error meanwhile
 		}
 	}
 	// Each change re-reads the switch under one lock, so a quick off-on-off cannot leave the port open in the wrong order.
@@ -194,6 +238,9 @@ func (s *Service) Follow(ctx context.Context, onChange func(func(id string, enab
 		defer s.follow.Unlock()
 		apply(s.mods.Enabled(ModuleID))
 	}
+	s.mu.Lock()
+	s.again = resync
+	s.mu.Unlock()
 	onChange(func(id string, _ bool) {
 		if id == ModuleID {
 			go resync() // OnChange subscribers must not block

@@ -1,7 +1,6 @@
 package ai_test
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -9,12 +8,11 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
 
-// alertingService is a second service over a's database and fake providers with Alert wired: its own requests are in its own health
-// (kept in memory since it started), and its budget-watch job is returned.
 // distinctItems is identifyItems with a version of its own, so the repeat limit of a background job (the same input many times a day)
 // never holds a call back.
 func distinctItems(n int) []ai.IdentifyItem {
@@ -23,30 +21,22 @@ func distinctItems(n int) []ai.IdentifyItem {
 	return it
 }
 
-func alertingService(t *testing.T, a *api, alerts *[]sentAlert) (*ai.Service, func(context.Context) error) {
+// secondService is a second service over a's database and fake providers: its own requests are in its own health (kept in
+// memory since it started).
+func secondService(t *testing.T, a *api) *ai.Service {
 	t.Helper()
 	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now,
-		Factory: a.fake.factory, Sleep: a.clock.sleep,
-		Alert: func(_ context.Context, id, title, text string, high bool) error {
-			*alerts = append(*alerts, sentAlert{id, title, text, high})
-			return nil
-		}})
+		Factory: a.fake.factory, Sleep: a.clock.sleep})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, j := range svc.Jobs() {
-		if j.Name == "budget-watch" {
-			return svc, j.Run
-		}
-	}
-	t.Fatal("no budget-watch job")
-	return nil, nil
+	return svc
 }
 
 // A profile can pass its connection test and still fail every real call (a gateway that cuts a long answer): GET /ai/profiles says
-// what its real calls of the last 24 hours did, the failed call's activity row names the profile, and the budget watch raises one
-// notice (one id a day) when every background call of the last hour failed.
-func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T) {
+// what its real calls of the last 24 hours did, the failed call's activity row names the profile, and the system log has
+// one problem when every call of the last hour failed.
+func TestProfileHealthTellsRealCallsAndAFailingProfileIsAProblem(t *testing.T) {
 	a := newAPI(t)
 	id := a.withProfile()
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":200}`, 200, "")
@@ -68,7 +58,6 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	if h := health(); h["calls"] != 1.0 || h["failed"] != 0.0 || h["last_ok"] == nil || h["last_failure"] != nil {
 		t.Fatalf("one answered call: %v", h)
 	}
-	var alerts []sentAlert
 	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 524, Message: "the gateway in front of the provider stopped waiting for its answer (HTTP 524)"})
 	// a minute apart (the pace of the automatic work), then past the hold a provider's refusal puts on the background calls
 	for _, gap := range []time.Duration{61 * time.Second, 16 * time.Minute, 61 * time.Minute} {
@@ -86,12 +75,9 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	if last := rows[len(rows)-1]; last.Profile != "Claude" {
 		t.Fatalf("the failed call's row must name the profile that failed: %+v", last)
 	}
-	// the notice: a service with Alert wired, its own requests (a restart starts the health empty: nothing to tell yet); a person's
-	// calls, which the hold a provider's refusal puts on the background calls does not stop
-	svc, watch := alertingService(t, a, &alerts)
-	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("no request since it started: no notice: %v %+v", err, alerts)
-	}
+	// the problem: a service of its own requests (a restart starts the health empty: nothing to tell yet); a person's calls,
+	// which the hold a provider's refusal puts on the background calls does not stop
+	svc := secondService(t, a)
 	a.fake.failWith("Claude", nil)
 	if _, err := svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(3)); err != nil {
 		t.Fatal(err)
@@ -101,23 +87,59 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 		a.clock.Add(61 * time.Second)
 		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(4))
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
-		t.Fatalf("an answer in the last hour: no notice: %v %+v", err, alerts)
+	if p := checked(t, svc, "ai/models"); len(p) != 0 && !p[0].Unknown {
+		t.Fatalf("an answer in the last hour: %+v", p)
 	}
 	a.clock.Add(55 * time.Minute) // the answer leaves the hour
 	for range 3 {
 		a.clock.Add(61 * time.Second)
 		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(5))
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 1 {
-		t.Fatalf("every request of the hour failed: one notice: %v %+v", err, alerts)
+	p := checked(t, svc, "ai/models")
+	if len(p) != 1 || p[0].Unknown || p[0].Object != "Claude" || !strings.Contains(p[0].Detail, "HTTP 524") {
+		t.Fatalf("problem %+v", p)
 	}
-	n := alerts[0]
-	if n.high || !strings.HasPrefix(n.id, "ai-profile-failing-") || !strings.HasSuffix(n.id, "-"+id) || !strings.Contains(n.title, `"Claude"`) ||
-		!strings.Contains(n.text, "HTTP 524") || !strings.Contains(n.text, "Settings, AI") {
-		t.Fatalf("notice %+v", n)
+	a.clock.Add(2 * time.Hour) // nothing asked since: nothing says it works
+	if p := checked(t, svc, "ai/models"); len(p) != 1 || !p[0].Unknown {
+		t.Fatalf("a quiet hour: %+v", p)
 	}
-	if err := watch(a.ctx()); err != nil || len(alerts) != 2 || alerts[1].id != n.id {
-		t.Fatalf("the next watch sends the same id (notify keeps one a day): %+v", alerts)
+	// A day with no request: nothing can answer any more, and what was open ends without saying it works.
+	a.clock.Add(25 * time.Hour)
+	for _, c := range a.svc.HealthChecks() {
+		if c.Name != "ai/models" {
+			continue
+		}
+		if got, known, err := c.Run(t.Context()); err != nil || !known || len(got) != 0 {
+			t.Fatalf("a day with no request: %+v, %v, %v", got, known, err)
+		}
+		if r, err := c.Ended(t.Context(), "ai.failing", id); err != nil || r != "quiet" {
+			t.Fatal(r, err)
+		}
+		if r, err := c.Ended(t.Context(), "ai.failing", "gone"); err != nil || r != "removed" {
+			t.Fatal(r, err)
+		}
 	}
+}
+
+// checked runs one health check of the service.
+
+func checked(t *testing.T, svc *ai.Service, name string) []health.Problem {
+	t.Helper()
+	reg := health.NewRegistry()
+	for _, c := range svc.HealthChecks() {
+		if err := reg.Add(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range reg.Checks() {
+		if c.Name == name {
+			p, known, err := c.Run(t.Context())
+			if err != nil || !known {
+				t.Fatal(known, err)
+			}
+			return p
+		}
+	}
+	t.Fatal("no check " + name)
+	return nil
 }

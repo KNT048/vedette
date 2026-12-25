@@ -308,7 +308,7 @@ func (s *Service) RunNow(ctx context.Context, key, by string) (string, error) {
 		if !saved {
 			rl = o.Default
 		}
-		id, skip, _, err := s.start(ctx, tx, o, Fire{ScheduleID: r.ID, OwnerKey: key, Subject: subject, Trigger: run.Manual, By: by, DueAt: s.now(), Rule: rl})
+		id, skip, _, _, err := s.start(ctx, tx, o, Fire{ScheduleID: r.ID, OwnerKey: key, Subject: subject, Trigger: run.Manual, By: by, DueAt: s.now(), Rule: rl})
 		if err != nil {
 			return err
 		}
@@ -317,7 +317,7 @@ func (s *Service) RunNow(ctx context.Context, key, by string) (string, error) {
 		}
 		runID = id
 		if saved && id != "" {
-			if _, err := tx.ExecContext(ctx, `UPDATE core_schedule SET last_run_id = ? WHERE id = ?`, id, r.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE core_schedule SET last_run_id = ?, skip_fault = 0, fault_streak = 0, fault_since = NULL WHERE id = ?`, id, r.ID); err != nil {
 				return fmt.Errorf("schedule: record the run: %w", err)
 			}
 		}

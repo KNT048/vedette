@@ -1,7 +1,6 @@
 package ai_test
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -118,19 +117,15 @@ func TestTheSameBackgroundRunIsRefusedPastTheRepeatLimit(t *testing.T) {
 	}
 }
 
-// Past the hourly limit background jobs pause (one alert, one audit line), on an unlimited box too; a person's question still runs;
+// Past the hourly limit background jobs pause (one problem, one audit line), on an unlimited box too; a person's question still runs;
 // an administrator resumes them and they run at once, the hour that paused them not counted again.
 func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
 	a := newAPI(t)
 	id := a.addProfile(cloudBody("Claude", keyA))["id"].(string)
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"response-plan": {id, ""}, "explain-finding": {id, ""}}), 200, "")
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"hourly_limit":30}`, 200, "")
-	var alerts []sentAlert // the service of the box with its alert channels, over the same settings
-	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now, Factory: a.fake.factory, Facts: a.facts,
-		Alert: func(_ context.Context, id, title, text string, high bool) error {
-			alerts = append(alerts, sentAlert{id, title, text, high})
-			return nil
-		}})
+	// the service of the box, over the same settings
+	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now, Factory: a.fake.factory, Facts: a.facts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +142,11 @@ func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
 			t.Fatalf("past the hourly limit: %v", err)
 		}
 	}
-	if a.fake.total() != calls || len(alerts) != 1 || !alerts[0].high || !strings.Contains(alerts[0].text, "34 AI tokens in the last hour, more than the hourly limit of 30") {
-		t.Fatalf("calls %d -> %d, alerts = %+v", calls, a.fake.total(), alerts)
+	if a.fake.total() != calls {
+		t.Fatalf("calls %d -> %d", calls, a.fake.total())
+	}
+	if p := checked(t, svc, "ai/pause"); len(p) != 1 || p[0].Code != "ai.paused" {
+		t.Fatalf("the system log says AI is paused: %+v", p)
 	}
 	got := a.want("GET", "/ai/config", "viewer", "", 200, "")
 	if p, _ := got["paused"].(map[string]any); p == nil || p["tokens"] != float64(34) || p["limit"] != float64(30) {

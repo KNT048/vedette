@@ -267,6 +267,7 @@ type Manager struct {
 	base    context.Context
 	stop    context.CancelCauseFunc
 	kick    chan struct{}
+	closing chan struct{}   // closed by Close: ends the retries of a module's stops
 	loop    sync.WaitGroup  // the dispatcher
 	runs    sync.WaitGroup  // the executing runs
 	bg      sync.WaitGroup  // the stops of a module turned off
@@ -285,7 +286,7 @@ func New(cfg Config) (*Manager, error) {
 		cfg.Clock = time.Now
 	}
 	return &Manager{cfg: cfg, kinds: map[string]Kind{}, lanes: map[string]LaneSpec{}, why: map[string]string{}, live: map[string]*executor{},
-		kick: make(chan struct{}, 1)}, nil
+		kick: make(chan struct{}, 1), closing: make(chan struct{})}, nil
 }
 
 // Register adds a kind of run. Call it before Start: the restart recovery resumes only the kinds it knows.
@@ -383,6 +384,7 @@ func (m *Manager) Close() {
 		return
 	}
 	m.closed = true
+	close(m.closing)
 	started := m.started
 	m.mu.Unlock()
 	m.bg.Wait() // no Add after closed is set: ModuleChanged checks it under mu
@@ -444,6 +446,11 @@ func (m *Manager) CreateTx(ctx context.Context, tx *sql.Tx, s Spec) (string, err
 		subKind, subID, subLabel, nullable(s.ParentID, 96), string(st), waitingFor, now, now, int(prio))
 	if err != nil {
 		return "", fmt.Errorf("run: create: %w", err)
+	}
+	if by != System {
+		if err := keepOrigin(ctx, tx, id); err != nil {
+			return "", err
+		}
 	}
 	for i, p := range s.Steps {
 		name := clip(p.Name, 200)

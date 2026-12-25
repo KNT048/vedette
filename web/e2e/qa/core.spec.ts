@@ -708,7 +708,7 @@ test.describe('data', () => {
   })
 })
 
-const SECTIONS = ['general', 'modules', 'users', 'audit', 'updates', 'privacy', 'mcp', 'data'] as const
+const SECTIONS = ['general', 'modules', 'users', 'updates', 'privacy', 'mcp', 'data'] as const
 
 test.describe('viewer and operator roles', () => {
   for (const [email, role] of [[SAMPLE.viewer, 'viewer'], [SAMPLE.operator, 'operator']] as const) {
@@ -716,8 +716,12 @@ test.describe('viewer and operator roles', () => {
       test.setTimeout(150_000)
       const errors = collectErrors(page)
       await sampleAs(page, email)
-      const adminOnly = ['users', 'audit', 'mcp', 'data']
-      const label: Record<string, string> = { users: 'Users', audit: 'Audit log', mcp: 'MCP server', data: 'Data' }
+      const adminOnly = ['users', 'mcp', 'data']
+      const label: Record<string, string> = { users: 'Users', mcp: 'MCP server', data: 'Data' }
+      // the audit log is a tab of the System log, for administrators only
+      await page.goto('/settings/audit')
+      await expect(page.getByRole('heading', { level: 1, name: 'System log' })).toBeVisible()
+      await expect(page.getByRole('tab', { name: 'Audit log' })).toHaveCount(0)
       for (const sec of SECTIONS) {
         await page.goto(`/settings/${sec}`)
         await expect(page.getByRole('heading', { level: 1 }).or(page.getByText(/needs a higher role/)).first()).toBeVisible()

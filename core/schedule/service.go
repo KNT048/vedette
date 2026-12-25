@@ -54,12 +54,20 @@ var (
 )
 
 // SkipError is an owner's refusal to start: Reason says why, for the person ("Scanning is off").
-type SkipError struct{ Reason string }
+type SkipError struct {
+	Reason string
+	// Fault says something is broken (the worker is gone, a key is refused), not that a person chose it (a module or a feature
+	// is off): skips of this kind in a row are counted and become a problem.
+	Fault bool
+}
 
 func (e *SkipError) Error() string { return "schedule: skipped: " + e.Reason }
 
 // Skip returns the error an owner's Start gives when it does not start this time.
 func Skip(reason string) error { return &SkipError{Reason: reason} }
+
+// Fault is Skip for something that is broken.
+func Fault(reason string) error { return &SkipError{Reason: reason, Fault: true} }
 
 // HoldError is an owner's refusal that is expected to pass (a check is running, the scanner is not ready): the due time is not used
 // up, it stays due and the owner is asked again at the next tick, and the reason shows meanwhile.
@@ -382,6 +390,7 @@ func (s *Service) fire(ctx context.Context, key string, now time.Time) error {
 		// A pause that has ended stays stored: an interval paused until a time keeps the asked times that start at its end.
 		last, merged := started(r.Rule, *r.NextDueAt, now, r.UpdatedAt, r.PausedUntil, boxZone(org))
 		skip, runID, held := "", "", false
+		var fault, overlap bool
 		o, subject, ok := s.owner(key)
 		switch {
 		case merged:
@@ -397,9 +406,10 @@ func (s *Service) fire(ctx context.Context, key string, now time.Time) error {
 			}
 			if since != nil {
 				skip = "The run it started at " + orgtime.Stamp(*since, boxZone(org)) + " had not ended."
+				overlap = true
 				break
 			}
-			runID, skip, held, err = s.start(ctx, tx, o, Fire{ScheduleID: r.ID, OwnerKey: key, Subject: subject, Trigger: run.Schedule, By: run.System, DueAt: *r.NextDueAt, Rule: r.Rule, First: r.LastDueAt == nil})
+			runID, skip, fault, held, err = s.start(ctx, tx, o, Fire{ScheduleID: r.ID, OwnerKey: key, Subject: subject, Trigger: run.Schedule, By: run.System, DueAt: *r.NextDueAt, Rule: r.Rule, First: r.LastDueAt == nil})
 			if err != nil {
 				return err
 			}
@@ -413,7 +423,17 @@ func (s *Service) fire(ctx context.Context, key string, now time.Time) error {
 		if runID != "" {
 			r.LastRunID = &runID
 		}
-		r.LastSkipReason, r.LastSkipAt = nil, nil
+		r.LastSkipReason, r.LastSkipAt, r.SkipFault = nil, nil, false
+		switch {
+		case fault:
+			r.SkipFault = true
+			if r.FaultStreak == 0 {
+				r.FaultSince = &now
+			}
+			r.FaultStreak++
+		case !merged && !overlap: // a start, or a skip a person chose: the row of faults ends. A run still going says nothing.
+			r.FaultStreak, r.FaultSince = 0, nil
+		}
 		if skip != "" {
 			skip = clip(skip, 300)
 			r.LastSkipReason, r.LastSkipAt = &skip, &now
@@ -460,37 +480,37 @@ func liveRun(ctx context.Context, tx *sql.Tx, id *string) (*time.Time, error) {
 }
 
 // start calls an owner's Start inside a savepoint, so a failed start leaves nothing behind. A Skip comes back as the reason; any
-// other error is logged and recorded as a skip that says the start failed.
-func (s *Service) start(ctx context.Context, tx *sql.Tx, o Owner, f Fire) (runID, skip string, held bool, err error) {
+// other error is logged and recorded as a skip that says the start failed, which is a fault.
+func (s *Service) start(ctx context.Context, tx *sql.Tx, o Owner, f Fire) (runID, skip string, fault, held bool, err error) {
 	if _, err := tx.ExecContext(ctx, `SAVEPOINT schedule_start`); err != nil {
-		return "", "", false, fmt.Errorf("schedule: savepoint: %w", err)
+		return "", "", false, false, fmt.Errorf("schedule: savepoint: %w", err)
 	}
 	id, serr := o.Start(ctx, tx, f)
 	if serr != nil {
 		if _, err := tx.ExecContext(ctx, `ROLLBACK TO schedule_start`); err != nil {
-			return "", "", false, fmt.Errorf("schedule: roll back a failed start: %w", err)
+			return "", "", false, false, fmt.Errorf("schedule: roll back a failed start: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `RELEASE schedule_start`); err != nil {
-			return "", "", false, fmt.Errorf("schedule: release: %w", err)
+			return "", "", false, false, fmt.Errorf("schedule: release: %w", err)
 		}
 		var sk *SkipError
 		if errors.As(serr, &sk) {
-			return "", sk.Reason, false, nil
+			return "", sk.Reason, sk.Fault, false, nil
 		}
 		var hd *HoldError
 		if errors.As(serr, &hd) {
 			if f.Trigger == run.Manual { // a person's run once now is refused, not kept
-				return "", hd.Reason, false, nil
+				return "", hd.Reason, false, false, nil
 			}
-			return "", hd.Reason, true, nil
+			return "", hd.Reason, false, true, nil
 		}
 		s.cfg.Log.ErrorContext(ctx, "schedules: could not start", "schedule", f.OwnerKey, "error", serr)
-		return "", "It could not start; the box log has the error.", false, nil
+		return "", "It could not start; the box log has the error.", true, false, nil
 	}
 	if _, err := tx.ExecContext(ctx, `RELEASE schedule_start`); err != nil {
-		return "", "", false, fmt.Errorf("schedule: release: %w", err)
+		return "", "", false, false, fmt.Errorf("schedule: release: %w", err)
 	}
-	return id, "", false, nil
+	return id, "", false, false, nil
 }
 
 // clip cuts s to at most n characters.

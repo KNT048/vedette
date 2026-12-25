@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -77,17 +78,15 @@ func feedsService(d deps) (*feeds.Service, error) {
 		wake := d.Wake
 		fd.OlderLoaded = func(context.Context) { wake("findings", "reconcile") }
 	}
-	// The alert of the CISA list (both copies failing at two checks in a row, or six checks old) and its "up to date
-	// again" go to the admins' alert channels through notify's system notice path, as the AI budget and activity-log alerts do
-	// (cmd/vedette/ai.go): an incident-kind notice. The alert is critical (#946 r1: a channel set to critical only carries exactly the
-	// KEV alerts that stop when the list breaks), the recovery high. newNotify is read at send time (notify is built after feeds).
-	// Notify off: ErrAlertOff, the watch tries again at its next tick.
-	fd.Alert = func(ctx context.Context, id, title, text string, critical bool) error {
-		sev := notify.High
-		if critical {
-			sev = notify.Critical
+	// The one notice the feeds send themselves: a release held for an administrator to decide. The CISA list's and the other
+	// sources' silence is reported by the system log from the state their watches keep (modules/feeds/health.go), so their
+	// notices stop here: told twice otherwise. newNotify is read at send time (notify is built after feeds). Notify off:
+	// ErrAlertOff.
+	fd.Alert = func(ctx context.Context, id, title, text string, _ bool) error {
+		if !strings.HasPrefix(id, feeds.HeldNoticePrefix) {
+			return nil
 		}
-		err := newNotify(&d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: sev, Title: title, What: text, At: d.Clock()})
+		err := newNotify(&d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: notify.High, Title: title, What: text, At: d.Clock()})
 		if errors.Is(err, notify.ErrModuleOff) {
 			return fmt.Errorf("%w: %w", feeds.ErrAlertOff, err)
 		}

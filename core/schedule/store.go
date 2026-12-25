@@ -60,6 +60,11 @@ type row struct {
 	LastSkipAt                *time.Time
 	UpdatedBy                 string
 	UpdatedAt                 time.Time
+	// SkipFault says the last skip was for something broken; FaultStreak counts such skips since the last start (or choice),
+	// and FaultSince is when the first of them was (skipped, streak).
+	SkipFault   bool
+	FaultStreak int
+	FaultSince  *time.Time
 }
 
 // Reference is the time a calendar rule's next due time counts from: the latest of when it last came due, when a person last
@@ -99,7 +104,8 @@ func (r row) due(org string) *time.Time {
 }
 
 const rowColumns = `id, owner_module, owner_key, enabled, paused_until, freq, every_minutes, at_time, weekdays, month_day, once_at, tz,
-	window_mode, window_days, window_from, window_to, next_due_at, last_due_at, last_run_id, last_skip_reason, last_skip_at, updated_by, updated_at`
+	window_mode, window_days, window_from, window_to, next_due_at, last_due_at, last_run_id, last_skip_reason, last_skip_at, updated_by, updated_at,
+	skip_fault, fault_streak, fault_since`
 
 func parseTS(s string) (time.Time, error) {
 	t, err := time.Parse("2006-01-02T15:04:05.000Z", s)
@@ -155,11 +161,14 @@ func scanRow(sc scanner) (row, error) {
 		enabled                                                     int
 		paused, at, weekdays, onceAt, wdays, wfrom, wto, next, last sql.NullString
 		lastRun, skipReason, skipAt                                 sql.NullString
+		faultSince                                                  sql.NullString
+		skipFault                                                   int
 		every, monthDay                                             sql.NullInt64
 		freq, storedTZ, mode, updatedAt                             string
 	)
 	err := sc.Scan(&r.ID, &r.OwnerModule, &r.OwnerKey, &enabled, &paused, &freq, &every, &at, &weekdays, &monthDay, &onceAt, &storedTZ,
-		&mode, &wdays, &wfrom, &wto, &next, &last, &lastRun, &skipReason, &skipAt, &r.UpdatedBy, &updatedAt)
+		&mode, &wdays, &wfrom, &wto, &next, &last, &lastRun, &skipReason, &skipAt, &r.UpdatedBy, &updatedAt,
+		&skipFault, &r.FaultStreak, &faultSince)
 	if err != nil {
 		return row{}, err
 	}
@@ -193,6 +202,10 @@ func scanRow(sc scanner) (row, error) {
 		return row{}, err
 	}
 	r.LastRunID, r.LastSkipReason = nullString(lastRun), nullString(skipReason)
+	r.SkipFault = skipFault == 1
+	if r.FaultSince, err = parseNullTS(faultSince); err != nil {
+		return row{}, err
+	}
 	return r, nil
 }
 
@@ -247,17 +260,19 @@ func upsert(ctx context.Context, tx *sql.Tx, r row, org string) error {
 	r.NextDueAt = r.due(org)
 	rl := r.Rule
 	_, err := tx.ExecContext(ctx, `INSERT INTO core_schedule (`+rowColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (owner_key) DO UPDATE SET enabled = excluded.enabled, paused_until = excluded.paused_until, freq = excluded.freq,
 			every_minutes = excluded.every_minutes, at_time = excluded.at_time, weekdays = excluded.weekdays,
 			month_day = excluded.month_day, once_at = excluded.once_at, tz = excluded.tz, window_mode = excluded.window_mode,
 			window_days = excluded.window_days, window_from = excluded.window_from, window_to = excluded.window_to,
 			next_due_at = excluded.next_due_at, last_due_at = excluded.last_due_at, last_run_id = excluded.last_run_id,
 			last_skip_reason = excluded.last_skip_reason, last_skip_at = excluded.last_skip_at, updated_by = excluded.updated_by,
-			updated_at = excluded.updated_at`,
+			updated_at = excluded.updated_at, skip_fault = excluded.skip_fault, fault_streak = excluded.fault_streak,
+			fault_since = excluded.fault_since`,
 		r.ID, r.OwnerModule, r.OwnerKey, r.Enabled, ts(r.PausedUntil), string(rl.Freq), rl.EveryMinutes, rl.At, jsonList(rl.Weekdays),
 		rl.MonthDay, ts(rl.OnceAt), rl.TZ, string(rl.Window), jsonList(rl.WindowDays), rl.WindowFrom, rl.WindowTo,
-		ts(r.NextDueAt), ts(r.LastDueAt), r.LastRunID, r.LastSkipReason, ts(r.LastSkipAt), r.UpdatedBy, store.FormatTS(r.UpdatedAt))
+		ts(r.NextDueAt), ts(r.LastDueAt), r.LastRunID, r.LastSkipReason, ts(r.LastSkipAt), r.UpdatedBy, store.FormatTS(r.UpdatedAt),
+		r.SkipFault, r.FaultStreak, ts(r.FaultSince))
 	if err != nil {
 		return fmt.Errorf("schedule: save %s: %w", r.OwnerKey, err)
 	}

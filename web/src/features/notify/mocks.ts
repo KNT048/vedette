@@ -35,12 +35,21 @@ const rules = collection<{ quiet: Quiet }>('notify_rules', () => ({
   quiet: { enabled: true, from: '22:00', to: '06:30', allow_critical: true },
 }))
 // Alert triggers: the box's defaults (modules/notify/triggers.go defaultTriggers), the stored rule over them.
-const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium']] as const)
+const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium'], ['system', true, 'high']] as const)
   .map(([id, on, min]) => ({ id, on, min, default_on: on, default_min: min }))
+// A few of the box's catalogue (core/health), as GET /notify/channels lists it: most serious first.
+const SYSTEM_PROBLEMS = [
+  { level: 'critical', title: 'Vedette cannot save data' },
+  { level: 'critical', title: 'A sensor is not working' },
+  { level: 'high', title: 'The backup failed' },
+  { level: 'high', title: 'A log source went silent', when: 'a firewall' },
+  { level: 'medium', title: 'A log source went silent', when: 'another source' },
+  { level: 'low', title: 'A data source is failing', when: 'another source' },
+]
 const triggers = collection<AlertTriggerView[]>('notify_triggers', () => TRIGGER_DEFAULTS.map((t) => ({ ...t })))
 // The vulnerability trigger: on or off only (a finding alerts only when exploited, always Critical).
 const vulnTrigger = collection<{ on: boolean; default_on: boolean }>('notify_vuln_trigger', () => ({ on: true, default_on: true }))
-const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen' }
+const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
 const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on' : `on from ${t.min}`)
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
@@ -65,6 +74,22 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
 }, () => [])
 
 interface StoredIncident extends Omit<Incident, 'devices'> { asset_ids: string[] }
+/** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
+export function systemIncidents(): StoredIncident[] {
+  return [
+    { id: 'in-sys-1', kind: 'system', attempt: false, link: '/logs?tab=sources', title: 'A log source went silent: SRV-FILE', asset_ids: ['a-srvfile'], severity: 'medium', status: 'new', first_seen: daysAgo(3), last_seen: daysAgo(3), count: 1,
+      what: 'What happens on it is not seen. No line since it stopped sending.', action: 'Check the device is on and still sends its logs to this box.',
+      sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false,
+      not_sent: { reason: 'trigger_off', text: 'Not sent: your alert settings send problems of Vedette from high.' } },
+    { id: 'in-sys-2', kind: 'system', attempt: false, link: '/settings/updates', title: 'A security fix for Vedette is out', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 20), last_seen: daysAgo(0, 20), count: 1,
+      what: 'Your version has a known weakness.', action: 'Update Vedette.',
+      sends: [s('sd-sys-2', 'telegram', 'chat -1002145678901', daysAgo(0, 20))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
+    { id: 'in-sys-3', kind: 'system', attempt: false, link: '/settings/channels', title: 'An alert channel is failing: Email', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 5), last_seen: daysAgo(0, 5), count: 1,
+      what: 'Alerts sent there do not arrive. The SMTP server rejected the login (code 535).', action: 'Check the channel\'s settings and send a test message.',
+      sends: [s('sd-sys-3', 'telegram', 'chat -1002145678901', daysAgo(0, 5))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
+  ]
+}
+
 const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   const p = (iso: string, h: number) => new Date(new Date(iso).getTime() + h * 36e5).toISOString()
   const t4 = daysAgo(1, 1), t5 = daysAgo(4), t6 = daysAgo(0, 0.2), t7 = daysAgo(0, 1), t8 = daysAgo(2)
@@ -103,6 +128,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
       not_sent: { reason: 'first_run_summary', text: 'Not sent on its own: it was in the first-run summary sent at 10:00.' } },
     // Long names and failed email, to check the list at 1280 px: a hostname with a domain, a range of times, an email that failed
     // Extra rows for the sample UI only (make dev); the tests count the incidents above.
+    ...(import.meta.env.MODE === 'test' ? [] : systemIncidents()),
     ...(import.meta.env.MODE === 'test' ? [] : ['File token Passwords', 'File token Payroll-2026', 'File token VPN-setup', 'SSH trap', 'FTP trap', 'URL token Router admin']).map((what, n): StoredIncident => {
       const t = daysAgo(0, 3 + n)
       return { id: `al-long-${n}`, kind: 'trap', attempt: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
@@ -692,7 +718,7 @@ export const handlers = [
   http.get(`${API}/notify/channels`, () => {
     const denied = guard('admin'); if (denied) return denied
     const cur = channels.get()
-    return HttpResponse.json({ channels: CHANNEL_TYPES.map((t) => pub(cur.find((c) => c.type === t) ?? blank(t))), ...rules.get(), triggers: triggers.get(), vulnerability_trigger: vulnTrigger.get(), email_code_users: emailCodeUserCount() })
+    return HttpResponse.json({ channels: CHANNEL_TYPES.map((t) => pub(cur.find((c) => c.type === t) ?? blank(t))), ...rules.get(), triggers: triggers.get(), vulnerability_trigger: vulnTrigger.get(), system_problems: SYSTEM_PROBLEMS, email_code_users: emailCodeUserCount() })
   }),
 
   http.put(`${API}/notify/channels/:type`, async ({ params, request }) => {

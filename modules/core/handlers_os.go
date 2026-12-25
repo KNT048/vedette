@@ -60,8 +60,11 @@ type OSHandlers struct {
 	// guardFile is <core_data>/restore-guard.json: the guard of the latest restore (endRestoredSessions).
 	guardFile string
 	zone      func(context.Context) (string, error)
-	log       *slog.Logger
-	now       func() time.Time
+	// osNext and osBusy are the own os.check's: not before, and how often in a row the host was busy (os_autocheck.go).
+	osNext time.Time
+	osBusy int
+	log    *slog.Logger
+	now    func() time.Time
 	// loadTimeout bounds one shared read of the host (loadTimeout, shorter in tests).
 	loadTimeout time.Duration
 
@@ -97,9 +100,8 @@ type OSHandlers struct {
 	setup   *APIHandlers // the setup code gate, the first-run lock and the migrations of the first-run restore (restore_upload.go)
 	keyPath string       // the master key file, for its download (POST /core/data/key)
 
-	runMgr     *corerun.Manager                                        // OSConfig.Runs
-	alert      func(ctx context.Context, id, title, text string) error // OSConfig.Alert
-	backupWait time.Duration                                           // OSConfig.BackupWait, or backupWaitPoll
+	runMgr     *corerun.Manager // OSConfig.Runs
+	backupWait time.Duration    // OSConfig.BackupWait, or backupWaitPoll
 }
 
 // stateTTL is how long GET /core/updates/os may answer from one read of the host: the host allows 60 requests a
@@ -163,12 +165,10 @@ type OSConfig struct {
 	ModuleOn func(id string) bool
 
 	// Scheduled backups (backup_scheduled.go). Runs is the box's run manager: the backup run's kind is registered on it
-	// (BackupRunKind) and the Data page reads the latest runs from it; nil: no scheduled backup status. Alert sends a notice to the
-	// administrators' alert channels (wiring: notify's system notice path); nil sends none, and an error is only logged.
+	// (BackupRunKind) and the Data page reads the latest runs from it; nil: no scheduled backup status.
 	// BackupWait is how often a scheduled backup that waits for an update, an OS install or a restore looks again; 0 =
 	// backupWaitPoll (tests shorten it).
 	Runs       *corerun.Manager
-	Alert      func(ctx context.Context, id, title, text string) error
 	BackupWait time.Duration
 }
 
@@ -181,7 +181,7 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 		c.Clock = time.Now
 	}
 	h := &OSHandlers{gate: c.Gate, db: c.DB, auth: c.Auth, audit: c.Audit, host: c.Host, zone: c.Zone, log: c.Log, now: c.Clock, loadTimeout: loadTimeout, started: time.Now(), installed: c.Installed, setup: c.Setup, keyPath: c.KeyPath, moduleOn: c.ModuleOn,
-		runMgr: c.Runs, alert: c.Alert, backupWait: c.BackupWait}
+		runMgr: c.Runs, backupWait: c.BackupWait}
 	if h.backupWait <= 0 {
 		h.backupWait = backupWaitPoll
 	}
@@ -289,10 +289,7 @@ func (h *OSHandlers) act(ctx context.Context, c caller, admin bool, action, targ
 		return err
 	}
 	if err := fn(id, actorLabel(c.Email, c.ID)); err != nil {
-		code := "error"
-		if ae, ok := apierr.As(err); ok {
-			code = ae.Code
-		}
+		code := errorCode(err)
 		fctx := store.Detach(ctx) // the failure of a cancelled request is still worth its row
 		if rerr := h.record(fctx, c, false, action+"_failed", target, code); rerr != nil {
 			h.log.ErrorContext(ctx, "core: could not audit a failed host call", "action", action, "error", rerr)
@@ -300,6 +297,14 @@ func (h *OSHandlers) act(ctx context.Context, c caller, admin bool, action, targ
 		return err
 	}
 	return nil
+}
+
+// errorCode is what the audit line of a failed host call says.
+func errorCode(err error) string {
+	if ae, ok := apierr.As(err); ok {
+		return ae.Code
+	}
+	return "error"
 }
 
 // ---- settings ----

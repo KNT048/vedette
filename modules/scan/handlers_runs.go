@@ -84,8 +84,15 @@ func (h *ScanHandlers) ScanGetScansProbes(ctx context.Context) (*oas.ScanGetScan
 
 // ScanGetScansProbesCsv implements scan_get_scans_probes_csv (viewer).
 func (h *ScanHandlers) ScanGetScansProbesCsv(ctx context.Context) (oas.ScanGetScansProbesCsvOK, error) {
+	user, err := actor(ctx)
+	if err != nil {
+		return oas.ScanGetScansProbesCsvOK{}, err
+	}
 	r, err := h.svc.ProbesCSV(ctx)
 	if err != nil {
+		return oas.ScanGetScansProbesCsvOK{}, err
+	}
+	if err := h.svc.auditProbeExport(ctx, user); err != nil { // a download is recorded before the file leaves
 		return oas.ScanGetScansProbesCsvOK{}, err
 	}
 	return oas.ScanGetScansProbesCsvOK{Data: r}, nil

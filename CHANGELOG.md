@@ -9,6 +9,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - The source package's version of Ubuntu and Debian packages comes with the next report of each device; until then a package whose program has a version of its own can still show as undecided.
 
 ### Added
+- Vedette reports its own problems: what worked and has stopped (a silent log source, a failed backup, update or scan, a full disk, a sensor, trap, agent or channel in trouble, and more) is listed in Settings, System log, with since when and what to do, and told through your alert channels from the level you choose. It says when it works again. The same problem is told once.
+- The audit log records the address and the way each action came in, and refused requests. It is now a tab of System log, beside the warnings and errors of the box.
+- Vedette looks for operating system updates once a day while update checks are on, and retries a scheduled report that reached nobody.
 - The search in the top bar (⌘K or Ctrl+K) also opens pages, settings and common actions such as "Add a device", and lists the pages opened last. A product, an address or a CVE is looked up as before.
 - Reports open with a page for management that fits one A4 sheet: how many devices run software attackers are known to exploit, what has to be decided and why, what nobody has explained, and what the plan removes. A work plan for IT follows, one row per update under its device. Each recipient gets the full report or the management page alone, and an operator can leave a decision out or add a note before the report goes.
 - Alerts that did not arrive can be marked as seen, in the status at the top right or in Delivery history: the warning leaves Home and the top bar, the message stays listed with who marked it, and a new failure warns again.
@@ -36,7 +39,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Turning off or removing the email channel or a connection names what stops working.
 - Wrong IP addresses, ports, email addresses and URLs are pointed out when you leave the field.
 - "Copy from another device" can be searched, and a device's IP and MAC addresses can be copied.
-- Findings → Needs review says who moves each CVE next: Needs you, AI answers, AI is reading, Waiting (the distribution or NVD has not finished with it) and No answer yet (no published source says whether your version is affected). The number on the tab, on a device and on Home counts only what needs a person. CVEs of a program that needs an update anyway are folded under the list and checked again after it. This replaces "Waiting for data".
+- Findings → Needs review says who moves each CVE next: Needs you, AI answers, AI is reading, Waiting (the distribution or NVD has not finished with it) and No answer yet (Vedette found no published answer for your version). The number on the tab, on a device and on Home counts only what needs a person. CVEs of a program that needs an update anyway are folded under the list and checked again after it. This replaces "Waiting for data".
 - Not affected, Accept risk and Mitigated answer the CVEs you see (the chosen group and search), and the button says how many.
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 

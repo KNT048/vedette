@@ -66,6 +66,7 @@ var defaultTriggers = []Trigger{
 	{ID: string(IncidentBadAddress), On: true, Min: High},
 	{ID: string(IncidentLogAnomaly), On: true, Min: High},
 	{ID: string(IncidentUnknownDevice), On: false, Min: Medium},
+	{ID: string(IncidentSystem), On: true, Min: High},
 }
 
 // triggerNames are the words the not-sent reasons and the audit use for each trigger.
@@ -76,6 +77,7 @@ var triggerNames = map[string]string{
 	string(IncidentBadAddress):    "connection to a known-bad address",
 	string(IncidentLogAnomaly):    "log anomaly",
 	string(IncidentUnknownDevice): "new device seen",
+	string(IncidentSystem):        "Vedette's own problems",
 }
 
 // Triggers is the stored rule of every trigger: the defaults with the administrator's changes over them.
@@ -187,6 +189,14 @@ func triggerWords(t Trigger) string {
 // minimum of critical, high, medium or low; vuln, when not nil, turns the vulnerability trigger on or off (it is never in `in`); a trigger
 // left out keeps its rule. The audit entry names each change, old and new.
 func (s *Service) SaveTriggers(ctx context.Context, actor string, in []Trigger, vuln *VulnTrigger) (TriggersView, error) {
+	v, err := s.saveTriggers(ctx, actor, in, vuln)
+	if err == nil {
+		s.alertSettingsChanged()
+	}
+	return v, err
+}
+
+func (s *Service) saveTriggers(ctx context.Context, actor string, in []Trigger, vuln *VulnTrigger) (TriggersView, error) {
 	seen := map[string]bool{}
 	for _, t := range in {
 		if _, ok := triggerNames[t.ID]; !ok || t.ID == TriggerVuln {

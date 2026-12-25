@@ -646,6 +646,34 @@ func (UnimplementedHandler) CoreGetCoreGeneral(ctx context.Context) (r *CoreGetC
 	return r, ht.ErrNotImplemented
 }
 
+// CoreGetCoreHealthLines implements core_get_core_health_lines operation.
+//
+// Technical warnings and errors of the box, folded by message, latest first.
+//
+// GET /core/health/lines
+func (UnimplementedHandler) CoreGetCoreHealthLines(ctx context.Context, params CoreGetCoreHealthLinesParams) (r *CoreGetCoreHealthLinesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CoreGetCoreHealthProblems implements core_get_core_health_problems operation.
+//
+// The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems
+// of accounts are left out for anyone but an administrator.
+//
+// GET /core/health/problems
+func (UnimplementedHandler) CoreGetCoreHealthProblems(ctx context.Context, params CoreGetCoreHealthProblemsParams) (r *CoreGetCoreHealthProblemsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CoreGetCoreHealthProblemsExport implements core_get_core_health_problems_export operation.
+//
+// Export the system log to CSV with the same filters; the download is audited.
+//
+// GET /core/health/problems/export
+func (UnimplementedHandler) CoreGetCoreHealthProblemsExport(ctx context.Context, params CoreGetCoreHealthProblemsExportParams) (r CoreGetCoreHealthProblemsExportOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CoreGetCoreLogsExport implements core_get_core_logs_export operation.
 //
 // Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad
@@ -2041,10 +2069,10 @@ func (UnimplementedHandler) FindingsGetFindingsDevicesIDFirstMatch(ctx context.C
 // FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
-// and Review read whole) is answered from a kept answer computed in the background: stale while a
-// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
-// error.total (lists ready). Any other list state is computed on the request.
+// the devices it applies to. The limit=1 count is answered from a kept answer computed in the
+// background, and so is the first page, narrowed by status or not, once it was asked for: stale while
+// a newer one is computed; on a box that never computed the count, 503 findings_preparing with
+// error.done and error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/fixes
 func (UnimplementedHandler) FindingsGetFindingsFixes(ctx context.Context, params FindingsGetFindingsFixesParams) (r *FindingsGetFindingsFixesOK, _ error) {

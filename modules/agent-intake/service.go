@@ -21,6 +21,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/conn"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/orgtime"
 	coreschedule "github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -44,6 +45,7 @@ const (
 // Config is what New needs. DB, Audit, Sink, Software and Approver are required. Secrets and Conn are the Wazuh pull's (slice 4):
 // without both, its routes answer 501 and its job does nothing.
 type Config struct {
+	Zone     orgtime.Source // the organization's time zone of the times in the system log (orgtime); nil: UTC
 	DB       *store.DB
 	Audit    *audit.Log
 	Sink     observe.Sink         // the inventory: device observations (core/observe)
@@ -70,10 +72,11 @@ type Config struct {
 
 // Service is the osquery intake. Create it with New.
 type Service struct {
-	cfg  Config
-	db   *store.DB
-	fail *failLimiter
-	node *nodeLimiter
+	started time.Time // when this process built the service: a silence is only known after listening (health.go)
+	cfg     Config
+	db      *store.DB
+	fail    *failLimiter
+	node    *nodeLimiter
 
 	warnMu   sync.Mutex // guards lastWarn and replaced
 	lastWarn map[string]time.Time
@@ -103,7 +106,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	s := &Service{cfg: cfg, db: cfg.DB, lastWarn: map[string]time.Time{}, replaced: map[string]*replaceState{}, mirror: make(chan struct{}, maxMirrorDownloads), mirrorBy: map[string]bool{}, chunkWait: mirrorChunkWait, maxDownload: mirrorMaxTime}
+	s := &Service{cfg: cfg, db: cfg.DB, started: cfg.Clock().UTC(), lastWarn: map[string]time.Time{}, replaced: map[string]*replaceState{}, mirror: make(chan struct{}, maxMirrorDownloads), mirrorBy: map[string]bool{}, chunkWait: mirrorChunkWait, maxDownload: mirrorMaxTime}
 	s.fail = newFailLimiter(s.now)
 	s.node = newNodeLimiter(s.now)
 	s.wazuhSleep, s.wazuhPace = sleepCtx, wazuhPace

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ type SendRecord struct {
 	Limited    bool
 	RetryAfter time.Duration
 	Delayed    bool // the history row of a message held back by a rate limit; it is sent again by itself
+	// Refused: the provider refused the sign-in, so the channel is failing at once (healthchecks.go).
+	Refused bool
 }
 
 // Deliver makes one attempt through s and always returns its record (INV-6:
@@ -49,6 +52,9 @@ func Deliver(ctx context.Context, id string, s channel.Sender, m channel.Message
 	}
 	if err != nil {
 		rec.Error = friendlyError(err)
+		var si *channel.SignInError
+		var st *channel.StatusError
+		rec.Refused = errors.As(err, &si) || errors.As(err, &st) && st.Code == http.StatusUnauthorized
 		var rl *channel.RateLimitError
 		if errors.As(err, &rl) {
 			rec.Limited, rec.RetryAfter = true, rl.Wait

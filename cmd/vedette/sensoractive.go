@@ -186,7 +186,7 @@ func sensorActiveJobs(d deps) []jobs.Job {
 		return nil
 	}
 	return []jobs.Job{
-		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick},
+		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick, Limit: 24 * time.Hour},
 		// the UPnP description reads: any time of day, bounded by their own rate (INV-47), apart from the window's tick, which may run for hours
 		{Module: "sensor-active", Name: "upnp-round", Every: time.Minute, Run: svc.UPnPRound},
 		// the printer reads an admin allowed (INV-48): any time of day, bounded by their own rate, under the network listener's switch

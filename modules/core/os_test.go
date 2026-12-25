@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -74,11 +73,8 @@ type osEnv struct {
 	oper      *client
 	viewer    *client
 	installed atomic.Int32 // calls of OSConfig.Installed
-	// scheduled backups (osOpts.scheduled): the run manager, and the notices OSConfig.Alert was given
-	runs     *corerun.Manager
-	alertMu  sync.Mutex
-	alerts   []string // notice ids, in the order they were sent
-	alertErr error    // what Alert answers (notify off)
+	// scheduled backups (osOpts.scheduled): the run manager
+	runs *corerun.Manager
 }
 
 type osOpts struct {
@@ -87,7 +83,7 @@ type osOpts struct {
 	host      core.Host     // use this instead of the in-process host
 	testBase  bool          // a -test. build with no ReleaseBase whose core_data/test-release-base names the release server (#469)
 	wake      func()        // OSConfig.Wake
-	scheduled bool          // wire scheduled backups: a run manager with the backup kind, and an Alert that records
+	scheduled bool          // wire scheduled backups: a run manager with the backup kind
 }
 
 func newOSEnv(t *testing.T, o osOpts) *osEnv {
@@ -152,7 +148,7 @@ func (e *osEnv) newHandlers(t *testing.T, host core.Host, behind time.Duration) 
 		DataDir: e.m.CoreData, KeyPath: filepath.Join(e.m.CoreData, "vedette.key"),
 		Zone: e.h.OrgTimeZone, Setup: e.h, Clock: func() time.Time { return e.clock.Now().Add(-behind) }, Gate: e.purgeGate,
 		Installed: func() { e.installed.Add(1) },
-		Runs:      e.runs, Alert: e.recordAlert, BackupWait: 5 * time.Millisecond,
+		Runs:      e.runs, BackupWait: 5 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -167,14 +163,6 @@ func (e *osEnv) newHandlers(t *testing.T, host core.Host, behind time.Duration) 
 	}
 	e.api = api
 	return h
-}
-
-// recordAlert is OSConfig.Alert of the tests: it keeps the notice id and answers alertErr.
-func (e *osEnv) recordAlert(_ context.Context, id, _, _ string) error {
-	e.alertMu.Lock()
-	defer e.alertMu.Unlock()
-	e.alerts = append(e.alerts, id)
-	return e.alertErr
 }
 
 func (e *osEnv) logger() *slog.Logger { return slog.New(slog.NewTextHandler(e.logs, nil)) }
@@ -905,7 +893,7 @@ func TestBackupDownloadStreamsTheHostsFileAndHoldsNoKey(t *testing.T) {
 			t.Errorf("%s contains the master key", name)
 		}
 	}
-	if !bytes.Contains(members["manifest.json"], []byte(`"db_schema":"core=5"`)) || !bytes.Contains(members["manifest.json"], []byte(`"includes_secrets":false`)) {
+	if !bytes.Contains(members["manifest.json"], []byte(`"db_schema":"core=9"`)) || !bytes.Contains(members["manifest.json"], []byte(`"includes_secrets":false`)) {
 		t.Errorf("manifest = %s", members["manifest.json"])
 	}
 	bl, err := e.hh.Client.StateBackups(t.Context())

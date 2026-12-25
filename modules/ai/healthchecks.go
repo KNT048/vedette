@@ -1,0 +1,113 @@
+package ai
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/knt048/vedette/core/health"
+)
+
+// failingCalls is how many requests of the last hour, all failed, make a model a problem: fewer is a passing fault.
+const failingCalls = 3
+
+// HealthChecks returns the module's checks for the system log. Each reads memory or one setting; no model is called.
+func (s *Service) HealthChecks() []health.Check {
+	check := func(name string, area health.Area, code health.Code, run func(context.Context) ([]health.Problem, bool, error)) health.Check {
+		return health.Check{Name: "ai/" + name, Area: area, Module: "ai", Codes: []health.Code{code}, Run: run}
+	}
+	models := check("models", health.AreaAI, "ai.failing", s.checkModels)
+	models.Ended = s.modelEnded
+	return []health.Check{
+		models,
+		check("pause", health.AreaAI, "ai.paused", s.checkPaused),
+		check("budget", health.AreaAI, "ai.budget", s.checkBudget),
+		check("activity", health.AreaBox, "audit.broken", s.checkActivityChain),
+	}
+}
+
+// checkModels reports a model whose requests of the last hour all failed. Only an answered request ends it: with none since (a
+// quiet hour, a restart, which empties the call log) what is open stays.
+func (s *Service) checkModels(context.Context) ([]health.Problem, bool, error) {
+	now := s.cfg.Clock()
+	hour, day := s.calls.health(now.Add(-time.Hour)), s.calls.health(now.Add(-healthWindow))
+	var out []health.Problem
+	for _, p := range s.snap.Load().profiles {
+		h, d := hour[p.ID], day[p.ID]
+		switch {
+		case h != nil && h.Calls >= failingCalls && h.Failed == h.Calls:
+			out = append(out, health.Problem{Code: "ai.failing", ObjectID: p.ID, Object: p.Name, Link: "/settings/ai#ai-profiles",
+				Detail: fmt.Sprintf("%d of %d requests failed in the last hour. The last one: %s.", h.Failed, h.Calls, h.LastFailure.Reason)})
+		case d != nil && d.LastOK != nil && (d.LastFailure == nil || *d.LastOK > d.LastFailure.At):
+		case d == nil && now.Sub(s.started) >= healthWindow: // no request for a day: nothing uses it, so nothing can judge it
+		default:
+			out = append(out, health.Problem{Code: "ai.failing", ObjectID: p.ID, Unknown: true})
+		}
+	}
+	return out, true, nil
+}
+
+func (s *Service) checkPaused(ctx context.Context) ([]health.Problem, bool, error) {
+	p, err := s.pause(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if p == nil {
+		return nil, true, nil
+	}
+	return []health.Problem{{Code: "ai.paused", Object: "Background AI jobs", Link: "/settings/ai",
+		Detail: "Paused by the hourly limit. Questions a person asks still run."}}, true, nil
+}
+
+// checkBudget reports a monthly budget that is nearly or fully used up, the box's or a model's own.
+func (s *Service) checkBudget(context.Context) ([]health.Problem, bool, error) {
+	var out []health.Problem
+	for _, b := range s.budgets() {
+		if b.pct() < budgetWarnPct {
+			continue
+		}
+		level := health.Medium
+		if b.pct() >= 100 {
+			level = health.High
+		}
+		p := health.Problem{Code: "ai.budget", Level: level, ObjectID: b.ID, Object: "The box's monthly AI budget", Link: "/settings/ai"}
+		if b.Scope == "profile" {
+			p.Object = "The monthly limit of the model " + clipRunes(b.Name, 60)
+		} else {
+			p.ObjectID = "box"
+		}
+		p.Detail = fmt.Sprintf("%s of %s tokens used. It renews on %s.", number(b.Used), number(b.Budget), s.renewDay())
+		out = append(out, p)
+	}
+	return out, true, nil
+}
+
+// checkActivityChain reports the break the daily verify of the AI activity log found (INV-18).
+func (s *Service) checkActivityChain(context.Context) ([]health.Problem, bool, error) {
+	at := s.alerted.Load()
+	if at == nil {
+		if !s.verified.Load() {
+			return []health.Problem{{Code: "audit.broken", ObjectID: "ai-activity", Unknown: true}}, true, nil
+		}
+		return nil, true, nil
+	}
+	detail := "The hash chain of the AI activity log is broken at entry " + *at + "."
+	if *at == "tail" {
+		detail = "Rows at the end of the AI activity log are missing."
+	}
+	return []health.Problem{{Code: "audit.broken", ObjectID: "ai-activity", Object: "AI activity log", Detail: detail, Link: "/ai/activity"}}, true, nil
+}
+
+// modelEnded tells a model that answers again from one that was removed or that nothing asked any more.
+func (s *Service) modelEnded(_ context.Context, _ health.Code, id string) (health.EndReason, error) {
+	for _, p := range s.snap.Load().profiles {
+		if p.ID != id {
+			continue
+		}
+		if h := s.calls.health(s.cfg.Clock().Add(-healthWindow))[id]; h != nil && h.LastOK != nil {
+			return health.EndRecovered, nil
+		}
+		return health.EndQuiet, nil
+	}
+	return health.EndRemoved, nil
+}

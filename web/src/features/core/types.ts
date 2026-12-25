@@ -33,7 +33,13 @@ export type LoginResult = z.infer<typeof C.LoginResult> & { twofa?: { preview_co
 export type AuditRow = z.infer<typeof C.AuditRow>
 export type AuditResult = z.infer<typeof C.AuditResult>
 /** `actions`: with q, the action codes whose label on the screen holds q, comma-separated (the box stores codes, the screen shows labels). */
-export type AuditQuery = { q: string; actions?: string; user: string; group: string; from: string; to: string; actor: '' | 'people' }
+export type AuditQuery = { q: string; actions?: string; user: string; ip: string; action: string; group: string; from: string; to: string; actor: '' | 'people' }
+
+export type HealthProblem = z.infer<typeof C.HealthProblem>
+export type HealthProblems = z.infer<typeof C.HealthProblems>
+export type HealthLine = z.infer<typeof C.HealthLine>
+export type HealthLines = z.infer<typeof C.HealthLines>
+export type HealthFilter = { state?: 'open' | 'ended'; level: '' | HealthProblem['level']; area: '' | HealthProblem['area']; q?: string; from?: string; to?: string }
 
 export type UpdateChannel = z.infer<typeof C.UpdateChannel>
 export type UpdateComponent = z.infer<typeof C.UpdateComponent>

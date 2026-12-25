@@ -322,6 +322,7 @@ func (s *Service) lookup(ctx context.Context, cache *lookups, kind, value string
 		return lookupResult{}, err
 	}
 	s.iocWarned.Store(nil) // a lookup that worked: the next failure is news again
+	s.iocWorked.Store(true)
 	res := lookupResult{l, found && len(l.Feeds) > 0}
 	cache.res[ck] = res
 	return res, nil
@@ -384,6 +385,7 @@ func (s *Service) noteLookupFailure(ctx context.Context, err error) {
 	if errors.Is(err, ErrFeedsOff) {
 		return
 	}
+	s.iocFailed.Store(s.now().UnixNano())
 	msg := err.Error()
 	if prev := s.iocWarned.Load(); prev != nil && *prev == msg {
 		return

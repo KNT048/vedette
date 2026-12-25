@@ -193,6 +193,8 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
 Two components, one look, as Primer splits UnderlineNav and UnderlinePanels ([UnderlineNav](https://primer.style/product/components/underline-nav/)):
 `PageTabs` for panels of one page (`role=tablist`, `?tab=`, replace history, arrows/Home/End: [APG tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/));
 `UnderlineNav` for links between pages (`aria-current="page"`; Settings: a row below `lg`, the vertical menu from `lg`).
+A page shown as a tab of another (the audit log under System log) is wrapped in `EmbeddedHeader`: its header keeps
+the summary line, the ⓘ and its actions and drops the title, which is the outer page's.
 `components/ui/tabs.tsx` stays private to `PageTabs` (guard in `PageFrame.test.tsx`). Underline 2 px `accent`
 under the open item (the only mark of the open tab: a tab clicked with a pointer draws no focus ring, the keyboard still does), label `text-sm`, open item `font-medium ink`, counts as a `Counter`. Narrow screens: the row scrolls
 sideways inside itself and the open item scrolls into view; it never wraps and never becomes a select (Material's scrollable

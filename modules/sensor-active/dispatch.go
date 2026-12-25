@@ -98,6 +98,7 @@ type Dispatcher struct {
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
 	packInvalidSHA string // the pack hash the heartbeat reported when it happened
+	nucleiTried    bool   // a nuclei job came back since the start
 
 	onReport func() // told after every heartbeat (OnReport), outside mu
 }
@@ -243,6 +244,14 @@ func randomHex() string {
 func (d *Dispatcher) signal() {
 	close(d.wake)
 	d.wake = make(chan struct{})
+}
+
+// Heard reports whether a scan worker has reported since the start: an install without a host has one only when somebody
+// started it.
+func (d *Dispatcher) Heard() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.haveBeat
 }
 
 // fresh reports whether the worker's last heartbeat is recent. The caller holds mu.

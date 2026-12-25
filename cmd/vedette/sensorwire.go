@@ -132,13 +132,18 @@ func coreJobs(d deps) []jobs.Job {
 	}
 	if d.OS != nil { // the periodic software update check and the automatic mode (core INV-34, INV-35)
 		js = append(js, jobs.Job{Module: "core", Name: "software-update", Every: core.UpdateTickEvery, Run: d.OS.UpdateTick})
+		js = append(js, jobs.Job{Module: "core", Name: "os-check", Every: core.OSCheckTickEvery, Run: d.OS.OSCheckTick})
 	}
 	if d.Network.HasHost() { // the saved SPAN card is set up again when the host has lost it (core INV-25)
 		js = append(js, jobs.Job{Module: "core", Name: "span-upkeep", Every: core.SpanUpkeepEvery, Run: d.Network.SpanTick})
 	}
 	if d.Authority != nil {
 		js = append(js, jobs.Job{Module: "core", Name: "sensor-cert-renew", Every: renewEvery, Run: func(ctx context.Context) error {
-			return d.Authority.Renew(ctx, d.SensorCreds)
+			err := d.Authority.Renew(ctx, d.SensorCreds)
+			if ctx.Err() == nil {
+				sensorRenewals.note(err)
+			}
+			return err
 		}})
 	}
 	return js

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/core/orgtime"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/observe"
@@ -48,6 +49,8 @@ var (
 
 // Config is what New needs. DB, Audit, Sink and Host are required; Meta defaults to dropping metadata.
 type Config struct {
+	// Zone is the organization's time zone of the times in the system log (orgtime); nil: UTC.
+	Zone  orgtime.Source
 	DB    *store.DB
 	Audit *audit.Log
 	Sink  observe.Sink // the inventory (INV-5); the module never writes inv_* itself
@@ -103,6 +106,7 @@ type Config struct {
 // PassiveHeartbeat; see Backend), keeps what the sensor reported, and answers the API. The capture itself runs in another process
 // (vedette-sensor passive, package capture) or, until SP-5, inside this one (Run). Create it with New.
 type Service struct {
+	zone      orgtime.Source
 	db        *store.DB
 	audit     *audit.Log
 	sink      observe.Sink
@@ -169,7 +173,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil || cfg.Sink == nil || cfg.Host == nil {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, locations: cfg.Locations, upnpReads: cfg.UPnPReads, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
+	s := &Service{zone: cfg.Zone, db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, locations: cfg.Locations, upnpReads: cfg.UPnPReads, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
 		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, links: cfg.Links, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}

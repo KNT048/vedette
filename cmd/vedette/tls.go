@@ -292,6 +292,8 @@ type selfSignedRenewer struct {
 
 	mu   sync.RWMutex
 	cert *tls.Certificate
+	// renewals counts the checks of Run that failed in a row (health_box.go).
+	renewals renewWatch
 }
 
 // leaf is the certificate served now, parsed.
@@ -571,7 +573,13 @@ func (r *selfSignedRenewer) localList() []string {
 // once at start and after a Kick (at most once per gap) until ctx is done; a failure is logged and tried again
 // at the next trigger.
 func (r *selfSignedRenewer) Run(ctx context.Context, log *slog.Logger, tick, addrTick <-chan time.Time) {
-	syncLoop(ctx, tick, addrTick, r.kick, r.gap, func(ctx context.Context) error { return r.Check(ctx, log) },
+	syncLoop(ctx, tick, addrTick, r.kick, r.gap, func(ctx context.Context) error {
+		err := r.Check(ctx, log)
+		if ctx.Err() == nil {
+			r.renewals.note(err)
+		}
+		return err
+	},
 		func(ctx context.Context, err error) {
 			log.ErrorContext(ctx, "renewing the self-signed certificate failed", "error", err)
 		})

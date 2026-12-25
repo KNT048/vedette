@@ -241,6 +241,9 @@ func (d *Dispatcher) nucleiOutcome(j *djob) ([]byte, error) {
 		return nil, j.err
 	}
 	res := j.res
+	d.mu.Lock()
+	d.nucleiTried = true
+	d.mu.Unlock()
 	switch {
 	case res.Status == "refused" && res.Reason == "pack_mismatch":
 		d.log.Error("sensor_active_worker_refused_job", "reason", res.Reason) // the image's pack is not the pack core planned with

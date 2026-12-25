@@ -1792,7 +1792,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.OIDC, err = authoidc.New(authoidc.Deps{DB: d.DB, Secrets: d.Secrets, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d)}); err != nil {
 		return fmt.Errorf("auth-oidc: %w", err)
 	}
-	intakeCfg := agentintake.Config{DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
+	intakeCfg := agentintake.Config{Zone: orgTimeZone(d), DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
 		TrustAnchor: d.TrustAnchor, HostAllowed: d.HostAllowed, BoxURL: d.BaseURL, MirrorDir: d.OsqueryDir}
 	if d.Schedules != nil { // a nil *schedule.Service inside the field would not compare equal to nil
 		intakeCfg.Schedules = d.Schedules
@@ -2564,7 +2564,7 @@ func newOSHandlers(d deps) (*core.OSHandlers, error) {
 	return core.NewOSHandlers(core.OSConfig{
 		DB: d.DB, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Host: h, DataDir: d.DataDir, KeyPath: d.KeyPath,
 		Zone: d.Core.OrgTimeZone, Setup: d.Core, Clock: d.Clock, Gate: d.PurgeGate, ModuleOn: moduleOn,
-		Runs: d.Runs, Alert: systemAlert(d),
+		Runs:    d.Runs,
 		Version: version, // the software update check: release documents from core.DefaultReleaseBase with core's own client and the embedded keys
 		Wake: func() { // the job of coreJobs (sensorwire.go)
 			if d.Wake != nil {
@@ -2579,27 +2579,11 @@ func newOSHandlers(d deps) (*core.OSHandlers, error) {
 	})
 }
 
-// systemAlert sends the notices of scheduled backups (a failure, and "work again" after one: high for both so a channel that carries
-// the failure also carries its end) as system notices with no link (systemNotice).
+// systemAlert tells the administrators' alert channels that a feed release is held (core/feedguard): an incident-kind notice,
+// high, sent once per id. newNotify is read at send time. Notify off: ErrModuleOff, which the caller only logs.
 func systemAlert(d deps) func(ctx context.Context, id, title, text string) error {
-	notice := systemNotice(d)
-	return func(ctx context.Context, id, title, text string) error { return notice(ctx, id, title, text, "") }
-}
-
-// systemNotice sends a system notice to the administrators' alert channels through notify's system notice path, as the CISA list and
-// the AI budget alerts do (feeds.go, ai.go): an incident-kind notice, high. path is the page of the box the notice links to
-// ("/logs?tab=retention"), made absolute with the box's address like exposureAlert's link; "" or no box address: no link. Used by the
-// backup notices (systemAlert) and by the logs purge (the disk floor deleted logs, storing paused). newNotify is read at send time.
-// Notify off: ErrModuleOff, which the caller only logs; the backup and the purge never depend on it.
-func systemNotice(d deps) func(ctx context.Context, id, title, text, path string) error {
-	return func(ctx context.Context, id, title, text, path string) error {
-		n := notify.Notice{ID: id, Kind: notify.KindIncident, Severity: notify.High, Title: title, What: text, At: d.Clock()}
-		if path != "" && d.BaseURL != nil {
-			if base := strings.TrimRight(d.BaseURL(), "/"); base != "" {
-				n.Link = base + path
-			}
-		}
-		return newNotify(&d).Publish(ctx, n)
+	return func(ctx context.Context, id, title, text string) error {
+		return newNotify(&d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: notify.High, Title: title, What: text, At: d.Clock()})
 	}
 }
 

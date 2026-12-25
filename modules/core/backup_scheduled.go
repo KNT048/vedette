@@ -10,7 +10,6 @@ import (
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/server"
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 )
 
@@ -21,9 +20,7 @@ import (
 // decryption key (a restore on this box is then complete), never lets it leave the box, and keeps the newest 7 in a group of their
 // own (host-api 6.11). Nothing leaves the box: there is no other destination.
 //
-// A failed run says why on its run page, and the administrators' alert channels get one alert for it; the first backup that works
-// after a failure sends one "scheduled backups work again". The notice ids are made of the run ids, so the same failure is never
-// told twice; notify being off loses the notice and never the backup.
+// A failed run says why on its run page; the system log reports it (backup.failed, health.go) until a backup works.
 
 // BackupScheduleKey is the owner key of the scheduled backup in core/schedule.
 const BackupScheduleKey = "core.backup"
@@ -119,11 +116,9 @@ func (h *OSHandlers) runScheduledBackup(ctx context.Context, x *corerun.Exec) (c
 		}
 		reason := backupFailure(err)
 		_ = x.Log(ctx, corerun.Error, reason)
-		h.tellBackupFailed(ctx, x.ID(), reason)
 		return corerun.Result{Status: corerun.Failed, Error: reason}, nil
 	}
 	_ = x.Log(ctx, corerun.Info, fmt.Sprintf("Kept on the box: %.1f MB, listed under Backups on this box as Scheduled", float64(res.Size)/1e6))
-	h.tellBackupWorks(ctx, x.ID())
 	return corerun.Result{}, nil
 }
 
@@ -185,45 +180,6 @@ func backupFailure(err error) string {
 		return ae.Message
 	}
 	return "The backup could not be made. The details are in the box log."
-}
-
-// ---- telling the administrators ----
-
-// tellBackupFailed sends the one alert of a failed backup run. When the backup run before it failed for the same reason, the
-// administrators were told already and nothing they did changed it: no new alert until a backup works or the reason changes (a
-// helper older than core, or a full disk, would otherwise send the same alert every night). The Data page keeps showing it.
-func (h *OSHandlers) tellBackupFailed(ctx context.Context, runID, reason string) {
-	if prev, err := h.previousBackupRun(ctx, runID); err == nil && prev != nil && prev.Status == corerun.Failed && prev.Error != nil && *prev.Error == reason {
-		h.log.InfoContext(ctx, "core: the scheduled backup failed again for the same reason; the administrators were told already", "run", runID)
-		return
-	}
-	h.sendAlert(ctx, "core-backup-failed-"+runID, "A scheduled backup failed",
-		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" failed: "+reason+" The box still has its earlier backups (Settings, Data and backups). Until a backup works, a restore goes back to the last one that did.")
-}
-
-// tellBackupWorks sends "scheduled backups work again" when the backup run before this one (a person's stop and a restart do not
-// count) failed. Its id is made of the failed run's id, so it is sent once for that failure.
-func (h *OSHandlers) tellBackupWorks(ctx context.Context, runID string) {
-	prev, err := h.previousBackupRun(ctx, runID)
-	if err != nil {
-		h.log.WarnContext(ctx, "core: the backup run before this one could not be read; no recovery notice", "error", err)
-		return
-	}
-	if prev == nil || prev.Status != corerun.Failed {
-		return
-	}
-	h.sendAlert(ctx, "core-backup-works-"+prev.ID, "Scheduled backups work again",
-		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" was made and is kept on the box (Settings, Data and backups).")
-}
-
-// sendAlert hands a notice to Alert. Notify being off, or any error, is only logged: the backup is what matters.
-func (h *OSHandlers) sendAlert(ctx context.Context, id, title, text string) {
-	if h.alert == nil {
-		return
-	}
-	if err := h.alert(store.Detach(ctx), id, title, text); err != nil {
-		h.log.WarnContext(ctx, "core: the notice about scheduled backups was not sent", "notice", id, "error", err)
-	}
 }
 
 // previousBackupRun is the latest ended backup run other than runID that is done or failed; nil when there is none.

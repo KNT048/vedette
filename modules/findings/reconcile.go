@@ -1306,5 +1306,5 @@ func Jobs(svc *Service) []jobs.Job {
 		r, err := svc.RateUrgency(ctx, "")
 		svc.cfg.Log.InfoContext(ctx, "findings: urgency pass done", "rated", r.Rated, "raised", r.Raised, "lowered", r.Lowered, "announced", r.Announced)
 		return err
-	}}, {Module: "findings", Name: ResearchJob, Every: time.Minute, Run: svc.ResearchWorker}}
+	}}, {Module: "findings", Name: ResearchJob, Every: time.Minute, Run: svc.ResearchWorker, LongLived: "waits for possible CVEs to research while the module is on"}}
 }

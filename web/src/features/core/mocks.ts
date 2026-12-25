@@ -32,6 +32,22 @@ const adminOf = (u: User): AdminUser => ({ id: u.id, name: u.name, email: u.emai
 
 const ssoOnly = () => fail(409, 'sso_user', 'This account signs in through SSO. Its password, two-step sign-in and role come from the identity provider.')
 /** The one-time setup code: the real box prints it into the log at start-up while there is no admin yet; the mock uses a fixed code. */
+/** The problems of the mock system log, the open ones first, most serious at the top; times are relative to now. The open ones
+ *  agree with the sample's other pages: the advisory on Updates (until the software is updated), the email channel whose sends
+ *  fail, the log source that stopped on Logs, and their incidents. */
+function healthSample() {
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+  const base = { detail: '', link: '', devices: [] as { id: string; name: string }[], alert: true, incident_id: null as string | null, sent: null as 'delivered' | 'withheld' | null, ended_at: null as string | null, end_reason: null as 'recovered' | null }
+  const advisory = softwareVersion() === '1.0.0' ? [{ ...base, id: 'h4', code: 'release.advisory', area: 'updates' as const, level: 'high' as const, title: 'A security fix for Vedette is out', meaning: 'Your version has a known weakness.', action: 'Update Vedette.', link: '/settings/updates', since: ago(20), sent: 'delivered' as const, incident_id: 'in-sys-2' }] : []
+  return [
+    ...advisory,
+    { ...base, id: 'h5', code: 'channel.failing', area: 'notifications' as const, level: 'high' as const, title: 'An alert channel is failing', meaning: 'Alerts sent there do not arrive.', action: 'Check the channel\'s settings and send a test message.', object: 'Email', detail: 'The SMTP server rejected the login (code 535).', link: '/settings/channels', since: ago(5), sent: 'delivered' as const, incident_id: 'in-sys-3' },
+    { ...base, id: 'h1', code: 'logs.source_silent', area: 'logs' as const, level: 'medium' as const, title: 'A log source went silent', meaning: 'What happens on it is not seen.', action: 'Check the device is on and still sends its logs to this box.', object: 'SRV-FILE', link: '/logs?tab=sources', since: ago(72), sent: 'withheld' as const, incident_id: 'in-sys-1' },
+    { ...base, id: 'h2', code: 'backup.failed', area: 'backup' as const, level: 'high' as const, title: 'The backup failed', meaning: 'What changed since the last good backup would be lost with the box.', action: 'Check the backup destination and its free space, then run the backup again.', object: 'Nightly backup', since: ago(75), ended_at: ago(51), end_reason: 'recovered' as const },
+    { ...base, id: 'h3', code: 'sensor.offline', area: 'sensors' as const, level: 'critical' as const, title: 'A sensor is not working', meaning: 'Devices and traffic on its network are not seen.', action: 'Check the sensor machine is on and connected, then restart it.', object: 'Sensor branch', since: ago(200), ended_at: ago(199), end_reason: 'recovered' as const },
+  ].map((x) => ({ object: '', ...x }))
+}
+
 export const MOCK_SETUP_CODE = 'setup-code-demo'
 const tempPassword = () => `${hex(3)}-${hex(3)}-${hex(3)}-${hex(2)}`
 
@@ -594,12 +610,14 @@ function filterAudit(q: Partial<AuditQuery>): AuditRow[] {
     if (t < from || t > to) return false
     if (q.user && r.user !== q.user) return false
     if (q.actor === 'people' && isSystemActor(r.user)) return false
+    if (q.ip && r.ip !== q.ip) return false
+    if (q.action && r.action !== q.action) return false
     if (q.group && r.action.split('.')[0] !== q.group) return false
     if (text && !named.has(r.action) && !`${r.action} ${r.target} ${r.detail ?? ''} ${r.user}`.toLowerCase().includes(text)) return false
     return true
   })
 }
-const qOf = (url: string): Partial<AuditQuery> => { const p = new URL(url).searchParams; return { q: p.get('q') ?? '', actions: p.get('actions') ?? '', user: p.get('user') ?? '', group: p.get('group') ?? '', from: p.get('from') ?? '', to: p.get('to') ?? '', actor: p.get('actor') === 'people' ? 'people' : '' } }
+const qOf = (url: string): Partial<AuditQuery> => { const p = new URL(url).searchParams; return { q: p.get('q') ?? '', actions: p.get('actions') ?? '', user: p.get('user') ?? '', ip: p.get('ip') ?? '', action: p.get('action') ?? '', group: p.get('group') ?? '', from: p.get('from') ?? '', to: p.get('to') ?? '', actor: p.get('actor') === 'people' ? 'people' : '' } }
 /** An automatic line is written by the box itself: user "system" or "system:<part>" (a person, the console and an MCP token are not). */
 const isSystemActor = (user: string) => user === 'system' || user.startsWith('system:')
 /** ids of devices (a-…) and findings (f-…) in a line's target or detail. */
@@ -618,6 +636,35 @@ function auditNames(rows: AuditRow[]): Record<string, string> {
 const csvCell = (v: string) => { const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 
 const auditHandlers = [
+  // The system log: one problem open, two ended
+  http.get(`${API}/core/health/problems`, ({ request }) => {
+    const denied = guard('viewer')
+    if (denied) return denied
+    const p = new URL(request.url).searchParams
+    const all = healthSample().filter((x) => (!p.get('state') || (p.get('state') === 'open') === !x.ended_at)
+      && (!p.get('level') || x.level === p.get('level')) && (!p.get('area') || x.area === p.get('area'))
+      && (!p.get('q') || `${x.object} ${x.detail}`.toLowerCase().includes(p.get('q')!.toLowerCase())))
+    const skip = Number(p.get('offset') ?? 0) || 0
+    const limit = Number(p.get('limit') ?? 50) || 50
+    const now = healthSample().filter((x) => !x.ended_at)
+    const count = (level: string) => now.filter((x) => x.level === level).length
+    return HttpResponse.json({ items: all.slice(skip, skip + limit), total: all.length, open: { critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low') }, checked_at: new Date(Date.now() - 60_000).toISOString() })
+  }),
+  http.get(`${API}/core/health/problems/export`, () => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const csv = ['opened,ended,end_reason,level,area,code,title,object,detail,devices', ...healthSample().map((x) => [x.since, x.ended_at ?? '', x.end_reason ?? '', x.level, x.area, x.code, x.title, x.object, x.detail, ''].map(csvCell).join(','))].join('\r\n')
+    return new HttpResponse(`\ufeff${csv}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-system-log.csv' } })
+  }),
+  http.get(`${API}/core/health/lines`, ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const p = new URL(request.url).searchParams
+    const at = new Date(Date.now() - 3_600_000).toISOString()
+    const items = [{ id: 'l1', module: 'feeds', level: 'WARN', message: 'feed pull failed', error: 'context deadline exceeded', count: 3, first_at: at, last_at: at }]
+      .filter((l) => (!p.get('level') || l.level === p.get('level')) && (!p.get('q') || `${l.message} ${l.error}`.includes(p.get('q')!)))
+    return HttpResponse.json({ items, total: items.length })
+  }),
   http.get(`${API}/core/audit`, ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied
@@ -628,13 +675,13 @@ const auditHandlers = [
     const skip = Number(p.get('offset') ?? 0) || 0
     const limit = Math.min(200, Number(p.get('limit') ?? 200) || 200)
     const items = rows.slice(skip, skip + limit)
-    return HttpResponse.json({ items, total: rows.length, users: [...new Set(all.map((r) => r.user))].sort(), groups: [...new Set(all.map((r) => r.action.split('.')[0] ?? ''))].sort(), names: auditNames(items) })
+    return HttpResponse.json({ items, total: rows.length, users: [...new Set(all.map((r) => r.user))].sort(), groups: [...new Set(all.map((r) => r.action.split('.')[0] ?? ''))].sort(), ips: [...new Set(all.flatMap((r) => (r.ip ? [r.ip] : [])))].sort(), actions: [...new Set(all.map((r) => r.action))].sort(), names: auditNames(items) })
   }),
   http.get(`${API}/core/audit/export`, ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied
     const rows = filterAudit(qOf(request.url))
-    const csv = ['time,user,action,target,detail', ...rows.map((r) => [r.ts, r.user, r.action, r.target, r.detail ?? ''].map(csvCell).join(','))].join('\r\n')
+    const csv = ['time,user,action,target,detail,ip,via,session', ...rows.map((r) => [r.ts, r.user, r.action, r.target, r.detail ?? '', r.ip ?? '', r.via ?? '', ''].map(csvCell).join(','))].join('\r\n')
     return new HttpResponse(`﻿${csv}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-audit.csv' } })
   }),
 ]

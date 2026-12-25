@@ -33582,9 +33582,25 @@ func (s *CoreGetCoreAuditOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CoreGetCoreAuditOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("actions")
+		e.ArrStart()
+		for _, elem := range s.Actions {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("groups")
 		e.ArrStart()
 		for _, elem := range s.Groups {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("ips")
+		e.ArrStart()
+		for _, elem := range s.Ips {
 			e.Str(elem)
 		}
 		e.ArrEnd()
@@ -33615,12 +33631,14 @@ func (s *CoreGetCoreAuditOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreAuditOK = [5]string{
-	0: "groups",
-	1: "items",
-	2: "names",
-	3: "total",
-	4: "users",
+var jsonFieldsNameOfCoreGetCoreAuditOK = [7]string{
+	0: "actions",
+	1: "groups",
+	2: "ips",
+	3: "items",
+	4: "names",
+	5: "total",
+	6: "users",
 }
 
 // Decode decodes CoreGetCoreAuditOK from json.
@@ -33632,8 +33650,28 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "groups":
+		case "actions":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Actions = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Actions = append(s.Actions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actions\"")
+			}
+		case "groups":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Groups = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33652,8 +33690,28 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
+		case "ips":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Ips = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Ips = append(s.Ips, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ips\"")
+			}
 		case "items":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Items = make([]CoreGetCoreAuditOKItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33671,7 +33729,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "names":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Names.Decode(d); err != nil {
 					return err
@@ -33681,7 +33739,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"names\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Float64()
 				s.Total = float64(v)
@@ -33693,7 +33751,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "users":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Users = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -33722,7 +33780,7 @@ func (s *CoreGetCoreAuditOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -33792,6 +33850,18 @@ func (s *CoreGetCoreAuditOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.ID)
 	}
 	{
+		if s.IP.Set {
+			e.FieldStart("ip")
+			s.IP.Encode(e)
+		}
+	}
+	{
+		if s.NewAddress.Set {
+			e.FieldStart("new_address")
+			s.NewAddress.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("target")
 		e.Str(s.Target)
 	}
@@ -33803,15 +33873,31 @@ func (s *CoreGetCoreAuditOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("user")
 		e.Str(s.User)
 	}
+	{
+		if s.Via.Set {
+			e.FieldStart("via")
+			s.Via.Encode(e)
+		}
+	}
+	{
+		if s.ViaGateway.Set {
+			e.FieldStart("via_gateway")
+			s.ViaGateway.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCoreGetCoreAuditOKItemsItem = [6]string{
+var jsonFieldsNameOfCoreGetCoreAuditOKItemsItem = [10]string{
 	0: "action",
 	1: "detail",
 	2: "id",
-	3: "target",
-	4: "ts",
-	5: "user",
+	3: "ip",
+	4: "new_address",
+	5: "target",
+	6: "ts",
+	7: "user",
+	8: "via",
+	9: "via_gateway",
 }
 
 // Decode decodes CoreGetCoreAuditOKItemsItem from json.
@@ -33819,7 +33905,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CoreGetCoreAuditOKItemsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -33857,8 +33943,28 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
+		case "ip":
+			if err := func() error {
+				s.IP.Reset()
+				if err := s.IP.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ip\"")
+			}
+		case "new_address":
+			if err := func() error {
+				s.NewAddress.Reset()
+				if err := s.NewAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"new_address\"")
+			}
 		case "target":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Target = string(v)
@@ -33870,7 +33976,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"target\"")
 			}
 		case "ts":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.Ts = v
@@ -33882,7 +33988,7 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ts\"")
 			}
 		case "user":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.User = string(v)
@@ -33893,6 +33999,26 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"user\"")
 			}
+		case "via":
+			if err := func() error {
+				s.Via.Reset()
+				if err := s.Via.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"via\"")
+			}
+		case "via_gateway":
+			if err := func() error {
+				s.ViaGateway.Reset()
+				if err := s.ViaGateway.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"via_gateway\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -33902,8 +34028,9 @@ func (s *CoreGetCoreAuditOKItemsItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00111101,
+	for i, mask := range [2]uint8{
+		0b11100101,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -36386,6 +36513,1325 @@ func (s CoreGetCoreGeneralOKOsTimeZoneState) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CoreGetCoreGeneralOKOsTimeZoneState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthLinesOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthLinesOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("total")
+		e.Float64(s.Total)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthLinesOK = [2]string{
+	0: "items",
+	1: "total",
+}
+
+// Decode decodes CoreGetCoreHealthLinesOK from json.
+func (s *CoreGetCoreHealthLinesOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthLinesOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]CoreGetCoreHealthLinesOKItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CoreGetCoreHealthLinesOKItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Float64()
+				s.Total = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthLinesOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthLinesOK) {
+					name = jsonFieldsNameOfCoreGetCoreHealthLinesOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthLinesOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthLinesOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthLinesOKItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthLinesOKItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("count")
+		e.Float64(s.Count)
+	}
+	{
+		e.FieldStart("error")
+		e.Str(s.Error)
+	}
+	{
+		e.FieldStart("first_at")
+		json.EncodeDateTime(e, s.FirstAt)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("last_at")
+		json.EncodeDateTime(e, s.LastAt)
+	}
+	{
+		e.FieldStart("level")
+		e.Str(s.Level)
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		e.FieldStart("module")
+		e.Str(s.Module)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthLinesOKItemsItem = [8]string{
+	0: "count",
+	1: "error",
+	2: "first_at",
+	3: "id",
+	4: "last_at",
+	5: "level",
+	6: "message",
+	7: "module",
+}
+
+// Decode decodes CoreGetCoreHealthLinesOKItemsItem from json.
+func (s *CoreGetCoreHealthLinesOKItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthLinesOKItemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Float64()
+				s.Count = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "error":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Error = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"error\"")
+			}
+		case "first_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.FirstAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_at\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "last_at":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.LastAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_at\"")
+			}
+		case "level":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Level = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "module":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.Module = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"module\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthLinesOKItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b11111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthLinesOKItemsItem) {
+					name = jsonFieldsNameOfCoreGetCoreHealthLinesOKItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthLinesOKItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthLinesOKItemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthProblemsOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthProblemsOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("checked_at")
+		s.CheckedAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("open")
+		s.Open.Encode(e)
+	}
+	{
+		e.FieldStart("total")
+		e.Float64(s.Total)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthProblemsOK = [4]string{
+	0: "checked_at",
+	1: "items",
+	2: "open",
+	3: "total",
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOK from json.
+func (s *CoreGetCoreHealthProblemsOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "checked_at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.CheckedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"checked_at\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Items = make([]CoreGetCoreHealthProblemsOKItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CoreGetCoreHealthProblemsOKItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "open":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Open.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"open\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Float64()
+				s.Total = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthProblemsOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthProblemsOK) {
+					name = jsonFieldsNameOfCoreGetCoreHealthProblemsOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthProblemsOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("action")
+		e.Str(s.Action)
+	}
+	{
+		e.FieldStart("alert")
+		e.Bool(s.Alert)
+	}
+	{
+		e.FieldStart("area")
+		s.Area.Encode(e)
+	}
+	{
+		e.FieldStart("code")
+		e.Str(s.Code)
+	}
+	{
+		e.FieldStart("detail")
+		e.Str(s.Detail)
+	}
+	{
+		e.FieldStart("devices")
+		e.ArrStart()
+		for _, elem := range s.Devices {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("end_reason")
+		s.EndReason.Encode(e)
+	}
+	{
+		e.FieldStart("ended_at")
+		s.EndedAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("incident_id")
+		s.IncidentID.Encode(e)
+	}
+	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("link")
+		e.Str(s.Link)
+	}
+	{
+		e.FieldStart("meaning")
+		e.Str(s.Meaning)
+	}
+	{
+		e.FieldStart("object")
+		e.Str(s.Object)
+	}
+	{
+		e.FieldStart("sent")
+		s.Sent.Encode(e)
+	}
+	{
+		e.FieldStart("since")
+		json.EncodeDateTime(e, s.Since)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItem = [17]string{
+	0:  "action",
+	1:  "alert",
+	2:  "area",
+	3:  "code",
+	4:  "detail",
+	5:  "devices",
+	6:  "end_reason",
+	7:  "ended_at",
+	8:  "id",
+	9:  "incident_id",
+	10: "level",
+	11: "link",
+	12: "meaning",
+	13: "object",
+	14: "sent",
+	15: "since",
+	16: "title",
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItem from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItem to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "action":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Action = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"action\"")
+			}
+		case "alert":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Alert = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"alert\"")
+			}
+		case "area":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Area.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"area\"")
+			}
+		case "code":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "detail":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Detail = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"detail\"")
+			}
+		case "devices":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				s.Devices = make([]CoreGetCoreHealthProblemsOKItemsItemDevicesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CoreGetCoreHealthProblemsOKItemsItemDevicesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Devices = append(s.Devices, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"devices\"")
+			}
+		case "end_reason":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.EndReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"end_reason\"")
+			}
+		case "ended_at":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.EndedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ended_at\"")
+			}
+		case "id":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "incident_id":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.IncidentID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"incident_id\"")
+			}
+		case "level":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "link":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Link = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link\"")
+			}
+		case "meaning":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Meaning = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"meaning\"")
+			}
+		case "object":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Object = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"object\"")
+			}
+		case "sent":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				if err := s.Sent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sent\"")
+			}
+		case "since":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.Since = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"since\"")
+			}
+		case "title":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthProblemsOKItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b11111111,
+		0b11111111,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItem) {
+					name = jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemArea as json.
+func (s CoreGetCoreHealthProblemsOKItemsItemArea) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemArea from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItemArea) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItemArea to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCoreHealthProblemsOKItemsItemArea(v) {
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBox:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaBox
+	case CoreGetCoreHealthProblemsOKItemsItemAreaBackup:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaBackup
+	case CoreGetCoreHealthProblemsOKItemsItemAreaUpdates:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaUpdates
+	case CoreGetCoreHealthProblemsOKItemsItemAreaThreatData:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaThreatData
+	case CoreGetCoreHealthProblemsOKItemsItemAreaSensors:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaSensors
+	case CoreGetCoreHealthProblemsOKItemsItemAreaLogs:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaLogs
+	case CoreGetCoreHealthProblemsOKItemsItemAreaTraps:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaTraps
+	case CoreGetCoreHealthProblemsOKItemsItemAreaScanning:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaScanning
+	case CoreGetCoreHealthProblemsOKItemsItemAreaExposure:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaExposure
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAgents:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAgents
+	case CoreGetCoreHealthProblemsOKItemsItemAreaNotifications:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaNotifications
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAi:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAi
+	case CoreGetCoreHealthProblemsOKItemsItemAreaResponse:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaResponse
+	case CoreGetCoreHealthProblemsOKItemsItemAreaAccounts:
+		*s = CoreGetCoreHealthProblemsOKItemsItemAreaAccounts
+	default:
+		*s = CoreGetCoreHealthProblemsOKItemsItemArea(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemArea) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemArea) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItemDevicesItem = [2]string{
+	0: "id",
+	1: "name",
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemDevicesItem from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItemDevicesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthProblemsOKItemsItemDevicesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItemDevicesItem) {
+					name = jsonFieldsNameOfCoreGetCoreHealthProblemsOKItemsItemDevicesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemDevicesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemEndReason as json.
+func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemEndReason from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItemEndReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItemEndReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCoreHealthProblemsOKItemsItemEndReason(v) {
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRecovered
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonTurnedOff
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRemoved
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonReplaced
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonRestored
+	case CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReasonQuiet
+	default:
+		*s = CoreGetCoreHealthProblemsOKItemsItemEndReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemEndReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemEndReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemLevel as json.
+func (s CoreGetCoreHealthProblemsOKItemsItemLevel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemLevel from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItemLevel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItemLevel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCoreHealthProblemsOKItemsItemLevel(v) {
+	case CoreGetCoreHealthProblemsOKItemsItemLevelLow:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelLow
+	case CoreGetCoreHealthProblemsOKItemsItemLevelMedium:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelMedium
+	case CoreGetCoreHealthProblemsOKItemsItemLevelHigh:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelHigh
+	case CoreGetCoreHealthProblemsOKItemsItemLevelCritical:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevelCritical
+	default:
+		*s = CoreGetCoreHealthProblemsOKItemsItemLevel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemLevel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemLevel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemSent as json.
+func (s CoreGetCoreHealthProblemsOKItemsItemSent) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemSent from json.
+func (s *CoreGetCoreHealthProblemsOKItemsItemSent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKItemsItemSent to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCoreHealthProblemsOKItemsItemSent(v) {
+	case CoreGetCoreHealthProblemsOKItemsItemSentDelivered:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentDelivered
+	case CoreGetCoreHealthProblemsOKItemsItemSentPending:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentPending
+	case CoreGetCoreHealthProblemsOKItemsItemSentFailed:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentFailed
+	case CoreGetCoreHealthProblemsOKItemsItemSentWithheld:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSentWithheld
+	default:
+		*s = CoreGetCoreHealthProblemsOKItemsItemSent(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCoreHealthProblemsOKItemsItemSent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKItemsItemSent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKOpen) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCoreHealthProblemsOKOpen) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("critical")
+		e.Float64(s.Critical)
+	}
+	{
+		e.FieldStart("high")
+		e.Float64(s.High)
+	}
+	{
+		e.FieldStart("low")
+		e.Float64(s.Low)
+	}
+	{
+		e.FieldStart("medium")
+		e.Float64(s.Medium)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCoreHealthProblemsOKOpen = [4]string{
+	0: "critical",
+	1: "high",
+	2: "low",
+	3: "medium",
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKOpen from json.
+func (s *CoreGetCoreHealthProblemsOKOpen) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreHealthProblemsOKOpen to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "critical":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Float64()
+				s.Critical = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"critical\"")
+			}
+		case "high":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Float64()
+				s.High = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"high\"")
+			}
+		case "low":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Float64()
+				s.Low = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"low\"")
+			}
+		case "medium":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Float64()
+				s.Medium = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"medium\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCoreHealthProblemsOKOpen")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCoreHealthProblemsOKOpen) {
+					name = jsonFieldsNameOfCoreGetCoreHealthProblemsOKOpen[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCoreHealthProblemsOKOpen) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreHealthProblemsOKOpen) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -373486,6 +374932,94 @@ func (s *NilCoreGetCoreDataRestoreRunOK) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemEndReason as json.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemEndReason) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemEndReason from json.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemEndReason) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCoreGetCoreHealthProblemsOKItemsItemEndReason to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CoreGetCoreHealthProblemsOKItemsItemEndReason
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCoreGetCoreHealthProblemsOKItemsItemEndReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCoreGetCoreHealthProblemsOKItemsItemEndReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreHealthProblemsOKItemsItemSent as json.
+func (o NilCoreGetCoreHealthProblemsOKItemsItemSent) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CoreGetCoreHealthProblemsOKItemsItemSent from json.
+func (o *NilCoreGetCoreHealthProblemsOKItemsItemSent) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCoreGetCoreHealthProblemsOKItemsItemSent to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CoreGetCoreHealthProblemsOKItemsItemSent
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCoreGetCoreHealthProblemsOKItemsItemSent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCoreGetCoreHealthProblemsOKItemsItemSent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CoreGetCoreNetworkOKManagementDrift as json.
 func (o NilCoreGetCoreNetworkOKManagementDrift) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -409085,6 +410619,14 @@ func (s *NotifyGetNotifyChannelsOK) encodeFields(e *jx.Encoder) {
 		s.Quiet.Encode(e)
 	}
 	{
+		e.FieldStart("system_problems")
+		e.ArrStart()
+		for _, elem := range s.SystemProblems {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("triggers")
 		e.ArrStart()
 		for _, elem := range s.Triggers {
@@ -409098,12 +410640,13 @@ func (s *NotifyGetNotifyChannelsOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNotifyGetNotifyChannelsOK = [5]string{
+var jsonFieldsNameOfNotifyGetNotifyChannelsOK = [6]string{
 	0: "channels",
 	1: "email_code_users",
 	2: "quiet",
-	3: "triggers",
-	4: "vulnerability_trigger",
+	3: "system_problems",
+	4: "triggers",
+	5: "vulnerability_trigger",
 }
 
 // Decode decodes NotifyGetNotifyChannelsOK from json.
@@ -409155,8 +410698,26 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"quiet\"")
 			}
-		case "triggers":
+		case "system_problems":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.SystemProblems = make([]NotifyGetNotifyChannelsOKSystemProblemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem NotifyGetNotifyChannelsOKSystemProblemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SystemProblems = append(s.SystemProblems, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"system_problems\"")
+			}
+		case "triggers":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Triggers = make([]NotifyGetNotifyChannelsOKTriggersItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -409174,7 +410735,7 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"triggers\"")
 			}
 		case "vulnerability_trigger":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.VulnerabilityTrigger.Decode(d); err != nil {
 					return err
@@ -409193,7 +410754,7 @@ func (s *NotifyGetNotifyChannelsOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -410316,6 +411877,178 @@ func (s *NotifyGetNotifyChannelsOKQuiet) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("level")
+		s.Level.Encode(e)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		if s.When.Set {
+			e.FieldStart("when")
+			s.When.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem = [3]string{
+	0: "level",
+	1: "title",
+	2: "when",
+}
+
+// Decode decodes NotifyGetNotifyChannelsOKSystemProblemsItem from json.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyGetNotifyChannelsOKSystemProblemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "level":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Level.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"level\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "when":
+			if err := func() error {
+				s.When.Reset()
+				if err := s.When.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"when\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NotifyGetNotifyChannelsOKSystemProblemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem) {
+					name = jsonFieldsNameOfNotifyGetNotifyChannelsOKSystemProblemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes NotifyGetNotifyChannelsOKSystemProblemsItemLevel as json.
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes NotifyGetNotifyChannelsOKSystemProblemsItemLevel from json.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItemLevel) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NotifyGetNotifyChannelsOKSystemProblemsItemLevel to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch NotifyGetNotifyChannelsOKSystemProblemsItemLevel(v) {
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelCritical
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelHigh
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelMedium
+	case NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevelLow
+	default:
+		*s = NotifyGetNotifyChannelsOKSystemProblemsItemLevel(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NotifyGetNotifyChannelsOKSystemProblemsItemLevel) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NotifyGetNotifyChannelsOKSystemProblemsItemLevel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *NotifyGetNotifyChannelsOKTriggersItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -410543,6 +412276,8 @@ func (s *NotifyGetNotifyChannelsOKTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly
 	case NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice:
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice
+	case NotifyGetNotifyChannelsOKTriggersItemIDSystem:
+		*s = NotifyGetNotifyChannelsOKTriggersItemIDSystem
 	default:
 		*s = NotifyGetNotifyChannelsOKTriggersItemID(v)
 	}
@@ -424205,6 +425940,8 @@ func (s *NotifyPutNotifyTriggersOKTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly
 	case NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice
+	case NotifyPutNotifyTriggersOKTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersOKTriggersItemIDSystem
 	default:
 		*s = NotifyPutNotifyTriggersOKTriggersItemID(v)
 	}
@@ -424657,6 +426394,8 @@ func (s *NotifyPutNotifyTriggersReqTriggersItemID) Decode(d *jx.Decoder) error {
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly
 	case NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice:
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice
+	case NotifyPutNotifyTriggersReqTriggersItemIDSystem:
+		*s = NotifyPutNotifyTriggersReqTriggersItemIDSystem
 	default:
 		*s = NotifyPutNotifyTriggersReqTriggersItemID(v)
 	}

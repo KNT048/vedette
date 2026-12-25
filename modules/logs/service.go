@@ -90,9 +90,6 @@ type Config struct {
 	// module reads the IPS and IDS events among them (cmd/vedette wires it while that module is on). It is called after the batch's
 	// transaction committed and must not block or write the main database in the call (INV-12). Nil: nothing is handed over.
 	Received func(ctx context.Context, lines []StoredLine)
-	// Alert sends a system notice to the administrators (id, a title, a plain text): the purge tells them once when the disk floor, not
-	// their storage limit, deleted logs (space.go). Wiring passes notify's system notice path; an error is only logged. Nil: none is sent.
-	Alert func(ctx context.Context, id, title, text, link string) error
 	// Mirror is the mirror (SPAN) port the passive sensor listens on, nil when none is set (or its module is off). Nil: never one.
 	Mirror func(ctx context.Context) (*MirrorPort, error)
 }
@@ -140,6 +137,15 @@ type Service struct {
 	// loadForListener, when set by a test, replaces the read of the sources that feeds the listener.
 	loadForListener func(context.Context) ([]sourceRow, error)
 	listening       atomic.Pointer[listen.Server]
+	// listenSince is when the running listener started (unix ns, 0: none); iocFailed when a threat lookup last failed.
+	listenSince atomic.Int64
+	iocFailed   atomic.Int64
+	// What the health checks remember between two runs; healthMu guards it.
+	healthMu    sync.Mutex
+	droppedSeen int64
+	droppedRise time.Time
+	pauseSeen   time.Time
+	siem        siemState
 	// snap is the last reading of the signature counters, shared by the digest and the events (anomaly.go).
 	snapMu  sync.Mutex
 	snap    *snapshot
@@ -160,6 +166,7 @@ type Service struct {
 	siemMu        sync.Mutex // makes "bump the generation and forget the cache" and "check the generation and store the cache" one step
 	allowLoopback bool
 	// IOC matching (iochits.go): the failure last logged (so that a run of the same one is said once), and how many hits were announced in the clock hour iocHour.
+	iocWorked    atomic.Bool // a threat lookup worked since the start
 	iocWarned    atomic.Pointer[string]
 	relayMu      sync.Mutex
 	relayKeep    [][]events.Event // announcements of logs.db changes not relayed yet (relayOrKeep)

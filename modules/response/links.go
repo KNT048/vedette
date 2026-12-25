@@ -630,6 +630,9 @@ func (s *Service) noteSend(ctx context.Context, id string, sent []string, detail
 	}
 }
 
+// notSent is the request's log line when the box could not read where to send it.
+const notSent = "approval request not sent: the alert channels could not be read; it is still open in the app"
+
 // sendApproval tells the approvers about a request that was just created (POST-5). It runs in the background after the creating
 // transaction committed (queueSend), never inside a write transaction and without s.mu. A failure never fails the request: it stays open
 // in the app. sent_to and one log line say where it went.
@@ -641,11 +644,13 @@ func (s *Service) sendApproval(ctx context.Context, id string) {
 	st, err := loadSettings(ctx, s.cfg.DB.Reader())
 	if err != nil {
 		s.cfg.Log.WarnContext(ctx, "response: approval request not sent", "request", id, "error", err)
+		s.noteSend(ctx, id, nil, notSent)
 		return
 	}
 	types, err := s.approvalChannels(ctx, st)
 	if err != nil {
 		s.cfg.Log.WarnContext(ctx, "response: approval request not sent", "request", id, "error", err)
+		s.noteSend(ctx, id, nil, notSent)
 		return
 	}
 	if len(types) == 0 { // no ready approval channel: the app only, as the mock says

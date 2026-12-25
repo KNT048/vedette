@@ -49,12 +49,14 @@ type kevWatchState struct {
 
 // watchKEV is the watch of the CISA list, run after the pulls of every tick of the pull job (so a box that was off pulls before it
 // judges). pulled is the CISA list as this tick's own pull left it, nil when the tick did not pull it: only scheduled checks count
-// toward the run of both-failed checks. It does nothing without Deps.Alert, and nothing but forget its state while the list is off.
+// toward the run of both-failed checks. Without Deps.Alert it keeps the state and tells nobody: the health check threatdata.stale
+// reads it (health.go). While the list is off it only forgets its state.
 // A time in the future (a clock that was wrong, #946 r1) is never trusted: a future last good pull is ignored, a future watch time is
 // taken as now.
 func (s *Service) watchKEV(ctx context.Context, pulled *sourceRow) error {
-	if s.Alert == nil {
-		return nil
+	alert := s.Alert
+	if alert == nil {
+		alert = func(context.Context, string, string, string, bool) error { return nil }
 	}
 	r, err := s.st.source(ctx, kevFeedID)
 	if errors.Is(err, ErrNotFound) {
@@ -110,7 +112,7 @@ func (s *Service) watchKEV(ctx context.Context, pulled *sourceRow) error {
 			return err
 		}
 		title, text := kevStaleTitle, s.kevStaleNotice(ctx, r, since)
-		if err := s.Alert(ctx, id, title, text, true); err != nil {
+		if err := alert(ctx, id, title, text, true); err != nil {
 			w.Alerted = nil
 			if rerr := s.st.setKEVWatch(ctx, w); rerr != nil {
 				return errors.Join(quietOff(err), rerr)
@@ -126,7 +128,7 @@ func (s *Service) watchKEV(ctx context.Context, pulled *sourceRow) error {
 			return err
 		}
 		title, text := s.kevFreshNotice(ctx, r)
-		if err := s.Alert(ctx, id, title, text, false); err != nil {
+		if err := alert(ctx, id, title, text, false); err != nil {
 			w.Alerted = alerted
 			if rerr := s.st.setKEVWatch(ctx, w); rerr != nil {
 				return errors.Join(quietOff(err), rerr)

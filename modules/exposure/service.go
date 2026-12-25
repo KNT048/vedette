@@ -592,6 +592,27 @@ func (s *Service) coverAdded(ctx context.Context, user, id, value string) {
 	}
 }
 
+// stopTries is how often a stop of a target's scan is asked before the person is told it failed: a busy database passes.
+const stopTries = 3
+
+// stopScan stops the scan of a target that is switched off or deleted.
+func (s *Service) stopScan(ctx context.Context, runID, user, why string) error {
+	var err error
+	for try := range stopTries {
+		if err = s.cfg.Runs.Stop(ctx, runID, user, why); err == nil || errors.Is(err, corerun.ErrEnded) {
+			return nil
+		}
+		t := time.NewTimer(time.Duration(try+1) * 100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
+		}
+	}
+	return err
+}
+
 // Delete removes a target with its rows and its consents; the audit log stays (INV-7). For an
 // IP it is how a customer takes it out of the inventory (INV-11); auto-detect adds it again when the box still uses it.
 func (s *Service) Delete(ctx context.Context, user, id string) error {
@@ -603,8 +624,9 @@ func (s *Service) Delete(ctx context.Context, user, id string) error {
 // full list (MaxIgnored) refuses. Both changes are audited as the person.
 func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) error {
 	if runID, ok := s.activeRun(ctx, id); ok && s.cfg.Runs != nil { // its scan, queued or running, ends with it
-		if err := s.cfg.Runs.Stop(ctx, runID, user, "the target was deleted"); err != nil && !errors.Is(err, corerun.ErrEnded) {
-			s.cfg.Log.WarnContext(ctx, "exposure: stopping the scan of a deleted target", "error", err)
+		if err := s.stopScan(ctx, runID, user, "the target was deleted"); err != nil {
+			s.cfg.Log.ErrorContext(ctx, "exposure: stopping the scan of a target to delete", "error", err)
+			return apiErr(409, "scan_not_stopped", "Nothing was deleted: the target's running scan could not be stopped. Try again, or stop it on the Runs page.")
 		}
 	}
 	err := s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {

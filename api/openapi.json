@@ -9852,6 +9852,24 @@
             }
           },
           {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines from this IP address",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines of this action code",
+              "type": "string"
+            }
+          },
+          {
             "name": "group",
             "in": "query",
             "required": false,
@@ -9940,6 +9958,22 @@
                           },
                           "detail": {
                             "type": "string"
+                          },
+                          "ip": {
+                            "description": "The address the action came from; absent for the box's own actions, the command line and lines of older versions",
+                            "type": "string"
+                          },
+                          "via": {
+                            "description": "How it reached the box: web, sso, token, mcp, approval, cli or system; absent on lines of older versions",
+                            "type": "string"
+                          },
+                          "via_gateway": {
+                            "description": "ip is the gateway of the container's network, so it does not name the machine that acted",
+                            "type": "boolean"
+                          },
+                          "new_address": {
+                            "description": "The first line of this person from this address, while the log already had them coming from another",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -9967,6 +10001,20 @@
                         "type": "string"
                       }
                     },
+                    "ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The addresses present in the log"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The action codes present in the log"
+                    },
                     "names": {
                       "type": "object",
                       "propertyNames": {
@@ -9983,6 +10031,8 @@
                     "total",
                     "users",
                     "groups",
+                    "ips",
+                    "actions",
                     "names"
                   ],
                   "additionalProperties": false
@@ -10037,6 +10087,24 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines from this IP address",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only lines of this action code",
               "type": "string"
             }
           },
@@ -12523,6 +12591,609 @@
                     "os_time_zone"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/health/lines": {
+      "get": {
+        "operationId": "core_get_core_health_lines",
+        "summary": "Technical warnings and errors of the box, folded by message, latest first",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-2"
+        ],
+        "x-min-role": "admin",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WARN",
+                "ERROR"
+              ]
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,7}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "module": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "first_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "module",
+                          "level",
+                          "message",
+                          "error",
+                          "count",
+                          "first_at",
+                          "last_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/health/problems": {
+      "get": {
+        "operationId": "core_get_core_health_problems",
+        "summary": "The system log: what worked and turned bad, open problems first, one page (offset, limit). Problems of accounts are left out for anyone but an administrator",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-2"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default: both, the open ones first",
+              "type": "string",
+              "enum": [
+                "open",
+                "ended"
+              ]
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "box",
+                "backup",
+                "updates",
+                "threat_data",
+                "sensors",
+                "logs",
+                "traps",
+                "scanning",
+                "exposure",
+                "agents",
+                "notifications",
+                "ai",
+                "response",
+                "accounts"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Text in the object or the detail",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Keeps the problems that were open on or after this day (YYYY-MM-DD, organization time zone) or UTC time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,7}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "1 to 200 (default 50)",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "type": "string",
+                            "enum": [
+                              "box",
+                              "backup",
+                              "updates",
+                              "threat_data",
+                              "sensors",
+                              "logs",
+                              "traps",
+                              "scanning",
+                              "exposure",
+                              "agents",
+                              "notifications",
+                              "ai",
+                              "response",
+                              "accounts"
+                            ]
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high",
+                              "critical"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "meaning": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "object": {
+                            "type": "string",
+                            "description": "The name of what is wrong; empty when it is the box itself"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "string",
+                            "description": "A path inside Vedette to the object; empty when there is none"
+                          },
+                          "devices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "description": "When the problem was first seen"
+                          },
+                          "ended_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "end_reason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "recovered",
+                                  "turned_off",
+                                  "removed",
+                                  "replaced",
+                                  "restored",
+                                  "quiet"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "alert": {
+                            "type": "boolean",
+                            "description": "false: written in the log only, nobody is told"
+                          },
+                          "incident_id": {
+                            "description": "The incident that told it; null when none was made",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sent": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "delivered",
+                                  "pending",
+                                  "failed",
+                                  "withheld"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "How far the message of an open problem got; failed: no channel has it; null when ended or not sent"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "area",
+                          "level",
+                          "title",
+                          "meaning",
+                          "action",
+                          "object",
+                          "detail",
+                          "link",
+                          "devices",
+                          "since",
+                          "ended_at",
+                          "end_reason",
+                          "alert",
+                          "incident_id",
+                          "sent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "open": {
+                      "type": "object",
+                      "properties": {
+                        "critical": {
+                          "type": "number"
+                        },
+                        "high": {
+                          "type": "number"
+                        },
+                        "medium": {
+                          "type": "number"
+                        },
+                        "low": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Open problems a person should act on, whatever the filter"
+                    },
+                    "checked_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the checks last ran, to within a few minutes; null before the first pass"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "open",
+                    "checked_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/health/problems/export": {
+      "get": {
+        "operationId": "core_get_core_health_problems_export",
+        "summary": "Export the system log to CSV with the same filters; the download is audited",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-2"
+        ],
+        "x-min-role": "admin",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default: both, the open ones first",
+              "type": "string",
+              "enum": [
+                "open",
+                "ended"
+              ]
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "box",
+                "backup",
+                "updates",
+                "threat_data",
+                "sensors",
+                "logs",
+                "traps",
+                "scanning",
+                "exposure",
+                "agents",
+                "notifications",
+                "ai",
+                "response",
+                "accounts"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Text in the object or the detail",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Keeps the problems that were open on or after this day (YYYY-MM-DD, organization time zone) or UTC time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File download",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -66982,7 +67653,7 @@
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",
-        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
+        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The limit=1 count is answered from a kept answer computed in the background, and so is the first page, narrowed by status or not, once it was asked for: stale while a newer one is computed; on a box that never computed the count, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -71689,7 +72360,7 @@
                                   "undecided",
                                   "update"
                                 ],
-                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = no published source says whether this version is affected and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
+                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = Vedette found no published answer for this version and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
                               },
                               {
                                 "type": "null"
@@ -75488,7 +76159,7 @@
                                   "undecided",
                                   "update"
                                 ],
-                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = no published source says whether this version is affected and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
+                                "description": "The one group of Needs review a possible CVE is in, computed by the server: you = only a person moves it (a version, system or package release to give, an exploited CVE no source decides, an AI answer a person rejected); confirm = an AI answer, affected or not affected, a person accepts or rejects; checking = the AI reads its pages by itself, soon or once its budget renews (never when no AI can run); waiting = a named party is still working on it and Vedette decides it by itself then (the distribution is triaging it or has not listed it yet, NVD has not listed the versions); undecided = Vedette found no published answer for this version and nothing is under way; update = the program needs an update already, and the CVE is judged again once it is installed (deferred)"
                               },
                               {
                                 "type": "null"
@@ -96639,6 +97310,37 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "system_problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "when": {
+                            "description": "Which case has this level, for a condition with several",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "title"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One condition of Vedette itself that alerts, at one of its levels"
+                      },
+                      "description": "What the trigger \"system\" holds, from the catalogue of the box, most serious first"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -96859,7 +97561,8 @@
                               "intrusion",
                               "bad_address",
                               "log_anomaly",
-                              "unknown_device"
+                              "unknown_device",
+                              "system"
                             ],
                             "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                           },
@@ -96926,6 +97629,7 @@
                     }
                   },
                   "required": [
+                    "system_problems",
                     "channels",
                     "quiet",
                     "triggers",
@@ -99930,7 +100634,8 @@
                             "intrusion",
                             "bad_address",
                             "log_anomaly",
-                            "unknown_device"
+                            "unknown_device",
+                            "system"
                           ],
                           "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                         },
@@ -100000,7 +100705,8 @@
                               "intrusion",
                               "bad_address",
                               "log_anomaly",
-                              "unknown_device"
+                              "unknown_device",
+                              "system"
                             ],
                             "description": "The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)"
                           },

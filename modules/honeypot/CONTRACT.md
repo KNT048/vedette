@@ -116,3 +116,7 @@ With `-host-socket` → `honeypotHost` over `host/client`; without it (dev, a ba
 - For that reason `response` **must never act on the box's IP, the gateway, DNS or the trap IPs** based on this hit: the never-touch list (`response` INV-10: gateway, DNS, domain controller, the box itself, the management IP) applies to the hit's `source_ip`, and the trap IPs (`Service.DecoyIPs`) must be in that list; a forged hit can set the source to any address.
 - The 24-hour window: if `core` is stopped for more than 24 hours while the container keeps writing, older lines are dropped when read again (counted as `Implausible`); and beyond 64 MiB unread, the unread part is jumped over (`SkippedBytes`).
 - Disk limit for `log/`: `log/` is the tmpfs volume `vedette-hp-log` of at most 64 MiB and 1024 files (the host writes `.volume`, DEPLOYMENT §6.1), not on the filesystem of `vedette.db`; if someone who has taken over the container reaches the cap, `ENOSPC` occurs inside the container. `RotatingFileHandler` bounds OpenCanary's log file (≈ 40 MiB including rotated copies). The log is lost when `core` and `honeypot` stop together (a reboot, or honeypot restarting while `core` is stopped: every unread line is lost); the reader (INV-16) starts again when the file is replaced or truncated.
+
+## System log (`health.go`)
+
+`honeypot.down`: every trap down for one reason (the host or the container), or one trap that failed; `honeypot.degraded`: a trap whose address is taken. A starting or stopping trap is left as it is.

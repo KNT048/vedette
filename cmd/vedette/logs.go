@@ -63,7 +63,6 @@ func logsService(d deps) *logs.Service {
 	cfg.Hostname = d.BoxName.Name             // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
 	cfg.Received = idsReceived(d)             // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
 	cfg.Incidents = incidentResolvedSince(&d) // a repeat inside a dedupe time after its incident was resolved is a new one
-	cfg.Alert = systemNotice(d)               // one notice when the disk floor, not the storage limit, deleted logs, and one when storing pauses
 	cfg.Mirror = logsMirrorPort(&d)           // the mirror port shown as a log source
 	if d.Reg != nil {
 		cfg.ModuleOn = func() bool { return d.Reg.Enabled(logs.ModuleID) } // a SIEM event at start waits for the forwarder job while the module is on

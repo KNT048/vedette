@@ -30,10 +30,12 @@ export function Narrow({ label, onPress, className, children }: { label: string;
 }
 
 /** The time of a line, the button that opens it (the keyboard's way to what a click on the row does). */
-export function OpenTime({ time, onOpen, className }: { time: string; onOpen: () => void; className?: string }) {
+export function OpenTime({ time, onOpen, className, label }: { time: string; onOpen: () => void; className?: string
+  /** What the button opens, for a screen reader, when "Open the line of …" is not it. */
+  label?: string }) {
   const { t } = useTranslation('logs')
   return (
-    <button type="button" aria-label={t('events.line.open', { time })} className={cn('w-fit rounded-xs text-left underline-offset-4 hover:underline', className)}
+    <button type="button" aria-label={label ?? t('events.line.open', { time })} className={cn('w-fit rounded-xs text-left underline-offset-4 hover:underline', className)}
       onClick={(e) => { e.stopPropagation(); onOpen() }}>{time}</button>
   )
 }

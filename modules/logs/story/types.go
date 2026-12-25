@@ -193,6 +193,15 @@ type World interface {
 	Habit(kind, who, value string) (Habit, bool)
 	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address).
 	Known(kind, source, who string, address netip.Addr) bool
+	// Pairs lists who signed in to a source from the internet, the most seen first, at most MaxSteps: what RowLearned asks about.
+	Pairs(source string) []Pair
+}
+
+// Pair is an account and an address of the internet it signed in from.
+type Pair struct {
+	Who  string
+	From netip.Addr
+	Habit
 }
 
 // SourceInfo is what the rules know about a log source.
@@ -216,6 +225,7 @@ const (
 	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day
 	HabitService = "service"    // who: account@source; value: the command
 	HabitDoor    = "door"       // who: the source; value: ""
+	HabitLearned = "learned"    // who: the source; value: "": its RowLearned was written
 )
 
 // Habit is how often something was seen.

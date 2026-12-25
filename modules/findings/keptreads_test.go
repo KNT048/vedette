@@ -540,7 +540,8 @@ type gateInv struct {
 
 func (g *gateInv) IgnoredIDs(ctx context.Context) ([]string, error) {
 	n := g.held.Add(1)
-	for m := g.most.Load(); n > m && !g.most.CompareAndSwap(m, n); m = g.most.Load() {
+	for m := g.most.Load(); n > m; m = g.most.Load() {
+		g.most.CompareAndSwap(m, n)
 	}
 	<-g.gate
 	g.held.Add(-1)

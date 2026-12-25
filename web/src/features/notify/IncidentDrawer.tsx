@@ -13,7 +13,7 @@ import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { notOffered } from '@/lib/v1'
 import { useIncident } from './api'
-import { BulkDialog, HandleActions, IncidentSections, isGroup, useCaseTitle, useKindLabel, type Case } from './incidentParts'
+import { BulkDialog, HandleActions, IncidentSections, isGroup, useCaseTitle, useKindLabel, namedDevices, type Case } from './incidentParts'
 import { IncidentStatusChip } from './shared'
 
 const ICON = 'grid size-8 shrink-0 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink'
@@ -58,7 +58,8 @@ function OneIncident({ id, open, onClose, back, backLabel, setupChannel }: { id:
       meta={a ? <>
         <SeverityChip severity={a.severity} />
         <IncidentStatusChip status={a.status} />
-        {a.devices.map((d) => <Link key={d.id} to={`/devices/${d.id}`} className="text-sm font-medium text-ink underline-offset-4 hover:underline">{d.name}</Link>)}
+        {namedDevices(a.devices).named.map((d) => <Link key={d.id} to={`/devices/${d.id}`} className="text-sm font-medium text-ink underline-offset-4 hover:underline">{d.name}</Link>)}
+        {namedDevices(a.devices).more ? <Link to={`/incidents/${encodeURIComponent(id)}`} className="link text-sm">{t('devices.andMore', { count: namedDevices(a.devices).more })}</Link> : null}
       </> : null}
       footer={a ? <><Button asChild variant="ghost"><Link to={`/incidents/${encodeURIComponent(id)}`}>{t('drawer.full')}</Link></Button><HandleActions a={a} respond={respond} /></> : null}>
       {q.error ? <div className="p-5"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>

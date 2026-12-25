@@ -165,6 +165,47 @@ func (s *Service) SourceConnected(ctx context.Context, src string, at time.Time,
 	return n > 0, nil
 }
 
+// SourceHit is one hit of a source address, as an alert tells what that source did.
+type SourceHit struct {
+	ID      string
+	At      time.Time
+	Kind    HitKind
+	Service string // "" when the hit is not on a service
+	Label   string
+}
+
+// SourceHits reads the hits of src from from through to, without test hits: the newest limit of them, oldest first, how many there
+// are in all and when the first one was (notify tells a trap session from them).
+func (s *Service) SourceHits(ctx context.Context, src string, from, to time.Time, limit int) (hits []SourceHit, total int, first time.Time, err error) {
+	const where = ` FROM hp_hits WHERE src_ip = ? AND is_test = 0 AND ts BETWEEN ? AND ?`
+	args := []any{src, store.FormatTS(from), store.FormatTS(to)}
+	db := s.db.Reader()
+	var oldest sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT count(*), min(ts)`+where, args...).Scan(&total, &oldest); err != nil {
+		return nil, 0, first, fmt.Errorf("honeypot: count the hits of a source: %w", err)
+	}
+	first, _ = time.Parse(time.RFC3339Nano, oldest.String)
+	rows, err := db.QueryContext(ctx, `SELECT id, ts, kind, ifnull(service, ''), label`+where+` ORDER BY ts DESC, id DESC LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, 0, first, fmt.Errorf("honeypot: read the hits of a source: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var h SourceHit
+		var ts string
+		if err := rows.Scan(&h.ID, &ts, &h.Kind, &h.Service, &h.Label); err != nil {
+			return nil, 0, first, fmt.Errorf("honeypot: read the hits of a source: %w", err)
+		}
+		h.At, _ = time.Parse(time.RFC3339Nano, ts)
+		hits = append(hits, h)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, first, fmt.Errorf("honeypot: read the hits of a source: %w", err)
+	}
+	slices.Reverse(hits)
+	return hits, total, first, nil
+}
+
 func (s *Service) insertHit(ctx context.Context, tx *sql.Tx, h storedHit) error {
 	var svc, port, tok, conn any
 	if h.Service != nil {

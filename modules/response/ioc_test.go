@@ -152,3 +152,75 @@ func TestIocHourlyCap(t *testing.T) {
 		t.Error("a hit of the next hour did not reach the rules")
 	}
 }
+
+// Weak hits that fill the hour must not keep a sure one (a command-and-control server) away from the rules.
+func TestIocSureHitHasRoomOfItsOwn(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	hit := func(id string, i int, conf float64) map[string]any {
+		h := iocHit(id, "192.168.10.105", "185.220.102."+strconv.Itoa(i), "ip")
+		h["confidence"] = conf
+		return h
+	}
+	for i := 0; i < 70; i++ {
+		pubIoc(e, hit("weak-"+strconv.Itoa(i), i, 0.6))
+	}
+	pubIoc(e, hit("sure", 100, 0.95))
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE id = 'ioc:sure'`); n != 1 {
+		t.Fatal("a sure hit after 70 weak ones did not reach the rules")
+	}
+	for i := 0; i < 70; i++ {
+		pubIoc(e, hit("sure-"+strconv.Itoa(i), i+101, 0.9))
+	}
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE trigger = 'ioc_connection'`); n != 120 {
+		t.Errorf("%d events stored, want 60 of each kind", n)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM resp_log WHERE detail LIKE 'ioc_cap:%'`); n != 2 {
+		t.Errorf("%d cap lines in the log, want one for each room", n)
+	}
+}
+
+// Logs announces a hit again under the same id when it saw more of it: that takes no room of the hour.
+func TestIocHitAnnouncedAgainTakesNoRoom(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	for i := 0; i < 70; i++ {
+		pubIoc(e, iocHit("same", "192.168.10.105", "185.220.101.47", "ip"))
+	}
+	pubIoc(e, iocHit("other", "192.168.10.105", "185.220.101.48", "ip"))
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE id = 'ioc:other'`); n != 1 {
+		t.Fatal("repeats of one hit used up the hour")
+	}
+}
+
+// Logs keeps the id of a hit that became surer (a second feed lists the destination): the rules see it again, so a condition on
+// confidence that the first announcement did not meet can match. The same or a lower confidence is not a new event.
+func TestIocHitAnnouncedAgainSurerRunsTheRules(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	e.rule("Block sure ones", "ioc_connection", blockAction(60), func(in *response.RuleInput) {
+		in.Conditions = []response.Condition{{Field: "confidence", Op: "gte", Value: "0.9"}}
+	})
+	announce := func(conf float64) {
+		t.Helper()
+		h := iocHit("h1", "192.168.10.105", "185.220.101.47", "ip")
+		h["confidence"] = conf
+		pubIoc(e, h)
+		_, err := e.svc.Evaluate(e.ctx())
+		e.must(err)
+	}
+	announce(0.6)
+	if l := e.actions(); len(l) != 0 {
+		t.Fatalf("requests at 0.6: %+v", l)
+	}
+	announce(0.95)
+	if l := e.actions(); len(l) != 1 {
+		t.Fatalf("%d requests after the hit became surer, want 1", len(l))
+	}
+	announce(0.95)
+	announce(0.92)
+	announce(0.6)
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE trigger = 'ioc_connection'`); n != 2 {
+		t.Fatalf("%d events stored, want one for each rise of the confidence", n)
+	}
+}

@@ -92,7 +92,7 @@ export const Incident = z.object({
   kind: IncidentKind,
   attempt: z.boolean().describe('bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds'),
   title: z.string().describe('One plain-words sentence: who did what'),
-  link: z.string().describe('Where to view the source: /honeypot/hits/<id> (trap), /logs (bad address, log anomaly), /devices/<id> (unknown device)'),
+  link: z.string().describe('Where to view the source: /honeypot/hits/<id> (trap), /logs with the view and search of the incident (bad address, log anomaly), /devices/<id> (unknown device)'),
   devices: z.array(z.object({ id: z.string(), name: z.string() })),
   severity: Severity,
   what: z.string(),

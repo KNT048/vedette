@@ -28,7 +28,11 @@ const (
 var quietWindows = []struct {
 	kind IncidentKind
 	days int
-}{{IncidentTrap, 7}, {IncidentBadAddress, 7}, {IncidentLogAnomaly, 3}, {IncidentIntrusion, 7}}
+}{{IncidentTrap, 7}, {IncidentBadAddress, 7}, {IncidentLogAnomaly, logQuietDays}, {IncidentIntrusion, 7}}
+
+// logQuietDays is the quiet window of a log anomaly. A high or critical one never closes by itself (a login accepted after failed
+// attempts is not undone by nothing more happening); what comes after this quiet is a new incident beside it.
+const logQuietDays = 3
 
 // heldKind is a kind whose low and medium incidents the first-run window holds for the summary (INV-23): on a fresh box the
 // existing state of the network (devices that already talk to listed addresses, a log source read for the first time) all looks
@@ -122,7 +126,8 @@ func (s *Service) closeQuiet(ctx context.Context) error {
 	now := s.now()
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, w := range quietWindows {
-			rows, err := tx.QueryContext(ctx, `SELECT id, title FROM notify_incident WHERE kind = ? AND status <> 'resolved' AND `+quietSince+` < ? ORDER BY last_seen LIMIT ?`,
+			rows, err := tx.QueryContext(ctx, `SELECT id, title FROM notify_incident WHERE kind = ? AND status <> 'resolved' AND `+quietSince+` < ?
+				AND NOT (kind = 'log_anomaly' AND severity IN ('high', 'critical')) ORDER BY last_seen LIMIT ?`,
 				string(w.kind), store.FormatTS(now.AddDate(0, 0, -w.days)), maxAutoClose)
 			if err != nil {
 				return fmt.Errorf("notify: find quiet incidents: %w", err)
@@ -148,32 +153,6 @@ func (s *Service) closeQuiet(ctx context.Context) error {
 		}
 		return nil
 	})
-}
-
-// raiseHeld is a repeat of a held incident with a higher severity (INV-23): the incident takes it, and from high up it leaves the
-// summary and is queued as usual, as if it had been opened at that severity.
-func (s *Service) raiseHeld(ctx context.Context, tx *sql.Tx, id string, sev Severity, at time.Time) error {
-	release := sev.rank() >= High.rank()
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, first_run = CASE WHEN ? THEN 0 ELSE first_run END,
-		summary_id = CASE WHEN ? THEN NULL ELSE summary_id END WHERE id = ?`, string(sev), release, release, id); err != nil {
-		return fmt.Errorf("notify: raise a held incident: %w", err)
-	}
-	if !release {
-		return nil
-	}
-	i, err := scanIncident(tx.QueryRowContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE id = ?`, id))
-	if err != nil {
-		return fmt.Errorf("notify: read a raised incident: %w", err)
-	}
-	if err := fillIncident(ctx, tx, &i); err != nil {
-		return err
-	}
-	names, ids := make([]string, 0, len(i.Devices)), make([]string, 0, len(i.Devices))
-	for _, d := range i.Devices {
-		names, ids = append(names, d.Name), append(ids, d.ID)
-	}
-	return s.enqueue(ctx, tx, Notice{ID: id, Kind: KindIncident, Severity: sev, Title: i.Title, What: i.What, Action: i.Action,
-		Devices: names, DeviceIDs: ids, IncidentKind: string(i.Kind), Link: s.link("/incidents/" + id), At: at})
 }
 
 // unsentSummaries are the first-run summaries still waiting in the queue on every channel they went to (quiet hours): none of their

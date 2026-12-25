@@ -389,7 +389,12 @@ func (s *Service) Jobs() []jobs.Job {
 // which any LAN host can forge over UDP; logs makes one hit per device and destination per 24 hours, but a forger can vary the
 // destination over every listed address, and each hit a rule sees writes permanent lines to the append-only logs. The first hit over
 // the cap writes one line to the response log; the hits stay on the Logs page. ponytail: a flat cap per hour, as maxScansPerHour.
-const maxIocPerHour = 60
+// Hits of sureIocConfidence and more (every list of command-and-control servers) have a room of their own of the same size: a flood
+// of weak ones does not keep them from the rules.
+const (
+	maxIocPerHour     = 60
+	sureIocConfidence = 0.9
+)
 
 // iocEvent records a logs.ioc_hit.detected (the IocHit of logs) as an ioc_connection event. Every field is checked at
 // the edge, as the honeypot hit is: an id, a private source address, a destination of its kind (an address or a domain), a
@@ -435,7 +440,22 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 		s.cfg.Log.WarnContext(ctx, "response: known-bad connection skipped: confidence is not between 0 and 1")
 		return nil
 	}
-	if !s.iocRoom(ctx) {
+	// Logs announces a hit again under its id when it saw more of it. At the same or a lower confidence (a lookup, then the connection)
+	// the rules have it already, and it takes none of the hour's room. A surer one (a second feed lists the destination) is a new event
+	// under its own id, so a condition on confidence runs on it.
+	id := "ioc:" + e.ID
+	var known sql.NullFloat64 // the highest confidence stored under the hit's id or its suffixed forms (';' follows ':')
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT max(CAST(json_extract(fields, '$.confidence') AS REAL)) FROM resp_events
+		WHERE id = ?1 OR (id >= ?1 || ':' AND id < ?1 || ';')`, id).Scan(&known); err != nil {
+		return fmt.Errorf("response: read a known-bad connection: %w", err)
+	}
+	if known.Valid {
+		if e.Confidence <= known.Float64 {
+			return nil
+		}
+		id += ":" + strconv.FormatFloat(e.Confidence, 'f', -1, 64)
+	}
+	if !s.iocRoom(ctx, e.Confidence >= sureIocConfidence) {
 		return nil
 	}
 	var dev DeviceInfo
@@ -473,26 +493,30 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 	if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil {
 		ts = store2(t)
 	}
-	return s.StoreEvent(ctx, Det{ID: "ioc:" + e.ID, Trigger: "ioc_connection", TS: ts, DeviceKind: dev.Kind, AssetID: dev.ID,
+	return s.StoreEvent(ctx, Det{ID: id, Trigger: "ioc_connection", TS: ts, DeviceKind: dev.Kind, AssetID: dev.ID,
 		Summary: oneLine(who+" connected to "+dest+", listed by "+firstNonEmpty(fields["feeds"], "a feed"), 300), Fields: fields})
 }
 
-// iocRoom counts a known-bad connection against this hour's cap and reports whether it may reach the rules.
-func (s *Service) iocRoom(ctx context.Context) bool {
+// iocRoom counts a known-bad connection against this hour's cap of its room (sure or not) and reports whether it may reach the rules.
+func (s *Service) iocRoom(ctx context.Context, sure bool) bool {
 	hour := s.now().Truncate(time.Hour)
 	s.hpMu.Lock()
 	if !s.iocHour.Equal(hour) {
-		s.iocHour, s.iocCount = hour, 0
+		s.iocHour, s.iocCount, s.iocSureCount = hour, 0, 0
 	}
-	s.iocCount++
-	n := s.iocCount
+	count, which := &s.iocCount, "below "
+	if sure {
+		count, which = &s.iocSureCount, "of at least "
+	}
+	*count++
+	n := *count
 	s.hpMu.Unlock()
 	if n <= maxIocPerHour {
 		return true
 	}
 	if n == maxIocPerHour+1 {
 		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-			return s.step(ctx, tx, "response.events_dropped", "response", LogRefused, "ioc_cap: more than "+itoa(maxIocPerHour)+" known-bad connections this hour; the rest of this hour's hits are on the Logs page but do not run the rules.", "system")
+			return s.step(ctx, tx, "response.events_dropped", "response", LogRefused, "ioc_cap: more than "+itoa(maxIocPerHour)+" known-bad connections with a confidence "+which+itoa(int(sureIocConfidence*100))+"% this hour; the rest of this hour's hits are on the Logs page but do not run the rules.", "system")
 		}); err != nil {
 			s.cfg.Log.ErrorContext(ctx, "response: log the known-bad connection cap", "error", err)
 		}

@@ -13,7 +13,11 @@
 - **notify** (`modules/notify/events.go` `intrusionEvent`): reads through the JSON `source, target, title, what, action, severity, link, at, devices`; `link` must start with `/detection/`. Changing `IncidentKey` → the old incident is no longer counted further and the alert's `incident` read (notify `IncidentOf`) loses its link.
 
 ## Modifying: `announce`'s hourly dedupe, `Incidents.ResolvedSince`
-- `cmd/vedette/ids.go` `idsIncidents.ResolvedSince` → `incidentResolvedSince` → notify `ResolvedSince(ids.alert.detected, ev, since)`, false while notify is off. A key told in the hour is asked once a flush (only when a repeat of it arrives) with the time it was announced; true → it is announced again within `AlertEventsPerHour`. The summary is asked with the time it was last announced. A failed read keeps the repeat held back. Removing the check brings back "resolved, attacked again, nothing sent" within the hour.
+- `cmd/vedette/ids.go` `idsIncidents.ResolvedSince` → `incidentResolvedSince` → notify `ResolvedSince(ids.alert.detected, ev, since)`, false while notify is off. A key told in the hour is asked once a flush (only when an alert of it arrives) with the time it was last announced; true → it is announced again within `AlertEventsPerHour`, with all its devices. The summary is asked with the time it was last announced. A failed read keeps the repeat held back. Removing the check brings back "resolved, attacked again, nothing sent" within the hour.
+
+## Modifying: the devices an announcement names (`newDevices`, `told`)
+- notify refuses an event with more than 20 devices (`maxDevices`) for good and holds at most 100 on an incident (`maxNoticeItems`): `maxEventDevices` and `maxToldDevices` follow them.
+- notify tells a device that joins a serious incident (its INV-45); ids announcing a key only once an hour would leave a second victim unnamed.
 
 ## Modifying: `Findings.Linked` (the merge gate: device → CVE)
 - Installed in `idsFindings` (`cmd/vedette/ids.go`), reads `findings.Service.List` of each device.

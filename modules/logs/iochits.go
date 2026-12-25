@@ -30,10 +30,11 @@ const (
 	// IocDedupe is how long one (device, destination) pair is one hit; the destination is the listed name: the subdomains of a
 	// name listed with all of its subdomains are one destination.
 	IocDedupe = 24 * time.Hour
-	// MaxIocRows is the most hits the table keeps; the oldest go first. MaxIocHitsPerBatch is the most new hits one batch stores (the
-	// pairs past it are not looked at: a device that sends hundreds of distinct bad addresses in one batch is one story, and the first
-	// ones tell it). IocEventsPerHour is the most hits announced in an hour; a hit past it is stored and shown in the digest, but not
-	// announced one by one (the incident that the earlier ones opened is where a person looks, and one summary event says that more came).
+	// MaxIocRows is the most hits the table keeps; the oldest go first. MaxIocHitsPerBatch is the most new hits one batch stores: the
+	// most severe of them (a device that sends hundreds of distinct bad addresses in one batch is one story, and the worst ones tell
+	// it). IocEventsPerHour is the most critical hits announced in an hour, and the most of the others: a flood of lesser ones leaves a
+	// command-and-control connection its room. A hit past it is stored and shown in the digest, but not announced one by one (the
+	// incident that the earlier ones opened is where a person looks, and one summary event says that more came).
 	MaxIocRows         = 10_000
 	MaxIocHitsPerBatch = 50
 	IocEventsPerHour   = 100
@@ -165,9 +166,14 @@ type BadAddressEvent struct {
 	Blocked bool `json:"blocked"`
 	// ListedAs is IocHit.ListedAs: the SIEM bad_conn record carries it, so a SIEM can group the subdomains of one listed name.
 	ListedAs *string `json:"listed_as"`
+	// Supersedes says that this connection went through and that what was recorded of the destination before, by any device, was only
+	// weaker (a name looked up, a blocked attempt): what notify wrote for those sightings is replaced by this.
+	Supersedes bool `json:"supersedes,omitempty"`
+	// Link opens the connections to this destination on the Logs page (links.go).
+	Link string `json:"link,omitempty"`
 }
 
-// connKey is a connection seen in a batch; connObs is the first line that showed it.
+// connKey is a connection seen in a batch; connObs is the line or item that shows it best (the strongest sighting, then the first).
 type connKey struct {
 	src        netip.Addr
 	kind, dest string
@@ -180,16 +186,39 @@ type connObs struct {
 	via     string // how it was seen when not in a log line (span_dns, …: MatchMirror); "" is syslog:<the source's name>
 }
 
+// How strong a sighting of a listed destination is. What the box says about a device and a destination is the strongest thing it saw.
+const (
+	sightLookup  = iota // the name was asked for, seen on the mirror port: nothing says a connection followed
+	sightBlocked        // an attempt that the device that logged it blocked
+	sightThrough        // a connection that went through, or was not said to be blocked
+)
+
+func sightStrength(via string, blocked bool) int {
+	switch {
+	case blocked:
+		return sightBlocked
+	case via == "span_dns":
+		return sightLookup
+	}
+	return sightThrough
+}
+
+// strengthSQL is sightStrength of a stored hit.
+const strengthSQL = `(CASE WHEN blocked THEN 1 WHEN seen_via = 'span_dns' THEN 0 ELSE 2 END)`
+
 // iocRow is a hit before it is stored. listed is the parent name a feed lists when dest is one of its subdomains, else "". after is
 // the time of the newest stored hit of the pair when the incident it counted on was resolved since (the hit is new although that one is
-// less than IocDedupe old), else "". sev is the severity of its incident (Listing.Severity of the listing that made it).
+// less than IocDedupe old), else "". sev is the severity of its incident (Listing.Severity of the listing that made it). supersedes is set
+// when the hit is stored (BadAddressEvent.Supersedes).
 type iocRow struct {
 	id, src, dest, kind, via, source, listed, after, sev string
 	at                                                   time.Time
 	feeds                                                []string
 	conf                                                 float64
-	blocked                                              bool
+	blocked, supersedes                                  bool
 }
+
+func (r iocRow) strength() int { return sightStrength(r.via, r.blocked) }
 
 type lookupResult struct {
 	l     Listing
@@ -203,28 +232,26 @@ type lookups struct {
 	sub *bool
 }
 
-// seenPair is what matchIOC knows of a (device, listed name) pair in a batch, kept or found stored: the highest confidence of any hit
-// and of a hit that went through, plus one (0 = none). A new hit is a repeat when a hit it counts against (recentHitSQL) is as sure.
-type seenPair struct{ any, passed float64 }
+// seenPair is what matchIOC knows of a (device, listed name) pair in a batch, kept or found stored: for each strength, the highest
+// confidence of a hit at least that strong, plus one (0 = none). A new hit is a repeat when a hit at least as strong is as sure.
+type seenPair [sightThrough + 1]float64
 
-// repeats says whether a hit with this confidence is a repeat of what is known; note records that a hit is known.
-func (p seenPair) repeats(blocked bool, conf float64) bool {
-	return p.passed >= conf+1 || (blocked && p.any >= conf+1)
-}
+// repeats says whether a hit of this strength and confidence is a repeat of what is known; note records that a hit is known.
+func (p seenPair) repeats(strength int, conf float64) bool { return p[strength] >= conf+1 }
 
-func (p seenPair) note(blocked bool, conf float64) seenPair {
-	p.any = max(p.any, conf+1)
-	if !blocked {
-		p.passed = max(p.passed, conf+1)
+func (p seenPair) note(strength int, conf float64) seenPair {
+	for i := 0; i <= strength; i++ {
+		p[i] = max(p[i], conf+1)
 	}
 	return p
 }
 
 // matchIOC looks up the destinations of a batch (each one once: a flood of lines to the same address is one lookup) and returns the hits,
-// oldest line first. It runs before the transaction of the batch (the writer of logs.db is not held while the feeds are read) and never
+// one per (device, listed name) pair, worded by the strongest sighting of the pair. It runs before the transaction of the batch (the writer of logs.db is not held while the feeds are read) and never
 // fails the batch: with the feeds off there is nothing to do, and any other failure is logged once and the batch is stored without hits.
-// complete is false when pairs were not looked at: a lookup failed (not because the feeds are off), or the batch reached
-// MaxIocHitsPerBatch new hits. A caller that can have its batch sent again (MatchMirror) says so; a log line cannot be.
+// The most severe come first, then the strongest, then the oldest.
+// complete is false when hits are left out: a lookup failed (not because the feeds are off), so pairs were not looked at, or the batch
+// had more than MaxIocHitsPerBatch new hits. A caller that can have its batch sent again (MatchMirror) says so; a log line cannot be.
 func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names map[string]string) (rows []iocRow, complete bool) {
 	if s.cfg.Feeds == nil || len(conns) == 0 {
 		return nil, true
@@ -233,23 +260,25 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 	for k := range conns {
 		keys = append(keys, k)
 	}
-	slices.SortFunc(keys, func(a, b connKey) int {
-		return cmp.Or(conns[a].at.Compare(conns[b].at), a.src.Compare(b.src), cmp.Compare(a.kind, b.kind), cmp.Compare(a.dest, b.dest))
+	strength := func(o connObs) int { return sightStrength(o.via, o.blocked) }
+	slices.SortFunc(keys, func(a, b connKey) int { // the strongest sighting of a pair is met first
+		return cmp.Or(cmp.Compare(strength(conns[b]), strength(conns[a])), conns[a].at.Compare(conns[b].at), a.src.Compare(b.src),
+			cmp.Compare(a.kind, b.kind), cmp.Compare(a.dest, b.dest))
 	})
 	ctx, cancel := context.WithTimeout(ctx, s.iocTimeout)
 	defer cancel()
 	cache := &lookups{res: map[[2]string]lookupResult{}}
 	var out []iocRow
+	complete = true
 	seen := map[[2]string]seenPair{} // the pairs kept or found stored so far: the random subdomains of one listed name are one hit
+	picked := map[[2]string]int{}    // the pairs that have a hit in out, by its index
 	cutoff := store.FormatTS(s.ts().Add(-IocDedupe))
 	for _, k := range keys {
-		if len(out) >= MaxIocHitsPerBatch {
-			return out, false
-		}
 		l, listed, err := s.listing(ctx, cache, k.kind, k.dest)
 		if err != nil {
 			s.noteLookupFailure(ctx, err)
-			return out, errors.Is(err, ErrFeedsOff) // the rest of the batch is stored without a match
+			complete = errors.Is(err, ErrFeedsOff) // the rest of the batch is stored without a match
+			break
 		}
 		// A listed pair that already has a hit in the last 24 hours does not count toward the cap of the batch: a chatty device that keeps
 		// meeting its listed addresses must not use the cap that another device's first hit needs (storeIOC dedupes again inside the
@@ -257,27 +286,58 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 		// A stored repeat is remembered for the batch too, so the random subdomains of one listed name read the table once.
 		o, conf := conns[k], clamp01(l.Confidence)
 		pair := [2]string{k.src.String(), cmp.Or(listed, k.dest)}
-		if len(l.Feeds) == 0 || seen[pair].repeats(o.blocked, conf) {
+		st := strength(o)
+		if len(l.Feeds) == 0 || seen[pair].repeats(st, conf) {
 			continue
 		}
-		seen[pair] = seen[pair].note(o.blocked, conf)
+		seen[pair] = seen[pair].note(st, conf)
+		if i, ok := picked[pair]; ok { // a weaker sighting than the hit of the pair, but surer: the one hit says both
+			out[i].conf, out[i].feeds = conf, cleanFeeds(l.Feeds)
+			if sev := l.Severity(); severityRank(sev) > severityRank(out[i].sev) {
+				out[i].sev = sev
+			}
+			continue
+		}
 		via := o.via
 		if via == "" {
 			via = "syslog:" + names[o.source]
 		}
 		r := iocRow{id: store.NewID("ih"), src: k.src.String(), dest: k.dest, kind: k.kind, via: via, source: o.source, at: o.at,
 			feeds: cleanFeeds(l.Feeds), conf: conf, blocked: o.blocked, listed: listed, sev: l.Severity()}
-		if last, ok := s.recentHit(ctx, pair[0], pair[1], o.blocked, conf, cutoff); ok {
+		if last, ok := s.recentHit(ctx, pair[0], pair[1], st, conf, cutoff); ok {
 			// A repeat inside the dedupe time is held back while the incident that hit counted on is open; once it was resolved since,
 			// this hit is new and opens a new incident.
 			if !s.resolvedSince(ctx, EventBadAddress, badAddressEvent(r.hit(nil), r.sev), last) {
 				continue
 			}
 			r.after = store.FormatTS(last)
+		} else if last, ok := s.recentHit(ctx, pair[0], pair[1], sightLookup, 0, cutoff); ok &&
+			s.resolvedSince(ctx, EventBadAddress, badAddressEvent(r.hit(nil), r.sev), last) {
+			r.after = store.FormatTS(last) // the incident of the weaker hit was resolved: this one is new, not a change of that one
 		}
+		picked[pair] = len(out)
 		out = append(out, r)
 	}
-	return out, true
+	slices.SortStableFunc(out, func(a, b iocRow) int {
+		return cmp.Or(cmp.Compare(severityRank(b.sev), severityRank(a.sev)), cmp.Compare(b.strength(), a.strength()), a.at.Compare(b.at))
+	})
+	if len(out) > MaxIocHitsPerBatch {
+		return out[:MaxIocHitsPerBatch], false
+	}
+	return out, complete
+}
+
+// severityRank orders the severities of an event, critical first when sorted from the highest.
+func severityRank(sev string) int {
+	switch sev {
+	case "critical":
+		return 3
+	case "high":
+		return 2
+	case "medium":
+		return 1
+	}
+	return 0
 }
 
 // listing is what the feeds say about a destination: its own listing; else, for a domain, the listing of its nearest parent by the
@@ -346,20 +406,19 @@ func parentDomains(name string) []string {
 	return out
 }
 
-// recentHitSQL finds a stored hit of a pair newer than a cutoff that makes a new one a repeat: any hit for a blocked attempt, only a hit
-// that went through for a connection that went through (a blocked attempt must not hide, for 24 hours, the connection that follows it).
-// The pair is (device, listed name): a hit on the listed name itself or on any of its subdomains, each found through its index
-// (logs_ioc_hits_pair, logs_ioc_hits_listed). A hit surer than the recent one (an exact feed at 0.9 after a subdomain feed at 0.6) is
-// not a repeat: the higher severity is news.
-// It answers the time of the newest such hit (NULL when there is none).
-const recentHitSQL = `SELECT max(ts) FROM (SELECT ts FROM logs_ioc_hits WHERE src_ip = ?1 AND dest = ?2 AND ts > ?3 AND (?4 OR blocked = 0) AND confidence >= ?5
-UNION ALL SELECT ts FROM logs_ioc_hits WHERE src_ip = ?1 AND listed_as = ?2 AND ts > ?3 AND (?4 OR blocked = 0) AND confidence >= ?5)`
+// recentHitSQL finds a stored hit of a pair newer than a cutoff that makes a new one a repeat: one at least as strong (sightStrength: a
+// name looked up or a blocked attempt must not hide, for 24 hours, the connection that follows) and at least as sure (an exact feed at
+// 0.9 after a subdomain feed at 0.6 is news). The pair is (device, listed name): a hit on the listed name itself or on any of its
+// subdomains, each found through its index (logs_ioc_hits_pair, logs_ioc_hits_listed). It answers the time of the newest such hit
+// (NULL when there is none).
+const recentHitSQL = `SELECT max(ts) FROM (SELECT ts FROM logs_ioc_hits WHERE src_ip = ?1 AND dest = ?2 AND ts > ?3 AND ` + strengthSQL + ` >= ?4 AND confidence >= ?5
+UNION ALL SELECT ts FROM logs_ioc_hits WHERE src_ip = ?1 AND listed_as = ?2 AND ts > ?3 AND ` + strengthSQL + ` >= ?4 AND confidence >= ?5)`
 
-// recentHit is the time of the newest stored hit of the pair (device, listed name) newer than cutoff that makes a new one a repeat (a
-// read on the reader pool); ok is false when there is none. An error says none.
-func (s *Service) recentHit(ctx context.Context, src, name string, blocked bool, conf float64, cutoff string) (last time.Time, ok bool) {
+// recentHit is the time of the newest stored hit of the pair (device, listed name) newer than cutoff that is at least as strong and as
+// sure as said (a read on the reader pool; sightLookup and 0: any hit); ok is false when there is none. An error says none.
+func (s *Service) recentHit(ctx context.Context, src, name string, strength int, conf float64, cutoff string) (last time.Time, ok bool) {
 	var ts sql.NullString
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, recentHitSQL, src, name, cutoff, blocked, conf).Scan(&ts); err != nil || !ts.Valid {
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, recentHitSQL, src, name, cutoff, strength, conf).Scan(&ts); err != nil || !ts.Valid {
 		return time.Time{}, false
 	}
 	last, err := time.Parse(time.RFC3339Nano, ts.String)
@@ -431,27 +490,65 @@ func plainText(s string) string {
 	}, strings.ToValidUTF8(s, "?")))
 }
 
-// storeIOC writes the hits of a batch inside its transaction: a (device, listed name) pair that has a hit less than IocDedupe old is not
-// a new hit (a blocked attempt does not hide a connection that went through, recentHitSQL); the table is cut to MaxIocRows. fresh gets the hits that are new, in order.
+// storedPairSQL is the newest stored hit of a pair newer than a cutoff, the row that a stronger or surer hit changes.
+const storedPairSQL = `SELECT id, ts, dest, dest_kind, seen_via, blocked, source_id, listed_as, ` + strengthSQL + `
+FROM (SELECT * FROM logs_ioc_hits WHERE src_ip = ?1 AND dest = ?2 AND ts > ?3 UNION ALL SELECT * FROM logs_ioc_hits WHERE src_ip = ?1 AND listed_as = ?2 AND ts > ?3)
+ORDER BY ts DESC LIMIT 1`
+
+// seenBeforeSQL counts the hits of a destination by any device newer than a cutoff, and those of them that went through.
+const seenBeforeSQL = `SELECT count(*), coalesce(sum(` + strengthSQL + ` = 2), 0) FROM logs_ioc_hits WHERE ts > ?1 AND (dest = ?2 OR listed_as = ?2)`
+
+// storeIOC writes the hits of a batch inside its transaction. A (device, listed name) pair has one row for IocDedupe: a hit that a stored
+// one covers (recentHitSQL) is not new, and a stronger or surer one changes that row, which keeps its id (a pair whose incident was
+// resolved since, iocRow.after, gets a new row). The table is cut to MaxIocRows. fresh gets the hits that are new or changed, in order.
 func (s *Service) storeIOC(ctx context.Context, tx *sql.Tx, rows []iocRow, fresh *[]iocRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	cutoff := store.FormatTS(s.ts().Add(-IocDedupe))
 	for _, r := range rows {
+		name, since := cmp.Or(r.listed, r.dest), max(cutoff, r.after)
 		var last sql.NullString // a hit whose incident was resolved since the newest hit of its pair counts only hits newer than that one
-		if err := tx.QueryRowContext(ctx, recentHitSQL, r.src, cmp.Or(r.listed, r.dest), max(cutoff, r.after), r.blocked, r.conf).Scan(&last); err != nil {
+		if err := tx.QueryRowContext(ctx, recentHitSQL, r.src, name, since, r.strength(), r.conf).Scan(&last); err != nil {
 			return fmt.Errorf("logs: checking a hit: %w", err)
 		}
 		if last.Valid {
 			continue
 		}
+		if r.strength() == sightThrough { // read before the row of the pair changes
+			var before, through int
+			if err := tx.QueryRowContext(ctx, seenBeforeSQL, cutoff, name).Scan(&before, &through); err != nil {
+				return fmt.Errorf("logs: checking a hit: %w", err)
+			}
+			r.supersedes = before > 0 && through == 0
+		}
+		var old iocRow
+		var oldTS string
+		var oldStrength int
+		err := tx.QueryRowContext(ctx, storedPairSQL, r.src, name, since).Scan(&old.id, &oldTS, &old.dest, &old.kind, &old.via, &old.blocked, &old.source, &old.listed, &oldStrength)
+		stored := err == nil
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("logs: checking a hit: %w", err)
+		}
+		if stored {
+			r.id = old.id
+			if oldStrength > r.strength() { // surer, but weaker: what was seen stays, how bad it is rises
+				at, err := time.Parse(time.RFC3339Nano, oldTS)
+				if err != nil {
+					return fmt.Errorf("logs: checking a hit: %w", err)
+				}
+				r.at, r.dest, r.kind, r.via, r.blocked, r.source, r.listed = at, old.dest, old.kind, old.via, old.blocked, old.source, old.listed
+			}
+		}
 		feeds, err := json.Marshal(r.feeds)
 		if err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_ioc_hits (id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			r.id, store.FormatTS(r.at), r.src, r.dest, r.kind, r.via, string(feeds), r.conf, r.source, r.blocked, r.listed); err != nil {
+		q := `INSERT INTO logs_ioc_hits (ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		if stored {
+			q = `UPDATE logs_ioc_hits SET ts = ?, src_ip = ?, dest = ?, dest_kind = ?, seen_via = ?, feeds = ?, confidence = ?, source_id = ?, blocked = ?, listed_as = ? WHERE id = ?`
+		}
+		if _, err := tx.ExecContext(ctx, q, store.FormatTS(r.at), r.src, r.dest, r.kind, r.via, string(feeds), r.conf, r.source, r.blocked, r.listed, r.id); err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
 		}
 		*fresh = append(*fresh, r)
@@ -478,7 +575,7 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 		Title:    fmt.Sprintf("At least %d more connections to known-bad addresses this hour, not announced one by one", n),
 		What:     fmt.Sprintf("The limit of %d announced bad connections an hour was reached; more were found and are not announced one by one.", IocEventsPerHour),
 		Action:   "Open Logs and read the bad connections of the digest: a device that meets this many listed addresses in an hour is probably infected.",
-		Severity: "medium", Devices: []DeviceInfo{}}
+		Severity: "medium", Devices: []DeviceInfo{}, Link: badView}
 	s.iocMu.Lock()
 	first := s.iocCapLogged != hour
 	again := !first && s.resolvedSince(ctx, EventAnomalyDetected, ev, s.iocCapAt)
@@ -498,21 +595,21 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 	s.relayOrKeep(ctx, "the bad connections summary", []events.Event{{Name: EventAnomalyDetected, Data: ev}})
 }
 
-// iocBudget says how many of n new hits may be announced now: at most IocEventsPerHour in a clock hour, and which hour that is (one
-// reading of the clock, so a batch that crosses an hour is never counted in one and labelled with the next).
-func (s *Service) iocBudget(n int) (int, int64) {
+// iocBudget says how many of the new critical hits and of the other new hits may be announced now: at most IocEventsPerHour of each
+// in a clock hour, and which hour that is (one reading of the clock, so a batch that crosses an hour is never counted in one and
+// labelled with the next).
+func (s *Service) iocBudget(critical, other int) (int, int, int64) {
 	s.iocMu.Lock()
 	defer s.iocMu.Unlock()
 	h := s.now().Unix() / 3600
 	if h != s.iocHour {
-		s.iocHour, s.iocSent = h, 0
+		s.iocHour, s.iocSent, s.iocSentCritical = h, 0, 0
 	}
-	n = min(n, IocEventsPerHour-s.iocSent)
-	if n < 0 {
-		n = 0
-	}
-	s.iocSent += n
-	return n, h
+	critical = max(0, min(critical, IocEventsPerHour-s.iocSentCritical))
+	other = max(0, min(other, IocEventsPerHour-s.iocSent))
+	s.iocSentCritical += critical
+	s.iocSent += other
+	return critical, other, h
 }
 
 // announceIOC relays the events of the new hits of a committed batch to the event log of the main database (logs.db is another
@@ -531,9 +628,26 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	// announced while the dedupe hides it for 24 hours), so it runs on its own bounded context.
 	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
-	if n, hour := s.iocBudget(len(fresh)); n < len(fresh) {
-		s.noteBudgetOut(ctx, len(fresh)-n, hour)
-		fresh = fresh[:n]
+	critical := 0
+	for _, r := range fresh {
+		if r.sev == "critical" {
+			critical++
+		}
+	}
+	if nc, no, hour := s.iocBudget(critical, len(fresh)-critical); nc+no < len(fresh) {
+		s.noteBudgetOut(ctx, len(fresh)-nc-no, hour)
+		within := fresh[:0:0]
+		for _, r := range fresh { // in the order of matchIOC: the most severe of each room go out
+			room := &no
+			if r.sev == "critical" {
+				room = &nc
+			}
+			if *room > 0 {
+				*room--
+				within = append(within, r)
+			}
+		}
+		fresh = within
 	}
 	if len(fresh) == 0 {
 		return
@@ -549,7 +663,9 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 		hit := r.hit(devices)
 		shown := hit // the incident text credits a list as it is shown
 		shown.Feeds = credited(hit.Feeds, c)
-		units[i] = []events.Event{{Name: EventIocHit, Data: hit}, {Name: EventBadAddress, Data: badAddressEvent(shown, r.sev)}}
+		bad := badAddressEvent(shown, r.sev)
+		bad.Supersedes = r.supersedes
+		units[i] = []events.Event{{Name: EventIocHit, Data: hit}, {Name: EventBadAddress, Data: bad}}
 	}
 	s.relayOrKeep(ctx, "bad connections", units...)
 }
@@ -616,7 +732,7 @@ func badAddressEvent(h IocHit, sev string) BadAddressEvent {
 		Title:    clipRunes(title, MaxEventTitle),
 		What:     clipRunes(what, MaxEventText),
 		Action:   action,
-		Severity: sev, Devices: devices,
+		Severity: sev, Devices: devices, Link: badLink(cmp.Or(listed, h.Dest)),
 		ID: h.ID, SrcIP: h.SrcIP, Dest: h.Dest, DestKind: h.DestKind, SeenVia: h.SeenVia, AssetID: h.AssetID, Blocked: h.Blocked, ListedAs: h.ListedAs,
 	}
 }

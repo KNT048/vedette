@@ -19,14 +19,18 @@ type fakeSessions struct {
 	hits map[string][]notify.SessionHit
 }
 
-func (f *fakeSessions) SourceHits(_ context.Context, src string, from, to time.Time) ([]notify.SessionHit, error) {
+func (f *fakeSessions) SourceHits(_ context.Context, src string, from, to time.Time) (notify.SessionHits, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []notify.SessionHit
+	var out notify.SessionHits
 	for _, h := range f.hits[src] {
 		if !h.At.Before(from) && !h.At.After(to) {
-			out = append(out, h)
+			out.Hits = append(out.Hits, h)
 		}
+	}
+	if out.Total = len(out.Hits); out.Total > 0 {
+		out.First = out.Hits[0].At
+		out.Hits = out.Hits[max(0, out.Total-notify.MaxSessionHits):]
 	}
 	return out, nil
 }
@@ -140,23 +144,26 @@ func TestTrapSessionIsOneIncidentToldAtMostTwice(t *testing.T) {
 	}
 }
 
-// Ten minutes of quiet end a session: the next hit opens a new incident and the old one stays as it was. A hit after the incident
-// was resolved opens a new one too, also within the ten minutes.
+// An hour of quiet ends a session: the next hit opens a new incident and the old one stays as it was. A hit after the incident
+// was resolved opens a new one too, also within the hour.
 func TestTrapSessionEndsAfterQuietOrWhenResolved(t *testing.T) {
 	b := newTrapBench(t, true)
 	src := "192.168.10.145"
 	b.hit(0, src, "service", "SSH")
-	b.hit(9*time.Minute, src, "service", "SMB") // within the session
-	if l := b.traps(src); len(l) != 1 || l[0].Count != 2 {
-		t.Fatalf("after 9 minutes: %+v", l)
-	}
-	b.hit(10*time.Minute+time.Second, src, "token", "File token Payroll") // a new session
+	b.hit(9*time.Minute, src, "service", "SMB")
+	b.hit(16*time.Minute, src, "service", "SMB")
+	b.hit(55*time.Minute, src, "service", "SSH") // all within the session
 	l := b.traps(src)
+	if len(l) != 1 || l[0].Count != 4 || b.sends(l[0].ID) != 1 {
+		t.Fatalf("hits at 0, 9, 25 and 80 minutes: %+v", l)
+	}
+	b.hit(61*time.Minute, src, "token", "File token Payroll") // a new session
+	l = b.traps(src)
 	if len(l) != 2 {
 		t.Fatalf("%d incidents after the quiet, want 2", len(l))
 	}
 	newer, older := l[0], l[1]
-	if newer.Title != src+" opened the File token Payroll" || newer.Count != 1 || older.Count != 2 || older.Status != notify.StatusNew ||
+	if newer.Title != src+" opened the File token Payroll" || newer.Count != 1 || older.Count != 4 || older.Status != notify.StatusNew ||
 		older.Title != src+" touched the decoy: touched SSH and SMB" {
 		t.Fatalf("sessions %q (%d) and %q (%d %s)", newer.Title, newer.Count, older.Title, older.Count, older.Status)
 	}
@@ -171,8 +178,94 @@ func TestTrapSessionEndsAfterQuietOrWhenResolved(t *testing.T) {
 		t.Fatalf("after resolve: %+v", l)
 	}
 	b.hit(time.Minute, src, "service", "SSH") // and it joins that new one, not the session that ended
-	if l := b.traps(src); len(l) != 3 || l[0].Count != 2 || l[1].Count != 2 || l[2].Status != notify.StatusResolved {
+	if l := b.traps(src); len(l) != 3 || l[0].Count != 2 || l[1].Count != 4 || l[2].Status != notify.StatusResolved {
 		t.Fatalf("a hit after the new incident: %+v", l)
+	}
+}
+
+// A visitor that never pauses for an hour is told again after a day.
+func TestATrapSessionEndsAfterADay(t *testing.T) {
+	b := newTrapBench(t, true)
+	src := "192.168.10.145"
+	for range 29 { // 0 to 23 h 20 min
+		b.hit(50*time.Minute, src, "service", "SSH")
+	}
+	if l := b.traps(src); len(l) != 1 {
+		t.Fatalf("%d incidents within a day", len(l))
+	}
+	b.hit(50*time.Minute, src, "service", "SSH") // 24 h 10 min after the first
+	l := b.traps(src)
+	if len(l) != 2 || l[0].Count != 1 || l[1].Count != 29 {
+		t.Fatalf("%+v", l)
+	}
+}
+
+// A person who acknowledged a visit hears of the visitor again only when it comes back after a pause of twenty minutes.
+func TestAnAcknowledgedTrapIncidentIsToldAgainOnlyAfterAPause(t *testing.T) {
+	b := newTrapBench(t, true)
+	src := "192.168.10.145"
+	b.hit(0, src, "service", "SSH")
+	id := b.traps(src)[0].ID
+	seen := 0
+	b.e.told(&seen)
+	b.e.acknowledge(id)
+	for range 12 {
+		b.hit(10*time.Minute, src, "service", "SSH")
+	}
+	wantMessages(t, b.e.told(&seen), 0)
+	if s := b.traps(src)[0].Status; s != notify.StatusAcknowledged {
+		t.Fatalf("after hits every ten minutes: %s", s)
+	}
+	b.e.clock.Add(25 * time.Minute)
+	b.hit(0, src, "service", "SMB")
+	got := b.e.told(&seen)
+	wantMessages(t, got, 1, "touched the SMB trap", "touched the decoy 14 times", "LAPTOP-ANNA")
+	if strings.Index(got[0], "touched the SMB trap") > strings.Index(got[0], "touched the decoy 14 times") {
+		t.Fatalf("the hit does not come first: %s", got[0])
+	}
+	if s := b.traps(src)[0].Status; s != notify.StatusNew {
+		t.Fatalf("after the pause: %s", s)
+	}
+	b.hit(25*time.Minute, src, "service", "SMB") // nobody touched it since: it only counts
+	wantMessages(t, b.e.told(&seen), 0)
+}
+
+// The hit that raises an acknowledged incident sends the raise alone.
+func TestARaisingHitAfterAPauseSendsOneMessage(t *testing.T) {
+	b := newTrapBench(t, true)
+	src := "192.168.10.145"
+	b.hit(0, src, "scan", "Scan across the Trap IPs")
+	seen := 0
+	b.e.told(&seen)
+	b.e.acknowledge(b.traps(src)[0].ID)
+	b.e.clock.Add(25 * time.Minute)
+	b.hit(0, src, "service", "SSH")
+	wantMessages(t, b.e.told(&seen), 1, "Critical")
+	if s := b.traps(src)[0].Status; s != notify.StatusNew {
+		t.Fatalf("after the raise: %s", s)
+	}
+}
+
+// Past the hits that are read the words still name what happened last, count them all, and carry the date when the session
+// crosses midnight.
+func TestALongTrapSessionAcrossMidnightNamesTheLatestHit(t *testing.T) {
+	b := newTrapBench(t, true)
+	src := "192.168.10.145"
+	b.hit(13*time.Hour+40*time.Minute, src, "service", "SSH") // 23:40
+	at := b.e.clock.Now()
+	for k := range 598 {
+		b.hp.hits[src] = append(b.hp.hits[src], notify.SessionHit{ID: fmt.Sprint("x", k), At: at.Add(time.Duration(k) * time.Second), Kind: "service", Service: "ssh", Label: "SSH"})
+	}
+	b.hit(40*time.Minute, src, "token", "File token Payroll")
+	i := b.traps(src)[0]
+	if i.Title != src+" touched the decoy: opened the decoy file Payroll, touched SSH" {
+		t.Fatalf("title %q", i.Title)
+	}
+	for _, want := range []string{"touched the decoy 600 times between 9 Nov 2026, 23:40 and 10 Nov 2026, 00:20 (box time)",
+		"\n10 Nov 2026, 00:20 opened the File token Payroll"} {
+		if !strings.Contains(i.What, want) {
+			t.Fatalf("what lacks %q:\n%s", want, i.What)
+		}
 	}
 }
 
@@ -205,12 +298,12 @@ func TestTrapSessionDescriptionFitsAndCountsTheRest(t *testing.T) {
 		t.Fatalf("what (%d):\n%s", n, what)
 	}
 	var shown int
-	for _, l := range strings.Split(what, "\n") {
+	for _, l := range strings.Split(strings.Split(what, "\n… and")[0], "\n") {
 		if strings.HasPrefix(l, "09:") {
 			shown++
 		}
 	}
-	if !strings.HasSuffix(what, fmt.Sprintf("… and %d more", 80-shown)) {
+	if !strings.HasSuffix(what, fmt.Sprintf("… and %d more, the latest:\n09:29 opened the File token Report-79", 80-shown)) {
 		t.Fatalf("shown %d, end %q", shown, what[len(what)-30:])
 	}
 }

@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -76,6 +77,8 @@ type AnomalyEvent struct {
 	Action   string       `json:"action"`   // what to do
 	Severity string       `json:"severity"` // low for a new kind of line, medium for a spike
 	Devices  []DeviceInfo `json:"devices"`  // the inventory devices that match (may be empty)
+	// Link opens the lines on the Logs page (links.go); "" or "/logs" when there is nothing to narrow to.
+	Link string `json:"link,omitempty"`
 }
 
 // DeviceInfo is a device of AnomalyEvent.
@@ -567,6 +570,7 @@ func (p *sourcePass) bounded(ctx context.Context, waiting []anomaly) error {
 // backlog announces the backlog summary of the hour: how many bounded events are waiting, and the rarest of those no summary has named.
 func (p *sourcePass) backlog(ctx context.Context, fresh []anomaly, waiting int) error {
 	ev, named := backlogEvent(p.src, p.hour, fresh, waiting, p.base())
+	ev.Link = p.s.sourceLink(ctx, p.src.ID, "")
 	if err := p.s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
 		return fmt.Errorf("logs: announcing a backlog: %w", err)
 	}
@@ -654,6 +658,7 @@ func (p *sourcePass) mined(ctx context.Context, waiting []anomaly) error {
 // summary announces the flood summary of the hour and covers what it carries.
 func (p *sourcePass) summary(ctx context.Context, all []anomaly, det map[string]detail) error {
 	ev, target := summaryEvent(p.src, p.hour, all, det, p.base(), orgtime.At(ctx, p.s.cfg.Zone))
+	ev.Link = p.s.sourceLink(ctx, p.src.ID, "")
 	if err := p.s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
 		return fmt.Errorf("logs: announcing a flood: %w", err)
 	}
@@ -874,7 +879,7 @@ func (s *Service) eventFor(ctx context.Context, src sourceRow, g *group, det map
 	}
 	return AnomalyEvent{Source: clipRunes(src.Name, MaxEventKey), Target: clipRunes(g.target, MaxEventKey), Title: clipRunes(title, MaxEventTitle), What: clipRunes(strings.TrimSpace(what.String()), MaxEventText), Severity: sev,
 		Action:  "Open Logs, search for this device and address, and check that the change is expected.",
-		Devices: devices}
+		Devices: devices, Link: s.sourceLink(ctx, src.ID, cmp.Or(g.dest, searchPiece(first.Signature, det[first.Signature].sample)))}
 }
 
 // devicesOf returns the inventory device that sends the log of a source (nil Inventory or a failed read: none; the event is still worth sending).

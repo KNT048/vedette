@@ -146,6 +146,15 @@ func TestPublic_OpenEqualsSumByDeviceEqualsSumByFix(t *testing.T) {
 	if d := o.Devices; d.AffectedPublic != 2 || d.AffectedNotAdded != 1 { // printer-07 is the one not added
 		t.Errorf("devices %+v: want the 2 public targets and the 1 device not added counted apart from those of the Devices page", d)
 	}
+	added := 0
+	for id, a := range e.inv.assets {
+		if _, read := e.inv.match[id]; read && (a.Approved || a.Box) {
+			added++
+		}
+	}
+	if o.Devices.Total != added {
+		t.Errorf("devices total %d, want the %d added devices: a public target is no device of the Devices page", o.Devices.Total, added)
+	}
 	if o.Devices.ByStatus.Exploited != 2 {
 		t.Errorf("by_status %+v: the Devices page's badges, public targets left out", o.Devices.ByStatus)
 	}

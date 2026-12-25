@@ -286,8 +286,54 @@ func TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead(t *testing.T) {
 		if runs.Load() != 1 {
 			t.Fatalf("nothing kept can be read: %d computations at the start, want 1", runs.Load())
 		}
-		if n, stale := openOnHome(t, fh); n != 1 || stale || runs.Load() != 1 {
-			t.Fatalf("the first request: open %d stale %v after %d computations, want the start's 1, fresh", n, stale, runs.Load())
+		// a new box finds its devices after its start: the first person gets the start's answer at once, and a newer one is counted
+		if n, stale := openOnHome(t, fh); n != 1 || !stale {
+			t.Fatalf("the first request: open %d stale %v, want the start's 1, stale", n, stale)
+		}
+		synctest.Wait()
+		if _, stale := openOnHome(t, fh); stale || runs.Load() != 2 {
+			t.Fatalf("the next request: stale %v after %d computations, want the newer answer after 2", stale, runs.Load())
+		}
+	})
+}
+
+// A person who opens Home while the start still counts it waits for that count alone: the findings written meanwhile are counted after
+// the answer, in the background, not once more in front of the person. The same holds for a write during the person's own count.
+func TestOverview_AFirstRequestWaitsForOneCount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		var runs atomic.Int32
+		src := HomeSources{Devices: func(context.Context) (int, int, error) {
+			if runs.Add(1) == 1 { // somebody else's write lands in the middle of the first count
+				e.svc.changed(t.Context())
+			}
+			return 1, 0, nil
+		}}
+		if _, err := e.fh.refreshOverview(t.Context(), src); err != nil { // the start's
+			t.Fatal(err)
+		}
+		c, err := e.fh.firstOverview(t.Context(), src) // the request that waited for it
+		if err != nil || c.val == nil || runs.Load() != 1 {
+			t.Fatalf("the request that waited: %v after %d computations, want the answer of the 1 it waited for", err, runs.Load())
+		}
+
+		fh := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `DELETE FROM fnd_overview_kept`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		runs.Store(0)
+		fh.SetHome(src)
+		if _, stale := openOnHome(t, fh); !stale {
+			t.Fatal("a write during the first count: its answer does not hold it and must say so")
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		if _, stale := openOnHome(t, fh); stale || runs.Load() != 2 {
+			t.Fatalf("after it: stale %v after %d computations, want the newer answer after 2", stale, runs.Load())
 		}
 	})
 }

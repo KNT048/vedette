@@ -55,6 +55,7 @@ type summaryState struct {
 	sumMu       sync.Mutex
 	ov          overviewCache
 	ovLoaded    bool // fnd_overview_kept was read (or an answer computed)
+	startCount  bool // StartKept had the answer counted and nobody asked for Home since
 	home        HomeSources
 	refreshOnce sync.Once
 	refreshing  atomic.Bool   // a refresher runs (overview.go)

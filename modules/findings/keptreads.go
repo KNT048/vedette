@@ -765,6 +765,9 @@ func (h *FindingHandlers) StartKept(ctx context.Context) {
 		c = h.loadKept(ctx)
 	}
 	if c.val == nil {
+		h.mu.Lock()
+		h.startCount = true
+		h.mu.Unlock()
 		h.wakeRefresher(ctx, false)
 	}
 }

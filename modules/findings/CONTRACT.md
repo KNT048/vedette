@@ -2417,8 +2417,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   never kept, so a mark or an acknowledgement shows at once. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); a start that finds no kept answer it can read (a new box, or an
-  update whose answer has other fields) counts it in the background too (`TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead`);
-  after 3 failed countings in a row a request gets the error.
+  update whose answer has other fields) counts it in the background too, and the first request gets that answer `stale`, as one kept by a
+  previous run (`TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead`); a request made while a first answer is counted waits for
+  that one count, never for a second (`TestOverview_AFirstRequestWaitsForOneCount`); after 3 failed countings in a row a request gets the
+  error.
   The public targets' findings (INV-60) are in `open`, `by_status`, `by_severity`, `exploited`, `fixes`, `first`, `devices.affected`
   (each target one device; `devices.by_status` stays the Devices page's badges) and the trend (by exposure's first seen, handled and
   last seen times); their weak CVEs are `public_review`, apart from `open` like `possible`. A change of the public issues

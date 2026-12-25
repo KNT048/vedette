@@ -179,6 +179,11 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.watchWrites()
 	h.mu.Lock()
+	if h.startCount {
+		// counted at the start, for nobody yet: it can miss the devices a new box found since, which no write of the findings tells. The
+		// first person gets it at once and a newer one is counted, as for the answer of a previous run.
+		h.ov.gen, h.startCount = staleGen, false
+	}
 	h.lastAsked = now
 	c, src, loaded, failures, lastErr := h.ov, h.home, h.ovLoaded, h.failures, h.lastErr
 	h.mu.Unlock()
@@ -192,10 +197,14 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		return nil, fmt.Errorf("findings: overview: %d computations in a row failed: %w", failures, lastErr)
 	case c.val == nil:
 		var err error
-		if c, err = h.refreshOverview(ctx, src); err != nil {
+		if c, err = h.firstOverview(ctx, src); err != nil {
 			return nil, err
 		}
 		o = *c.val
+		if !c.current(h.ovGen(), notifyOn) { // the findings changed while it was counted
+			o.Stale = true
+			h.wakeRefresher(ctx, false)
+		}
 	case c.fresh(gen, notifyOn, now):
 		o = *c.val
 	case c.current(gen, notifyOn) && now.Sub(c.at) < overviewWatched: // only older than overviewTTL while Home is watched: renewed silently
@@ -234,6 +243,25 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
 	h.sumMu.Lock()
 	defer h.sumMu.Unlock()
+	return h.countOverview(ctx, src)
+}
+
+// firstOverview is a request's answer when none is kept: the one it counts, or the one another call (the start's, another person's)
+// counted while this one waited, also when the findings changed since: a person waits for one count, never for two.
+func (h *FindingHandlers) firstOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
+	h.sumMu.Lock()
+	defer h.sumMu.Unlock()
+	h.mu.RLock()
+	c := h.ov
+	h.mu.RUnlock()
+	if c.val != nil {
+		return c, nil
+	}
+	return h.countOverview(ctx, src)
+}
+
+// countOverview is refreshOverview for a caller that holds sumMu.
+func (h *FindingHandlers) countOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
 	now := h.svc.now()
 	gen := h.ovGen() // read before: a write during the computation leaves the answer stale
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)

@@ -270,7 +270,7 @@ func TestAnAcknowledgedIncidentGoesBackToNewWhenADeviceJoins(t *testing.T) {
 	e := logBench(t)
 	e.pubBadAddress(badEvent("high", "w", "pc-1"))
 	e.flush()
-	e.handle(e.only().ID, notify.StatusAcknowledged)
+	e.acknowledge(e.only().ID)
 	e.pubBadAddress(badEvent("high", "w", "pc-1"))
 	if s := e.only().Status; s != notify.StatusAcknowledged {
 		t.Fatalf("after a repeat of the same device: %s", s)
@@ -285,9 +285,9 @@ func TestAnAcknowledgedIncidentGoesBackToNewWhenADeviceJoins(t *testing.T) {
 	}
 }
 
-func (e *env) handle(id string, status notify.IncidentStatus) {
+func (e *env) acknowledge(id string) {
 	e.t.Helper()
-	if _, err := e.svc.HandleIncident(e.ctx(), "it@acme.example", id, status, ""); err != nil {
+	if _, err := e.svc.HandleIncident(e.ctx(), "it@acme.example", id, notify.StatusAcknowledged, ""); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -318,7 +318,7 @@ func TestAnAcknowledgedIncidentThatRisesIsNewAgainAndUrgent(t *testing.T) {
 	seen := 0
 	e.pubAnomaly(logEvent("medium", "first"))
 	e.told(&seen)
-	e.handle(e.only().ID, notify.StatusAcknowledged)
+	e.acknowledge(e.only().ID)
 	e.pubAnomaly(logEvent("critical", "second"))
 	wantMessages(t, e.told(&seen), 1, "second title")
 	if i := e.only(); i.Status != notify.StatusNew {
@@ -730,9 +730,7 @@ func TestAnUnknownSecondComputerOnASeriousIncidentIsTold(t *testing.T) {
 	}
 	from("192.0.2.150")
 	wantMessages(t, e.told(&seen), 1, "192.0.2.150")
-	if _, err := e.svc.HandleIncident(e.ctx(), "op@example.com", e.only().ID, notify.StatusAcknowledged, ""); err != nil {
-		t.Fatal(err)
-	}
+	e.acknowledge(e.only().ID)
 	e.clock.Add(2 * time.Minute)
 	from("192.0.2.150") // the same computer says nothing new
 	if i := e.only(); i.Status != notify.StatusAcknowledged {

@@ -19,6 +19,8 @@ import (
 
 const notMe = "You said this was not you or your IT provider."
 
+const notExpected = "You said this is not expected."
+
 // answerEvent is the data of notify.incident.answered (modules/logs AnswerEvent).
 type answerEvent struct {
 	Incident string        `json:"incident"`
@@ -37,9 +39,24 @@ func (s *Service) announceAnswer(ctx context.Context, tx *sql.Tx, id, story, que
 	return s.announce(ctx, tx, events.Event{Name: EventIncidentAnswered, Data: e})
 }
 
+// questionKind is the kind of a stored question; "" for none.
+func questionKind(question string) string {
+	var q storyQuestion
+	if question == "" || json.Unmarshal([]byte(question), &q) != nil {
+		return ""
+	}
+	return q.Kind
+}
+
 // whatToDoNow is the action of an incident a person said is not theirs.
 func whatToDoNow(q storyQuestion) string {
 	switch {
+	case q.Kind == askNoticed && q.Account != "":
+		return "Change the password of " + q.Account + " now, end its sessions, and check what it did."
+	case q.Kind == askNoticed && q.Address != "":
+		return "Disconnect the computer " + q.Address + " from the network and have it checked."
+	case q.Kind == askNoticed:
+		return "Check " + q.Source + " now and ask your IT provider what happened."
 	case q.Kind == "scan":
 		return "Disconnect the computer " + q.Address + " from the network and have it checked for malware."
 	case q.Account != "":
@@ -50,8 +67,9 @@ func whatToDoNow(q storyQuestion) string {
 
 // AnswerIncident records a person's answer (POST /notify/incidents/{id}/answer). seenRev is the state of the story the person saw: when
 // more has happened since, nothing is recorded and the incident of now comes back with the 409. yes closes a medium incident in which
-// nothing but what it asks about is medium or higher; otherwise the question ends and the incident stays open. no makes it critical and
-// says what to do now. unsure only marks it.
+// nothing but what it asks about is medium or higher (for what the AI noticed: an incident of any level in which no rule found anything
+// medium or higher); otherwise the question ends and the incident stays open. no makes it critical and says what to do now. unsure only
+// marks it.
 func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remember string, seenRev int64) (IncidentDetail, error) {
 	if answer != AnswerYes && answer != AnswerNo && answer != AnswerUnsure {
 		return IncidentDetail{}, badRequest("bad_answer", "Answer yes, no or unsure.")
@@ -120,16 +138,22 @@ func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remembe
 
 func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r accessRow, q storyQuestion) error {
 	asked := "signin"
-	if q.Kind == "scan" {
-		asked = "scan"
+	switch q.Kind {
+	case "scan", askNoticed:
+		asked = q.Kind
 	}
 	var more bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notify_incident_step WHERE incident_id = ? AND level IN ('medium', 'high', 'critical') AND type <> ?)`,
 		r.id, asked).Scan(&more); err != nil {
 		return fmt.Errorf("notify: read the steps of an incident: %w", err)
 	}
-	if r.severity != Medium || more {
-		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET what = ? WHERE id = ?`, appendLine(r.what, keptOpen), r.id); err != nil {
+	note := keptOpen
+	if q.Kind == askNoticed {
+		note = keptExpected
+	}
+	// What only the AI noticed closes at any level: its level is the AI's own, and it is what the person just answered.
+	if r.severity != Medium && q.Kind != askNoticed || more {
+		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET what = ? WHERE id = ?`, appendLine(r.what, note), r.id); err != nil {
 			return fmt.Errorf("notify: keep an incident open: %w", err)
 		}
 		return s.dropQuestion(ctx, tx, r.id)
@@ -149,9 +173,12 @@ func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r acc
 }
 
 func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q storyQuestion) error {
-	action := whatToDoNow(q)
+	action, said := whatToDoNow(q), notMe
+	if q.Kind == askNoticed {
+		said = notExpected
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = 'critical', status = 'new', handled_by = NULL, handled_at = NULL, what = ?, action = ?, first_run = 0, summary_id = NULL WHERE id = ?`,
-		appendLine(r.what, notMe), action, r.id); err != nil {
+		appendLine(r.what, said), action, r.id); err != nil {
 		return fmt.Errorf("notify: raise an answered incident: %w", err)
 	}
 	waiting, err := waitingNotices(ctx, tx, r.id)
@@ -161,7 +188,7 @@ func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q story
 	if err := dropWaiting(ctx, tx, waiting); err != nil {
 		return err
 	}
-	return s.tellAccess(ctx, tx, r.id, r.id+"-more-no", false, func(n *Notice) { n.What, n.Asks = notMe, false })
+	return s.tellAccess(ctx, tx, r.id, r.id+"-more-no", false, func(n *Notice) { n.What, n.Asks = said, false })
 }
 
 // resolved is what follows when an incident is resolved in any way: its waiting later notices go (nothing more is news), a waiting one

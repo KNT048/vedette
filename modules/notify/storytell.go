@@ -33,6 +33,7 @@ var questionWords = map[string]string{
 	"signin":  "Was this you or your IT provider? Answer on the incident page.",
 	"scan":    "Is this computer meant to look at the others? Answer on the incident page.",
 	"learned": "Do you know all of these? Answer on the incident page.",
+	"noticed": "Is this expected? Answer on the incident page.",
 }
 
 type keptStep struct {
@@ -123,7 +124,10 @@ func (s *Service) accessNotice(ctx context.Context, tx *sql.Tx, id, noticeID str
 		if err := json.Unmarshal([]byte(r.question), &q); err != nil {
 			return Notice{}, fmt.Errorf("notify: read a question: %w", err)
 		}
-		n.Asks, n.What = true, questionWords[q.Kind]
+		// a medium finding of the AI is not asked about by phone
+		if q.Kind != askNoticed || r.severity.rank() >= High.rank() {
+			n.Asks, n.What = true, questionWords[q.Kind]
+		}
 	}
 	return n, nil
 }

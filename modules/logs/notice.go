@@ -55,13 +55,13 @@ const (
 	resolvedSpan      = 7 * 24 * time.Hour
 )
 
-// Handled is what people did about the incidents of a story.
+// Handled is what people did about the incidents of a story (the fields of notify's StoryHandled).
 type Handled struct {
-	Open         bool      // an incident of it is not resolved
-	Acknowledged bool      // a person acknowledged it
-	Resolved     time.Time // when a person last resolved one; zero: none (closed by Vedette does not count)
-	Answer       string    // yes | no: what a person answered; "" none
-	Answered     time.Time
+	Open, Acknowledged bool // an incident of it is not resolved; a person acknowledged one
+	// Resolved is when a person last resolved one (zero: never; closed by Vedette does not count); Answer (yes | no) and Answered
+	// what a person last answered.
+	Resolved, Answered time.Time
+	Answer             string
 }
 
 func (s *Service) handled(ctx context.Context, id string) (Handled, error) {

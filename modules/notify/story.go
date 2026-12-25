@@ -57,7 +57,11 @@ type storyQuestion struct {
 	SourceID string `json:"source_id,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Class    string `json:"class,omitempty"`
+	What     string `json:"what,omitempty"` // noticed: what the AI thinks it is
 }
+
+// askNoticed is the question of a story that only what the AI noticed made serious: "is this expected?".
+const askNoticed = "noticed"
 
 // storyState is the data of logs.story.changed as documented in modules/logs/storyevent.go.
 type storyState struct {
@@ -148,7 +152,7 @@ func (s *Service) readStory(data any) (storyState, error) {
 		t.Activity = clipOr(t.Activity, 64)
 	}
 	if q := e.Question; q != nil {
-		if q.Kind != "signin" && q.Kind != "scan" && q.Kind != "learned" {
+		if q.Kind != "signin" && q.Kind != "scan" && q.Kind != "learned" && q.Kind != askNoticed {
 			e.Question = nil
 		} else {
 			q.Account, q.Address = clipOr(q.Account, maxAccount), clipOr(q.Address, maxAccount)
@@ -156,6 +160,7 @@ func (s *Service) readStory(data any) (storyState, error) {
 			if !slices.Contains([]string{"admin", "vpn", "server", "other"}, q.Class) {
 				q.Class = ""
 			}
+			q.What = clipOr(q.What, 40)
 		}
 	}
 	return e, nil
@@ -235,6 +240,9 @@ func storyWords(e storyState, cut string) words {
 
 // keptOpen is added to the description of an incident a person said yes about that stays open.
 const keptOpen = "You said the sign-in was yours. It stays open because more happened than that: look at the steps."
+
+// keptExpected is the same for a yes about what the AI noticed.
+const keptExpected = "You said it is expected. It stays open because more happened than that: look at the steps."
 
 // storyEvent is the handler of logs.story.changed.
 func (s *Service) storyEvent(ctx context.Context, data any) error {
@@ -353,7 +361,11 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 	rose := w.severity.rank() > cur.severity.rank()
 	if w.severity.rank() >= cur.severity.rank() {
 		if cur.answer == AnswerYes {
-			w.what = appendLine(w.what, keptOpen)
+			note := keptOpen
+			if questionKind(cur.question) == askNoticed {
+				note = keptExpected
+			}
+			w.what = appendLine(w.what, note)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?, account = ?, address = ? WHERE id = ?`,
 			string(w.severity), w.title, w.what, w.action, e.Link, nullable(w.account), nullable(w.address), cur.id); err != nil {
@@ -372,7 +384,8 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 	if !answered(cur.answer) {
 		switch {
 		case e.Question != nil:
-			asked = cur.question == ""
+			// what the AI noticed is asked by phone only when it is high enough to be told at all
+			asked = cur.question == "" && (e.Question.Kind != askNoticed || w.severity.rank() >= High.rank())
 			if err := setQuestion(ctx, tx, cur.id, e.Question); err != nil {
 				return err
 			}

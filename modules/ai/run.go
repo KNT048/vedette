@@ -325,13 +325,14 @@ func dedupe(in []string) []string {
 // 409 ai_unavailable (also when a hook stopped the request or the answer was not usable) and 429 budget_reached (this month's budget,
 // or a scheduled job past scheduledPausePct) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
 func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err error) {
-	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 {
+	a := spec.Answer
+	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 || a != nil && (spec.Schema != nil || a.Name == "" || !json.Valid(a.Schema)) {
 		return JobResult{}, fmt.Errorf("ai: run job: invalid spec")
 	}
 	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner && !spec.LogRun {
 		return JobResult{}, fmt.Errorf("ai: run job: a background %s call must name the questions it asks", spec.Job)
 	}
-	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 {
+	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 && spec.Answer == nil {
 		return JobResult{}, fmt.Errorf("ai: run job: %s may not use tools", spec.Job)
 	}
 	if err := s.Ready(spec.Job); err != nil {
@@ -473,10 +474,22 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			entry.use(res.Response.Usage)
 		}
 	} else {
+		if spec.Answer != nil {
+			req = answerOnly(req, spec.Answer)
+		}
 		res, err = s.router.Call(ctx, spec.Job, req)
+		if err == nil && spec.LogRun && promptCut(req, res.Response.Usage.InputTokens) {
+			err = errPromptCut()
+		}
 	}
+	noTools := false
 	if spec.tools != nil {
-		withheld += spec.tools.linesWithheld
+		withheld, noTools = withheld+spec.tools.linesWithheld, spec.tools.noTools
+	}
+	// an answer to a prompt that was cut is judged like any other that cannot be used: its row has its tokens
+	cutPrompt := errors.Is(err, ErrPromptCut)
+	if cutPrompt {
+		err = nil
 	}
 	if err != nil {
 		s.touchSent(ctx, mem.ids, res)
@@ -488,7 +501,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		report(o, false)
 		return JobResult{}, s.capNote(s.failed(ctx, spec, entry, res, err), res)
 	}
-	if spec.tools != nil && spec.Schema != nil {
+	if spec.Answer != nil || spec.tools != nil && spec.Schema != nil {
 		// the tool loop asks for the JSON without structured output: out of a code block before the hooks walk its strings, so a
 		// \u escape cannot hide a word from an after_ai pattern
 		res.Response.Text = unfence(res.Response.Text)
@@ -509,9 +522,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	cut := res.Response.Stop == provider.StopMaxTokens
 	var after HookResult
 	var herr error
-	if !cut {
+	if !cut && !cutPrompt {
 		hctx, hcancel := context.WithTimeout(store.Detach(ctx), s.hookTimeout())
-		structured := spec.Schema != nil && spec.Check != nil && spec.Check(res.Response.Text) == nil // the format is checked first; a bad answer is refused below
+		structured := (spec.Schema != nil || spec.Answer != nil) && spec.Check != nil && spec.Check(res.Response.Text) == nil // the format is checked first; a bad answer is refused below
 		after, herr = afterHooks(hctx, hooks, structured, res.Response.Text)
 		hcancel()
 	}
@@ -523,6 +536,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	blocked := false
 	failKind := ""
 	switch {
+	case cutPrompt:
+		failKind = failCutOff
+		entry.Result, entry.Summary, bad = ResultError, "The answer was not used: the model did not read the whole prompt.", errPromptCut()
 	case cut:
 		failKind = failCutOff
 		limit := spec.MaxTokens
@@ -546,13 +562,13 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	var id string
 	result := func(id string) JobResult {
 		return JobResult{Text: text, Model: res.Model, Profile: res.Profile, ProfileID: res.ProfileID, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-			Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld}
+			Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld, NoTools: noTools}
 	}
 	storeFailed := false
 	werr := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		ctx := wctx
 		if bad == nil && !blocked {
-			entry.Summary = spec.Summary + spec.tools.note() + withheldNote(withheld) + leftOutNote(mem.left) + knowledgeNote(*know)
+			entry.Summary = spec.Summary + spec.tools.note() + noToolsSummary(noTools) + withheldNote(withheld) + leftOutNote(mem.left) + knowledgeNote(*know)
 			if res.Fallback {
 				entry.Summary += " (answered by the fallback profile)"
 			}
@@ -597,10 +613,20 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			o.v = askTransient
 		}
 		report(o, false)
+		if cutPrompt {
+			return JobResult{}, bad // told apart by errors.Is (ErrPromptCut), which the note on the budget would lose
+		}
 		return JobResult{}, s.capNote(bad, res)
 	}
 	report(askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}, true)
 	return result(id), nil
+}
+
+func noToolsSummary(noTools bool) string {
+	if !noTools {
+		return ""
+	}
+	return " (the model takes no tools)"
 }
 
 // leftOutNote names the memories a hook kept out of the call (ids, never text).
@@ -748,6 +774,9 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		// the question ran out of time, or the model kept asking for tools and never answered: the calls that were made keep their row
 		s.nameLastProfile(&entry, res)
 		entry.Summary = "Stopped: the question used up its time."
+		if spec.LogRun {
+			entry.Summary = "Stopped: the run used up its time."
+		}
 		out := apiTimeout("The AI did not finish in time. Try again, or use a faster profile for this job.")
 		if spec.Job == JobAskMyData {
 			out = apiTimeout("The AI did not finish in time. Ask a narrower question, or use a faster profile for this job.")
@@ -760,7 +789,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 			return rerr
 		}
 		return out
-	case spec.tools != nil && errors.As(err, &ue) && toolsRefused(res):
+	case spec.tools != nil && spec.Answer == nil && errors.As(err, &ue) && toolsRefused(res):
 		entry.Summary = "No profile accepted tool calls: " + strings.Join(attemptReasons(res, ue), "; ")
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr

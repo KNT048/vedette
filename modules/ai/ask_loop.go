@@ -63,6 +63,10 @@ type toolSession struct {
 	leftOut   bool // a call did not run, or its result was not sent, to keep within the budget of the question (tokens or bytes)
 	// linesWithheld counts the lines of the results a company rule kept from the model.
 	linesWithheld int
+	// reply is the answer tool of the job (JobSpec.Answer), check its JobSpec.Check; noTools is set when the model takes no tools.
+	reply   *AnswerTool
+	check   func(string) error
+	noTools bool
 }
 
 func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
@@ -88,7 +92,23 @@ func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
 	return ts
 }
 
-func (ts *toolSession) defs() []provider.ToolDef { return ForModel(ts.job, ts.tools) }
+// defs are the tools sent to the model: the lookups the job may call, then its answer tool. That one is the job's own way out, not a
+// lookup, so the table of powers has no say in it: it reads nothing and runs nothing.
+func (ts *toolSession) defs() []provider.ToolDef {
+	defs := ForModel(ts.job, ts.tools)
+	if a := ts.reply; a != nil {
+		defs = append(defs, provider.ToolDef{Name: a.Name, Description: a.Description, InputSchema: a.Schema})
+	}
+	return defs
+}
+
+// ending is the name of the tool whose accepted call ends the run.
+func (ts *toolSession) ending() string {
+	if ts.reply != nil {
+		return ts.reply.Name
+	}
+	return commandsTool
+}
 
 // cite adds a source once; the box writes them, the model never does.
 func (ts *toolSession) cite(title string) {
@@ -118,9 +138,35 @@ func hookNameList(r HookResult) string {
 
 const refusedLimit = "The tool limit for this question was reached, so this call did not run. Answer now from the results you already have."
 
+// answerMaxArgs bounds the arguments of an answer tool: the largest answer is a few thousand characters of text and line numbers.
+const answerMaxArgs = 16 << 10
+
+// takeAnswer is the call of the job's answer tool, the mechanism of answer_with_commands for any job: the arguments, as canonical JSON,
+// are the answer; one the job's Check refuses is sent back once; an accepted one ends the run. No hook reads them as the arguments of a
+// tool: they go nowhere but to the hooks on answers.
+func (ts *toolSession) takeAnswer(tc provider.ToolCall) provider.ToolResult {
+	res := provider.ToolResult{CallID: tc.ID, Name: tc.Name}
+	text, err := canonicalJSON(tc.Arguments, answerMaxArgs)
+	if err != nil {
+		text = string(tc.Arguments) // not the answer's format: the job's Check refuses it
+	} else if ts.check != nil {
+		err = ts.check(text)
+	}
+	if err != nil && !ts.repaired && !ts.last {
+		ts.repaired = true
+		res.Content, res.IsError = "The box did not accept the answer: "+clipRunes(cleanText(err.Error()), 200)+". Call "+tc.Name+" again with it corrected.", true
+		return res
+	}
+	ts.answer = cmpStr(text, "{}")
+	res.Content = "accepted"
+	return res
+}
 // runCall runs one call of the model and returns the message it gets back. It never returns an error: whatever goes wrong becomes a
 // short result, so the model can still answer, and the call is recorded.
 func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Prompt, tc provider.ToolCall, turn, inTurn int) provider.ToolResult {
+	if ts.reply != nil && tc.Name == ts.reply.Name {
+		return ts.takeAnswer(tc)
+	}
 	res := provider.ToolResult{CallID: tc.ID, Name: tc.Name}
 	shownName := clipRunes(cleanText(tc.Name), 64)
 	// What is stored and shown of the arguments is what the hooks let through: until they have run it is a placeholder, so raw text
@@ -165,6 +211,9 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	if !ends && (turn >= lim.rounds || ts.n > lim.calls || inTurn >= lim.perTurn || ts.spent) {
 		ts.leftOut = ts.leftOut || ts.spent
 		record("limit reached", act("skipped"))
+		if ts.reply != nil {
+			return fail(refusedLimit + " Give your answer by calling " + ts.reply.Name + ".")
+		}
 		return fail(refusedLimit)
 	}
 
@@ -440,6 +489,7 @@ func canonicalJSON(raw json.RawMessage, limit int) (string, error) {
 func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner, prompt Prompt, req provider.Request) (CallResult, error) {
 	ts := spec.tools
 	ts.hooks = hooks
+	ts.reply, ts.check = spec.Answer, spec.Check
 	lim := limitsOf(spec.Job)
 	timeout := s.cfg.AskTimeout
 	if timeout <= 0 {
@@ -468,6 +518,15 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		req.Messages, req.CacheTurns = msgs, turn < turns-1
 		res, err := s.router.Call(lctx, spec.Job, req)
 		attempts = append(attempts, res.Attempts...)
+		if err != nil && turn == 0 && spec.Answer != nil && lctx.Err() == nil && toolsRefused(res) {
+			ts.noTools = true
+			only, oerr := s.router.Call(lctx, spec.Job, answerOnly(req, spec.Answer))
+			only.Attempts = append(attempts, only.Attempts...)
+			if oerr == nil && spec.LogRun && promptCut(answerOnly(req, spec.Answer), only.Response.Usage.InputTokens) {
+				oerr = errPromptCut()
+			}
+			return only, oerr
+		}
 		if err != nil {
 			// a turn cut at the limit whose retry could not be made still spent its tokens
 			usage = usage.Plus(res.Response.Usage)
@@ -478,15 +537,26 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		}
 		usage = usage.Plus(res.Response.Usage)
 		last = res
+		if spec.LogRun && promptCut(req, res.Response.Usage.InputTokens) {
+			return merged(), errPromptCut()
+		}
 		calls := res.Response.ToolCalls
 		if res.Response.Stop == provider.StopMaxTokens { // cut at the output limit even after the router's retry: the calls in it may be
 			return merged(), nil // half written, so none runs; RunJob names the cut answer
 		}
 		ts.last = turn == turns-1
 		if len(calls) == 0 {
-			return merged(), nil
+			// a job that answers by its tool: words that are not the answer are sent back once
+			text := res.Response.Text
+			if ts.reply == nil || ts.repaired || ts.last || strings.TrimSpace(text) == "" || ts.check == nil || ts.check(unfence(text)) == nil {
+				return merged(), nil
+			}
+			ts.repaired = true
+			msgs = append(msgs, provider.Message{Role: provider.RoleAssistant, Text: text, Raw: res.Response.Raw},
+				provider.Message{Role: provider.RoleUser, Text: "An answer in words is not read. Give your answer by calling " + ts.reply.Name + "."})
+			continue
 		}
-		ends := slices.ContainsFunc(calls, func(c provider.ToolCall) bool { return c.Name == commandsTool })
+		ends := slices.ContainsFunc(calls, func(c provider.ToolCall) bool { return c.Name == ts.ending() })
 		if ts.last && !ends && strings.TrimSpace(res.Response.Text) != "" {
 			return merged(), nil
 		}
@@ -498,8 +568,11 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		results := make([]provider.ToolResult, 0, len(calls))
 		for i, tc := range calls {
 			results = append(results, ts.runCall(lctx, hooks, prompt, tc, turn, i))
+			if ts.answer != "" {
+				break // the run has its answer: nothing more runs
+			}
 		}
-		if ts.commands != nil { // accepted: its answer is the answer, no turn more
+		if ts.answer != "" { // accepted: its answer is the answer, no turn more
 			last.Response.Text, last.Response.Stop = ts.answer, provider.StopEnd
 			return merged(), nil
 		}
@@ -512,6 +585,20 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		msgs = append(msgs, provider.Message{Role: provider.RoleTool, ToolResults: results})
 	}
 	return merged(), ErrBadOutput
+}
+
+// noToolsNote ends the message of a call that offers no tool.
+const noToolsNote = "\n\nThere are no tools in this call, so you cannot look anything up: answer with the JSON document that the format asks for, and nothing else."
+
+// answerOnly is req as one request that asks for the answer as structured output, with no tools: for a job without lookups, and for a
+// model that takes none.
+func answerOnly(req provider.Request, a *AnswerTool) provider.Request {
+	req.Tools, req.CacheTurns = nil, false
+	req.Schema = &provider.Schema{Name: a.Name, JSON: a.Schema}
+	first := req.Messages[0]
+	first.Text += noToolsNote
+	req.Messages = []provider.Message{first}
+	return req
 }
 
 // internalFirst says the profile a run of job would start on runs inside the network.

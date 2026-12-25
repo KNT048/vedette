@@ -19,7 +19,7 @@ import (
 	"github.com/knt048/vedette/modules/core"
 )
 
-// reply is one scripted answer of the model. in 0: the model reports what a real one would for the request.
+// reply is one scripted answer of the model. in 0: the model reports what a real one would for the request; below 0: it reports nothing.
 type reply struct {
 	text            string
 	calls           []provider.ToolCall
@@ -105,8 +105,11 @@ func (m engineModel) Complete(_ context.Context, req provider.Request) (provider
 		return provider.Response{}, r.err
 	}
 	in, out := r.in, r.out
-	if in == 0 {
+	switch {
+	case in == 0:
 		in = requestSize(req) / 4
+	case in < 0:
+		in = 0
 	}
 	if out == 0 {
 		out = 3

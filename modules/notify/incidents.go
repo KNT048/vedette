@@ -150,15 +150,13 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			}
 			return err
 		}
-		if err == nil && in.Session > 0 {
-			if last, perr := time.Parse(time.RFC3339Nano, lastSeen); perr == nil && at.Sub(last) > in.Session {
-				// A new session: the open incident keeps its hits and leaves the key to the incident this hit opens (the key is
-				// unique among open incidents; the old one, made unique by its id, is matched by nothing again).
-				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET dedupe_key = ? WHERE id = ?`, endedSessionKey(key, id), id); err != nil {
-					return fmt.Errorf("notify: end a trap session: %w", err)
-				}
-				err = sql.ErrNoRows
+		if err == nil && ended(in, at, Severity(cur), r.firstSeen, lastSeen) {
+			// A new session: the open incident keeps what it had and leaves the key to the incident this repeat opens (the key is
+			// unique among open incidents; the old one, made unique by its id, is matched by nothing again).
+			if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET dedupe_key = ? WHERE id = ?`, endedSessionKey(key, id), id); err != nil {
+				return fmt.Errorf("notify: end an incident's session: %w", err)
 			}
+			err = sql.ErrNoRows
 		}
 		switch {
 		case err == nil:
@@ -263,7 +261,20 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 	return r, nil
 }
 
-// endedSessionKey is the merge key an open trap incident keeps once its session ended: its own, so no hit joins it again.
+// ended says whether a repeat at at no longer joins the open incident: the quiet that ends a trap session has passed, or a serious
+// log incident, which stays open for a person, has been quiet long enough that this is news again.
+func ended(in IncidentInput, at time.Time, cur Severity, firstSeen, lastSeen string) bool {
+	last, err := time.Parse(time.RFC3339Nano, lastSeen)
+	if err != nil {
+		return false
+	}
+	if in.Session > 0 {
+		return at.Sub(last) > in.Session
+	}
+	return in.Kind == IncidentLogAnomaly && cur.rank() >= High.rank() && at.Sub(last) > logQuietDays*24*time.Hour
+}
+
+// endedSessionKey is the merge key an open incident keeps once its session ended (ended): its own, so no repeat joins it again.
 func endedSessionKey(key, id string) string {
 	h := sha256.Sum256([]byte(key + "\x00ended\x00" + id))
 	return hex.EncodeToString(h[:])

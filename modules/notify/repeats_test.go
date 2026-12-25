@@ -473,3 +473,43 @@ func TestARepeatGivesABareLinkTheLinesToOpen(t *testing.T) {
 		t.Fatalf("link %q", i.Link)
 	}
 }
+
+func TestSeriousLogIncidentsDoNotCloseByThemselves(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	e.pubAnomaly(logEvent("high", "first"))
+	low := logEvent("low", "second")
+	low["target"] = "sig:y"
+	e.pubAnomaly(low)
+	e.clock.Add(4 * 24 * time.Hour)
+	e.autoClose()
+	l, err := e.svc.Incidents(e.ctx())
+	if err != nil || len(l) != 2 {
+		t.Fatalf("%v %+v", err, l)
+	}
+	for _, i := range l {
+		if (i.Severity == notify.High) != (i.Status == notify.StatusNew) {
+			t.Fatalf("%s is %s", i.Severity, i.Status)
+		}
+	}
+}
+
+// The same login accepted again days later is its own incident and its own message; the first one stays for the person.
+func TestASeriousLogIncidentDoesNotHideTheNextOne(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.pubAnomaly(logEvent("high", "first"))
+	wantMessages(t, e.told(&seen), 1)
+	e.clock.Add(3 * 24 * time.Hour)
+	e.pubAnomaly(logEvent("high", "first"))
+	wantMessages(t, e.told(&seen), 0)
+	e.clock.Add(4 * 24 * time.Hour)
+	e.autoClose()
+	e.pubAnomaly(logEvent("high", "first"))
+	wantMessages(t, e.told(&seen), 1)
+	l, err := e.svc.Incidents(e.ctx())
+	if err != nil || len(l) != 2 || l[0].Status != notify.StatusNew || l[1].Status != notify.StatusNew || l[0].Count != 1 || l[1].Count != 2 {
+		t.Fatalf("%v %+v", err, l)
+	}
+}

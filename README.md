@@ -31,7 +31,7 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 - **Tells you what to do.** Each finding starts with the update that fixes it. For a growing set of exploited CVEs: a checked workaround, a ready firewall rule to cut off access (FortiGate, MikroTik or generic) and how to tell whether you were already hit.
 - **Tells the right people.** Email (Microsoft 365, Gmail or any SMTP server), Slack, Telegram or webhook, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary.
 - **Sees your outside.** Your public IP and the domains you verify, scanned the way an attacker sees them: subdomains, open ports and services, known flaws, WordPress and plugin versions (nmap, nuclei, ZAP, and OpenVAS on a machine with enough memory). An exploited vulnerability found there shows on Home and in Findings, and each scan can send its report by email.
-- **In preview** (off by default, under Settings › Modules): scans of your internal devices, a honeypot that alerts when touched, a log receiver for known-bad connections and firewall alerts, an AI assistant with your own provider and key (ask it about your devices, findings, incidents and logs; it can hand you commands to run yourself, and runs nothing), and reports.
+- **In preview** (off by default, under Settings › Modules): scans of your internal devices, a honeypot that alerts when touched, a log receiver for known-bad connections and firewall alerts, an AI assistant with your own provider and key (it reads your log lines to watch for break-ins and to check incidents, answers questions about your devices, findings, incidents and logs, can hand you commands to run yourself, and runs nothing), and reports.
 
 What it does **not** do: it does not sit in the network path, block traffic or replace your firewall, and it does not find every vulnerability. It watches and warns; the change is yours to make.
 
@@ -107,7 +107,7 @@ flowchart LR
   box --> console["Web console :8443"]
 ```
 
-The box never sits in the traffic path, and your inventory, findings and logs stay on it unless you turn on a flow that sends them ([what can](#what-leaves-your-machine)).
+The box never sits in the traffic path, and your inventory, findings and logs stay on it unless you turn on a flow that sends them ([what can](#what-leaves-your-machine)); an AI model you add is one.
 
 ## Quick start
 
@@ -161,7 +161,7 @@ Every option and the checks after an install: [docs/RUNBOOK.md](docs/RUNBOOK.md)
 
 ## What leaves your machine
 
-Your devices, findings, logs and keys stay on the machine. The only data that goes out is listed in [PRIVACY.md](PRIVACY.md), and the app shows the same list under **Settings › Privacy**, with a switch for each flow that can be turned off. Vedette sends no usage data. Only two things about what your box runs or found can reach the Vedette project: the update check (the running version, in the request to GitHub releases) and, while its switch is on and you have set up an AI provider, shared research: what the public pages your AI's CVE research read state about a product, and which public product a program's name stands for, sent only when that name holds nothing but the product's own and generic words. Never your devices, addresses, users or installed versions. The box also downloads signed data files from the project's GitHub releases (the daily CVE records among them); those requests carry nothing from the box.
+Your devices, findings, logs and keys stay on the machine. The only data that goes out is listed in [PRIVACY.md](PRIVACY.md), and the app shows the same list under **Settings › Privacy**, with a switch for each flow that can be turned off. If you add an AI model, it reads lines of your logs, names and addresses included, and they go to that model until you switch that off; a model inside your network keeps them there. Vedette sends no usage data. Only two things about what your box runs or found can reach the Vedette project: the update check (the running version, in the request to GitHub releases) and, while its switch is on and you have set up an AI provider, shared research: what the public pages your AI's CVE research read state about a product, and which public product a program's name stands for, sent only when that name holds nothing but the product's own and generic words. Never your devices, addresses, users or installed versions. The box also downloads signed data files from the project's GitHub releases (the daily CVE records among them); those requests carry nothing from the box.
 
 ## Documentation
 

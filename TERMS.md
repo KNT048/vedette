@@ -1,6 +1,6 @@
 # Vedette terms of use
 
-Version: 2026-12-11
+Version: 2026-12-25
 
 Vedette asks you to read and accept these terms once, when the box is first set up or restored from a backup. Settings → General shows when they were accepted and which version.
 
@@ -25,6 +25,8 @@ Vedette is free, open-source software under the Apache License 2.0 (the LICENSE 
 ## Your data stays on the box
 
 Your devices, findings, logs and keys stay on the box. The only data that leaves it is listed in [PRIVACY.md](PRIVACY.md), which the app also shows under Settings → Privacy, with a switch for each flow that can be turned off.
+
+If you give Vedette an AI model and receive logs, that model reads lines of your logs, by itself, until you switch that off (Settings → AI → Models). The lines name people and machines of your network; with a model outside your network they leave it, and by entering such a model you accept that. What the AI says can be wrong. It cannot act, close or silence anything, and that it found nothing does not mean that nothing happened.
 
 ## Accepting
 

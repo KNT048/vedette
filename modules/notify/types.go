@@ -265,7 +265,7 @@ type Step struct {
 	Address  *string  `json:"address"`
 	SourceID *string  `json:"source_id"`
 	Source   *string  `json:"source"`
-	Line     *string  `json:"line"` // what GET /logs/lines takes to show the line; nil when it was not saved
+	Line     *string  `json:"line"`     // what GET /logs/lines takes to show the line; nil when it was not saved
 	Activity *string  `json:"activity"` // in the list of a learned source: the activity row a person can say "This was not us" about
 }
 

@@ -1,0 +1,306 @@
+package logs
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/modules/logs/story"
+)
+
+// refs are the references of the stored lines of a source, the oldest first.
+func (e *env) refs(src Source) []string {
+	e.t.Helper()
+	rows, err := e.vol.Reader().QueryContext(e.t.Context(), `SELECT id, ts FROM logs_events WHERE source_id = ? ORDER BY id`, src.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id int64
+		var ts string
+		if err := rows.Scan(&id, &ts); err != nil {
+			e.t.Fatal(err)
+		}
+		at, err := time.Parse(time.RFC3339Nano, ts)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		out = append(out, lineRef(id, src.ID, at))
+	}
+	return out
+}
+
+// sent ingests one line and returns its reference.
+func (e *env) sent(src Source, text string) string {
+	e.t.Helper()
+	e.ingest(src, text)
+	all := e.refs(src)
+	return all[len(all)-1]
+}
+
+func (e *env) notice(f Finding) Told {
+	e.t.Helper()
+	got, err := e.svc.Notice(e.t.Context(), f)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return got
+}
+
+func fortiUpload(src, dst string) string {
+	return fmt.Sprintf(`<189>date=2026-12-10 time=01:01:20 devname="FG-A" devid="FG80FTK22091472" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=%s dstip=%s sentbyte=987654321 action="accept"`, src, dst)
+}
+
+func finding(run, what, level string, refs ...string) Finding {
+	return Finding{Run: run, What: what, Level: level, Refs: refs}
+}
+
+func TestAFindingBecomesAStoryOfWhomItsLinesAreAbout(t *testing.T) {
+	e, src, p := storyEnv(t)
+	ref := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	got := e.notice(finding("run-1", "data_leaving", "high", ref))
+	if got.Outcome != OutcomeTold || got.Who != "10.0.0.5" {
+		t.Fatalf("told %+v", got)
+	}
+	e.storyStep()
+	v := p.last(t)
+	if v.Story != got.Story || v.Level != "high" || v.Rose != "high" || v.Title != "10.0.0.5: files may be leaving the network (noticed by the AI)" || v.Address != "10.0.0.5" {
+		t.Errorf("story %+v, told as %s", v, got.Story)
+	}
+	if len(v.Steps) != 1 || v.Steps[0].Line != ref || v.Steps[0].Type != story.RowNoticed || v.Question == nil || v.Question.Kind != story.AskNoticed || v.Question.What != "data_leaving" {
+		t.Errorf("steps %+v question %+v", v.Steps, v.Question)
+	}
+	act, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"})
+	if err != nil || act.Total != 0 {
+		t.Errorf("the diary holds it: %+v %v", act.Items, err)
+	}
+}
+
+func TestAFindingJoinsTheStoryOfTheRulesWithoutTakingItsWords(t *testing.T) {
+	e, src, p := storyEnv(t)
+	ref := e.sent(src, fortiSignin("admin", outsider, true))
+	e.storyStep()
+	rules := p.last(t)
+	got := e.notice(finding("run-1", "takeover", "medium", ref))
+	if got.Outcome != OutcomeTold || got.Who != "admin" || got.Story != rules.Story {
+		t.Fatalf("told %+v, the rules' story is %s", got, rules.Story)
+	}
+	e.storyStep()
+	if v := p.last(t); v.Story != rules.Story || v.Title != rules.Title || len(v.Steps) != len(rules.Steps)+1 {
+		t.Errorf("story %+v", v)
+	}
+}
+
+func TestANameThatWasOnlyRefusedIsNeverWhomAFindingIsAbout(t *testing.T) {
+	e, src, p := storyEnv(t)
+	ref := e.sent(src, fortiSignin("Winter2026pw", outsider, false))
+	got := e.notice(finding("run-1", "break_in", "medium", ref))
+	if got.Who != outsider {
+		t.Fatalf("who %q", got.Who)
+	}
+	e.storyStep()
+	if v := p.last(t); v.Account != "" || strings.Contains(v.Title, "Winter2026pw") || v.Address != outsider {
+		t.Errorf("story %+v", v)
+	}
+}
+
+func TestSeveralAccountsAreAboutNobodyAndNamedBySource(t *testing.T) {
+	e, src, p := storyEnv(t)
+	a := e.sent(src, fortiNewAdmin("anna", "10.0.0.5", "x"))
+	b := e.sent(src, fortiNewAdmin("bob", "10.0.0.6", "y"))
+	got := e.notice(finding("run-1", "takeover", "medium", a, b))
+	if got.Who != "FW-HQ" {
+		t.Fatalf("who %q", got.Who)
+	}
+	e.storyStep()
+	found := false
+	for _, v := range p.got {
+		if v.Story == got.Story {
+			found = v.Account == "" && v.Address == ""
+		}
+	}
+	if !found {
+		t.Errorf("stories %+v", p.got)
+	}
+}
+
+func TestTheSameIsNotToldAgainUnlessItIsMoreSerious(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	first := e.notice(finding("run-1", "data_leaving", "medium", a))
+	e.storyStep()
+	e.advance(20 * time.Hour)
+	b := e.sent(src, fortiUpload("10.0.0.5", "8.8.8.8"))
+	if got := e.notice(finding("run-2", "data_leaving", "medium", b)); got.Outcome != OutcomeKnown || got.Story != first.Story {
+		t.Errorf("again: %+v", got)
+	}
+	if got := e.notice(finding("run-3", "data_leaving", "high", b)); got.Outcome != OutcomeTold || got.Story != first.Story {
+		t.Errorf("higher: %+v", got)
+	}
+	// Something else about the same computer is new.
+	if got := e.notice(finding("run-4", "malware", "medium", b)); got.Outcome != OutcomeTold {
+		t.Errorf("another kind: %+v", got)
+	}
+	// Three days later it is said again.
+	e.storyStep()
+	e.advance(73 * time.Hour)
+	c := e.sent(src, fortiUpload("10.0.0.5", "9.9.9.9"))
+	if got := e.notice(finding("run-5", "data_leaving", "medium", c)); got.Outcome != OutcomeTold {
+		t.Errorf("after three days: %+v", got)
+	}
+}
+
+func TestARunTriedTwiceWritesOnce(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	first := e.notice(finding("run-1", "data_leaving", "medium", a))
+	e.storyStep()
+	second := e.notice(finding("run-1", "data_leaving", "medium", a))
+	if second.Outcome != OutcomeTold || second.Story != first.Story {
+		t.Errorf("%+v then %+v", first, second)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'noticed'`); n != 1 {
+		t.Errorf("%d rows", n)
+	}
+}
+
+func TestWhatAPersonSaidIsExpectedIsNotToldAgain(t *testing.T) {
+	e, src, p := storyEnv(t)
+	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	e.notice(finding("run-1", "data_leaving", "medium", a))
+	e.storyStep()
+	asked := p.last(t)
+	ans := AnswerEvent{Incident: "in-1", Story: asked.Story, Answer: story.AnswerYes, By: "anna@acme.example", Question: *asked.Question}
+	if err := e.svc.answered(t.Context(), events.Event{Name: EventIncidentAnswered, Data: ans}); err != nil {
+		t.Fatal(err)
+	}
+	e.storyStep()
+	items, err := e.svc.Known(t.Context())
+	if err != nil || len(items) != 1 || items[0].Kind != "ai_data_leaving" || items[0].Address == nil || *items[0].Address != "10.0.0.5" {
+		t.Fatalf("known %+v %v", items, err)
+	}
+	e.advance(10 * 24 * time.Hour)
+	b := e.sent(src, fortiUpload("10.0.0.5", "8.8.8.8"))
+	if got := e.notice(finding("run-2", "data_leaving", "high", b)); got.Outcome != OutcomeExpected {
+		t.Errorf("after yes: %+v", got)
+	}
+	if got := e.notice(finding("run-3", "malware", "medium", b)); got.Outcome != OutcomeTold {
+		t.Errorf("another kind: %+v", got)
+	}
+}
+
+func TestWhatAPersonResolvedIsNotToldForAWeek(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	var resolved time.Time
+	var about string
+	e.svc.cfg.Handled = func(_ context.Context, id string) (Handled, error) {
+		if id == about {
+			return Handled{Resolved: resolved}, nil
+		}
+		return Handled{}, nil
+	}
+	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	about = e.notice(finding("run-1", "data_leaving", "medium", a)).Story
+	e.storyStep()
+	resolved = e.svc.ts()
+	e.advance(6 * 24 * time.Hour)
+	b := e.sent(src, fortiUpload("10.0.0.5", "8.8.8.8"))
+	if got := e.notice(finding("run-2", "data_leaving", "medium", b)); got.Outcome != OutcomeResolved {
+		t.Errorf("within the week: %+v", got)
+	}
+	e.advance(2 * 24 * time.Hour)
+	c := e.sent(src, fortiUpload("10.0.0.5", "9.9.9.9"))
+	if got := e.notice(finding("run-3", "data_leaving", "medium", c)); got.Outcome != OutcomeTold {
+		t.Errorf("after the week: %+v", got)
+	}
+}
+
+func TestTheAIOpensAtMostThreeStoriesADay(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	var refs []string
+	for i := range 5 {
+		refs = append(refs, e.sent(src, fortiUpload(fmt.Sprintf("10.0.0.%d", i+10), "1.1.1.1")))
+	}
+	for i := range 3 {
+		if got := e.notice(finding(fmt.Sprint("run-", i), "data_leaving", "medium", refs[i])); got.Outcome != OutcomeTold {
+			t.Fatalf("%d: %+v", i, got)
+		}
+		e.storyStep()
+	}
+	if got := e.notice(finding("run-4", "data_leaving", "medium", refs[3])); got.Outcome != OutcomeLimit || got.Story != "" {
+		t.Errorf("a fourth: %+v", got)
+	}
+	// A step of a story that is there is no new one.
+	if got := e.notice(finding("run-5", "malware", "medium", refs[0])); got.Outcome != OutcomeTold {
+		t.Errorf("a step of the first: %+v", got)
+	}
+	e.advance(24 * time.Hour)
+	f := e.sent(src, fortiUpload("10.0.0.30", "1.1.1.1"))
+	if got := e.notice(finding("run-6", "data_leaving", "medium", f)); got.Outcome != OutcomeTold {
+		t.Errorf("the next day: %+v", got)
+	}
+}
+
+func TestAFindingWithNoLineKeptIsNotWritten(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	for _, refs := range [][]string{nil, {"junk"}, {"99." + src.ID + ".1"}} {
+		if got := e.notice(finding("run-1", "data_leaving", "high", refs...)); got.Outcome != OutcomeNoLine {
+			t.Errorf("%v: %+v", refs, got)
+		}
+	}
+	e.advance(31 * 24 * time.Hour)
+	if got := e.notice(finding("run-2", "data_leaving", "high", a)); got.Outcome != OutcomeNoLine {
+		t.Errorf("past its time: %+v", got)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'noticed'`); n != 0 {
+		t.Errorf("%d rows", n)
+	}
+	if _, err := e.svc.Notice(t.Context(), finding("run-3", "policy", "medium", a)); err == nil {
+		t.Error("a note cannot become a story")
+	}
+}
+
+func TestLinesOfACheckGoToItsStoryOrNowhere(t *testing.T) {
+	e, src, p := storyEnv(t)
+	signin := e.sent(src, fortiSignin("admin", outsider, true))
+	e.storyStep()
+	id := p.last(t).Story
+	up := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))
+	got := e.notice(Finding{Run: "run-2", Story: id, Refs: []string{up}})
+	if got.Outcome != OutcomeTold || got.Story != id {
+		t.Fatalf("%+v", got)
+	}
+	e.storyStep()
+	v := p.last(t)
+	if v.Story != id || len(v.Steps) != 2 || v.Steps[1].Line != up || v.Steps[1].Level != "" {
+		t.Errorf("steps %+v", v.Steps)
+	}
+	if got := e.notice(Finding{Run: "run-3", Story: "st-gone-a9", Refs: []string{signin}}); got.Outcome != OutcomeNoLine {
+		t.Errorf("a story that is gone: %+v", got)
+	}
+}
+
+func TestAFindingBecomesOneStepForEachOfAtMostThreeSources(t *testing.T) {
+	e, src, p := storyEnv(t)
+	var refs []string
+	for i, s := range []Source{src, e.addKind("linux-rsyslog", "SRV-1", "192.168.10.2"), e.addKind("linux-rsyslog", "SRV-2", "192.168.10.3"),
+		e.addKind("linux-rsyslog", "SRV-3", "192.168.10.4")} {
+		e.advance(time.Minute)
+		refs = append(refs, e.sent(s, fmt.Sprintf("<134>Dec 10 01:00:00 host app[%d]: something odd happened", i)))
+	}
+	got := e.notice(finding("run-1", "malware", "medium", refs...))
+	if got.Who != "SRV-3" {
+		t.Fatalf("who %q", got.Who)
+	}
+	e.storyStep()
+	v := p.last(t)
+	if v.Story != got.Story || len(v.Steps) != 3 || !strings.HasPrefix(v.Title, "SRV-3: ") || !strings.Contains(v.What, "4 lines of SRV-3") {
+		t.Errorf("story %+v", v)
+	}
+}

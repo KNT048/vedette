@@ -70,11 +70,9 @@ func (w *world) fail(err error) {
 	}
 }
 
-// learnSources reads the sources and since when each is read, and writes the learned row of a source that has been read for as long as
-// it takes to know what is usual, once.
-func (w *world) learnSources() error {
-	s := w.s
-	rows, err := s.loadSources(w.ctx)
+// readSources reads the declared sources and since when each was read, writing nothing.
+func (w *world) readSources() error {
+	rows, err := w.s.loadSources(w.ctx)
 	if err != nil {
 		return err
 	}
@@ -82,6 +80,37 @@ func (w *world) learnSources() error {
 	for _, r := range rows {
 		w.sources[r.ID] = r
 	}
+	q, err := w.s.cfg.Volume.Reader().QueryContext(w.ctx, `SELECT who, first_at FROM logs_habit WHERE kind = ?`, habitSince)
+	if err != nil {
+		return fmt.Errorf("logs: reading since when sources are read: %w", err)
+	}
+	defer func() { _ = q.Close() }()
+	for q.Next() {
+		var id, first string
+		if err := q.Scan(&id, &first); err != nil {
+			return fmt.Errorf("logs: reading since when sources are read: %w", err)
+		}
+		since, err := time.Parse(time.RFC3339Nano, first)
+		if err != nil {
+			return fmt.Errorf("logs: reading since when sources are read: %w", err)
+		}
+		if _, declared := w.sources[id]; declared {
+			w.sinceOf[id] = since
+		}
+	}
+	if err := errors.Join(q.Err(), q.Close()); err != nil {
+		return fmt.Errorf("logs: reading since when sources are read: %w", err)
+	}
+	return nil
+}
+
+// learnSources reads the sources and since when each is read, and writes the learned row of a source that has been read for as long as
+// it takes to know what is usual, once.
+func (w *world) learnSources() error {
+	if err := w.readSources(); err != nil {
+		return err
+	}
+	s := w.s
 	db := s.cfg.Volume.Reader()
 	q, err := db.QueryContext(w.ctx, `SELECT who, first_at, last_at, flags FROM logs_habit WHERE kind = ?`, habitSince)
 	if err != nil {

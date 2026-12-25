@@ -1,0 +1,440 @@
+package logs
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
+)
+
+// What the AI noticed goes back to the logs as rows of type noticed, and the rules make it a step of a story or a story of its own.
+// Who it is about and from where come from the lines it names, read by the box: never from the AI. What people already did about the
+// same is asked first, so that the same is not told again.
+
+// Finding is what the AI noticed.
+type Finding struct {
+	Run   string   // the run that says so
+	Story string   // the story it belongs to (a check of an incident); "": the rules decide
+	What  string   // break_in, takeover, data_leaving, malware, logging_off
+	Level string   // medium | high; "" only with Story: a line that belongs to it
+	Refs  []string // the stored lines it rests on, at most MaxFindingRefs
+}
+
+// Told is what came of a finding.
+type Told struct {
+	Outcome string
+	Story   string // the story it is a step of; "" when nothing was written
+	Who     string // whom it is about, in words of the box
+}
+
+// Outcomes of a finding.
+const (
+	OutcomeTold     = "told"     // a step of a story, or a new one
+	OutcomeKnown    = "known"    // the same was said about the same person within knownSpan, or its incident is open
+	OutcomeResolved = "resolved" // a person resolved the same within resolvedSpan
+	OutcomeExpected = "expected" // a person said it is expected
+	OutcomeLimit    = "limit"    // the AI opened enough stories today
+	OutcomeNoLine   = "no_line"  // none of its lines is kept, or the story it names is gone
+)
+
+const (
+	// MaxFindingRefs is how many lines a finding names.
+	MaxFindingRefs = 10
+	maxFindingRows = 3 // one for each source named
+	// MaxNoticedStories is how many stories the findings open in a day.
+	MaxNoticedStories = 3
+	knownSpan         = 72 * time.Hour
+	resolvedSpan      = 7 * 24 * time.Hour
+)
+
+// Handled is what people did about the incidents of a story.
+type Handled struct {
+	Open         bool      // an incident of it is not resolved
+	Acknowledged bool      // a person acknowledged it
+	Resolved     time.Time // when a person last resolved one; zero: none (closed by Vedette does not count)
+	Answer       string    // yes | no: what a person answered; "" none
+	Answered     time.Time
+}
+
+func (s *Service) handled(ctx context.Context, id string) (Handled, error) {
+	if s.cfg.Handled == nil || id == "" {
+		return Handled{}, nil
+	}
+	h, err := s.cfg.Handled(ctx, id)
+	if err != nil {
+		return Handled{}, fmt.Errorf("logs: reading what was done about a story: %w", err)
+	}
+	return h, nil
+}
+
+// storedLine is a line that a reference names.
+type storedLine struct {
+	id     int64
+	source string
+	at     time.Time
+	text   string
+}
+
+// storedLines reads the lines that the references name; one that is no longer kept is left out.
+func (s *Service) storedLines(ctx context.Context, refs []string) ([]storedLine, error) {
+	pol, err := s.policies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []storedLine
+	for _, ref := range refs {
+		id, source, at, ok := parseRef(ref)
+		if !ok {
+			continue
+		}
+		if p, ok := pol[source]; ok && at.Before(s.now().Add(-p.keep())) {
+			continue
+		}
+		l := storedLine{id: id, source: source, at: at}
+		err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT line FROM logs_events WHERE id = ? AND source_id = ? AND ts = ?`, id, source, store.FormatTS(at)).Scan(&l.text)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			continue
+		case err != nil:
+			return nil, fmt.Errorf("logs: reading lines: %w", err)
+		}
+		if !slices.ContainsFunc(out, func(x storedLine) bool { return x.id == l.id }) {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+// whoOf is whom the lines are about, as the box reads them: the account of an accepted sign-in or of a change, and the address a line
+// says it came from (of a connection, the computer inside that made it). A name that was only refused is never taken, nor the sender
+// of the log, the box or its gateway. Several accounts: nobody. Several addresses: no address.
+func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[string]sourceRow) (account string, address netip.Addr) {
+	never := s.neverCounted(ctx)
+	accounts := map[string]string{}
+	addrs := map[netip.Addr]netip.Addr{}
+	for _, l := range lines {
+		src := sources[l.source]
+		res := s.read(src.Kind, l.text)
+		ev, _ := cleanEvent(res.Event)
+		if ev.Account != "" && (ev.Type == signature.EventSignin && ev.OK || slices.Contains(changeTypes, ev.Type)) {
+			accounts[signature.NormAccount(ev.Account)] = ev.Account
+		}
+		from := ev.From
+		for _, a := range []netip.Addr{res.Inside.Src, res.Conn.Local} {
+			if !from.IsValid() {
+				from = a
+			}
+		}
+		if from.IsValid() {
+			from = from.Unmap().WithZone("")
+			if from.String() != src.SenderIP && !never(from) {
+				addrs[signature.ActorAddr(from)] = from
+			}
+		}
+	}
+	if len(accounts) == 1 {
+		for _, a := range accounts {
+			account = a
+		}
+	}
+	if len(addrs) == 1 && len(accounts) <= 1 {
+		for _, a := range addrs {
+			address = a
+		}
+	}
+	return account, address
+}
+
+// whoWord names whom a finding is about: the account, else the device at the address, else the source.
+func (s *Service) whoWord(ctx context.Context, account string, address netip.Addr, source string) (string, error) {
+	if account != "" {
+		return account, nil
+	}
+	if address.IsValid() {
+		found, err := s.namedDevices(ctx, []netip.Addr{address})
+		if err != nil {
+			return "", err
+		}
+		if d, ok := found[address]; ok {
+			return d.Name, nil
+		}
+		return address.String(), nil
+	}
+	names, _, err := s.sourceNames(ctx)
+	if err != nil {
+		return "", err
+	}
+	return orID(names[source], source), nil
+}
+
+// sameWho says whether an earlier finding was about the same: the same account, or, where one has no account, the same address; with
+// neither, the same source.
+func sameWho(account string, address netip.Addr, about string, r story.Row) bool {
+	addr := netip.Addr{}
+	if address.IsValid() {
+		addr = signature.ActorAddr(address)
+	}
+	other := netip.Addr{}
+	if r.From.IsValid() {
+		other = signature.ActorAddr(r.From)
+	}
+	switch {
+	case account != "" && r.Who != "":
+		return r.Who == clip(signature.NormAccount(account), 64)
+	case addr.IsValid() || other.IsValid():
+		return addr == other
+	}
+	return account == "" && r.Who == "" && r.Noticed.About == about
+}
+
+type earlierFinding struct {
+	row   story.Row
+	story string
+}
+
+// findings are the noticed rows that are kept (30 days), the latest first.
+func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
+	db := s.cfg.Volume.Reader()
+	rows, err := secRows(ctx, db, `SELECT `+secColumns+` FROM logs_sec_events WHERE type = ? ORDER BY id DESC LIMIT 1000`, story.RowNoticed)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]earlierFinding, 0, len(rows))
+	for _, r := range rows {
+		if r.Noticed == nil {
+			continue
+		}
+		e := earlierFinding{row: r}
+		if err := db.QueryRowContext(ctx, `SELECT story FROM logs_sec_events WHERE id = ?`, r.ID).Scan(&e.story); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("logs: reading events: %w", err)
+		}
+		if e.story == "" {
+			e.story = r.Noticed.Story
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// toldBefore says why a finding is not told: a person expects it, resolved the same lately, or it was said before at this level.
+func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, account string, address netip.Addr, about string, earlier []earlierFinding) (outcome, id string, err error) {
+	expected, err := s.isExpected(ctx, what, account, address, about)
+	if err != nil {
+		return "", "", err
+	}
+	if expected {
+		return OutcomeExpected, "", nil
+	}
+	now := s.ts()
+	for _, e := range earlier {
+		n := e.row.Noticed
+		if n.What != what || n.Level < level || !sameWho(account, address, about, e.row) {
+			continue // a higher level than was said is told
+		}
+		h, err := s.handled(ctx, e.story)
+		if err != nil {
+			return "", "", err
+		}
+		switch {
+		case !h.Resolved.IsZero() && now.Sub(h.Resolved) < resolvedSpan:
+			return OutcomeResolved, e.story, nil
+		case now.Sub(n.Told) < knownSpan || h.Open:
+			return OutcomeKnown, e.story, nil
+		}
+	}
+	return "", "", nil
+}
+
+// Notice hands a finding to the rules. It answers what came of it before anything is written: the same known, resolved or expected, or
+// enough stories opened today.
+func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
+	level := map[string]story.Level{"": story.LevelNone, "medium": story.LevelMedium, "high": story.LevelHigh}
+	lv, ok := level[f.Level]
+	if !ok || f.Story == "" && (lv == story.LevelNone || story.NoticedPhrase(f.What) == "") || lv != story.LevelNone && story.NoticedPhrase(f.What) == "" {
+		return Told{}, fmt.Errorf("logs: a finding of %q at level %q cannot become a step", f.What, f.Level)
+	}
+	lines, err := s.storedLines(ctx, f.Refs[:min(len(f.Refs), MaxFindingRefs)])
+	if err != nil {
+		return Told{}, err
+	}
+	if len(lines) == 0 {
+		return Told{Outcome: OutcomeNoLine}, nil
+	}
+	rows, err := s.loadSources(ctx)
+	if err != nil {
+		return Told{}, err
+	}
+	sources := map[string]sourceRow{}
+	for _, r := range rows {
+		sources[r.ID] = r
+	}
+	account, address := s.whoOf(ctx, lines, sources)
+	// The newest line of each source; the source of the newest of all is what a finding with no person is about.
+	slices.SortFunc(lines, func(a, b storedLine) int { return b.at.Compare(a.at) })
+	var newest []storedLine
+	for _, l := range lines {
+		if len(newest) < maxFindingRows && !slices.ContainsFunc(newest, func(x storedLine) bool { return x.source == l.source }) {
+			newest = append(newest, l)
+		}
+	}
+	about := newest[0].source
+	who, err := s.whoWord(ctx, account, address, about)
+	if err != nil {
+		return Told{}, err
+	}
+	what, run := f.What, clip(f.Run, 64)
+	now := s.ts()
+	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now}
+	add := make([]story.Row, len(newest))
+	for i, l := range newest {
+		n := found
+		ev, _ := cleanEvent(signature.Event{Type: story.RowNoticed, Account: account, From: address})
+		add[i] = story.Row{Event: ev, SourceID: l.source, FirstAt: l.at, At: l.at, Count: 1, Who: clip(signature.NormAccount(ev.Account), 64),
+			LineFirst: l.id, LineLast: l.id, LineAt: l.at, Noticed: &n}
+	}
+	// The same run that says the same again (a run tried twice) writes nothing.
+	fold := func(r story.Row) string {
+		return clip(strings.Join([]string{"nt", run, what, r.SourceID, f.Story}, "|"), 200)
+	}
+	var there string
+	switch err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT story FROM logs_sec_events WHERE fold = ?`, fold(add[0])).Scan(&there); {
+	case err == nil:
+		if there == "" {
+			there = f.Story
+		}
+		return Told{Outcome: OutcomeTold, Story: there, Who: who}, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return Told{}, fmt.Errorf("logs: reading events: %w", err)
+	}
+
+	var earlier []earlierFinding
+	if f.Story != "" {
+		var there bool
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_story WHERE id = ?)`, f.Story).Scan(&there); err != nil {
+			return Told{}, fmt.Errorf("logs: reading stories: %w", err)
+		}
+		if !there {
+			return Told{Outcome: OutcomeNoLine, Who: who}, nil
+		}
+	} else {
+		if earlier, err = s.findings(ctx); err != nil {
+			return Told{}, err
+		}
+		outcome, id, err := s.toldBefore(ctx, what, lv, account, address, about, earlier)
+		if err != nil {
+			return Told{}, err
+		}
+		if outcome != "" {
+			return Told{Outcome: outcome, Story: id, Who: who}, nil
+		}
+	}
+	id, opens, err := s.foresee(ctx, add)
+	if err != nil {
+		return Told{}, err
+	}
+	if opens {
+		day := now.Truncate(24 * time.Hour)
+		opened := 0
+		for _, e := range earlier {
+			if e.row.Noticed.Opens && !e.row.Noticed.Told.Before(day) {
+				opened++
+			}
+		}
+		if opened >= MaxNoticedStories {
+			return Told{Outcome: OutcomeLimit, Who: who}, nil
+		}
+		add[0].Noticed.Opens = true
+	}
+	var first int64
+	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		ps := newPrepared(tx)
+		defer ps.close()
+		for i, r := range add {
+			seq, err := nextSeq(ctx, tx, 1)
+			if err != nil {
+				return err
+			}
+			if err := insertSec(ctx, ps, r, seq, fold(r)); err != nil {
+				return err
+			}
+			if i == 0 {
+				if err := tx.QueryRowContext(ctx, `SELECT id FROM logs_sec_events WHERE seq = ?`, seq).Scan(&first); err != nil {
+					return fmt.Errorf("logs: storing an event: %w", err)
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		return Told{}, fmt.Errorf("logs: taking a finding: %w", err)
+	}
+	s.wakeStories()
+	return Told{Outcome: OutcomeTold, Story: id(first), Who: who}, nil
+}
+
+// foreseen is the id a story would get from the row that opens it, before the row has one.
+const foreseen = int64(1) << 60
+
+// foresee runs the rows on a copy of the rules, which is thrown away: the story the first of them becomes a step of, and whether it
+// is a new one. id gives the story's id once the first row is stored with the id it is given.
+func (s *Service) foresee(ctx context.Context, add []story.Row) (id func(first int64) string, opens bool, err error) {
+	now := s.ts()
+	var st secState
+	db := s.cfg.Volume.Reader()
+	if err := db.QueryRowContext(ctx, `SELECT epoch, cursor FROM logs_sec_state WHERE id = 1`).Scan(&st.epoch, &st.cursor); err != nil {
+		return nil, false, fmt.Errorf("logs: reading the state of the stories: %w", err)
+	}
+	engine, _, _, err := s.engineAt(ctx, st, now)
+	if err != nil {
+		return nil, false, err
+	}
+	stored, err := texts(ctx, db, `SELECT id FROM logs_story`)
+	if err != nil {
+		return nil, false, err
+	}
+	pending, err := secAfter(ctx, db, st.cursor, storyBatch)
+	if err != nil {
+		return nil, false, err
+	}
+	w := s.newWorld(ctx, now)
+	if err := w.readSources(); err != nil {
+		return nil, false, err
+	}
+	seq := st.cursor
+	for _, r := range pending {
+		seq = max(seq, r.Seq)
+		if err := engine.Step(w, r, now); err != nil {
+			return nil, false, fmt.Errorf("logs: the rules of the stories: %w", err)
+		}
+	}
+	engine.Take() // the pending ones are the loop's to tell
+	for i, r := range add {
+		r.ID, r.Seq = foreseen+int64(i), seq+1+int64(i)
+		n := *r.Noticed
+		r.Noticed = &n
+		if err := engine.Step(w, r, now); err != nil {
+			return nil, false, fmt.Errorf("logs: the rules of the stories: %w", err)
+		}
+	}
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	got := ""
+	for _, m := range engine.Take().Rows {
+		if m.ID == foreseen {
+			got = m.Story
+		}
+	}
+	temp := fmt.Sprintf("-%s%d", story.KindActor[:1], foreseen)
+	if prefix, found := strings.CutSuffix(got, temp); found {
+		return func(first int64) string { return fmt.Sprintf("%s-%s%d", prefix, story.KindActor[:1], first) }, true, nil
+	}
+	return func(int64) string { return got }, got != "" && !slices.Contains(stored, got), nil
+}

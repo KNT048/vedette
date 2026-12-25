@@ -142,7 +142,10 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		if err := s.step(ctx, w, r, now); err != nil {
 			return false, err
 		}
-		st.cursor, l.lastAt = r.Seq, r.At
+		st.cursor = r.Seq
+		if r.Type != story.RowNoticed { // the line of a finding can be old: the rules' time does not go back to it
+			l.lastAt = r.At
+		}
 	}
 	tick := now
 	if more {
@@ -202,11 +205,24 @@ func (s *Service) step(ctx context.Context, w *world, r story.Row, now time.Time
 }
 
 func (s *Service) loadStories(ctx context.Context, st secState, now time.Time) error {
+	engine, held, lastAt, err := s.engineAt(ctx, st, now)
+	if err != nil {
+		return err
+	}
+	l := &s.stories
+	l.engine, l.held, l.lastAt = engine, held, lastAt
+	return nil
+}
+
+// engineAt makes the rules as logs.db holds them at the cursor: the stories, what they remember, and the events that wait. held are
+// the medium stories the day's limit holds back, lastAt the time of the last row the rules saw.
+func (s *Service) engineAt(ctx context.Context, st secState, now time.Time) (engine *story.Engine, held map[string]bool, lastAt time.Time, err error) {
+	fail := func(err error) (*story.Engine, map[string]bool, time.Time, error) { return nil, nil, time.Time{}, err }
 	db := s.cfg.Volume.Reader()
 	var stories []*story.Story
 	raw, err := texts(ctx, db, `SELECT state FROM logs_story ORDER BY id`)
 	if err != nil {
-		return err
+		return fail(err)
 	}
 	for _, x := range raw {
 		v := &story.Story{}
@@ -218,43 +234,42 @@ func (s *Service) loadStories(ctx context.Context, st secState, now time.Time) e
 	}
 	links, err := loadLinks(ctx, db)
 	if err != nil {
-		return err
+		return fail(err)
 	}
 	var holds []story.Hold
 	rows, err := db.QueryContext(ctx, `SELECT row, due_at, why, key FROM logs_hold ORDER BY event_id`)
 	if err != nil {
-		return fmt.Errorf("logs: reading the events that wait: %w", err)
+		return fail(fmt.Errorf("logs: reading the events that wait: %w", err))
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var h story.Hold
 		var row, due string
 		if err := rows.Scan(&row, &due, &h.Why, &h.Key); err != nil {
-			return fmt.Errorf("logs: reading the events that wait: %w", err)
+			return fail(fmt.Errorf("logs: reading the events that wait: %w", err))
 		}
 		if h.Due, err = time.Parse(time.RFC3339Nano, due); err != nil {
-			return fmt.Errorf("logs: reading the events that wait: %w", err)
+			return fail(fmt.Errorf("logs: reading the events that wait: %w", err))
 		}
 		if err := json.Unmarshal([]byte(row), &h.Row); err != nil {
-			return fmt.Errorf("logs: reading the events that wait: %w", err)
+			return fail(fmt.Errorf("logs: reading the events that wait: %w", err))
 		}
 		holds = append(holds, h)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return fmt.Errorf("logs: reading the events that wait: %w", err)
+		return fail(fmt.Errorf("logs: reading the events that wait: %w", err))
 	}
 	recent, err := secUpTo(ctx, db, st.cursor, now.Add(-24*time.Hour))
 	if err != nil {
-		return err
+		return fail(err)
 	}
 	ids, err := texts(ctx, db, `SELECT who FROM logs_habit WHERE kind = '`+habitHeld+`'`)
 	if err != nil {
-		return err
+		return fail(err)
 	}
-	l := &s.stories
-	l.held = map[string]bool{}
+	held = map[string]bool{}
 	for _, id := range ids {
-		l.held[id] = true
+		held[id] = true
 	}
 	set := story.DefaultSettings(st.epoch)
 	if s.learn > 0 {
@@ -263,13 +278,16 @@ func (s *Service) loadStories(ctx context.Context, st secState, now time.Time) e
 	if s.learnScan > 0 {
 		set.LearnScan = s.learnScan
 	}
-	l.engine = story.New(set)
-	l.engine.Load(stories, links, holds, recent)
-	l.lastAt = now
-	if len(recent) > 0 {
-		l.lastAt = recent[len(recent)-1].At
+	engine = story.New(set)
+	engine.Load(stories, links, holds, recent)
+	lastAt = now
+	for i := len(recent) - 1; i >= 0; i-- {
+		if recent[i].Type != story.RowNoticed { // the line of a finding can be old
+			lastAt = recent[i].At
+			break
+		}
 	}
-	return nil
+	return engine, held, lastAt, nil
 }
 
 func loadLinks(ctx context.Context, db querier) ([]story.Link, error) {
@@ -401,7 +419,7 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		ev.Steps[i] = step
 	}
 	if q := v.Question; q != nil {
-		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class}
+		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class, What: q.What}
 		if q.SourceID != "" {
 			ev.Question.Source = w.Source(q.SourceID).Name
 		}
@@ -546,6 +564,11 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	if q.Address != "" {
 		addr, _ = netip.ParseAddr(q.Address)
 	}
+	if a.Answer == story.AnswerYes && q.Kind == story.AskNoticed { // said to be expected: the same finding is left for 90 days
+		if err := s.rememberNoticed(ctx, a.By, q, addr); err != nil {
+			return err
+		}
+	}
 	if a.Answer == story.AnswerYes && a.Remember != "" {
 		switch {
 		case q.Kind == story.AskScan && addr.IsValid():
@@ -567,7 +590,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	now := s.ts()
 	ev, _ := cleanEvent(signature.Event{Type: story.RowAnswer, Account: q.Account, From: addr, Class: q.Class})
 	r := story.Row{Event: ev, SourceID: clip(q.SourceID, 64), FirstAt: now, At: now, Count: 1, Who: clip(signature.NormAccount(q.Account), 64),
-		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200)}}
+		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200), Noticed: q.Kind == story.AskNoticed}}
 	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer}, "|"), 200)
 	wrote := false
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {

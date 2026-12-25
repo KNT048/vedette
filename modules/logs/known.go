@@ -12,6 +12,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
 )
 
 // What a person said is theirs (logs_known, main database): it is not asked about again until it runs out (KnownKeep).
@@ -20,6 +21,8 @@ import (
 const (
 	knownSignin = "signin" // an account signs in from an address ("" = from anywhere)
 	knownScan   = "scan"   // a computer is meant to look at the others
+	// knownNoticed + what the AI noticed: it is expected of this account, else of this address, else of this source.
+	knownNoticed = "ai_"
 )
 
 // KnownItem is one thing that is not asked about (KnownItem of contract.ts).
@@ -61,6 +64,30 @@ func (s *Service) remember(ctx context.Context, by, kind, source, account string
 		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: "logs.known_add", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, knownAddr(address))})
 	})
+}
+
+// rememberNoticed notes that by expects what the AI noticed of whom the question is about: the account, else the address, else the
+// source.
+func (s *Service) rememberNoticed(ctx context.Context, by string, q StoryQuestion, address netip.Addr) error {
+	if story.NoticedPhrase(q.What) == "" {
+		return nil
+	}
+	source, account := "", q.Account
+	if account == "" && !address.IsValid() {
+		source = q.SourceID
+	}
+	return s.remember(ctx, by, knownNoticed+q.What, source, account, address)
+}
+
+// isExpected says whether a person said that what is expected of the account, else the address, else the source.
+func (s *Service) isExpected(ctx context.Context, what, account string, address netip.Addr, source string) (bool, error) {
+	var yes bool
+	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ?1 AND kind = ?2 AND (
+		who <> '' AND who = ?3 OR ?3 = '' AND address <> '' AND address = ?4 OR ?3 = '' AND ?4 = '' AND who = '' AND address = '' AND source_id = ?5))`,
+		store.FormatTS(s.now()), knownNoticed+what, clip(signature.NormAccount(account), 64), knownAddr(address), source).Scan(&yes); err != nil {
+		return false, fmt.Errorf("logs: reading what is expected: %w", err)
+	}
+	return yes, nil
 }
 
 // isKnown says whether a person said that this is theirs: a sign-in of who at the source from the address, or a scan by the address.

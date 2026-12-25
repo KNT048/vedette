@@ -94,6 +94,8 @@ type Config struct {
 	Alarmed func(ctx context.Context, deviceID, address, except string, since time.Time) (bool, error)
 	// AtRisk says whether a flaw of this device is being used in attacks. Nil: never.
 	AtRisk func(ctx context.Context, deviceID string) (bool, error)
+	// Handled says what people did about the incidents of a story: notify's StoryHandled. Nil: nothing is known.
+	Handled func(ctx context.Context, story string) (Handled, error)
 	// Received is handed every batch of lines once it is stored, with the kind and name of each line's source: the intrusion detection
 	// module reads the IPS and IDS events among them (cmd/vedette wires it while that module is on). It is called after the batch's
 	// transaction committed and must not block or write the main database in the call (INV-12). Nil: nothing is handed over.

@@ -19,29 +19,30 @@ import (
 
 // secDetail is the detail column: what only the rules read.
 type secDetail struct {
-	Group          string        `json:"group,omitempty"`
-	Assigned       netip.Addr    `json:"assigned,omitzero"`
-	Copy           bool          `json:"copy,omitempty"`
-	General        bool          `json:"general,omitempty"`
-	Form           string        `json:"form,omitempty"`
-	Weight         int           `json:"weight,omitempty"`
-	Unsure         uint8         `json:"unsure,omitempty"`
-	Tried          []string      `json:"tried,omitempty"`
-	MoreTried      bool          `json:"more_tried,omitempty"`
-	RefusedAddr    int           `json:"refused_addr,omitempty"`
-	RefusedWho     int           `json:"refused_who,omitempty"`
-	RefusedAddrDay int           `json:"refused_addr_day,omitempty"`
-	RefusedWhoDay  int           `json:"refused_who_day,omitempty"`
-	Targets        int           `json:"targets,omitempty"`
-	Listed         *story.Listed `json:"listed,omitempty"`
-	Report         int64         `json:"report,omitempty"`
-	Answer         *story.Answer `json:"answer,omitempty"`
+	Group          string         `json:"group,omitempty"`
+	Assigned       netip.Addr     `json:"assigned,omitzero"`
+	Copy           bool           `json:"copy,omitempty"`
+	General        bool           `json:"general,omitempty"`
+	Form           string         `json:"form,omitempty"`
+	Weight         int            `json:"weight,omitempty"`
+	Unsure         uint8          `json:"unsure,omitempty"`
+	Tried          []string       `json:"tried,omitempty"`
+	MoreTried      bool           `json:"more_tried,omitempty"`
+	RefusedAddr    int            `json:"refused_addr,omitempty"`
+	RefusedWho     int            `json:"refused_who,omitempty"`
+	RefusedAddrDay int            `json:"refused_addr_day,omitempty"`
+	RefusedWhoDay  int            `json:"refused_who_day,omitempty"`
+	Targets        int            `json:"targets,omitempty"`
+	Listed         *story.Listed  `json:"listed,omitempty"`
+	Report         int64          `json:"report,omitempty"`
+	Answer         *story.Answer  `json:"answer,omitempty"`
+	Noticed        *story.Noticed `json:"noticed,omitempty"`
 }
 
 func detailOfRow(r story.Row) (string, error) {
 	raw, err := json.Marshal(secDetail{Group: r.Group, Assigned: r.Assigned, Copy: r.Copy, General: r.General, Form: r.Form, Weight: r.Weight, Unsure: r.Unsure,
 		Tried: r.Tried, MoreTried: r.MoreTried, RefusedAddr: r.RefusedAddr, RefusedWho: r.RefusedWho, RefusedAddrDay: r.RefusedAddrDay, RefusedWhoDay: r.RefusedWhoDay,
-		Targets: r.Targets, Listed: r.Listed, Report: r.Report, Answer: r.Answer})
+		Targets: r.Targets, Listed: r.Listed, Report: r.Report, Answer: r.Answer, Noticed: r.Noticed})
 	if err != nil {
 		return "", fmt.Errorf("logs: encoding an event: %w", err)
 	}
@@ -159,7 +160,7 @@ func fillRow(r *story.Row, first, at, from, detail, lineAt string) error {
 	}
 	r.Event.Group, r.Event.Assigned, r.Event.Copy, r.Event.General, r.Event.Form, r.Event.Weight, r.Event.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Form, d.Weight, d.Unsure
 	r.Tried, r.MoreTried, r.RefusedAddr, r.RefusedWho, r.RefusedAddrDay, r.RefusedWhoDay = d.Tried, d.MoreTried, d.RefusedAddr, d.RefusedWho, d.RefusedAddrDay, d.RefusedWhoDay
-	r.Targets, r.Listed, r.Report, r.Answer = d.Targets, d.Listed, d.Report, d.Answer
+	r.Targets, r.Listed, r.Report, r.Answer, r.Noticed = d.Targets, d.Listed, d.Report, d.Answer, d.Noticed
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("logs: reading the event %d: %w", r.ID, err)
 	}

@@ -258,3 +258,28 @@ func TestAConfirmationAfterARestartOrAClockSetBackStillSettles(t *testing.T) {
 		t.Fatalf("%+v", b.logs.Notices)
 	}
 }
+
+func TestNothingFoundSaysSoOnlyWhenEverythingWasRead(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cut  func(*LogLines)
+		want bool
+	}{
+		"everything read":         {func(*LogLines) {}, true},
+		"the search was cut":      {func(p *LogLines) { p.Cut = true }, false},
+		"a source keeps no lines": {func(p *LogLines) { p.NotSaved = []string{"FW-HQ"} }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newWatchBox(t)
+			b.story("st-1", "high")
+			tc.cut(&b.logs.Page)
+			b.changed("st-1", b.rose(5, "high"))
+			b.advance(5 * time.Minute)
+			b.play(checkSays("nothing_found"))
+			b.work()
+			if _, res := b.checkRow("st-1"); res.Verdict != "unclear" || res.FoundNothing != tc.want {
+				t.Fatalf("%+v", res)
+			}
+		})
+	}
+}

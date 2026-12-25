@@ -49,11 +49,8 @@ func newPacker(seen *logSeen, now time.Time) *packer {
 }
 
 // part writes the rows of one part while they fit its room. row gives the i-th row and the lines it writes, "" for one that adds
-// nothing. It returns how many of the n were taken; the rest is said with left.
-func (p *packer) part(title, left string, room, n int, row func(i int) (string, []string)) int {
-	if n == 0 {
-		return 0
-	}
+// nothing. It returns how many of the n were taken; the rest, and the beyond that were never read for this pack, is said with left.
+func (p *packer) part(title, left string, room, n, beyond int, row func(i int) (string, []string)) int {
 	taken, head := 0, "\n"+title+"\n"
 	for ; taken < n; taken++ {
 		text, refs := row(taken)
@@ -69,9 +66,9 @@ func (p *packer) part(title, left string, room, n int, row func(i int) (string, 
 			p.has[r] = true
 		}
 	}
-	if taken < n {
+	if rest := n - taken + beyond; rest > 0 {
 		p.seen.cut = true
-		fmt.Fprintf(&p.b, "(%d "+left+")\n", n-taken)
+		fmt.Fprintf(&p.b, "(%d "+left+")\n", rest)
 	}
 	return taken
 }
@@ -90,11 +87,11 @@ func (p *packer) line(l LogLine) (string, []string) {
 }
 
 func (p *packer) lines(title string, room int, lines []LogLine) {
-	p.part(title, didNotFit, room, len(lines), func(i int) (string, []string) { return p.line(lines[i]) })
+	p.part(title, didNotFit, room, len(lines), 0, func(i int) (string, []string) { return p.line(lines[i]) })
 }
 
 func (p *packer) rows(title string, room int, rows []string) {
-	p.part(title, didNotFit, room, len(rows), func(i int) (string, []string) { return "- " + cleanLine(rows[i], 400), nil })
+	p.part(title, didNotFit, room, len(rows), 0, func(i int) (string, []string) { return "- " + cleanLine(rows[i], 400), nil })
 }
 
 // diaryNews are the kinds of news about what somebody did; they go before the kinds of message.
@@ -172,8 +169,7 @@ type watchInput struct {
 func watchPack(seen *logSeen, in watchInput) (string, []int64) {
 	p := newPacker(seen, in.now)
 	var news []int64
-	waiting := max(in.waiting, len(in.news))
-	taken := p.part("NEW SINCE THE LAST LOOK", "more wait for the next look", roomNews, len(in.news), func(i int) (string, []string) {
+	taken := p.part("NEW SINCE THE LAST LOOK", "more wait for the next look", roomNews, len(in.news), max(in.waiting-len(in.news), 0), func(i int) (string, []string) {
 		n := in.news[i]
 		row := "- " + cleanLine(n.Text, 300) + " (" + cleanLine(n.Source, 60) + ", " + seen.minute(n.At) + ")"
 		var refs []string
@@ -188,17 +184,14 @@ func watchPack(seen *logSeen, in watchInput) (string, []int64) {
 	for _, n := range in.news[:taken] {
 		news = append(news, n.ID)
 	}
-	if waiting > len(in.news) && taken == len(in.news) {
-		fmt.Fprintf(&p.b, "(%d more wait for the next look)\n", waiting-len(in.news))
-	}
 	p.lines("LINES AROUND WHAT IS NEW", roomDue, in.due)
 	p.lines("LINES AROUND THE OTHER NEWS", roomAround, in.around)
 	p.lines("LINES ABOUT THE SAME ADDRESSES AND ACCOUNTS, LAST 24 HOURS", roomAbout, in.about)
-	p.part("WHAT PEOPLE AND DEVICES DID, LAST 24 HOURS, NEWEST FIRST", didNotFit, roomDiary, len(in.diary), func(i int) (string, []string) {
+	p.part("WHAT PEOPLE AND DEVICES DID, LAST 24 HOURS, NEWEST FIRST", didNotFit, roomDiary, len(in.diary), 0, func(i int) (string, []string) {
 		d := in.diary[i]
 		return p.line(LogLine{Ref: d.Ref, At: d.At, Source: d.Source, Text: d.Text})
 	})
-	p.part("INCIDENTS OF THE BOX'S FIXED RULES, LAST 3 DAYS", didNotFit, roomStories, len(in.stories), func(i int) (string, []string) {
+	p.part("INCIDENTS OF THE BOX'S FIXED RULES, LAST 3 DAYS", didNotFit, roomStories, len(in.stories), 0, func(i int) (string, []string) {
 		v := in.stories[i]
 		row := "- " + seen.storyHead(v)
 		if v.Question != "" {
@@ -221,15 +214,17 @@ type checkInput struct {
 	about   []LogLine
 	devices []string
 	known   []string // what people said is theirs
+	cut     bool     // a lookup did not give all it was asked: its time was up, or a source keeps no lines
 }
 
 func checkPack(seen *logSeen, in checkInput) string {
 	p := newPacker(seen, in.now)
+	seen.cut = seen.cut || in.cut
 	for _, h := range in.head {
 		p.b.WriteString(cleanLine(h, 400) + "\n")
 	}
 	p.lines("THE LINES IT RESTS ON", roomCited, in.cited)
-	p.part("ITS STEPS", didNotFit, roomSteps, len(in.steps), func(i int) (string, []string) {
+	p.part("ITS STEPS", didNotFit, roomSteps, len(in.steps), 0, func(i int) (string, []string) {
 		x := in.steps[i]
 		text := x.Text
 		if x.Level != "" {

@@ -7,7 +7,6 @@ package ai
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -270,18 +269,21 @@ func (s *Service) storyInput(ctx context.Context, story LogStory) (checkInput, e
 		if err != nil {
 			return fail(err)
 		}
-		in.around = p.Lines
+		in.around, in.cut = p.Lines, partial(p)
 	}
 	if who = devices.outsiders(who); len(who.Addresses)+len(who.Accounts) > 0 {
 		p, err := box.About(ctx, who, story.First.Add(-time.Hour), now, aboutMost)
 		if err != nil {
 			return fail(err)
 		}
-		in.about = p.Lines
+		in.about, in.cut = p.Lines, in.cut || partial(p)
 	}
 	in.devices = s.masked(ctx, devices.attacked())
 	return in, nil
 }
+
+// partial says a lookup did not read all it was asked.
+func partial(p LogLines) bool { return p.Cut || len(p.NotSaved) > 0 }
 
 // runSecondLook looks again at the lines of a finding for now, for the harmless explanation, before anybody is told. It has what is
 // left of the ten minutes; what the first look said is not given to it.
@@ -309,7 +311,7 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 	if err != nil {
 		return err
 	}
-	in := checkInput{now: now, devices: s.masked(ctx, devices.attacked()), head: []string{
+	in := checkInput{now: now, cut: partial(p), devices: s.masked(ctx, devices.attacked()), head: []string{
 		"A first look at the logs raised this: it may be " + noticedPhrase[res.What] + "."}}
 	for _, l := range p.Lines {
 		if slices.Contains(refs, l.Ref) {
@@ -322,9 +324,6 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 	defer cancel()
 	_, err = s.investigate(rctx, r, ts, seen, confirmTask, "Is there a harmless explanation for this?", in, checkFacts{},
 		"Looked a second time at what the AI watch raised", func(*checkResult) {})
-	if err != nil && ctx.Err() == nil && errors.Is(rctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("ai: the second look took too long: %w", errAskDeadline)
-	}
 	return err
 }
 

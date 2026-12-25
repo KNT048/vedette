@@ -181,3 +181,12 @@ func TestACheckPackKeepsItsPartsAndSaysWhatItLeftOut(t *testing.T) {
 		t.Errorf("a step's line is written again: %s", text)
 	}
 }
+
+func TestAPackSaysHowManyNewsStillWaitBeyondWhatWasRead(t *testing.T) {
+	t.Parallel()
+	in := watchInput{now: judgeNow, news: manyNews("FW-HQ", 200), waiting: 1000}
+	text, news := watchPack(packSeen(), in)
+	if want := fmt.Sprintf("(%d more wait for the next look)", 1000-len(news)); !strings.Contains(text, want) || strings.Count(text, "more wait") != 1 {
+		t.Errorf("want %q once in %s", want, text[len(text)-200:])
+	}
+}

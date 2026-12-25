@@ -33,7 +33,7 @@ func TestSkillsListAndSwitchPersist(t *testing.T) {
 		}
 	}
 	got := a.want("PUT", "/ai/skills/log-digest", "admin", `{"enabled":false}`, 200, "")
-	if got["id"] != "log-digest" || got["enabled"] != false || got["name"] != "Log digest" || len(got["jobs"].([]any)) != 1 {
+	if got["id"] != "log-digest" || got["enabled"] != false || got["name"] != "AI watch" || len(got["jobs"].([]any)) != 1 {
 		t.Fatalf("put = %v", got)
 	}
 	a.want("PUT", "/ai/skills/log-digest", "admin", `{"enabled":false}`, 200, "") // the same again is fine
@@ -70,7 +70,7 @@ func TestSkillOffStopsItsJob(t *testing.T) {
 	before := len(a.fake.reqsSent())
 	_, err := a.svc.RunJob(a.ctx(), spec)
 	var ae *apierr.Error
-	if !asAPI(err, &ae) || ae.Status != 409 || ae.Code != "ai_unavailable" || !strings.Contains(ae.Message, "Log digest") {
+	if !asAPI(err, &ae) || ae.Status != 409 || ae.Code != "ai_unavailable" || !strings.Contains(ae.Message, "AI watch") {
 		t.Fatalf("err = %#v", err)
 	}
 	if a.svc.Available(ai.JobLogDigest) || len(a.fake.reqsSent()) != before {

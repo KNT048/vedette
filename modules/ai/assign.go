@@ -117,8 +117,9 @@ func (s *Service) SetAssignments(ctx context.Context, who string, in Assignments
 // fastModel marks models meant for bulk work: a small, quick model suits a job that runs often on lots of text.
 var fastModel = regexp.MustCompile(`(?i)haiku|mini|luna|flash|lite|nano|\b[1-9]b\b|:[1-9]b\b`)
 
-// batchJobs run often on lots of text, so they get a fast model; the rest need reasoning and get a strong one.
-var batchJobs = map[Job]bool{JobLogDigest: true, JobTranslateAdvisory: true, JobCVENews: true, JobWeeklyReport: true}
+// batchJobs run often on lots of text, so they get a fast model; the rest need reasoning and get a strong one. The AI watch is not one
+// of them, however often it runs: a small model calls harmless things break-ins (logexam.go).
+var batchJobs = map[Job]bool{JobTranslateAdvisory: true, JobCVENews: true, JobWeeklyReport: true}
 
 // Suggestion proposes assignments without saving them: a fast model for bulk jobs, a strong one for reasoning jobs; a job that
 // sends internal data prefers an internal profile and a job on public data prefers the cloud. Profiles the rule forbids are left out.

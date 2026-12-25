@@ -276,3 +276,18 @@ func TestAnAnchoredPatternReadsToTheEndSoANameCannotSupplyTheAddress(t *testing.
 		}
 	}
 }
+
+// A name in a colon-quoted value (Check Point) must not add a key=value pair: the reader would take the name's address for the device's.
+func TestAQuotedColonValueHoldsNoKeyValuePairs(t *testing.T) {
+	set := refSet(t, "", `{"type":"settings_changed","has":"client","take":{"object":["client_ip"]}}`,
+		`[administrator:"a b"; client_ip:"10.0.0.1";]`, "10.0.0.1")
+	for _, line := range []string{
+		`[administrator:"x client_ip=198.51.100.66"; client_ip:"10.0.0.1";]`,
+		`[administrator:"x client_ip=198.51.100.66 y"; client_ip:"10.0.0.1";]`,
+		`<134>1 2026-12-15T00:01:02Z gw CheckPoint 18233 - [administrator:"x client_ip=198.51.100.66"; client_ip:"10.0.0.1";]`,
+	} {
+		if got := set.Of("zyxel", line).Event.Object; got != "10.0.0.1" {
+			t.Errorf("%s: client_ip read as %q", line, got)
+		}
+	}
+}

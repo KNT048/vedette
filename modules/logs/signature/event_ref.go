@@ -139,8 +139,12 @@ func (l *line) keyValues() []kvPair {
 		}
 		if j == i || j >= len(s) || s[j] != '=' {
 			for j < len(s) && s[j] != ' ' { // not a pair: skip the word
+				if s[j] == ':' && j+1 < len(s) && s[j+1] == '"' { // key:"value": a name in it must not add a pair
+					j = closingQuote(s, j+1)
+				}
 				j++
 			}
+			j = min(j, len(s))
 			if j == i {
 				j++
 			}

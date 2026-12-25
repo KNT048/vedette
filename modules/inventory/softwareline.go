@@ -121,7 +121,7 @@ const guessLine = `(s.source = 'nmap' AND EXISTS (SELECT 1 FROM inv_software_rea
 	instanceOSGuess + `') AND NOT EXISTS (SELECT 1 FROM inv_software_reading gr WHERE gr.software_id = s.id AND gr.source = 'nmap' AND gr.instance <> '` + instanceOSGuess + `'))`
 
 // packagerLine is, of a packaged software line (alias s), what the package manager says of a vendor's own build of it (pkg_meta, metaOf);
-// '' for a package its distribution built, or whose builder no agent states. It reads no version.
+// empty for a package its distribution built, or whose builder no agent states. It reads no version.
 const packagerLine = `CASE WHEN s.packaged = 1 THEN ifnull((SELECT pr.pkg_meta FROM inv_software_reading pr WHERE pr.software_id = s.id AND pr.pkg_meta LIKE '%"origin":"` +
 	observe.OriginVendor + `"%' LIMIT 1), '') ELSE '' END`
 

@@ -19,7 +19,6 @@
   },
   "page": {
     "title": "{{used}} of {{cap}} tokens used this month. The AI only reads data and changes nothing.",
-    "meta": "{{tier}} level. Every answer needs a person to confirm before acting on it.",
     "tabs": "AI sections",
     "tabAsk": "Ask",
     "tabUsage": "Usage",
@@ -33,8 +32,8 @@
     "ask-my-data": "Ask your data",
     "explain-finding": "Explain finding",
     "cve-news": "CVE news",
-    "log-digest": "Log digest",
-    "log-investigate": "Log investigation",
+    "log-digest": "AI watch",
+    "log-investigate": "AI check",
     "weekly-report": "Weekly report",
     "pdpl-assessment": "Data protection assessment",
     "connection-test": "Connection test",
@@ -46,7 +45,7 @@
   "ask": {
     "title": "Ask your data",
     "description": "Ask in plain words; the AI only looks things up.",
-    "descriptionInfo": "Ask in plain words. The AI uses read-only tools to look up devices and findings on this box; no tool writes or changes anything.",
+    "descriptionInfo": "Ask in plain words. The AI uses read-only tools to look up devices, findings and log lines on this box; no tool writes or changes anything.",
     "label": "Question",
     "placeholder": "Ask a question, or for the commands to secure a device",
     "submit": "Ask",
@@ -77,13 +76,15 @@
     "hooksLink": "Open the hooks",
     "limitStopped": "The AI did not finish: a safety limit stopped it",
     "how": "How this was answered",
-    "stop": "Stop"
+    "stop": "Stop",
+    "suggestedMemory_one": "The AI suggested {{count}} memory about this network. Nothing is remembered until an admin accepts it.",
+    "suggestedMemory_other": "The AI suggested {{count}} memories about this network. Nothing is remembered until an admin accepts them.",
+    "suggestedMemoryLink": "Review in Settings, AI, Advanced"
   },
   "meter": {
     "title": "Token meter",
     "description": "What your AI used and every call it made. Vedette charges nothing: you pay your AI provider directly.",
     "today": "This month: {{used}} of {{cap}} tokens",
-    "tier": "Current level: {{tier}}",
     "barLabel": "Tokens used this month against the monthly budget",
     "percent": "{{pct}}% of this month's budget",
     "split": "Today {{input}} tokens in, {{output}} tokens out. This month: {{month}} tokens; the budget renews on {{date}}.",
@@ -97,10 +98,6 @@
       "tokens": "Tokens"
     },
     "callsNote": "Calls counts every call in the run log below, answered or not; a call that failed or was not sent uses no tokens. Connection test is the Test button on an AI model.",
-    "downgrades": "Automatic level downgrades",
-    "noDowngrades": "No downgrade has happened.",
-    "noDowngradesInfo": "The monthly budget stops AI jobs at 100% and never lowers the level.",
-    "downgrade": "{{time}}: lowered from {{from}} to {{to}}. {{reason}}.",
     "research": {
       "title": "Check with AI: tokens per day",
       "caption": "Tokens Check with AI used on each of the last 14 days",
@@ -116,7 +113,6 @@
     "todayLabel": "Today",
     "tokens": "tokens",
     "inOut": "{{input}} in, {{output}} out",
-    "levelLabel": "Level",
     "byTask": "By task"
   },
   "runs": {
@@ -155,40 +151,20 @@
       "title": "Where your data goes",
       "remote": "Data for tasks on cloud models goes to {{hosts}} with your key.",
       "remoteInfo": "It is covered by your own agreement with that provider.",
-      "rules": "Data does not pass through any Vedette server, and a key goes only to the provider you chose. With no model saved, nothing is sent. Email addresses and phone numbers are masked before sending unless you turn that hook off.",
+      "rules": "Data does not pass through any Vedette server, and a key goes only to the provider you chose. With no model saved, nothing is sent. Email addresses and phone numbers are masked before sending unless you turn that hook off; log lines the AI reads keep them.",
       "abroad": "Personal data sent to servers outside Vietnam may be a cross-border transfer.",
-      "abroadInfo": "If a cloud provider hosts its servers outside Vietnam and the data sent contains personal data (user names or emails in logs), this may count as a cross-border transfer of personal data under Vietnam's Law on Personal Data Protection No. 91/2025/QH15 (Article 20). Keep personal data masking on below, use a model inside your network for internal data, and see the assessment on the Reports page.",
+      "abroadInfo": "If a cloud provider hosts its servers outside Vietnam and the data sent contains personal data (user names or emails, also in log lines), this may count as a cross-border transfer of personal data under Vietnam's Law on Personal Data Protection No. 91/2025/QH15 (Article 20). Masking personal data does not cover log lines: use a model inside your network for internal data, or switch off reading log lines, and see the assessment on the Reports page.",
       "abroadTopic": "Cross-border transfer",
       "noneRemote": "No cloud model is set up, so nothing leaves your network.",
       "noneRemoteInfo": "Models inside your network keep data on it.",
       "line": "Which AI receives your data, and what is masked first."
     },
-    "tier": {
-      "title": "Token level",
-      "intro": "How much one log digest sends, and whether the AI may use tools.",
-      "introInfo": "The level decides how much one log digest sends and whether the AI may check points with read-only tools. Log digests, explanations, CVE news and report comments run only when someone clicks. Response plans, once you give them a model, run by themselves (every 5 minutes, at most 3 findings a run); the level does not change them. There is no daily cap: the box spends up to the monthly budget below, warns on Home and through the alert channels at 80%, where response plans pause so questions and explanations keep the last 20%, and stops every AI job at 100% until the budget renews or you raise it.",
-      "min": {
-        "name": "Minimum",
-        "sends": "Short log digests: at most 5 new kinds of line, 5 spikes and 5 bad connections."
-      },
-      "med": {
-        "name": "Medium",
-        "sends": "Full log digests: up to 20 new kinds of line, 20 spikes and 20 bad connections."
-      },
-      "max": {
-        "name": "Maximum",
-        "sends": "Full log digests, and the AI may check points with read-only tools."
-      },
-      "maxInfo": "Maximum: the AI may check points with read-only tools (Log investigation): what the logs counted for an address, devices, threat feeds and the exploited list.",
-      "estimate": "About {{n}} tokens a day at this level, so about {{month}} a month.",
-      "estimateMax": "Depends on how many tool calls the AI makes; the monthly budget below is the limit."
-    },
     "cap": "Monthly AI budget for all models together (tokens)",
-    "capHint": "Any whole number of tokens; default 6,000,000.",
-    "capInfo": "This budget covers every AI job: at 80% Home warns and response plans pause, at 100% every AI job stops until it renews. Switch it off for no budget at all: Vedette then stops nothing and only your AI provider's own limits apply (set a spend limit in the provider's console: Vedette counts tokens, not money). A model can also have its own limit (AI models, Edit), which stops that model's jobs even when this budget has room.",
+    "capHint": "Any whole number of tokens.",
+    "capInfo": "This budget covers every AI job: at 80% Home warns and response plans pause, at 100% every AI job stops until it renews. The AI watch and check of the logs have their own shares of it (at most 45% and 15%) and go on past 80% until their share or the budget is used up. Switch it off for no budget at all: Vedette then stops nothing and only your AI provider's own limits apply (set a spend limit in the provider's console: Vedette counts tokens, not money). A model can also have its own limit (AI models, Edit), which stops that model's jobs even when this budget has room.",
     "redact": "Mask personal information before sending",
-    "redactHint": "Masks emails, phone numbers and device secrets before sending.",
-    "redactInfo": "This is the Block personal data hook: it masks email addresses and phone numbers, and stops a call whose text holds an ID number, before anything is sent. It also masks device secrets that come with their marker in configurations, log lines and tool results (passwords, password hashes, SNMP communities, keys). A password or token in free text is not caught; add a hook for those.",
+    "redactHint": "Masks emails, phone numbers and device secrets before sending. In log lines only secrets are masked.",
+    "redactInfo": "This is the Block personal data hook: it masks email addresses and phone numbers, and stops a call whose text holds an ID number, before anything is sent. It also masks device secrets that come with their marker in configurations and tool results (passwords, password hashes, SNMP communities, keys). Log lines the AI reads are not masked for personal data: the names, email addresses and IP addresses in them are sent. Passwords, keys and tokens in them are masked as well as the box can, which is best effort. A password or token in free text may not be caught; add a hook for those.",
     "err": {
       "cap": "The budget must be a whole number of tokens, at least 1."
     },
@@ -196,7 +172,7 @@
       "title": "Connections outside your network in Ask",
       "intro": "Ask uses the read tools of a connection inside your network (a private IPv4 or unique-local IPv6 address) as before. A connection outside it (a public address, the provider's shared range 100.64.0.0/10, a link-local address or a name) is used only after you allow it here, and again after its address changes.",
       "line": "Ask uses connections outside your network only after you allow them here.",
-      "info": "When Ask calls a read tool of a connection, the AI writes the arguments itself, and they can contain data you ask about (device names, addresses, findings, after the personal-data hook masks what it masks). The AI also reads text it did not write, such as device names, log summaries and the output of other tools. So a connection at a public address or a name only gets those arguments when you allow it. The privacy rule, when on, still keeps every connection outside your network away from the AI.",
+      "info": "When Ask calls a read tool of a connection, the AI writes the arguments itself, and they can contain data you ask about (device names, addresses, findings, after the personal-data hook masks what it masks). The AI also reads text it did not write, such as device names, log lines and the output of other tools. So a connection at a public address or a name only gets those arguments when you allow it, and after a question has read log lines Ask uses no connection outside your network at all. The privacy rule, when on, still keeps every connection outside your network away from the AI.",
       "notice": "Ask no longer uses a connection outside your network until you allow it here.",
       "switch": "Allow {{name}} in Ask (data you ask about may be sent to it)"
     },
@@ -346,25 +322,6 @@
       "devices_other": "{{count}} devices on this line"
     }
   },
-  "logs": {
-    "title": "AI log digest",
-    "description": "The AI reads aggregated logs and says what to look at first.",
-    "descriptionInfo": "Logs are untrusted data: the AI only summarises and does nothing on your behalf.",
-    "refresh": "Regenerate now",
-    "none": "No summary has been made at this level yet. Press Regenerate now.",
-    "working": "Summarising…",
-    "waiting": "Reading the logs and asking your AI… this can take a minute or two.",
-    "tier": "{{tier}} level: {{cadence}}.",
-    "cite": "Kinds of log line and their counts on this box, never the lines",
-    "device": "View device",
-    "tools": "Read-only tools used to investigate",
-    "meta": "Summarised {{time}}.",
-    "emptyHint": "Add a log source",
-    "noItems": "Nothing in the current log data needs a look.",
-    "suggested_one": "The AI suggested 1 memory about this network. Nothing is remembered until an admin accepts it.",
-    "suggested_other": "The AI suggested {{count}} memories about this network. Nothing is remembered until an admin accepts them.",
-    "suggestedLink": "Review in Settings, AI, Advanced"
-  },
   "profiles": {
     "title": "AI models",
     "description": "Each AI model is a provider, a model ID, a key and where it runs.",
@@ -372,8 +329,8 @@
     "caption": "AI models",
     "add": "Add AI model",
     "empty": "No AI model yet",
-    "emptyBody": "Add one to turn on explanations, log digests and Ask.",
-    "emptyBodyInfo": "Add one to turn on explanations, log digests and asking your data. Anthropic, OpenAI and Gemini keys, a local Ollama or vLLM server, or any compatible service all work.",
+    "emptyBody": "Add one to turn on explanations, the AI watch over your logs and Ask.",
+    "emptyBodyInfo": "Add one to turn on explanations, the AI watch over your logs and asking your data. Anthropic, OpenAI and Gemini keys, a local Ollama or vLLM server, or any compatible service all work.",
     "col": {
       "name": "Name",
       "model": "Model ID",
@@ -450,7 +407,7 @@
       "baseUrlLanPlaceholder": "http://LAN-IP-of-the-machine:11434/v1",
       "model": "Model ID",
       "modelHint": "Select List models, or type a name.",
-      "modelInfo": "A small, cheap model suits batch jobs such as log digests and CVE news; a stronger one suits explanations, Ask and response plans. If the connection test says the model does not exist, copy the name from the provider's model page. List models shows every model the provider has, including ones this API style cannot use.",
+      "modelInfo": "A small, cheap model suits batch jobs such as CVE news and translation; a stronger one suits explanations, Ask, response plans and watching the logs (a small model often fails the test of the watch). If the connection test says the model does not exist, copy the name from the provider's model page. List models shows every model the provider has, including ones this API style cannot use.",
       "modelsFound": "{{count}} models listed by the provider. Pick one or type another name.",
       "listModels": "List models",
       "listing": "Listing…",
@@ -479,8 +436,8 @@
       "cap": "Own monthly limit (tokens)",
       "capHint": "Any whole number of tokens.",
       "capInfo": "When the limit is used up, its jobs move to their fallback model, or stop when they have none.",
-      "ack": "I understand the data for tasks assigned to this model will be sent to {{host}}.",
-      "ackNoHost": "I understand the data for tasks assigned to this model will be sent to the server address above.",
+      "ack": "I understand the data for tasks assigned to this model, log lines included, will be sent to {{host}}.",
+      "ackNoHost": "I understand the data for tasks assigned to this model, log lines included, will be sent to the server address above.",
       "ackNeeded": "{{button}} stays off until you tick the box above: it confirms you know where the data goes."
     },
     "err": {
@@ -520,8 +477,8 @@
     "description": "Each task uses a primary model and an optional fallback.",
     "descriptionInfo": "Each AI task uses a primary model and, optionally, a fallback. Vedette switches to the fallback when the primary fails, times out or has used its monthly budget, and records which model answered.",
     "rule": "Logs and device data go only to models inside your network",
-    "ruleBody": "On: logs, devices and findings never go to cloud models.",
-    "ruleInfo": "On: tasks that send your logs, devices or findings (summaries, investigation, asking your data, explanations, reports) can only use models that run inside your network, so that data never leaves it. Tasks on public data (CVE news, translating vendor advisories) may still use cloud models. Off: any model can be used for any task.",
+    "ruleBody": "On: log lines, devices and findings never go to cloud models.",
+    "ruleInfo": "On: tasks that send your log lines, devices or findings (the AI watch and check, asking your data, explanations, reports) can only use models that run inside your network, so that data never leaves it. Tasks on public data (CVE news, translating vendor advisories) may still use cloud models. Off: any model can be used for any task.",
     "suggest": "Apply suggestion",
     "suggested": "Suggestion applied below. Review it, then save.",
     "suggestedSame": "Your saved routing already matches the suggestion. Nothing to save.",
@@ -550,7 +507,7 @@
     "optNoKey": "no key yet",
     "optKeyLost": "key not restored",
     "optCloud": "cloud, not allowed for internal data",
-    "fallbackNote": "The suggestion puts a fast model on batch tasks such as log digests, news and translation, and a strong model on tasks that need reasoning such as explanations and asking your data. Between two models that fit equally, a task with internal data gets the one inside your network. To keep internal data on your network whatever the model, turn on the rule above.",
+    "fallbackNote": "The suggestion puts a fast model on batch tasks such as news and translation, and a strong model on tasks that need reasoning such as explanations, watching the logs and asking your data. Between two models that fit equally, a task with internal data gets the one inside your network. To keep internal data on your network whatever the model, turn on the rule above.",
     "save": "Save changes",
     "saved": "Routing saved",
     "discard": "Discard",
@@ -576,12 +533,12 @@
       "what": "Free questions about your devices and findings"
     },
     "log-digest": {
-      "name": "Log summaries",
-      "what": "What is new or unusual in your logs"
+      "name": "AI watch",
+      "what": "Reads new log lines and says when something needs you"
     },
     "log-investigate": {
-      "name": "Log investigation",
-      "what": "Checks the log digest with read-only tools, at the maximum level"
+      "name": "AI check",
+      "what": "Reads the lines around an incident and says what the evidence is"
     },
     "weekly-report": {
       "name": "Weekly report comments",
@@ -871,10 +828,10 @@
     "home": {
       "boxWarnTitle": "This month's AI budget is at {{pct}}%",
       "boxWarn": "{{used}} of {{budget}} tokens used; response plans are paused to save the rest.",
-      "boxWarnInfo": "{{used}} of {{budget}} tokens used. Response plans are paused so questions and explanations keep the rest. At 100% every AI job (explanations, Ask your data, log digests, reports) stops until the budget renews on {{date}}.",
+      "boxWarnInfo": "{{used}} of {{budget}} tokens used. Response plans are paused so questions and explanations keep the rest. At 100% every AI job (explanations, Ask your data, the AI watch and check, reports) stops until the budget renews on {{date}}.",
       "boxStopTitle": "This month's AI budget is used up",
       "boxStop": "{{used}} of {{budget}} tokens used; every AI job is stopped until {{date}}.",
-      "boxStopInfo": "{{used}} of {{budget}} tokens used. Every AI job (explanations, Ask your data, log digests, reports, response plans) is stopped until the budget renews on {{date}}.",
+      "boxStopInfo": "{{used}} of {{budget}} tokens used. Every AI job (explanations, Ask your data, the AI watch and check, reports, response plans) is stopped until the budget renews on {{date}}.",
       "profileWarnTitle": "The AI model {{name}} is at {{pct}}% of its own monthly limit",
       "profileWarn": "{{used}} of {{budget}} tokens used; at 100% its jobs fall back or stop.",
       "profileWarnInfo": "{{used}} of {{budget}} tokens used. This is the model's own limit, separate from the box's monthly AI budget of {{box}} tokens. At 100% its jobs move to their fallback model, or stop when they have none, until {{date}}.",
@@ -1021,15 +978,19 @@
       "lookup_cve": "Looking up a CVE",
       "lookup_ioc": "Checking the threat lists",
       "device_updates": "Reading a device's updates",
-      "events_around": "Reading events around that time",
-      "answer_with_commands": "Writing the commands"
+      "answer_with_commands": "Writing the commands",
+      "log_sources": "Looking at your log sources",
+      "log_lines": "Reading log lines",
+      "log_count": "Counting log lines",
+      "log_activity": "Reading sign-ins and changes",
+      "log_story": "Reading the steps of an incident"
     },
     "area": {
       "incidents": "Reading incidents",
       "scans": "Reading scan results",
       "exposure": "Reading what is reachable from the Internet",
       "honeypot": "Reading honeypot hits",
-      "logs": "Reading the log summary",
+      "logs": "Reading the logs",
       "exploited": "Reading newly exploited vulnerabilities"
     }
   },
@@ -1070,6 +1031,117 @@
       "title": "Resolve this incident?",
       "note": "Note (optional)",
       "done": "The incident is resolved."
+    }
+  },
+  "logAi": {
+    "askSetUp": "An administrator can set up an AI model.",
+    "askAdmin": "An administrator can change this.",
+    "way": {
+      "turnOn": "Turn it on in Settings, AI",
+      "addModel": "Add an AI model in Settings, AI",
+      "rule": "Open the privacy rule",
+      "skills": "Open the skills",
+      "modules": "Turn on Logs in Modules",
+      "sources": "Check log sources",
+      "test": "See the test in Settings, AI",
+      "resume": "Resume in Budgets and limits",
+      "budget": "Raise the budget",
+      "model": "Check the AI model"
+    },
+    "watch": {
+      "label": "AI watch",
+      "look": "Look now",
+      "looking": "Looking…",
+      "busy": "Looking at the new lines now…",
+      "never": "Has not looked yet.",
+      "last_one": "Last look {{time}}: {{count}} new message read, nobody needed.",
+      "last_other": "Last look {{time}}: {{count}} new messages read, nobody needed.",
+      "lastDay": "Last look {{time}}: the day read through, nobody needed.",
+      "called": "Last look {{time}}: it raised something, see the notes.",
+      "stopped": "Not watching since {{time}}.",
+      "stoppedNow": "Not watching.",
+      "waiting_one": "{{count}} waits for the next look.",
+      "waiting_other": "{{count}} wait for the next look.",
+      "next": "Next look about {{time}}.",
+      "paceOnce": "Looks about once a day with this month's budget.",
+      "paceTwice": "Looks about twice a day with this month's budget.",
+      "pace": "Looks about {{count}} times a day with this month's budget.",
+      "notes": "AI watch notes",
+      "col": "Time",
+      "empty": "No notes yet",
+      "emptyBody": "A note appears after each look at new log lines."
+    },
+    "note": {
+      "label": "Note of {{time}}",
+      "partOf": "Part of an incident",
+      "by": "started by {{user}}",
+      "about": "About {{who}}.",
+      "instruct": "A line in this look tried to instruct the AI.",
+      "withheld_one": "{{count}} line was kept from the AI by a rule of your company.",
+      "withheld_other": "{{count}} lines were kept from the AI by a rule of your company.",
+      "failed": "This look did not finish. {{reason}}",
+      "call": {
+        "now": "Needs you now",
+        "today": "Look today",
+        "no": "Nobody needed"
+      },
+      "what": {
+        "break_in": "a break-in",
+        "takeover": "a takeover",
+        "data_leaving": "data leaving",
+        "malware": "a harmful program",
+        "logging_off": "logging switched off",
+        "unconfirmed_change": "a change to confirm",
+        "policy": "against a rule",
+        "fault": "a fault"
+      },
+      "callWhat": "{{call}}: {{what}}",
+      "innocent": "The harmless explanation it sees: {{text}}",
+      "notChecked": "Not checked",
+      "notCheckedOf": "Not checked in the note of {{time}}",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "linesOf_one": "{{count}} line of the note of {{time}}",
+      "linesOf_other": "{{count}} lines of the note of {{time}}"
+    },
+    "settings": {
+      "title": "AI on your logs",
+      "line": "Watches new lines, checks incidents and answers from them.",
+      "info": "The AI reads log lines of your devices: what is new, the lines around an incident, and the lines a question needs. What it says is checked by the box; when it notices something that may be an attack, the box opens an incident and asks you.",
+      "never": "It never acts, closes, lowers or silences anything. What it did not find proves nothing.",
+      "switch": "Let the AI read log lines",
+      "off": "Nothing reads your log lines.",
+      "goTo": "Lines go to {{models}}.",
+      "goElse": "When it does not answer: {{models}}.",
+      "inside": "inside your network",
+      "masked": "Passwords and keys are masked first; names and addresses are not. Masking is best effort.",
+      "noneAssigned": "No model has these tasks yet.",
+      "noModel": "Add an AI model above first.",
+      "jobNone": "{{job}} has no model.",
+      "choose": "Choose a model for {{job}}",
+      "models": "Models that read log lines",
+      "fallbackOf": "Fallback of {{jobs}}",
+      "test": {
+        "not_run": "Not tested",
+        "running": "Testing",
+        "passed": "Passed",
+        "failed": "Not good enough",
+        "too_slow": "Too slow",
+        "reads_too_little": "Reads too little"
+      },
+      "testAgain": "Test again",
+      "testAgainOf": "Test again: {{name}}",
+      "cost_one": "About {{count}} look a day, about {{tokens}} tokens a month.",
+      "cost_other": "About {{count}} looks a day, about {{tokens}} tokens a month.",
+      "cloud": "in the cloud"
+    },
+    "notice": {
+      "title": "The AI now reads log lines",
+      "body": "It watches for break-ins. The lines go to {{models}}, and it works on its own within your monthly budget.",
+      "bodyElse": "It watches for break-ins. The lines go to {{models}}, or to {{others}} when that does not answer, and it works on its own within your monthly budget.",
+      "yours": "your AI model",
+      "off": "Turn off",
+      "ok": "OK"
     }
   }
 }

@@ -21,8 +21,8 @@ function rawLine(src: string, r: Spec, ts: Date): string {
   const t = ts.toISOString().slice(0, 19)
   if (src === 'ls-1') return `date=${t.slice(0, 10)} time=${t.slice(11)} type="event" subtype="${r.type === 'signin' ? 'user' : 'system'}" action="${r.type ?? 'signin'}" status="${r.ok === false ? 'failed' : 'success'}"${r.who ? ` user="${quote(r.who)}"` : ''}${r.from ? ` srcip=${r.from}` : ''}`
   if (src === 'ls-2') return `system,info,account user ${r.who ?? '-'} ${r.ok === false ? 'login failure' : 'logged in'} from ${r.from ?? '-'} via winbox`
-  const id = r.type === 'signin' ? (r.ok === false ? 4625 : 4624) : r.type === 'account_added' ? 4720 : 4732
-  return `<14>${t} SRV-AD MSWinEventLog ${id}: ${r.text}${r.who ? ` Account Name: ${r.who}` : ''}${r.from ? ` Source Network Address: ${r.from}` : ''}`
+  const id = r.type === 'signin' ? (r.ok === false ? 4625 : 4624) : r.type === 'account_added' ? 4720 : r.type === 'noticed' ? 5145 : 4732
+  return `<14>${t} ${SOURCE[src] ?? src} MSWinEventLog ${id}: ${r.text}${r.who ? ` Account Name: ${r.who}` : ''}${r.from ? ` Source Network Address: ${r.from}` : ''}`
 }
 
 function seed(): Row[] {
@@ -108,6 +108,17 @@ export function coverageOf(sourceId: string, reads: SourceReads): SourceCoverage
   }
 }
 
+/** Stored lines that are no step and no row of the diary: the file reads behind what the AI noticed in the sample. */
+export function citedLines(): { ref: string; at: string; source: string; source_id: string; raw: string }[] {
+  const noticed = accessStories().find((x) => x.id === 'in-acc-noticed')?.steps[1]
+  if (!noticed) return []
+  return ['Payroll\\2026\\salaries.xlsx', 'Payroll\\2026\\bank-accounts.xlsx', 'Contracts\\customers.zip', 'Contracts\\price-list.xlsx'].map((file, i) => {
+    const at = new Date(Date.parse(noticed.at) - (9 - i) * 60_000).toISOString()
+    return { ref: `${901 + i}.ls-4.${Date.parse(at)}`, at, source: 'SRV-FILE', source_id: 'ls-4',
+      raw: `<14>${at.slice(0, 19)} SRV-FILE MSWinEventLog 4663: An attempt was made to access an object. Account Name: jonas Object Name: D:\\Shares\\${file} Accesses: ReadData` }
+  })
+}
+
 const WINDOW_DAYS: Record<string, number> = { '24h': 1, '7d': 7, '30d': 30 }
 
 export const activityHandlers = [
@@ -147,9 +158,12 @@ export const activityHandlers = [
     const refs = (new URL(request.url).searchParams.get('refs') ?? '').split(',')
     if (refs.length > 50 || refs.some((x) => !/^\d+\.[A-Za-z0-9_-]+\.\d+$/.test(x))) return fail(400, 'bad_ref', 'That line reference is not valid.')
     const all = allRows()
+    const cited = citedLines()
     const items: LogEvent[] = refs.flatMap((ref) => {
       const r = all.find((x) => refOf(x) === ref)
-      return r?.raw ? [{ id: ref.split('.')[0]!, ts: r.at, source_id: r.source_id, source_name: SOURCE[r.source_id] ?? r.source_id, line: r.raw, host: null, app: null, message: r.raw }] : []
+      const c = r ? undefined : cited.find((x) => x.ref === ref)
+      const [ts, source_id, line] = r ? [r.at, r.source_id, r.raw] : [c?.at, c?.source_id, c?.raw]
+      return ts && source_id && line ? [{ id: ref.split('.')[0]!, ts, source_id, source_name: SOURCE[source_id] ?? source_id, line, host: null, app: null, message: line }] : []
     })
     return HttpResponse.json({ items })
   }),

@@ -413,8 +413,8 @@
     "badTitle": "Connections to addresses on a threat feed",
     "newTitle": "Kinds of line never seen before from that source",
     "spikesTitle": "Kinds of line far above their daily average",
-    "ai": "AI digest",
-    "aiTitle": "What the AI says to look at first",
+    "ai": "AI watch",
+    "aiTitle": "What your AI noticed in new log lines",
     "eventsTitle": "Every line received, {{lines}} per hour now",
     "activity": "Activity",
     "activityTitle": "What people and devices did, as your devices' logs tell it"
@@ -549,5 +549,12 @@
       "nothing": "Nothing arrived from {{name}}. Check that it is on, that it sends its logs to this box (Device setup), and that no firewall is in the way.",
       "failed": "The test could not ask the box. Try again."
     }
+  },
+  "lines": {
+    "label": "Log line",
+    "loading": "Reading the line…",
+    "gone": "This line is no longer kept.",
+    "some_one": "{{count}} more line is no longer kept.",
+    "some_other": "{{count}} more lines are no longer kept."
   }
 }

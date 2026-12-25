@@ -3,6 +3,7 @@ package signature
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"strconv"
 	"strings"
 
@@ -432,21 +433,97 @@ func extension(s string) (map[string]string, map[string]bool) {
 
 const maxMembers = 200
 
-// members reads the message as a JSON object, one member after the other: what stands before a cut or an error counts.
+// members reads the named data of an event: a JSON object, the XML of Windows, or the structured data that NXLog writes the fields of a
+// Windows event in.
 func (l *line) members() map[string]string {
 	if l.jsonRead {
 		return l.data
 	}
 	l.jsonRead = true
-	s := strings.TrimLeft(l.text, " \t")
-	if s == "" || s[0] != '{' {
-		return nil
+	switch s := strings.TrimLeft(l.text, " \t"); {
+	case s == "":
+	case s[0] == '{':
+		l.readJSON(s)
+	case strings.HasPrefix(s, "<Event") || strings.HasPrefix(s, "<?xml"):
+		l.readXML(s)
+	default:
+		if _, ok, _ := find(l.structured(), "EventID"); ok {
+			for _, p := range l.structured() {
+				l.member(p.key, p.val)
+			}
+		}
 	}
+	return l.data
+}
+
+// member keeps a named value, and notes a name that comes twice with two values.
+func (l *line) member(name, val string) {
+	if l.data == nil {
+		l.data, l.dataDup = map[string]string{}, map[string]bool{}
+	}
+	if old, seen := l.data[name]; !seen {
+		l.data[name] = val
+	} else if old != val {
+		l.dataDup[name] = true
+	}
+}
+
+// readXML reads the event number, the channel, who cleared a log, the provider (as SourceName) and every <Data Name="x"> of a Windows event
+// in XML. A name or a value of a stranger is escaped there: it cannot write an element.
+func (l *line) readXML(s string) {
+	for _, tag := range []string{"EventID", "Channel", "SubjectUserName"} {
+		if i := strings.Index(s, "<"+tag); i >= 0 {
+			if open := strings.IndexByte(s[i:], '>'); open >= 0 {
+				if end := strings.Index(s[i+open:], "</"+tag+">"); end > 0 {
+					l.member(tag, strings.TrimSpace(html.UnescapeString(s[i+open+1:i+open+end])))
+				}
+			}
+		}
+	}
+	if _, rest, ok := strings.Cut(s, "<Provider Name="); ok {
+		if v, _, ok := xmlQuoted(rest); ok {
+			l.member("SourceName", v)
+		}
+	}
+	for range maxMembers {
+		_, rest, ok := strings.Cut(s, "<Data Name=")
+		if !ok {
+			break
+		}
+		name, rest, ok := xmlQuoted(rest)
+		if !ok {
+			break
+		}
+		s = rest
+		if strings.HasPrefix(s, "/>") {
+			continue
+		}
+		val, rest, ok := strings.Cut(strings.TrimPrefix(s, ">"), "</Data>")
+		if !ok {
+			break
+		}
+		l.member(name, html.UnescapeString(val))
+		s = rest
+	}
+	l.cut = !strings.Contains(l.text, "</Event>")
+}
+
+// xmlQuoted reads the attribute value that s starts with, in either kind of quote.
+func xmlQuoted(s string) (v, rest string, ok bool) {
+	if s == "" || s[0] != '"' && s[0] != '\'' {
+		return "", s, false
+	}
+	v, rest, ok = strings.Cut(s[1:], s[:1])
+	return html.UnescapeString(v), rest, ok
+}
+
+// readJSON reads the message as a JSON object, one member after the other: what stands before a cut or an error counts.
+func (l *line) readJSON(s string) {
 	l.data, l.dataDup = map[string]string{}, map[string]bool{}
 	i := skipSpace(s, 1)
 	for n := 0; n < maxMembers; n++ {
 		if i < len(s) && s[i] == '}' {
-			return l.data
+			return
 		}
 		name, next, ok := jsonString(s, i)
 		if i = skipSpace(s, next); !ok || i >= len(s) || s[i] != ':' {
@@ -476,11 +553,7 @@ func (l *line) members() map[string]string {
 			break
 		}
 		if keep {
-			if old, seen := l.data[name]; !seen {
-				l.data[name] = val
-			} else if old != val {
-				l.dataDup[name] = true
-			}
+			l.member(name, val)
 		}
 		i = skipSpace(s, i)
 		if i < len(s) && s[i] == ',' {
@@ -488,12 +561,11 @@ func (l *line) members() map[string]string {
 			continue
 		}
 		if i < len(s) && s[i] == '}' {
-			return l.data
+			return
 		}
 		break
 	}
 	l.cut = true
-	return l.data
 }
 
 func skipSpace(s string, i int) int {
@@ -568,8 +640,24 @@ func (l *line) windows(section, label string) (string, bool, bool) {
 	if j := strings.Index(v, "  "); j >= 0 {
 		v = v[:j]
 	}
-	return v[:min(len(v), maxWindowsValue)], true, false
+	v = v[:min(len(v), maxWindowsValue)]
+	// Some agents write each run of white space as one space: then only the next label says where a value ends.
+	if strings.IndexByte(v, ':') >= 0 {
+		for _, next := range windowsLabels {
+			if j, n := labelAt(v, next); n > 0 {
+				v = v[:j]
+			}
+		}
+	}
+	return strings.TrimRight(v, " "), true, false
 }
+
+// windowsLabels are what may follow a value that the rules of data/events/windows.json take from the text of an event.
+var windowsLabels = []string{"Security ID:", "Account Name:", "Account Domain:", "Domain Name:", "Logon ID:", "Logon GUID:", "Linked Logon ID:", "Network Account Name:",
+	"Restricted Admin Mode:", "Virtual Account:", "New Logon:", "Account For Which Logon Failed:", "Failure Information:", "Process Information:", "Network Information:",
+	"Source Network Address:", "Source Port:", "Client Address:", "Client Port:", "Additional Information:", "Service Information:", "Service Name:", "Service File Name:",
+	"Member:", "Group:", "Group Name:", "Group Domain:", "New Account:", "Target Account:", "Attributes:", "Task Name:", "Task Content:", "Error Code:",
+	"Audit Policy Change:", "Category:", "Subcategory:", "Changes:", "Additional Trigger:", "Caller Computer Name:", "Detailed Authentication Information:", "Certificate Information:"}
 
 // labelAt returns where label first stands at the start of a word, and how often it does.
 func labelAt(s, label string) (first, n int) {

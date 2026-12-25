@@ -7,6 +7,7 @@
     "linux-journald",
     "syslog-ng"
   ],
+  "programs": true,
   "rules": [
     {"type": "signin", "ok": true, "class": "server", "apps": ["sshd", "sshd-session"], "has": "Accepted ", "pattern": "^Accepted \\S+ for (?P<account>\\S+) from (?P<from>\\S+) port \\d+ ssh2(?:: .*)?$"},
     {"type": "signin", "ok": false, "class": "server", "apps": ["sshd", "sshd-session"], "has": "-CERT ", "pattern": "^Failed publickey for (?:invalid user )?(?P<account>\\S+) from (?P<from>\\S+) port \\d+ ssh2: [\\w-]+-CERT .*$"},

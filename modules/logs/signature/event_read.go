@@ -14,8 +14,8 @@ const (
 	maxObjectRunes  = 120
 )
 
-// readEvent fills Event, Read and Inside of r: the rules of the kind's own file, or the general reader for a kind that has none; then
-// the session reader.
+// readEvent fills Event, Read and Inside of r: the rules of the kind's own file, then those of the programs that any machine may run, or
+// the general reader for a kind that has no file; then the session reader.
 func (s *Set) readEvent(kind string, l *line, r *Result) []*eventRule {
 	var used []*eventRule
 	rd := s.events[kind]
@@ -25,6 +25,9 @@ func (s *Set) readEvent(kind string, l *line, r *Result) []*eventRule {
 			return nil
 		}
 		used = rd.read(l, r)
+	}
+	if p := s.programs; p != nil && p != rd && !r.Read && l.env.App != "" && p.programs[strings.ToLower(l.env.App)] {
+		used = p.read(l, r)
 	}
 	if (rd == nil || len(rd.rules) == 0) && generalKinds[kind] {
 		generalRead(l, &r.Event)

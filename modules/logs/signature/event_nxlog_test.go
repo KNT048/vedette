@@ -1,8 +1,14 @@
 package signature
 
 import (
+	"encoding/json"
+	"fmt"
+	"html"
+	"maps"
 	"net/netip"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -103,6 +109,81 @@ func TestEveryLineOfARealWindowsIsReadInEveryLayout(t *testing.T) {
 	}
 }
 
+// The other agents write the same events in other layouts: each run of white space as one space behind the number (Eventlog to Syslog), the
+// fields as RFC 5424 structured data (NXLog, to_syslog_ietf), or the XML of Windows.
+func TestEveryLineOfARealWindowsIsReadFromOtherAgentsToo(t *testing.T) {
+	set := shippedEvents(t)
+	read := func(layout string) []string {
+		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	}
+	members := func(line string) map[string]any {
+		_, body, _ := strings.Cut(line, "]: ")
+		out := map[string]any{}
+		if json.Unmarshal([]byte(body), &out) != nil {
+			return nil // the program that logs its own words
+		}
+		return out
+	}
+	text := func(v any) string {
+		if n, ok := v.(float64); ok {
+			return strconv.Itoa(int(n))
+		}
+		return fmt.Sprint(v)
+	}
+	same := func(name, line string, want Event, noObject bool) {
+		t.Helper()
+		got := set.Of("windows", keptLine(line)).Event
+		got.Unsure = 0
+		if want.Account == anyAccount {
+			got.Account = anyAccount
+		}
+		if want.Object == anyAccount || noObject {
+			got.Object, want.Object = "", ""
+		}
+		if got != want {
+			t.Errorf("%s:\n got %+v\nwant %+v\n%.300s", name, got, want, line)
+		}
+	}
+	numbers := map[string]string{"An account was successfully logged on": "4624: AUDIT_SUCCESS ", "An account failed to log on": "4625: AUDIT_FAILURE "}
+	for i, line := range read("text") {
+		head, body, _ := strings.Cut(line, "]: ")
+		number := ""
+		for sentence, n := range numbers {
+			if strings.HasPrefix(body, sentence) {
+				number = n
+			}
+		}
+		same("one space "+strconv.Itoa(i+1), head[:strings.LastIndexByte(head, '[')]+": "+number+strings.Join(strings.Fields(body), " "), wantWindows("text", "172.19.0.1")[i], false)
+	}
+	for i, line := range read("json") {
+		m, want := members(line), wantWindows("json", "172.29.48.1")[i]
+		if m == nil {
+			continue
+		}
+		sd, xml := strings.Builder{}, strings.Builder{}
+		names := slices.Sorted(maps.Keys(m))
+		for _, k := range names {
+			if k == "Message" {
+				continue
+			}
+			fmt.Fprintf(&sd, ` %s="%s"`, k, strings.NewReplacer(`\`, `\\`, `"`, `\"`, `]`, `\]`).Replace(text(m[k])))
+			if k != "EventID" && k != "Channel" && k != "SourceName" {
+				fmt.Fprintf(&xml, `<Data Name='%s'>%s</Data>`, k, html.EscapeString(text(m[k])))
+			}
+		}
+		same("structured data "+strconv.Itoa(i+1), `<14>1 2026-12-25T08:00:00.000000+07:00 srv01 Microsoft-Windows-Security-Auditing 972 - [NXLOG@14506`+sd.String()+`] `+strings.ReplaceAll(fmt.Sprint(m["Message"]), "\n", " "), want, false)
+		if text(m["EventID"]) == "1102" { // it names who cleared the log in an element of its own
+			xml.WriteString("<LogFileCleared><SubjectUserName>" + want.Account + "</SubjectUserName></LogFileCleared>")
+		}
+		same("xml "+strconv.Itoa(i+1), `<14>Dec 25 08:00:00 srv01 windows: <Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='`+text(m["SourceName"])+`' Guid='{x}'/><EventID Qualifiers='0'>`+text(m["EventID"])+
+			`</EventID><Channel>`+text(m["Channel"])+`</Channel></System><EventData>`+xml.String()+`</EventData></Event>`, want, false)
+	}
+}
+
 func TestWindowsSignInsThatNoPersonMadeFromElsewhereAreNone(t *testing.T) {
 	set := shippedEvents(t)
 	json := func(id, more string) string {
@@ -198,6 +279,11 @@ func TestAWindowsUserNameCannotChangeTheEventTheOutcomeOrTheAddress(t *testing.T
 		e := set.Of("windows", at+name+real).Event
 		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
 			t.Errorf("%q: %+v", name, e)
+		}
+		// the same from an agent that writes each run of white space as one space
+		e = set.Of("windows", strings.Join(strings.Fields(strings.Replace(at, "Auditing[972]: ", "Auditing: 4625: AUDIT_FAILURE ", 1)+name+real), " ")).Event
+		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
+			t.Errorf("one space, %q: %+v", name, e)
 		}
 	}
 }

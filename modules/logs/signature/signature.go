@@ -170,6 +170,7 @@ type Set struct {
 	profiles []*profile
 	byKind   map[string]*profile
 	events   map[string]*eventReader // by device kind; nil until LoadEvents
+	programs *eventReader            // reads the lines of its programs from a source of any kind
 }
 
 // Result is what Of makes of a line.

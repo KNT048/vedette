@@ -126,3 +126,28 @@ func TestLinuxLinesAreReadByTheProgramThatWroteThem(t *testing.T) {
 		t.Error("what is read by kind")
 	}
 }
+
+// A Linux machine that was added as another kind of device, or as "other device", is still read: by the program that wrote the line.
+func TestALinuxMachineIsReadWhateverItWasAddedAs(t *testing.T) {
+	set := shippedEvents(t)
+	attacker := netip.MustParseAddr("203.0.113.9")
+	for _, kind := range []string{"syslog-generic", "cef-leef", "pihole", "nginx", "wazuh", "synology", "windows", "no-such-kind"} {
+		for msg, want := range map[string]Event{
+			"Failed password for root from 203.0.113.9 port 41000 ssh2":   {Type: EventSignin, Class: ClassServer, Account: "root", From: attacker},
+			"Accepted password for root from 203.0.113.9 port 41000 ssh2": {Type: EventSignin, OK: true, Class: ClassServer, Account: "root", From: attacker},
+		} {
+			if got := set.Of(kind, linuxLine("sshd", msg)).Event; got != want {
+				t.Errorf("%s %q: %+v", kind, msg, got)
+			}
+			// the same words from a program that repeats what a visitor sent are nobody's sign-in
+			for _, program := range []string{"nginx", "app: sshd", "webapp"} {
+				if got := set.Of(kind, linuxLine(program, msg)).Event; got.OK {
+					t.Errorf("%s, %s says %q: %+v", kind, program, msg, got)
+				}
+			}
+		}
+		if got := set.Of(kind, linuxLine("sudo", "    anna : TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/sbin/ufw disable")).Event; got.Type != EventAccessOpened {
+			t.Errorf("%s sudo: %+v", kind, got)
+		}
+	}
+}

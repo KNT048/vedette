@@ -9,7 +9,8 @@
     "^(?P<id>[0-9]{3,4}): ",
     "data:EventID",
     "^MSWinEventLog\\t\\d+\\tSecurity\\t\\d+\\t[^\\t]+\\t(?P<id>\\d{4})\\t",
-    "^MSWinEventLog\\t\\d+\\tSystem\\t\\d+\\t[^\\t]+\\t(?P<id>104|7045)\\t"
+    "^MSWinEventLog\\t\\d+\\tSystem\\t\\d+\\t[^\\t]+\\t(?P<id>104|7045)\\t",
+    "^(?i:Event ?(?:ID|Code))\\W{1,4}(?P<id>\\d{3,4})\\b"
   ],
   "openings": {
     "4624": "An account was successfully logged on.",

@@ -161,8 +161,9 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			if err != nil {
 				return fmt.Errorf("notify: count repeated incident: %w", err)
 			}
+			var added []Device
 			if joinsDevices(in.Kind) {
-				if _, err := addDevices(ctx, tx, id, in.Devices); err != nil {
+				if added, err = addDevices(ctx, tx, id, in.Devices); err != nil {
 					return err
 				}
 				if len(in.Devices) == 0 && in.From != "" && in.Kind != IncidentIntrusion {
@@ -184,6 +185,16 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 					return fmt.Errorf("notify: raise a trap session: %w", err)
 				}
 				r.raisedFrom = Severity(cur)
+			}
+			// Another device of a serious incident: a person who acknowledged it has not seen this one, and when the event is serious
+			// itself the channels are told (a rise above has said so already).
+			if len(added) > 0 && (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && Severity(cur).rank() >= High.rank() {
+				if err := s.backToNew(ctx, tx, id, strings.TrimSpace(in.Title), "another device"); err != nil {
+					return err
+				}
+				if in.Severity.rank() >= High.rank() {
+					return s.tellNewDevices(ctx, tx, id, r.firstSeen, in, at)
+				}
 			}
 			if then != nil {
 				r.id = id
@@ -216,7 +227,7 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			return err
 		}
 		if !hold {
-			if err := s.enqueue(ctx, tx, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title), What: in.What, Action: in.Action,
+			if err := s.queueIncident(ctx, tx, id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title), What: in.What, Action: in.Action,
 				Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at}); err != nil {
 				return err
 			}
@@ -1069,8 +1080,9 @@ func raisedNoticeID(incidentID string, sev Severity) string {
 	return incidentID + "-raised-" + string(sev)
 }
 
-// incidentOfNotice is the incident an incident notice belongs to: its own id, or the incident of a raise's notice.
+// incidentOfNotice is the incident an incident notice belongs to: its own id, or the incident of a raise's or a later notice.
 func incidentOfNotice(noticeID string) string {
 	id, _, _ := strings.Cut(noticeID, "-raised-")
+	id, _, _ = strings.Cut(id, "-more-")
 	return id
 }

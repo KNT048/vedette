@@ -859,8 +859,8 @@ func (s *Service) discoveryIncident(ctx context.Context, d Device, learning bool
 			}
 		}
 		var count int
-		var status, title string
-		if err := tx.QueryRowContext(ctx, `SELECT count, status, title FROM notify_incident WHERE id = ?`, id).Scan(&count, &status, &title); err != nil {
+		var title string
+		if err := tx.QueryRowContext(ctx, `SELECT count, title FROM notify_incident WHERE id = ?`, id).Scan(&count, &title); err != nil {
 			return fmt.Errorf("notify: count discovered devices: %w", err)
 		}
 		count = max(n, count)
@@ -871,14 +871,8 @@ func (s *Service) discoveryIncident(ctx context.Context, d Device, learning bool
 			_, err := tx.ExecContext(ctx, `UPDATE notify_box SET discovery_told_at = ?, discovery_told_count = ? WHERE id = 1`, store.FormatTS(now), count)
 			return err
 		}
-		if status == string(StatusAcknowledged) {
-			if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET status = 'new', handled_by = NULL, handled_at = NULL, active_at = ? WHERE id = ?`,
-				store.FormatTS(now), id); err != nil {
-				return fmt.Errorf("notify: reopen the discovery summary: %w", err)
-			}
-			if err := s.record(ctx, tx, systemUser, "notify.incident_status", clip(title, 400), "new: a new device was found"); err != nil {
-				return err
-			}
+		if err := s.backToNew(ctx, tx, id, title, "a new device was found"); err != nil {
+			return err
 		}
 		return s.tellDiscovery(ctx, tx, id, count, now)
 	})

@@ -355,7 +355,7 @@ type waitingNotice struct {
 func waitingOf(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]waitingNotice, error) {
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("notify: read waiting system messages: %w", err)
+		return nil, fmt.Errorf("notify: read waiting messages: %w", err)
 	}
 	var out []waitingNotice
 	for rows.Next() {
@@ -363,7 +363,7 @@ func waitingOf(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]wa
 		var ch, raw string
 		if err := rows.Scan(&w.row, &ch, &raw); err != nil {
 			_ = rows.Close()
-			return nil, fmt.Errorf("notify: read waiting system messages: %w", err)
+			return nil, fmt.Errorf("notify: read waiting messages: %w", err)
 		}
 		if err := json.Unmarshal([]byte(raw), &w.notice); err != nil {
 			continue // claim drops it

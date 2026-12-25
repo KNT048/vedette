@@ -3,11 +3,17 @@ package notify
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/notify/channel"
 )
 
 // What a repeat does to an open incident besides counting: it adds the devices, raises and retells.
@@ -119,4 +125,146 @@ func addFrom(ctx context.Context, tx *sql.Tx, incidentID, ip string) error {
 		return fmt.Errorf("notify: add the address of a repeat: %w", err)
 	}
 	return nil
+}
+
+// backToNew makes an acknowledged incident new again, with its note kept, and audits why: the person acknowledged less than it says
+// now. An incident in any other state is left as it is.
+func (s *Service) backToNew(ctx context.Context, tx *sql.Tx, id, title, why string) error {
+	r, err := tx.ExecContext(ctx, `UPDATE notify_incident SET status = 'new', handled_by = NULL, handled_at = NULL, active_at = ? WHERE id = ? AND status = 'acknowledged'`,
+		store.FormatTS(s.now()), id)
+	if err != nil {
+		return fmt.Errorf("notify: make an incident new again: %w", err)
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return nil
+	}
+	return s.record(ctx, tx, systemUser, "notify.incident_status", clip(title, 400), "new: "+why)
+}
+
+// queueIncident queues a notice of an incident. The devices it names are told from then on, when a channel has it waiting.
+func (s *Service) queueIncident(ctx context.Context, tx *sql.Tx, incidentID string, n Notice) error {
+	if err := s.enqueue(ctx, tx, n); err != nil {
+		return err
+	}
+	return s.markTold(ctx, tx, incidentID, n.ID, n.DeviceIDs)
+}
+
+func (s *Service) markTold(ctx context.Context, tx *sql.Tx, incidentID, noticeID string, deviceIDs []string) error {
+	now := store.FormatTS(s.now())
+	for _, d := range deviceIDs {
+		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident_device SET told_at = ? WHERE incident_id = ? AND asset_id = ? AND told_at IS NULL
+			AND EXISTS (SELECT 1 FROM notify_pending WHERE notice_id = ?)`, now, incidentID, d, noticeID); err != nil {
+			return fmt.Errorf("notify: mark devices told: %w", err)
+		}
+	}
+	return nil
+}
+
+// waitingNotices are the waiting notices of an incident: the first one, those of its raises and those of its later devices.
+func waitingNotices(ctx context.Context, tx *sql.Tx, incidentID string) ([]waitingNotice, error) {
+	return waitingOf(ctx, tx, `SELECT id, channel, notice FROM notify_pending WHERE state = 'pending'
+		AND (notice_id = ?1 OR notice_id GLOB ?1 || '-raised-*' OR notice_id GLOB ?1 || '-more-*')`, incidentID)
+}
+
+func saveWaiting(ctx context.Context, tx *sql.Tx, w waitingNotice) error {
+	raw, err := json.Marshal(w.notice)
+	if err != nil {
+		return fmt.Errorf("notify: encode notice: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_pending SET notice = ? WHERE id = ?`, string(raw), w.row); err != nil {
+		return fmt.Errorf("notify: change a waiting notice: %w", err)
+	}
+	return nil
+}
+
+// Devices that join a serious incident after a message about it wait this long after that message, so that they go together:
+// devicePause, or devicePauseAgain after a message that was itself about later devices (a spread over a day is at most one message an
+// hour).
+const (
+	devicePause      = 10 * time.Minute
+	devicePauseAgain = time.Hour
+)
+
+// tellNewDevices tells the devices of an incident that no notice has named: a channel with a notice of the incident still waiting
+// takes them into it, the others get one more notice with the words of the repeat.
+func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, at time.Time) error {
+	untold, err := incidentDevices(ctx, tx, incidentID, true)
+	if err != nil || len(untold) == 0 {
+		return err
+	}
+	waiting, err := waitingNotices(ctx, tx, incidentID)
+	if err != nil {
+		return err
+	}
+	has := map[channel.Type]bool{}
+	for _, w := range waiting {
+		has[w.ch] = true
+		var named []string
+		for _, d := range untold {
+			if !slices.Contains(w.notice.DeviceIDs, d.ID) {
+				if len(w.notice.Devices) >= maxNoticeItems {
+					continue
+				}
+				w.notice.Devices, w.notice.DeviceIDs = append(w.notice.Devices, d.Name), append(w.notice.DeviceIDs, d.ID)
+			}
+			named = append(named, d.ID)
+		}
+		if err := saveWaiting(ctx, tx, w); err != nil {
+			return err
+		}
+		if err := s.markTold(ctx, tx, incidentID, w.notice.ID, named); err != nil {
+			return err
+		}
+	}
+	var only []channel.Type
+	if len(has) > 0 {
+		list, err := channelsNow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, c := range list {
+			if c.on && !has[c.t] {
+				only = append(only, c.t)
+			}
+		}
+		if len(only) == 0 {
+			return nil
+		}
+	}
+	after, err := s.devicesWait(ctx, tx, incidentID, firstSeen)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	untold = untold[:min(len(untold), maxNoticeItems)]
+	names, ids := splitDevices(untold)
+	return s.queueIncident(ctx, tx, incidentID, Notice{ID: moreNoticeID(incidentID, now), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
+		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + incidentID), At: at,
+		Only: only, After: after})
+}
+
+// devicesWait is how long the next notice about later devices waits: until the last message about the incident (without one, its
+// opening) is devicePause old, or devicePauseAgain when that message was itself about later devices.
+func (s *Service) devicesWait(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string) (time.Duration, error) {
+	last, notice := firstSeen, ""
+	err := tx.QueryRowContext(ctx, `SELECT at, ifnull(json_extract(message, '$.ID'), '') FROM notify_send WHERE kind = 'incident' AND ref_id = ?
+		ORDER BY at DESC, rowid DESC LIMIT 1`, incidentID).Scan(&last, &notice)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("notify: read the last message of an incident: %w", err)
+	}
+	pause := devicePause
+	if strings.HasPrefix(notice, incidentID+"-more-") {
+		pause = devicePauseAgain
+	}
+	t, err := time.Parse(time.RFC3339Nano, last)
+	if err != nil {
+		return 0, nil
+	}
+	return max(0, t.Add(pause).Sub(s.now())), nil
+}
+
+// moreNoticeID is the id of a later notice of an incident (new devices, another visit of the decoy). Incident ids are store ids
+// (prefix-base32), so none contains "-more-".
+func moreNoticeID(incidentID string, at time.Time) string {
+	return incidentID + "-more-" + strconv.FormatInt(at.UnixMilli(), 36)
 }

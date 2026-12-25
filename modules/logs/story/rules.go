@@ -609,12 +609,20 @@ func (e *Engine) refused(a actor, r *Row) {
 		e.done(s, a, r)
 		return
 	}
-	// One per source and day: usually a device with an old saved password.
-	key := r.SourceID + "|" + r.At.UTC().Format(time.DateOnly)
-	if s = e.story(KindInside, key); s == nil {
-		s = e.open(KindInside, key, r)
+	// One per source and day: usually a device with an old saved password. The day runs from the story's first step, not from midnight,
+	// which would cut a job of the night in two.
+	s = e.story(KindInside, r.SourceID)
+	var counted time.Time // what the story of the day before already holds
+	if s != nil && r.At.Sub(s.First) >= dayLife {
+		s, counted = nil, s.Last
+	}
+	if s == nil {
+		s = e.open(KindInside, r.SourceID, r)
 	}
 	for _, f := range w.refused {
+		if !f.At.After(counted) {
+			continue
+		}
 		e.addStep(s, a, f, LevelMedium)
 		e.mark(f.ID, a.key, s)
 	}

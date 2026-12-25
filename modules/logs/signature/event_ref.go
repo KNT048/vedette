@@ -139,8 +139,12 @@ func (l *line) keyValues() []kvPair {
 		}
 		if j == i || j >= len(s) || s[j] != '=' {
 			for j < len(s) && s[j] != ' ' { // not a pair: skip the word
+				if s[j] == ':' && j+1 < len(s) && s[j+1] == '"' { // key:"value": a name in it must not add a pair
+					j = closingQuote(s, j+1)
+				}
 				j++
 			}
+			j = min(j, len(s))
 			if j == i {
 				j++
 			}
@@ -226,10 +230,26 @@ func find(pairs []kvPair, key string) (val string, ok, dup bool) {
 
 var unescape = strings.NewReplacer(`\"`, `"`, `\\`, `\`)
 
+// colonFirst says whether the line writes its fields as key:"value": the first quoted field is one.
+func (l *line) colonFirst() bool {
+	if len(l.colonPairs()) == 0 { // looked for once a line
+		return false
+	}
+	i := strings.Index(l.text, `:"`)
+	j := strings.Index(l.text, `="`)
+	return j < 0 || i < j
+}
+
 func (l *line) key(name string) (string, bool, bool) {
-	v, ok, dup := find(l.keyValues(), name)
-	if !ok {
-		v, ok, dup = find(l.colonPairs(), name)
+	first, second := l.keyValues, l.colonPairs
+	if l.colonFirst() { // a key:"value" line (Check Point): a name that closes its quote must not stand in for the device's field
+		first, second = second, first
+	}
+	v, ok, dup := find(first(), name)
+	if other, has, _ := find(second(), name); !ok {
+		v, ok, dup = find(second(), name)
+	} else if has && other != v {
+		dup = true
 	}
 	if strings.IndexByte(v, '\\') >= 0 {
 		v = unescape.Replace(v)

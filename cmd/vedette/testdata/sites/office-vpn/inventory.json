@@ -1,0 +1,46 @@
+{
+ "devices": [
+  {
+   "ip": "10.10.1.1",
+   "name": "clinic-fw",
+   "kind": "sonicwall",
+   "vendor": "SonicWall",
+   "model": "TZ 370",
+   "role": "firewall with SSL VPN",
+   "notes": "has CVE-2024-40766 exploited in the wild"
+  },
+  {
+   "ip": "10.10.1.10",
+   "name": "DC01",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows Server 2022",
+   "role": "domain controller",
+   "notes": ""
+  },
+  {
+   "ip": "10.10.1.11",
+   "name": "FS01",
+   "kind": "windows",
+   "vendor": "Microsoft",
+   "model": "Windows Server 2019",
+   "role": "file server",
+   "notes": ""
+  },
+  {
+   "ip": "10.10.1.15",
+   "name": "CLINIC-NAS",
+   "kind": "synology",
+   "vendor": "Synology",
+   "model": "DS923+",
+   "role": "NAS (backups, scans)",
+   "notes": ""
+  }
+ ],
+ "threat_list": [
+  {
+   "value": "192.0.2.12",
+   "list": "hagezi TIF"
+  }
+ ]
+}

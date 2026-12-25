@@ -114,6 +114,15 @@ describe('logs: source catalog (S-LOG-1)', () => {
     expect(conf[0]!.code).toMatch(/to_syslog_bsd\(\)/)
     expect(conf[0]!.code).toMatch(new RegExp(`Host\\s+${IP.replace(/\./g, '\\.')}`))
     expect(conf[0]!.code).toContain('Path    eventlog => vedette')
+    // the listed events go as JSON, the rest stays the text it was
+    expect(conf[0]!.code).toMatch(/Module\s+xm_json/)
+    for (const id of [4624, 4625, 4697, 4698, 4719, 4720, 4722, 4724, 4726, 4728, 4732, 4740, 4756, 4771, 4776, 1102, 4688, 104, 7045]) {
+      expect(conf[0]!.code).toContain(`EventID=${id}`)
+    }
+    expect(conf[0]!.code).toContain('@Name="NewProcessName"]="C:\\Windows\\System32\\vssadmin.exe"')
+    expect(conf[0]!.code).toContain('if $Channel == "Security" or $EventID == 104 or $EventID == 7045')
+    expect(conf[0]!.code).toContain('if $EventID != 1102 and $Message =~ /^([^\\r\\n]+)/ $Message = $1;')
+    expect(conf[0]!.code).toContain('else $Message =~ s/(\\t|\\R)/ /g;')
     expect(code('windows', 'tcp')).toMatch(/Module\s+om_tcp/)
     expect(conf[1]!.code).toBe('Restart-Service nxlog')
     expect(CATALOG.windows.notes.join(' ')).toMatch(/Windows Event Forwarding/)

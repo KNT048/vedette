@@ -326,25 +326,36 @@ const E: CatalogEntry[] = [
   {
     // Source: NXLog Documentation, "Collecting logs from Windows Event Log" and "xm_syslog" (docs.nxlog.co).
     id: 'windows', group: 'server', name: 'Windows (via NXLog Community Edition)', keywords: 'windows server event log nxlog active directory domain controller', protos: ['udp', 'tcp'], reads: 'parsed',
-    readsNote: 'Reads sign-in events (4624, 4625), account creation (4720), group changes (4732) and cleared logs (1102).',
+    readsNote: 'Reads sign-ins (4624, 4625, 4771, 4776), accounts and group members (4720 to 4756), new services and scheduled tasks, audit policy changes, cleared logs (1102, 104) and the deletion of shadow copies and backups (4688).',
     intro: 'Windows cannot send syslog by itself. Install NXLog Community Edition, a free tool that reads the Event Log and sends it to the box.',
     steps: () => [
       'Download NXLog Community Edition (the .msi file) from the NXLog site and install it on this Windows machine.',
       'Open nxlog.conf in Notepad run as Administrator.',
-      'Keep the top of the file (define ROOT, Moduledir, CacheDir, Pidfile, LogFile…). Scroll to the end and paste the first block after it. It sends: successful (4624) and failed (4625) sign-ins, account creation (4720), group changes (4732), cleared security log (1102) and system errors.',
+      'Keep the top of the file (define ROOT, Moduledir, CacheDir, Pidfile, LogFile…). Scroll to the end and paste the first block after it. It sends the sign-in, account, group, service, task, audit and cleared-log events as JSON, and system errors as text.',
       'Restart the service with the PowerShell command in the second block.',
     ],
     snippets: (c) => [
       {
         label: 'C:\\Program Files\\nxlog\\conf\\nxlog.conf',
         code: [
-          '<Extension syslog>', '    Module  xm_syslog', '</Extension>', '',
+          '<Extension syslog>', '    Module  xm_syslog', '</Extension>',
+          '<Extension json>', '    Module  xm_json', '</Extension>', '',
           '<Input eventlog>', '    Module  im_msvistalog',
-          '    Query   <QueryList><Query Id="0"><Select Path="Security">*[System[(EventID=4624 or EventID=4625 or EventID=4720 or EventID=4732 or EventID=1102)]]</Select><Select Path="System">*[System[(Level=1 or Level=2)]]</Select></Query></QueryList>',
+          '    Query   <QueryList><Query Id="0"><Select Path="Security">*[System[(EventID=4624 or EventID=4625 or EventID=4697 or EventID=4698 or EventID=4719 or EventID=4720 or EventID=4722 or EventID=4724 or EventID=4726 or EventID=4728 or EventID=4732 or EventID=4740 or EventID=4756 or EventID=4771 or EventID=4776 or EventID=1102)]]</Select><Select Path="Security">*[System[(EventID=4688)]] and *[EventData[Data[@Name="NewProcessName"]="C:\\Windows\\System32\\vssadmin.exe" or Data[@Name="NewProcessName"]="C:\\Windows\\System32\\wbadmin.exe" or Data[@Name="NewProcessName"]="C:\\Windows\\System32\\wbem\\WMIC.exe"]]</Select><Select Path="System">*[System[(EventID=104 or EventID=7045 or Level=1 or Level=2)]]</Select></Query></QueryList>',
           '</Input>', '',
           '<Output vedette>', `    Module  ${c.proto === 'tcp' ? 'om_tcp' : 'om_udp'}`, `    Host    ${c.ip}`, `    Port    ${c.port}`,
-          // The Event Log has tabs and line breaks in $Message; BSD syslog cannot hold them, so they are changed to spaces before framing.
-          '    Exec    $Message =~ s/(\\t|\\R)/ /g; to_syslog_bsd();',
+          // The listed events are sent as JSON, with the first sentence of the message (the audit log's clear keeps it all: its account is only there).
+          // Every other line stays text. BSD syslog cannot hold tabs and line breaks, so they are changed to spaces.
+          '    <Exec>',
+          '        if $Channel == "Security" or $EventID == 104 or $EventID == 7045',
+          '        {',
+          '            if $EventID != 1102 and $Message =~ /^([^\\r\\n]+)/ $Message = $1;',
+          '            delete($TaskContent); delete($ProviderGuid); delete($ActivityID);',
+          '            $Message = to_json();',
+          '        }',
+          '        else $Message =~ s/(\\t|\\R)/ /g;',
+          '        to_syslog_bsd();',
+          '    </Exec>',
           '</Output>', '',
           '<Route vedette_route>', '    Path    eventlog => vedette', '</Route>',
         ].join('\n'),
@@ -353,7 +364,9 @@ const E: CatalogEntry[] = [
     ],
     notes: [
       'NXLog is third-party software. You download and install it yourself; Vedette does not bundle it.',
-      'If the file already has an Extension block using Module xm_syslog, drop that block from the pasted text to avoid a duplicate.',
+      'A machine set up with an earlier block keeps sending what it sent then. Replace that block with this one.',
+      'The deletion of shadow copies and backups is read only when Windows records command lines: turn on "Audit Process Creation" and "Include command line in process creation events" in the audit policy.',
+      'If the file already has an Extension block using Module xm_syslog or xm_json, drop that block from the pasted text to avoid a duplicate.',
       'Windows Event Forwarding (WEF) sends events between Windows machines, not syslog. To use it, install NXLog on the collector and read the Forwarded Events log: replace the Select Path lines in the Query with <Select Path="ForwardedEvents">*</Select>.',
     ],
   },

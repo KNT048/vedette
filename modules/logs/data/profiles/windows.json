@@ -15,6 +15,7 @@
       "^(?:1 \\S+ \\S+ \\S+ \\S+ \\S+ )?\\[NXLOG@14506(?: [\\w.@-]+=\"(?:[^\"\\\\]|\\\\.)*\")*? EventID=\"(?P<id>\\d{1,6})\""
     ],
     "titles": {
+      "104": "A log file was cleared",
       "1102": "The audit log was cleared",
       "4624": "Successful logon",
       "4625": "Failed logon",
@@ -40,7 +41,8 @@
       "4768": "A Kerberos authentication ticket (TGT) was requested",
       "4769": "A Kerberos service ticket was requested",
       "4771": "Kerberos pre-authentication failed",
-      "4776": "The domain controller attempted to validate account credentials"
+      "4776": "The domain controller attempted to validate account credentials",
+      "7045": "A service was installed"
     },
     "remote_patterns": [
       "(?i)(?:^|[\\t ])(?:Source Network Address|Client Address):[\\t ]*(?P<addr>[^\\s\"<>,;]{1,64})",

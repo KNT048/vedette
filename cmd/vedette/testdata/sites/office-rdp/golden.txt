@@ -1,0 +1,11 @@
+medium access: Your sign-in page on PS-SERVER is being tried from the internet
+  step 12-15 01:24:22 medium signin: 6 wrong passwords from 192.0.2.22 on PS-SERVER for admin, administrator, user and others
+  step 12-16 11:40:11 medium signin: 10 wrong passwords from 192.0.2.23 on PS-SERVER for administrator, admin, vendas and others
+  step 12-18 23:54:25 medium signin: 1 wrong password from 192.0.2.25 on PS-SERVER for sql
+critical access: orcamento deleted backups or stopped virtual machines on PS-SERVER from the internet
+  who orcamento from 192.0.2.23
+  step 12-16 15:05:33 low signin: 1 wrong password from 192.0.2.23 on PS-SERVER for suporte
+  step 12-16 15:07:26 high signin: orcamento signed in from 192.0.2.23 on PS-SERVER (server)
+  step 12-16 16:38:09 critical backup_deleted: orcamento deleted a backup or snapshot (an unusual name) on PS-SERVER (address not in the line)
+  message 12-16 15:07:28: Someone got into PS-SERVER from the internet
+  message 12-16 16:38:09: orcamento deleted backups or stopped virtual machines on PS-SERVER from the internet

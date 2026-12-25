@@ -153,7 +153,7 @@ sudo sh install.sh --uninstall --yes
 Every option and the checks after an install: [docs/RUNBOOK.md](docs/RUNBOOK.md), section 1.
 </details>
 
-Small machine, or you would rather set it up yourself on Docker or Podman? [Install the containers only](docs/INSTALL-CONTAINER.md) (some features need the full install).
+`install.sh` on one of these three systems is the only supported install. Running the containers alone on your own Docker or Podman is no longer supported or tested ([what that means](docs/INSTALL-CONTAINER.md)).
 
 ## Status
 
@@ -169,7 +169,7 @@ Your devices, findings, logs and keys stay on the machine. The only data that go
 |---|---|
 | [Cookbook](docs/cookbook/) | Step-by-step guides for everyday tasks |
 | [Operations runbook](docs/RUNBOOK.md) | Install, update, roll back, back up, troubleshoot |
-| [Container-only install](docs/INSTALL-CONTAINER.md) | Vedette on your own Docker or Podman |
+| [Container-only install](docs/INSTALL-CONTAINER.md) | No longer supported or tested; kept for those who already run it |
 | [Product](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) | How Vedette is designed and built |
 | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Updates](docs/UPDATES.md) | What changed in each release, what 1.0 covers, how releases are signed and delivered |
 | [Contributing](CONTRIBUTING.md) | Run it from source, tests, pull requests |

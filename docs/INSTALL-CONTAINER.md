@@ -1,4 +1,11 @@
-# Install Vedette on your own Docker or Podman (container-only)
+# Install Vedette on your own Docker or Podman (container-only, not supported)
+
+> **This way of installing is no longer supported.** The maintainers no longer test it: a release can break it without notice, and no fix is promised for a problem that shows only here. The only supported install is `install.sh` on Ubuntu 24.04, Ubuntu 26.04 or Debian 13 ([README](../README.md#quick-start)).
+>
+> - **New install:** use `install.sh`, not this page.
+> - **You already run it:** nothing is switched off and your data stays where it is. Move to a machine installed with `install.sh` when you can. Before any update, copy the data volume (section 6), because nobody has tried that update on this kind of install.
+>
+> The rest of this page is kept as it was for those who already run it. "Tested here" below describes past tests.
 
 For the person who already runs Docker or Podman and wants Vedette on it, without giving a machine to the Vedette installer. You get the same program as the appliance, run as containers from Docker Compose. You do not get the helper that manages the machine itself (`vedette-host`), so a few things stay with you. They are listed below; each of those screens in Vedette also says so.
 
@@ -234,6 +241,6 @@ Vedette knows it is a container-only install from `-host-socket=` in `compose.ya
 - "This box" in the device list says its package list is not available in a container-only install.
 - Settings → Data and backups has no Scheduled backups (the appliance keeps a daily copy on the box): back up the volume yourself, section 6.
 
-## Not tested yet (the lab does)
+## Never tested
 
 A real SPAN card, the source address of syslog through Docker's NAT, Docker Desktop, rootful Podman on Ubuntu 24.04 (Podman 4.9) with a real sensor, and a first run by someone who has never seen Vedette.

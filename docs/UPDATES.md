@@ -48,7 +48,7 @@ wherever it comes from; TLS only protects the transfer.
 - **Revocation**: the index can withdraw a release or a key; a box never installs a withdrawn release.
 - **Advisories**: an advisory in the index is shown on every box's Updates page.
 
-A **container-only** install has no `vedette-host`: it does not update itself. Settings → Updates names the new release and shows the
+A **container-only** install is no longer supported, and updates are not tested on it. It has no `vedette-host`: it does not update itself. Settings → Updates names the new release and shows the
 `pull` and `up -d` commands with the release's image digests ([INSTALL-CONTAINER.md](INSTALL-CONTAINER.md)).
 
 The **offline bundle** for air-gapped networks is not available: the interface does not offer it.

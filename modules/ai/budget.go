@@ -387,7 +387,7 @@ func (s *Service) logAllowance(ctx context.Context, kind string, byPerson bool) 
 	if byPerson {
 		var n int
 		var first sql.NullString
-		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM ai_log_run WHERE asked_by <> '' AND created_at > ?`, FormatTS(now.Add(-time.Hour))).Scan(&n, &first); err != nil {
+		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM ai_log_run WHERE asked_by <> '' AND kind IN ('watch', 'check') AND created_at > ?`, FormatTS(now.Add(-time.Hour))).Scan(&n, &first); err != nil {
 			return a, fmt.Errorf("ai: count the runs people asked for: %w", err)
 		}
 		if n >= personRunsAnHour {

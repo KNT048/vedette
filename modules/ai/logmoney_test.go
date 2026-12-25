@@ -282,7 +282,10 @@ func TestTheAllowanceSaysWhetherARunMayStartAndWhyNot(t *testing.T) {
 	if a := allow(e, runWatch, false); a.Why != "" || a.LooksToday != 3 {
 		t.Fatalf("by night: %+v", a)
 	}
-	// six runs a person asked for in an hour, whatever the shares
+	// six runs a person asked for in an hour, whatever the shares; a test of a model is not one of them
+	if _, err := e.queueLogRun(ctx, logRun{Kind: runTest, Subject: "prof", AskedBy: "admin@acme.example"}); err != nil {
+		t.Fatal(err)
+	}
 	for range personRunsAnHour {
 		if a := allow(e, runCheck, true); a.Why != "" {
 			t.Fatalf("%+v", a)

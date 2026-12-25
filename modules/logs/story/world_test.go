@@ -48,7 +48,27 @@ func (b *box) Habit(kind, who, value string) (Habit, bool) {
 func (b *box) Known(kind, source, who string, a netip.Addr) bool {
 	return b.known[[4]string{kind, source, who, a.String()}]
 }
-func (b *box) Pairs(source string) []Pair { return b.pairs[source] }
+func (b *box) Places(who string) (out []string) {
+	for k := range b.habits {
+		if k[0] == HabitPlace && k[1] == who {
+			out = append(out, k[2])
+		}
+	}
+	return out
+}
+func (b *box) Pairs(source string) ([]Pair, int) {
+	p := b.pairs[source]
+	return p[:min(len(p), MaxSteps)], len(p)
+}
+
+// forgets drops what was not seen for 90 days, as the purge does.
+func (b *box) forgets(now time.Time) {
+	for k, h := range b.habits {
+		if now.Sub(h.Last) > 90*24*time.Hour {
+			delete(b.habits, k)
+		}
+	}
+}
 
 // seen stores a habit as the loop does.
 func (b *box) seen(u HabitUse) {

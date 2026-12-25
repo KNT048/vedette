@@ -341,6 +341,67 @@ func TestStories_MediumStoriesAreLimitedADay(t *testing.T) {
 	}
 }
 
+// Only a story that was told is an incident a row of the diary can link to, also once the story is gone.
+func TestStories_OnlyToldStoriesAreLinked(t *testing.T) {
+	t.Parallel()
+	e, src, p := storyEnv(t)
+	e.svc.mediumCap = 1
+	e.ingest(src, fortiSignin("admin", "203.0.113.11", true), fortiSignin("boss", "198.51.100.12", true))
+	e.storyStep()
+	linked := func() (out []string) {
+		t.Helper()
+		v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "7d"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range v.Items {
+			if it.Story != nil {
+				out = append(out, *it.Story)
+			}
+		}
+		return out
+	}
+	if got := linked(); len(got) != 1 || got[0] != p.ids()[0] {
+		t.Fatalf("linked %v, told %v", got, p.ids())
+	}
+	e.advance(4 * 24 * time.Hour)
+	if _, err := e.svc.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_story`); n != 0 {
+		t.Fatalf("%d stories after their three days", n)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE story = ?`, p.ids()[0]); n == 0 {
+		t.Fatal("the told story lost its mark")
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE story <> ''`); n != 1 {
+		t.Fatalf("%d marks: a story nobody was told of keeps none", n)
+	}
+}
+
+// "This was not us" leads to the incident from the row that was pointed at.
+func TestStories_TheReportedRowCarriesTheIncident(t *testing.T) {
+	t.Parallel()
+	e, src, p := storyEnv(t)
+	e.ingest(src, fortiSignin("marta", "192.168.10.30", true))
+	e.storyStep()
+	v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"})
+	if err != nil || len(v.Items) != 1 || v.Items[0].Story != nil {
+		t.Fatalf("%+v, %v", v.Items, err)
+	}
+	if err := e.svc.NotUs(t.Context(), "anna@acme.example", v.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	e.storyStep()
+	v, err = e.svc.Activity(t.Context(), ActivityQuery{Window: "24h", Type: "signin"})
+	if err != nil || len(v.Items) != 1 || v.Items[0].Story == nil || *v.Items[0].Story != p.last(t).Story {
+		t.Fatalf("%+v, %v", v.Items, err)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'signin' AND actor <> ''`); n != 1 {
+		t.Fatal("the row lost whose it is")
+	}
+}
+
 // A source that has been read for as long as it takes to know what is usual gets one row that asks about it.
 func TestStories_ALearnedSourceIsAskedAboutOnce(t *testing.T) {
 	t.Parallel()

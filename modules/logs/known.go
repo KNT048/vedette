@@ -64,9 +64,10 @@ func (s *Service) remember(ctx context.Context, by, kind, source, account string
 	})
 }
 
-// isKnown says whether a person said that this is theirs: a sign-in of who at the source from the address, or a scan by the address.
+// isKnown says whether a person said that this is theirs: a sign-in of who at the source from exactly this address (none: from
+// anywhere), or a scan by the address.
 func (s *Service) isKnown(ctx context.Context, kind, source, who string, address netip.Addr) (bool, error) {
-	q := `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'signin' AND source_id = ? AND who = ? AND address IN ('', ?))`
+	q := `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'signin' AND source_id = ? AND who = ? AND address = ?)`
 	args := []any{store.FormatTS(s.now()), source, who, knownAddr(address)}
 	if kind == knownScan {
 		q = `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'scan' AND address = ?)`
@@ -138,8 +139,9 @@ func (s *Service) Known(ctx context.Context) ([]KnownItem, error) {
 	return out, nil
 }
 
-// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. The "yes" that made it is also in what
-// the rules hold as usual, so the loop is told to take it back there: first, so that a failure between the two databases can be repeated.
+// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. An address that was remembered may
+// have become usual to the rules meanwhile, so the loop is told that it is not: first, so that a failure between the two databases can be
+// repeated. For an account remembered from anywhere, the end of the entry is all.
 func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
 	var kind, source, who, account, address string
 	err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT kind, source_id, who, account, address FROM logs_known WHERE id = ?`, id).Scan(&kind, &source, &who, &account, &address)
@@ -164,42 +166,21 @@ func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
 	})
 }
 
-// takeBack puts among the events that a "yes" no longer holds: for the address, or for every address a person said yes to when the account
-// was known from anywhere.
+// takeBack puts among the events that a "yes" for the address no longer holds.
 func (s *Service) takeBack(ctx context.Context, source, who, account, address string) error {
+	addr, err := netip.ParseAddr(address)
+	if err != nil {
+		return nil // no address: nothing the rules hold came from it
+	}
 	now := s.ts()
-	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-		addrs := []string{address}
-		if address == "" {
-			addrs = nil
-			rows, err := tx.QueryContext(ctx, `SELECT value FROM logs_habit WHERE kind = ? AND who = ? AND flags & ? != 0`, story.HabitPair, who+"@"+source, story.HabitYes)
-			if err != nil {
-				return fmt.Errorf("logs: forgetting: %w", err)
-			}
-			defer func() { _ = rows.Close() }()
-			for rows.Next() {
-				var a string
-				if err := rows.Scan(&a); err != nil {
-					return fmt.Errorf("logs: forgetting: %w", err)
-				}
-				addrs = append(addrs, a)
-			}
-			if err := rows.Err(); err != nil {
-				return fmt.Errorf("logs: forgetting: %w", err)
-			}
-		}
-		for _, text := range addrs {
-			addr, err := netip.ParseAddr(text)
-			if err != nil {
-				continue
-			}
-			r := story.Row{Event: signature.Event{Type: story.RowAnswer, Account: account, From: addr}, SourceID: source, FirstAt: now, At: now, Count: 1, Who: who,
-				Answer: &story.Answer{Value: story.AnswerForget}}
-			if _, _, err := insertSecRow(ctx, tx, r); err != nil {
-				return err
-			}
-		}
-		s.wakeStories()
-		return nil
+	r := story.Row{Event: signature.Event{Type: story.RowAnswer, Account: account, From: addr}, SourceID: source, FirstAt: now, At: now, Count: 1, Who: who,
+		Answer: &story.Answer{Value: story.AnswerForget}}
+	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		_, _, err := insertSecRow(ctx, tx, r)
+		return err
 	})
+	if err == nil {
+		s.wakeStories()
+	}
+	return err
 }

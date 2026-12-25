@@ -74,7 +74,8 @@ CREATE TABLE logs_sec_quota (
     PRIMARY KEY (hour, source_id, class)
 ) WITHOUT ROWID;
 
--- The live stories, as the rules hold them (state is story.Story as JSON). Removed 72 hours after their last step; at most 2,000.
+-- The live stories, as the rules hold them (state is story.Story as JSON). Removed 72 hours after their last step, 30 days while a
+-- question is open; at most 2,000.
 CREATE TABLE logs_story (
     id        TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
     kind      TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16),

@@ -157,8 +157,8 @@ func TestKnown_RememberedListedAndForgotten(t *testing.T) {
 		t.Fatal("wrong answer")
 	}
 	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, "bo", netip.Addr{}))
-	if !known(knownSignin, "bo", "45.9.1.1") {
-		t.Fatal("any address")
+	if y, err := e.svc.isKnown(ctx, knownSignin, src.ID, "bo", netip.Addr{}); err != nil || !y || known(knownSignin, "bo", "45.9.1.1") {
+		t.Fatal("any address is asked for by no address", y, err)
 	}
 	items, err := e.svc.Known(ctx)
 	must(err)

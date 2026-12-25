@@ -140,6 +140,11 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 			continue
 		}
 		w.read(r)
+		if r.Type == story.RowReport {
+			if err := reported(ctx, db, &r); err != nil {
+				return false, err
+			}
+		}
 		if err := s.step(ctx, w, r, now); err != nil {
 			return false, err
 		}
@@ -160,6 +165,10 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		return false, nil
 	}
 	tell, held := s.toTell(&st, c.Stories, now)
+	for _, v := range tell {
+		v.Told = true
+		l.engine.Told(v.ID) // a failed pass drops the engine, so this never outlives a save that did not happen
+	}
 	if err := s.relayStories(ctx, w, tell); err != nil {
 		return false, err
 	}
@@ -170,6 +179,22 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		l.held[id] = v
 	}
 	return more, nil
+}
+
+// reported gives a report the type and time of the row it points at, when that is still stored.
+func reported(ctx context.Context, db *sql.DB, r *story.Row) error {
+	var at string
+	err := db.QueryRowContext(ctx, `SELECT type, at FROM logs_sec_events WHERE id = ?`, r.Report).Scan(&r.ReportedType, &at)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("logs: reading the event a person pointed at: %w", err)
+	}
+	if r.ReportedAt, err = time.Parse(time.RFC3339Nano, at); err != nil {
+		return fmt.Errorf("logs: reading the event a person pointed at: %w", err)
+	}
+	return nil
 }
 
 // step applies one row. Only an error or a panic of the rules counts against the row: a fact that could not be looked up fails the pass
@@ -493,8 +518,8 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 				return err
 			}
 		}
-		for _, m := range c.Rows { // an empty story never erases one the row already has
-			if err := exec(`UPDATE logs_sec_events SET actor = ?1, story = CASE WHEN ?2 = '' THEN story ELSE ?2 END WHERE id = ?3`,
+		for _, m := range c.Rows { // an empty actor or story never erases what the row already has
+			if err := exec(`UPDATE logs_sec_events SET actor = CASE WHEN ?1 = '' THEN actor ELSE ?1 END, story = CASE WHEN ?2 = '' THEN story ELSE ?2 END WHERE id = ?3`,
 				clip(m.Actor, 200), m.Story, m.ID); err != nil {
 				return err
 			}

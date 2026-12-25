@@ -34,6 +34,12 @@ func stepKey(a actor, r *Row) string {
 // addStep puts a row into the steps of a story, joined to the step it repeats, and returns the step.
 func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	key := stepKey(a, r)
+	if isChange(r.Type) && !s.State.Closed.IsZero() && r.At.After(s.State.Closed) {
+		key += "-" + strconv.FormatInt(s.State.Closed.Unix(), 36) // done again after a person dealt with it: told as what it is
+	}
+	if k, ok := routineKey(a, r); ok && len(s.State.Routines) < maxRoutine && !slices.Contains(s.State.Routines, k) {
+		s.State.Routines = append(s.State.Routines, k)
+	}
 	if s.State.Seen == nil {
 		s.State.Seen = map[string]*StepRows{}
 	}
@@ -94,6 +100,8 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	if !r.FirstAt.IsZero() && r.FirstAt.Before(st.At) {
 		st.At = r.FirstAt
 	}
+	// The same sign-in seen again is one more line of a step, not something new, unless it is worse than before.
+	news := i < 0 || lv > st.Level || r.Type != signature.EventSignin
 	st.N, st.Text, st.Detail, st.Level = joined.Count, text, StepDetail(joined), max(st.Level, lv)
 	if st.N > 1 && r.At.After(st.At) {
 		st.Until = r.At
@@ -102,7 +110,9 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 		st.Line, st.LineAt = r.LineLast, r.LineAt
 	}
 
-	weigh(s, lv, r.At)
+	if news {
+		weigh(s, lv, r.At)
+	}
 
 	at, _ := slices.BinarySearchFunc(s.Steps, st.At, func(x Step, t time.Time) int {
 		if x.At.After(t) {
@@ -132,8 +142,8 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	return &s.Steps[at]
 }
 
-// weigh notes when something of LevelMedium or higher last happened. It goes by what is new, never by the step it joins: the sign-in a person
-// said is theirs, seen again, is one more line of a step that was serious once, and opens nothing after its incident was closed.
+// weigh notes when something of LevelMedium or higher last happened. It goes by what is new: the sign-in a person said is theirs, seen
+// again, is one more line of a step that was serious once, and opens nothing after its incident was closed.
 func weigh(s *Story, lv Level, at time.Time) {
 	if lv >= LevelMedium && at.After(s.Weighty) {
 		s.Weighty = at
@@ -395,6 +405,9 @@ func (e *Engine) describe(s *Story) {
 	case whyLearned:
 		title = "Do you know all of these sign-ins on " + src + "?"
 		what = "These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too."
+		if s.MoreSteps > 0 {
+			what += fmt.Sprintf(" %d more are not in this list: the rarest are shown.", s.MoreSteps)
+		}
 		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
 	default: // a sensitive change
 		title = person + " " + phrase(worst) + " on " + sourceName(e.w, worst.Source)

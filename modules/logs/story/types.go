@@ -47,7 +47,10 @@ type Row struct {
 	Targets int     // RowScan: how many addresses it tried
 	Listed  *Listed // RowListed
 	Report  int64   // RowReport: the ID of the row it is about; the event fields are copied from it
-	Answer  *Answer // RowAnswer
+	// ReportedType and ReportedAt are the type and time of that row, when it is still stored.
+	ReportedType string
+	ReportedAt   time.Time
+	Answer       *Answer // RowAnswer
 }
 
 // MaxTried is how many of the names tried a row keeps.
@@ -126,6 +129,8 @@ type Story struct {
 
 	// Once: a story that is told once and, when a person closed it, not again.
 	Once bool `json:"once,omitempty"`
+	// Told: the story was handed out to be told at least once, so there is an incident a row can link to. The loop sets it.
+	Told bool `json:"told,omitempty"`
 
 	Sources []string     `json:"sources"`          // log sources, in the order they joined (at most MaxSources)
 	Inside  []netip.Addr `json:"inside,omitempty"` // inside computers the person used (at most MaxSources)
@@ -196,10 +201,14 @@ type World interface {
 	// Alarmed says whether an open high or critical incident of the last 72 hours is about this inside address, the story except aside.
 	Alarmed(a netip.Addr, except string) bool
 	Habit(kind, who, value string) (Habit, bool)
-	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address).
+	// Places are the places the account has signed in from that are still remembered (values of HabitPlace).
+	Places(who string) []string
+	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address). It is about exactly this
+	// address: no address asks whether the account was remembered from anywhere.
 	Known(kind, source, who string, address netip.Addr) bool
-	// Pairs lists who signed in to a source from the internet, the most seen first, at most MaxSteps: what RowLearned asks about.
-	Pairs(source string) []Pair
+	// Pairs lists who signed in to a source from the internet, the rarest first, at most MaxSteps, and how many there are in all:
+	// what RowLearned asks about.
+	Pairs(source string) ([]Pair, int)
 }
 
 // Pair is an account and an address of the internet it signed in from.
@@ -227,11 +236,18 @@ const (
 	HabitPair    = "okpair"     // who: account@source; value: any address it signed in from
 	HabitExport  = "export"     // who: account@source; value: the address the settings were downloaded from
 	HabitScan    = "scanday"    // who: the address; value: ""
-	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day
+	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day, and "hour/size" for how much was removed then
 	HabitService = "service"    // who: account@source; value: the command
 	HabitDoor    = "door"       // who: the source; value: ""
 	HabitLearned = "learned"    // who: the source; value: "": its RowLearned was written
 )
+
+// HabitRef names a habit.
+type HabitRef struct {
+	Kind  string `json:"kind"`
+	Who   string `json:"who"`
+	Value string `json:"value"`
+}
 
 // Habit is how often something was seen.
 type Habit struct {

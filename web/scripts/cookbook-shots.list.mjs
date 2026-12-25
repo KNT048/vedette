@@ -655,6 +655,43 @@ export const SHOTS = [
       await shoot({ area: main(page) })
     },
   },
+  // 11 The AI on the logs
+  {
+    name: '11-ai-settings', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/settings/ai')
+      const group = page.locator('#ai-logs')
+      await mark(group.getByRole('switch', { name: 'Let the AI read log lines' }), 1, { tight: true })
+      const models = group.getByRole('list', { name: 'Models that read log lines' })
+      await mark(models, 2)
+      await mark(models.getByRole('button', { name: /^Test again/ }).first(), 3, { tight: true })
+      await mark(group.getByText(/^About .* tokens a month\.$/), 4)
+      await shoot({ area: group })
+    },
+  },
+  {
+    name: '11-ai-watch', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/logs?view=ai')
+      await mark(page.getByTestId('watch-state'), 1)
+      await mark(page.getByRole('button', { name: 'Look now' }), 2, { tight: true })
+      const lines = page.getByRole('button', { name: /lines? of the note/ })
+      const note = page.getByRole('article', { name: /^Note of/ }).filter({ has: lines }).first()
+      await mark(note, 3)
+      await mark(note.getByRole('button', { name: /lines? of the note/ }), 4, { tight: true })
+      await shoot({ area: main(page), maxHeight: 900 })
+    },
+  },
+  {
+    name: '11-incident-check', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/incidents/in-acc-noticed')
+      await mark(page.getByRole('link', { name: /^AI check at/ }), 1)
+      await mark(page.getByRole('heading', { name: 'Is this expected?' }).locator('xpath=ancestor::*[.//button][1]'), 2)
+      await mark(page.locator('#ai-check'), 3)
+      await shoot({ area: main(page), maxHeight: 1400 })
+    },
+  },
 ]
 
 /** The README's pictures (docs/images/): the Home page of the sample box, light and dark. */

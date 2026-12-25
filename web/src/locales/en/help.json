@@ -29,7 +29,8 @@
     "05-external-exposure-scan": "Check your Internet exposure",
     "06-honeypot-decoys": "Set traps for intruders",
     "07-periodic-report": "Send a weekly report",
-    "08-updates-backup-restore": "Update, back up and restore"
+    "08-updates-backup-restore": "Update, back up and restore",
+    "11-ai-log-watch": "Let your AI watch the logs"
   },
   "notFound": {
     "title": "No such guide",

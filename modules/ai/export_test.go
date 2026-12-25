@@ -104,3 +104,9 @@ func (s *Service) RunLogQueue(ctx context.Context) error {
 
 // LogPass is one run of the job that decides whether a look is due.
 func (s *Service) LogPass(ctx context.Context) error { return s.logPass(ctx) }
+
+// RunNextLog runs one run of the queue of the logs.
+func (s *Service) RunNextLog(ctx context.Context) error {
+	_, err := s.runNextLog(ctx)
+	return err
+}

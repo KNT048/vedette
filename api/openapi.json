@@ -98983,7 +98983,7 @@
                           },
                           "link": {
                             "type": "string",
-                            "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs (bad address, log anomaly), /devices/<id> (unknown device)"
+                            "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs with the view and search of the incident (bad address, log anomaly), /devices/<id> (unknown device)"
                           },
                           "devices": {
                             "type": "array",
@@ -99301,7 +99301,7 @@
                         },
                         "link": {
                           "type": "string",
-                          "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs (bad address, log anomaly), /devices/<id> (unknown device)"
+                          "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs with the view and search of the incident (bad address, log anomaly), /devices/<id> (unknown device)"
                         },
                         "devices": {
                           "type": "array",
@@ -99675,7 +99675,7 @@
                         },
                         "link": {
                           "type": "string",
-                          "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs (bad address, log anomaly), /devices/<id> (unknown device)"
+                          "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs with the view and search of the incident (bad address, log anomaly), /devices/<id> (unknown device)"
                         },
                         "devices": {
                           "type": "array",

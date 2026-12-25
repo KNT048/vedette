@@ -33,6 +33,7 @@ type AskTable struct {
 type AskRow struct {
 	Href  string   `json:"href,omitempty"`
 	Cells []string `json:"cells"`
+	Find  string   `json:"-"` // more that the text filter of read_box matches: what the cells name only in part; never sent or stored
 }
 
 // AskToolCall is a call the model made: the arguments as summarised (no secrets), and a line from the box on how it went (never

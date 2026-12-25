@@ -16,9 +16,21 @@ func incidentsArea(_ context.Context, area string) (ai.AreaData, bool, error) {
 	return ai.AreaData{What: "incidents", Columns: []string{"Incident", "Status"}, Rows: []ai.AskRow{{Href: "/incidents/i-open", Cells: []string{"Port scan", "new"}}, {Href: "/incidents/i-done", Cells: []string{"Old one", "resolved"}}}}, true, nil
 }
 
+// oneIncident reads one incident out of incidentsArea, as the box reads it by its id.
+func oneIncident(ctx context.Context, id string) (ai.AreaData, bool, error) {
+	d, _, err := incidentsArea(ctx, ai.AreaIncidents)
+	for _, r := range d.Rows {
+		if r.Href == "/incidents/"+id {
+			d.Rows = []ai.AskRow{r}
+			return d, true, err
+		}
+	}
+	return ai.AreaData{}, false, err
+}
+
 // S-AI-6: an action line is a suggestion: the box keeps what exists and can be done now, names it itself, and changes nothing.
 func TestAskActionsAreOnlySuggestedAndNamedByTheBox(t *testing.T) {
-	a := areaAPI(t, incidentsArea)
+	a := incidentAPI(t, incidentsArea, oneIncident)
 	assets := []ai.AssetRow{{ID: "a-1", Name: "PC-1", IP: "10.0.0.1", Approved: true}, {ID: "a-new", Name: "Phone", IP: "10.0.0.2"}, {ID: "a-box", Name: "Vedette", IP: "10.0.0.3", IsBox: true}, {ID: "a-ign", Name: "TV", IP: "10.0.0.4", Ignored: true}}
 	a.data.setAssets(assets...)
 	for _, c := range []struct{ line, want string }{
@@ -62,6 +74,23 @@ func TestAskCommandsNameTheirDevice(t *testing.T) {
 		a.fake.play(turn{calls: []provider.ToolCall{commandsCall("Run this.", block([]string{safeLine}, map[string]any{"device_id": id}))}})
 		if got := fmt.Sprint(commandsOf(a.ask("Limit RDP please", 200, ""))[0]["device"]); got != want {
 			t.Errorf("%q: device = %s, want %s", id, got, want)
+		}
+	}
+}
+
+// S-AI-6: the list the assistant reads is cut to the newest incidents; an incident past the cut can still be closed.
+func TestAskResolvesAnIncidentTheListNoLongerHolds(t *testing.T) {
+	a := incidentAPI(t, func(context.Context, string) (ai.AreaData, bool, error) {
+		return ai.AreaData{What: "incidents", Columns: []string{"Incident", "Status"}}, true, nil
+	}, oneIncident)
+	for line, want := range map[string]string{
+		"Action: resolve_incident i-open": "[map[href:/incidents/i-open id:i-open kind:resolve_incident name:Port scan]]",
+		"Action: resolve_incident i-done": "[]",
+		"Action: resolve_incident i-none": "[]",
+	} {
+		a.fake.play(turn{text: "Do this next.\n\n" + line})
+		if s := fmt.Sprint(a.ask("What now, please?", 200, "")["actions"]); s != want {
+			t.Errorf("%s: actions = %s, want %s", line, s, want)
 		}
 	}
 }

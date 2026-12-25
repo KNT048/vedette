@@ -205,3 +205,7 @@
 - **every AI job with a structured answer** (`modules/ai`: research, brief, explain, news, log digest, identifications, first-match check, the profile probe; `cmd/vedette`: the response plan, the report commentary): what each provider receives. Dropping a keyword from the kept set can make a provider refuse every call of a job (a 400 before any answer); keeping a bound makes it the provider's, and a provider that does not take it refuses the call. A job that needs a bound checks it on the parsed answer.
 - **a new wire format** must call `outputSchema` in its encoder; `TestEveryOutputSchemaTheBoxSendsPassesEveryProvider` lists the encoders it checks.
 - **a new job's schema** must be a constant (or a local variable or function that only takes constants) so the test finds it.
+
+## Modifying: the incidents the assistant reads (`Config.AskArea` area `incidents`, `Config.AskIncident`)
+- Both are wired in `cmd/vedette` (`askdata.go`: `askIncidents`, `aiAskIncident`, one row builder `askIncidentRow`) over `notify.Service.Incidents` and `IncidentDetail`. A column added, renamed or moved changes the row of `read_box`, the facts of a question asked from an incident's page, and `possibleActions`, which takes the name from the first cell and reads the `Status` column.
+- `askWhatKinds` decides for both which incidents carry "What happened": a kind whose text quotes a log line stays out.

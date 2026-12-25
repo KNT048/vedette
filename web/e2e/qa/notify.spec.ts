@@ -66,7 +66,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await expect(tg).toContainText('Critical: PC-HR-01 touched the SMB trap on FILESRV-OLD')
     await expect(tg).toContainText('What to do first')
     await page.goto('/incidents/al-6')
-    await expect(page.getByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs')
+    await expect(page.getByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs?view=bad&bad.q=185.220.101.47')
     await expect(page.getByRole('list', { name: 'Delivery log' })).toContainText('The SMTP server rejected the login')
     await page.getByRole('button', { name: /^Show the (message|\d+ messages) sent$/ }).click()
     await expect(page.getByRole('figure', { name: 'Email' })).toContainText('Subject: [Vedette] High: PC-SALES-02 connected to 185.220.101.47')

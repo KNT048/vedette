@@ -200,6 +200,10 @@ type Config struct {
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
+	// AskIncident reads one incident by its id as AskArea(AreaIncidents) shapes it, with that one row: AskArea is cut to the newest, and a
+	// question or a suggested action may name an older one. The bool is false for an id the box does not hold and while notify is off.
+	// nil = no incident is held.
+	AskIncident func(ctx context.Context, id string) (AreaData, bool, error)
 	// AskTimeout bounds one question in all: every model turn and every tool call. 0 = 2 minutes. Tests set a tiny one.
 	AskTimeout time.Duration
 	// HookTimeout bounds the after_ai hooks of one call and one hook test. 0 = 5 seconds. Tests set a tiny one to run out of time.

@@ -41,7 +41,7 @@ const mirrorSeenBack = time.Hour
 var mirrorVia = map[string]string{"dns": "span_dns", "sni": "span_sni", "http": "span_http", "flow": "span_flow"}
 
 // ErrMirrorIncomplete is returned by MatchMirror when part of the batch was not looked at (a feed lookup failed, or the batch
-// reached MaxIocHitsPerBatch new hits): the hits found are stored, and the caller should send the batch again.
+// had more than MaxIocHitsPerBatch new hits): the most severe of the hits found are stored, and the caller should send the batch again.
 var ErrMirrorIncomplete = errors.New("logs: part of the mirror batch was not matched; send it again")
 
 // ErrMirrorBatchTooLarge is returned by MatchMirror for more than MaxMirrorBatch items.
@@ -99,7 +99,8 @@ func (s *Service) MatchMirror(ctx context.Context, items []MirrorItem) error {
 			lines = append(lines, mirrorLine{at: at, text: src.String() + " " + mirrorVerb[it.Kind] + " " + dest})
 		}
 		k := connKey{src, kind, dest}
-		if o, seen := conns[k]; !seen || at.Before(o.at) {
+		o, seen := conns[k] // of one pair, the strongest sighting is kept, then the earliest
+		if st, old := sightStrength(via, false), sightStrength(o.via, false); !seen || st > old || st == old && at.Before(o.at) {
 			conns[k] = connObs{source: MirrorSourceID, at: at, via: via}
 		}
 	}

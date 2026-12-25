@@ -7,9 +7,12 @@
   "rule": {
     "type": "event_id",
     "patterns": [
-      "(?i)\\bEvent ?(?:ID|Code)\\W{1,4}(?P<id>\\d{1,6})\\b",
+      "^(?P<id>\\d{4,5}): ",
       "^MSWinEventLog\\t\\d+\\t[^\\t]+\\t\\d+\\t[^\\t]+\\t(?P<id>\\d{1,6})\\t",
-      "^(?P<id>\\d{4,5}): "
+      "^\\s*\\{(?:.*?[,{])?\\s*\"(?i:Event ?(?:ID|Code))\"\\s*:\\s*\"?(?P<id>\\d{1,6})\"?\\s*[,}]",
+      "^\\s*(?:<\\?xml[^>]{0,80}>\\s*)?<Event[ >].*?<EventID(?:\\s[^>]{0,80})?>(?P<id>\\d{1,6})</EventID>",
+      "^(?i:Event ?(?:ID|Code))\\W{1,4}(?P<id>\\d{1,6})\\b",
+      "^(?:1 \\S+ \\S+ \\S+ \\S+ \\S+ )?\\[NXLOG@14506(?: [\\w.@-]+=\"(?:[^\"\\\\]|\\\\.)*\")*? EventID=\"(?P<id>\\d{1,6})\""
     ],
     "titles": {
       "1102": "The audit log was cleared",

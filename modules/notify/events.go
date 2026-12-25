@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -858,8 +859,8 @@ func (s *Service) discoveryIncident(ctx context.Context, d Device, learning bool
 			}
 		}
 		var count int
-		var status, title string
-		if err := tx.QueryRowContext(ctx, `SELECT count, status, title FROM notify_incident WHERE id = ?`, id).Scan(&count, &status, &title); err != nil {
+		var title string
+		if err := tx.QueryRowContext(ctx, `SELECT count, title FROM notify_incident WHERE id = ?`, id).Scan(&count, &title); err != nil {
 			return fmt.Errorf("notify: count discovered devices: %w", err)
 		}
 		count = max(n, count)
@@ -870,14 +871,8 @@ func (s *Service) discoveryIncident(ctx context.Context, d Device, learning bool
 			_, err := tx.ExecContext(ctx, `UPDATE notify_box SET discovery_told_at = ?, discovery_told_count = ? WHERE id = 1`, store.FormatTS(now), count)
 			return err
 		}
-		if status == string(StatusAcknowledged) {
-			if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET status = 'new', handled_by = NULL, handled_at = NULL, active_at = ? WHERE id = ?`,
-				store.FormatTS(now), id); err != nil {
-				return fmt.Errorf("notify: reopen the discovery summary: %w", err)
-			}
-			if err := s.record(ctx, tx, systemUser, "notify.incident_status", clip(title, 400), "new: a new device was found"); err != nil {
-				return err
-			}
+		if err := s.backToNew(ctx, tx, id, title, "a new device was found"); err != nil {
+			return err
 		}
 		return s.tellDiscovery(ctx, tx, id, count, now)
 	})
@@ -1038,6 +1033,9 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		Severity Severity `json:"severity"`
 		Devices  []Device `json:"devices"`
 		Blocked  bool     `json:"blocked"` // logs.bad_address.detected only: the device that logged it blocked the connection
+		SrcIP    string   `json:"src_ip"`
+		Link     string   `json:"link"`       // the Logs page filtered to the lines of the event
+		Retell   bool     `json:"supersedes"` // logs.bad_address.detected only: the incident's words so far are weaker than these
 	}
 	if err := decode(data, &e); err != nil {
 		return IncidentInput{}, false, err
@@ -1046,7 +1044,26 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		return IncidentInput{}, false, fmt.Errorf("%w: a logs event needs a title of at most 200 characters", ErrInvalidNotice)
 	}
 	return IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
-		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress}, true, nil
+		Link: logsLink(e.Link), Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress, From: plainAddr(e.SrcIP),
+		Retell: e.Retell && kind == IncidentBadAddress}, true, nil
+}
+
+// logsLink is link when it opens the Logs page and is fit to keep, else the bare page: a log event is never refused because of its
+// link.
+func logsLink(link string) string {
+	if (link == logsPage || strings.HasPrefix(link, logsPage+"?")) && validLink(link) {
+		return link
+	}
+	return logsPage
+}
+
+// plainAddr is s as an address without a zone (a zone is free text), or "".
+func plainAddr(s string) string {
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.Zone() != "" {
+		return ""
+	}
+	return a.String()
 }
 
 // intrusionEvent opens or counts the incident of kind intrusion of an IPS or IDS alert (ids.alert.detected). The ids module sends the

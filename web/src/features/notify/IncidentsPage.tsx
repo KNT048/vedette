@@ -23,7 +23,7 @@ import { MAX_BULK_INCIDENTS } from './contract'
 import { IncidentStatusChip } from './shared'
 import { useNewChannel } from './NewChannel'
 import { useAllKindsHidden } from './allKinds'
-import { BulkDialog, DeliveryLine, isGroup, severityRank, toCases, useCaseTitle, useKindLabel, type Case, unsent } from './incidentParts'
+import { BulkDialog, DeliveryLine, isGroup, severityRank, toCases, useCaseTitle, useKindLabel, type Case, unsent, namedDevices } from './incidentParts'
 import { IncidentDrawer } from './IncidentDrawer'
 import { INCIDENT_KINDS, type Incident, type IncidentKind } from './types'
 
@@ -109,6 +109,10 @@ function Content() {
   const title = (c: Case) => (
     <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="min-w-0 truncate font-medium text-ink no-underline underline-offset-4 hover:underline" title={caseTitle(c)}>{caseTitle(c)}</Link>
   )
+  const cardDevices = (c: Case) => {
+    const { named, more } = namedDevices(c.devices)
+    return [named.map((d) => d.name).join(', '), more ? t('devices.andMore', { count: more }) : ''].filter(Boolean).join(' ')
+  }
   const columns: ColumnDef<Case>[] = [
     ...(can && tab === 'open' ? [{ id: 'select', enableSorting: false, header: ({ table }) => {
       const page = table.getRowModel().rows.flatMap((r) => ids(r.original))
@@ -209,7 +213,7 @@ function Content() {
                 {can && tab === 'open' ? <span className="pt-0.5">{pick(c)}</span> : null}
                 <div className={cn('grid min-w-0 flex-1 gap-1.5')}>
                   <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="font-medium text-ink no-underline [overflow-wrap:anywhere]">{caseTitle(c)}</Link>
-                  <p className="text-meta text-muted">{kindLabel(c)}{c.devices.length ? ` · ${c.devices.map((d) => d.name).join(', ')}` : ''}</p>
+                  <p className="text-meta text-muted">{kindLabel(c)}{c.devices.length ? ` · ${cardDevices(c)}` : ''}</p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <SeverityChip severity={c.severity} /><IncidentStatusChip status={c.status} /><DeliveryLine items={c.items} />
                     <span className="text-meta text-faint tabular-nums">{t('incidents.times', { count: c.count })} · {fmtAgo(c.last_seen)}</span>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
@@ -11,7 +11,7 @@ import { useCan } from '@/lib/session'
 import { notOffered } from '@/lib/v1'
 import { AskAboutLink } from '@/features/ai/AskAboutLink'
 import { useIncident } from './api'
-import { Facts, HandleActions, IncidentSections, handledText, useKindLabel } from './incidentParts'
+import { DeviceLinks, Facts, HandleActions, IncidentSections, handledText, useKindLabel } from './incidentParts'
 import { IncidentStatusChip } from './shared'
 import { useNewChannel } from './NewChannel'
 
@@ -45,7 +45,7 @@ function Content() {
                   <Section id="facts" title={t('detail.details')}>
                     <Card>
                       <Facts items={[
-                        { label: t('detail.devices'), value: a.devices.length ? <span className="flex flex-wrap gap-x-3">{a.devices.map((x) => <Link key={x.id} to={`/devices/${x.id}`} className="link">{x.name}</Link>)}</span> : '–' },
+                        { label: t('detail.devices'), value: <DeviceLinks key={a.id} devices={a.devices} /> },
                         { label: t('detail.firstSeen'), value: fmtDateTime(a.first_seen) },
                         ...(a.last_seen !== a.first_seen ? [{ label: t('detail.lastSeen'), value: fmtDateTime(a.last_seen) }] : []),
                         { label: t('detail.count'), value: <span className="tabular-nums">{t('incidents.times', { count: a.count })}</span> },

@@ -899,14 +899,21 @@
     "scheduleName": "the daily summary",
     "offWarn": "Off: findings that don't send an alert are not sent at all."
   },
+  "devices": {
+    "andMore_one": "and {{count}} more",
+    "andMore_other": "and {{count}} more",
+    "fewer": "Show fewer devices"
+  },
   "cases": {
     "devices": "{{name}} and {{count}} more",
     "title": {
       "trap": "{{device}} touched {{count}} traps, {{times}} times",
       "bad_address": "{{device}} reached {{count}} known-bad addresses, {{times}} times",
+      "bad_address_attempt": "{{device}} tried to reach {{count}} known-bad addresses, {{times}} times",
+      "bad_address_mixed": "{{device}}: {{count}} incidents with known-bad addresses, some attempts blocked",
       "log_anomaly": "{{device}}: {{count}} log anomalies, {{times}} times",
       "unknown_device": "{{device}}: {{count}} unknown-device incidents, {{times}} times",
-      "intrusion": "{{device}} was targeted by {{count}} intrusion alerts, {{times}} times",
+      "intrusion": "{{device}}: {{count}} intrusion alerts, {{times}} times",
       "other": "{{device}}: {{count}} incidents, {{times}} times",
       "system": "{{device}}: {{count}} problems with Vedette, {{times}} times"
     }

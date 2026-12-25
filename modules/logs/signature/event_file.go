@@ -200,7 +200,7 @@ func (s *Set) LoadEvents(fsys fs.FS, dir string) error {
 		}
 	}
 	before := s.events
-	s.events = maps.Clone(byKind)
+	s.events = byKind
 	for _, rd := range readers {
 		if err := s.checkSamples(rd); err != nil {
 			s.events = before

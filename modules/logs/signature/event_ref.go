@@ -127,7 +127,7 @@ func (l *line) keyValues() []kvPair {
 	if !strings.Contains(s, "=") {
 		return nil
 	}
-	l.pairs = make([]kvPair, 0, 32)
+	l.pairs = make([]kvPair, 0, min(strings.Count(s, "="), maxPairs))
 	for i := 0; i < len(s) && len(l.pairs) < maxPairs; {
 		if s[i] == ' ' {
 			i++

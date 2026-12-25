@@ -143,7 +143,8 @@ func sqlServerRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool)
 // schemeClash reports whether the range and the version are written in two different schemes, so that ordering
 // them means nothing: one side starts with a year or a build-sized number (2016, 1607) and the other with a small
 // one (16.0.1, 10.0.14393), or one side starts with a date or timestamp written as one number (20221005, 20251015172955)
-// and the other with a number of another length (a year "2023-03-20", a date of another precision). Unparseable sides are
+// and the other with a number of another length (a year "2023-03-20", a date of another precision), or the version is a build number
+// alone ("268273") beside dotted releases ("2023.5.4"). Unparseable sides are
 // left to the ordinary comparison (it answers Unknown).
 func schemeClash(r VersionRange, ver string) bool {
 	sv, ok := parseVersion(ver)
@@ -155,7 +156,7 @@ func schemeClash(r VersionRange, ver string) bool {
 			continue
 		}
 		bv, ok := parseVersion(b)
-		if ok && ((bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) || dateSized(bv.rel[0], sv.rel[0])) {
+		if ok && ((bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) || dateSized(bv.rel[0], sv.rel[0]) || len(sv.rel) == 1 && sv.rel[0] >= 10_000 && len(bv.rel) > 1) {
 			return true
 		}
 	}

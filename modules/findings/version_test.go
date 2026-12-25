@@ -84,7 +84,7 @@ func TestCompareVersions(t *testing.T) {
 func TestCompareVersions_NotComparable(t *testing.T) {
 	t.Parallel()
 	for _, s := range []string{
-		"", "   ", "unknown", "latest", "n/a", "x86_64", "R2", "(1.2)", "1.2.3-foo", "1.0-ubuntu", "1.0.git2023",
+		"", "   ", "unknown", "latest", "n/a", "Build 268273", "patch 3", "x86_64", "R2", "(1.2)", "1.2.3-foo", "1.0-ubuntu", "1.0.git2023",
 		"7.2.x", ".", strings.Repeat("1.", 40) + "1", strings.Repeat("9", 40), strings.Repeat("a", 200) + "1",
 		"1.99999999999999999999999",
 	} {

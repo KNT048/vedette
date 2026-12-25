@@ -90,7 +90,7 @@ func (in swInfo) foldReach(c CPE, af Affected) foldRead {
 		return foldApart
 	}
 	// a program has one numbering, whichever way a list writes its name: its versions compare as those of a row of its own name do
-	if (!in.program || in.packaged) && !in.further.reaches(l) && otherNotation(c, af, in.ver) {
+	if (!in.program || in.packaged || !in.given) && !in.further.reaches(l) && otherNotation(c, af, in.ver) {
 		return foldUnread
 	}
 	return foldOwn

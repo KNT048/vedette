@@ -344,3 +344,54 @@ func TestMatch_OneLineOfAProductsPackages(t *testing.T) {
 		t.Errorf("findings %+v, want one on the server's line", r.New)
 	}
 }
+
+// An entry that names the line's edition beside the plain product is read by the edition alone: its fix is another release. Two names of
+// one product, no edition of each other, are both read.
+func TestMatch_AnEntryNamesTheLinesEditionApart(t *testing.T) {
+	t.Parallel()
+	row := func(product, start, end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:quillstack:" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: start, EndExcl: end}}
+	}
+	for _, c := range []struct {
+		name, version string
+		rows          []Affected
+		want          int
+	}{
+		{"past the edition's fix", "2.1.9", []Affected{row("fernwheel_enterprise", "2.1.0", "2.1.9"), row("fernwheel", "2.0.0", "2.2.5")}, 0},
+		{"inside the edition's range", "2.1.8", []Affected{row("fernwheel_enterprise", "2.1.0", "2.1.9"), row("fernwheel", "2.0.0", "2.2.5")}, 1},
+		{"the plain product alone", "2.1.9", []Affected{row("fernwheel", "2.0.0", "2.2.5")}, 1},
+		{"another name of the product", "2.1.9", []Affected{row("fernwheel_enterprise_server_2024", "3.0.0", "3.0.4"), row("fernwheel", "2.0.0", "2.2.5")}, 1},
+	} {
+		s := formsLine("agent", "Quillstack Web Services", "Fernwheel Enterprise", c.version)
+		if r := MatchAsset(formsAsset(s), []Vuln{formsVuln("CVE-2026-0007", "", "", c.rows...)}, nil, formsNow); len(r.New) != c.want {
+			t.Errorf("%s: %d findings, want %d (%+v)", c.name, len(r.New), c.want, r.New)
+		}
+	}
+}
+
+// A line whose version compares with no row of a CVE is not asked about each CVE of the product a further name leads to; an exploited one is
+// still told, or waits for the version.
+func TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName(t *testing.T) {
+	t.Parallel()
+	rows := []Affected{{CPE: "cpe:2.3:a:quillstack:fernwheel:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.1.4"}}}
+	years := []Affected{{CPE: rows[0].CPE, Range: VersionRange{EndExcl: "2026.1.4"}}}
+	line := func(version string) Software {
+		return formsLine("agent", "Quillstack Web Services", "Fernwheel Professional Nightly", version)
+	}
+	for _, c := range []struct {
+		name, version string
+		v             Vuln
+		found, asked  int
+	}{
+		{"unreadable", "N-129410-g7deb6639f9-20261130", formsVuln("CVE-2026-0008", "", "", rows...), 0, 0},
+		{"unreadable, exploited", "N-129410-g7deb6639f9-20261130", formsVuln("CVE-2026-0008", "Quillstack", "Fernwheel", rows...), 1, 0},
+		{"readable", "2.1.0", formsVuln("CVE-2026-0008", "", "", rows...), 1, 0},
+		{"no version", "", formsVuln("CVE-2026-0008", "", "", rows...), 0, 0},
+		{"the rows are numbered by the year", "10.0.5", formsVuln("CVE-2026-0008", "", "", years...), 0, 0},
+		{"the rows are numbered by the year, exploited", "10.0.5", formsVuln("CVE-2026-0008", "Quillstack", "Fernwheel", years...), 1, 0},
+	} {
+		if r := MatchAsset(formsAsset(line(c.version)), []Vuln{c.v}, nil, formsNow); len(r.New) != c.found || len(r.Unchecked) != c.asked {
+			t.Errorf("%s: %d findings and %d questions, want %d and %d (%+v)", c.name, len(r.New), len(r.Unchecked), c.found, c.asked, r.Unchecked)
+		}
+	}
+}

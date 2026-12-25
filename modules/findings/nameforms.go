@@ -28,8 +28,39 @@ type rowNames struct {
 type lineNames struct {
 	*productid.Names
 	beside []besideLine
-	// rank: of the names one entry gives, only those this close to the line's whole name count (of); -1 for every one
-	rank int
+	// apart: the names of one entry that speak of another edition than the line's, which the entry names too (of)
+	apart []*productid.ListedName
+	// ver: the line's version, and whether a comparison reads it (speaks)
+	ver   string
+	reads bool
+}
+
+// speaks says entry v says anything of a line by its further names: when it is exploited, or a row of it that they reach compares with the
+// line's version. Else every CVE of a product whose build has no release number ("N-129410-g7deb6639f9-20261130"), or was numbered before its
+// maker went over to the year ("10.0.5" beside "before 2026.1.4"), would leave a question nobody can answer.
+func (n *lineNames) speaks(v Vuln) bool {
+	return v.listed() || slices.ContainsFunc(v.Affected, func(af Affected) bool {
+		c, err := af.cpe()
+		if err != nil {
+			return false
+		}
+		l := c.listName()
+		return l != nil && n.Reaches(l) && n.compares(c, af.Range)
+	})
+}
+
+// compares says row c with range r is written in a numbering the line's version compares with, or names every version.
+func (n *lineNames) compares(c CPE, r VersionRange) bool {
+	if notedReads(c, r, n.ver) {
+		return true
+	}
+	if !n.reads {
+		return false
+	}
+	if lit, ok := c.Version.Literal(); r.IsZero() && ok {
+		r = VersionRange{StartIncl: lit, EndIncl: lit}
+	}
+	return !schemeClash(r, n.ver)
 }
 
 // besideLine is another program of the device at a line's version, with its further names when the line is a part of it.
@@ -43,8 +74,8 @@ func (n *lineNames) reaches(l *productid.ListedName) bool {
 	if n == nil {
 		return false
 	}
-	r := n.Names.Rank(l)
-	return r >= 0 && (n.rank < 0 || r == n.rank) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) })
+	return n.Names.Reaches(l) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) }) &&
+		!slices.ContainsFunc(n.apart, func(a *productid.ListedName) bool { return a.Vendor == l.Vendor && a.Product == l.Product })
 }
 
 // is says l names the program by its own names, or by a further one.
@@ -129,7 +160,7 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	if n == nil {
 		return nil
 	}
-	return &lineNames{Names: n, rank: -1}
+	return &lineNames{Names: n}
 }
 
 // exact is the row's reading without its further names.
@@ -139,14 +170,13 @@ func (in swInfo) exact() swInfo {
 }
 
 // of is n, a line's further names, for entry v (ek: keyOf): nil when none is a name the entry gives a product, so they say nothing of it
-// (foldReach, keyedBy). An entry that names the line's product closely and by fewer words too ("Acme Vault Enterprise" and "Acme Vault",
-// each with its own releases) is read by the closest name alone.
+// (foldReach, keyedBy). An entry that names the line's edition and the plain product ("Acme Vault Enterprise" and "Acme Vault", each with its
+// own releases) is read by the edition alone.
 func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
-	if n == nil {
+	if n == nil || !n.speaks(v) {
 		return nil
 	}
-	best, more := -1, false
-	var last *productid.ListedName
+	var named []*productid.ListedName
 	for _, afs := range [3][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists} {
 		for _, af := range afs {
 			c, err := af.cpe()
@@ -154,26 +184,30 @@ func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
 				continue
 			}
 			l := c.listName()
-			if l == nil || l == last { // the rows of one CPE share it (ParseCPEs)
+			if l == nil || len(named) > 0 && l == named[len(named)-1] { // the rows of one CPE share it (ParseCPEs)
 				continue
 			}
-			if last = l; !n.reaches(l) {
-				continue
-			}
-			r := n.Rank(l)
-			more = more || best >= 0 && r != best
-			if best < 0 || r < best {
-				best = r
+			if n.reaches(l) && !slices.Contains(named, l) {
+				named = append(named, l)
 			}
 		}
 	}
-	switch {
-	case more:
-		return &lineNames{Names: n.Names, beside: n.beside, rank: best}
-	case best >= 0 || !ek.none && !ek.multi && n.reaches(&ek.list):
+	if len(named) == 0 {
+		if !ek.none && !ek.multi && n.reaches(&ek.list) {
+			return n
+		}
+		return nil
+	}
+	var apart []*productid.ListedName
+	for _, l := range named {
+		if slices.ContainsFunc(named, func(m *productid.ListedName) bool { return m.EditionOf(l) }) {
+			apart = append(apart, l)
+		}
+	}
+	if len(apart) == 0 {
 		return n
 	}
-	return nil
+	return &lineNames{Names: n.Names, beside: n.beside, apart: apart, ver: n.ver, reads: n.reads}
 }
 
 // fixNames is the line read as in, and entry v's key when it reaches the line (keys: rowKeys), as the readers of a fix read them: by the
@@ -235,7 +269,7 @@ func furtherCandidates(names []*lineNames, vulns []Vuln) []map[int]bool {
 		eachListName(v, func(l *productid.ListedName) {
 			for _, k := range l.Keys() {
 				for _, i := range rows[k] {
-					if !out[i][vi] && names[i].reaches(l) {
+					if !out[i][vi] && names[i].reaches(l) && names[i].speaks(v) {
 						if out[i] == nil {
 							out[i] = map[int]bool{}
 						}

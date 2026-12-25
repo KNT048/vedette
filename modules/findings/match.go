@@ -3169,7 +3169,10 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.ver = in.ver[:len(rel)]
 		}
 	}
-	in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution) // vendorPackage
+	if in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution); in.further != nil { // vendorPackage
+		_, reads := parseVersion(in.ver)
+		in.further.ver, in.further.reads = in.ver, reads && in.given
+	}
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)

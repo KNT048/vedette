@@ -103,6 +103,10 @@ func parseVersion(s string) (version, bool) {
 				return version{}, false
 			}
 		}
+		w := strings.TrimRight(pre, " _-")
+		if w = w[strings.LastIndexAny(w, " _-")+1:]; w == "build" || preRelease[w] != 0 || postRelease[w] { // "build 268273": no release's number
+			return version{}, false
+		}
 	}
 	var rel []uint64
 	for {

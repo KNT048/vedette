@@ -64,6 +64,8 @@ One Go codebase, packaged as several images: `core` (`cmd/vedette`) and `sensor`
 | DB | SQLite (`modernc.org/sqlite`, no cgo, WAL), queries through sqlc; FTS5 for the AI knowledge base | Backup = a consistent copy of a file; PostgreSQL is not supported |
 | Frontend | React + TypeScript + Vite + Tailwind + Radix + TanStack Query/Table + React Router; English only | Details in `FRONTEND.md` |
 | Jobs | In-process (`core/jobs`), with locks + history, no message queue (one process) | Enough for ≤1,000 devices per site |
+| Own health | `core/health`: a catalogue of conditions, checks registered by each module, one engine that runs them once a minute and keeps one episode per problem; `notify` turns an episode into an incident and a message | One place decides what counts, when it is told and when it ends ([contract](../core/health/CONTRACT.md)) |
+| Audit | `core/audit`: append-only, hash-chained; each line has the address, the way in and the session | A changed or missing line is found |
 | Sensor ↔ core communication | HTTPS JSON on the standard library's `net/http`/`crypto/tls`, mTLS with `core`'s own sensor CA, permissions per role, **sensors long-poll core** (core never calls into a sensor) | No inbound port on the sensor; §6, `specs/sensor-protocol.md` |
 | Container runtime | **Podman + systemd Quadlet** on the appliance; Docker Compose for dev/CI; the same OCI images | No root daemon; does not open ports through the firewall on its own the way Docker does |
 | Supply chain | **cosign**-signed images, CycloneDX SBOM, staged rollout, rollback by the old tag | `UPDATES.md` |

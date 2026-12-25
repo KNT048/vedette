@@ -18,6 +18,7 @@
 - A finding sends an alert only when it is **Exploited**, on every channel that is on, whatever minimum level the channel has.
 - Every other new finding (Public exploit, Critical on edge, No known exploit) goes into the **daily summary**, one message a day.
 - Incidents (a touched trap, a connection to a known-bad address, an intrusion alert) and system notices go to each channel from its **Minimum level**.
+- **Vedette's own problems** (a failed backup, a sensor that is down, a log source that went silent) are incidents too: High and Critical ones send a message unless you change it in step 6. See [recipe 10](10-system-log.md).
 
 ## Steps
 
@@ -46,7 +47,7 @@
 5. **Webhook** (your own tool or a ticket system): press **Set up**, enter the **Webhook URL** (https://, or http:// only on your internal network) and a **Signing key** of at least 16 characters (**Generate random** makes one). Each request is a JSON POST signed with HMAC-SHA256 in the X-Vedette-Signature header; the key's help text says how to check it.
 
 6. **Under When alerts go out** (further down the same page; each change saves as you make it):
-   - **What sends an alert** (alert triggers): which kinds of event send a message, and from which severity (for example Decoy touched, Connection to a known-bad address or New device seen). What is off still shows on Incidents and on the finding. **Back to defaults** restores the standard set.
+   - **What sends an alert** (alert triggers): which kinds of event send a message, and from which severity (for example Decoy touched, Connection to a known-bad address or Vedette's own problems). What is off still shows on Incidents and on the finding. **Back to defaults** restores the standard set.
    - **Quiet hours:** messages are held during these hours, then sent together; **Still send Critical right away** lets Critical through.
    - **Daily summary:** the time of the one message a day with everything that did not send an alert. **Change** sets it.
 

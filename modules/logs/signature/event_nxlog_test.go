@@ -164,8 +164,8 @@ func TestWindowsOtherEventsOfTheList(t *testing.T) {
 			Event{Type: EventSignin, Class: ClassServer, Account: "anna", From: kerberos}},
 		"locked out": {at + `{"EventID":4740,"TargetUserName":"anna","SubjectUserName":"DC1$"}`,
 			Event{Type: EventSignin, Class: ClassOther, Account: "anna"}},
-		"an administrator over the remote desktop": {at + `{"EventID":4624,"TargetUserName":"Administrator","LogonType":"10","IpAddress":"45.9.1.1"}`,
-			Event{Type: EventSignin, OK: true, Class: ClassAdmin, Account: "Administrator", From: netip.MustParseAddr("45.9.1.1")}},
+		"an administrator over the remote desktop": {at + `{"EventID":4624,"TargetUserName":"Administrator","LogonType":"10","IpAddress":"203.0.113.9"}`,
+			Event{Type: EventSignin, OK: true, Class: ClassAdmin, Account: "Administrator", From: netip.MustParseAddr("203.0.113.9")}},
 		"universal group of the domain admins": {at + `{"EventID":4756,"SubjectUserName":"anna","TargetUserName":"Ops","TargetSid":"S-1-5-21-1-2-3-519","MemberName":"CN=Eve Sample,OU=Staff,DC=x","MemberSid":"S-1-5-21-1-2-3-1001"}`,
 			Event{Type: EventAccountRights, Action: ActionGranted, Admin: true, Account: "anna", Object: "Eve Sample", Group: "Ops"}},
 		"a group named after administrators, text": {at + `A member was added to a security-enabled global group.  Subject:  Account Name:  anna  Member:  Security ID:  S-1-5-21-1-2-3-1001  Account Name:  CN=Eve Sample,OU=Staff,DC=x  Group:  Security ID:  S-1-5-21-1-2-3-1105  Group Name:  Server Admins  Group Domain:  X`,
@@ -190,13 +190,13 @@ func TestWindowsOtherEventsOfTheList(t *testing.T) {
 func TestAWindowsUserNameCannotChangeTheEventTheOutcomeOrTheAddress(t *testing.T) {
 	set := shippedEvents(t)
 	at := `<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[972]: An account failed to log on.  Logon Type:   3  Account For Which Logon Failed:  Account Name:  `
-	real := `  Failure Information:  Network Information:  Source Network Address: 45.9.1.1  Source Port:  1`
+	real := `  Failure Information:  Network Information:  Source Network Address: 203.0.113.9  Source Port:  1`
 	for _, name := range []string{
-		"x  Source Network Address:  8.8.8.8", "x  Logon Type:  2", "An account was successfully logged on.", "x  New Logon:  Account Name:  admin",
+		"x  Source Network Address:  198.51.100.8", "x  Logon Type:  2", "An account was successfully logged on.", "x  New Logon:  Account Name:  admin",
 		`{"EventID":4624}`, "EventID=4624", "x  Logon Type: 5",
 	} {
 		e := set.Of("windows", at+name+real).Event
-		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "45.9.1.1" {
+		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
 			t.Errorf("%q: %+v", name, e)
 		}
 	}

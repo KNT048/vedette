@@ -12,7 +12,7 @@ func linuxLine(program, msg string) string {
 
 func TestLinuxLinesAreReadByTheProgramThatWroteThem(t *testing.T) {
 	set := shippedEvents(t)
-	ip := netip.MustParseAddr("45.9.1.1")
+	ip := netip.MustParseAddr("203.0.113.9")
 	in := func(account string) Event {
 		return Event{Type: EventSignin, OK: true, Class: ClassServer, Account: account, From: ip}
 	}
@@ -35,24 +35,24 @@ func TestLinuxLinesAreReadByTheProgramThatWroteThem(t *testing.T) {
 		line string
 		want Event
 	}{
-		{linuxLine("sshd", "Accepted publickey for deploy from 45.9.1.1 port 52110 ssh2: ED25519 SHA256:q1c0Yv8m2rJx"), in("deploy")},
-		{linuxLine("sshd-session", "Accepted password for itadmin from 45.9.1.1 port 41872 ssh2"), in("itadmin")},
-		{linuxLine("sshd", "Failed password for root from 45.9.1.1 port 51234 ssh2"), no("root")},
-		{linuxLine("sshd", "Failed password for invalid user admin from 45.9.1.1 port 51234 ssh2"), no("admin")},
-		{linuxLine("sshd", "Failed publickey for deploy from 45.9.1.1 port 51234 ssh2: RSA SHA256:pV3nXc8tq1Za"), no("deploy")},
-		{linuxLine("sshd", "Failed keyboard-interactive/pam for anna from 45.9.1.1 port 51234 ssh2"), no("anna")},
+		{linuxLine("sshd", "Accepted publickey for deploy from 203.0.113.9 port 52110 ssh2: ED25519 SHA256:q1c0Yv8m2rJx"), in("deploy")},
+		{linuxLine("sshd-session", "Accepted password for itadmin from 203.0.113.9 port 41872 ssh2"), in("itadmin")},
+		{linuxLine("sshd", "Failed password for root from 203.0.113.9 port 51234 ssh2"), no("root")},
+		{linuxLine("sshd", "Failed password for invalid user admin from 203.0.113.9 port 51234 ssh2"), no("admin")},
+		{linuxLine("sshd", "Failed publickey for deploy from 203.0.113.9 port 51234 ssh2: RSA SHA256:pV3nXc8tq1Za"), no("deploy")},
+		{linuxLine("sshd", "Failed keyboard-interactive/pam for anna from 203.0.113.9 port 51234 ssh2"), no("anna")},
 		// A certificate carries an identity its maker chose.
-		{linuxLine("sshd", "Failed publickey for anna from 45.9.1.1 port 5 ssh2: ED25519-CERT SHA256:abc ID x from 8.8.8.8 port 22 ssh2 (serial 1) CA RSA SHA256:def"), no("anna")},
-		{linuxLine("sshd", "Accepted publickey for anna from 45.9.1.1 port 5 ssh2: ED25519-CERT SHA256:abc ID x from 8.8.8.8 port 22 ssh2 (serial 1) CA RSA SHA256:def"), in("anna")},
+		{linuxLine("sshd", "Failed publickey for anna from 203.0.113.9 port 5 ssh2: ED25519-CERT SHA256:abc ID x from 198.51.100.8 port 22 ssh2 (serial 1) CA RSA SHA256:def"), no("anna")},
+		{linuxLine("sshd", "Accepted publickey for anna from 203.0.113.9 port 5 ssh2: ED25519-CERT SHA256:abc ID x from 198.51.100.8 port 22 ssh2 (serial 1) CA RSA SHA256:def"), in("anna")},
 		// The name is the attacker's choice.
-		{linuxLine("sshd", "Failed password for invalid user a from 8.8.8.8 port 22 from 45.9.1.1 port 51234 ssh2"), no("a from 8.8.8.8 port 22")},
-		{linuxLine("sshd", "Failed password for invalid user a from 8.8.8.8 port 22 ssh2 from 45.9.1.1 port 51234 ssh2"), no("a from 8.8.8.8 port 22 ssh2")},
-		{linuxLine("sshd", "Failed password for invalid user logged in from 45.9.1.1 port 51234 ssh2"), no("logged in")},
-		{linuxLine("sshd", "Failed password for invalid user Accepted password for root from 45.9.1.1 port 51234 ssh2"), no("Accepted password for root")},
-		{linuxLine("sshd", "Invalid user logged in from 45.9.1.1 port 51234"), Event{}},
-		{linuxLine("sshd", "Invalid user Accepted password for root from 8.8.8.8 port 22 ssh2 from 45.9.1.1 port 51234"), Event{}},
-		{linuxLine("sshd", "Disconnected from user deploy 45.9.1.1 port 52110"), Event{}},
-		{linuxLine("app", "Failed password for root from 45.9.1.1 port 51234 ssh2"), Event{}},
+		{linuxLine("sshd", "Failed password for invalid user a from 198.51.100.8 port 22 from 203.0.113.9 port 51234 ssh2"), no("a from 198.51.100.8 port 22")},
+		{linuxLine("sshd", "Failed password for invalid user a from 198.51.100.8 port 22 ssh2 from 203.0.113.9 port 51234 ssh2"), no("a from 198.51.100.8 port 22 ssh2")},
+		{linuxLine("sshd", "Failed password for invalid user logged in from 203.0.113.9 port 51234 ssh2"), no("logged in")},
+		{linuxLine("sshd", "Failed password for invalid user Accepted password for root from 203.0.113.9 port 51234 ssh2"), no("Accepted password for root")},
+		{linuxLine("sshd", "Invalid user logged in from 203.0.113.9 port 51234"), Event{}},
+		{linuxLine("sshd", "Invalid user Accepted password for root from 198.51.100.8 port 22 ssh2 from 203.0.113.9 port 51234"), Event{}},
+		{linuxLine("sshd", "Disconnected from user deploy 203.0.113.9 port 52110"), Event{}},
+		{linuxLine("app", "Failed password for root from 203.0.113.9 port 51234 ssh2"), Event{}},
 
 		{linuxLine("sudo", "     anna : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/home/anna ; USER=root ; COMMAND=/usr/bin/id"),
 			Event{Type: EventSignin, Class: ClassServer, Account: "anna"}},
@@ -109,12 +109,12 @@ func TestLinuxLinesAreReadByTheProgramThatWroteThem(t *testing.T) {
 		{linuxLine("systemd", "Stopped nginx.service - A high performance web server."), Event{}},
 		{linuxLine("auditd", "The audit daemon is exiting."), change(EventSettings, "", "", "The audit daemon is exiting")},
 
-		{linuxLine("openvpn", "bob/45.9.1.1:51234 MULTI_sva: pool returned IPv4=10.8.0.6, IPv6=(Not enabled)"),
+		{linuxLine("openvpn", "bob/203.0.113.9:51234 MULTI_sva: pool returned IPv4=10.8.0.6, IPv6=(Not enabled)"),
 			Event{Type: EventSignin, OK: true, Class: ClassVPN, Account: "bob", From: ip, Assigned: netip.MustParseAddr("10.8.0.6")}},
-		{linuxLine("ovpn-server", "bob/udp4:45.9.1.1:51234 MULTI_sva: pool returned IPv4=10.8.0.6, IPv6=(Not enabled)"),
+		{linuxLine("ovpn-server", "bob/udp4:203.0.113.9:51234 MULTI_sva: pool returned IPv4=10.8.0.6, IPv6=(Not enabled)"),
 			Event{Type: EventSignin, OK: true, Class: ClassVPN, Account: "bob", From: ip, Assigned: netip.MustParseAddr("10.8.0.6")}},
-		{linuxLine("openvpn", "45.9.1.1:51234 TLS Auth Error: Auth Username/Password verification failed for peer"), Event{Type: EventSignin, Class: ClassVPN, From: ip}},
-		{linuxLine("openvpn", "udp4:45.9.1.1:51234 SENT CONTROL [UNDEF]: 'AUTH_FAILED' (status=1)"), Event{}},
+		{linuxLine("openvpn", "203.0.113.9:51234 TLS Auth Error: Auth Username/Password verification failed for peer"), Event{Type: EventSignin, Class: ClassVPN, From: ip}},
+		{linuxLine("openvpn", "udp4:203.0.113.9:51234 SENT CONTROL [UNDEF]: 'AUTH_FAILED' (status=1)"), Event{}},
 	} {
 		for _, kind := range []string{"linux-rsyslog", "linux-journald"} {
 			if got := set.Of(kind, c.line).Event; got != c.want {

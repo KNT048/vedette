@@ -234,7 +234,7 @@ function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: stri
           {strong ? <SeverityChip severity={s.level} /> : null}
           <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
-          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
+          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('logs:lines.label')}</ExpandToggle> : null}
           {s.line && open ? <StoredLines refs={[s.line]} /> : null}
           {onNotUs ? <Button size="sm" className="mt-1" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
         </div>

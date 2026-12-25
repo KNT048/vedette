@@ -33,7 +33,10 @@ describe('logs: AI watch', () => {
 
   it('lists its notes newest first, the AI\'s words marked as the AI\'s, the incident it is part of a link', async () => {
     await open()
-    const [first, second] = notes()
+    const times = notes().map((n) => Date.parse(n.querySelector('time')!.dateTime))
+    expect(times).toEqual([...times].sort((x, y) => y - x))
+    const first = notes()[0]!
+    const second = notes().find((n) => n.textContent!.includes('data leaving'))
     expect(first).toHaveTextContent('Nobody needed')
     expect(within(second!).getByText('Needs you now: data leaving')).toBeInTheDocument()
     expect(within(second!).getByText('AI-generated · review before use')).toBeInTheDocument()
@@ -45,7 +48,7 @@ describe('logs: AI watch', () => {
 
   it('opens the lines a note rests on', async () => {
     await open()
-    const jonas = notes()[1]!
+    const jonas = notes().find((n) => n.textContent!.includes('jonas read'))!
     await userEvent.click(within(jonas).getByRole('button', { name: /^5 lines of the note of / }))
     expect(await within(jonas).findAllByLabelText('Log line')).toHaveLength(5)
   })

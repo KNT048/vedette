@@ -24,6 +24,7 @@ describe('notify: the AI check of an incident', () => {
     await open('in-acc-takeover')
     const c = await block()
     expect(screen.getByRole('link', { name: /^AI check at .*: attack$/ })).toHaveAttribute('href', '#ai-check')
+    expect(screen.getAllByRole('button', { name: /^Log line of / })[0]).toHaveTextContent('Log line')
     expect(within(c).getByText('Attack')).toBeInTheDocument()
     expect(within(c).getByText('AI-generated · review before use')).toBeInTheDocument()
     expect(c).toHaveTextContent('Somebody guessed the password of admin')

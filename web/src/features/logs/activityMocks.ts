@@ -21,7 +21,9 @@ function rawLine(src: string, r: Spec, ts: Date): string {
   const t = ts.toISOString().slice(0, 19)
   if (src === 'ls-1') return `date=${t.slice(0, 10)} time=${t.slice(11)} type="event" subtype="${r.type === 'signin' ? 'user' : 'system'}" action="${r.type ?? 'signin'}" status="${r.ok === false ? 'failed' : 'success'}"${r.who ? ` user="${quote(r.who)}"` : ''}${r.from ? ` srcip=${r.from}` : ''}`
   if (src === 'ls-2') return `system,info,account user ${r.who ?? '-'} ${r.ok === false ? 'login failure' : 'logged in'} from ${r.from ?? '-'} via winbox`
-  const id = r.type === 'signin' ? (r.ok === false ? 4625 : 4624) : r.type === 'account_added' ? 4720 : r.type === 'noticed' ? 5145 : 4732
+  // what the AI noticed is no line of its own: the step cites the transfer it read
+  if (r.type === 'noticed') return `<14>${t} ${SOURCE[src] ?? src} MSWinEventLog 5156: The Windows Filtering Platform has permitted a connection. Source Address: ${r.from ?? '-'} Destination Address: 192.0.2.188 Destination Port: 443 Bytes Sent: 1932735283`
+  const id = r.type === 'signin' ? (r.ok === false ? 4625 : 4624) : r.type === 'account_added' ? 4720 : 4732
   return `<14>${t} ${SOURCE[src] ?? src} MSWinEventLog ${id}: ${r.text}${r.who ? ` Account Name: ${r.who}` : ''}${r.from ? ` Source Network Address: ${r.from}` : ''}`
 }
 

@@ -90,7 +90,7 @@ const lastAt = (incident: string) => Date.parse(storyOf(incident)?.steps.at(-1)?
 const result = (at: number, more: Partial<LogCheckResult>): LogCheckResult => ({ at: iso(Math.min(at, Date.now())), verdict: 'unclear', found_nothing: false, text: '', points: [], not_checked: [], after: 0, model: 'qwen3:8b', tokens: 18_400, ...more })
 const done = (r: LogCheckResult): Partial<LogCheck> => ({ state: 'done', result: r })
 
-const NOTICED_SAYS = 'jonas read 412 files on SRV-FILE in ten minutes in the middle of the night, and SRV-FILE then sent 1.8 GB to 192.0.2.188.'
+const NOTICED_SAYS = 'jonas read 412 files on SRV-FILE in ten minutes, and SRV-FILE then sent 1.8 GB to 192.0.2.188.'
 
 /** The check of each sample incident as the box would hold it before anybody presses a button. */
 const SAMPLE: Record<string, () => Partial<LogCheck>> = {
@@ -207,7 +207,7 @@ function finishLook() {
 function watch(offset: number, limit: number): LogWatch {
   finishLook()
   const w = logWatchStore.get()
-  const notes = [...w.added, ...(w.sample ? sampleNotes() : [])]
+  const notes = [...w.added, ...(w.sample ? sampleNotes() : [])].sort((a, b) => b.at.localeCompare(a.at))
   const why = stopped('log-digest')
   const last = notes.find((n) => n.state === 'done')
   const looked = !!last

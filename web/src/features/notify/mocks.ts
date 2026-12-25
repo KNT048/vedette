@@ -100,7 +100,7 @@ export function accessIncidents(): StoredIncident[] {
   type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
   const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
     const id = ++n
-    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.${extra.source_id ?? 'ls-1'}.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
   }
   type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
   const make = ({ steps, ...f }: Fields): StoredIncident => {

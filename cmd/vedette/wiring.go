@@ -466,8 +466,8 @@ type findingsFeeds struct {
 }
 
 // distroFirstLoad is feeds' DistroFirstLoad as findings reads it.
-func distroFirstLoad(ctx context.Context, st *feeds.Store) (map[string]findings.DistroLoad, error) {
-	got, err := st.DistroFirstLoad(ctx, time.Now())
+func distroFirstLoad(ctx context.Context, st *feeds.Store, now time.Time) (map[string]findings.DistroLoad, error) {
+	got, err := st.DistroFirstLoad(ctx, now)
 	if err != nil {
 		return nil, err
 	}
@@ -730,13 +730,19 @@ func (c *vulnCache) noteAsk(ctx context.Context) {
 	if _, person := server.PrincipalFrom(ctx); !person {
 		return
 	}
-	now := time.Now()
-	if c.now != nil {
-		now = c.now()
-	}
+	now := c.clock()
 	c.mu.Lock()
 	c.askedAt = now
 	c.mu.Unlock()
+}
+
+// now is the moment a feed's age is read at: the clock of the kept data, so one read of the feeds never mixes two clocks (a measurement
+// on a copy of a database runs at the time the copy was taken).
+func (a findingsFeeds) now() time.Time {
+	if a.cache == nil {
+		return time.Now()
+	}
+	return a.cache.clock()
 }
 
 func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
@@ -1044,7 +1050,7 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 		for i, v := range more {
 			cves[i] = v.CVE
 		}
-		outside, err := a.st.OutsideWindow(ctx, cves, time.Now())
+		outside, err := a.st.OutsideWindow(ctx, cves, a.now())
 		if err != nil {
 			return nil, err
 		}
@@ -1245,7 +1251,7 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 		cves[i], at[v.CVE] = v.CVE, i
 		vulns[i].Lines, vulns[i].LineCovers, vulns[i].LineSupport = nil, nil, nil // a copy of a cached entry shares its slices
 	}
-	now := time.Now()
+	now := a.now()
 	rows, covers, support, err := a.st.LineData(ctx, cves, now)
 	if err != nil {
 		return err
@@ -1417,15 +1423,12 @@ const distroFreshTTL = time.Minute
 // distroFresh is feeds' DistroFresh as findings reads it, read again when its stamp changes or after distroFreshTTL while the kept data
 // is shared (a.cache): what the files list is decoded once for all the match sets of a pass.
 func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.DistroFresh, error) {
-	now := time.Now()
+	now := a.now()
 	stamp, err := a.st.DistroFreshStamp(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if c := a.cache; c != nil {
-		if c.now != nil {
-			now = c.now()
-		}
 		c.mu.Lock()
 		if c.fresh != nil && c.freshStamp == stamp && now.Sub(c.freshAt) < distroFreshTTL && !now.Before(c.freshAt) {
 			out := c.fresh
@@ -1494,10 +1497,10 @@ type distroState struct {
 func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	var d distroState
 	var err error
-	if d.loading, err = a.st.DistroLoading(ctx, time.Now()); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
+	if d.loading, err = a.st.DistroLoading(ctx, a.now()); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
 		return d, err
 	}
-	if d.on, err = a.st.DistroOn(ctx, time.Now()); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
+	if d.on, err = a.st.DistroOn(ctx, a.now()); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
 		return d, err
 	}
 	if d.kept, err = a.st.DistroKept(ctx); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
@@ -1506,7 +1509,7 @@ func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
 	if d.fresh, err = a.distroFresh(ctx); err != nil { // a distribution whose data is fresh: its silence about a release it holds decides
 		return d, err
 	}
-	d.first, err = distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
+	d.first, err = distroFirstLoad(ctx, a.st, a.now()) // a distribution whose first download is to come: its packages wait for it
 	return d, err
 }
 

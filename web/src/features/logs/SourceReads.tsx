@@ -15,10 +15,13 @@ export function ReadsLine({ s, onOpen }: { s: LogSource; onOpen: () => void }) {
   const { t } = useTranslation('logs')
   // the box has not said it yet (a list read before an update of the box)
   if (!s.coverage) return null
+  const over = s.coverage.over_24h > 0
+  // the name starts with the words shown, so that speech input finds the button by them
+  const words = `${t(`reads.${s.coverage.reads}`)}${over ? `, ${t('reads.over')}` : ''}`
   return (
-    <button type="button" aria-label={t('reads.open', { name: s.name })} onClick={(e) => { e.stopPropagation(); onOpen() }}
+    <button type="button" aria-label={t('reads.open', { words, name: s.name })} onClick={(e) => { e.stopPropagation(); onOpen() }}
       className="w-fit rounded-xs text-left text-caption text-muted underline decoration-faint decoration-dotted underline-offset-4 hover:text-accent hover:decoration-accent">
-      {t(`reads.${s.coverage.reads}`)}{s.coverage.over_24h > 0 ? <span className="text-warn">, {t('reads.over')}</span> : null}
+      {t(`reads.${s.coverage.reads}`)}{over ? <span className="text-warn">, {t('reads.over')}</span> : null}
     </button>
   )
 }

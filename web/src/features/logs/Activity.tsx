@@ -155,7 +155,7 @@ export function ActivityView({ sources }: { sources: { id: string; name: string 
   const notUs = (r: ActivityItem) => { setOpen(null); setReporting(r) }
   const need = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const time = (r: ActivityItem) => (
-    <OpenTime time={fmtDateTime(r.at)} label={t('activity.row.open', { text: r.text })} onOpen={() => setOpen(r)} className="whitespace-nowrap text-meta tabular-nums text-muted" />
+    <OpenTime time={fmtDateTime(r.at)} label={t('activity.row.open', { time: fmtDateTime(r.at), text: r.text })} onOpen={() => setOpen(r)} className="whitespace-nowrap text-meta tabular-nums text-muted" />
   )
   // In the steps of one incident each step can be disowned where it stands (a list of sign-ins the box asks about).
   const stepAction = (r: ActivityItem) => (story && canReport(r)

@@ -477,7 +477,7 @@
       "empty": "The steps of this incident are no longer kept"
     },
     "row": {
-      "open": "Details of {{text}}",
+      "open": "{{time}}, details of {{text}}",
       "title": "What happened",
       "facts": "Details",
       "when": "When",
@@ -525,7 +525,7 @@
     "signins": "Reads sign-ins only",
     "none": "Reads no sign-ins yet",
     "over": "some not kept",
-    "open": "What Vedette reads from {{name}}",
+    "open": "{{words}}: details for {{name}}",
     "title": "What Vedette reads: {{name}}",
     "facts": "Last seen",
     "signin": "Accepted sign-in",

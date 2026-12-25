@@ -25,7 +25,7 @@ async function open(coverage: Partial<SourceCoverage> = {}) {
   stubSources(coverage)
   const u = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
   renderApp('/logs?tab=sources')
-  await u.click(await screen.findByRole('button', { name: 'What Vedette reads from FW-HQ' }))
+  await u.click(await screen.findByRole('button', { name: /details for FW-HQ$/ }))
   return { u, d: within(await screen.findByRole('dialog', { name: 'What Vedette reads: FW-HQ' })) }
 }
 

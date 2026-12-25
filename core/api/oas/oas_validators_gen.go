@@ -125740,6 +125740,16 @@ func (s LogsGetLogsKnownOKItemsItemKind) Validate() error {
 		return nil
 	case "scan":
 		return nil
+	case "ai_break_in":
+		return nil
+	case "ai_takeover":
+		return nil
+	case "ai_data_leaving":
+		return nil
+	case "ai_malware":
+		return nil
+	case "ai_logging_off":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

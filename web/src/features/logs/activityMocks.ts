@@ -87,6 +87,7 @@ const allRows = () => [...rows.get(), ...storyRows()]
 const known = collection<KnownItem[]>('logs_known', () => [
   { id: 'k-1', kind: 'signin', source_id: 'ls-1', source_name: 'FW-HQ', account: 'anna', address: '203.0.113.24', device: null, until: daysAgo(-70), created_at: daysAgo(20), created_by: 'it@acme.example' },
   { id: 'k-2', kind: 'scan', source_id: 'ls-1', source_name: 'FW-HQ', account: null, address: '192.168.10.31', device: null, until: daysAgo(-50), created_at: daysAgo(40), created_by: 'admin@acme.example' },
+  { id: 'k-3', kind: 'ai_data_leaving', source_id: 'ls-4', source_name: 'SRV-FILE', account: 'backup-svc', address: null, device: null, until: daysAgo(-60), created_at: daysAgo(30), created_by: 'it@acme.example' },
 ], () => [])
 
 const deviceAt = (address: string | null) => {

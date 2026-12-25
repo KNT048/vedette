@@ -226601,7 +226601,9 @@ type LogsGetLogsKnownOKItemsItem struct {
 	// The one inventory device with that address.
 	Device NilLogsGetLogsKnownOKItemsItemDevice `json:"device"`
 	ID     string                               `json:"id"`
-	// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+	// Signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*:
+	// what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address,
+	// else the source.
 	Kind       LogsGetLogsKnownOKItemsItemKind `json:"kind"`
 	SourceID   string                          `json:"source_id"`
 	SourceName string                          `json:"source_name"`
@@ -226733,12 +226735,19 @@ func (s *LogsGetLogsKnownOKItemsItemDevice) SetName(val string) {
 	s.Name = val
 }
 
-// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+// Signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*:
+// what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address,
+// else the source.
 type LogsGetLogsKnownOKItemsItemKind string
 
 const (
-	LogsGetLogsKnownOKItemsItemKindSignin LogsGetLogsKnownOKItemsItemKind = "signin"
-	LogsGetLogsKnownOKItemsItemKindScan   LogsGetLogsKnownOKItemsItemKind = "scan"
+	LogsGetLogsKnownOKItemsItemKindSignin        LogsGetLogsKnownOKItemsItemKind = "signin"
+	LogsGetLogsKnownOKItemsItemKindScan          LogsGetLogsKnownOKItemsItemKind = "scan"
+	LogsGetLogsKnownOKItemsItemKindAiBreakIn     LogsGetLogsKnownOKItemsItemKind = "ai_break_in"
+	LogsGetLogsKnownOKItemsItemKindAiTakeover    LogsGetLogsKnownOKItemsItemKind = "ai_takeover"
+	LogsGetLogsKnownOKItemsItemKindAiDataLeaving LogsGetLogsKnownOKItemsItemKind = "ai_data_leaving"
+	LogsGetLogsKnownOKItemsItemKindAiMalware     LogsGetLogsKnownOKItemsItemKind = "ai_malware"
+	LogsGetLogsKnownOKItemsItemKindAiLoggingOff  LogsGetLogsKnownOKItemsItemKind = "ai_logging_off"
 )
 
 // AllValues returns all LogsGetLogsKnownOKItemsItemKind values.
@@ -226746,6 +226755,11 @@ func (LogsGetLogsKnownOKItemsItemKind) AllValues() []LogsGetLogsKnownOKItemsItem
 	return []LogsGetLogsKnownOKItemsItemKind{
 		LogsGetLogsKnownOKItemsItemKindSignin,
 		LogsGetLogsKnownOKItemsItemKindScan,
+		LogsGetLogsKnownOKItemsItemKindAiBreakIn,
+		LogsGetLogsKnownOKItemsItemKindAiTakeover,
+		LogsGetLogsKnownOKItemsItemKindAiDataLeaving,
+		LogsGetLogsKnownOKItemsItemKindAiMalware,
+		LogsGetLogsKnownOKItemsItemKindAiLoggingOff,
 	}
 }
 
@@ -226755,6 +226769,16 @@ func (s LogsGetLogsKnownOKItemsItemKind) MarshalText() ([]byte, error) {
 	case LogsGetLogsKnownOKItemsItemKindSignin:
 		return []byte(s), nil
 	case LogsGetLogsKnownOKItemsItemKindScan:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiBreakIn:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiTakeover:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiDataLeaving:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiMalware:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiLoggingOff:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -226769,6 +226793,21 @@ func (s *LogsGetLogsKnownOKItemsItemKind) UnmarshalText(data []byte) error {
 		return nil
 	case LogsGetLogsKnownOKItemsItemKindScan:
 		*s = LogsGetLogsKnownOKItemsItemKindScan
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiBreakIn:
+		*s = LogsGetLogsKnownOKItemsItemKindAiBreakIn
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiTakeover:
+		*s = LogsGetLogsKnownOKItemsItemKindAiTakeover
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiDataLeaving:
+		*s = LogsGetLogsKnownOKItemsItemKindAiDataLeaving
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiMalware:
+		*s = LogsGetLogsKnownOKItemsItemKindAiMalware
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiLoggingOff:
+		*s = LogsGetLogsKnownOKItemsItemKindAiLoggingOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

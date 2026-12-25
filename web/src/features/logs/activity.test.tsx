@@ -184,13 +184,22 @@ describe('logs: activity', () => {
       http.delete('*/logs/known/:id', ({ params }) => { gone.push(String(params.id)); known = []; return new HttpResponse(null, { status: 204 }) }),
     )
     const { u } = await open()
-    await u.click(screen.getByRole('button', { name: 'Remembered sign-ins' }))
-    const d = within(await screen.findByRole('dialog', { name: 'Remembered sign-ins' }))
+    await u.click(screen.getByRole('button', { name: 'Remembered answers' }))
+    const d = within(await screen.findByRole('dialog', { name: 'Remembered answers' }))
     expect(await d.findByText('anna signs in from 203.0.113.24')).toBeInTheDocument()
     await expectNoA11yViolations()
     await u.click(d.getByRole('button', { name: 'Remove: anna signs in from 203.0.113.24' }))
     await waitFor(() => expect(gone).toEqual(['k-1']))
     expect(await d.findByText(/Nothing remembered yet/)).toBeInTheDocument()
+  })
+
+  it('what was said to be expected of the AI\'s findings is listed and removable with the sign-ins', async () => {
+    const { u } = await open()
+    await u.click(screen.getByRole('button', { name: 'Remembered answers' }))
+    const d = within(await screen.findByRole('dialog', { name: 'Remembered answers' }))
+    expect(await d.findByText('Expected for backup-svc: data leaving')).toBeInTheDocument()
+    await u.click(d.getByRole('button', { name: 'Remove: Expected for backup-svc: data leaving' }))
+    await waitFor(() => expect(d.queryByText('Expected for backup-svc: data leaving')).toBeNull())
   })
 
   it('the sample data has a week of a small office and the steps of the sample incidents, each with the line its step points to', async () => {

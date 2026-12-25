@@ -197,7 +197,8 @@ export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: 
 export const LinesResponse = z.object({ items: z.array(LogEvent).describe('The stored lines whose id, source and time all match; a line that is no longer kept is left out') })
 /** What a person said is theirs: it is not asked about again until it runs out. */
 export const KnownItem = z.object({
-  id: z.string(), kind: z.enum(['signin', 'scan']).describe('signin: this account signs in from there; scan: this computer is meant to look at the others'),
+  id: z.string(), kind: z.enum(['signin', 'scan', 'ai_break_in', 'ai_takeover', 'ai_data_leaving', 'ai_malware', 'ai_logging_off'])
+    .describe('signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*: what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address, else the source'),
   source_id: z.string(), source_name: z.string(), account: z.string().nullable(),
   address: z.string().nullable().describe('null = from any address'), device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
   until: iso, created_at: iso, created_by: z.string(),

@@ -71,24 +71,41 @@ func insertSecRow(ctx context.Context, tx *sql.Tx, r story.Row) (id, seq int64, 
 	if seq, err = nextSeq(ctx, tx, 1); err != nil {
 		return 0, 0, err
 	}
-	detail, err := detailOfRow(r)
-	if err != nil {
+	ps := newPrepared(tx)
+	defer ps.close()
+	if err := insertSec(ctx, ps, r, seq, ""); err != nil {
 		return 0, 0, err
 	}
-	lineAt := ""
-	if !r.LineAt.IsZero() {
-		lineAt = store.FormatTS(r.LineAt)
-	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO logs_sec_events (seq, first_at, at, source_id, type, ok, class, action, admin, account, who, from_ip, object, detail, count, line_first, line_last, line_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, seq, store.FormatTS(r.FirstAt), store.FormatTS(r.At), r.SourceID, r.Type, r.OK, r.Class, r.Action, r.Admin,
-		r.Account, r.Who, addrText(r.From), r.Object, detail, max(r.Count, 1), r.LineFirst, r.LineLast, lineAt)
-	if err != nil {
-		return 0, 0, fmt.Errorf("logs: storing an event: %w", err)
-	}
-	if id, err = res.LastInsertId(); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM logs_sec_events WHERE seq = ?`, seq).Scan(&id); err != nil {
 		return 0, 0, fmt.Errorf("logs: storing an event: %w", err)
 	}
 	return id, seq, nil
+}
+
+func lineAtText(r story.Row) string {
+	if r.LineAt.IsZero() {
+		return ""
+	}
+	return store.FormatTS(r.LineAt)
+}
+
+// insertSec writes a new row with the change counter seq; fold "" for one that no other line joins.
+func insertSec(ctx context.Context, ps *prepared, r story.Row, seq int64, fold string) error {
+	detail, err := detailOfRow(r)
+	if err != nil {
+		return err
+	}
+	var key any
+	if fold != "" {
+		key = fold
+	}
+	_, err = ps.exec(ctx, `INSERT INTO logs_sec_events (seq, first_at, at, source_id, type, ok, class, action, admin, account, who, from_ip, object, detail, count, line_first, line_last, line_at, fold)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, seq, store.FormatTS(r.FirstAt), store.FormatTS(r.At), r.SourceID, r.Type, r.OK, r.Class, r.Action, r.Admin,
+		r.Account, r.Who, addrText(r.From), r.Object, detail, max(r.Count, 1), r.LineFirst, r.LineLast, lineAtText(r), key)
+	if err != nil {
+		return fmt.Errorf("logs: storing an event: %w", err)
+	}
+	return nil
 }
 
 const secColumns = `id, seq, first_at, at, source_id, type, ok, class, action, admin, account, who, from_ip, object, detail, count, line_first, line_last, line_at`
@@ -99,6 +116,11 @@ func secRows(ctx context.Context, db querier, q string, args ...any) ([]story.Ro
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading events: %w", err)
 	}
+	return scanSec(rows)
+}
+
+// scanSec reads and closes the rows of a query of secColumns.
+func scanSec(rows *sql.Rows) ([]story.Row, error) {
 	defer func() { _ = rows.Close() }()
 	var out []story.Row
 	for rows.Next() {
@@ -152,6 +174,17 @@ func secAfter(ctx context.Context, db querier, cursor int64, limit int) ([]story
 // secUpTo reads the rows of the time since since that the rules have seen (up to the cursor), in the order of their lines.
 func secUpTo(ctx context.Context, db querier, cursor int64, since time.Time) ([]story.Row, error) {
 	return secRows(ctx, db, `SELECT `+secColumns+` FROM logs_sec_events WHERE at >= ? AND seq <= ? ORDER BY seq`, store.FormatTS(since), cursor)
+}
+
+// volumeExec runs one statement in a transaction of logs.db.
+func (s *Service) volumeExec(ctx context.Context, q string, args ...any) error {
+	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, q, args...)
+		return err
+	}); err != nil {
+		return fmt.Errorf("logs: writing events: %w", err)
+	}
+	return nil
 }
 
 // Coverage is what the box reads from a source besides connections, and when it last did (SourceCoverage of contract.ts).

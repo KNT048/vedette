@@ -369,7 +369,7 @@ func TestTheListenerJobIsNotTheHousekeepingOne(t *testing.T) {
 			t.Error("the siem job must not be housekeeping")
 		}
 	}
-	if len(names) != 4 { // purge, syslog, anomaly (L3), siem (L5)
+	if len(names) != 5 { // purge, syslog, anomaly (L3), stories, siem (L5)
 		t.Errorf("jobs %v", names)
 	}
 }

@@ -1,0 +1,365 @@
+package story
+
+import (
+	"fmt"
+	"hash/fnv"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/modules/logs/signature"
+)
+
+// stepKey is the same for the rows that are one step: the same act of the same person, however many lines and rows it took.
+func stepKey(a actor, r *Row) string {
+	parts := []string{r.Type, fmt.Sprint(r.OK), r.Class, r.Action, a.who, linkAddr(r.From), r.Object, r.SourceID}
+	switch {
+	case r.Type == signature.EventSignin && !r.OK:
+		parts[4] = "" // the names tried are one step
+	case r.Type == RowListed && r.Listed != nil:
+		parts = append(parts, r.Listed.Dest)
+	case r.Type == RowAnswer && r.Answer != nil:
+		parts = append(parts, r.Answer.Value, r.Answer.By)
+	}
+	h := fnv.New64a()
+	for _, p := range parts {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+	}
+	return fmt.Sprintf("s%016x", h.Sum64())
+}
+
+// addStep puts a row into the steps of a story, joined to the step it repeats, and returns the step.
+func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
+	key := stepKey(a, r)
+	if s.State.Seen == nil {
+		s.State.Seen = map[string]*StepRows{}
+	}
+	rows := s.State.Seen[key]
+	if rows == nil {
+		rows = &StepRows{}
+		s.State.Seen[key] = rows
+	}
+	joined := *r
+	joined.Count = rows.add(r.ID, max(r.Count, 1))
+	if r.Type == signature.EventSignin && !r.OK {
+		for _, t := range append(slices.Clone(r.Tried), r.Account) {
+			switch {
+			case t == "" || slices.ContainsFunc(rows.Names, func(n string) bool { return signature.NormAccount(n) == signature.NormAccount(t) }):
+			case len(rows.Names) < MaxTried:
+				rows.Names = append(rows.Names, t)
+			default:
+				rows.More = true
+			}
+		}
+		rows.More = rows.More || r.MoreTried
+		joined.Tried, joined.MoreTried = rows.Names, rows.More
+	}
+
+	if r.SourceID != "" && len(s.Sources) < MaxSources && !slices.Contains(s.Sources, r.SourceID) {
+		s.Sources = append(s.Sources, r.SourceID)
+	}
+	for _, in := range []netip.Addr{a.computer, r.From, r.Assigned} {
+		if in.IsValid() && !e.public(in) && !e.w.Shared(in) && len(s.Inside) < MaxSources && !slices.Contains(s.Inside, in) {
+			s.Inside = append(s.Inside, in)
+		}
+	}
+
+	text := StepText(joined, e.w)
+	switch {
+	case a.two:
+		text = cut(text+" (two sessions of this account: which one is not in the line)", 300)
+	case a.hidden:
+		text = cut(text+" (the address is hidden behind a shared one)", 300)
+	case a.computer.IsValid() && r.Type != signature.EventSession:
+		text = cut(text+" (VPN session from "+addrName(e.w, a.addr)+")", 300)
+	}
+
+	i := slices.IndexFunc(s.Steps, func(x Step) bool { return x.Key == key })
+	var st Step
+	if i < 0 {
+		st = Step{Key: key, At: r.At, Type: r.Type, SourceID: r.SourceID, Account: clean(r.Account, 64), Address: a.addr}
+		if !r.FirstAt.IsZero() && r.FirstAt.Before(st.At) {
+			st.At = r.FirstAt
+		}
+		if r.Type == signature.EventSignin && !r.OK {
+			st.Account = ""
+		}
+	} else {
+		st = s.Steps[i]
+		s.Steps = slices.Delete(s.Steps, i, i+1)
+	}
+	if !r.FirstAt.IsZero() && r.FirstAt.Before(st.At) {
+		st.At = r.FirstAt
+	}
+	st.N, st.Text, st.Level = joined.Count, text, max(st.Level, lv)
+	if st.N > 1 && r.At.After(st.At) {
+		st.Until = r.At
+	}
+	if r.LineLast != 0 && !r.LineAt.Before(st.LineAt) {
+		st.Line, st.LineAt = r.LineLast, r.LineAt
+	}
+
+	at, _ := slices.BinarySearchFunc(s.Steps, st.At, func(x Step, t time.Time) int {
+		if x.At.After(t) {
+			return 1
+		}
+		return -1
+	})
+	s.Steps = slices.Insert(s.Steps, at, st)
+	if st.At.Before(s.First) {
+		s.First = st.At
+	}
+	if len(s.Steps) > MaxSteps {
+		// The least serious and oldest goes; the step at hand stays.
+		out := -1
+		for j, x := range s.Steps {
+			if j != at && (out < 0 || x.Level < s.Steps[out].Level && x.Level < LevelMedium) {
+				out = j
+			}
+		}
+		delete(s.State.Seen, s.Steps[out].Key)
+		s.Steps = slices.Delete(s.Steps, out, out+1)
+		s.MoreSteps++
+		if out < at {
+			at--
+		}
+	}
+	return &s.Steps[at]
+}
+
+// pairText is the step of the story that asks about who signed in while a source was learned.
+func pairText(p Pair, n Names) string {
+	who := quoted(p.Who)
+	days := "1 day"
+	if p.Days > 1 {
+		days = fmt.Sprintf("%d days", p.Days)
+	}
+	return cut(who+" signed in from "+addrName(n, p.From)+" on "+days, 300)
+}
+
+// phrase is what a kind of sensitive step did, for a title.
+func phrase(k Kind) string {
+	switch k.Kind {
+	case kindStops:
+		return "deleted backups or stopped virtual machines"
+	case kindLogs:
+		return "switched off logging"
+	case kindAccount:
+		if k.Plain {
+			return "added an account"
+		}
+		return "added an administrator"
+	case kindRights:
+		return "changed administrator rights"
+	case kindExport:
+		return "downloaded the settings"
+	case kindAccess:
+		return "opened new access"
+	case kindMgmt:
+		return "changed DNS or remote management"
+	case kindScript:
+		return "added a scheduled job"
+	case kindScan:
+		return "tried the other devices on your network"
+	case kindMoved:
+		return "changed where logs go"
+	}
+	return "changed something"
+}
+
+// meaning is why a kind of step matters.
+var meaning = map[string]string{
+	kindStops:   "Without backups and snapshots you cannot get your files back after ransomware.",
+	kindLogs:    "Without logs nobody can see what happens next.",
+	kindAccount: "A new account is a way back in, also after a password is changed.",
+	kindRights:  "Whoever has these rights controls the device.",
+	kindExport:  "The settings hold passwords and keys.",
+	kindAccess:  "It lets somebody reach your network from outside.",
+	kindMgmt:    "It can send your computers to false addresses, or let somebody manage the device from afar.",
+	kindScript:  "A scheduled job runs again and again by itself.",
+	kindScan:    "This is how an intruder or a harmful program looks for the next computer.",
+	kindMoved:   "The old place no longer receives what this device does.",
+}
+
+var undo = map[string]string{
+	kindStops:   "Stop the computer it came from and check that your backups are still there.",
+	kindLogs:    "Switch logging on again.",
+	kindAccount: "Delete the account that was added.",
+	kindRights:  "Take the rights back and check who the administrators are.",
+	kindExport:  "Change the passwords and keys kept in the settings.",
+	kindAccess:  "Remove the new access.",
+	kindMgmt:    "Put the DNS and remote management settings back.",
+	kindScript:  "Delete the scheduled job.",
+	kindScan:    "Disconnect that computer from the network and check it for harmful programs.",
+	kindMoved:   "Point the logs back to where they went before.",
+}
+
+// describe writes the title, what and action of a story from the step that set its level, and whom it is about.
+func (e *Engine) describe(s *Story) {
+	h := s.State.Head
+	s.Account, s.Address, s.Source = clean(h.Account, 64), h.Address, h.Source
+	if h.Why == "" {
+		return
+	}
+	src := sourceName(e.w, h.Source)
+	name := quoted(h.Account)
+	person := name
+	switch {
+	case person != "":
+	case h.Address.IsValid():
+		person = addrName(e.w, h.Address)
+	default:
+		person = "Someone"
+	}
+	account := "the account"
+	if name != "" {
+		account = name
+	}
+
+	var worst Kind
+	var all []string
+	for _, k := range s.State.Kinds {
+		if worst.Kind == "" || kindRank(k.Kind) > kindRank(worst.Kind) {
+			worst = k
+		}
+		all = append(all, meaning[k.Kind])
+	}
+	entry := s.State.Entry
+	if entry == "" {
+		entry = h.Source
+	}
+	and := ""
+	if worst.Kind != "" {
+		and = " and " + phrase(worst)
+		if worst.Source != entry {
+			and += " on " + sourceName(e.w, worst.Source)
+		}
+	}
+	gotTitle := "Someone got into " + sourceName(e.w, entry) + " by guessing a password" + and
+	if s.State.Public {
+		gotTitle = "Someone got into " + sourceName(e.w, entry) + " from the internet" + and
+	}
+	fix := []string{"If this was not you: change the password of " + account + " now.",
+		"Switch on two-step sign-in, or close this sign-in to the internet.", "Check what was changed on " + src + "."}
+	if undo[worst.Kind] != "" {
+		fix[1] = undo[worst.Kind]
+	}
+
+	var title, what string
+	var action []string
+	switch h.Why {
+	case whyGuessed:
+		what = fmt.Sprintf("A sign-in as %s was accepted after %d wrong passwords. That is what a guessed password looks like.", account, h.N)
+		action = fix
+	case whySlow:
+		title = gotTitle
+		what = fmt.Sprintf("%s signed in from a new address after %d wrong passwords over the last day. Somebody who guesses slowly looks like this.",
+			capital(account), h.N)
+		action = fix
+	case whyMistyped:
+		title = account + " signed in to " + src + " after wrong passwords" + and
+		what = fmt.Sprintf("A sign-in was accepted after %d wrong passwords, from an address this account uses. Most likely a typing mistake.", h.N)
+		action = []string{"If this was not you, change the password of " + account + "."}
+	case whyAdmin:
+		title = "Administrator " + account + " signed in to " + src + " from the internet" + and
+		what = "Only you or your IT provider should be able to do that."
+		if e.w.Source(h.Source).AtRisk {
+			what = "This device has a flaw that attackers are using now. " + what
+		}
+		action = fix
+	case whyPlace:
+		title = account + " signed in to " + src + " from a new place" + and
+		what = "This account has not signed in from this part of the internet before. A stolen password is used like this."
+		action = fix
+	case whyPlaceOther:
+		title = "Someone signed in to " + src + " from a new place and then with another account" + and
+		what = "After a sign-in from a new place, the same visitor used a second account."
+		action = fix
+	case whyPlaceGuess:
+		title = "Someone who signed in from a new place is guessing passwords on " + src
+		what = "After a sign-in from a new place, the same visitor started trying passwords."
+		action = []string{"Change the passwords of the accounts on " + src + ".", "Close this sign-in to the internet until you know who it was."}
+	case whyStops:
+		title = person + " deleted backups or stopped virtual machines on " + src
+		what = meaning[kindStops] + " Several were removed or stopped within ten minutes."
+		action = []string{undo[kindStops], "If this was not planned work, change the password of " + account + "."}
+	case whyScan:
+		from := addrName(e.w, h.Address)
+		title = from + " is trying the other devices on your network"
+		what = fmt.Sprintf("It tried %d devices within ten minutes. %s", h.N, meaning[kindScan])
+		action = []string{undo[kindScan], "If it is meant to do this, such as a scanner or a backup server, say so."}
+	case whyService:
+		k := worst
+		title = "The program account " + account + " took administrator rights on " + src
+		if k.Kind == kindScript {
+			title = "The program account " + account + " added a scheduled job on " + src
+		}
+		what = "No person signs in with this account: a program runs under it. When it acts like an administrator, the program may have been taken over."
+		action = []string{"Ask your IT provider to check the programs on " + src + " now.", "Update them, and disconnect " + src + " if nobody can explain it."}
+	case whyDoor:
+		title = "Your sign-in page on " + src + " is being tried from the internet"
+		what = "The sign-in page is open to anybody on the internet, who can keep trying passwords until one works."
+		action = []string{"Close the sign-in to the internet if you do not need it.", "Otherwise use strong passwords and two-step sign-in."}
+	case whyInside:
+		title = "Computers inside keep trying wrong passwords on " + src
+		what = "Usually a device or a program still holds an old password."
+		action = []string{"Find the computer in the steps and update the saved password on it."}
+	case whyInsideNames:
+		title = addrName(e.w, h.Address) + " is trying many account names on " + src
+		what = "One computer inside tried several accounts within ten minutes. A harmful program does that."
+		action = []string{"Check that computer for harmful programs.", "If it was a person, ask them what they were doing."}
+	case whyDenied:
+		title = "You said this was not you: " + person + " on " + src
+		what = "Treat it as an intruder."
+		action = []string{"Change the password of " + account + " now.", "Check what was changed on " + src + ".", "Tell your IT provider."}
+	case whyLearned:
+		title = "Do you know all of these sign-ins on " + src + "?"
+		what = "These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too."
+		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
+	default: // a sensitive change
+		title = person + " " + phrase(worst) + " on " + sourceName(e.w, worst.Source)
+		switch {
+		// Somebody who came in somewhere else, or as someone else, is told from where they came in: the account of the change alone
+		// would not say that an outsider is behind it.
+		case s.State.Public && s.State.Entry != "" && (s.State.Entry != worst.Source || s.State.EntryWho != signature.NormAccount(h.Account)):
+			title = gotTitle
+		case s.State.Public:
+			title += " from the internet"
+		}
+		switch h.Why {
+		case whyOutside:
+			what = "This was done by somebody on the internet."
+		case whyAfterGuess:
+			what = "This was done after a password was guessed."
+		case whySick:
+			what = "It came from a computer that already has an open alarm."
+		case whyTwo:
+			what = "Two different sensitive changes came one after the other."
+		}
+		what = strings.TrimSpace(what + " " + strings.Join(all[:min(len(all), 3)], " "))
+		first := "If this was not you or your IT provider: change the password of " + account + "."
+		action = []string{first}
+		for _, k := range s.State.Kinds {
+			if len(action) < 3 && undo[k.Kind] != "" {
+				action = append(action, undo[k.Kind])
+			}
+		}
+	}
+	// That somebody got in comes before whatever was done next.
+	if s.State.GotIn && h.Why != whyDenied {
+		title = gotTitle
+	}
+	s.Title, s.What, s.Action = cut(capital(title), 200), cut(what, 600), strings.Join(action[:min(len(action), 3)], "\n")
+}
+
+// capital starts a sentence, unless it starts with a name from a log or an address.
+func capital(s string) string {
+	for _, p := range []string{"the ", "someone ", "somebody "} {
+		if strings.HasPrefix(s, p) {
+			return strings.ToUpper(s[:1]) + s[1:]
+		}
+	}
+	return s
+}

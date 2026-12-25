@@ -83,9 +83,17 @@ type Config struct {
 	Feeds Feeds
 	// Incidents says whether the incident an event of this module would count on (logs.bad_address.detected, logs.anomaly.detected)
 	// was resolved, by a person or by Vedette, at or after since, with none of its key open: notify's ResolvedSince, wired while notify is
-	// on. A bad connection inside IocDedupe and failed logins inside AuthDedupe are held back as repeats only while it says false: a repeat
-	// after its incident was resolved is a new hit or incident (the hourly budgets still apply). Nil, or an error: false.
+	// on. A bad connection inside IocDedupe is held back as a repeat only while it says false: a repeat after
+	// its incident was resolved is a new hit or incident (the hourly budgets still apply). Nil, or an error: false.
 	Incidents func(ctx context.Context, event string, data any, since time.Time) (bool, error)
+	// Facts is what the box knows about itself and its network, asked once for a pass of the stories that needs it; an error makes the
+	// pass wait. Nil: nothing is known.
+	Facts func(ctx context.Context) (Facts, error)
+	// Alarmed says whether a high or critical incident that is not resolved and was seen after since is about this device ("" none
+	// known) or this address, the incident of the story except aside: notify's OpenAbout. Nil: never.
+	Alarmed func(ctx context.Context, deviceID, address, except string, since time.Time) (bool, error)
+	// AtRisk says whether a flaw of this device is being used in attacks. Nil: never.
+	AtRisk func(ctx context.Context, deviceID string) (bool, error)
 	// Received is handed every batch of lines once it is stored, with the kind and name of each line's source: the intrusion detection
 	// module reads the IPS and IDS events among them (cmd/vedette wires it while that module is on). It is called after the batch's
 	// transaction committed and must not block or write the main database in the call (INV-12). Nil: nothing is handed over.
@@ -179,17 +187,26 @@ type Service struct {
 	// iocSentCritical counts the critical hits announced in iocHour; iocSent the others.
 	iocSentCritical int
 	iocCapLogged    int64
-	iocCapAt        time.Time // when the summary of the hour iocCapLogged was announced
-	// Failed-login incidents (authfail.go): the pairs followed and the hourly budget; authMu guards all of it.
-	authMu        sync.Mutex
-	auth          map[authKey]*authState
-	authHour      int64
-	authSent      int
-	authCapLogged int64
-	siemSendFn    func(ctx context.Context, cfg siemRow, recs []siemRecord) (string, error) // tests only
+	iocCapAt        time.Time                                                                 // when the summary of the hour iocCapLogged was announced
+	siemSendFn      func(ctx context.Context, cfg siemRow, recs []siemRecord) (string, error) // tests only
 	// sec is what Ingest remembers between batches about sign-ins (seccount.go); stories is the loop that makes stories (stories.go).
 	sec     secCounters
 	stories storyLoop
+	// read and reads are what a line and a kind of device say happened (the event files of sigs; a test replaces them).
+	read  func(kind, line string) signature.Result
+	reads func(kind string) signature.Reads
+	// scanned counts a connection between two inside addresses and returns how many addresses the source of it has tried, 0 while
+	// that is no scan (scan.go).
+	scanned func(c signature.InsideConn, at time.Time) (targets int)
+	scans   scans
+	// learn and learnScan are how long a source is read before something can be new for it (0: story.DefaultSettings), and mediumCap
+	// how many new medium stories are told a day; a test lowers them.
+	learn, learnScan time.Duration
+	mediumCap        int
+	// wake wakes the loop of the stories (capacity 1) after a batch with events.
+	wake chan struct{}
+	// secRows is maxSecRows; a test lowers it.
+	secRows int
 }
 
 // NewService returns the service. Config, Volume, Audit and Log are required, and Config and Volume must differ.
@@ -211,7 +228,10 @@ func NewService(cfg Config) (*Service, error) {
 	if err := sigs.LoadEvents(eventFiles, "data/events"); err != nil {
 		return nil, fmt.Errorf("logs: creating service: %w", err)
 	}
-	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
+	s := &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1),
+		read: sigs.Of, reads: sigs.Reads, wake: make(chan struct{}, 1), secRows: maxSecRows, mediumCap: mediumPerDay}
+	s.scanned = s.scans.note
+	return s, nil
 }
 
 func (s *Service) ts() time.Time { return s.now().UTC().Truncate(time.Millisecond) }
@@ -316,9 +336,13 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 		return SourcesView{}, err
 	}
 	now := s.now()
+	coverage, err := s.coverage(ctx, rows)
+	if err != nil {
+		return SourcesView{}, err
+	}
 	for _, r := range rows {
 		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never", Policy: pol[r.ID].Policy, Kept: kept[r.ID],
-			Coverage: Coverage{Reads: s.sigs.Reads(r.Kind)}}
+			Coverage: coverage[r.ID]}
 		if t, ok := seen[r.ID]; ok {
 			src.LastReceived = &t
 			src.State = "receiving"

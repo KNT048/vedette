@@ -1,7 +1,6 @@
 package signature
 
 import (
-	"io/fs"
 	"net/netip"
 	"strings"
 )
@@ -100,13 +99,6 @@ const (
 	ReadsSignins Reads = "signins" // sign-ins only, in general words
 	ReadsNone    Reads = "none"
 )
-
-// LoadEvents adds the event files (*.json of dir in fsys) to the set. An error names the file: a rule whose own samples do not give what
-// they say is never loaded.
-func (s *Set) LoadEvents(fsys fs.FS, dir string) error { return nil }
-
-// Reads says what the box reads from a kind of device.
-func (s *Set) Reads(kind string) Reads { return ReadsNone }
 
 // NormAccount is an account as the rules compare it: lower case, without the domain ("OFFICE\Anna", "anna@office.example": "anna").
 func NormAccount(account string) string {

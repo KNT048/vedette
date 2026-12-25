@@ -444,7 +444,9 @@ The tables that grow with the network or with time, and what bounds them:
 | Table | Bound |
 |---|---|
 | `logs_events` (`logs.db`) | the retention a person chose (7, 30, 90 or 180 days) and a byte bound kept in `logs_volume` |
-| `logs_sec_events` (`logs.db`) | 30 days, or as long as its source keeps lines when that is less; at most 300,000 rows |
+| `logs_sec_events` (`logs.db`) | 30 days, or as long as its source keeps lines when that is less; gone with its source; at most 300,000 rows (refused sign-ins go first); unread ones at least 24 hours |
+| `logs_story`, `logs_link`, `logs_habit`, `logs_sec_quota` (`logs.db`) | 72 hours after the last step, at most 2,000; 72 hours, at most 10,000; 90 days, at most 20,000; 8 days |
+| `logs_known` | until it runs out (90 days) or its source is deleted |
 | `core_audit` | 365 days, at most 200,000 rows |
 | `ai_activity` | the configured retention (default 365 days, minimum 90) |
 | `core_run` and children | ended runs 400 days; log lines 30 days, at most 2,000 per run |

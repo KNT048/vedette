@@ -824,34 +824,34 @@ describe('logs: "Add a log source" from another page opens the add dialog', () =
   })
 })
 
-describe('logs: the AI digest is a view of its own', () => {
+describe('logs: the AI watch is a view of its own', () => {
   it('is not under the lists; its chip shows it alone, and with AI off there is no chip and its address shows the bad destinations', async () => {
     const page = renderApp('/logs')
-    await userEvent.click(await screen.findByRole('radio', { name: 'AI digest' }, { timeout: 5000 }))
-    expect(await screen.findByRole('heading', { name: 'AI log digest' }, { timeout: 5000 })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('radio', { name: 'AI watch' }, { timeout: 5000 }))
+    expect(await screen.findByRole('region', { name: 'AI watch' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('searchbox', { name: /device, destination or feed/ })).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: 'All lines' }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'AI log digest' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'AI watch' })).toBeNull())
     page.unmount()
     modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: false } : m)))
     renderApp('/logs?view=ai')
     expect(await screen.findByRole('radio', { name: 'Bad destinations' }, { timeout: 5000 })).toBeChecked()
-    await waitFor(() => expect(screen.queryByRole('radio', { name: 'AI digest' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'AI watch' })).toBeNull())
   })
 
-  it('a digest being made is still running when the person comes back from another view, so it is not asked for twice', async () => {
+  it('a look being made is still shown as running when the person comes back from another view, so it is not asked for twice', async () => {
     let asked = 0
-    server.use(http.post('*/api/v1/ai/logs/digest', async () => { asked++; await new Promise<void>(() => {}) }))
+    server.events.on('request:start', ({ request }) => { if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/ai/logs/watch')) asked++ })
     renderApp('/logs?view=ai')
-    const button = await screen.findByRole('button', { name: 'Regenerate now' }, { timeout: 5000 })
+    const button = await screen.findByRole('button', { name: 'Look now' }, { timeout: 5000 })
     await waitFor(() => expect(button).toBeEnabled())
     await userEvent.click(button)
-    await waitFor(() => expect(asked).toBe(1))
+    expect(await screen.findByText('Looking at the new lines now…')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'All lines' }))
-    expect(screen.queryByText(/Reading the logs and asking your AI/)).not.toBeVisible()
-    await userEvent.click(screen.getByRole('radio', { name: 'AI digest' }))
-    expect(screen.getByText(/Reading the logs and asking your AI/)).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Regenerate now' })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'AI watch' }))
+    expect(await screen.findByText('Looking at the new lines now…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Look now' })).toBeNull()
     expect(asked).toBe(1)
+    server.events.removeAllListeners()
   })
 })

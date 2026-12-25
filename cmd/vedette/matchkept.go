@@ -164,7 +164,7 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 		out[i].EPSS = scores[out[i].CVE]
 	}
 	if more := out[listed:]; len(more) > 0 { // the reporting window: an exploited list's entry is never outside it
-		outside, err := a.st.OutsideWindow(ctx, ids[listed:], time.Now())
+		outside, err := a.st.OutsideWindow(ctx, ids[listed:], a.now())
 		if err != nil {
 			return nil, err
 		}

@@ -172,7 +172,7 @@ func (s *Service) saveMirror(ctx context.Context, all []mirrorLine, pol map[stri
 	var total int64
 	var full bool
 	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) (err error) {
-		if full, err = storeLines(ctx, tx, lines, pol); err != nil {
+		if _, full, err = storeLines(ctx, tx, lines, pol); err != nil {
 			return err
 		}
 		for b, n := range buckets {

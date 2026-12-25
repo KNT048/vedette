@@ -3062,9 +3062,13 @@ CREATE INDEX logs_sec_events_at ON logs_sec_events (at);
 
 CREATE INDEX logs_sec_events_source ON logs_sec_events (source_id, type, at);
 
+CREATE INDEX logs_sec_events_signin ON logs_sec_events (source_id, ok, at) WHERE type = 'signin';
+
 CREATE INDEX logs_sec_events_actor ON logs_sec_events (actor, at) WHERE actor <> '';
 
 CREATE INDEX logs_sec_events_story ON logs_sec_events (story) WHERE story <> '';
+
+CREATE INDEX logs_sec_events_open ON logs_sec_events (source_id, who, ok) WHERE fold IS NOT NULL;
 
 CREATE TABLE logs_sec_state (
     id           INTEGER PRIMARY KEY CHECK (id = 1),

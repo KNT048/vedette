@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
 )
 
 // Limits of the signature counters (INV-1: a device is an untrusted source, so what it can add to the tables is bounded).
@@ -72,6 +73,8 @@ type sigBatch struct {
 	commit *pendingUpdate          // what storeAddrs leaves in memory once the batch is stored
 	conns  map[connKey]connObs     // the connections the lines are about, the first line of each
 	auth   []authObs               // the login lines that name a remote address (authfail.go), in receive order
+	events []secLine               // what the lines say happened, in receive order
+	unread map[secSourceHour]int   // the lines of a source whose format is known that nothing could read
 }
 
 // tally turns a batch of sanitized lines (in receive order) into counter increments. kinds maps a declared source id to its device
@@ -80,15 +83,28 @@ type sigBatch struct {
 func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, keep []Line, never func(netip.Addr) bool) sigBatch {
 	type memoKey struct{ kind, text string }
 	memo := map[memoKey]signature.Result{}
-	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
-	for _, l := range keep {
+	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}, unread: map[secSourceHour]int{}}
+	for i, l := range keep {
 		kind := kinds[l.SourceID]
 		r, ok := memo[memoKey{kind, l.Text}]
 		if !ok {
-			r = s.sigs.Of(kind, l.Text)
+			r = s.read(kind, l.Text)
 			memo[memoKey{kind, l.Text}] = r
 		}
 		mined := !r.Bounded
+		if ev, ok := cleanEvent(r.Event); ok {
+			if ev.From == senders[l.SourceID] { // the device that sent the log is not where the person came from
+				ev.From = netip.Addr{}
+			}
+			b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, ev: ev})
+		} else if !r.Read && s.reads(kind) == signature.ReadsChanges {
+			b.unread[secSourceHour{l.SourceID, l.At.Unix() / 3600}]++
+		}
+		if c := r.Inside; c.Dst.IsValid() && s.scanned != nil && !never(c.Src) {
+			if n := s.scanned(c, l.At); n > 0 {
+				b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, targets: n, ev: signature.Event{Type: story.RowScan, From: c.Src.Unmap()}})
+			}
+		}
 		k := dailyKey{l.At.UTC().Format("2006-01-02"), l.SourceID, r.Signature}
 		if v := b.daily[k]; v != nil {
 			v.n++

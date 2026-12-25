@@ -190,6 +190,16 @@ type Service struct {
 	// sec is what Ingest remembers between batches about sign-ins (seccount.go); stories is the loop that makes stories (stories.go).
 	sec     secCounters
 	stories storyLoop
+	// read and reads are what a line and a kind of device say happened (the event files of sigs; a test replaces them).
+	read  func(kind, line string) signature.Result
+	reads func(kind string) signature.Reads
+	// scanned, when set, counts a connection between two inside addresses and returns how many addresses the source of it has tried, 0
+	// while that is no scan (scan.go).
+	scanned func(c signature.InsideConn, at time.Time) (targets int)
+	// wake wakes the loop of the stories (capacity 1) after a batch with events.
+	wake chan struct{}
+	// secRows is maxSecRows; a test lowers it.
+	secRows int
 }
 
 // NewService returns the service. Config, Volume, Audit and Log are required, and Config and Volume must differ.
@@ -211,7 +221,8 @@ func NewService(cfg Config) (*Service, error) {
 	if err := sigs.LoadEvents(eventFiles, "data/events"); err != nil {
 		return nil, fmt.Errorf("logs: creating service: %w", err)
 	}
-	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
+	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1),
+		read: sigs.Of, reads: sigs.Reads, wake: make(chan struct{}, 1), secRows: maxSecRows}, nil
 }
 
 func (s *Service) ts() time.Time { return s.now().UTC().Truncate(time.Millisecond) }
@@ -316,9 +327,13 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 		return SourcesView{}, err
 	}
 	now := s.now()
+	coverage, err := s.coverage(ctx, rows)
+	if err != nil {
+		return SourcesView{}, err
+	}
 	for _, r := range rows {
 		src := Source{ID: r.ID, Kind: r.Kind, Name: r.Name, SenderIP: r.SenderIP, Proto: r.Proto, Port: r.Port, CreatedAt: r.CreatedAt, LinesPerHour: perHour[r.ID], State: "never", Policy: pol[r.ID].Policy, Kept: kept[r.ID],
-			Coverage: Coverage{Reads: s.sigs.Reads(r.Kind)}}
+			Coverage: coverage[r.ID]}
 		if t, ok := seen[r.ID]; ok {
 			src.LastReceived = &t
 			src.State = "receiving"

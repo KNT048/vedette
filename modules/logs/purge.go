@@ -160,6 +160,9 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	if err := s.dropStale(ctx, pol); err != nil {
 		return res, err
 	}
+	if err := s.purgeEvents(ctx, pol); err != nil {
+		return res, err
+	}
 	if err := s.shrink(ctx); err != nil {
 		return res, err
 	}

@@ -154,6 +154,7 @@ func TestNewPlace(t *testing.T) {
 		{name: "a place never used", rows: vpn, world: had("95.1.0.0/16"), level: LevelMedium, ask: AskSignin, title: "from a new place"},
 		{name: "a place used before", rows: vpn, world: had("203.0.0.0/16")},
 		{name: "the first sign-in of an account from the internet", rows: vpn, level: LevelMedium, ask: AskSignin, title: "from a new place"},
+		{name: "a shared address is nobody's place", rows: vpn, world: func(b *box) { b.shared[ip(outside)] = true }},
 		{name: "an account people use with their own keys has no first place", rows: []Row{accepted(0, "srv", "server", "git", outside, 0)}},
 		{name: "an account that moves about is news only for a new first number", rows: vpn,
 			world: had("203.1.0.0/16", "203.2.0.0/16", "203.3.0.0/16", "203.4.0.0/16")},

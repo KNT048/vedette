@@ -1,6 +1,7 @@
 package story
 
 import (
+	"cmp"
 	"math/bits"
 	"net/netip"
 	"regexp"
@@ -444,7 +445,7 @@ func (e *Engine) accepted(a actor, r *Row) {
 				lv, why = admin, whyAdmin
 			}
 			ask = ask || why != whyMistyped
-		} else if lv == LevelNone && learned && a.who != "" && e.newPlace(a.who, from) {
+		} else if lv == LevelNone && learned && a.who != "" && !a.hidden && e.newPlace(a.who, from) { // a shared address is nobody's place
 			lv, why, ask = LevelMedium, whyPlace, true
 		}
 	}
@@ -686,7 +687,7 @@ func (e *Engine) countStop(a actor, r *Row) (many bool, size int, earlier []*Row
 
 // routineKey is the habit that could make a change ordinary the next time.
 func routineKey(a actor, r *Row) (HabitRef, bool) {
-	pair := a.who + "@" + r.SourceID
+	pair := cmp.Or(r.Who, a.who) + "@" + r.SourceID // a row of the hour before may be of another account than the one at hand
 	switch {
 	case isStop(r.Type):
 		return HabitRef{HabitDestroy, pair, strconv.Itoa(r.At.UTC().Hour())}, true

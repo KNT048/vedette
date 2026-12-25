@@ -62,6 +62,8 @@ type toolSession struct {
 	commands  []AskCommand // the accepted blocks; with them, answer is the text that ends the question
 	answer    string
 	leftOut   bool // a call did not run, or its result was not sent, to keep within the budget of the question (tokens or bytes)
+	// linesWithheld counts the lines of the results a company rule kept from the model.
+	linesWithheld int
 }
 
 func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
@@ -185,14 +187,17 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	if ends {
 		maxArgs = commandsMaxArgs
 	}
-	canon, cerr := canonicalJSON(tc.Arguments, maxArgs)
-	if cerr != nil {
+	canon, err := canonicalJSON(tc.Arguments, maxArgs)
+	if err != nil {
 		shownArgs = "[invalid]"
 		record("invalid arguments", act("error"))
 		return fail("Invalid arguments: the arguments must be one JSON object")
 	}
 	hctx, cancel := context.WithTimeout(ctx, ts.svc.hookTimeout())
-	pii, err := hooks.RunPersonalData(hctx, canon)
+	pii := HookResult{Text: canon}
+	if !impl.lines { // a search of the logs takes what it is given: an e-mail address is a word to search for
+		pii, err = hooks.RunPersonalData(hctx, canon)
+	}
 	var pre HookResult
 	if err == nil && pii.Outcome != OutcomeBlocked && pii.Outcome != OutcomeHeld {
 		pre, err = hooks.CheckTool(hctx, AccessRead, pii.Text)
@@ -261,6 +266,9 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		return fail(msg)
 	}
 
+	if impl.lines {
+		return ts.linesResult(ctx, hooks, prompt, t.Name, out, res, record, act)
+	}
 	text := out.Text
 	if len(text) > askResultBytes {
 		cut := askResultBytes
@@ -311,6 +319,47 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		ts.cite(out.Cite)
 	}
 	record(summary, act(outcome))
+	res.Content = wrapped
+	return res
+}
+
+// linesResult is the result of a lookup of log lines as the model gets it: cut after a whole line at the size of one result, checked
+// line by line (checkLines) and fenced. A hook never withholds it whole.
+func (ts *toolSession) linesResult(ctx context.Context, hooks *HookRunner, prompt Prompt, tool string, out toolOut, res provider.ToolResult,
+	record func(string, *ActivityTool), act func(string) *ActivityTool) provider.ToolResult {
+	lim := limitsOf(ts.job)
+	text := out.Text
+	if len(text) > lim.resultBytes {
+		text = text[:max(strings.LastIndexByte(text[:lim.resultBytes+1], '\n'), 0)] + "\n[result truncated]"
+		ts.leftOut = true
+	}
+	hctx, cancel := context.WithTimeout(ctx, ts.svc.hookTimeout())
+	chk, err := hooks.checkLines(hctx, text, ts.svc.cfg.MaskLine)
+	cancel()
+	if err != nil {
+		return ts.withheld(res, record, act, "could not be checked in time", "the hooks")
+	}
+	ts.addHits(HookResult{Hits: chk.Hits}, StepToolResult, tool)
+	wrapped, err := wrapLines(prompt, tool, chk.Text)
+	if err != nil {
+		return ts.withheld(res, record, act, "could not be passed on safely", "the hooks")
+	}
+	if ts.bytesSent+len(wrapped) > lim.totalBytes {
+		ts.leftOut = true
+		record("size limit reached", act("skipped"))
+		res.Content, res.IsError = "The total size of tool results for this question was reached, so this result was not sent. Answer from what you have.", true
+		return res
+	}
+	ts.bytesSent += len(wrapped)
+	ts.linesWithheld += chk.Withheld
+	outcome := "ok"
+	if chk.Masked || chk.Withheld > 0 {
+		outcome = "masked"
+	} else if out.Table != nil {
+		ts.table = out.Table // a table of lines a rule acted on is not kept
+	}
+	ts.cite(out.Cite)
+	record(out.Summary+withheldNote(chk.Withheld), act(outcome))
 	res.Content = wrapped
 	return res
 }

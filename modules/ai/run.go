@@ -251,10 +251,11 @@ func detached(ctx context.Context) (context.Context, context.CancelFunc) {
 
 // guard runs the before_ai hooks on the question and on every data block, separately, so a mask never touches the markers around
 // them; a block of public text the box fetched itself (DataBlock.public) goes through the customer's own hooks only, the question always
-// through all of them. Any block, hold or failed run stops the call (fail closed): nothing is sent. stop says which part was stopped (the question,
+// through all of them. A block of log lines is read line by line (checkLines): a line a hook stops is left out and counted in withheld,
+// never a stop. Any other block, hold or failed run stops the call (fail closed): nothing is sent. stop says which part was stopped (the question,
 // or the data from a named source) and why; matched is set when a hook matched it (a rephrase or a change of the hook helps), not
 // when the hooks could not run; late when they could not finish in time (they decided nothing: the same call may pass later).
-func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (question Instruction, data []DataBlock, names []string, stop string, matched, late bool) {
+func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (question Instruction, data []DataBlock, names []string, withheld int, stop string, matched, late bool) {
 	// The same deadline as the after_ai pass, for the whole pass: a hook that cannot finish is a block (fail closed).
 	ctx, cancel := context.WithTimeout(ctx, s.hookTimeout())
 	defer cancel()
@@ -281,18 +282,30 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 	}
 	q, ok := run(string(spec.Question), "the question", false)
 	if !ok {
-		return "", nil, dedupe(names), stop, matched, late
+		return "", nil, dedupe(names), 0, stop, matched, late
 	}
 	for _, d := range spec.Data {
 		d.Text = cleanUntrusted(d.Text) // a block a caller changed after Untrusted is checked in the form it is sent
+		if d.Kind == SourceLogLines {
+			c, err := hooks.checkLines(ctx, d.Text, s.cfg.MaskLine)
+			if err != nil {
+				return "", nil, dedupe(names), 0, "The log lines sent with it could not be checked against the hooks in time, so it was not sent. Try again.", false, true
+			}
+			for _, h := range c.Hits {
+				names = append(names, h.Name)
+			}
+			d.Text, withheld = c.Text, withheld+c.Withheld
+			data = append(data, d)
+			continue
+		}
 		t, ok := run(d.Text, fmt.Sprintf("the data sent with it (%s)", clipRunes(cleanLine(d.Source, 80), 80)), d.public)
 		if !ok {
-			return "", nil, dedupe(names), stop, matched, late
+			return "", nil, dedupe(names), 0, stop, matched, late
 		}
 		d.Text = t
 		data = append(data, d)
 	}
-	return maskedInstruction(q), data, dedupe(names), "", false, false
+	return maskedInstruction(q), data, dedupe(names), withheld, "", false, false
 }
 
 func dedupe(in []string) []string {
@@ -315,7 +328,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 {
 		return JobResult{}, fmt.Errorf("ai: run job: invalid spec")
 	}
-	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner {
+	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner && !spec.LogRun {
 		return JobResult{}, fmt.Errorf("ai: run job: a background %s call must name the questions it asks", spec.Job)
 	}
 	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 {
@@ -388,13 +401,16 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			return JobResult{}, err
 		}
 	}
+	if spec.LogRun {
+		mem = mem.capped(logMemoryChars)
+	}
 	// The memory block is not in guard's pass: each of its lines was checked by these same hooks, and a second pass over the joined
 	// block would let a pattern match across a line break and stop the call for two memories that touch. It is added after the pass,
 	// first, with the same fencing as any data block.
 	// The documents of the knowledge base come the same way: pieces found for this job, each one through the hooks alone, added after
 	// the pass as a data block (S-AI-7, INV-10).
 	know := spec.knowledge // already retrieved by a caller that needed it for its cache key (explain): one retrieval, one hook pass
-	if know == nil && spec.publicOnly {
+	if know == nil && (spec.publicOnly || spec.LogRun) {
 		know = &knowCall{}
 	}
 	if know == nil {
@@ -404,7 +420,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 		know = &k
 	}
-	question, data, hookNames, stop, matched, late := s.guard(ctx, hooks, spec)
+	question, data, hookNames, withheld, stop, matched, late := s.guard(ctx, hooks, spec)
 	entry.Hooks = dedupe(append(append(append(append(hookNames, mem.names...), mem.leftNames...), know.names...), know.leftNames...))
 	if stop == "" && len(know.refs) > 0 {
 		data = append([]DataBlock{know.block}, data...)
@@ -458,6 +474,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 	} else {
 		res, err = s.router.Call(ctx, spec.Job, req)
+	}
+	if spec.tools != nil {
+		withheld += spec.tools.linesWithheld
 	}
 	if err != nil {
 		s.touchSent(ctx, mem.ids, res)
@@ -525,11 +544,15 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		entry.Result, entry.Summary, bad = ResultError, "The answer did not match the expected format and was discarded.", apiBadFormat("The AI answered, but not in the format Vedette needs, so the answer was discarded. Try again, or use a stronger model for this job.")
 	}
 	var id string
+	result := func(id string) JobResult {
+		return JobResult{Text: text, Model: res.Model, Profile: res.Profile, ProfileID: res.ProfileID, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
+			Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld}
+	}
 	storeFailed := false
 	werr := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		ctx := wctx
 		if bad == nil && !blocked {
-			entry.Summary = spec.Summary + spec.tools.note() + leftOutNote(mem.left) + knowledgeNote(*know)
+			entry.Summary = spec.Summary + spec.tools.note() + withheldNote(withheld) + leftOutNote(mem.left) + knowledgeNote(*know)
 			if res.Fallback {
 				entry.Summary += " (answered by the fallback profile)"
 			}
@@ -548,8 +571,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			}
 		}
 		if bad == nil && spec.Store != nil {
-			if err := spec.Store(ctx, tx, JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-				Hits: after.Hits, Blocked: blocked, Documents: know.docs}); err != nil {
+			if err := spec.Store(ctx, tx, result(id)); err != nil {
 				storeFailed = true
 				return err
 			}
@@ -578,8 +600,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		return JobResult{}, s.capNote(bad, res)
 	}
 	report(askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}, true)
-	return JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-		Hits: after.Hits, Blocked: blocked, Documents: know.docs}, nil
+	return result(id), nil
 }
 
 // leftOutNote names the memories a hook kept out of the call (ids, never text).

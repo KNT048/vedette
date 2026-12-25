@@ -9,6 +9,7 @@
 - Called after commit, synchronously in the goroutine of `Ingest`: a slow function slows syslog. ids only reads in memory (ids INV-4). Changing the content of `Text` (how it is sanitised, the cut marker `" ...[cut]"`) → ids INV-1 must change with it.
 
 ## Modifying: `logs.Service.MatchMirror(ctx, []MirrorItem)` (matching mirror-port metadata) — caller: `cmd/vedette` `logsMirror` (from `sensor-passive` `Config.Mirror`)
+- `matchIOC` looks up every pair of a batch before it cuts to `MaxIocHitsPerBatch` by severity; `iocBudget` has a room for critical hits and one for the rest, and `maxRelayKept` counts both.
 - Shares `matchIOC`/`storeIOC`/`announceIOC` with `Ingest`: changing the dedupe, the per-batch cap or the hourly event budget changes both paths. `seen_via` `span_*` already has labels in `web/src/locales/en/logs.json` (`digest.bad.via`); adding a new kind needs adding a label. `source_id` = `span` (not a log source): every query that joins `logs_ioc_hits.source_id` with `logs_sources` must tolerate this value. The last sentence of `bad_address` ("Seen on the mirror port: …") reaches `notify` and SIEM.
 
 ## Modifying: what a source keeps (`Policy`, `SetPolicy`, `policies`, `logs_other_sources`, `logs_source_size`, `policy.go`)

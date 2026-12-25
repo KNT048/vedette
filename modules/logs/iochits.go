@@ -30,10 +30,11 @@ const (
 	// IocDedupe is how long one (device, destination) pair is one hit; the destination is the listed name: the subdomains of a
 	// name listed with all of its subdomains are one destination.
 	IocDedupe = 24 * time.Hour
-	// MaxIocRows is the most hits the table keeps; the oldest go first. MaxIocHitsPerBatch is the most new hits one batch stores (the
-	// pairs past it are not looked at: a device that sends hundreds of distinct bad addresses in one batch is one story, and the first
-	// ones tell it). IocEventsPerHour is the most hits announced in an hour; a hit past it is stored and shown in the digest, but not
-	// announced one by one (the incident that the earlier ones opened is where a person looks, and one summary event says that more came).
+	// MaxIocRows is the most hits the table keeps; the oldest go first. MaxIocHitsPerBatch is the most new hits one batch stores: the
+	// most severe of them (a device that sends hundreds of distinct bad addresses in one batch is one story, and the worst ones tell
+	// it). IocEventsPerHour is the most critical hits announced in an hour, and the most of the others: a flood of lesser ones leaves a
+	// command-and-control connection its room. A hit past it is stored and shown in the digest, but not announced one by one (the
+	// incident that the earlier ones opened is where a person looks, and one summary event says that more came).
 	MaxIocRows         = 10_000
 	MaxIocHitsPerBatch = 50
 	IocEventsPerHour   = 100
@@ -246,8 +247,9 @@ func (p seenPair) note(strength int, conf float64) seenPair {
 // matchIOC looks up the destinations of a batch (each one once: a flood of lines to the same address is one lookup) and returns the hits,
 // one per (device, listed name) pair, worded by the strongest sighting of the pair. It runs before the transaction of the batch (the writer of logs.db is not held while the feeds are read) and never
 // fails the batch: with the feeds off there is nothing to do, and any other failure is logged once and the batch is stored without hits.
-// complete is false when pairs were not looked at: a lookup failed (not because the feeds are off), or the batch reached
-// MaxIocHitsPerBatch new hits. A caller that can have its batch sent again (MatchMirror) says so; a log line cannot be.
+// The most severe come first, then the strongest, then the oldest.
+// complete is false when hits are left out: a lookup failed (not because the feeds are off), so pairs were not looked at, or the batch
+// had more than MaxIocHitsPerBatch new hits. A caller that can have its batch sent again (MatchMirror) says so; a log line cannot be.
 func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names map[string]string) (rows []iocRow, complete bool) {
 	if s.cfg.Feeds == nil || len(conns) == 0 {
 		return nil, true
@@ -265,17 +267,16 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 	defer cancel()
 	cache := &lookups{res: map[[2]string]lookupResult{}}
 	var out []iocRow
+	complete = true
 	seen := map[[2]string]seenPair{} // the pairs kept or found stored so far: the random subdomains of one listed name are one hit
 	picked := map[[2]string]int{}    // the pairs that have a hit in out, by its index
 	cutoff := store.FormatTS(s.ts().Add(-IocDedupe))
 	for _, k := range keys {
-		if len(out) >= MaxIocHitsPerBatch {
-			return out, false
-		}
 		l, listed, err := s.listing(ctx, cache, k.kind, k.dest)
 		if err != nil {
 			s.noteLookupFailure(ctx, err)
-			return out, errors.Is(err, ErrFeedsOff) // the rest of the batch is stored without a match
+			complete = errors.Is(err, ErrFeedsOff) // the rest of the batch is stored without a match
+			break
 		}
 		// A listed pair that already has a hit in the last 24 hours does not count toward the cap of the batch: a chatty device that keeps
 		// meeting its listed addresses must not use the cap that another device's first hit needs (storeIOC dedupes again inside the
@@ -289,7 +290,10 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 		}
 		seen[pair] = seen[pair].note(st, conf)
 		if i, ok := picked[pair]; ok { // a weaker sighting than the hit of the pair, but surer: the one hit says both
-			out[i].conf, out[i].feeds, out[i].sev = conf, cleanFeeds(l.Feeds), l.Severity()
+			out[i].conf, out[i].feeds = conf, cleanFeeds(l.Feeds)
+			if sev := l.Severity(); severityRank(sev) > severityRank(out[i].sev) {
+				out[i].sev = sev
+			}
 			continue
 		}
 		via := o.via
@@ -312,7 +316,26 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 		picked[pair] = len(out)
 		out = append(out, r)
 	}
-	return out, true
+	slices.SortStableFunc(out, func(a, b iocRow) int {
+		return cmp.Or(cmp.Compare(severityRank(b.sev), severityRank(a.sev)), cmp.Compare(b.strength(), a.strength()), a.at.Compare(b.at))
+	})
+	if len(out) > MaxIocHitsPerBatch {
+		return out[:MaxIocHitsPerBatch], false
+	}
+	return out, complete
+}
+
+// severityRank orders the severities of an event, critical first when sorted from the highest.
+func severityRank(sev string) int {
+	switch sev {
+	case "critical":
+		return 3
+	case "high":
+		return 2
+	case "medium":
+		return 1
+	}
+	return 0
 }
 
 // listing is what the feeds say about a destination: its own listing; else, for a domain, the listing of its nearest parent by the
@@ -570,21 +593,21 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 	s.relayOrKeep(ctx, "the bad connections summary", []events.Event{{Name: EventAnomalyDetected, Data: ev}})
 }
 
-// iocBudget says how many of n new hits may be announced now: at most IocEventsPerHour in a clock hour, and which hour that is (one
-// reading of the clock, so a batch that crosses an hour is never counted in one and labelled with the next).
-func (s *Service) iocBudget(n int) (int, int64) {
+// iocBudget says how many of the new critical hits and of the other new hits may be announced now: at most IocEventsPerHour of each
+// in a clock hour, and which hour that is (one reading of the clock, so a batch that crosses an hour is never counted in one and
+// labelled with the next).
+func (s *Service) iocBudget(critical, other int) (int, int, int64) {
 	s.iocMu.Lock()
 	defer s.iocMu.Unlock()
 	h := s.now().Unix() / 3600
 	if h != s.iocHour {
-		s.iocHour, s.iocSent = h, 0
+		s.iocHour, s.iocSent, s.iocSentCritical = h, 0, 0
 	}
-	n = min(n, IocEventsPerHour-s.iocSent)
-	if n < 0 {
-		n = 0
-	}
-	s.iocSent += n
-	return n, h
+	critical = max(0, min(critical, IocEventsPerHour-s.iocSentCritical))
+	other = max(0, min(other, IocEventsPerHour-s.iocSent))
+	s.iocSentCritical += critical
+	s.iocSent += other
+	return critical, other, h
 }
 
 // announceIOC relays the events of the new hits of a committed batch to the event log of the main database (logs.db is another
@@ -603,9 +626,26 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	// announced while the dedupe hides it for 24 hours), so it runs on its own bounded context.
 	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
-	if n, hour := s.iocBudget(len(fresh)); n < len(fresh) {
-		s.noteBudgetOut(ctx, len(fresh)-n, hour)
-		fresh = fresh[:n]
+	critical := 0
+	for _, r := range fresh {
+		if r.sev == "critical" {
+			critical++
+		}
+	}
+	if nc, no, hour := s.iocBudget(critical, len(fresh)-critical); nc+no < len(fresh) {
+		s.noteBudgetOut(ctx, len(fresh)-nc-no, hour)
+		within := fresh[:0:0]
+		for _, r := range fresh { // in the order of matchIOC: the most severe of each room go out
+			room := &no
+			if r.sev == "critical" {
+				room = &nc
+			}
+			if *room > 0 {
+				*room--
+				within = append(within, r)
+			}
+		}
+		fresh = within
 	}
 	if len(fresh) == 0 {
 		return

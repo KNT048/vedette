@@ -152,3 +152,43 @@ func TestIocHourlyCap(t *testing.T) {
 		t.Error("a hit of the next hour did not reach the rules")
 	}
 }
+
+// Weak hits that fill the hour must not keep a sure one (a command-and-control server) away from the rules.
+func TestIocSureHitHasRoomOfItsOwn(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	hit := func(id string, i int, conf float64) map[string]any {
+		h := iocHit(id, "192.168.10.105", "185.220.102."+strconv.Itoa(i), "ip")
+		h["confidence"] = conf
+		return h
+	}
+	for i := 0; i < 70; i++ {
+		pubIoc(e, hit("weak-"+strconv.Itoa(i), i, 0.6))
+	}
+	pubIoc(e, hit("sure", 100, 0.95))
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE id = 'ioc:sure'`); n != 1 {
+		t.Fatal("a sure hit after 70 weak ones did not reach the rules")
+	}
+	for i := 0; i < 70; i++ {
+		pubIoc(e, hit("sure-"+strconv.Itoa(i), i+101, 0.9))
+	}
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE trigger = 'ioc_connection'`); n != 120 {
+		t.Errorf("%d events stored, want 60 of each kind", n)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM resp_log WHERE detail LIKE 'ioc_cap:%'`); n != 2 {
+		t.Errorf("%d cap lines in the log, want one for each room", n)
+	}
+}
+
+// Logs announces a hit again under the same id when it saw more of it: that takes no room of the hour.
+func TestIocHitAnnouncedAgainTakesNoRoom(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	for i := 0; i < 70; i++ {
+		pubIoc(e, iocHit("same", "192.168.10.105", "185.220.101.47", "ip"))
+	}
+	pubIoc(e, iocHit("other", "192.168.10.105", "185.220.101.48", "ip"))
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE id = 'ioc:other'`); n != 1 {
+		t.Fatal("repeats of one hit used up the hour")
+	}
+}

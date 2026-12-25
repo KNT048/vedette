@@ -107,7 +107,7 @@ func (s *Service) tellSession(ctx context.Context, tx *sql.Tx, r opened, in Inci
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return fmt.Errorf("notify: read incident devices: %w", err)
 	}
-	return s.enqueue(ctx, tx, Notice{ID: raisedNoticeID(r.id, in.Severity), Kind: KindIncident, Severity: in.Severity, Title: title, What: what,
+	return s.queueIncident(ctx, tx, r.id, Notice{ID: raisedNoticeID(r.id, in.Severity), Kind: KindIncident, Severity: in.Severity, Title: title, What: what,
 		Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(IncidentTrap), Link: s.link("/incidents/" + r.id), At: at})
 }
 

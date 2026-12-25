@@ -268,3 +268,84 @@ func (s *Service) devicesWait(ctx context.Context, tx *sql.Tx, incidentID, first
 func moreNoticeID(incidentID string, at time.Time) string {
 	return incidentID + "-more-" + strconv.FormatInt(at.UnixMilli(), 36)
 }
+
+// raise is a repeat at a higher severity than the incident had: an attack at a device that is affected (critical), a known-bad
+// address a feed now rates higher, a log source that says something worse. The incident takes its severity and words and, for a
+// logs incident, its link; its devices have joined already. It is new again for a person who acknowledged it, and one notice of the
+// raise goes out, with its own id, so that a raise to each level is sent once and never mistaken for the first notice. A held
+// incident (INV-23) is sent only from high up: it then leaves the summary and is queued as if it had been opened at that severity.
+func (s *Service) raise(ctx context.Context, tx *sql.Tx, r opened, in IncidentInput, at time.Time, held bool) error {
+	var title, what, action, link string
+	if err := tx.QueryRowContext(ctx, `SELECT title, what, action, link FROM notify_incident WHERE id = ?`, r.id).Scan(&title, &what, &action, &link); err != nil {
+		return fmt.Errorf("notify: read an incident to raise: %w", err)
+	}
+	// A blocked attempt rated higher than the connection it counts on raises it, and the incident still says it connected.
+	if !in.Attempt || r.attempt {
+		title, what, action, link = strings.TrimSpace(in.Title), keepAlsoFrom(what, in.What), in.Action, newLink(in, link)
+	}
+	release := held && in.Severity.rank() >= High.rank()
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?,
+		first_run = CASE WHEN ? THEN 0 ELSE first_run END, summary_id = CASE WHEN ? THEN NULL ELSE summary_id END WHERE id = ?`,
+		string(in.Severity), title, what, action, link, release, release, r.id); err != nil {
+		return fmt.Errorf("notify: raise an incident: %w", err)
+	}
+	if err := s.backToNew(ctx, tx, r.id, title, "raised to "+string(in.Severity)); err != nil {
+		return err
+	}
+	if held && !release {
+		return nil
+	}
+	devs, err := incidentDevices(ctx, tx, r.id, !held) // a held incident has told none
+	if err != nil {
+		return err
+	}
+	id := r.id
+	if !held {
+		id = raisedNoticeID(r.id, in.Severity)
+		// the devices of the repeat, then those no notice has named yet
+		untold := slices.DeleteFunc(devs, func(d Device) bool {
+			return slices.ContainsFunc(in.Devices, func(x Device) bool { return x.ID == d.ID })
+		})
+		devs = slices.Concat(in.Devices, untold)
+	}
+	names, ids := splitDevices(devs[:min(len(devs), maxNoticeItems)])
+	return s.queueIncident(ctx, tx, r.id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: title, What: what, Action: action,
+		Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + r.id), At: at})
+}
+
+// newLink is the link an incident takes from a repeat that says more: a logs incident follows the event to its lines, and keeps a
+// link that opens some over the bare page.
+func newLink(in IncidentInput, old string) string {
+	if (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) && in.Link != logsPage {
+		return in.Link
+	}
+	return old
+}
+
+// logsPage is the Logs page without a search: the link of a logs incident whose event names no better one.
+const logsPage = "/logs"
+
+// retell gives the incident, and its notices still waiting, the words of a repeat that knows better (IncidentInput.Retell). Nothing
+// more is sent.
+func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput) error {
+	var what, link string
+	if err := tx.QueryRowContext(ctx, `SELECT what, link FROM notify_incident WHERE id = ?`, incidentID).Scan(&what, &link); err != nil {
+		return fmt.Errorf("notify: read an incident to retell: %w", err)
+	}
+	title, what := strings.TrimSpace(in.Title), keepAlsoFrom(what, in.What)
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET title = ?, what = ?, action = ?, link = ? WHERE id = ?`,
+		title, what, in.Action, newLink(in, link), incidentID); err != nil {
+		return fmt.Errorf("notify: retell an incident: %w", err)
+	}
+	waiting, err := waitingNotices(ctx, tx, incidentID)
+	if err != nil {
+		return err
+	}
+	for _, w := range waiting {
+		w.notice.Title, w.notice.What, w.notice.Action = title, what, in.Action
+		if err := saveWaiting(ctx, tx, w); err != nil {
+			return err
+		}
+	}
+	return nil
+}

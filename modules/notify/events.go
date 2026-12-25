@@ -1034,6 +1034,8 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		Devices  []Device `json:"devices"`
 		Blocked  bool     `json:"blocked"` // logs.bad_address.detected only: the device that logged it blocked the connection
 		SrcIP    string   `json:"src_ip"`
+		Link     string   `json:"link"`       // the Logs page filtered to the lines of the event
+		Retell   bool     `json:"supersedes"` // logs.bad_address.detected only: the incident's words so far are weaker than these
 	}
 	if err := decode(data, &e); err != nil {
 		return IncidentInput{}, false, err
@@ -1042,7 +1044,17 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		return IncidentInput{}, false, fmt.Errorf("%w: a logs event needs a title of at most 200 characters", ErrInvalidNotice)
 	}
 	return IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
-		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress, From: plainAddr(e.SrcIP)}, true, nil
+		Link: logsLink(e.Link), Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress, From: plainAddr(e.SrcIP),
+		Retell: e.Retell && kind == IncidentBadAddress}, true, nil
+}
+
+// logsLink is link when it opens the Logs page and is fit to keep, else the bare page: a log event is never refused because of its
+// link.
+func logsLink(link string) string {
+	if (link == logsPage || strings.HasPrefix(link, logsPage+"?")) && validLink(link) {
+		return link
+	}
+	return logsPage
 }
 
 // plainAddr is s as an address without a zone (a zone is free text), or "".

@@ -43,7 +43,7 @@ func (in IncidentInput) validate() error {
 		return bad("what and action are at most 1000 characters")
 	case utf8.RuneCountInString(in.Source) > maxKeyPart || utf8.RuneCountInString(in.Target) > maxKeyPart:
 		return bad("source and target are at most 200 characters")
-	case !strings.HasPrefix(in.Link, "/") || strings.HasPrefix(in.Link, "//") || len(in.Link) > 300 || strings.IndexFunc(in.Link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0:
+	case !validLink(in.Link):
 		return bad("link must be a path inside Vedette, such as /logs")
 	case len(in.Devices) > maxDevices:
 		return bad("too many devices")
@@ -56,6 +56,12 @@ func (in IncidentInput) validate() error {
 		}
 	}
 	return nil
+}
+
+// validLink says whether link is a path inside Vedette that an incident can keep.
+func validLink(link string) bool {
+	return strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") && len(link) <= 300 &&
+		strings.IndexFunc(link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
 }
 
 func dedupeKey(in IncidentInput) string {
@@ -95,6 +101,7 @@ type opened struct {
 	id, firstSeen string
 	created       bool
 	raisedFrom    Severity
+	attempt       bool // the incident is an attempt: every connection it counted was blocked
 }
 
 func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened, err error) {
@@ -135,8 +142,8 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRowContext(ctx, `SELECT id, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
-			first, key, first).Scan(&id, &wasHeld, &cur, &r.firstSeen, &lastSeen)
+		err = tx.QueryRowContext(ctx, `SELECT id, attempt, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
+			first, key, first).Scan(&id, &r.attempt, &wasHeld, &cur, &r.firstSeen, &lastSeen)
 		if !claimed {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
@@ -166,19 +173,31 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 				if added, err = addDevices(ctx, tx, id, in.Devices); err != nil {
 					return err
 				}
-				if len(in.Devices) == 0 && in.From != "" && in.Kind != IncidentIntrusion {
-					if err := addFrom(ctx, tx, id, in.From); err != nil {
-						return err
-					}
+			}
+			if (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) && in.Link != logsPage {
+				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET link = ? WHERE id = ? AND link = ?`, in.Link, id, logsPage); err != nil {
+					return fmt.Errorf("notify: link an incident to its lines: %w", err)
 				}
 			}
-			if wasHeld && in.Severity.rank() > Severity(cur).rank() {
-				return s.raiseHeld(ctx, tx, id, in.Severity, at) // INV-23: a held incident that turns high or critical is sent as usual
+			rose := joinsDevices(in.Kind) && in.Severity.rank() > Severity(cur).rank()
+			if in.Retell && in.Severity == Severity(cur) {
+				if err := retell(ctx, tx, id, in); err != nil {
+					return err
+				}
 			}
-			if (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && in.Severity.rank() > Severity(cur).rank() {
-				// INV-26: an attack at an affected device raises the incident and says so; a known-bad address that a feed now rates
-				// higher (an exit relay that a compromised-host list lists too) raises its open bad-address incident the same way.
-				return s.raiseIntrusion(ctx, tx, id, in, at)
+			if rose {
+				r.id = id
+				if err := s.raise(ctx, tx, r, in, at, wasHeld); err != nil {
+					return err
+				}
+			}
+			if len(in.Devices) == 0 && in.From != "" && (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) {
+				if err := addFrom(ctx, tx, id, in.From); err != nil {
+					return err
+				}
+			}
+			if rose {
+				return nil
 			}
 			if in.Session > 0 && in.Severity.rank() > Severity(cur).rank() { // a touch after a scan: the caller tells the session once
 				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ? WHERE id = ?`, string(in.Severity), id); err != nil {
@@ -1054,27 +1073,7 @@ func (s *Service) KindCounts(ctx context.Context, since time.Time) ([]KindCount,
 	return out, nil
 }
 
-// raiseIntrusion raises an open intrusion or bad-address incident to the severity of a repeat (the attacker hit a device affected by the
-// CVE: critical; a feed now rates the address higher):
-// the incident takes the repeat's title, description and devices, and one notice of the raise is queued (its own id, so a raise to each
-// level is sent once and never mistaken for the first notice).
-func (s *Service) raiseIntrusion(ctx context.Context, tx *sql.Tx, id string, in IncidentInput, at time.Time) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ? WHERE id = ?`,
-		string(in.Severity), strings.TrimSpace(in.Title), in.What, in.Action, id); err != nil {
-		return fmt.Errorf("notify: raise an intrusion incident: %w", err)
-	}
-	names, ids := make([]string, 0, len(in.Devices)), make([]string, 0, len(in.Devices))
-	for _, d := range in.Devices {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_device (incident_id, asset_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, id, d.ID, d.Name); err != nil {
-			return fmt.Errorf("notify: save incident device: %w", err)
-		}
-		names, ids = append(names, d.Name), append(ids, d.ID)
-	}
-	return s.enqueue(ctx, tx, Notice{ID: raisedNoticeID(id, in.Severity), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
-		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at})
-}
-
-// raisedNoticeID is the id of the notice of an incident raised to sev (raiseIntrusion). Incident ids are store ids (prefix-base32), so
+// raisedNoticeID is the id of the notice of an incident raised to sev (raise). Incident ids are store ids (prefix-base32), so
 // none contains "-raised-".
 func raisedNoticeID(incidentID string, sev Severity) string {
 	return incidentID + "-raised-" + string(sev)

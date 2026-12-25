@@ -641,7 +641,7 @@ func refOf(n Notice) (kind, ref, link string) {
 		return "incident", n.ID, systemLink
 	}
 	if n.Kind == KindIncident {
-		id := incidentOfNotice(n.ID) // the notice of a raised intrusion incident (raiseIntrusion) is a send of that incident
+		id := incidentOfNotice(n.ID) // a raise's or a later notice is a send of that incident
 		return "incident", id, "/incidents/" + id
 	}
 	switch {

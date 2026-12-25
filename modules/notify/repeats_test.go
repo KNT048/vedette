@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/modules/notify"
 )
 
@@ -286,5 +287,189 @@ func (e *env) handle(id string, status notify.IncidentStatus) {
 	e.t.Helper()
 	if _, err := e.svc.HandleIncident(e.ctx(), "it@acme.example", id, status, ""); err != nil {
 		e.t.Fatal(err)
+	}
+}
+
+// logEvent is logs.anomaly.detected about one source.
+func logEvent(severity, word string) map[string]any {
+	return map[string]any{"source": "fw-edge", "target": "sig:x", "title": word + " title", "what": word + " what", "action": word + " action",
+		"severity": severity, "link": "/logs?view=events&events.q=" + word, "devices": devicesOf("fw")}
+}
+
+func (e *env) pubAnomaly(data any) {
+	e.t.Helper()
+	if err := e.bus.Publish(e.ctx(), events.Event{Name: notify.EventLogAnomaly, Data: data}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func wantWords(t *testing.T, i notify.Incident, sev notify.Severity, word string) {
+	t.Helper()
+	if i.Severity != sev || i.Title != word+" title" || i.What != word+" what" || i.Action != word+" action" {
+		t.Fatalf("incident %s %q %q %q, want the %s words", i.Severity, i.Title, i.What, i.Action, word)
+	}
+}
+
+func TestAnAcknowledgedIncidentThatRisesIsNewAgainAndUrgent(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.pubAnomaly(logEvent("medium", "first"))
+	e.told(&seen)
+	e.handle(e.only().ID, notify.StatusAcknowledged)
+	e.pubAnomaly(logEvent("critical", "second"))
+	wantMessages(t, e.told(&seen), 1, "second title")
+	if i := e.only(); i.Status != notify.StatusNew {
+		t.Fatalf("status %s", i.Status)
+	}
+	if _, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || urgent != 1 {
+		t.Fatalf("urgent %d, %v", urgent, err)
+	}
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'notify.incident_status' AND detail = 'new: raised to critical'`); n != 1 {
+		t.Fatalf("%d audit rows", n)
+	}
+}
+
+func TestALogAnomalyThatRisesTakesTheNewWords(t *testing.T) {
+	t.Parallel()
+	for name, firstRun := range map[string]time.Duration{"in the first-run window": 0, "after it": -30 * 24 * time.Hour} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.firstRunAt(e.clock.Now().Add(firstRun))
+			e.telegram(notify.Low)
+			e.plain()
+			defer e.svc.Subscribe(e.bus)()
+			e.pubAnomaly(logEvent("low", "first"))
+			e.pubAnomaly(logEvent("medium", "second"))
+			i := e.only()
+			wantWords(t, i, notify.Medium, "second")
+			if i.Link != "/logs?view=events&events.q=second" {
+				t.Fatalf("link %q", i.Link)
+			}
+		})
+	}
+}
+
+func TestAHeldIncidentThatTurnsCriticalIsSentWithTheNewWords(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.firstRunAt(e.clock.Now())
+	e.telegram(notify.Low)
+	e.plain()
+	defer e.svc.Subscribe(e.bus)()
+	seen := 0
+	e.pubBadAddress(badEvent("medium", "first what", "pc-1"))
+	wantMessages(t, e.told(&seen), 0)
+	ev := badEvent("critical", "second what", "pc-2")
+	ev["title"] = "second title"
+	e.pubBadAddress(ev)
+	wantMessages(t, e.told(&seen), 1, "second title", "second what", "pc-1", "pc-2")
+}
+
+func TestARiseNamesTheDevicesNotToldYet(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.pubBadAddress(badEvent("medium", "w", "pc-1"))
+	e.told(&seen)
+	e.pubBadAddress(badEvent("medium", "w", "pc-2"))
+	e.pubBadAddress(badEvent("high", "w", "pc-3"))
+	got := e.told(&seen)
+	wantMessages(t, got, 1, "pc-2", "pc-3")
+	if strings.Contains(got[0], "pc-1") {
+		t.Fatalf("told again: %s", got[0])
+	}
+}
+
+// An attempt that a feed rates higher raises the connection's incident without taking back that it connected.
+func TestARaisingAttemptKeepsTheWordsOfAConnection(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	conn := badEvent("medium", "connected what", "pc-1")
+	conn["title"] = "pc-1 connected"
+	e.pubBadAddress(conn)
+	try := badEvent("high", "tried what", "pc-2")
+	try["title"], try["blocked"] = "pc-2 tried", true
+	e.pubBadAddress(try)
+	if i := e.only(); i.Severity != notify.High || i.Title != "pc-1 connected" || i.What != "connected what" {
+		t.Fatalf("%+v", i)
+	}
+}
+
+// A connection seen after only lookups: the incident and the message still waiting say it connected, and nothing more is sent.
+func TestARetellingRepeatReplacesTheWordsWithoutAnotherMessage(t *testing.T) {
+	t.Parallel()
+	for name, flushed := range map[string]bool{"before the message went": false, "after it": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := logBench(t)
+			seen := 0
+			say := func(words, link string, retell bool) {
+				ev := badEvent("high", words+" what", "pc-1")
+				ev["title"], ev["link"], ev["supersedes"] = "pc-1 "+words, link, retell
+				e.pubBadAddress(ev)
+			}
+			say("looked up", "/logs?view=bad&bad.q=a", false)
+			var got []string
+			if flushed {
+				got = e.told(&seen)
+			}
+			say("connected to", "/logs?view=bad&bad.q=b", true)
+			got = append(got, e.told(&seen)...)
+			want := "connected to"
+			if flushed {
+				want = "looked up"
+			}
+			wantMessages(t, got, 1, "pc-1 "+want, want+" what")
+			if i := e.only(); i.Title != "pc-1 connected to" || i.What != "connected to what" || i.Link != "/logs?view=bad&bad.q=b" {
+				t.Fatalf("%+v", i)
+			}
+		})
+	}
+}
+
+func TestALowerSeverityNeverRetells(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	e.pubBadAddress(badEvent("high", "first", "pc-1"))
+	ev := badEvent("medium", "second", "pc-1")
+	ev["supersedes"] = true
+	e.pubBadAddress(ev)
+	if i := e.only(); i.What != "first" {
+		t.Fatalf("%+v", i)
+	}
+}
+
+func TestALinkThatDoesNotOpenTheLogsBecomesTheLogsPage(t *testing.T) {
+	t.Parallel()
+	for name, link := range map[string]string{"another page": "/logsx", "a space": "/logs?view=a b", "a control character": "/logs?q=\x00",
+		"301 bytes": "/logs?q=" + strings.Repeat("a", 293), "another host": "https://evil.example/logs", "none": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := logBench(t)
+			ev := logEvent("medium", "first")
+			ev["link"] = link
+			e.pubAnomaly(ev)
+			if i := e.only(); i.Link != "/logs" {
+				t.Fatalf("link %q", i.Link)
+			}
+		})
+	}
+}
+
+func TestARepeatGivesABareLinkTheLinesToOpen(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	ev := logEvent("medium", "first")
+	delete(ev, "link")
+	e.pubAnomaly(ev)
+	longest := "/logs?q=" + strings.Repeat("a", 292)
+	ev["link"] = longest
+	e.pubAnomaly(ev)
+	ev["link"] = "/logs?view=events"
+	e.pubAnomaly(ev)
+	if i := e.only(); i.Link != longest {
+		t.Fatalf("link %q", i.Link)
 	}
 }

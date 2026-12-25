@@ -38,7 +38,7 @@ func (s *Service) withNotSent(ctx context.Context, q dbtx, list []Incident) erro
 		quiet string // the earliest release of a held message
 	}
 	queue := map[string]*waiting{}
-	// The notices of an incident: its own, and those of its raises (raiseIntrusion: <id>-raised-<severity>).
+	// The notices of an incident: its own, and those of its raises (raise: <id>-raised-<severity>).
 	noticeIDs := slices.Clone(ids)
 	for _, id := range ids {
 		for _, sev := range []Severity{Critical, High, Medium, Low, Info} {

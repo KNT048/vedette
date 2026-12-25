@@ -100,6 +100,16 @@ describe('logs: activity', () => {
     expect(await within(await screen.findByRole('dialog')).findByText(words)).toBeInTheDocument()
   })
 
+  it('what the AI noticed is a row of the box: nothing on it can be disowned', async () => {
+    seedAccessIncidents()
+    const { table, u } = await open('/logs?view=activity&story=st-0a0b0c0d-a8')
+    const noticed = table.getByRole('row', { name: /noticed by the AI/ })
+    expect(within(noticed).queryByRole('button', { name: /^This was not us/ })).toBeNull()
+    expect(within(table.getByRole('row', { name: /jonas signed in/ })).getByRole('button', { name: /^This was not us/ })).toBeInTheDocument()
+    await u.click(within(noticed).getByRole('button', { name: /details of/ }))
+    expect(within(await screen.findByRole('dialog', { name: 'What happened' })).queryByRole('button', { name: 'This was not us' })).toBeNull()
+  })
+
   it('This was not us says what happens, then shows the new incident', async () => {
     let rows = [item()]
     box(() => rows)

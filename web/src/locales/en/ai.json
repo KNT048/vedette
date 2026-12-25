@@ -58,7 +58,7 @@
     "answerFor": "Answer to: {{q}}",
     "you": "You asked:",
     "tableTitle": "Result table ({{n}} rows)",
-    "tableNote": "Computed by the box from inventory and findings, not written by the AI.",
+    "tableNote": "Computed by the box from its own data, not written by the AI.",
     "tableCaption": "Results for the question: {{q}}",
     "toolsTitle": "Read-only tools called",
     "toolsNote": "Read-only lookup tools only: no write, block or scan tool.",

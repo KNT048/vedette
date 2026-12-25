@@ -49,8 +49,8 @@ const STOP_TEXT: Record<LogStop, () => string> = {
   not_good_enough: () => 'The model did not pass the test: it missed 2 of 5 break-ins. Choose a stronger model.',
   too_slow: () => 'The model is too slow for this: a full look takes more than 8 minutes. Choose a faster model or a faster machine.',
   reads_too_little: () => 'The model reads too little at once (at least 32,000 tokens are needed). Choose another model, or raise its context size.',
-  paused: () => 'Background AI jobs are paused: the box used more tokens in an hour than the safety limit allows. Resume them in Budgets and limits.',
-  budget: () => `The share of this month's AI budget for this is used up. It goes on on ${firstOfNextMonth()}; raise the budget to go on now.`,
+  paused: () => 'Background AI jobs are paused: the box used more tokens in an hour than the safety limit allows.',
+  budget: () => `The share of this month's AI budget for this is used up. It goes on on ${firstOfNextMonth()}, or now with a higher budget.`,
   model_failing: () => 'The model did not answer the last 3 times. The box tries again every hour.',
 }
 const stop = (code: LogStop, since: number): LogStopped => ({ code, since: iso(since), text: STOP_TEXT[code]() })

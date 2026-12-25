@@ -82,7 +82,8 @@ function Models({ primary, fallback, assign }: { primary: AiProfile[]; fallback:
           {[...primary, ...fallback].map((p) => {
             const test = tests.data?.profiles[p.id]
             return (
-              <ResourceRow key={p.id} title={p.name} sub={`${p.model} · ${does(p)}`} state={test ? <StateDot tone={TONE[test.state]} pulse={test.state === 'running'}>{t(`logAi.settings.test.${test.state}`)}</StateDot> : null}
+              // the state sits beside the name: the group's column is too narrow for a column of its own
+              <ResourceRow key={p.id} title={p.name} sub={`${p.model} · ${does(p)}`} badges={test ? <StateDot tone={TONE[test.state]} pulse={test.state === 'running'}>{t(`logAi.settings.test.${test.state}`)}</StateDot> : null}
                 control={test && test.state !== 'running' ? (
                   <Button ai size="sm" aria-label={t('logAi.settings.testAgainOf', { name: p.name })} disabled={!admin} busy={run.isPending && run.variables === p.id} busyLabel={t('common:busy.testing')} onClick={() => run.mutate(p.id)}>{t('logAi.settings.testAgain')}</Button>
                 ) : undefined}>

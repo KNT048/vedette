@@ -177,27 +177,31 @@ func strictFields(s string, want map[string]bool) (vals map[string]string, ok bo
 	return vals, true
 }
 
-// connByFields reads the connection of a key=value line: the local device, then the destination address and the names. A line with no
+// connByFields reads the connection of a key=value line: the local device, then the destination address and the names; a destination
+// that is itself of the office network is the connection inside (second result). A line with no
 // local device, or with none of the destination fields, has no connection; a field that is present and not what it should be (a private
 // destination, a name that is not a name) gives no destination of that field and does not stop the others.
-func (p *profile) connByFields(msg string) Conn {
+func (p *profile) connByFields(msg string) (Conn, InsideConn) {
 	vals, ok := strictFields(msg, p.connWanted)
 	if !ok {
-		return Conn{}
+		return Conn{}, InsideConn{}
 	}
 	for k, allowed := range p.Rule.ConnWhen {
 		if v, has := vals[k]; !has || !slices.Contains(allowed, v) {
-			return Conn{}
+			return Conn{}, InsideConn{}
 		}
 	}
 	local, err := netip.ParseAddr(vals[p.Rule.LocalField])
 	if err != nil || !LocalOK(local) {
-		return Conn{}
+		return Conn{}, InsideConn{}
 	}
 	c := Conn{Local: local}
+	var inside InsideConn
 	if v, has := vals[p.Rule.DestIPField]; has && p.Rule.DestIPField != "" {
 		if a, err := netip.ParseAddr(v); err == nil && PublicDest(a) {
 			c.Dests = append(c.Dests, Dest{KindIP, a.String()})
+		} else if err == nil {
+			inside = insideOf(local, a, "")
 		}
 	}
 	for _, k := range p.Rule.DestHostFields {
@@ -208,22 +212,22 @@ func (p *profile) connByFields(msg string) Conn {
 		}
 	}
 	if len(c.Dests) == 0 {
-		return Conn{}
+		return Conn{}, inside
 	}
 	for k, blocked := range p.Rule.ConnBlocked { // any listed key holding a listed value says blocked (one key, as FortiGate has, is the same as all)
 		if v, has := vals[k]; has && slices.Contains(blocked, v) {
 			c.Blocked = true
 		}
 	}
-	return c
+	return c, inside
 }
 
 // connByPattern reads the connection of a template line. The anchored conn_patterns come first (the first that matches, exactly once, is the
 // connection and says whether it was blocked); then the conn_pattern ("local" and "dest" are addresses): exactly one match, exactly one "->"
 // in the line and no odd quote, or no connection.
-func (p *profile) connByPattern(msg string) Conn {
+func (p *profile) connByPattern(msg string) (Conn, InsideConn) {
 	if p.connRefuse != nil && p.connRefuse.MatchString(msg) {
-		return Conn{}
+		return Conn{}, InsideConn{}
 	}
 	for _, cp := range p.connPats {
 		m := cp.re.FindAllStringSubmatch(msg, 2)
@@ -231,25 +235,28 @@ func (p *profile) connByPattern(msg string) Conn {
 			continue
 		}
 		if len(m) != 1 {
-			return Conn{}
+			return Conn{}, InsideConn{}
 		}
 		return connFrom(cp.re, m[0], cp.blocked)
 	}
 	if p.conn == nil || strings.Count(msg, "->") != 1 || unbalancedQuotes(msg) {
-		return Conn{}
+		return Conn{}, InsideConn{}
 	}
 	m := p.conn.FindAllStringSubmatch(msg, 2)
 	if len(m) != 1 {
-		return Conn{}
+		return Conn{}, InsideConn{}
 	}
 	return connFrom(p.conn, m[0], false)
 }
 
-func connFrom(re *regexp.Regexp, m []string, blocked bool) Conn {
+func connFrom(re *regexp.Regexp, m []string, blocked bool) (Conn, InsideConn) {
 	local, err1 := netip.ParseAddr(m[re.SubexpIndex("local")])
 	dest, err2 := netip.ParseAddr(m[re.SubexpIndex("dest")])
-	if err1 != nil || err2 != nil || !LocalOK(local) || !PublicDest(dest) {
-		return Conn{}
+	if err1 != nil || err2 != nil || !LocalOK(local) {
+		return Conn{}, InsideConn{}
 	}
-	return Conn{Local: local, Dests: []Dest{{KindIP, dest.String()}}, Blocked: blocked}
+	if !PublicDest(dest) {
+		return Conn{}, insideOf(local, dest, "")
+	}
+	return Conn{Local: local, Dests: []Dest{{KindIP, dest.String()}}, Blocked: blocked}, InsideConn{}
 }

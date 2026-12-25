@@ -20,9 +20,8 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
-
-	"github.com/knt048/vedette/modules/logs/listen"
 )
 
 // Limits (ponytail: starting points, one constant each).
@@ -170,6 +169,7 @@ type profile struct {
 type Set struct {
 	profiles []*profile
 	byKind   map[string]*profile
+	events   map[string]*eventReader // by device kind; nil until LoadEvents
 }
 
 // Result is what Of makes of a line.
@@ -546,13 +546,27 @@ func (s *Set) Kinds() []string {
 	return out
 }
 
-// Of returns the signature of a line from a device of the given kind. It never fails.
+// Of returns the signature of a line from a device of the given kind, and what the line says happened. It never fails.
 func (s *Set) Of(kind, line string) Result {
-	line = strings.ToValidUTF8(clip(line, maxScan), "?")
-	env := listen.ParseSyslog(line)
-	msg := env.Msg
+	r, _ := s.of(kind, line)
+	return r
+}
+
+// of is Of that also returns the event rules that read the line, for the check of their samples.
+func (s *Set) of(kind, raw string) (Result, []*eventRule) {
+	l := newLine(strings.ToValidUTF8(clip(raw, maxScan), "?"))
+	r := s.signatureOf(kind, l)
+	if s.events == nil {
+		return r, nil
+	}
+	used := s.readEvent(kind, l, &r)
+	return r, used
+}
+
+func (s *Set) signatureOf(kind string, l *line) Result {
+	msg := l.env.Msg
 	if p := s.byKind[kind]; p != nil {
-		if r, ok := p.read(msg, env.App, env.Facility); ok {
+		if r, ok := p.read(l); ok {
 			if !r.Remote.IsValid() && !p.hasRemote() {
 				r.Remote = genericRemote(msg) // a profile with no rule for it: the layouts that daemons share
 			}
@@ -566,15 +580,20 @@ func (s *Set) Of(kind, line string) Result {
 }
 
 // read applies the rule; ok is false when the line is not in the format of the profile.
-func (p *profile) read(msg, app string, facility int) (Result, bool) {
+func (p *profile) read(l *line) (Result, bool) {
 	var r Result
+	msg, app, facility := l.env.Msg, l.env.App, l.env.Facility
 	if p.apps != nil && !p.apps[strings.ToLower(app)] || p.facilities != nil && !p.facilities[facility] {
 		return r, false
 	}
 	settled := false // the remote address is decided (found, or ambiguous): the patterns do not run
 	switch p.Rule.Type {
 	case TypeKV:
-		kv, dup := kvFind(msg, p.wanted)
+		var kv map[string]string
+		var dup map[string]bool
+		if msg != "" { // a structured line without a message has no pairs for a signature
+			kv, dup = l.wanted(p.wanted)
+		}
 		if _, has := kv[p.Rule.Fields[0]]; !has {
 			return r, false
 		}
@@ -667,9 +686,12 @@ func (p *profile) read(msg, app string, facility int) (Result, bool) {
 	}
 	switch {
 	case p.connWanted != nil:
-		r.Conn = p.connByFields(msg)
+		r.Conn, r.Inside = p.connByFields(msg)
+		if r.Inside.Dst.IsValid() {
+			r.Inside.Port = portOf(l)
+		}
 	case p.conn != nil || len(p.connPats) > 0:
-		r.Conn = p.connByPattern(msg)
+		r.Conn, r.Inside = p.connByPattern(msg)
 	}
 	r.Profile = p.ID
 	return r, true
@@ -773,63 +795,31 @@ func clean(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// kvFind reads key=value pairs ("key=value" and key="quoted value", the first of a key wins) and returns the wanted ones.
-func kvFind(s string, want map[string]bool) (out map[string]string, dup map[string]bool) {
+// wanted returns the first value of each wanted key among the pairs of the line, and which of them are written twice with two values.
+func (l *line) wanted(want map[string]bool) (out map[string]string, dup map[string]bool) {
 	out, dup = map[string]string{}, map[string]bool{}
-	pairs := 0
-	for i := 0; i < len(s) && pairs < maxPairs; {
-		if s[i] == ' ' {
-			i++
+	for _, p := range l.keyValues() {
+		if !want[p.key] {
 			continue
 		}
-		j := i
-		for j < len(s) && isKeyByte(s[j]) {
-			j++
+		if prev, seen := out[p.key]; !seen {
+			out[p.key] = p.val
+		} else if prev != p.val {
+			dup[p.key] = true // written twice with two values: which one is the device's is not known
 		}
-		if j == i || j >= len(s) || s[j] != '=' {
-			for j < len(s) && s[j] != ' ' { // not a pair: skip the word
-				j++
-			}
-			if j == i {
-				j++
-			}
-			i = j
-			continue
-		}
-		pairs++
-		key := s[i:j]
-		j++
-		var val string
-		if j < len(s) && s[j] == '"' {
-			k := j + 1
-			for k < len(s) && s[k] != '"' {
-				if s[k] == '\\' {
-					k++
-				}
-				k++
-			}
-			if k > len(s) {
-				k = len(s)
-			}
-			val = s[j+1 : k]
-			j = k + 1
-		} else {
-			k := j
-			for k < len(s) && s[k] != ' ' {
-				k++
-			}
-			val, j = s[j:k], k
-		}
-		if want[key] {
-			if prev, seen := out[key]; !seen {
-				out[key] = val
-			} else if prev != val {
-				dup[key] = true // written twice with two values: which one is the device's is not known
-			}
-		}
-		i = j
 	}
 	return out, dup
+}
+
+// portOf is the destination port of a connection, under the keys the makers use; 0 when none says it.
+func portOf(l *line) uint16 {
+	for _, k := range []string{"dstport", "dst_port", "dpt"} {
+		if v, ok, dup := find(l.keyValues(), k); ok && !dup {
+			n, _ := strconv.ParseUint(v, 10, 16)
+			return uint16(n)
+		}
+	}
+	return 0
 }
 
 func isKeyByte(c byte) bool { return isAtomByte(c) && c != ':' }

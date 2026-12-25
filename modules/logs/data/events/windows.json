@@ -6,6 +6,7 @@
     "windows"
   ],
   "ids": [
+    "^(?P<id>[0-9]{3,4}): ",
     "data:EventID",
     "^MSWinEventLog\\t\\d+\\tSecurity\\t\\d+\\t[^\\t]+\\t(?P<id>\\d{4})\\t",
     "^MSWinEventLog\\t\\d+\\tSystem\\t\\d+\\t[^\\t]+\\t(?P<id>104|7045)\\t"
@@ -77,6 +78,7 @@
     {"type": "skip", "when": {"id": ["4688"]}}
   ],
   "samples": [
+    {"line": "<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[9]: 4624: An account was successfully logged on.    Subject:   Account Name:  -    Logon Information:   Logon Type:  3    New Logon:   Account Name:  itadmin    Network Information:   Source Network Address: 10.1.1.5", "event": {"type": "signin", "ok": true, "class": "server", "account": "itadmin", "from": "10.1.1.5"}},
     {"line": "<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[9]: {\"EventID\":4624,\"Channel\":\"Security\",\"TargetUserName\":\"SRV01$\",\"LogonType\":\"3\",\"IpAddress\":\"10.1.1.5\"}", "none": true},
     {"line": "<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[9]: An account was successfully logged on.  Logon Type:  3  New Logon:  Account Name:  SRV01$  Source Network Address:  10.1.1.5", "none": true},
     {"line": "<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[9]: An account failed to log on.  Logon Type:  3  Account For Which Logon Failed:  Account Name:  SRV01$", "none": true},

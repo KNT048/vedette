@@ -1736,3 +1736,72 @@ describe('notify: daily summary (only exploited findings alert)', () => {
     expect(fixAt({ reason: 'not_exploited', text: 'No alert: only findings exploited in the wild send one.' })).toBe('/settings/channels?tab=settings#daily-summary')
   })
 })
+
+describe('notify: how incidents about many things are said (S-ALERT-3)', () => {
+  const at = '2026-11-12T08:00:00.000Z'
+  const dev = (n: number) => ({ id: `d-${n}`, name: `PC-${n}` })
+  const inc = (id: string, over: Record<string, unknown> = {}) => ({ id, kind: 'bad_address', attempt: false, link: '/logs', title: `Incident ${id}`, devices: [dev(1)], severity: 'high', what: 'w', action: 'a',
+    first_seen: at, last_seen: at, count: 1, status: 'new', handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, sends: [], not_sent: null, ...over })
+  const serve = (...list: ReturnType<typeof inc>[]) => server.use(http.get('*/api/v1/notify/incidents', () => HttpResponse.json({ incidents: list })),
+    http.get('*/api/v1/notify/incidents/:id', ({ params }) => HttpResponse.json({ incident: list.find((i) => i.id === params.id), previews: [] })))
+  const rows = async () => within(await screen.findByRole('table', { name: 'Incidents' })).getAllByRole('row').slice(1)
+
+  it('a high or critical log anomaly keeps its own row and title beside three low ones of the same device', async () => {
+    serve(inc('h', { kind: 'log_anomaly', title: 'PC-1 cleared its security log' }), inc('c', { kind: 'log_anomaly', severity: 'critical', title: 'PC-1 stopped logging' }),
+      ...[1, 2, 3].map((n) => inc(`l${n}`, { kind: 'log_anomaly', severity: 'low' })))
+    renderApp('/incidents')
+    expect(await rows()).toHaveLength(3)
+    expect(screen.getByRole('link', { name: 'PC-1 cleared its security log' })).toHaveAttribute('href', '/incidents?incident=h')
+    expect(screen.getByRole('link', { name: 'PC-1 stopped logging' })).toHaveAttribute('href', '/incidents?incident=c')
+    expect(screen.getByRole('link', { name: 'PC-1: 3 log anomalies, 3 times' })).toBeInTheDocument()
+  })
+
+  it('a case of blocked attempts only says the device tried to reach the addresses', async () => {
+    serve(inc('a', { attempt: true }), inc('b', { attempt: true, count: 4 }))
+    renderApp('/incidents')
+    expect(await screen.findByRole('link', { name: 'PC-1 tried to reach 2 known-bad addresses, 5 times' })).toBeInTheDocument()
+  })
+
+  it('a case that mixes blocked attempts and connections does not count the attempts as connections', async () => {
+    serve(inc('a', { attempt: true }), inc('b'))
+    renderApp('/incidents')
+    expect(await screen.findByRole('link', { name: 'PC-1: 2 incidents with known-bad addresses, some attempts blocked' })).toBeInTheDocument()
+  })
+
+  it('a case of intrusion alerts does not say the device was the target', async () => {
+    serve(inc('a', { kind: 'intrusion' }), inc('b', { kind: 'intrusion' }))
+    renderApp('/incidents')
+    expect(await screen.findByRole('link', { name: 'PC-1: 2 intrusion alerts, 2 times' })).toBeInTheDocument()
+  })
+
+  const hundred = () => inc('m', { devices: Array.from({ length: 100 }, (_, k) => dev(k + 1)) })
+
+  it('100 devices: the drawer header names the first 5 and the page shows the rest on a click', async () => {
+    serve(hundred())
+    const view = renderApp('/incidents?incident=m')
+    const drawer = await screen.findByRole('dialog', { name: 'Connection to a known-bad address' })
+    expect(await within(drawer).findByRole('link', { name: 'PC-5' })).toHaveAttribute('href', '/devices/d-5')
+    expect(within(drawer).queryByRole('link', { name: 'PC-6' })).toBeNull()
+    expect(within(drawer).getByRole('link', { name: 'and 95 more' })).toHaveAttribute('href', '/incidents/m')
+    view.unmount()
+    renderApp('/incidents/m')
+    const more = await screen.findByRole('button', { name: 'and 95 more' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'PC-6' })).toBeNull()
+    await userEvent.click(more)
+    expect(screen.getByRole('link', { name: 'PC-100' })).toHaveAttribute('href', '/devices/d-100')
+    await userEvent.click(screen.getByRole('button', { name: 'Show fewer devices' }))
+    expect(screen.queryByRole('link', { name: 'PC-6' })).toBeNull()
+  })
+
+  it('100 devices: the phone card names the first 5 and how many more', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }))
+    try {
+      serve(hundred())
+      renderApp('/incidents')
+      expect(await screen.findByText('Connection to a known-bad address · PC-1, PC-2, PC-3, PC-4, PC-5 and 95 more')).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

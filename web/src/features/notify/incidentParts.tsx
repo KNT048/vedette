@@ -36,11 +36,15 @@ export type Case = {
   count: number
 }
 
-/** Groups the incidents of a list into cases: the same kind on the same devices. Incidents with no device stay on their own. */
+/** A serious log incident is never one of several "log anomalies": it keeps its own row and its own title. */
+const standsAlone = (i: Incident) => i.kind === 'log_anomaly' && severityRank(i.severity) >= severityRank('high')
+
+/** Groups the incidents of a list into cases: the same kind on the same devices. Incidents with no device and serious log
+ *  incidents stay on their own. */
 export function toCases(rows: Incident[]): Case[] {
   const by = new Map<string, Incident[]>()
   for (const r of rows) {
-    const key = r.devices.length ? `${r.kind}~${r.devices.map((d) => d.id).sort().join('+')}` : `i~${r.id}`
+    const key = r.devices.length && !standsAlone(r) ? `${r.kind}~${r.devices.map((d) => d.id).sort().join('+')}` : `i~${r.id}`
     const l = by.get(key)
     if (l) l.push(r)
     else by.set(key, [r])
@@ -75,9 +79,32 @@ function deviceText(t: ReturnType<typeof useTranslation>['t'], devices: Incident
 /** A case's one line: the incident's own sentence, or what the repeats add up to. */
 export function useCaseTitle() {
   const { t } = useTranslation('notify')
-  return (c: Case) => isGroup(c)
-    ? t(`cases.title.${knownKind(c.kind)}`, { device: deviceText(t, c.devices), count: c.items.length, times: c.count })
-    : c.items[0]!.title
+  return (c: Case) => {
+    if (!isGroup(c)) return c.items[0]!.title
+    const v = { device: deviceText(t, c.devices), count: c.items.length, times: c.count }
+    // A blocked attempt reached nothing: it is never counted as a connection.
+    if (c.kind === 'bad_address' && c.items.some((i) => i.attempt)) return t(c.attempt ? 'cases.title.bad_address_attempt' : 'cases.title.bad_address_mixed', v)
+    return t(`cases.title.${knownKind(c.kind)}`, v)
+  }
+}
+
+/** How many devices of an incident are named before "and N more". */
+const NAMED_DEVICES = 5
+
+export const namedDevices = (devices: Incident['devices']) => ({ named: devices.slice(0, NAMED_DEVICES), more: Math.max(devices.length - NAMED_DEVICES, 0) })
+
+/** The devices of an incident on its page: the first 5 and "and N more", which shows the rest. */
+export function DeviceLinks({ devices }: { devices: Incident['devices'] }) {
+  const { t } = useTranslation('notify')
+  const [all, setAll] = useState(false)
+  const { named, more } = namedDevices(devices)
+  if (!devices.length) return '–'
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-3">
+      {(all ? devices : named).map((x) => <Link key={x.id} to={`/devices/${x.id}`} className="link">{x.name}</Link>)}
+      {more ? <Button size="sm" variant="link" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? t('devices.fewer') : t('devices.andMore', { count: more })}</Button> : null}
+    </span>
+  )
 }
 
 /** The last result of each channel, newest first. */

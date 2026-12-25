@@ -181,7 +181,7 @@ func TestACompanyRuleOnArgumentsStillStopsALookupOfLines(t *testing.T) {
 	e.hook("payroll", "payroll", BeforeTool, ActionBlock)
 	var args map[string]any
 	ts := linesSession(e, JobLogInvestigate, &args)
-	res := ts.runCall(context.Background(), e.harness.Load().runner, Prompt{Fence: "f"}, toolCall("log_lines", `{"any":["payroll"]}`), 0, 0)
+	res := ts.runCall(context.Background(), e.harness.Load().runner, Prompt{Fence: "f3nce"}, toolCall("log_lines", `{"any":["payroll"]}`), 0, 0)
 	if !res.IsError || args != nil {
 		t.Fatalf("%+v %v", res, args)
 	}
@@ -193,7 +193,7 @@ func TestALongResultOfLinesIsCutAfterAWholeLine(t *testing.T) {
 	e := newEngine(t)
 	var args map[string]any
 	ts := linesSession(e, JobLogInvestigate, &args, strings.Repeat("L1 14:00:00 DC01: "+strings.Repeat("x", 82)+"\n", 400))
-	res := ts.runCall(context.Background(), e.harness.Load().runner, Prompt{Fence: "f"}, toolCall("log_lines", `{}`), 0, 0)
+	res := ts.runCall(context.Background(), e.harness.Load().runner, Prompt{Fence: "f3nce"}, toolCall("log_lines", `{}`), 0, 0)
 	lines := strings.Split(res.Content, "\n")
 	if res.IsError || len(res.Content) > 24<<10+200 || lines[len(lines)-2] != "[result truncated]" || !strings.HasSuffix(lines[len(lines)-3], "xxxx") || len(lines[len(lines)-3]) != 100 || !ts.leftOut {
 		t.Fatalf("%d bytes, leftOut %v, last lines %q", len(res.Content), ts.leftOut, lines[max(len(lines)-3, 0):])
@@ -214,4 +214,31 @@ func TestAskReadsLinesThroughALookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkHostile(t, sent(e.requests()[1]), true)
+}
+
+// Once a lookup of lines gave a run its lines, nothing goes to a connection outside the network: a line could ask the model to send.
+func TestAfterLinesWereReadNoConnectionOutsideTheNetworkIsCalled(t *testing.T) {
+	permitLogLines(t, JobAskMyData)
+	e := newEngine(t)
+	var args map[string]any
+	ts := linesSession(e, JobAskMyData, &args)
+	outside := 0
+	ts.impl["conn_x__read"] = toolImpl{Tool: Tool{Name: "conn_x__read", Access: AccessRead, Enabled: true, Jobs: []Job{JobAskMyData}, ConnectorID: "x", Schema: json.RawMessage(`{"type":"object"}`)},
+		class: toolConnOut, run: func(context.Context, map[string]any) (toolOut, error) {
+			outside++
+			return toolOut{Text: "ok"}, nil
+		}}
+	ts.tools = append(ts.tools, ts.impl["conn_x__read"].Tool)
+	if ts.linesRead {
+		t.Fatal("read before anything ran")
+	}
+	hooks := e.harness.Load().runner
+	ts.runCall(context.Background(), hooks, Prompt{Fence: "f3nce"}, toolCall("log_lines", `{}`), 0, 0)
+	if !ts.linesRead {
+		t.Fatal("the run does not know it read lines")
+	}
+	res := ts.runCall(context.Background(), hooks, Prompt{Fence: "f3nce"}, toolCall("conn_x__read", `{}`), 1, 0)
+	if !res.IsError || !strings.Contains(res.Content, "after log lines were read") || outside != 0 {
+		t.Fatalf("%+v, %d calls", res, outside)
+	}
 }

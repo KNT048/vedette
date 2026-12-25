@@ -63,6 +63,9 @@ type toolSession struct {
 	leftOut   bool // a call did not run, or its result was not sent, to keep within the budget of the question (tokens or bytes)
 	// linesWithheld counts the lines of the results a company rule kept from the model.
 	linesWithheld int
+	// linesRead is set once lines of the logs went to the model, in this run or, by the caller, in an earlier turn of its conversation:
+	// from then no connection outside the network is called.
+	linesRead bool
 	// reply is the answer tool of the job (JobSpec.Answer), check its JobSpec.Check; noTools is set when the model takes no tools.
 	reply   *AnswerTool
 	check   func(string) error
@@ -79,6 +82,14 @@ func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
 	if slices.Contains(pw.classes, toolConnLAN) || slices.Contains(pw.classes, toolConnOut) { // only a job whose row names connections asks them
 		tools = append(tools, s.connectionTools(ctx)...)
 	}
+	ts.add(tools...)
+	return ts
+}
+
+// add offers tools in the session, each only as the job's row of powers allows: the lookups of a new session, and the ones a run brings
+// with it (the log lookups, which share what the run was shown).
+func (ts *toolSession) add(tools ...toolImpl) {
+	pw := jobPowers[ts.job]
 	for _, t := range tools {
 		if !pw.permits(t.class, t.Name) { // the table is the authority: what its row does not name is never offered
 			continue
@@ -89,7 +100,6 @@ func (s *Service) newToolSession(ctx context.Context, job Job) *toolSession {
 		ts.impl[t.Name] = t
 		ts.tools = append(ts.tools, t.Tool)
 	}
-	return ts
 }
 
 // defs are the tools sent to the model: the lookups the job may call, then its answer tool. That one is the job's own way out, not a
@@ -161,6 +171,7 @@ func (ts *toolSession) takeAnswer(tc provider.ToolCall) provider.ToolResult {
 	res.Content = "accepted"
 	return res
 }
+
 // runCall runs one call of the model and returns the message it gets back. It never returns an error: whatever goes wrong becomes a
 // short result, so the model can still answer, and the call is recorded.
 func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Prompt, tc provider.ToolCall, turn, inTurn int) provider.ToolResult {
@@ -223,12 +234,16 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		record("not available", act("skipped"))
 		return fail("That tool is not available. Use only the tools you were given.")
 	}
+	// anybody who reaches the network writes log lines: after a run read some, nothing it says goes outside the network by a tool
+	if impl.class == toolConnOut && ts.linesRead {
+		record("not available", act("skipped"))
+		return fail("That tool is not available after log lines were read. Answer from the data on this box.")
+	}
 	// the job's row of jobPowers again, at the call, and a connection outside the network only while it is still allowed for Ask
 	if !jobPowers[ts.job].permits(impl.class, impl.Name) || impl.class == toolConnOut && !ts.svc.askAllows(ctx, impl.ConnectorID) {
 		record("not available", act("skipped"))
 		return fail("That tool is not available. Use only the tools you were given.")
 	}
-
 	// The arguments are the model's words, so they go through the hooks like a question: written out once as canonical JSON (a \u
 	// escape cannot hide a word from a pattern), the personal-data hook first, then the before_tool hooks. A mask that leaves no
 	// valid JSON object is a refusal.
@@ -400,7 +415,7 @@ func (ts *toolSession) linesResult(ctx context.Context, hooks *HookRunner, promp
 		return res
 	}
 	ts.bytesSent += len(wrapped)
-	ts.linesWithheld += chk.Withheld
+	ts.linesWithheld, ts.linesRead = ts.linesWithheld+chk.Withheld, true
 	outcome := "ok"
 	if chk.Masked || chk.Withheld > 0 {
 		outcome = "masked"

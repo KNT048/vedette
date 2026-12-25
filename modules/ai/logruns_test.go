@@ -413,3 +413,38 @@ func TestLogRunCauseOfAnError(t *testing.T) {
 		t.Errorf("another error: %q", got)
 	}
 }
+
+// A check has no test of its own: a test of a model that ends is what ends the stop of either job.
+func TestATestThatEndsLetsAJobStoppedAsTooSlowRunAgain(t *testing.T) {
+	b := newRunBox(t)
+	for _, subject := range []string{"a", "b"} {
+		b.queue(logRun{Kind: runCheck, Subject: subject})
+		r, _ := b.claim()
+		b.retry(r, causeTimeout)
+	}
+	if !b.logJobTooSlow(context.Background(), JobLogInvestigate) {
+		t.Fatal("not stopped")
+	}
+	b.now = b.now.Add(time.Minute)
+	b.queue(logRun{Kind: runTest, Subject: "prof-1"})
+	r, _ := b.claim()
+	b.finish(r, runDone, "")
+	if b.logJobTooSlow(context.Background(), JobLogInvestigate) {
+		t.Fatal("still stopped")
+	}
+}
+
+// A box that runs nothing more keeps no old row either.
+func TestAStartPurgesTheOldRuns(t *testing.T) {
+	b := newRunBox(t)
+	b.queue(logRun{Kind: runWatch})
+	r, _ := b.claim()
+	b.finish(r, runDone, "")
+	b.now = b.now.Add(logRunsKept + time.Hour)
+	if err := b.recoverLogRuns(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := b.latestLogRun(context.Background(), runWatch, ""); ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+}

@@ -30,13 +30,13 @@ func TestDaysLeftOfTheMonthCountToday(t *testing.T) {
 func TestLooksADayAreWhatTheShareLeaves(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ budget, used, daysLeft, avg, want int }{
-		{12_000_000, 0, 30, 50_000, 3},   // 45 % is 5.4M, 180k a day
-		{12_000_000, 0, 15, 50_000, 7},   // half the month left
-		{40_000_000, 0, 30, 50_000, 8},   // never more than 8
+		{12_000_000, 0, 30, 50_000, 3},         // 45 % is 5.4M, 180k a day
+		{12_000_000, 0, 15, 50_000, 7},         // half the month left
+		{40_000_000, 0, 30, 50_000, 8},         // never more than 8
 		{12_000_000, 5_200_000, 30, 50_000, 1}, // never silence while the share lasts
 		{100_000, 0, 30, 50_000, 1},
-		{0, 0, 30, 50_000, 8},            // no limit
-		{12_000_000, 0, 30, 0, 3},        // no look measured yet: the usual size
+		{0, 0, 30, 50_000, 8},     // no limit
+		{12_000_000, 0, 30, 0, 3}, // no look measured yet: the usual size
 	} {
 		if got := looksADay(tc.budget, tc.used, tc.daysLeft, tc.avg); got != tc.want {
 			t.Errorf("%+v: %d", tc, got)
@@ -77,10 +77,10 @@ func TestThreeLooksOfADayAreKeptForTheNight(t *testing.T) {
 func TestOtherAutomaticWorkStopsAt80PercentLessWhatTheLogJobsStillNeed(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name           string
-		left, days     int
-		uses           []shareUse
-		want           int // of a budget of 1,000,000
+		name       string
+		left, days int
+		uses       []shareUse
+		want       int // of a budget of 1,000,000
 	}{
 		{"nothing watches", 30, 30, nil, 800_000},
 		{"first day", 30, 30, []shareUse{{watchSharePct, 0}, {checkSharePct, 0}}, 200_000},

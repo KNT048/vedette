@@ -250,11 +250,12 @@ func jobOfRun(kind string) Job {
 	return JobLogDigest
 }
 
-// lastTry is the reason of the job's newest try that ended, failed or not; "" when it ended well or none was made.
+// lastTry is the reason of the job's newest try that ended, failed or not; "" when it ended well or none was made. A test that ended
+// well counts for both jobs: the check has no test of its own, and a model that just answered in time is no longer known as too slow.
 func lastTry(ctx context.Context, q queryer, job Job) (string, error) {
 	a, b := jobKinds(job)
 	var reason string
-	err := q.QueryRowContext(ctx, `SELECT reason FROM ai_log_run WHERE kind IN (?, ?) AND finished_at IS NOT NULL ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b).Scan(&reason)
+	err := q.QueryRowContext(ctx, `SELECT reason FROM ai_log_run WHERE (kind IN (?, ?) OR kind = 'test' AND state = 'done') AND finished_at IS NOT NULL ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b).Scan(&reason)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("ai: read the last try of %s: %w", job, err)
 	}
@@ -351,7 +352,8 @@ func logRunCause(err error) string {
 }
 
 // recoverLogRuns runs at the start: a row left running was cut by a stop of the box. It waits again once, due now; a second stop fails
-// it, so a run that takes the box down is not run for ever. One whose kind and subject wait already gives way to that row.
+// it, so a run that takes the box down is not run for ever. One whose kind and subject wait already gives way to that row. The rows past
+// what is kept go too, so a box that runs nothing more keeps none for ever.
 func (s *Service) recoverLogRuns(ctx context.Context) error {
 	now := FormatTS(s.cfg.Clock())
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { //nolint:wrapcheck // wrapped below, or the store's own error
@@ -367,7 +369,7 @@ func (s *Service) recoverLogRuns(ctx context.Context) error {
 				return fmt.Errorf("ai: recover the runs a stop cut: %w", err)
 			}
 		}
-		return nil
+		return s.purgeLogRuns(ctx, tx)
 	})
 }
 

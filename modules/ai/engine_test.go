@@ -154,10 +154,10 @@ func sent(r provider.Request) string {
 
 // actRowOf is what the tests read of an activity row.
 type actRowOf struct {
-	Summary           string
-	Hooks             []string
-	Result            string
-	TokensIn, Cached  int
+	Summary          string
+	Hooks            []string
+	Result           string
+	TokensIn, Cached int
 }
 
 func (e *engine) lastRow() actRowOf {

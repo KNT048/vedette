@@ -342,10 +342,10 @@ func lookDay(now time.Time) (night bool, since, until time.Time) {
 
 // allowance is what the month leaves a log job now.
 type allowance struct {
-	LooksADay    int    // of the watch: how many a day the budget allows now
-	LooksToday   int    // the box's own looks since 07:00
-	TokensAMonth int    // what watching takes a month at this pace
-	Why          string // "": a run of the kind may start now; else why not
+	LooksADay    int       // of the watch: how many a day the budget allows now
+	LooksToday   int       // the box's own looks since 07:00
+	TokensAMonth int       // what watching takes a month at this pace
+	Why          string    // "": a run of the kind may start now; else why not
 	Next         time.Time // when it may; zero: unknown
 }
 

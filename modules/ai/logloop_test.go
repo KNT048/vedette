@@ -53,10 +53,10 @@ func ranLookups(t *testing.T, job Job, turns []reply, answer string) (ran, refus
 
 func TestTheLoopRunsAsManyLookupsAsItsJobAllows(t *testing.T) {
 	for _, tc := range []struct {
-		name          string
-		job           Job
-		turns, per    int
-		ran, refused  int
+		name         string
+		job          Job
+		turns, per   int
+		ran, refused int
 	}{
 		{"watch rounds", JobLogDigest, 7, 1, 6, 1},
 		{"watch calls", JobLogDigest, 3, 4, 10, 2},

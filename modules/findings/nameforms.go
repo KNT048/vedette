@@ -143,7 +143,7 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	if firmwareLine(s, in) || in.hasCPE && partIs(in.cpe.Part, "h") {
 		return nil
 	}
-	for _, a := range cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}] {
+	for _, a := range aliasesOf(s.Vendor, s.Product) {
 		if !a.prefix && !a.record {
 			known = append(known, [2]string{a.vendor, a.product})
 		}

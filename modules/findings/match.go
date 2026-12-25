@@ -2402,7 +2402,7 @@ func rowVendors(s Software) []string {
 	if r := productid.NormVendor(s.Vendor); r != n.vendor { // a CVE record's range of a product the catalogue does not list
 		out = append(out, r)
 	}
-	for _, a := range cpeAliases[n] {
+	for _, a := range aliasesOf(s.Vendor, s.Product) {
 		out = append(out, a.vendor)
 	}
 	for _, a := range s.AIProduct.ids() {
@@ -3154,9 +3154,13 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 		// the loose name of the raw names (which keep the maker's words apart) and of the normalised ones
 		in.ids = withFold(withFold(in.ids, s.Vendor, s.Product), n.vendor, n.product)
-		for _, a := range cpeAliases[n] { // the catalogue's NVD names of the product fold too
+		for _, a := range aliasesOf(s.Vendor, s.Product) { // the catalogue's NVD names of the product fold too
 			if !a.prefix && !a.record {
 				in.ids = withFold(in.ids, a.vendor, a.product)
+				if len(cpeAliases[n]) == 0 { // another spelling of the catalogue's name: a CVE record is filed under these (feeds MatchName)
+					a.record = true
+					in.ids = append(in.ids, a)
+				}
 			}
 		}
 	}
@@ -3262,7 +3266,7 @@ func nvdOthersOnly(in swInfo, v Vuln) string {
 // name the line's extends (NVD's shorter or family name: "widget" for "widget_server_pro") or that names one of the line's products
 // under another vendor (a rename or a merger: "sun:jre" for Oracle's Java). Otherwise "", false: no proof, as before.
 func othersNamed(s Software, in swInfo, v Vuln) (string, bool) {
-	if !in.hasCPE && len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) == 0 {
+	if !in.hasCPE && len(aliasesOf(s.Vendor, s.Product)) == 0 {
 		return "", false
 	}
 	ids := in.ids

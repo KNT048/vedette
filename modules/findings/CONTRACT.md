@@ -1120,9 +1120,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   anchors of the deferred group. It confirms the product, never a CVE: an exploited CVE below the first affected release stays
   undecided (`Gate`'s `belowIntroduced`). Only a metadata identity is confirmed (the AI's choice is 404 `not_found`); a product the
   line no longer gives is 409 `identity_changed`; a second click changes nothing. "Not this product" deletes every confirmation of the
-  package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme),
-  `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
-  exploited CVE, end to end).
+  package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme). A package's names (INV-4l) are read
+  before it: the identity speaks where they say nothing of an entry.
 - **P-9f A stated line whose first match found no CVE gets one AI check** (`firstmatch.go`). After a match pass, every line a device
   or a person states (not an agent's program list, not a distribution's package, not a guess, not a Windows release; a version the
   device or a person gave; no product a package's metadata, a person's confirmation, another box's AI or a `family` answer chose) with no open finding and no unanswered question on it
@@ -1663,7 +1662,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName`, `TestMatch_APartLeavesTheProductToTheProgramsLine`,
   `TestMatch_AVendorsPackageIsItsMakersProduct`, `TestMatch_OneLineOfAProductsPackages`, `TestFixOf_FollowsTheNameTheFindingRestsOn`,
   `TestFurtherNames_OnlyProgramsAndPickedLines`; `TestLineNames_RulesForAnyMaker`, `TestReviewedNames_AreRead`, `TestPackageNames`,
-  `TestLineForms_EveryExploitedName` (core/productid).
+  `TestLineForms_EveryExploitedName` (core/productid); `TestFurtherNames_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette, end to end).
+  The catalogue's NVD names of a product are found by any spelling of its maker and name (`aliasesOf`: "Extreme Networks" for "Extreme"),
+  so a record filed under the catalogue's name still meets a line a person typed (`TestAliasesOf_AnySpellingOfTheCataloguesNames`).
   A device's stated system that no row of `network-os.json` reads is a software line (core/productid `ReadSystem`), matched like any
   catalogue product. It counts from the device's SNMP answer, or from an announcement on the maker's card. A version that cannot be ordered
   gives a question or nothing, never "not affected".

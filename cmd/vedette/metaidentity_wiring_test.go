@@ -13,14 +13,13 @@ import (
 	"github.com/knt048/vedette/modules/feeds"
 )
 
-// A database server installed from its vendor's own apt repository is named by no catalogue: its line keeps the package name
-// mongodb-org-server, and no CVE record writes that name (CVE-2025-14847's record names vendor "MongoDB Inc." and product "MongoDB
-// Server", with no package name, CPE or purl). End to end on the binary's wiring, its package metadata identifies it: the maintainer
-// address's domain (mongodb.com) is a contact domain of the CNA "mongodb" in the CVE Program's CNA list, whose own record names the
-// product "server" that the package name spells, and the word left ("org") is a label of the vendor's homepage and repository domain.
-// The exploited CVE then opens on 7.0.14 (below the 7.0 line's fix 7.0.28) and 8.0.15 (below 8.0.17), and not on 8.0.17, the 8.0
-// line's fixed release; the same package reported as the distribution's own build gets no identity from the same metadata.
-func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T) {
+// A database server installed from its vendor's own apt repository keeps the package name mongodb-org-server, which no CVE record and no
+// NVD product writes (CVE-2025-14847's record names vendor "MongoDB Inc." and product "MongoDB Server", NVD mongodb:mongodb). End to end on
+// the binary's wiring, its names lead to both (productid.PackageNames: the maker by the domains its package metadata states, the product by
+// the package's name): the exploited CVE opens on 7.0.14 (below the 7.0 line's fix 7.0.28) and 8.0.15 (below 8.0.17), and the vendor's own
+// versions decide 8.0.17, the 8.0 line's fixed release, not affected; the same package reported as the distribution's own build has no such
+// names.
+func TestFurtherNames_AVendorRepositoryDatabaseServerIsMatched(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	ctx := t.Context()
@@ -95,7 +94,7 @@ func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T)
 		{"192.0.2.51", "7.0.14", vendorMeta, true},
 		{"192.0.2.52", "8.0.15", vendorMeta, true},
 		{"192.0.2.53", "8.0.17", vendorMeta, false}, // the 8.0 line's fixed release
-		{"192.0.2.54", "7.0.14", spoofed, false},    // the distribution's build: its metadata identifies nothing
+		{"192.0.2.54", "7.0.14", spoofed, false},    // the distribution's build: its metadata names no maker
 	}
 	for i, h := range hosts {
 		hint := observe.AssetHint{IP: netip.MustParseAddr(h.ip), Agent: "osquery:mongo-" + string(rune('a'+i))}
@@ -117,14 +116,13 @@ func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T)
 		var open, rest, asked int
 		id := s.idByIP(t, h.ip) // the device through the inventory's API, never its tables
 		if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT
-	(SELECT count(*) FROM fnd_finding f WHERE f.asset_id = ?1 AND f.cve IN (?2, ?3) AND f.state = 'open'
-		AND json_extract(f.evidence, '$.identity.method') = 'metadata'),
+	(SELECT count(*) FROM fnd_finding f WHERE f.asset_id = ?1 AND f.cve IN (?2, ?3) AND f.state = 'open'),
 	(SELECT count(*) FROM fnd_finding f WHERE f.asset_id = ?1 AND (f.state <> 'open' OR f.cve NOT IN (?2, ?3))),
 	(SELECT count(*) FROM fnd_question q WHERE q.asset_id = ?1)`, id, cve, other).Scan(&open, &rest, &asked); err != nil {
 			t.Fatal(err)
 		}
 		if got := open == 2; got != h.want || open%2 != 0 || rest != 0 || asked != 0 {
-			t.Errorf("%s %s (%s): %d open findings of the two CVEs from the metadata identity, %d others, %d questions; want both open %v and nothing else",
+			t.Errorf("%s %s (%s): %d open findings of the two CVEs, %d others, %d questions; want both open %v and nothing else",
 				h.ip, h.version, h.meta.Origin, open, rest, asked, h.want)
 		}
 	}
@@ -132,9 +130,11 @@ func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	closed := 0
 	for _, d := range cov.Decided {
-		if d.NotAffected != 0 {
-			t.Errorf("coverage: %d pairs decided not affected by %s: a metadata identity never proves not affected", d.NotAffected, d.By)
-		}
+		closed += d.NotAffected
+	}
+	if closed != 2 {
+		t.Errorf("coverage: %d pairs decided not affected, want the two CVEs on the fixed release (%+v)", closed, cov.Decided)
 	}
 }

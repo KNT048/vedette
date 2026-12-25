@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -90,3 +91,16 @@ func (s *Service) SetPageServer(srv *httptest.Server, resolve func(context.Conte
 
 // ExportVersionHeld is versionHeld for tests.
 func ExportVersionHeld(text, v string) bool { return versionHeld(text, v) }
+
+// RunLogQueue runs what is due of the AI watch and check, as the worker job does.
+func (s *Service) RunLogQueue(ctx context.Context) error {
+	for range 20 {
+		if ran, err := s.runNextLog(ctx); err != nil || !ran {
+			return err
+		}
+	}
+	return errors.New("the queue of the logs never ends")
+}
+
+// LogPass is one run of the job that decides whether a look is due.
+func (s *Service) LogPass(ctx context.Context) error { return s.logPass(ctx) }

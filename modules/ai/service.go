@@ -420,6 +420,10 @@ func (s *Service) settleBudget(ctx context.Context, sn *snapshot) error {
 		if first, _ := r.RowsAffected(); first == 0 || len(sn.profiles) == 0 {
 			return nil
 		}
+		// its model was set up before the AI read log lines: the page says once that it does now
+		if err := upsertSetting(ctx, tx, logsNoticeSetting, logsNotice{Open: true}, now, "system"); err != nil {
+			return err
+		}
 		r, err = tx.ExecContext(ctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES ('config', ?, ?, 'system') ON CONFLICT (key) DO NOTHING`,
 			fmt.Sprintf(`{"budget":%d,"monthly_budget":%d}`, earlierMonthlyBudget, earlierMonthlyBudget), store.FormatTS(now))
 		if err != nil {

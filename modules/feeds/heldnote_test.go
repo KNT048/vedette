@@ -321,6 +321,8 @@ func TestHeldNotes_TheLaneCountsAndAReadNeverWaits(t *testing.T) {
 		return recordOutcome(t.Context(), tx, kevFeedID, outcome{Started: e.clock(), Finished: e.clock(), OK: true, NotModified: true})
 	})
 	read(first, 2)
+	e.svc.countOwed(t.Context(), false) // between two pulls only a missing sentence is counted: the next pull may change this one again
+	read(first, 3)
 	lane()
-	read(second, 2)
+	read(second, 3)
 }

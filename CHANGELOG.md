@@ -54,6 +54,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - After a reboot Vedette answers sooner: it reads its database file once in order before checking it. The check alone took about 20 seconds on a SATA SSD and many minutes on a hard disk. The first pages after a start no longer wait until what each data source holds is counted.
 - When one person changes a finding, the others no longer wait for the lists to be computed again: they see the list they have, marked as being updated, and only the person who made the change waits. Requests for the same list share one computation.
 - Memory no longer grows with every pull that changes many CVEs until the twice-daily rebuild.
+- A check of possible CVEs started on one device now also updates the other devices with the same product and version at once; they could get their finding up to a day later.
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 - Copy buttons work on plain http and say when the browser refuses.

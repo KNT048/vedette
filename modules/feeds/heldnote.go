@@ -116,13 +116,19 @@ func (s *Service) heldNow(ctx context.Context, id string) string {
 	return e.note
 }
 
-// countOwed counts the sentences the reads since the last run found missing or older than their data (the light lane's closing work).
-func (s *Service) countOwed(ctx context.Context) {
+// countOwed counts the sentences the reads found missing, between two pulls of the light lane (a new box pulls for a long time), and with
+// older those older than their data too, once the lane has pulled: each pull changes what several of them count.
+func (s *Service) countOwed(ctx context.Context, older bool) {
 	s.held.mu.Lock()
-	owed := s.held.owed
-	s.held.owed = nil
+	var ids []string
+	for _, id := range slices.Sorted(maps.Keys(s.held.owed)) {
+		if _, counted := s.held.held[id]; older || !counted {
+			ids = append(ids, id)
+			delete(s.held.owed, id)
+		}
+	}
 	s.held.mu.Unlock()
-	for _, id := range slices.Sorted(maps.Keys(owed)) {
+	for _, id := range ids {
 		if ctx.Err() != nil {
 			return
 		}

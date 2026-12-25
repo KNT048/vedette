@@ -230,7 +230,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
 
   it('bad-address detail shows the failed email with the reason', async () => {
     renderApp('/incidents/al-6')
-    expect(await screen.findByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs')
+    expect(await screen.findByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs?view=bad&bad.q=185.220.101.47')
     expect(within(screen.getByRole('list', { name: 'Delivery log' })).getByText(/The SMTP server rejected the login/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Show the .*message/ }))
     expect(await screen.findByRole('figure', { name: 'Email' })).toHaveTextContent('Subject: [Vedette] High: PC-SALES-02 connected to 185.220.101.47')

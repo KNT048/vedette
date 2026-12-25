@@ -267935,8 +267935,8 @@ type NotifyGetNotifyIncidentsIDOKIncident struct {
 	// label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
-	// Where to view the source: /honeypot/hits/ (trap), /logs (bad address, log anomaly), /devices/
-	// (unknown device).
+	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
+	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).
@@ -268854,8 +268854,8 @@ type NotifyGetNotifyIncidentsOKIncidentsItem struct {
 	// label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
-	// Where to view the source: /honeypot/hits/ (trap), /logs (bad address, log anomaly), /devices/
-	// (unknown device).
+	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
+	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).
@@ -270320,8 +270320,8 @@ type NotifyPatchNotifyIncidentsIDOKIncident struct {
 	// label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
-	// Where to view the source: /honeypot/hits/ (trap), /logs (bad address, log anomaly), /devices/
-	// (unknown device).
+	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
+	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).

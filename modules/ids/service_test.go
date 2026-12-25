@@ -600,7 +600,7 @@ func TestAFurtherVictimKeepsTheWordsOfItsOwnAlert(t *testing.T) {
 }
 
 // sweepInventory knows a device at every address of 10.0.20.0/24.
-type sweepInventory struct{ fakeInventory }
+type sweepInventory struct{}
 
 func (sweepInventory) DevicesAt(_ context.Context, ips []string) (map[string]string, error) {
 	out := map[string]string{}

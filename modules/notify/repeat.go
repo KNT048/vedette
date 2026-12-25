@@ -112,19 +112,23 @@ func keepAlsoFrom(old, next string) string {
 	return next
 }
 
-// addFrom adds the address of a repeat that names no device to the description, once.
-func addFrom(ctx context.Context, tx *sql.Tx, incidentID, ip string) error {
+// addFrom adds the address of a repeat that names no device to the description, once: added says that the incident did not name it.
+func addFrom(ctx context.Context, tx *sql.Tx, incidentID, ip string) (added bool, err error) {
 	var title, what string
 	if err := tx.QueryRowContext(ctx, `SELECT title, what FROM notify_incident WHERE id = ?`, incidentID).Scan(&title, &what); err != nil {
-		return fmt.Errorf("notify: read an incident: %w", err)
+		return false, fmt.Errorf("notify: read an incident: %w", err)
 	}
 	if mentions(title, ip) || mentions(what, ip) {
-		return nil
+		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET what = ? WHERE id = ?`, appendLine(what, alsoFrom+ip+"."), incidentID); err != nil {
-		return fmt.Errorf("notify: add the address of a repeat: %w", err)
+	next := appendLine(what, alsoFrom+ip+".")
+	if next == what { // no room: what is not written down is not told either, or every repeat would tell it again
+		return false, nil
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET what = ? WHERE id = ?`, next, incidentID); err != nil {
+		return false, fmt.Errorf("notify: add the address of a repeat: %w", err)
+	}
+	return true, nil
 }
 
 // backToNew makes an acknowledged incident new again, with its note kept, and audits why: the person acknowledged less than it says
@@ -209,10 +213,10 @@ const (
 
 // tellNewDevices tells the devices of an incident that no notice has named: a channel with a notice of the incident still waiting
 // takes them into it when its words hold for them too (as serious, and also about a blocked attempt or also not), the others get one
-// more notice with the words of the repeat.
-func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, at time.Time) error {
+// more notice with the words of the repeat. newFrom: the repeat comes from an address no known device has and the incident did not name.
+func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, newFrom bool, at time.Time) error {
 	untold, err := incidentDevices(ctx, tx, incidentID, true)
-	if err != nil || len(untold) == 0 {
+	if err != nil || len(untold) == 0 && !newFrom {
 		return err
 	}
 	waiting, err := waitingNotices(ctx, tx, incidentID)
@@ -229,6 +233,9 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 			if len(w.notice.Devices) < maxNoticeItems && !slices.Contains(w.notice.DeviceIDs, d.ID) {
 				w.notice.Devices, w.notice.DeviceIDs = append(w.notice.Devices, d.Name), append(w.notice.DeviceIDs, d.ID)
 			}
+		}
+		if newFrom && !mentions(w.notice.Title, in.From) && !mentions(w.notice.What, in.From) {
+			w.notice.What = appendLine(w.notice.What, alsoFrom+in.From+".")
 		}
 		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err

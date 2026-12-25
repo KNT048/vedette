@@ -208,7 +208,7 @@ func TestAnAcknowledgedTrapIncidentIsToldAgainOnlyAfterAPause(t *testing.T) {
 	id := b.traps(src)[0].ID
 	seen := 0
 	b.e.told(&seen)
-	b.e.handle(id, notify.StatusAcknowledged)
+	b.e.acknowledge(id)
 	for range 12 {
 		b.hit(10*time.Minute, src, "service", "SSH")
 	}
@@ -237,7 +237,7 @@ func TestARaisingHitAfterAPauseSendsOneMessage(t *testing.T) {
 	b.hit(0, src, "scan", "Scan across the Trap IPs")
 	seen := 0
 	b.e.told(&seen)
-	b.e.handle(b.traps(src)[0].ID, notify.StatusAcknowledged)
+	b.e.acknowledge(b.traps(src)[0].ID)
 	b.e.clock.Add(25 * time.Minute)
 	b.hit(0, src, "service", "SSH")
 	wantMessages(t, b.e.told(&seen), 1, "Critical")

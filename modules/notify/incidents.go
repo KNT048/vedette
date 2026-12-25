@@ -246,7 +246,7 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 		}
 		if !hold {
 			if err := s.queueIncident(ctx, tx, id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title), What: in.What, Action: in.Action,
-				Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at}); err != nil {
+				Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at, Attempt: in.Attempt}); err != nil {
 				return err
 			}
 		}

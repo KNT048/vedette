@@ -70,6 +70,9 @@ type Notice struct {
 	IncidentID string         `json:",omitempty"`
 	Only       []channel.Type `json:"-"`
 	After      time.Duration  `json:"-"`
+	// Attempt: the notice says that a connection was blocked (IncidentInput.Attempt). A device that joins later is added only to a waiting
+	// notice that says the same of it.
+	Attempt bool `json:",omitempty"`
 	// NotBefore is the end of that wait, set when the notice is queued and kept with it: a row that also waits for quiet hours
 	// does not leave before it.
 	NotBefore time.Time `json:",omitzero"`

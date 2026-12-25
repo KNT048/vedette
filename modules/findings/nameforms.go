@@ -211,44 +211,64 @@ func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
 }
 
 // fixNames is the line read as in, and entry v's key when it reaches the line (keys: rowKeys), as the readers of a fix read them: by the
-// line's own names alone where one of them meets the entry, as the match then decides the line (readNames), else by its further names too.
-// So the fix named is one of the product the finding rests on.
+// line's own names alone where a row of the entry is of one of them, as the match then decides the line (readNames), else by its further
+// names too. So the fix named is one of the product the finding rests on.
 func fixNames(in swInfo, keys rowNames, v Vuln) (swInfo, []identity) {
-	ek := keyOf(v)
-	exact := in.exact()
+	ek, exact := keyOf(v), in.exact()
+	var key []identity
 	if keyedBy(keys.own(), ek) {
-		return exact, keyIDs(v)
+		key = keyIDs(v)
 	}
-	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, nil).ents) > 0 {
-		return exact, nil
+	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, key).ents) > 0 {
+		return exact, key
 	}
-	in.further = in.further.of(v, ek)
-	if keyedBy(keys, ek) {
-		return in, keyIDs(v)
+	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
+		return exact, key
 	}
-	return in, nil
+	if key == nil && keyedBy(keys, ek) {
+		key = keyIDs(v)
+	}
+	return in, key
 }
 
 // readNames is matchOne of one row by all its names (keys: rowKeys; key: keyIDs of v, or nil): the reading by its own names where that
-// says anything, or says the entry is about another product; else, where a further name reaches the entry, the reading with them. in and
-// keyed are those of the reading returned.
+// settles it (settles), or says the entry is about another product; else, where a further name reaches the entry, the reading with them, unless
+// both leave the pair open: then the own names' word stands. in and keyed are those of the reading returned.
 func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKey, key []identity, named bool, now time.Time) (Match, outcome, swInfo, bool) {
 	exact, keyed := in.exact(), keyedBy(keys.own(), ek)
 	if keyed && key == nil {
 		key = keyIDs(v)
 	}
 	m, out := matchOne(a, s, exact, v, keyed, key, named, now)
-	if out != outNone || m.otherProduct {
+	if m.otherProduct || settles(m, out) {
 		return m, out, exact, keyed
 	}
 	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
 		return m, out, exact, keyed
 	}
-	if keyed = keyedBy(keys, ek); keyed && key == nil {
+	allKeyed := keyedBy(keys, ek)
+	if allKeyed && key == nil {
 		key = keyIDs(v)
 	}
-	m, out = matchOne(a, s, in, v, keyed, key, named, now)
-	return m, out, in, keyed
+	all, allOut := matchOne(a, s, in, v, allKeyed, key, named, now)
+	if out != outNone && !settles(all, allOut) {
+		return m, out, exact, keyed
+	}
+	return all, allOut, in, allKeyed
+}
+
+// settles says reading m, out settles its pair, or waits for what only a person can give: not the "no" that proves nothing (the entry's key
+// names the line, its rows another product), nor a match on the product's name alone.
+func settles(m Match, out outcome) bool {
+	switch out {
+	case outNone:
+		return false
+	case outRuledOut:
+		return m.Evidence.Summary != ""
+	case outMatch:
+		return versionBacked(m)
+	}
+	return true
 }
 
 // furtherCandidates are, per row, the entries of vulns whose rows give a product one of the row's further names.

@@ -182,3 +182,30 @@ func TestKevAffected_AnADPsLadderOfTrainsNeverCallsAFixedReleaseAffected(t *test
 		t.Errorf("ADP rows read with ends %v, want only the one no other row's fix falls in (15.16.0)", ends)
 	}
 }
+
+// Without NVD's rows, an ADP's versions of a product the CNA names are read on the systems the CNA limits every entry of it to, whoever each
+// says makes it: the ADP that writes the versions anew leaves the system out.
+func TestMatchRows_AnADPRowIsReadOnTheCNAsSystems(t *testing.T) {
+	t.Parallel()
+	cna := func(sys ...string) Range {
+		return Range{CVE: "CVE-2026-8001", Origin: OriginCNA, Vendor: "fernlang", Product: "fernruntime", VersionType: UnreadNotation, Platforms: sys}
+	}
+	for name, c := range map[string]struct {
+		rows []Range
+		want [][]string
+	}{
+		"limited to two systems":  {[]Range{cna("linux"), cna("macos"), adpRow("fernlang_foundation", "fernruntime", "3.12.0", "3.14.0")}, [][]string{{"linux"}, {"macos"}}},
+		"one entry on any system": {[]Range{cna("linux"), cna(), adpRow("fernlang_foundation", "fernruntime", "3.12.0", "3.14.0")}, [][]string{nil}},
+		"another product":         {[]Range{cna("linux"), adpRow("fernlang", "ferneditor", "3.12.0", "3.14.0")}, [][]string{nil}},
+	} {
+		var got [][]string
+		for _, r := range matchRows(c.rows) {
+			if r.Origin == OriginADP {
+				got = append(got, r.Platforms)
+			}
+		}
+		if !slices.EqualFunc(got, c.want, slices.Equal[[]string]) {
+			t.Errorf("%s: the ADP's rows are read on %v, want %v", name, got, c.want)
+		}
+	}
+}

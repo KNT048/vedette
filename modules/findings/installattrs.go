@@ -32,6 +32,7 @@ type installAttrs struct {
 	split    bool   // the product's own rule reads its editions (Mozilla): one it cannot tell stays open
 	phases   bool   // the product's sw_edition values name release phases of one code line, not builds (Node.js "-" and "lts")
 	named    string // the words of the line's name (editionText): the edition of its product they state (says)
+	dated    bool   // its name states the year of its release (datedName)
 	platform string // the device's OS family (osFamilies): "windows", "macos", "linux"
 	arch     string // "x64", "x86", "arm64"
 	// what says so, for the evidence: "Mozilla numbers ESR builds M.N.x", "its name says 64-bit"
@@ -77,6 +78,8 @@ func (at installAttrs) says(val string) bool {
 //   - rows of the CVE name the line's edition, and c pins another one, the plain product ("-"), or a release the product is named
 //     by and the line's name does not give (SharePoint "2019" beside its Subscription Edition's own row);
 //   - the line is the community build and c is the enterprise edition's: what only the paid edition carries.
+//   - the line is named by the year of its release and c is the edition its maker renews or serves instead ("SharePoint Server 2019" beside
+//     the Subscription Edition's range).
 //
 // stated is true when c names the line's own edition, which then decides nothing: the version does. The enterprise build is not ruled
 // out by a community row alone: it carries the community code.
@@ -88,6 +91,9 @@ func (at installAttrs) ownEdition(c CPE, sib *siblings) (stated, ok bool) {
 	lit, _ := a.Literal()
 	if a.Kind == Value && at.says(lit) {
 		return true, true
+	}
+	if a.Kind == Value && at.dated && renewed[strings.ToLower(lit)] {
+		return false, false
 	}
 	release := ""
 	if a.Kind == Any {
@@ -103,6 +109,14 @@ func (at installAttrs) ownEdition(c CPE, sib *siblings) (stated, ok bool) {
 		}
 	}
 	return false, a.Kind != Value || !strings.EqualFold(lit, "enterprise") || !at.says("community")
+}
+
+// renewed are the sw_edition values of a product without yearly releases, which makers offer beside the ones they name by the year.
+var renewed = map[string]bool{"subscription": true, "saas": true, "cloud": true, "online": true}
+
+// datedName says a program's name states the year of its release as a word of its own.
+func datedName(name string) bool {
+	return slices.ContainsFunc(strings.Fields(name), func(w string) bool { return bareYear(strings.Trim(w, "()[],")) })
 }
 
 // bareYear says a version is a release year alone ("2019").
@@ -302,7 +316,7 @@ func familyOf(osText string) string {
 // installOf derives the install attributes of line s of device a from evidence the box holds. The line's own CPE wins for an attribute
 // it states (judge reads it first).
 func installOf(s Software, a Asset) installAttrs {
-	at := installAttrs{named: editionText(s.Display)}
+	at := installAttrs{named: editionText(s.Display), dated: datedName(s.Display)}
 	ids := []identity{{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}}
 	ver := s.Version
 	for _, r := range installRules {
@@ -472,6 +486,41 @@ func (s *siblings) otherChannel(c CPE, r VersionRange, ver string) bool {
 	})
 }
 
+// mayBeOther says version ver may be another channel's than row c's, whose range r ends on another line of releases: a row of a channel c is
+// not ends below ver, in releases written like it and on the same first number. Adobe's Classic 2020 went from 20.001 to 20.005 and past the
+// fix Classic lists at 20.001, while the Continuous track's range runs to 20.009. A row of a named channel counts whatever NVD calls the maker's
+// product there (that release stands under "acrobat_reader", the ranges under "acrobat_reader_dc").
+func (s *siblings) mayBeOther(c CPE, r VersionRange, ver string) bool {
+	start, end := cmp.Or(r.StartIncl, r.StartExcl), cmp.Or(r.EndExcl, r.EndIncl)
+	if end == "" || sameReleaseLine(end, ver) {
+		return false
+	}
+	v, ok := parseVersion(ver)
+	if !ok {
+		return false
+	}
+	mine, own, maker := editionOf(c), c.Vendor.Value+":"+c.Product.Value, c.Vendor.Value+":"
+	for of, rows := range s.rows {
+		if !strings.HasPrefix(of, maker) {
+			continue
+		}
+		for _, x := range rows {
+			last := cmp.Or(x.r.EndExcl, x.r.EndIncl)
+			l, ok := parseVersion(last)
+			if x.edition == mine || of != own && !channelWords[strings.TrimSpace(editionText(x.edition))] || !ok || len(l.rel) != len(v.rel) || l.rel[0] != v.rel[0] {
+				continue
+			}
+			if o, ok := compareBound(ver, last); !ok || o < 0 || o == 0 && x.r.EndExcl == "" {
+				continue
+			}
+			if o, ok := compareBound(start, last); start == "" || !ok || o <= 0 { // else c's channel numbers what came after x's (Node.js 4.2 on)
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // editionOf is row c's sw_edition as editionRow keeps it.
 func editionOf(c CPE) string {
 	switch a := c.fields()[attrSWEdition]; a.Kind {
@@ -559,7 +608,11 @@ func (s *siblings) read() map[string]*[11]map[string]bool {
 			continue
 		}
 		k := c.Vendor.Value + ":" + c.Product.Value
-		s.rows[k] = append(s.rows[k], editionRow{editionOf(c), af.Range})
+		r := af.Range
+		if lit, ok := c.Version.Literal(); ok && r.IsZero() && c.Version.Kind == Value {
+			r = VersionRange{StartIncl: lit, EndIncl: lit} // the one release the row names
+		}
+		s.rows[k] = append(s.rows[k], editionRow{editionOf(c), r})
 		if e := c.fields()[attrSWEdition].Kind; e == NA || e == Any {
 			s.plainRows[k] = true
 		}
@@ -615,6 +668,7 @@ func (at installAttrs) judge(c CPE, r VersionRange, sw CPE, hasSW bool, sib *sib
 	if a := f[attrSWEdition]; a.Kind != Any && !stated(attrSWEdition) {
 		lit, _ := a.Literal()
 		switch {
+		case channels && sib.mayBeOther(c, r, at.ver): // the version does not say which channel it is: the row stays pinned
 		case channels || a.Kind == NA && !at.split && len(sib.of(c)[attrSWEdition]) == 0:
 			*a = Attr{Kind: Any} // the version says which channel it is; "-" where no row names an edition is every build
 		case at.phases && (a.Kind == NA || strings.EqualFold(lit, "lts")):

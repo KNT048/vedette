@@ -62,6 +62,7 @@ func TestPackageNames(t *testing.T) {
 		{"fernwheel-client", quill, "quillstack", "fernwheel", false},
 		{"fernwheel-cli", quill, "quillstack", "fernwheel", false},
 		{"fernwheel-plugin-mail", quill, "quillstack", "fernwheel", false},
+		{"fernwheel-release", quill, "quillstack", "fernwheel", false}, // the settings of the maker's repository
 		{"fernwheel-desktop", quill, "quillstack", "fernwheel", false},
 		{"fernwheel", quill, "quillstack", "fernwheel_for_windows", false}, // a list's word for another system's build
 		{"fernwheel", quill, "otherworks", "fernwheel", false},

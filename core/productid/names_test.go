@@ -33,6 +33,9 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Quillforge Inc.", "Quillforge Backup & Sync", "4.1", []name{{"quillforge", "backup_and_sync"}, {"quillforge", "quillforge_backup_&_sync"}}, []name{{"quillforge", "backup"}}},
 		{"Quillforge Inc.", "Quillforge Brand and Style", "4.1", []name{{"quillforge", "brand_&_style"}, {"quillforge", "brand_and_style"}}, []name{{"quillforge", "br_style"}}},
 		{"Quillforge Web Services", "Quillforge Vault", "1.2", []name{{"quillforge", "vault"}, {"quillforgewebservices", "vault"}}, []name{{"quill", "vaults"}}},
+		{"Brightloom LLC", "Brightloom Shell 7-x64", "7.4.0.0", []name{{"brightloom", "shell"}, {"brightloom", "shell_7"}}, nil},
+		{"Brightloom LLC", "Brightloom Shell 7-preview-arm64", "7.4.0.0", []name{{"brightloom", "shell"}}, nil},
+		{"Brightloom LLC", "Brightloom Converter 2-in-1", "3.0", nil, []name{{"brightloom", "converter"}}},
 		// a project a list files under its own name, whoever signs its installer
 		{"Jane Example", "Marblewren", "9.1", []name{{"marblewren", "marblewren"}, {"marblewren_project", "marblewren"}}, []name{{"acme", "marblewren"}}},
 		{"Jane Example", "Wren", "9.1", nil, []name{{"wren", "wren"}}}, // a short common word may be two products
@@ -110,6 +113,9 @@ func TestReviewedNames_AreRead(t *testing.T) {
 			}
 		}
 		for _, x := range p.Installed {
+			if strings.Contains(x.Publisher+x.Name, "@") {
+				t.Errorf("%s | %s holds an address", x.Publisher, x.Name)
+			}
 			if strings.TrimSpace(x.Name) == "" || strings.TrimSpace(x.Name) != x.Name {
 				t.Errorf("a program with no name, or with spaces around it: %q", x.Name)
 				continue
@@ -150,6 +156,12 @@ func TestReviewedNames_FoundByAnotherPublisherOrListName(t *testing.T) {
 	l := p.Listed[0]
 	if n := LineNames("Somebody Else Entirely", p.Installed[0].Name, p.Installed[0].Name, ""); !reaches(n, l.Vendor, l.Product) {
 		t.Errorf("%s of another publisher is not read as %s:%s", p.Installed[0].Name, l.Vendor, l.Product)
+	}
+	if name := p.Installed[0].Name + " Plus"; reaches(LineNames("Somebody Else Entirely", name, name, ""), l.Vendor, l.Product) {
+		t.Errorf("%s of another publisher is read as %s:%s", name, l.Vendor, l.Product)
+	}
+	if reaches(LineNames("Somebody Else Entirely", "Remote Desktop", "Remote Desktop", ""), "microsoft", "remote_desktop_client") {
+		t.Error("a name of everyday words is one maker's product whoever publishes it")
 	}
 	if n := LineNames("Somebody Else Entirely", "Zz", "Zz", "", [2]string{l.Vendor, l.Product}); !reaches(n, p.Listed[len(p.Listed)-1].Vendor, p.Listed[len(p.Listed)-1].Product) {
 		t.Errorf("a line known as %s:%s is not read by the table's other names of it", l.Vendor, l.Product)

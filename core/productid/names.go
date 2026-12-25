@@ -140,7 +140,7 @@ func newNames(vendor, product, display, version string, known [][2]string) *Name
 	}
 	n.addMaker(vendor, false, forms, LineForms(vendor, product)...)
 	n.addWholes(forms)
-	n.read(forms, []string{vendor}, known)
+	n.read(forms, []string{vendor}, known, forms[:1]) // a shorter form of it may be another publisher's program
 	return n.indexed()
 }
 
@@ -288,6 +288,25 @@ func distinctive(f, whole string) bool {
 	return len(whole) >= 8 || len(whole) >= 4 && len(makerWords(parenNote.ReplaceAllString(f, " "))) > 1
 }
 
+// everydayName says name f is made of everyday words alone ("Remote Desktop", "Cloud Backup"): any maker may call a program so.
+func everydayName(f string) bool {
+	ws := makerWords(parenNote.ReplaceAllString(f, " "))
+	return len(ws) > 0 && !slices.ContainsFunc(ws, func(w string) bool { return !everydayWords[w] })
+}
+
+var everydayWords = map[string]bool{"remote": true, "desktop": true, "help": true, "windows": true, "app": true, "apps": true, "web": true, "client": true,
+	"server": true, "manager": true, "management": true, "editor": true, "editors": true, "viewer": true, "reader": true, "player": true, "browser": true,
+	"studio": true, "office": true, "backup": true, "recovery": true, "restore": true, "cloud": true, "drive": true, "sync": true, "file": true, "files": true,
+	"mail": true, "email": true, "photo": true, "photos": true, "video": true, "music": true, "audio": true, "media": true, "center": true, "control": true,
+	"panel": true, "support": true, "assistant": true, "connect": true, "connection": true, "connector": true, "tool": true, "tools": true, "toolkit": true,
+	"utility": true, "utilities": true, "driver": true, "drivers": true, "update": true, "updater": true, "print": true, "printer": true, "scan": true,
+	"scanner": true, "pdf": true, "document": true, "documents": true, "terminal": true, "shell": true, "code": true, "screen": true, "recorder": true,
+	"capture": true, "download": true, "downloader": true, "meeting": true, "meetings": true, "chat": true, "messenger": true, "calendar": true, "notes": true,
+	"password": true, "vpn": true, "network": true, "monitor": true, "monitoring": true, "agent": true, "gateway": true, "access": true, "security": true,
+	"antivirus": true, "firewall": true, "database": true, "data": true, "system": true, "service": true, "services": true, "workspace": true,
+	"workstation": true, "for": true, "and": true, "the": true, "free": true, "pro": true, "plus": true, "home": true, "business": true, "enterprise": true,
+	"online": true, "mobile": true, "launcher": true, "installer": true, "converter": true, "zip": true, "archiver": true, "explorer": true, "commander": true}
+
 // platformTails are the words a list writes after a product's name for its desktop or Windows build, the longest first: on a Windows
 // computer that build is the product. A list may also write a release after the name ("Acme Studio 2022 version 17.14 (includes 17.0)").
 var platformTails = []string{"desktopapplication", "desktopclient", "windowsclient", "fordesktop", "forwindows", "windowsapp", "desktopapp",
@@ -365,7 +384,7 @@ func wholeName(f string) string {
 // major version at its end, one step at a time (a list may keep such a word).
 func nameForms(product, version string) []string {
 	p := languageTail.ReplaceAllString(strings.TrimSpace(parenNote.ReplaceAllString(marks.Replace(product), " ")), "")
-	ws := strings.Fields(p)
+	ws := buildWords(strings.Fields(p))
 	if len(ws) == 0 {
 		return []string{product}
 	}
@@ -417,6 +436,21 @@ func nameForms(product, version string) []string {
 	return out
 }
 
+// buildWords is a name's words with one that joins a release, a channel and a bitness by hyphens taken apart ("Acme Shell 7-x64",
+// "7-preview-arm64").
+func buildWords(ws []string) []string {
+	for i, w := range ws {
+		parts := strings.Split(w, "-")
+		if i > 0 && len(parts) > 1 && !slices.ContainsFunc(parts, func(p string) bool {
+			n := Norm(p)
+			return n == "" || !versionWord.MatchString(strings.ToLower(p)) && !allDigits(p) && !noteWords[n] && !tailNotes[n]
+		}) {
+			return buildWords(slices.Concat(ws[:i], parts, ws[i+1:]))
+		}
+	}
+	return ws
+}
+
 // table is content/programs indexed on first use: the programs by an installed name (installedKey), by a distinctive installed name whoever
 // publishes it (-1: two programs have it), by a package's name, and by a list name (LooseKey).
 var table struct {
@@ -433,7 +467,7 @@ func loadTable() {
 		for _, x := range p.Installed {
 			f := nameForms(x.Name, "")[0]
 			table.installed[installedKey(x.Publisher, f)] = i
-			if w := letters(f); distinctive(f, w) || !normalised(w) && len(w) >= 6 {
+			if w := letters(f); !everydayName(f) && (distinctive(f, w) || !normalised(w) && len(w) >= 6) {
 				if j, ok := table.whole[w]; ok && j != i {
 					table.whole[w] = -1
 				} else {
@@ -477,8 +511,8 @@ func installedKey(publisher, name string) string {
 }
 
 // read adds the table's list names of the program: found by one of its makers and the longest form of its name the table has, by a list name
-// it is already known by, or by a distinctive name whoever publishes it.
-func (n *Names) read(forms, makers []string, known [][2]string) {
+// it is already known by, or by a distinctive name whoever publishes it (full: the names that say the whole program).
+func (n *Names) read(forms, makers []string, known [][2]string, full []string) {
 	table.once.Do(loadTable)
 	for _, f := range forms {
 		for _, mk := range makers {
@@ -494,7 +528,7 @@ func (n *Names) read(forms, makers []string, known [][2]string) {
 			return
 		}
 	}
-	for _, f := range forms {
+	for _, f := range full {
 		if i, ok := table.whole[letters(f)]; ok && i >= 0 {
 			n.take(i)
 			return
@@ -513,7 +547,7 @@ func (n *Names) readPackage(forms, makers []string, known [][2]string) {
 			}
 		}
 	}
-	n.read(forms, makers, known)
+	n.read(forms, makers, known, forms)
 }
 
 // take adds the list names of the table's program i.

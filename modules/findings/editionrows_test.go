@@ -155,6 +155,7 @@ func TestMatchAsset_TheEditionTheNameStates(t *testing.T) {
 	named := []Affected{row("*", "subscription", "16.0.18526.20508"), row("2016", "enterprise", ""), row("2019", "*", "")}
 	pair := []Affected{row("*", "community", "17.1.2"), row("*", "enterprise", "17.1.4")}
 	beside := []Affected{row("*", "-", "17.1.4"), row("*", "enterprise", "17.0.6")}
+	renewedOnly := named[:1]
 	paid := []Affected{row("*", "enterprise", "17.1.4")}
 	free := []Affected{row("*", "community", "17.1.4")}
 	for _, c := range []struct {
@@ -173,6 +174,10 @@ func TestMatchAsset_TheEditionTheNameStates(t *testing.T) {
 		{"community, only the paid edition is listed", "Fernwheel Server Community Edition", "17.1.3", paid, 0, "", 0},
 		{"enterprise, only the community edition is listed", "Fernwheel Server Enterprise", "17.1.3", free, 0, "", 1},
 		{"no edition stated", "Fernwheel Server", "17.1.3", paid, 0, "", 1},
+		{"a release named by its year, the subscription's row", "Fernwheel Server 2019", "16.0.10417.20000", renewedOnly, 0, "", 0},
+		{"no year in the name, the subscription's row", "Fernwheel Server", "16.0.10417.20000", renewedOnly, 0, "", 1},
+		{"a year inside a version is no release year", "Fernwheel Server 2019.2", "16.0.10417.20000", renewedOnly, 0, "", 1},
+		{"a release named by its year, a tier its name leaves out", "Fernwheel Server 2019", "16.0.10417.20000", paid, 0, "", 1},
 	} {
 		s := Software{ID: "s1", Display: c.display, Vendor: "Quillstack", Product: "Fernwheel Server", Version: c.version, Source: "agent"}
 		r := MatchAsset(formsAsset(s), []Vuln{formsVuln("CVE-2026-0009", "", "", c.rows...)}, nil, formsNow)
@@ -183,7 +188,8 @@ func TestMatchAsset_TheEditionTheNameStates(t *testing.T) {
 }
 
 // NVD writes a product's release channels in sw_edition too. The channels number their releases apart, so the version says which one a
-// build is: a row of any channel that holds it decides, except where another channel's row ends on the version's own line at or below it.
+// build is: a row of any channel that holds it decides, except where another channel's row ends on the version's own line at or below it. A
+// version another channel may have numbered, past the release that channel lists, is asked about.
 // "-" where no row of the CVE names an edition, and a target that is only what the program is written for, name every build.
 func TestMatchAsset_TheVersionSaysTheReleaseChannel(t *testing.T) {
 	t.Parallel()
@@ -195,6 +201,10 @@ func TestMatchAsset_TheVersionSaysTheReleaseChannel(t *testing.T) {
 	weekly := []Affected{row("-", "*", before("2.442")), row("lts", "*", before("2.426.3"))}
 	router := []Affected{row("-", "*", VersionRange{StartIncl: "6.34", EndExcl: "6.49.7"}), row("ltr", "*", upTo("6.48.7"))}
 	extended := []Affected{row("*", "*", before("121.0.2277.83")), row("extended_stable", "*", before("120.0.2210.160"))}
+	tracks := []Affected{row("continuous", "*", VersionRange{StartIncl: "15.008.20082", EndIncl: "20.009.20074"}), row("classic", "*", upTo("17.011.30171")),
+		{CPE: "cpe:2.3:a:quillstack:fernwheel:20.001.30002:*:*:*:classic:*:*:*"}}
+	oneAfterTheOther := []Affected{row("-", "*", VersionRange{StartIncl: "4.0.0", EndIncl: "4.1.2"}), row("lts", "*", VersionRange{StartIncl: "4.2.0", EndExcl: "4.9.0"})}
+	twoNames := []Affected{tracks[0], tracks[1], {CPE: "cpe:2.3:a:quillstack:fernwheel_reader:20.001.30002:*:*:*:classic:*:*:*"}}
 	for _, c := range []struct {
 		name, version string
 		rows          []Affected
@@ -208,6 +218,11 @@ func TestMatchAsset_TheVersionSaysTheReleaseChannel(t *testing.T) {
 		{"above the long-term row, inside the main one", "6.49.6", router, 1, 0},
 		{"the last affected long-term release", "6.48.7", router, 1, 0},
 		{"the next long-term release", "6.48.8", router, 0, 0},
+		{"a line two channels number, past what one lists", "20.005.30539", tracks, 0, 1},
+		{"a line one channel numbers alone", "19.010.20069", tracks, 1, 0},
+		{"a channel's release under another name of the product", "20.005.30539", twoNames, 0, 1},
+		{"the release a channel lists", "20.001.30002", tracks, 1, 0},
+		{"a channel that numbers on from the other's last release", "4.8.7", oneAfterTheOther, 1, 0},
 		{"a channel beside a row of every edition, fixed", "120.0.2210.160", extended, 0, 0},
 		{"a channel beside a row of every edition", "120.0.2210.159", extended, 1, 0},
 		{"no edition named, inside", "8.0.4", []Affected{row("-", "*", before("8.0.5"))}, 1, 0},

@@ -1552,11 +1552,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   an ESR major, a normal release M.0 or M.0.x on another major); Node.js's "-" and "lts" are release phases of one line, so its version
   alone decides; for every other product, the edition its name states (`ownEdition`, a package's "-ee" and "-ce" written out): the rows of
   that edition are its own, and beside them a row of another edition, of the plain product or of a release the product is named by
-  (SharePoint "2019" beside its Subscription Edition) is another build's; a community build is none of an enterprise row
+  (SharePoint "2019" beside its Subscription Edition) is another build's; so is, for a program named by the year of its release, a row of the
+  edition its maker renews or serves instead (`renewed`: subscription, saas, cloud, online); a community build is none of an enterprise row
   (`TestMatchAsset_TheEditionTheNameStates`). Where the editions NVD's rows name are release channels (`channelWords`: LTS, long-term, stable,
   continuous delivery), each channel numbers its own releases, so the version says which one a build is: a row of any channel that holds it
   decides, except where another channel's row ends on the version's own line at or below it (Jenkins 2.426.3 past "lts before 2.426.3",
-  whatever "- before 2.442" says: `otherChannel`). "-" where no row of the CVE names an edition of the product is every build, and so is a
+  whatever "- before 2.442" says: `otherChannel`). A version another channel may have numbered, past a release that channel lists on the same
+  first number, says no channel and is asked about (`mayBeOther`: Acrobat Classic 2020's 20.005 inside the Continuous track's range). "-" where no row of the CVE names an edition of the product is every build, and so is a
   target_sw that only names what the program is written for (`runtimes`: node.js, python, go), never the host application of an add-on
   (`TestMatchAsset_TheVersionSaysTheReleaseChannel`). A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`)
   only when the CVE's rows of that product also speak for the build's own edition. When they name no row of it at all (an ESR build
@@ -1643,7 +1645,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   A program (the agent's row), a package another party than the distribution built (`vendorPackage`) and a line a person picked, never
   firmware, an operating system, hardware or a guess, are also known by further names (`productid.Names`, `nameforms.go`): by rules for any
   maker, its name without the version, channel, bitness, release year, language or edition written in it, "and" as "&" or left out, its
-  maker under a longer or a shorter name of it, a project filed under its own name; for a package, the makers its metadata names (the
+  maker under a longer or a shorter name of it, a project filed under its own name (never a name of everyday words alone, `everydayName`); for a package, the makers its metadata names (the
   domains of its repository, homepage and maintainer, an rpm's vendor, an archive's label) and its name without the packager's words; and
   by the reviewed table `content/programs/names.tsv`, which joins what no rule can see (a former owner, a renamed product) and says which
   list names a rule would take for the program are another product ("!"). No list's name, stored key or product name is changed, and no
@@ -1706,7 +1708,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestEndOfLife_*`, `TestWiringEndOfLifeOpensAFindingOnAVersionlessLine` (cmd/vedette).
 - **INV-4o** A version is read past what says only which build of a release it is. A commit id or the day of a build after the
   release ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "9.4.57.v20241219", "9.0.2-20261031") places nothing (`buildMark`); two builds of one
-  release order by their days, by nothing else. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
+  release order by their days, by nothing else, a release beside one build of it not at all; a day that counts on in the numbers
+  ("6.6.8.20251023") is one of them. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
   Canary, unstable, insider and early-access builds and milestones ("11.0.0-M1") come before their release, like a beta. A word before the
   number that names a build ("Build 268273") makes it no release number. A package its maker built is compared at the release it holds,
   without its packager's words for the distribution, the edition or the repackaging (core/versionscheme `PackageRelease`:

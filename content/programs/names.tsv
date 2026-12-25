@@ -192,7 +192,7 @@ sysgauge|pro	Flexense Computing Systems Ltd.|SysGauge	Flexense Computing Systems
 flexense|sysgauge sysgauge|sysgauge	Flexense Computing Systems Ltd.|SysGauge Server
 vxsearch|vxsearch	Flexense Computing Systems Ltd.|VX Search Server
 flosfreeware|notepad2	Florian Balmer|Notepad2
-fontforge|fontforge	FontForgeBuilds|FontForge version 01-01-2023	FontForgeBuilds|FontForge version 08-03-2022
+fontforge|fontforge	FontForgeBuilds|FontForge version 08-03-2022
 fortinet|forticlientems fortinet|forticlientendpointmanagementserver	Fortinet Technologies Inc|FortiClient Enterprise Management Server
 !pangolin|pangolin	Fossorial|Pangolin
 foxitsoftware|phantompdf	Foxit Software Inc.|Foxit PDF Editor
@@ -280,7 +280,6 @@ fzf|fzf	Junegunn Choi|fzf	junegunn|fzf
 songquanpeng|oneapi	JustSong|One API
 kakao|talkwindowspcmessenger	Kakao Corp.|KakaoTalk
 kakaocorp|potplayer	Kakao Corp.|PotPlayer-64
-cherryhq|cherrystudio	kangfenmao@qq.com|Cherry Studio	support@cherry-ai.com|Cherry Studio
 keepassxreboot|keepassxc	KeePassXC Team|KeePassXC
 m2team|nanazip	Kenji Mouri|NanaZip	Kenji Mouri|NanaZip Preview
 kicad|kicad	KiCad|KiCad EDA	KiCad|KiCad Lite EDA
@@ -356,8 +355,8 @@ openbsd|openssh	Microsoft Corporation|OpenSSH	Microsoft Corporation|OpenSSH Prev
 !microsoft|outlook	Microsoft Corporation|Outlook for Windows
 microsoft|powerautomate	Microsoft Corporation|Power Automate for desktop
 microsoft|powershell77 microsoft|powershellcore	Microsoft Corporation|PowerShell
-microsoft|powershell microsoft|powershell76 microsoft|powershell77 microsoft|powershellcore	Microsoft Corporation|PowerShell 7-preview-arm	Microsoft Corporation|PowerShell 7-preview-arm64	Microsoft Corporation|PowerShell 7-preview-x64	Microsoft Corporation|PowerShell 7-preview-x86
-microsoft|powershell76 microsoft|powershell77 microsoft|powershellcore	Microsoft Corporation|PowerShell Preview
+microsoft|powershell microsoft|powershell76 microsoft|powershell77 microsoft|powershellcore	Microsoft Corporation|PowerShell 7-preview-arm
+microsoft|powershell76 microsoft|powershell77 microsoft|powershellcore	Microsoft Corporation|PowerShell 7-preview-arm64	Microsoft Corporation|PowerShell Preview
 microsoft|remotedesktopclientforwindowsdesktop microsoft|remotedesktopclient	Microsoft Corporation|Remote Desktop
 microsoft|windowsremotehelp	Microsoft Corporation|Remote Help
 !microsoft|skype	Microsoft Corporation|Skype for Business 2016	Microsoft Corporation|Skype for Business Basic 2016
@@ -651,6 +650,7 @@ zoomcommunications|zoomworkplacevdiplugin zoomcommunications|zoomvdi	Zoom Video 
 zoom|workplace zoom|workplacedesktop zoomcommunications|zoomworkplaceapps zoomcommunications|zoomclients zoomcommunications|zoomworkplaceappsandsdks zoom|workplaceapp zoomcommunications|zoomapps zoomcommunications|zoomworkplaceclients zoomcommunications|zoomappsandsdks zoomcommunications|zoomworkplaceappsandroomsclients zoomcommunications|zoomworkplaceforwindows	Zoom|Zoom
 zoomcommunications|zoomworkplaceapps zoomcommunications|zoomclients zoomcommunications|zoomworkplaceappsandsdks zoomcommunications|zoomapps zoomcommunications|zoomappsandsdks zoomcommunications|zoomworkplaceappsandroomsclients	Zoom|Zoom Workplace
 ibm|asperafaspex	|Aspera Faspex
+cherryhq|cherrystudio	|Cherry Studio
 commvault|cloud commvault|commvault commvault|commandcenterinnovationrelease	|Commvault ContentStore
 kentico|xperience	|Kentico
 progress|moveittransfer	|MOVEit Transfer

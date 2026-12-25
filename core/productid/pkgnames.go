@@ -124,11 +124,12 @@ func packageWords(pkg string) []string {
 }
 
 // packageTails are the words after a program's name that say which build, channel, edition or packaging of it a package holds. A word that
-// names another program of the maker ("client", "cli", "agent", "desktop", "plugin", "tools", "doc", "dev") is none.
+// names another program of the maker ("client", "cli", "agent", "desktop", "plugin", "tools", "doc", "dev") is none, nor is "release": a
+// package named so ("zabbix-release") holds the settings of the maker's repository and no program.
 var packageTails = map[string]bool{
 	"server": true, "common": true, "static": true, "base": true, "bin": true, "core": true, "full": true, "org": true, "oss": true, "ce": true,
 	"ee": true, "enterprise": true, "community": true, "professional": true, "pro": true, "edition": true, "stable": true, "beta": true,
-	"latest": true, "release": true, "lts": true, "nightly": true, "standalone": true,
+	"latest": true, "lts": true, "nightly": true, "standalone": true,
 }
 
 var (

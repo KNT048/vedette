@@ -817,7 +817,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   older than the one it would read, at most once per 24 hours (the start time is kept in `feeds_nvd_cursor`, row `cve_record_own`, so a
   restart does not reset it), through the same download, rate and fetch log as any whole-list read; that read stamps the CVEs the list
   does not hold, so they start no second one.
-- **INV-68** Every bump of `recordReader` makes each box read every stored CVE record again once, with the new reader. This is
+- **INV-68** Every bump of `recordReader` makes each box read every stored CVE record again once, with the new reader; a change of the
+  catalogue's products with a version scheme needs one as a change of the reader does (`TestRecordReader_ChangesWithTheNamesItReads`). This is
   intended and must stay whole: ranges an older reader stored can miss or misplace affected versions, and which stored records a new
   rule changes cannot be told in advance, so skipping the re-read, narrowing it to "changed" products or to the records a new rule
   seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads

@@ -145,7 +145,7 @@ func buildMark(s string) (release, mark string) {
 		return s, ""
 	}
 	m := s[i+1:]
-	if d := strings.TrimPrefix(m, "v"); buildDay(d) {
+	if d := strings.TrimPrefix(m, "v"); buildDay(d) && (s[i] != '.' || d != m) { // "6.6.8.20251023" counts on in its numbers
 		return s[:i], d
 	}
 	id := strings.TrimLeft(m[:1], "gm") + m[1:]
@@ -435,8 +435,11 @@ func compareBound(a, b string) (int, bool) {
 	if c := va.compare(vb); c != 0 {
 		return c, true
 	}
-	if va.mark != "" && vb.mark != "" && va.mark != vb.mark { // two builds of one release: which came first, only their days say
+	switch {
+	case va.mark != "" && vb.mark != "" && va.mark != vb.mark: // two builds of one release: which came first, only their days say
 		return strings.Compare(va.mark, vb.mark), buildDay(va.mark) && buildDay(vb.mark)
+	case va.mark == "" && vb.mark != "": // a release against one build of it
+		return 0, false
 	}
 	return compareTail(va.tail, vb.tail)
 }

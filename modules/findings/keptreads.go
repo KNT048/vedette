@@ -363,7 +363,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	case e.body != nil && (e.state.person < mine || e.state.gen != staleGen && e.state.rs != cur.rs):
 		// this person's own change (also right after a restart), or what the AI reads allow changed: the answer computed after it
 		old := e.body
-		f, err := k.flightAfter(ctx, e, mine, rs)
+		f, err := k.flightOf(ctx, e, rs, func(f keptState) bool { return f.person >= mine && f.rs == rs })
 		k.mu.Unlock()
 		if err != nil {
 			return nil, false, err
@@ -396,7 +396,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	}
 	// never kept: computed in the background, unless the last failure's wait is not over; after keptFailures in a row the error
 	failures, lastErr := e.failures, e.lastErr
-	if !time.Now().Before(e.retryAt) {
+	if e.running == 0 && !time.Now().Before(e.retryAt) { // any answer is better than none: a running one is waited for, whatever changed since
 		k.flightLocked(ctx, e, cur)
 	}
 	done, total := 0, 0
@@ -429,15 +429,15 @@ func (k *keptReads) personChanged(ctx context.Context) {
 	}
 }
 
-// flightAfter is a computation of e that shows the person's change mine under rs: the one started last when it began after that change,
-// else a new one, once fewer than keptAtOnce run. k.mu is held, and let go while it waits.
-func (k *keptReads) flightAfter(ctx context.Context, e *keptEntry, mine uint64, rs ReadState) (*keptFlight, error) {
+// flightOf is a computation of e whose state will do: the one started last when it does, else a new one under the state now, once fewer
+// than keptAtOnce run. k.mu is held, and let go while it waits.
+func (k *keptReads) flightOf(ctx context.Context, e *keptEntry, rs ReadState, will func(keptState) bool) (*keptFlight, error) {
 	for {
 		f := e.flight
-		if f != nil && f.state.person >= mine && f.state.rs == rs {
+		if f != nil && will(f.state) {
 			return f, nil
 		}
-		if f == nil || e.running < keptAtOnce {
+		if f == nil || e.running < keptAtOnce { // nil: the last one ended, so fewer run
 			return k.flightLocked(ctx, e, k.stateNow(rs)), nil
 		}
 		k.mu.Unlock()
@@ -451,12 +451,9 @@ func (k *keptReads) flightAfter(ctx context.Context, e *keptEntry, mine uint64, 
 	}
 }
 
-// flightLocked is the computation of e under cur: the one running when it started under cur, else a new one. It runs apart from the
-// request that started it (a person leaving the page ends nothing), within keptTimeout. k.mu is held.
+// flightLocked starts a computation of e under cur. It runs apart from the request that started it (a person leaving the page ends
+// nothing), within keptTimeout. k.mu is held.
 func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptState) *keptFlight {
-	if f := e.flight; f != nil && f.state == cur {
-		return f
-	}
 	k.seq++
 	seq, f := k.seq, &keptFlight{state: cur, done: make(chan struct{})}
 	e.flight = f
@@ -604,8 +601,11 @@ func (k *keptReads) pass(ctx context.Context) {
 			k.mu.Unlock()
 			continue
 		}
-		f := k.flightLocked(ctx, e, cur)
+		f, err := k.flightOf(ctx, e, rs, func(f keptState) bool { return f == k.stateNow(rs) })
 		k.mu.Unlock()
+		if err != nil { // the service stopped
+			return
+		}
 		<-f.done
 	}
 	k.save(ctx)
@@ -726,7 +726,7 @@ func (k *keptReads) publicSource() PublicSource { return k.svc.publicSource() }
 // PublicChanged says External exposure's public issues changed (a scan wrote them, a person handled or reopened one, an accepted
 // risk ran out, a target was deleted, the module was switched on or off): every kept answer is computed again, as after a pull
 // (urgent: at once, else once such changes are quiet), and Home's answer is stale and counted again while Home is watched. A
-// person's change makes the next request compute its answer, as their own writes of findings do (INV-45).
+// person's change makes their next request compute its answer, as their own writes of findings do (INV-45).
 func (h *FindingHandlers) PublicChanged(ctx context.Context, urgent bool) {
 	h.pubGen.Add(1)
 	h.kept.outsideChanged(ctx, urgent)

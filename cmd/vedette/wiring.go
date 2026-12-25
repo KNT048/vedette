@@ -1098,7 +1098,11 @@ func (a findingsFeeds) withDescribed(ctx context.Context, vulns []findings.Vuln)
 func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) error {
 	asked := map[string]feeds.ProductKey{} // by productid.NormKey: the rows' products and their siblings
 	siblings := map[string][]string{}      // by NormKey, the NormKeys whose lines a product takes when it has none
-	named := make([][]string, len(vulns))  // per entry, the products its rows name
+	type name struct {
+		key string // productid.NormKey
+		ref findings.ProductRef
+	}
+	named := make([][]name, len(vulns)) // per entry, the products its rows name, each as its first row spells it
 	ask := func(v, p string) string {
 		k := productid.NormKey(v, p)
 		if _, seen := asked[k]; !seen {
@@ -1120,8 +1124,8 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 					siblings[k] = append(siblings[k], ask(v, s))
 				}
 			}
-			if !slices.Contains(named[i], k) {
-				named[i] = append(named[i], k)
+			if !slices.ContainsFunc(named[i], func(n name) bool { return n.key == k }) {
+				named[i] = append(named[i], name{k, findings.ProductRef{Vendor: v, Product: p}})
 			}
 		}
 	}
@@ -1143,21 +1147,14 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 		}
 		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
 	}
-	// what each named product gets: its own lines, else its first dated sibling's under its own name and the sibling's (the release a
-	// device runs is matched under either). Neither which product borrows first nor which entry of the batch spells a name first may
-	// show in what an entry gets: an entry that reads otherwise after a write that changed nothing has its devices matched again.
-	gets := map[string][]string{}
-	own := maps.Clone(byKey) // a sibling lends its own lines alone, never borrowed ones
+	// a named product takes its own lines, else its first dated sibling's under its own name and the sibling's (the release a device runs
+	// is matched under either). What an entry gets depends on its own rows alone, never on the entries read with it or on the order of a
+	// map: one that read otherwise after a write that changed nothing would have its devices matched again.
+	taken := map[string]string{} // by NormKey, the product whose lines it takes
 	for k, others := range siblings {
-		if _, ok := own[k]; ok {
-			gets[k] = []string{k}
-			continue
-		}
-		for _, s := range others {
-			if pr, ok := own[s]; ok {
-				vendor, product, _ := strings.Cut(k, "|")
-				byKey[k] = findings.ProductReleases{Product: findings.ProductRef{Vendor: vendor, Product: product}, Lines: pr.Lines}
-				gets[k] = []string{k, s}
+		for _, s := range append([]string{k}, others...) {
+			if _, ok := byKey[s]; ok {
+				taken[k] = s
 				break
 			}
 		}
@@ -1165,13 +1162,21 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 	var dated []string
 	for i := range vulns {
 		var has []string
-		for _, k := range named[i] {
-			for _, g := range gets[k] {
-				if !slices.Contains(has, g) {
-					has = append(has, g)
-					vulns[i].Releases = append(vulns[i].Releases, byKey[g])
-				}
+		add := func(k string, pr findings.ProductReleases) {
+			if !slices.Contains(has, k) {
+				has = append(has, k)
+				vulns[i].Releases = append(vulns[i].Releases, pr)
 			}
+		}
+		for _, n := range named[i] {
+			from, ok := taken[n.key]
+			if !ok {
+				continue
+			}
+			if from != n.key {
+				add(n.key, findings.ProductReleases{Product: n.ref, Lines: byKey[from].Lines})
+			}
+			add(from, byKey[from])
 		}
 		if len(vulns[i].Releases) > 0 {
 			dated = append(dated, vulns[i].CVE)

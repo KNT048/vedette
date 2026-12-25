@@ -582,6 +582,11 @@ func TestKeptLists_RequestsShareAComputation(t *testing.T) {
 		if n := inv.most.Load(); n > keptAtOnce {
 			t.Errorf("%d people acting one after another: %d computations at once, want at most %d", asks, n, keptAtOnce)
 		}
+		<-time.After(overviewMaxWait) // the background waits its turn too
+		synctest.Wait()
+		if n := inv.most.Load(); n > keptAtOnce {
+			t.Errorf("with the background pass: %d computations at once, want at most %d", n, keptAtOnce)
+		}
 		close(inv.gate)
 		for range 2 * asks {
 			if a := <-answers; a != "0 <nil>" {
@@ -593,6 +598,62 @@ func TestKeptLists_RequestsShareAComputation(t *testing.T) {
 		if n, stale := mustByDevice(t, fh); n != 0 || stale {
 			t.Fatalf("once quiet: open %d stale %v, want 0", n, stale)
 		}
+	})
+}
+
+// An answer that shows the person's own action and not what a pass wrote since is marked stale: the page asks again for the newer one.
+func TestKeptLists_AnAnswerOlderThanTheLastWriteIsStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		ignoreSeeded(e)
+		inv := &gateInv{fakeInv: e.inv, gate: make(chan struct{})}
+		e.svc.cfg.Inventory = inv
+		e.svc.changed(personCtx(t))
+		type answer struct {
+			n     int
+			stale bool
+			err   error
+		}
+		got := make(chan answer)
+		go func() {
+			n, stale, err := byDeviceIn(personCtx(t), fh, "")
+			got <- answer{n, stale, err}
+		}()
+		synctest.Wait()
+		e.svc.changed(t.Context()) // the pass writes while the answer is computed
+		close(inv.gate)
+		if a := <-got; a != (answer{0, true, nil}) {
+			t.Fatalf("%+v, want the person's 0, stale", a)
+		}
+		synctest.Wait()
+	})
+}
+
+// The first answer of a list the box never kept is computed once, however often people ask while a pass writes.
+func TestKeptLists_AListNeverKeptIsComputedOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		inv := &gateInv{fakeInv: e.inv, gate: make(chan struct{})}
+		e.svc.cfg.Inventory = inv
+		for range 30 {
+			if _, _, err := byDevice(t, fh, ""); !preparing(err) {
+				t.Fatalf("a list never kept: %v, want 503 findings_preparing", err)
+			}
+			synctest.Wait()
+			e.svc.changed(t.Context())
+		}
+		if n := inv.most.Load(); n != 1 {
+			t.Errorf("30 requests, a write of the pass after each: %d computations at once, want 1", n)
+		}
+		close(inv.gate)
+		synctest.Wait()
+		if n, _ := mustByDevice(t, fh); n != 1 {
+			t.Fatalf("once computed: open %d, want 1", n)
+		}
+		<-time.After(overviewMaxWait)
+		synctest.Wait()
 	})
 }
 

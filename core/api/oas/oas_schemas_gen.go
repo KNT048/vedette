@@ -260470,6 +260470,51 @@ func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) Or(d NotifyGetNoti
 	return d
 }
 
+// NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen returns new NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen(v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen is nullable NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen.
+type NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen struct {
+	Value NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetTo(v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Get() (v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Or(d NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilNotifyGetNotifyIncidentsOKIncidentsItemNotSent returns new NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent with value set to v.
 func NewNilNotifyGetNotifyIncidentsOKIncidentsItemNotSent(v NotifyGetNotifyIncidentsOKIncidentsItemNotSent) NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent {
 	return NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent{
@@ -260644,6 +260689,51 @@ func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) Get() (v Notify
 
 // Or returns value if set, or given parameter if does not.
 func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen returns new NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen with value set to v.
+func NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen is nullable NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen.
+type NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen struct {
+	Value NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) SetTo(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) Get() (v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -260875,6 +260965,51 @@ func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) Or(d NotifyPatch
 	return d
 }
 
+// NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen returns new NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen is nullable NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen.
+type NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen struct {
+	Value NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetTo(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Get() (v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Or(d NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent with value set to v.
 func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent(v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent {
 	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent{
@@ -261049,6 +261184,51 @@ func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) Get() (v No
 
 // Or returns value if set, or given parameter if does not.
 func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -270369,8 +270549,14 @@ type NotifyGetNotifyIncidentsIDOKIncidentQuestion struct {
 	Answer     NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer `json:"answer"`
 	AnsweredAt NilDateTime                                           `json:"answered_at"`
 	AnsweredBy NilString                                             `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
 	// What the account signed in to.
 	Class NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
 	// others? learned: do you know all of these?.
 	Kind NotifyGetNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
@@ -270404,9 +270590,19 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAnsweredBy() NilString
 	return s.AnsweredBy
 }
 
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
 // GetClass returns the value of Class.
 func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetClass() NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass {
 	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetKeepsOpen() NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
 }
 
 // GetKind returns the value of Kind.
@@ -270449,9 +270645,19 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAnsweredBy(val NilStri
 	s.AnsweredBy = val
 }
 
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
 // SetClass sets the value of Class.
 func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetClass(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) {
 	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetKeepsOpen(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
 }
 
 // SetKind sets the value of Kind.
@@ -270566,6 +270772,47 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data [
 		return nil
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps    NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "steps"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen values.
+func (NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) AllValues() []NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return []NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen(data) {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -271847,8 +272094,14 @@ type NotifyGetNotifyIncidentsOKIncidentsItemQuestion struct {
 	Answer     NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer `json:"answer"`
 	AnsweredAt NilDateTime                                              `json:"answered_at"`
 	AnsweredBy NilString                                                `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
 	// What the account signed in to.
 	Class NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
 	// others? learned: do you know all of these?.
 	Kind NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind `json:"kind"`
@@ -271882,9 +272135,19 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAnsweredBy() NilStr
 	return s.AnsweredBy
 }
 
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
 // GetClass returns the value of Class.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetClass() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
 	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetKeepsOpen() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return s.KeepsOpen
 }
 
 // GetKind returns the value of Kind.
@@ -271927,9 +272190,19 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAnsweredBy(val NilS
 	s.AnsweredBy = val
 }
 
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
 // SetClass sets the value of Class.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetClass(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) {
 	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetKeepsOpen(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) {
+	s.KeepsOpen = val
 }
 
 // SetKind sets the value of Kind.
@@ -272044,6 +272317,47 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) UnmarshalText(dat
 		return nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen string
+
+const (
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps    NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen = "steps"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen values.
+func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) AllValues() []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen{
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen(data) {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -273670,8 +273984,14 @@ type NotifyPatchNotifyIncidentsIDOKIncidentQuestion struct {
 	Answer     NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer `json:"answer"`
 	AnsweredAt NilDateTime                                             `json:"answered_at"`
 	AnsweredBy NilString                                               `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
 	// What the account signed in to.
 	Class NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
 	// others? learned: do you know all of these?.
 	Kind NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
@@ -273705,9 +274025,19 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAnsweredBy() NilStri
 	return s.AnsweredBy
 }
 
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
 // GetClass returns the value of Class.
 func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetClass() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass {
 	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetKeepsOpen() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
 }
 
 // GetKind returns the value of Kind.
@@ -273750,9 +274080,19 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAnsweredBy(val NilSt
 	s.AnsweredBy = val
 }
 
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
 // SetClass sets the value of Class.
 func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetClass(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) {
 	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetKeepsOpen(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
 }
 
 // SetKind sets the value of Kind.
@@ -273867,6 +274207,47 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data
 		return nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps    NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "steps"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen values.
+func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) AllValues() []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen(data) {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -276323,8 +276704,14 @@ type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion struct {
 	Answer     NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer `json:"answer"`
 	AnsweredAt NilDateTime                                                  `json:"answered_at"`
 	AnsweredBy NilString                                                    `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
 	// What the account signed in to.
 	Class NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
 	// others? learned: do you know all of these?.
 	Kind NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind `json:"kind"`
@@ -276358,9 +276745,19 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAnsweredBy() Ni
 	return s.AnsweredBy
 }
 
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
 // GetClass returns the value of Class.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetClass() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
 	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetKeepsOpen() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
 }
 
 // GetKind returns the value of Kind.
@@ -276403,9 +276800,19 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAnsweredBy(val 
 	s.AnsweredBy = val
 }
 
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
 // SetClass sets the value of Class.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetClass(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) {
 	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetKeepsOpen(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
 }
 
 // SetKind sets the value of Kind.
@@ -276520,6 +276927,47 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) UnmarshalText
 		return nil
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther:
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen = "steps"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

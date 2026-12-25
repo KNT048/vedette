@@ -48,10 +48,27 @@ func whatToDoNow(q storyQuestion) string {
 	return "Change the passwords of these accounts now, end their sessions, and check what they changed."
 }
 
+// Why a yes leaves an incident open (Question.KeepsOpen).
+const (
+	KeptBySteps    = "steps"    // other steps of medium or higher happened in it
+	KeptBySeverity = "severity" // it is serious enough that a person closes it after a look
+)
+
+// yesDoes is what a yes to the question of an incident does: it closes a medium incident in which nothing but what it asks about is
+// medium or higher (others), and nothing serious is remembered (nor the list of a learned source, which the yes itself settles).
+func yesDoes(kind string, sev Severity, others bool) (keeps string, remembers bool) {
+	switch {
+	case others:
+		keeps = KeptBySteps
+	case sev != Medium:
+		keeps = KeptBySeverity
+	}
+	return keeps, kind != "learned" && sev.rank() < High.rank()
+}
+
 // AnswerIncident records a person's answer (POST /notify/incidents/{id}/answer). seenRev is the state of the story the person saw: when
-// more has happened since, nothing is recorded and the incident of now comes back with the 409. yes closes a medium incident in which
-// nothing but what it asks about is medium or higher; otherwise the question ends and the incident stays open. no makes it critical and
-// says what to do now. unsure only marks it.
+// more has happened since, nothing is recorded and the incident of now comes back with the 409. yes closes the incident or only ends the
+// question, as yesDoes says. no makes it critical and says what to do now. unsure only marks it.
 func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remember string, seenRev int64) (IncidentDetail, error) {
 	if answer != AnswerYes && answer != AnswerNo && answer != AnswerUnsure {
 		return IncidentDetail{}, badRequest("bad_answer", "Answer yes, no or unsure.")
@@ -82,6 +99,10 @@ func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remembe
 		if err := json.Unmarshal([]byte(r.question), &q); err != nil {
 			return fmt.Errorf("notify: read a question: %w", err)
 		}
+		asked, err := scanIncident(tx.QueryRowContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE id = ?`, id))
+		if err != nil {
+			return fmt.Errorf("notify: read the question of an incident: %w", err)
+		}
 		now := store.FormatTS(s.now())
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET answer = ?, answered_by = ?, answered_at = ?, active_at = ? WHERE id = ?`, answer, actor, now, now, id); err != nil {
 			return fmt.Errorf("notify: save an answer: %w", err)
@@ -93,7 +114,7 @@ func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remembe
 		case AnswerUnsure:
 			err = s.dropQuestion(ctx, tx, id)
 		case AnswerYes:
-			err = s.answerYes(ctx, tx, actor, r, q)
+			err = s.answerYes(ctx, tx, actor, r, asked.Question.KeepsOpen == nil)
 		case AnswerNo:
 			err = s.answerNo(ctx, tx, r, q)
 		}
@@ -101,8 +122,7 @@ func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remembe
 			return err
 		}
 		if answer != AnswerUnsure {
-			// what is serious is nobody's to remember
-			if r.severity.rank() >= High.rank() {
+			if !asked.Question.CanRemember {
 				remember = ""
 			}
 			if err := s.announceAnswer(ctx, tx, id, r.story, r.question, answer, remember, actor); err != nil {
@@ -118,20 +138,8 @@ func (s *Service) AnswerIncident(ctx context.Context, actor, id, answer, remembe
 	return d, err
 }
 
-func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r accessRow, q storyQuestion) error {
-	asked := "signin"
-	if q.Kind == "scan" {
-		asked = "scan"
-	}
-	var more bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notify_incident_step WHERE incident_id = ? AND level IN ('medium', 'high', 'critical') AND type <> ?)`,
-		r.id, asked).Scan(&more); err != nil {
-		return fmt.Errorf("notify: read the steps of an incident: %w", err)
-	}
-	if r.severity != Medium || more {
-		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET what = ? WHERE id = ?`, appendLine(r.what, keptOpen), r.id); err != nil {
-			return fmt.Errorf("notify: keep an incident open: %w", err)
-		}
+func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r accessRow, closes bool) error {
+	if !closes {
 		return s.dropQuestion(ctx, tx, r.id)
 	}
 	now := store.FormatTS(s.now())
@@ -150,8 +158,8 @@ func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r acc
 
 func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q storyQuestion) error {
 	action := whatToDoNow(q)
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = 'critical', status = 'new', handled_by = NULL, handled_at = NULL, what = ?, action = ?, first_run = 0, summary_id = NULL WHERE id = ?`,
-		appendLine(r.what, notMe), action, r.id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = 'critical', status = 'new', handled_by = NULL, handled_at = NULL, action = ?, first_run = 0, summary_id = NULL WHERE id = ?`,
+		action, r.id); err != nil {
 		return fmt.Errorf("notify: raise an answered incident: %w", err)
 	}
 	waiting, err := waitingNotices(ctx, tx, r.id)

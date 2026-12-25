@@ -49,6 +49,13 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
 /** Which question was answered, in words. */
 const suffix = { signin: '', scan: 'Scan', learned: 'Learned' } as const
 
+/** Why a yes leaves the incident open, in words; null when it closes it. The box decides (question.keeps_open). */
+function useStays(q: NonNullable<IncidentDetail['incident']['question']>) {
+  const { t } = useTranslation('notify')
+  if (!q.keeps_open) return null
+  return t(`access.q.stays.${q.keeps_open === 'severity' && q.kind === 'scan' ? 'severityScan' : q.keeps_open}`)
+}
+
 /** The one question of the incident: what each answer does, and what came of it. */
 function QuestionCard({ d }: { d: IncidentDetail }) {
   const { t } = useTranslation('notify')
@@ -62,6 +69,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
   const open = a.status !== 'resolved' && q.answer !== 'yes' && q.answer !== 'no'
   const who = { user: q.answered_by ?? '', time: fmtDateTime(q.answered_at) }
   const news = before ? newSince(before, d.steps) : []
+  const stays = useStays(q)
 
   const send = (value: AnswerValue, rev: number, seen: Map<string, number>, remember?: 'address' | 'account') => {
     answer.mutate({ answer: value, seen_rev: rev, ...(remember ? { remember } : {}) }, {
@@ -82,7 +90,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
     return (
       <div className="mb-5 mt-4">
         <Notice tone={q.answer === 'no' ? 'danger' : 'off'} className="mb-0" title={t(`access.q.answered${q.answer === 'yes' ? 'Yes' : 'No'}${suffix[q.kind]}`, who)}>
-          {q.answer === 'yes' && a.status !== 'resolved' ? t('access.q.stillOpen') : null}
+          {q.answer === 'yes' && a.status !== 'resolved' ? stays : null}
         </Notice>
       </div>
     )
@@ -107,7 +115,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
       {q.answer === 'unsure' ? <p className="text-meta text-ink">{t('access.q.markedUnsure', who)}</p> : null}
       {can ? (
         <ul className="grid gap-2">
-          {choice('yes', t(`access.q.${q.kind}.yes`), t(`access.q.${q.kind}.yesDoes`))}
+          {choice('yes', t(`access.q.${q.kind}.yes`), (q.kind !== 'learned' && stays) || t(`access.q.${q.kind}.yesDoes`))}
           {q.kind === 'learned' ? null : choice('no', t(`access.q.${q.kind}.no`), t(`access.q.${q.kind}.noDoes`))}
           {choice('unsure', t('access.q.unsure'), t('access.q.unsureDoes'))}
         </ul>
@@ -131,7 +139,8 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   const { t } = useTranslation('notify')
   const q = d.incident.question!
   const who = { account: q.account ?? '', address: q.address ?? '' }
-  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || q.kind === 'learned' ? []
+  const stays = useStays(q)
+  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || !q.can_remember ? []
     : q.kind === 'scan' ? [{ value: 'address', label: t('access.q.rememberScan') }, { value: '', label: t('access.q.rememberNone') }]
       : [
           ...(q.account && q.address ? [{ value: 'address' as const, label: t('access.q.rememberAddress', who) }] : []),
@@ -141,7 +150,7 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   const [remember, setRemember] = useState(options[0]?.value ?? '')
   const title = t(`access.q.${value}Title${suffix[q.kind]}`)
   return (
-    <DialogContent title={title} description={value === 'no' ? t('access.q.noBody') : t(`access.q.${q.kind}.yesDoes`)}>
+    <DialogContent title={title} description={value === 'no' ? t('access.q.noBody') : (q.kind !== 'learned' && stays) || t(`access.q.${q.kind}.yesDoes`)}>
       {options.length ? (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium text-ink">{t('access.q.remember')}</legend>

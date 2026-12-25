@@ -64,6 +64,40 @@ describe('notify: incidents of sign-ins and changes', () => {
     expect(screen.queryByRole('region', { name: 'Question for you' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a serious sign-in and nothing else', 'in-acc-admin', 'Yes, it was us', 'It stays open: this sign-in is serious, so resolve it yourself after a look.'],
+    ['a serious scan and nothing else', 'in-acc-scan', 'Yes, it is meant to', 'It stays open: this is serious, so resolve it yourself after a look at that computer.'],
+  ])('%s: the card says before and after why a yes leaves it open, and offers nothing to remember', async (_, id, yes, why) => {
+    seedAccessIncidents((l) => l.map((x) => (x.id === id ? { ...x, severity: 'high' } : x)))
+    await open(id)
+    expect(card()).toHaveTextContent(why)
+    await userEvent.click(within(card()).getByRole('button', { name: yes }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(why)
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: yes }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Question for you' })).not.toBeInTheDocument())
+    expect(screen.getAllByText(/It stays open/)).toHaveLength(1)
+  })
+
+  it('a medium sign-in with another serious step stays open for that, and can still be remembered', async () => {
+    seedAccessIncidents((l) => l.map((x) => (x.id === 'in-acc-admin'
+      ? { ...x, steps: [...x.steps!, { ...x.steps![0]!, key: 'more', type: 'settings_changed', level: 'medium', text: 'it-admin changed DNS' }] }
+      : x)))
+    await open('in-acc-admin')
+    expect(card()).toHaveTextContent('It stays open: other serious things happened in it.')
+    await userEvent.click(within(card()).getByRole('button', { name: 'Yes, it was us' }))
+    expect(within(await screen.findByRole('dialog')).getAllByRole('radio')).toHaveLength(3)
+  })
+
+  it('the group headings count the rows the search leaves', async () => {
+    renderApp('/incidents')
+    const table = await screen.findByRole('table', { name: 'Incidents' })
+    await userEvent.type(screen.getByRole('searchbox'), 'it-admin signed in to FW-HQ')
+    await waitFor(() => expect(table).not.toHaveTextContent('Check when you can'))
+    expect(table).toHaveTextContent('Needs you now (1)')
+  })
+
   it('after No the page says what to do now', async () => {
     await open('in-acc-admin')
     await userEvent.click(within(card()).getByRole('button', { name: 'No, it was not us' }))

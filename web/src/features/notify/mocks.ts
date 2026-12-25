@@ -74,8 +74,18 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
 }, () => [])
 
 // What only an incident of kind access has: the others leave it out.
-type AccessFields = Pick<Incident, 'question' | 'account' | 'address' | 'rev' | 'more_devices'>
-interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | keyof AccessFields>, Partial<AccessFields> { asset_ids: string[]; steps?: IncidentStep[]; story?: string }
+type AccessFields = Pick<Incident, 'account' | 'address' | 'rev' | 'more_devices'>
+type StoredQuestion = Omit<NonNullable<Incident['question']>, 'keeps_open' | 'can_remember'>
+interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | 'question' | keyof AccessFields>, Partial<AccessFields> { question?: StoredQuestion | null; asset_ids: string[]; steps?: IncidentStep[]; story?: string }
+/** What a yes does to the incident as it stands, as the box says it (modules/notify yesDoes). */
+function yesDoes(a: StoredIncident, q: StoredQuestion) {
+  const asked = q.kind === 'scan' ? 'scan' : 'signin'
+  const others = (a.steps ?? []).some((x) => x.type !== asked && (x.level === 'medium' || x.level === 'high' || x.level === 'critical'))
+  return {
+    keeps_open: others ? 'steps' as const : a.severity !== 'medium' ? 'severity' as const : null,
+    can_remember: q.kind !== 'learned' && a.severity !== 'high' && a.severity !== 'critical',
+  }
+}
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
 export function systemIncidents(): StoredIncident[] {
   return [
@@ -228,8 +238,8 @@ const incidentOf = (id: unknown) => incidents.get().find((x) => x.id === id || (
 export const accessStories = () => incidents.get().filter((x) => x.story && x.steps?.length).map((x) => ({ story: x.story!, steps: x.steps! }))
 
 const withDevices = (a: StoredIncident): Incident => {
-  const { asset_ids, steps, story: _, ...rest } = a
-  return { question: null, account: null, address: null, rev: 0, more_devices: 0, steps_total: steps?.length ?? 0, ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
+  const { asset_ids, steps, story: _, question, ...rest } = a
+  return { question: question ? { ...question, ...yesDoes(a, question) } : null, account: null, address: null, rev: 0, more_devices: 0, steps_total: steps?.length ?? 0, ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
 }
 
 function compose(a: Incident, type: ChannelType): Preview {
@@ -722,11 +732,10 @@ export const handlers = [
     if (b.answer !== 'yes' && b.answer !== 'no' && b.answer !== 'unsure') return fail(400, 'invalid', 'Choose yes, no or not sure.')
     const by = currentUser()!.email
     const question = { ...a.question, answer: b.answer, answered_by: by, answered_at: nowIso() }
-    // yes closes it only when the sign-in is all there is to it; no makes it critical for good
-    const harmless = a.severity === 'medium' && (a.steps ?? []).every((x) => x.type === 'signin' || x.level === 'info' || x.level === 'low')
+    // no makes it critical for good
     const next: StoredIncident = { ...a, question,
       ...(b.answer === 'no' ? { severity: 'critical' as const, status: 'new' as const, action: `Change the password of ${a.account ?? 'the account'} now.\nAsk your IT provider to check ${a.question.source ?? 'the device'} today.` } : {}),
-      ...(b.answer === 'yes' && harmless ? { status: 'resolved' as const, handled_by: by, handled_at: nowIso() } : {}) }
+      ...(b.answer === 'yes' && !yesDoes(a, a.question).keeps_open ? { status: 'resolved' as const, handled_by: by, handled_at: nowIso() } : {}) }
     incidents.update((l) => l.map((x) => (x.id === a.id ? next : x)))
     audit('notify.incident_answered', a.title, b.answer)
     return HttpResponse.json(detail(next))

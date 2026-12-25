@@ -65,6 +65,8 @@ type Notice struct {
 	// fields of the webhook payload (kind, devices[]); the text channels do not use them.
 	IncidentKind string
 	DeviceIDs    []string
+	// NewOnly (incidents of kind access): the message lists only the steps no earlier message had named when it was queued.
+	NewOnly bool `json:",omitempty"`
 	// The next three are for the alerts about Vedette's own problems (system.go). IncidentID is the one incident of the
 	// message ("" for a message of several), Only limits it to these channels, After keeps it waiting that long.
 	IncidentID string         `json:",omitempty"`

@@ -94,6 +94,8 @@ export const IncidentQuestion = z.object({
   account: z.string().nullable(), address: z.string().nullable(), source_id: z.string().nullable(), source: z.string().nullable().describe('The name of the log source that saw it'),
   class: z.enum(['admin', 'vpn', 'server', 'other']).nullable().describe('What the account signed in to'),
   answer: AnswerValue.nullable().describe('unsure is a mark for the others who read the page: the question stays open'), answered_by: z.string().nullable(), answered_at: iso.nullable(),
+  keeps_open: z.enum(['steps', 'severity']).nullable().describe('Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it'),
+  can_remember: z.boolean().describe('Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source'),
 })
 /** One step of an incident: a sentence the box wrote from what it read, never a raw line. */
 export const IncidentStep = z.object({
@@ -189,7 +191,7 @@ const type = z.object({ type: ChannelType })
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/notify/incidents', summary: 'List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities', stories: ['S-ALERT-3'], role: 'viewer', response: IncidentsResponse },
-  { method: 'post', path: '/notify/incidents/{id}/answer', summary: 'Answer the question of an incident of kind access. yes closes it when nothing else in it is serious (and may remember the sign-in for 90 days), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)', stories: ['S-ALERT-3'], role: 'operator', params: id,
+  { method: 'post', path: '/notify/incidents/{id}/answer', summary: 'Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)', stories: ['S-ALERT-3'], role: 'operator', params: id,
     body: z.object({ answer: AnswerValue, remember: z.enum(['address', 'account']).optional().describe('With yes: do not ask again about this account from this address, or from any address'), seen_rev: z.number().int().min(0).describe('Incident.rev as the person saw it') }), response: IncidentDetail },
   { method: 'get', path: '/notify/incidents/{id}', summary: 'Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…) finds its incident', stories: ['S-ALERT-3'], role: 'viewer', params: id, response: IncidentDetail, example: { params: { id: 'al-4' } } },
   { method: 'patch', path: '/notify/incidents/{id}', summary: 'Acknowledge, resolve or reopen an incident, with a note', stories: ['S-ALERT-3'], role: 'operator', params: id, body: z.object({ status: IncidentStatus, note: z.string().max(500).optional() }), response: IncidentDetail },

@@ -986,14 +986,14 @@
       "signin": {
         "ask": "Was this you or your IT provider?",
         "yes": "Yes, it was us",
-        "yesDoes": "Closes this when nothing else in it is serious.",
+        "yesDoes": "Closes this incident.",
         "no": "No, it was not us",
         "noDoes": "Marks it critical and shows what to do now."
       },
       "scan": {
         "ask": "Is this computer meant to look at the others?",
         "yes": "Yes, it is meant to",
-        "yesDoes": "Closes this when nothing else in it is serious.",
+        "yesDoes": "Closes this incident.",
         "no": "No, it is not",
         "noDoes": "Marks it critical and shows what to do now."
       },
@@ -1010,7 +1010,11 @@
       "answeredYes": "{{user}} answered that it was you, at {{time}}.",
       "answeredYesScan": "{{user}} answered that the computer is meant to do this, at {{time}}.",
       "answeredYesLearned": "{{user}} answered that all of them are known, at {{time}}.",
-      "stillOpen": "It stays open because other serious things happened in it.",
+      "stays": {
+        "steps": "It stays open: other serious things happened in it.",
+        "severity": "It stays open: this sign-in is serious, so resolve it yourself after a look.",
+        "severityScan": "It stays open: this is serious, so resolve it yourself after a look at that computer."
+      },
       "answeredNo": "{{user}} answered that it was not you, at {{time}}.",
       "answeredNoScan": "{{user}} answered that the computer should not do this, at {{time}}.",
       "answeredNoLearned": "{{user}} answered that not all of them are known, at {{time}}.",

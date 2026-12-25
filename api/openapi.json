@@ -100126,6 +100126,25 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "keeps_open": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "steps",
+                                          "severity"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                  },
+                                  "can_remember": {
+                                    "type": "boolean",
+                                    "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                   }
                                 },
                                 "required": [
@@ -100137,7 +100156,9 @@
                                   "class",
                                   "answer",
                                   "answered_by",
-                                  "answered_at"
+                                  "answered_at",
+                                  "keeps_open",
+                                  "can_remember"
                                 ],
                                 "additionalProperties": false
                               },
@@ -100592,6 +100613,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -100603,7 +100643,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },
@@ -101237,6 +101279,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -101248,7 +101309,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },
@@ -101500,7 +101563,7 @@
     "/notify/incidents/{id}/answer": {
       "post": {
         "operationId": "notify_post_notify_incidents_id_answer",
-        "summary": "Answer the question of an incident of kind access. yes closes it when nothing else in it is serious (and may remember the sign-in for 90 days), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)",
+        "summary": "Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)",
         "tags": [
           "notify"
         ],
@@ -101895,6 +101958,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -101906,7 +101988,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },

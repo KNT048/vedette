@@ -589,7 +589,7 @@ func openOf(open []row, grouping string, reasons map[string][]Reason) *ReportOpe
 }
 
 // detectionKinds are the incident kinds the document names (the detection contract); a kind a producer added later is left out.
-var detectionKinds = []string{"trap", "bad_address", "log_anomaly", "unknown_device", "intrusion"}
+var detectionKinds = []string{"trap", "access", "bad_address", "log_anomaly", "unknown_device", "intrusion"}
 
 var severityRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 

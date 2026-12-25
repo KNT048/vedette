@@ -267,9 +267,13 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 		if len(n.Only) > 0 && !slices.Contains(n.Only, tg.t) {
 			continue
 		}
-		verdict, release := Decide(local, tg.floor, rules.Quiet, n.Severity)
+		minimum := tg.floor
+		if n.Asks { // a question goes to every channel that is on, whatever its lowest severity
+			minimum = Low
+		}
+		verdict, release := Decide(local, minimum, rules.Quiet, n.Severity)
 		if verdict == Send && n.After > 0 { // quiet hours hold what comes due in them, not only what is queued in them (INV-5)
-			verdict, release = Decide(local.Add(n.After), tg.floor, rules.Quiet, n.Severity)
+			verdict, release = Decide(local.Add(n.After), minimum, rules.Quiet, n.Severity)
 		}
 		reason, due := "now", now
 		switch {
@@ -838,9 +842,13 @@ func insertSend(ctx context.Context, tx *sql.Tx, rec SendRecord, kind, ref, what
 // maxKeptMessage is the most bytes of a message a send record keeps.
 const maxKeptMessage = 16000
 
-// keptMessage is msg as its send record keeps it. It lists at most as many devices as a message shows (channel.MaxItems; what was
-// sent lists them all), and fewer when their names still do not fit, so that a message is always recorded.
+// keptMessage is msg as its send record keeps it: whole, unless it does not fit. Then it lists at most as many devices as a message
+// shows (channel.MaxItems; what was sent lists them all), and fewer when their names still do not fit, so that a message is always
+// recorded.
 func keptMessage(msg channel.Message) ([]byte, error) {
+	if raw, err := json.Marshal(msg); err != nil || len(raw) <= maxKeptMessage {
+		return raw, err
+	}
 	msg.Devices = msg.Devices[:min(len(msg.Devices), channel.MaxItems)]
 	for {
 		raw, err := json.Marshal(msg)

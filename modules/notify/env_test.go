@@ -262,7 +262,7 @@ func newEnv(t *testing.T, opts ...func(*notify.Config)) *env {
 	if err := db.Write(e.ctx(), func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(e.ctx(), `INSERT INTO notify_setting (key, value, updated_at, updated_by) VALUES ('triggers', ?, '2026-11-01T00:00:00.000Z', 'test')`,
 			`[{"id":"trap","on":true,"min":"low"},{"id":"vulnerability","on":true,"min":"low"},{"id":"intrusion","on":true,"min":"low"},`+
-				`{"id":"bad_address","on":true,"min":"low"},{"id":"log_anomaly","on":true,"min":"low"},{"id":"unknown_device","on":true,"min":"low"}]`)
+				`{"id":"bad_address","on":true,"min":"low"},{"id":"access","on":true,"min":"low"},{"id":"log_anomaly","on":true,"min":"low"},{"id":"unknown_device","on":true,"min":"low"}]`)
 		return err
 	}); err != nil {
 		t.Fatal(err)

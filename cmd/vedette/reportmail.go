@@ -399,7 +399,7 @@ func reportText(s *string) string {
 }
 
 var reportDetectionKind = map[string]string{"trap": "Trap touched", "bad_address": "Known bad address", "log_anomaly": "Unusual log activity",
-	"unknown_device": "Unknown device", "intrusion": "Intrusion attempt"}
+	"unknown_device": "Unknown device", "intrusion": "Intrusion attempt", "access": "Sign-ins and changes"}
 
 func reportKind(k string) string {
 	if n, ok := reportDetectionKind[k]; ok {

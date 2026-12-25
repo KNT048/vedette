@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -303,15 +304,25 @@ func scanSends(rows *sql.Rows) ([]SendView, error) {
 	return out, rows.Err()
 }
 
-const incidentCols = `id, kind, attempt, title, link, severity, what, action, first_seen, last_seen, count, status, handled_by, handled_at, note, resolved_reason, first_run = 1`
+const incidentCols = `id, kind, attempt, title, link, severity, what, action, first_seen, last_seen, count, status, handled_by, handled_at, note, resolved_reason, first_run = 1,
+	question, answer, answered_by, answered_at, account, address, story_rev, more_devices,
+	more_steps + (SELECT count(*) FROM notify_incident_step s WHERE s.incident_id = notify_incident.id)`
 
 func scanIncident(r scanner) (Incident, error) {
 	var i Incident
 	var kind, sev, status string
-	var by, at, note, reason sql.NullString
+	var by, at, note, reason, question, answer, answeredBy, answeredAt, account, address sql.NullString
 	var firstRun bool
-	if err := r.Scan(&i.ID, &kind, &i.Attempt, &i.Title, &i.Link, &sev, &i.What, &i.Action, &i.FirstSeen, &i.LastSeen, &i.Count, &status, &by, &at, &note, &reason, &firstRun); err != nil {
+	if err := r.Scan(&i.ID, &kind, &i.Attempt, &i.Title, &i.Link, &sev, &i.What, &i.Action, &i.FirstSeen, &i.LastSeen, &i.Count, &status, &by, &at, &note, &reason, &firstRun,
+		&question, &answer, &answeredBy, &answeredAt, &account, &address, &i.Rev, &i.MoreDevices, &i.StepsTotal); err != nil {
 		return i, err
+	}
+	i.Account, i.Address = ptr(account.String), ptr(address.String)
+	if question.String != "" {
+		if err := json.Unmarshal([]byte(question.String), &i.Question); err != nil {
+			return i, fmt.Errorf("notify: read a question: %w", err)
+		}
+		i.Question.Answer, i.Question.AnsweredBy, i.Question.AnsweredAt = ptr(answer.String), ptr(answeredBy.String), ptr(answeredAt.String)
 	}
 	i.Kind, i.Severity, i.Status = IncidentKind(kind), Severity(sev), IncidentStatus(status)
 	i.HandledBy, i.HandledAt, i.Note, i.ResolvedReason = ptr(by.String), ptr(at.String), ptr(note.String), ptr(reason.String)
@@ -657,6 +668,17 @@ const incidentsOrder = `status = 'resolved', last_seen DESC, rowid DESC`
 
 // IncidentDetail returns one incident with what each channel received (GET /notify/incidents/{id}).
 func (s *Service) IncidentDetail(ctx context.Context, id string) (IncidentDetail, error) {
+	if strings.HasPrefix(id, "st-") { // the id of a story: its open incident, else its newest
+		var found string
+		err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT id FROM notify_incident WHERE story = ? ORDER BY status = 'resolved', first_seen DESC, rowid DESC LIMIT 1`, id).Scan(&found)
+		if errors.Is(err, sql.ErrNoRows) {
+			return IncidentDetail{}, notFound("No such incident. It may have been removed.")
+		}
+		if err != nil {
+			return IncidentDetail{}, fmt.Errorf("notify: find the incident of a story: %w", err)
+		}
+		id = found
+	}
 	d, err := s.incidentDetail(ctx, s.cfg.DB.Reader(), id)
 	s.detailConnections(ctx, &d)
 	return d, err
@@ -704,13 +726,59 @@ func (s *Service) incidentDetail(ctx context.Context, q dbtx, id string) (Incide
 			continue
 		}
 		seen[sd.Channel] = true
-		subject, text, err := channel.Preview(sd.Channel, msg)
+		shown := msg
+		if i.Kind == IncidentAccess { // its steps are only in what was sent
+			if shown, err = lastMessage(ctx, q, i.ID, sd.Channel); err != nil {
+				return IncidentDetail{}, err
+			}
+		}
+		subject, text, err := channel.Preview(sd.Channel, shown)
 		if err != nil {
 			continue // a message the adapters would refuse has no preview
 		}
 		d.Previews = append(d.Previews, Preview{Channel: sd.Channel, Subject: subject, Text: text})
 	}
+	if i.Kind == IncidentAccess {
+		if d.Steps, err = readSteps(ctx, q, i.ID); err != nil {
+			return IncidentDetail{}, err
+		}
+		d.StepsLeftOut = i.StepsTotal - len(d.Steps)
+	}
 	return d, nil
+}
+
+// lastMessage is the newest message the channel was sent about the incident.
+func lastMessage(ctx context.Context, q dbtx, id string, ch channel.Type) (channel.Message, error) {
+	var raw string
+	var m channel.Message
+	if err := q.QueryRowContext(ctx, `SELECT message FROM notify_send WHERE kind = 'incident' AND ref_id = ? AND channel = ? ORDER BY at DESC, rowid DESC LIMIT 1`, id, string(ch)).Scan(&raw); err != nil {
+		return m, fmt.Errorf("notify: read a sent message: %w", err)
+	}
+	return m, unmarshalMessage(raw, &m)
+}
+
+// readSteps is what happened in an access incident, in order.
+func readSteps(ctx context.Context, q dbtx, id string) ([]Step, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, at, until, count, type, level, text, account, address, source_id, source, line FROM notify_incident_step
+		WHERE incident_id = ? ORDER BY at, rowid`, id)
+	if err != nil {
+		return nil, fmt.Errorf("notify: read incident steps: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []Step{}
+	for rows.Next() {
+		var t Step
+		var level string
+		if err := rows.Scan(&t.Key, &t.At, &t.Until, &t.Count, &t.Type, &level, &t.Text, &t.Account, &t.Address, &t.SourceID, &t.Source, &t.Line); err != nil {
+			return nil, fmt.Errorf("notify: read incident steps: %w", err)
+		}
+		t.Level = cmp.Or(Severity(level), Info)
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("notify: read incident steps: %w", err)
+	}
+	return out, nil
 }
 
 // HandleIncident acknowledges, resolves or reopens an incident (PATCH /notify/incidents/{id}, INV-10).
@@ -760,6 +828,11 @@ func (s *Service) HandleIncident(ctx context.Context, actor, id string, status I
 		}
 		if err := s.record(ctx, tx, actor, "notify.incident_status", clip(title, 400), detail); err != nil {
 			return err
+		}
+		if status == StatusResolved && cur != string(StatusResolved) {
+			if err := s.resolved(ctx, tx, id, actor); err != nil {
+				return err
+			}
 		}
 		var err error
 		d, err = s.incidentDetail(ctx, tx, id)

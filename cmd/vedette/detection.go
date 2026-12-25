@@ -151,7 +151,7 @@ func (h *detectionHandlers) overview(ctx context.Context) detOverview {
 	// what received logs raised: the connections they showed (not the mirror port's) and the anomalies
 	logDays := kindDays[notify.IncidentLogAnomaly]
 	for i := range logDays {
-		logDays[i] += v.BadAddresses.Daily[i] - mirrorDays[i]
+		logDays[i] += kindDays[notify.IncidentAccess][i] + v.BadAddresses.Daily[i] - mirrorDays[i]
 	}
 	logsW, ipsSources := h.logs(ctx, logDays)
 	mirror := h.mirror(ctx, mirrorDays)

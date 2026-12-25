@@ -120,7 +120,6 @@ f5|big-ip* => f5|big-ip and big-iq centralized management
 f5|big-ip* => f5|big-ip apm
 f5|big-ip* => f5|big-ip configuration utility
 f5|big-ip* => f5|big-ip traffic management microkernel
-fortinet|forticlient ems => fortinet|forticlient ems
 fortinet|fortimail => fortinet|fortimail
 fortinet|fortimanager => fortinet|fortimanager
 fortinet|fortios => fortinet|fortios

@@ -22,7 +22,7 @@ func TestNotations_EveryRowsOwnExamples(t *testing.T) {
 			t.Errorf("%s: no scheme of its name", n.id)
 		}
 	}
-	if want := []string{"dlink-build", "checkpoint-take", "sonicwall-sv", "tenda-region", "brother-model-letter"}; !slices.Equal(ids, want) {
+	if want := []string{"dlink-build", "checkpoint-take", "sonicwall-sv", "tenda-region", "brother-model-letter", "qnap-build"}; !slices.Equal(ids, want) {
 		t.Errorf("rows %v, want %v", ids, want)
 	}
 }

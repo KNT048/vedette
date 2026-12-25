@@ -41,7 +41,11 @@ func TestMatchKeys_KeepEveryKeyASourceGives(t *testing.T) {
 	neighbour := map[string]bool{"rarlab|unrar": true, "rarlab|winrar": true, "fortinet|fortios and fortiproxy ssl-vpn": true, "microsoft|internet explorer": true,
 		"microsoft|internet explorer scripting engine": true, "microsoft|internet key exchange (ike) service extensions": true, "php|phpmailer": true,
 		"phpmyadmin|phpmyadmin": true, "phpunit|phpunit": true, "thinkphp|thinkphp": true, "wordpress|file manager plugin": true,
-		"wordpress|snap creek duplicator plugin": true, "wordpress|social warfare plugin": true}
+		"wordpress|snap creek duplicator plugin": true, "wordpress|social warfare plugin": true,
+		// the device systems a picker row groups with another's: CyberoamOS for Sophos Firewall, the SMA 1000 and the older SRA for the
+		// SMA 100 series, the NAS applications for QTS
+		"sophos|cyberoamos": true, "sonicwall|sma1000 appliance": true, "sonicwall|sma1000 appliances": true,
+		"sonicwall|secure remote access (sra)": true, "qnap|network attached storage (nas)": true, "qnap|qnap network-attached storage (nas)": true}
 	lost := 0
 	for _, it := range items {
 		id, _ := identify(it, "")

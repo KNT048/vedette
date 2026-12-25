@@ -27,10 +27,14 @@ func IsOwnFirmware(vendor, product string) bool {
 }
 
 // ReadStatementFor reads the statement of a device that states text, whose maker and model its record gives: the row of network-os.json
-// that reads text when there is one, else the device's own firmware (ReadOwnFirmware) when its record has a model at all. A device with
+// that reads text when there is one, else the system of the maker the text names (ReadSystem), else the device's own firmware
+// (ReadOwnFirmware) when its record has a model at all. A device with
 // no model has no firmware line: no row could be compared with it, and it keeps the question of what it runs.
 func ReadStatementFor(maker, model, text string) (Statement, bool) {
 	if s, ok := ReadStatement(text); ok {
+		return s, true
+	}
+	if s, ok := ReadSystem(maker, text); ok {
 		return s, true
 	}
 	if strings.TrimSpace(model) == "" {

@@ -83,8 +83,8 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 ## 6. Deployment forms
 
 Vedette ships in one form: **one box = server + sensor**, on SQLite, with local users in three roles (viewer, operator, administrator) and
-two-step sign-in, installed either as an appliance (`install.sh`, with the system helper `vedette-host`) or as containers only
-(`docs/INSTALL-CONTAINER.md`, without the features that need the helper). Every feature comes from **one** codebase with modules
+two-step sign-in, installed as an appliance (`install.sh`, with the system helper `vedette-host`) on Ubuntu 24.04, Ubuntu 26.04 or
+Debian 13. Running the containers alone (`docs/INSTALL-CONTAINER.md`) is no longer supported or tested. Every feature comes from **one** codebase with modules
 switched on or off, no separate editions.
 
 For larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,

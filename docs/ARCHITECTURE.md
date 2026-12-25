@@ -39,7 +39,7 @@ Vedette is an **appliance** placed in a business's LAN (one site): it pulls expl
 
 The box is **not** on the network path: it is a host in the LAN that optionally receives SPAN/TAP (read-only metadata) and syslog. The only write connection to customer devices is the `response` module, off by default, with every action approved by a person.
 
-**Two install kinds**: *Appliance* (full features, `vedette-host` manages the OS) and *Container-only* (the customer's existing Docker/Podman, no OS management). The differences are in `DEPLOYMENT.md` §5.
+**Two install kinds**: *Appliance* (full features, `vedette-host` manages the OS) and *Container-only* (the customer's existing Docker/Podman, no OS management). Only the Appliance is supported and tested; the Container-only kind no longer is. The differences are in `DEPLOYMENT.md` §5.
 
 ## 2. Components
 

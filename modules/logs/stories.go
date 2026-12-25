@@ -48,8 +48,9 @@ type storyLoop struct {
 	held   map[string]bool
 	// lastAt is the time of the last row stepped: what a pass that did not reach the end lets the rules' time pass to.
 	lastAt time.Time
-	// The row the rules failed on last, how often, and how many rows were passed for that since the start.
-	failID    int64
+	// The row the rules failed on last (by seq: one that took more lines is tried again), how often, and how many rows were passed
+	// for that since the start.
+	failSeq   int64
 	failCount int
 	passed    int
 }
@@ -131,10 +132,9 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 	}
 	more = len(rows) == storyBatch
 	for _, r := range rows {
-		if r.ID == l.failID && l.failCount >= stepTries {
+		if r.Seq == l.failSeq && l.failCount >= stepTries {
 			l.passed++
 			s.cfg.Log.ErrorContext(ctx, "logs: the rules failed on an event again and again; it is passed", "event", r.ID, "type", r.Type, "passed_since_start", l.passed)
-			l.failID, l.failCount = 0, 0
 			st.cursor = r.Seq
 			continue
 		}
@@ -176,8 +176,8 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 func (s *Service) step(ctx context.Context, w *world, r story.Row, now time.Time) (err error) {
 	l := &s.stories
 	failed := func() {
-		if l.failID != r.ID {
-			l.failID, l.failCount = r.ID, 0
+		if l.failSeq != r.Seq {
+			l.failSeq, l.failCount = r.Seq, 0
 		}
 		l.failCount++
 	}

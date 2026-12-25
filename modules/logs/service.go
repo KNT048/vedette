@@ -83,8 +83,8 @@ type Config struct {
 	Feeds Feeds
 	// Incidents says whether the incident an event of this module would count on (logs.bad_address.detected, logs.anomaly.detected)
 	// was resolved, by a person or by Vedette, at or after since, with none of its key open: notify's ResolvedSince, wired while notify is
-	// on. A bad connection inside IocDedupe and failed logins inside AuthDedupe are held back as repeats only while it says false: a repeat
-	// after its incident was resolved is a new hit or incident (the hourly budgets still apply). Nil, or an error: false.
+	// on. A bad connection inside IocDedupe is held back as a repeat only while it says false: a repeat after
+	// its incident was resolved is a new hit or incident (the hourly budgets still apply). Nil, or an error: false.
 	Incidents func(ctx context.Context, event string, data any, since time.Time) (bool, error)
 	// Facts is what the box knows about itself and its network, asked once for a pass of the stories that needs it; an error makes the
 	// pass wait. Nil: nothing is known.

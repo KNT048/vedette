@@ -613,8 +613,8 @@ func skipNested(s string, i int) (int, bool) {
 
 const maxWindowsValue = 256
 
-// windows reads "Label: value" of the English text of a Windows event. The section, or the label when there is none, stands exactly once:
-// a second one was written by a name, and which is the device's is not known.
+// windows reads "Label: value" of the English text of a Windows event. A stranger writes the account and the workstation name, nothing else,
+// so a label is taken by its place in the event's own order (labelPlace): what he writes into those two cannot move it.
 func (l *line) windows(section, label string) (string, bool, bool) {
 	s := l.text
 	if m, has := l.members()["Message"]; has {
@@ -623,15 +623,16 @@ func (l *line) windows(section, label string) (string, bool, bool) {
 	}
 	from := 0
 	if section != "" {
+		// A section stands before the workstation name; one that stands only behind it was written by that name.
 		i, n := labelAt(s, section+":")
-		if n != 1 {
-			return "", false, n > 1
+		if ws, has := labelAt(s, "Workstation Name:"); n == 0 || has > 0 && i > ws {
+			return "", false, false
 		}
 		from = i + len(section) + 1
 	}
-	i, n := labelAt(s[from:], label+":")
-	if n == 0 || section == "" && n > 1 {
-		return "", false, n > 1
+	i, dup := labelPlace(s[from:], section, label)
+	if i < 0 {
+		return "", false, dup
 	}
 	v := strings.TrimLeft(s[from+i+len(label)+1:], " \t")
 	if j := strings.IndexAny(v, "\t\r\n"); j >= 0 {
@@ -656,8 +657,45 @@ func (l *line) windows(section, label string) (string, bool, bool) {
 var windowsLabels = []string{"Security ID:", "Account Name:", "Account Domain:", "Domain Name:", "Logon ID:", "Logon GUID:", "Linked Logon ID:", "Network Account Name:",
 	"Restricted Admin Mode:", "Virtual Account:", "New Logon:", "Account For Which Logon Failed:", "Failure Information:", "Process Information:", "Network Information:",
 	"Source Network Address:", "Source Port:", "Client Address:", "Client Port:", "Additional Information:", "Service Information:", "Service Name:", "Service File Name:",
-	"Member:", "Group:", "Group Name:", "Group Domain:", "New Account:", "Target Account:", "Attributes:", "Task Name:", "Task Content:", "Error Code:",
+	"Source Workstation:", "Member:", "Group:", "Group Name:", "Group Domain:", "New Account:", "Target Account:", "Attributes:", "Task Name:", "Task Content:", "Error Code:",
 	"Audit Policy Change:", "Category:", "Subcategory:", "Changes:", "Additional Trigger:", "Caller Computer Name:", "Detailed Authentication Information:", "Certificate Information:"}
+
+// labelPlace says where the label of a value stands, -1 when nowhere. In a section the first one counts. Without one: the logon type stands
+// before anything a stranger writes, an address is the last one that its port follows, the error code of an NTLM check comes after the
+// workstation name, and any other label counts only when it stands once; dup: which one is the device's is not known.
+func labelPlace(s, section, label string) (at int, dup bool) {
+	first, n := labelAt(s, label+":")
+	switch {
+	case n == 0:
+		return -1, false
+	case section != "" || label == "Logon Type":
+		return first, false
+	case label == "Source Network Address":
+		return beforeItsPort(s, label+":", "Source Port:")
+	case label == "Client Address":
+		return beforeItsPort(s, label+":", "Client Port:")
+	case label == "Error Code":
+		return strings.LastIndex(s, label+":"), false
+	case n > 1:
+		return -1, true
+	}
+	return first, false
+}
+
+// beforeItsPort returns where the last label stands whose value, one word, is followed by port.
+func beforeItsPort(s, label, port string) (at int, dup bool) {
+	for end := len(s); ; {
+		i := strings.LastIndex(s[:end], label)
+		if i < 0 {
+			return -1, true
+		}
+		v := strings.TrimLeft(s[i+len(label):], " \t\r\n")
+		if j := strings.IndexAny(v, " \t\r\n"); j >= 0 && strings.HasPrefix(strings.TrimLeft(v[j:], " \t\r\n"), port) {
+			return i, false
+		}
+		end = i
+	}
+}
 
 // labelAt returns where label first stands at the start of a word, and how often it does.
 func labelAt(s, label string) (first, n int) {

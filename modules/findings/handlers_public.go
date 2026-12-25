@@ -104,7 +104,7 @@ func (h *FindingHandlers) handlePublic(ctx context.Context, ids []string, req *o
 	if _, err := src.Handle(ctx, issues, res, note, until, by); err != nil {
 		return nil, ToAPIError(err)
 	}
-	h.PublicChanged(ctx, true) // a person's own change: the next request computes its answer
+	h.PublicChanged(ctx, true) // a person's own change: their next request computes its answer
 	after, err := h.svc.public(h.pub(ctx))
 	if err != nil {
 		return nil, ToAPIError(err)

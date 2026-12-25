@@ -74,20 +74,20 @@ var heldFrom = map[string][]string{
 
 // heldCache keeps each feed's sentence with the key it was counted under: a count reads every row of its feed (cve-org's whole
 // catalogue: 2 to 4 seconds on a small box while it loads), and Settings, the findings page and the readiness panel read the list of
-// feeds every few seconds. A read never waits for a second count: it shows the sentence it has and leaves the count to the light lane
-// (owed, countOwed).
+// feeds every few seconds. A read never waits for a count: it shows the sentence it has, none right after a start, and leaves the count
+// to the light lane (owed, countOwed). On a slow disk a count takes minutes, and a request that ended meanwhile threw it away.
 type heldCache struct {
 	mu   sync.Mutex
 	held map[string]heldEntry
-	owed map[string]bool // the sentences a read found older than their data
+	owed map[string]bool // the sentences a read found missing or older than their data
 	one  sync.Mutex      // held while a sentence is counted: one count at a time
 }
 
 type heldEntry struct{ key, note string }
 
 // heldNow is what feed id holds: "" for a feed whose count says itself, or when the count fails (logged; the row keeps its pull's own
-// note). It is counted here the first time; once a feed of heldFrom[id] pulled or was edited, the light lane, asked to run now, counts
-// it again, and the read after that shows it. Without a lane to ask (Deps.Wake nil) it is counted here.
+// note), and until it was counted once. The light lane, asked to run now, counts it the first time it is asked for and again once a feed
+// of heldFrom[id] pulled or was edited; the read after that shows it. Without a lane to ask (Deps.Wake nil) it is counted here.
 func (s *Service) heldNow(ctx context.Context, id string) string {
 	if heldNotes[id] == nil {
 		return ""
@@ -99,30 +99,36 @@ func (s *Service) heldNow(ctx context.Context, id string) string {
 	}
 	s.held.mu.Lock()
 	e, counted := s.held.held[id]
-	older := counted && e.key != key && s.Wake != nil
-	if older {
-		if s.held.owed == nil {
-			s.held.owed = map[string]bool{}
-		}
-		s.held.owed[id] = true
-	}
-	s.held.mu.Unlock()
-	if older {
-		s.Wake(JobPull)
-	}
-	if older || counted && e.key == key {
+	if counted && e.key == key {
+		s.held.mu.Unlock()
 		return e.note
 	}
-	return s.countHeld(ctx, id)
+	if s.Wake == nil {
+		s.held.mu.Unlock()
+		return s.countHeld(ctx, id)
+	}
+	if s.held.owed == nil {
+		s.held.owed = map[string]bool{}
+	}
+	s.held.owed[id] = true
+	s.held.mu.Unlock()
+	s.Wake(JobPull)
+	return e.note
 }
 
-// countOwed counts again the sentences the reads since the last run found older than their data (the light lane's closing work).
-func (s *Service) countOwed(ctx context.Context) {
+// countOwed counts the sentences the reads found missing, between two pulls of the light lane (a new box pulls for a long time), and with
+// older those older than their data too, once the lane has pulled: each pull changes what several of them count.
+func (s *Service) countOwed(ctx context.Context, older bool) {
 	s.held.mu.Lock()
-	owed := s.held.owed
-	s.held.owed = nil
+	var ids []string
+	for _, id := range slices.Sorted(maps.Keys(s.held.owed)) {
+		if _, counted := s.held.held[id]; older || !counted {
+			ids = append(ids, id)
+			delete(s.held.owed, id)
+		}
+	}
 	s.held.mu.Unlock()
-	for _, id := range slices.Sorted(maps.Keys(owed)) {
+	for _, id := range ids {
 		if ctx.Err() != nil {
 			return
 		}

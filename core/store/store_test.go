@@ -121,7 +121,7 @@ func TestReaderPragmasOnEveryConnection(t *testing.T) {
 		conns = append(conns, c)
 	}
 	for i, c := range conns {
-		for name, want := range map[string]string{"cache_size": "-16384", "mmap_size": "268435456", "temp_store": "2", "query_only": "1"} {
+		for name, want := range map[string]string{"cache_size": "-16384", "mmap_size": "2147418112", "temp_store": "2", "query_only": "1"} {
 			if got := pragma(t, c, name); got != want {
 				t.Errorf("reader connection %d PRAGMA %s = %q, want %q", i, name, got, want)
 			}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -22,11 +23,15 @@ import (
 // q, computed on the request), and whether the answer is a kept one while a newer is computed.
 func byDevice(t *testing.T, fh *FindingHandlers, q string) (int, bool, error) {
 	t.Helper()
+	return byDeviceIn(t.Context(), fh, q)
+}
+
+func byDeviceIn(ctx context.Context, fh *FindingHandlers, q string) (int, bool, error) {
 	p := oas.FindingsGetFindingsDevicesParams{}
 	if q != "" {
 		p.Q = oas.NewOptString(q)
 	}
-	out, err := fh.FindingsGetFindingsDevices(t.Context(), p)
+	out, err := fh.FindingsGetFindingsDevices(ctx, p)
 	if err != nil {
 		return 0, false, err
 	}
@@ -35,7 +40,13 @@ func byDevice(t *testing.T, fh *FindingHandlers, q string) (int, bool, error) {
 
 func mustByDevice(t *testing.T, fh *FindingHandlers) (int, bool) {
 	t.Helper()
-	n, stale, err := byDevice(t, fh, "")
+	return mustByDeviceIn(t.Context(), t, fh)
+}
+
+// mustByDeviceIn is mustByDevice in the request of ctx's person.
+func mustByDeviceIn(ctx context.Context, t *testing.T, fh *FindingHandlers) (int, bool) {
+	t.Helper()
+	n, stale, err := byDeviceIn(ctx, fh, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,9 +66,11 @@ func keptListsEnv(t *testing.T) (*httpEnv, *FindingHandlers) {
 	return e, NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
 }
 
-// personCtx is a person's request: what a write made in it shows at once.
-func personCtx(t *testing.T) context.Context {
-	return server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Operator})
+// personCtx is a person's request: what a write made in it shows to them at once.
+func personCtx(t *testing.T) context.Context { return asPerson(t, "u-1") }
+
+func asPerson(t *testing.T, id string) context.Context {
+	return server.WithPrincipal(t.Context(), server.Principal{ID: id, Email: id + "@acme.example", Role: routes.Operator})
 }
 
 // The first start of a box: a kept list it never computed says the findings are being prepared, with how many lists are ready,
@@ -83,8 +96,8 @@ func TestKeptLists_PreparingOnlyForAListNeverKept(t *testing.T) {
 }
 
 // A change the system made (a match pass) gives the kept answer at once, marked stale, and the new one once the writes are quiet;
-// asking again meanwhile does not hurry it. A person's own action shows at the next request: it computes the answer (or waits for the
-// computation started after the action), whatever the background is doing.
+// asking again meanwhile does not hurry it. A person's own action shows at their next request: it computes the answer (or waits for the
+// computation started after the action), whatever the background is doing. Nobody else waits for it: they get the kept answer at once.
 func TestKeptLists_APersonsActionShowsAtOnceTheSystemsInTheBackground(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
@@ -110,7 +123,10 @@ func TestKeptLists_APersonsActionShowsAtOnceTheSystemsInTheBackground(t *testing
 		e.inv.mu.Unlock()
 		e.svc.changed(personCtx(t)) // the person's own action (a handling, a device back in the lists)
 		start = time.Now()
-		if n, stale := mustByDevice(t, fh); n != 1 || stale || time.Since(start) != 0 {
+		if n, stale := mustByDeviceIn(asPerson(t, "u-2"), t, fh); n != 0 || !stale || time.Since(start) != 0 {
+			t.Fatalf("another person after the action: open %d stale %v after %v, want the kept 0, stale, at once", n, stale, time.Since(start))
+		}
+		if n, stale := mustByDeviceIn(personCtx(t), t, fh); n != 1 || stale || time.Since(start) != 0 {
 			t.Fatalf("after the person's action: open %d stale %v after %v, want the new 1 at once", n, stale, time.Since(start))
 		}
 	})
@@ -183,7 +199,12 @@ func TestKeptLists_APullOrADeviceChangeComputesThemAgainUnasked(t *testing.T) {
 // openList is By fix's first page narrowed by a status, as the Findings page asks for it when it opens.
 func openList(t *testing.T, fh *FindingHandlers, status string, offset int) (findings int, stale bool) {
 	t.Helper()
-	out, err := fh.FindingsGetFindingsFixes(t.Context(), oas.FindingsGetFindingsFixesParams{Status: oas.NewOptString(status),
+	return openListIn(t.Context(), t, fh, status, offset)
+}
+
+func openListIn(ctx context.Context, t *testing.T, fh *FindingHandlers, status string, offset int) (findings int, stale bool) {
+	t.Helper()
+	out, err := fh.FindingsGetFindingsFixes(ctx, oas.FindingsGetFindingsFixesParams{Status: oas.NewOptString(status),
 		Offset: oas.NewOptString(strconv.Itoa(offset)), Limit: oas.NewOptString("30")})
 	if err != nil {
 		t.Fatalf("the list of %s: %v", status, err)
@@ -221,7 +242,7 @@ func TestKeptLists_TheListThePageOpensOnIsKept(t *testing.T) {
 		e.inv.ignored = nil
 		e.inv.mu.Unlock()
 		e.svc.changed(personCtx(t)) // the person's own action: a device back in the lists
-		if n, stale := openList(t, restarted, "exploited", 0); n != 1 || stale {
+		if n, stale := openListIn(personCtx(t), t, restarted, "exploited", 0); n != 1 || stale {
 			t.Fatalf("after the person's action: %d findings, stale %v, want the new 1", n, stale)
 		}
 		synctest.Wait()
@@ -458,7 +479,7 @@ func TestKeptLists_APersonsActionRightAfterARestart(t *testing.T) {
 		restarted.StartKept(t.Context()) // reads the kept answers back
 		ignoreSeeded(e)
 		e.svc.changed(personCtx(t))
-		if n, stale := mustByDevice(t, restarted); n != 0 || stale {
+		if n, stale := mustByDeviceIn(personCtx(t), t, restarted); n != 0 || stale {
 			t.Fatalf("a person's action right after a restart: open %d stale %v, want the new 0", n, stale)
 		}
 		synctest.Wait()
@@ -499,13 +520,161 @@ func TestKeptLists_AnOlderComputationNeverReplacesANewerAnswer(t *testing.T) {
 		synctest.Wait() // it waits in the inventory, having read the findings as they were
 		ignoreSeeded(e)
 		e.svc.changed(personCtx(t))
-		if n, stale := mustByDevice(t, fh); n != 0 || stale {
+		if n, stale := mustByDeviceIn(personCtx(t), t, fh); n != 0 || stale {
 			t.Fatalf("the newer computation: open %d stale %v, want 0", n, stale)
 		}
 		close(hold)
 		<-older.done
 		if n, stale := mustByDevice(t, fh); n != 0 || stale {
 			t.Fatalf("after the older computation ended: open %d stale %v, want the newer 0 kept", n, stale)
+		}
+	})
+}
+
+// gateInv holds every read of the ignored devices while the gate is shut, and counts those held: the computations of a list under way.
+type gateInv struct {
+	*fakeInv
+	gate       chan struct{}
+	held, most atomic.Int32
+}
+
+func (g *gateInv) IgnoredIDs(ctx context.Context) ([]string, error) {
+	n := g.held.Add(1)
+	for m := g.most.Load(); n > m; m = g.most.Load() {
+		g.most.CompareAndSwap(m, n)
+	}
+	<-g.gate
+	g.held.Add(-1)
+	return g.fakeInv.IgnoredIDs(ctx)
+}
+
+// While a pass writes device after device, or people act one after another, the requests that must show a person's change share a
+// computation: each used to start its own, all at once, and everyone waited for all of them.
+func TestKeptLists_RequestsShareAComputation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		ignoreSeeded(e)
+		inv := &gateInv{fakeInv: e.inv, gate: make(chan struct{})}
+		e.svc.cfg.Inventory = inv
+		const asks = 30
+		answers := make(chan string, 2*asks)
+		ask := func(ctx context.Context) {
+			go func() {
+				n, _, err := byDeviceIn(ctx, fh, "")
+				answers <- fmt.Sprint(n, err)
+			}()
+			synctest.Wait()
+		}
+		e.svc.changed(personCtx(t)) // the person's own action
+		for range asks {
+			e.svc.changed(t.Context()) // the pass's next write
+			ask(personCtx(t))
+		}
+		if n := inv.most.Load(); n != 1 {
+			t.Errorf("%d requests after one action, a write of the pass before each: %d computations at once, want 1", asks, n)
+		}
+		for i := range asks { // people acting one after another, each asking for the list again
+			id := fmt.Sprint("u-", i)
+			e.svc.changed(asPerson(t, id))
+			ask(asPerson(t, id))
+		}
+		if n := inv.most.Load(); n > keptAtOnce {
+			t.Errorf("%d people acting one after another: %d computations at once, want at most %d", asks, n, keptAtOnce)
+		}
+		<-time.After(overviewMaxWait) // the background waits its turn too
+		synctest.Wait()
+		if n := inv.most.Load(); n > keptAtOnce {
+			t.Errorf("with the background pass: %d computations at once, want at most %d", n, keptAtOnce)
+		}
+		close(inv.gate)
+		for range 2 * asks {
+			if a := <-answers; a != "0 <nil>" {
+				t.Fatalf("an answer after the person's own action: %s, want the new 0", a)
+			}
+		}
+		<-time.After(overviewMaxWait) // the background computes the pass's last writes
+		synctest.Wait()
+		if n, stale := mustByDevice(t, fh); n != 0 || stale {
+			t.Fatalf("once quiet: open %d stale %v, want 0", n, stale)
+		}
+	})
+}
+
+// An answer that shows the person's own action and not what a pass wrote since is marked stale: the page asks again for the newer one.
+func TestKeptLists_AnAnswerOlderThanTheLastWriteIsStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		ignoreSeeded(e)
+		inv := &gateInv{fakeInv: e.inv, gate: make(chan struct{})}
+		e.svc.cfg.Inventory = inv
+		e.svc.changed(personCtx(t))
+		type answer struct {
+			n     int
+			stale bool
+			err   error
+		}
+		got := make(chan answer)
+		go func() {
+			n, stale, err := byDeviceIn(personCtx(t), fh, "")
+			got <- answer{n, stale, err}
+		}()
+		synctest.Wait()
+		e.svc.changed(t.Context()) // the pass writes while the answer is computed
+		close(inv.gate)
+		if a := <-got; a != (answer{0, true, nil}) {
+			t.Fatalf("%+v, want the person's 0, stale", a)
+		}
+		synctest.Wait()
+	})
+}
+
+// The first answer of a list the box never kept is computed once, however often people ask while a pass writes.
+func TestKeptLists_AListNeverKeptIsComputedOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		inv := &gateInv{fakeInv: e.inv, gate: make(chan struct{})}
+		e.svc.cfg.Inventory = inv
+		for range 30 {
+			if _, _, err := byDevice(t, fh, ""); !preparing(err) {
+				t.Fatalf("a list never kept: %v, want 503 findings_preparing", err)
+			}
+			synctest.Wait()
+			e.svc.changed(t.Context())
+		}
+		if n := inv.most.Load(); n != 1 {
+			t.Errorf("30 requests, a write of the pass after each: %d computations at once, want 1", n)
+		}
+		close(inv.gate)
+		synctest.Wait()
+		if n, _ := mustByDevice(t, fh); n != 1 {
+			t.Fatalf("once computed: open %d, want 1", n)
+		}
+		<-time.After(overviewMaxWait)
+		synctest.Wait()
+	})
+}
+
+// A list a previous run kept says so too when it cannot be computed any more: served as it is, it would stay on the page for good.
+func TestKeptLists_AListReadBackThatKeepsFailingSaysSo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
+		e.inv.mu.Lock()
+		e.inv.ignoredErr = errors.New("the disk is full")
+		e.inv.mu.Unlock()
+		if n, stale := mustByDevice(t, restarted); n != 1 || !stale {
+			t.Fatalf("right after the restart: open %d stale %v, want the kept 1, stale", n, stale)
+		}
+		<-time.After(time.Hour) // it is tried again and again
+		synctest.Wait()
+		if n, stale, err := byDevice(t, restarted, ""); err == nil {
+			t.Fatalf("after an hour of failures: open %d stale %v and no error, want the error", n, stale)
 		}
 	})
 }

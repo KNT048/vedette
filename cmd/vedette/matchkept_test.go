@@ -7,11 +7,13 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/feeds"
@@ -447,6 +449,51 @@ func TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce(t *testing.T) {
 	if want := map[string]int{"CVE-2026-93002": 1}; !reflect.DeepEqual(built, want) {
 		t.Errorf("the catalogue entries were built %v, want %v", built, want)
 	}
+}
+
+// An entry a write replaced is let go: one that shared an array with the entries built beside it stayed in memory as long as any of them,
+// so the kept entries of a box grew with every pull until all were built again, twice a day.
+func TestWiringAReplacedKeptMatchEntryIsLetGo(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, switcher := keptCatalogue(t, s)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &vulnCache{}
+	kept := findingsFeeds{st: fs.Store(), cache: c}
+	scope := findings.NewMatchScope([]findings.Asset{router, switcher}, nil)
+	readSet(ctx, t, kept, scope) // one build makes both devices' entries
+	entry := func(cve string) weak.Pointer[findings.Vuln] {
+		t.Helper()
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		e := c.match.cves[cve]
+		if e == nil || e.v == nil {
+			t.Fatalf("no kept entry of %s", cve)
+		}
+		return weak.Make(e.v)
+	}
+	replaced, stays := entry("CVE-2026-93002"), entry("CVE-2026-93003")
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		return seedRange(ctx, tx, "CVE-2026-93002", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.4.9")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	readSet(ctx, t, kept, scope)
+	if entry("CVE-2026-93002") == replaced || entry("CVE-2026-93003") != stays {
+		t.Fatal("the write did not replace the entry of its CVE alone")
+	}
+	runtime.GC()
+	if replaced.Value() != nil {
+		t.Error("the replaced entry is still in memory, held by the entry built beside it")
+	}
+	if stays.Value() == nil {
+		t.Error("the entry of the CVE that did not change is gone")
+	}
+	runtime.KeepAlive(c)
 }
 
 // The entries a match is building are not built again by one that begins after a feed's next page (a large device's take longer than a

@@ -285,6 +285,11 @@ type IncidentInput struct {
 	// of its last hit and raises it when it is more serious; after a longer quiet the open incident keeps what it had and the
 	// repeat opens a new one. Zero = every repeat joins the open incident, as before.
 	Session time.Duration
+	// Retell says a repeat of equal severity knows better than the incident's words (a connection where only lookups were seen): the
+	// incident and its waiting notice take its title, description, action and link, and no other message goes out.
+	Retell bool
+	// From is the plain address the event is about. A repeat that names no device adds it to the description.
+	From string
 }
 
 // ---- what notify needs from the rest of the box (small interfaces, faked in tests) ----

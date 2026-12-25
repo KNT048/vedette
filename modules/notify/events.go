@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -1038,6 +1039,7 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		Severity Severity `json:"severity"`
 		Devices  []Device `json:"devices"`
 		Blocked  bool     `json:"blocked"` // logs.bad_address.detected only: the device that logged it blocked the connection
+		SrcIP    string   `json:"src_ip"`
 	}
 	if err := decode(data, &e); err != nil {
 		return IncidentInput{}, false, err
@@ -1046,7 +1048,16 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		return IncidentInput{}, false, fmt.Errorf("%w: a logs event needs a title of at most 200 characters", ErrInvalidNotice)
 	}
 	return IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
-		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress}, true, nil
+		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress, From: plainAddr(e.SrcIP)}, true, nil
+}
+
+// plainAddr is s as an address without a zone (a zone is free text), or "".
+func plainAddr(s string) string {
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.Zone() != "" {
+		return ""
+	}
+	return a.String()
 }
 
 // intrusionEvent opens or counts the incident of kind intrusion of an IPS or IDS alert (ids.alert.detected). The ids module sends the

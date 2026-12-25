@@ -161,6 +161,16 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			if err != nil {
 				return fmt.Errorf("notify: count repeated incident: %w", err)
 			}
+			if joinsDevices(in.Kind) {
+				if _, err := addDevices(ctx, tx, id, in.Devices); err != nil {
+					return err
+				}
+				if len(in.Devices) == 0 && in.From != "" && in.Kind != IncidentIntrusion {
+					if err := addFrom(ctx, tx, id, in.From); err != nil {
+						return err
+					}
+				}
+			}
 			if wasHeld && in.Severity.rank() > Severity(cur).rank() {
 				return s.raiseHeld(ctx, tx, id, in.Severity, at) // INV-23: a held incident that turns high or critical is sent as usual
 			}
@@ -198,13 +208,10 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			id, string(in.Kind), in.Attempt, strings.TrimSpace(in.Title), in.Link, string(in.Severity), in.What, in.Action, ts, ts, key, boolInt(hold), store.FormatTS(now)); err != nil {
 			return fmt.Errorf("notify: save incident: %w", err)
 		}
-		names, ids := make([]string, 0, len(in.Devices)), make([]string, 0, len(in.Devices))
-		for _, d := range in.Devices {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_device (incident_id, asset_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, id, d.ID, d.Name); err != nil {
-				return fmt.Errorf("notify: save incident device: %w", err)
-			}
-			names, ids = append(names, d.Name), append(ids, d.ID)
+		if _, err := addDevices(ctx, tx, id, in.Devices); err != nil {
+			return err
 		}
+		names, ids := splitDevices(in.Devices)
 		if err := s.record(ctx, tx, systemUser, "notify.incident_open", clip(strings.TrimSpace(in.Title), 400), string(in.Kind)); err != nil {
 			return err
 		}

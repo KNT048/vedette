@@ -285,6 +285,11 @@ type IncidentInput struct {
 	// of its last hit and raises it when it is more serious; after a longer quiet the open incident keeps what it had and the
 	// repeat opens a new one. Zero = every repeat joins the open incident, as before.
 	Session time.Duration
+	// Retell says a repeat of equal severity knows better than the incident's words (a connection where only lookups were seen): the
+	// incident and its waiting notice take its title, description, action and link, and no other message goes out.
+	Retell bool
+	// From is the plain address the event is about. A repeat that names no device adds it to the description.
+	From string
 }
 
 // ---- what notify needs from the rest of the box (small interfaces, faked in tests) ----
@@ -347,9 +352,20 @@ type SessionHit struct {
 	Label   string // the trap or token as the honeypot names it: "SSH", "File token Payroll", ...
 }
 
-// HitSessions reads the honeypot hits of one source address between two times, oldest first, without test hits.
+// MaxSessionHits is the most hits of a session that are read to tell it.
+const MaxSessionHits = 500
+
+// SessionHits is what a source did between two times: its newest hits, at most MaxSessionHits, oldest first, how many there were in
+// all and when the first one was.
+type SessionHits struct {
+	Hits  []SessionHit
+	Total int
+	First time.Time
+}
+
+// HitSessions reads the honeypot hits of one source address between two times, without test hits.
 type HitSessions interface {
-	SourceHits(ctx context.Context, src string, from, to time.Time) ([]SessionHit, error)
+	SourceHits(ctx context.Context, src string, from, to time.Time) (SessionHits, error)
 }
 
 // ModuleGate says whether a module is on (modreg.Registry satisfies it).

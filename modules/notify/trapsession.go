@@ -14,14 +14,17 @@ import (
 )
 
 // A trap session is every hit of one source address, on any trap service or honey token of the box, with no quiet longer than
-// trapSession between two hits. It is one incident: a person or malware that reaches the decoy scans it, tries a login and opens
-// the files within a minute or two, and the owner needs one alert for that, not one per touch. Ten minutes of quiet ends it (a
-// later visit is told again); a resolved incident ends it too (INV-10: a hit after it opens a new incident).
+// trapSession between two hits, for at most trapSessionLife. It is one incident: a person or malware that reaches the decoy scans
+// it, tries a login and opens the files, often coming back within the hour, and the owner needs one alert for that, not one per
+// touch. An hour of quiet ends it, and so does a day of age (a later visit is told again); a resolved incident ends it too (INV-10:
+// a hit after it opens a new incident).
 const (
-	trapSession       = 10 * time.Minute
+	trapSession       = time.Hour
+	trapSessionLife   = 24 * time.Hour
 	trapSessionTarget = "session"
-	// maxSessionHits is the most hits of a session read to tell it; the timeline names the first ones and counts the rest.
-	maxSessionHits = 500
+	// trapPause is the quiet after which a visit of an acknowledged session is told again: two hit windows of the honeypot (its
+	// INV-17), since only then was a whole window empty.
+	trapPause = 20 * time.Minute
 )
 
 // sessionWordsOf reads, before the write that counts the hit, what the trap session of the hit's source did so far: the hits since
@@ -46,7 +49,7 @@ func (s *Service) sessionWordsOf(ctx context.Context, in IncidentInput) (title, 
 	switch {
 	case err != nil:
 		s.cfg.Log.WarnContext(ctx, "notify: the hits of a trap session are not available, the incident keeps its words", "error", err)
-	case len(hits) > 1:
+	case len(hits.Hits) > 1:
 		return sessionWords(in.Source, hits, s.loc(ctx))
 	}
 	return "", ""
@@ -54,22 +57,24 @@ func (s *Service) sessionWordsOf(ctx context.Context, in IncidentInput) (title, 
 
 // tellSession makes the incident a hit joined say what the whole session did, in tx, the write that counted the hit (so a hit handed
 // again finds it told): the title sums it up ("192.0.2.7 touched the decoy: opened 3 decoy files, tried the bait account Old admin,
-// touched SSH and SMB") and `what` lists every hit in time order (title and what: sessionWordsOf). A hit that raised the incident (a
-// touch after a scan) sends one more alert with those words. The hit's device joins the incident. Without words the incident keeps
-// its own, or takes the raising hit's.
+// touched SSH and SMB") and `what` lists the hits in time order (title and what: sessionWordsOf). The hit's device joins the incident.
+// Without words the incident keeps its own, or takes the raising hit's. One more alert goes out when the hit raised the incident (a
+// touch after a scan), or when a person had acknowledged it and the hit came after a pause of trapPause: the incident is new again.
 func (s *Service) tellSession(ctx context.Context, tx *sql.Tx, r opened, in IncidentInput, title, what string) error {
 	if title == "" && r.raisedFrom != "" {
 		title, what = strings.TrimSpace(in.Title), in.What
-	}
-	if title == "" && len(in.Devices) == 0 {
-		return nil
 	}
 	at := in.At
 	if at.IsZero() {
 		at = s.now()
 	}
-	var status string
-	switch err := tx.QueryRowContext(ctx, `SELECT status FROM notify_incident WHERE id = ?`, r.id).Scan(&status); {
+	last, err := time.Parse(time.RFC3339Nano, r.lastSeen)
+	pause := err == nil && at.Sub(last) >= trapPause
+	if title == "" && len(in.Devices) == 0 && !pause {
+		return nil
+	}
+	var status, severity, storedTitle, storedWhat string
+	switch err := tx.QueryRowContext(ctx, `SELECT status, severity, title, what FROM notify_incident WHERE id = ?`, r.id).Scan(&status, &severity, &storedTitle, &storedWhat); {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil // removed since (retention)
 	case err != nil:
@@ -82,38 +87,58 @@ func (s *Service) tellSession(ctx context.Context, tx *sql.Tx, r opened, in Inci
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET title = ?, what = ? WHERE id = ?`, title, what, r.id); err != nil {
 			return fmt.Errorf("notify: tell a trap session: %w", err)
 		}
+		storedTitle, storedWhat = title, what
 	}
-	for _, d := range in.Devices {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_device (incident_id, asset_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, r.id, d.ID, d.Name); err != nil {
-			return fmt.Errorf("notify: save incident device: %w", err)
-		}
+	if _, err := addDevices(ctx, tx, r.id, in.Devices); err != nil {
+		return err
 	}
-	if r.raisedFrom == "" {
+	n := Notice{Kind: KindIncident, Action: in.Action, IncidentKind: string(IncidentTrap), Link: s.link("/incidents/" + r.id), At: at,
+		Title: storedTitle, What: storedWhat}
+	var why string
+	switch {
+	case r.raisedFrom != "":
+		n.ID, n.Severity, why = raisedNoticeID(r.id, in.Severity), in.Severity, "raised to "+string(in.Severity)
+	case pause && status == string(StatusAcknowledged):
+		n.ID, n.Severity, why = moreNoticeID(r.id, s.now()), Severity(severity), "another visit of the decoy"
+		n.What = s.hitLine(ctx, at, r.firstSeen, in.Title) + "\n\n" + storedWhat
+	default:
 		return nil
 	}
-	var names, ids []string
-	rows, err := tx.QueryContext(ctx, `SELECT asset_id, name FROM notify_incident_device WHERE incident_id = ? ORDER BY rowid`, r.id)
+	if err := s.backToNew(ctx, tx, r.id, storedTitle, why); err != nil {
+		return err
+	}
+	devs, err := incidentDevices(ctx, tx, r.id, false)
 	if err != nil {
-		return fmt.Errorf("notify: read incident devices: %w", err)
+		return err
 	}
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("notify: read incident devices: %w", err)
-		}
-		names, ids = append(names, name), append(ids, id)
+	n.Devices, n.DeviceIDs = splitDevices(devs)
+	return s.queueIncident(ctx, tx, r.id, n)
+}
+
+// hitLine is one hit with its box time, with the date when the session began on another day.
+func (s *Service) hitLine(ctx context.Context, at time.Time, firstSeen, words string) string {
+	loc := s.loc(ctx)
+	clock := orgtime.Clock
+	if first, err := time.Parse(time.RFC3339Nano, firstSeen); err == nil && orgtime.ISODay(first, loc) != orgtime.ISODay(at, loc) {
+		clock = orgtime.Stamp
 	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return fmt.Errorf("notify: read incident devices: %w", err)
-	}
-	return s.enqueue(ctx, tx, Notice{ID: raisedNoticeID(r.id, in.Severity), Kind: KindIncident, Severity: in.Severity, Title: title, What: what,
-		Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(IncidentTrap), Link: s.link("/incidents/" + r.id), At: at})
+	return clock(at, loc) + " " + strings.TrimSpace(words)
 }
 
 // sessionWords is the title and the description of a trap session of src: what it did, grouped (files, links, bait accounts, other
-// tokens, trap services, a scan), then each hit with its box time. Labels are the honeypot's ("File token Payroll", "SSH").
-func sessionWords(src string, hits []SessionHit, loc *time.Location) (title, what string) {
+// tokens, trap services, a scan), then the hits with their box time: the first ones, and the latest when they do not all fit. Labels
+// are the honeypot's ("File token Payroll", "SSH").
+func sessionWords(src string, session SessionHits, loc *time.Location) (title, what string) {
+	hits := session.Hits
+	total, began := max(session.Total, len(hits)), session.First
+	if began.IsZero() {
+		began = hits[0].At
+	}
+	ended := hits[len(hits)-1].At
+	clock := orgtime.Clock
+	if orgtime.ISODay(began, loc) != orgtime.ISODay(ended, loc) {
+		clock = orgtime.Stamp
+	}
 	var files, links, accounts, tokens, services []string
 	scanned := false
 	add := func(list *[]string, name string) {
@@ -141,7 +166,7 @@ func sessionWords(src string, hits []SessionHit, loc *time.Location) (title, wha
 		default:
 			add(&services, label)
 		}
-		lines = append(lines, orgtime.Clock(h.At, loc)+" "+hitWords(h.Kind, label))
+		lines = append(lines, clock(h.At, loc)+" "+hitWords(h.Kind, label))
 	}
 	var parts []string
 	some := func(list []string, one, many string) {
@@ -164,23 +189,22 @@ func sessionWords(src string, hits []SessionHit, loc *time.Location) (title, wha
 		parts = append(parts, "scanned the Trap IPs")
 	}
 	title = clip(src+" touched the decoy: "+strings.Join(parts, ", "), 200)
-	first, last := orgtime.Clock(hits[0].At, loc), orgtime.Clock(hits[len(hits)-1].At, loc)
 	head := fmt.Sprintf("%s touched the decoy %s between %s and %s (box time). Nobody has a reason to touch it, so a machine there is infected or someone is exploring the network.",
-		src, plural(len(hits), "time", "times"), first, last)
-	if len(hits) == maxSessionHits {
-		head = fmt.Sprintf("%s touched the decoy at least %s times from %s (box time). Nobody has a reason to touch it, so a machine there is infected or someone is exploring the network.",
-			src, textfmt.GroupDigits(len(hits)), first)
+		src, plural(total, "time", "times"), clock(began, loc), clock(ended, loc))
+	if what = head + "\n\n" + strings.Join(lines, "\n"); total == len(lines) && utf8.RuneCountInString(what) <= maxIncidentText {
+		return title, what
 	}
+	latest := lines[len(lines)-1]
+	budget := maxIncidentText - utf8.RuneCountInString(fmt.Sprintf("\n… and %s more, the latest:\n%s", textfmt.GroupDigits(total), latest))
 	what = head + "\n"
-	budget := maxIncidentText - utf8.RuneCountInString("\n… and 500 more")
-	for k, l := range lines {
+	shown := 0
+	for _, l := range lines[:len(lines)-1] {
 		if utf8.RuneCountInString(what)+1+utf8.RuneCountInString(l) > budget {
-			what += fmt.Sprintf("\n… and %s more", textfmt.GroupDigits(len(lines)-k))
 			break
 		}
-		what += "\n" + l
+		what, shown = what+"\n"+l, shown+1
 	}
-	return title, what
+	return title, what + fmt.Sprintf("\n… and %s more, the latest:\n%s", textfmt.GroupDigits(total-shown), latest)
 }
 
 // hitWords is one hit of a session timeline: "opened the File token Payroll", "touched the SSH trap", "scanned the Trap IPs".

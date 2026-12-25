@@ -43,7 +43,7 @@ func (in IncidentInput) validate() error {
 		return bad("what and action are at most 1000 characters")
 	case utf8.RuneCountInString(in.Source) > maxKeyPart || utf8.RuneCountInString(in.Target) > maxKeyPart:
 		return bad("source and target are at most 200 characters")
-	case !strings.HasPrefix(in.Link, "/") || strings.HasPrefix(in.Link, "//") || len(in.Link) > 300 || strings.IndexFunc(in.Link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0:
+	case !validLink(in.Link):
 		return bad("link must be a path inside Vedette, such as /logs")
 	case len(in.Devices) > maxDevices:
 		return bad("too many devices")
@@ -56,6 +56,12 @@ func (in IncidentInput) validate() error {
 		}
 	}
 	return nil
+}
+
+// validLink says whether link is a path inside Vedette that an incident can keep.
+func validLink(link string) bool {
+	return strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") && len(link) <= 300 &&
+		strings.IndexFunc(link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
 }
 
 func dedupeKey(in IncidentInput) string {
@@ -95,6 +101,8 @@ type opened struct {
 	id, firstSeen string
 	created       bool
 	raisedFrom    Severity
+	attempt       bool   // the incident is an attempt: every connection it counted was blocked
+	lastSeen      string // when the incident was last seen before this repeat
 }
 
 func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened, err error) {
@@ -127,7 +135,7 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 	}
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		var wasHeld bool
-		var cur, lastSeen string
+		var cur string
 		r = opened{}
 		// From an event handler the event is counted once: handed again (its next write failed, a restart), the incident it opened or
 		// counted is only read.
@@ -135,23 +143,21 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRowContext(ctx, `SELECT id, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
-			first, key, first).Scan(&id, &wasHeld, &cur, &r.firstSeen, &lastSeen)
+		err = tx.QueryRowContext(ctx, `SELECT id, attempt, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
+			first, key, first).Scan(&id, &r.attempt, &wasHeld, &cur, &r.firstSeen, &r.lastSeen)
 		if !claimed {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
 			return err
 		}
-		if err == nil && in.Session > 0 {
-			if last, perr := time.Parse(time.RFC3339Nano, lastSeen); perr == nil && at.Sub(last) > in.Session {
-				// A new session: the open incident keeps its hits and leaves the key to the incident this hit opens (the key is
-				// unique among open incidents; the old one, made unique by its id, is matched by nothing again).
-				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET dedupe_key = ? WHERE id = ?`, endedSessionKey(key, id), id); err != nil {
-					return fmt.Errorf("notify: end a trap session: %w", err)
-				}
-				err = sql.ErrNoRows
+		if err == nil && ended(in, at, Severity(cur), r.firstSeen, r.lastSeen) {
+			// A new session: the open incident keeps what it had and leaves the key to the incident this repeat opens (the key is
+			// unique among open incidents; the old one, made unique by its id, is matched by nothing again).
+			if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET dedupe_key = ? WHERE id = ?`, endedSessionKey(key, id), id); err != nil {
+				return fmt.Errorf("notify: end an incident's session: %w", err)
 			}
+			err = sql.ErrNoRows
 		}
 		switch {
 		case err == nil:
@@ -161,19 +167,52 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			if err != nil {
 				return fmt.Errorf("notify: count repeated incident: %w", err)
 			}
-			if wasHeld && in.Severity.rank() > Severity(cur).rank() {
-				return s.raiseHeld(ctx, tx, id, in.Severity, at) // INV-23: a held incident that turns high or critical is sent as usual
+			var added []Device
+			if joinsDevices(in.Kind) {
+				if added, err = addDevices(ctx, tx, id, in.Devices); err != nil {
+					return err
+				}
 			}
-			if (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && in.Severity.rank() > Severity(cur).rank() {
-				// INV-26: an attack at an affected device raises the incident and says so; a known-bad address that a feed now rates
-				// higher (an exit relay that a compromised-host list lists too) raises its open bad-address incident the same way.
-				return s.raiseIntrusion(ctx, tx, id, in, at)
+			if (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) && in.Link != logsPage {
+				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET link = ? WHERE id = ? AND link = ?`, in.Link, id, logsPage); err != nil {
+					return fmt.Errorf("notify: link an incident to its lines: %w", err)
+				}
+			}
+			rose := joinsDevices(in.Kind) && in.Severity.rank() > Severity(cur).rank()
+			if in.Retell && in.Severity == Severity(cur) {
+				if err := retell(ctx, tx, id, in); err != nil {
+					return err
+				}
+			}
+			if rose {
+				r.id = id
+				if err := s.raise(ctx, tx, r, in, at, wasHeld); err != nil {
+					return err
+				}
+			}
+			if len(in.Devices) == 0 && in.From != "" && (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) {
+				if err := addFrom(ctx, tx, id, in.From); err != nil {
+					return err
+				}
+			}
+			if rose {
+				return nil
 			}
 			if in.Session > 0 && in.Severity.rank() > Severity(cur).rank() { // a touch after a scan: the caller tells the session once
 				if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ? WHERE id = ?`, string(in.Severity), id); err != nil {
 					return fmt.Errorf("notify: raise a trap session: %w", err)
 				}
 				r.raisedFrom = Severity(cur)
+			}
+			// Another device of a serious incident: a person who acknowledged it has not seen this one, and when the event is serious
+			// itself the channels are told (a rise above has said so already).
+			if len(added) > 0 && (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && Severity(cur).rank() >= High.rank() {
+				if err := s.backToNew(ctx, tx, id, strings.TrimSpace(in.Title), "another device"); err != nil {
+					return err
+				}
+				if in.Severity.rank() >= High.rank() {
+					return s.tellNewDevices(ctx, tx, id, r.firstSeen, in, at)
+				}
 			}
 			if then != nil {
 				r.id = id
@@ -198,18 +237,15 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			id, string(in.Kind), in.Attempt, strings.TrimSpace(in.Title), in.Link, string(in.Severity), in.What, in.Action, ts, ts, key, boolInt(hold), store.FormatTS(now)); err != nil {
 			return fmt.Errorf("notify: save incident: %w", err)
 		}
-		names, ids := make([]string, 0, len(in.Devices)), make([]string, 0, len(in.Devices))
-		for _, d := range in.Devices {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_device (incident_id, asset_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, id, d.ID, d.Name); err != nil {
-				return fmt.Errorf("notify: save incident device: %w", err)
-			}
-			names, ids = append(names, d.Name), append(ids, d.ID)
+		if _, err := addDevices(ctx, tx, id, in.Devices); err != nil {
+			return err
 		}
+		names, ids := splitDevices(in.Devices)
 		if err := s.record(ctx, tx, systemUser, "notify.incident_open", clip(strings.TrimSpace(in.Title), 400), string(in.Kind)); err != nil {
 			return err
 		}
 		if !hold {
-			if err := s.enqueue(ctx, tx, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title), What: in.What, Action: in.Action,
+			if err := s.queueIncident(ctx, tx, id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title), What: in.What, Action: in.Action,
 				Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at}); err != nil {
 				return err
 			}
@@ -226,7 +262,21 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 	return r, nil
 }
 
-// endedSessionKey is the merge key an open trap incident keeps once its session ended: its own, so no hit joins it again.
+// ended says whether a repeat at at no longer joins the open incident: the quiet that ends a trap session has passed, or a serious
+// log incident, which stays open for a person, has been quiet long enough that this is news again.
+func ended(in IncidentInput, at time.Time, cur Severity, firstSeen, lastSeen string) bool {
+	last, err := time.Parse(time.RFC3339Nano, lastSeen)
+	if err != nil {
+		return false
+	}
+	if in.Session > 0 {
+		first, err := time.Parse(time.RFC3339Nano, firstSeen)
+		return at.Sub(last) > in.Session || (err == nil && at.Sub(first) >= trapSessionLife)
+	}
+	return in.Kind == IncidentLogAnomaly && cur.rank() >= High.rank() && at.Sub(last) > logQuietDays*24*time.Hour
+}
+
+// endedSessionKey is the merge key an open incident keeps once its session ended (ended): its own, so no repeat joins it again.
 func endedSessionKey(key, id string) string {
 	h := sha256.Sum256([]byte(key + "\x00ended\x00" + id))
 	return hex.EncodeToString(h[:])
@@ -311,7 +361,7 @@ type IncidentTop struct {
 	LastSeen   time.Time
 	DeviceID   string
 	DeviceName string
-	Devices    int // how many devices the incident names (DeviceID is the first by name)
+	Devices    int // how many devices the incident names (DeviceID is the one that opened it, which its title names)
 }
 
 // IncidentPeriod is the incidents with activity in a period: how many of each kind (all of them, however many there are, with the
@@ -324,7 +374,7 @@ type IncidentPeriod struct {
 }
 
 // IncidentGroup is the critical and high incidents of one kind on one device: how many, how many nobody closed, how often they happened
-// (the sum of their counts), and the newest one's title.
+// (the sum of their counts), and the newest one's title and number of devices.
 type IncidentGroup struct {
 	IncidentTop
 	Incidents, Open, Hits int
@@ -361,8 +411,8 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 		return p, fmt.Errorf("notify: count incidents: %w", err)
 	}
 	rows, err = db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.last_seen,
-			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
-			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
+			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
 			(SELECT count(*) FROM notify_incident_device d WHERE d.incident_id = i.id)
 		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.kind <> 'system'
 		ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, i.last_seen DESC, i.id LIMIT ?`, f, t, top)
@@ -399,8 +449,9 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 // eight times is one row, not eight.
 func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) ([]IncidentGroup, error) {
 	rows, err := db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.first_seen, i.last_seen, i.count, i.status <> 'resolved',
-			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
-			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), '')
+			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			(SELECT count(*) FROM notify_incident_device d WHERE d.incident_id = i.id)
 		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.severity IN ('critical', 'high') AND i.kind <> 'system'
 		ORDER BY i.severity = 'high', i.last_seen DESC, i.id LIMIT ?`, from, to, maxGrouped)
 	if err != nil {
@@ -413,7 +464,7 @@ func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) 
 	for rows.Next() {
 		var g IncidentGroup
 		var id, kind, sev, first, last string
-		if err := rows.Scan(&id, &kind, &sev, &g.Title, &first, &last, &g.Hits, &g.Open, &g.DeviceID, &g.DeviceName); err != nil {
+		if err := rows.Scan(&id, &kind, &sev, &g.Title, &first, &last, &g.Hits, &g.Open, &g.DeviceID, &g.DeviceName, &g.Devices); err != nil {
 			return nil, fmt.Errorf("notify: group incidents: %w", err)
 		}
 		g.Kind, g.Severity, g.Incidents = IncidentKind(kind), Severity(sev), 1
@@ -527,7 +578,13 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	if err := errors.Join(drows.Err(), drows.Close()); err != nil {
 		return nil, fmt.Errorf("notify: read incident devices: %w", err)
 	}
-	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, seesAccounts(ctx), incidentsLimit)
+	// A message about Vedette's own problems is filed under its own id and may name several incidents: it counts for each, as on the
+	// incident's page (fillIncident).
+	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM (
+		SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at, rowid AS n FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+`
+		UNION ALL SELECT m.incident_id, s.id, s.channel, s."to", s.at, s.ok, s.error, s.delayed, s.seen_at, s.rowid FROM notify_system_notice m
+			JOIN notify_send s ON s.kind = 'incident' AND s.ref_id = m.notice_id WHERE m.incident_id IN `+page+`) ORDER BY at, n`,
+		seesAccounts(ctx), incidentsLimit, seesAccounts(ctx), incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident sends: %w", err)
 	}
@@ -1036,34 +1093,15 @@ func (s *Service) KindCounts(ctx context.Context, since time.Time) ([]KindCount,
 	return out, nil
 }
 
-// raiseIntrusion raises an open intrusion or bad-address incident to the severity of a repeat (the attacker hit a device affected by the
-// CVE: critical; a feed now rates the address higher):
-// the incident takes the repeat's title, description and devices, and one notice of the raise is queued (its own id, so a raise to each
-// level is sent once and never mistaken for the first notice).
-func (s *Service) raiseIntrusion(ctx context.Context, tx *sql.Tx, id string, in IncidentInput, at time.Time) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ? WHERE id = ?`,
-		string(in.Severity), strings.TrimSpace(in.Title), in.What, in.Action, id); err != nil {
-		return fmt.Errorf("notify: raise an intrusion incident: %w", err)
-	}
-	names, ids := make([]string, 0, len(in.Devices)), make([]string, 0, len(in.Devices))
-	for _, d := range in.Devices {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_device (incident_id, asset_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, id, d.ID, d.Name); err != nil {
-			return fmt.Errorf("notify: save incident device: %w", err)
-		}
-		names, ids = append(names, d.Name), append(ids, d.ID)
-	}
-	return s.enqueue(ctx, tx, Notice{ID: raisedNoticeID(id, in.Severity), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
-		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + id), At: at})
-}
-
-// raisedNoticeID is the id of the notice of an incident raised to sev (raiseIntrusion). Incident ids are store ids (prefix-base32), so
+// raisedNoticeID is the id of the notice of an incident raised to sev (raise). Incident ids are store ids (prefix-base32), so
 // none contains "-raised-".
 func raisedNoticeID(incidentID string, sev Severity) string {
 	return incidentID + "-raised-" + string(sev)
 }
 
-// incidentOfNotice is the incident an incident notice belongs to: its own id, or the incident of a raise's notice.
+// incidentOfNotice is the incident an incident notice belongs to: its own id, or the incident of a raise's or a later notice.
 func incidentOfNotice(noticeID string) string {
 	id, _, _ := strings.Cut(noticeID, "-raised-")
+	id, _, _ = strings.Cut(id, "-more-")
 	return id
 }

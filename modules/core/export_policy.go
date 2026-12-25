@@ -184,7 +184,7 @@ var exportPolicy = map[string]tablePolicy{
 	"notify_approver":        {export: "channel_type user_id address name"},
 	"notify_channel":         {export: "type configured enabled secret_last4 app_token_last4 bot_token_last4 url_last4 min_severity approvals rev updated_at", jsonURL: "fields", json: "last_test", skip: "secret_id app_token_secret_id bot_token_secret_id url_secret_id"},
 	"notify_incident":        {export: "id kind attempt title link severity what action first_seen last_seen count status handled_by handled_at note dedupe_key unsent unsent_floor unsent_channel resolved_reason active_at first_run summary_id daily_summary_id"},
-	"notify_incident_device": {export: "incident_id asset_id name"},
+	"notify_incident_device": {export: "incident_id asset_id name told_at"},
 	"oidc_config":            {export: "id client_id secret_last4 scopes groups_claim default_role updated_at ca_pem", json: "role_map", url: "issuer redirect_uri", skip: "secret_id"},
 	"oidc_flow":              {skipAll: true, skip: "state_hash binding_hash nonce verifier issuer client_id redirect_uri created_at expires_at"},
 	"notify_notice":          {export: "id event created_at product title severity unsent unsent_floor unsent_channel", json: "cves"},

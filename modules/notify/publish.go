@@ -225,6 +225,9 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 	if err != nil {
 		return err
 	}
+	if n.After > 0 {
+		n.NotBefore = now.Add(n.After)
+	}
 	raw, err := json.Marshal(n)
 	if err != nil {
 		return fmt.Errorf("notify: encode notice: %w", err)
@@ -265,6 +268,9 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 			continue
 		}
 		verdict, release := Decide(local, tg.floor, rules.Quiet, n.Severity)
+		if verdict == Send && n.After > 0 { // quiet hours hold what comes due in them, not only what is queued in them (INV-5)
+			verdict, release = Decide(local.Add(n.After), tg.floor, rules.Quiet, n.Severity)
+		}
 		reason, due := "now", now
 		switch {
 		case verdict == Skip:
@@ -422,7 +428,7 @@ func (s *Service) dropStale(ctx context.Context, now time.Time) error {
 		for _, q := range []string{
 			`UPDATE notify_incident SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT m.incident_id FROM notify_system_notice m
 				JOIN notify_pending p ON p.notice_id = m.notice_id WHERE m.level <> 'over' AND p.state = 'pending' AND p.created_at < ?)`,
-			`UPDATE notify_incident SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT notice_id FROM notify_pending WHERE state = 'pending' AND created_at < ?)`,
+			`UPDATE notify_incident SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT ` + noticeOwner + ` FROM notify_pending WHERE state = 'pending' AND created_at < ?)`,
 			`UPDATE notify_notice SET unsent = ?, unsent_floor = NULL, unsent_channel = NULL WHERE id IN (SELECT notice_id FROM notify_pending WHERE state = 'pending' AND created_at < ?)`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, string(UnsentDroppedStale), cut); err != nil {
@@ -440,6 +446,10 @@ func (s *Service) dropStale(ctx context.Context, now time.Time) error {
 		return s.record(ctx, tx, systemUser, "notify.stale_dropped", "notify_pending", fmt.Sprintf("%d queued notice(s) older than 24 h dropped when the module was turned on", n))
 	})
 }
+
+// noticeOwner is incidentOfNotice in SQL, over the column notice_id.
+const noticeOwner = `CASE WHEN instr(notice_id, '-raised-') > 0 THEN substr(notice_id, 1, instr(notice_id, '-raised-') - 1)
+	WHEN instr(notice_id, '-more-') > 0 THEN substr(notice_id, 1, instr(notice_id, '-more-') - 1) ELSE notice_id END`
 
 // release puts claimed rows that were never attempted back to pending.
 func (s *Service) release(ctx context.Context, list []claim) {
@@ -548,6 +558,8 @@ func (s *Service) claim(ctx context.Context, now time.Time) ([]claim, error) {
 			for _, r := range list {
 				rowOf[r.notice.ID], triesOf[r.notice.ID] = r.id, r.attempts
 				switch {
+				case r.notice.NotBefore.After(now): // its pause is not over, even if the quiet hours it would end in have not begun
+					seen[r.notice.ID] = true
 				case r.reason == "quiet":
 					heldN = append(heldN, r.notice)
 				case r.reason == "group" && r.attempts == 0: // queued by an earlier build for its grouping window (gone): it goes now
@@ -641,7 +653,7 @@ func refOf(n Notice) (kind, ref, link string) {
 		return "incident", n.ID, systemLink
 	}
 	if n.Kind == KindIncident {
-		id := incidentOfNotice(n.ID) // the notice of a raised intrusion incident (raiseIntrusion) is a send of that incident
+		id := incidentOfNotice(n.ID) // a raise's or a later notice is a send of that incident
 		return "incident", id, "/incidents/" + id
 	}
 	switch {
@@ -809,11 +821,11 @@ func (s *Service) delay(ctx context.Context, cl claim, rec SendRecord, msg chann
 // insertSend writes one notify_send row. msg must not carry a secret or an approval token. recipient is the one
 // person the message went to (an approver's address), or "" when it went to the channel's own destination.
 func insertSend(ctx context.Context, tx *sql.Tx, rec SendRecord, kind, ref, what, link, recipient string, msg channel.Message) error {
-	raw, err := json.Marshal(msg)
+	raw, err := keptMessage(msg)
 	if err != nil {
 		return fmt.Errorf("notify: encode message: %w", err)
 	}
-	if len(raw) > 16000 {
+	if len(raw) > maxKeptMessage {
 		return fmt.Errorf("notify: message of %s is too large to keep", rec.ID)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO notify_send (id, kind, ref_id, channel, "to", at, ok, error, what, link, message, recipient, delayed, signin_refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -821,6 +833,23 @@ func insertSend(ctx context.Context, tx *sql.Tx, rec SendRecord, kind, ref, what
 		return fmt.Errorf("notify: save send record: %w", err)
 	}
 	return nil
+}
+
+// maxKeptMessage is the most bytes of a message a send record keeps.
+const maxKeptMessage = 16000
+
+// keptMessage is msg as its send record keeps it. It lists at most as many devices as a message shows (channel.MaxItems; what was
+// sent lists them all), and fewer when their names still do not fit, so that a message is always recorded.
+func keptMessage(msg channel.Message) ([]byte, error) {
+	msg.Devices = msg.Devices[:min(len(msg.Devices), channel.MaxItems)]
+	for {
+		raw, err := json.Marshal(msg)
+		if err != nil || len(raw) <= maxKeptMessage || len(msg.Devices) == 0 {
+			return raw, err
+		}
+		msg.Devices = msg.Devices[:len(msg.Devices)/2]
+		msg.Device = clip(msg.Device, 1000)
+	}
 }
 
 func clip(s string, n int) string {

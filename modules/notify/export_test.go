@@ -129,8 +129,10 @@ func (s *Service) SavedSecretForTest(ctx context.Context, t channel.Type) (strin
 // ReplaceNamesForTest runs the whole-name replacement of current device names.
 func ReplaceNamesForTest(text string, pairs [][2]string) string { return replaceNames(text, pairs) }
 
-// SessionWordsForTest is the title and description of a trap session.
-var SessionWordsForTest = sessionWords
+// SessionWordsForTest is the title and description of a trap session whose hits were all read.
+func SessionWordsForTest(src string, hits []SessionHit, loc *time.Location) (title, what string) {
+	return sessionWords(src, SessionHits{Hits: hits, Total: len(hits)}, loc)
+}
 
 // SentSinceSQLForTest is the statement of SentSince.
 const SentSinceSQLForTest = sentSinceSQL

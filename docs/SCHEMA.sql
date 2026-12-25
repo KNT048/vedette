@@ -1834,7 +1834,7 @@ CREATE TABLE notify_incident (
 CREATE TABLE notify_incident_device (
     incident_id TEXT NOT NULL REFERENCES notify_incident (id) ON DELETE CASCADE,
     asset_id    TEXT NOT NULL CHECK (length(asset_id) BETWEEN 1 AND 96),
-    name        TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 253),
+    name        TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 253), told_at TEXT,
     PRIMARY KEY (incident_id, asset_id)
 );
 

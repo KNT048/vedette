@@ -1,0 +1,38 @@
+{
+  "id": "cisco-ios",
+  "title": "Cisco IOS and IOS XE router and switch sign-ins and changes",
+  "source": "https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/security/s1/sec-s1-cr-book.html",
+  "kinds": ["cisco-ios", "cisco-switch"],
+  "rules": [
+    {"type": "conn", "has": "-IPACCESSLOG", "pattern": "^[^%]*%SEC-6-IPACCESSLOGP: list \\S+ (?:permitted|denied) (?:tcp|udp) (?P<src>[0-9A-Fa-f.:]+)\\(\\d+\\)(?: \\([^()]*\\))? -> (?P<dst>[0-9A-Fa-f.:]+)\\((?P<port>\\d+)\\), \\d+ packets?"},
+    {"type": "signin", "ok": true, "class": "admin", "has": "-LOGIN_SUCCESS: ", "pattern": "^[^%]*%SEC_LOGIN-5-LOGIN_SUCCESS: Login Success \\[user: (?P<account>.*)\\] \\[Source: (?P<from>[^\\]\\s]*)\\] \\[localport: \\d+\\] at [^\\[\\]]*$"},
+    {"type": "signin", "ok": false, "class": "admin", "has": "-LOGIN_FAILED: ", "pattern": "^[^%]*%SEC_LOGIN-4-LOGIN_FAILED: Login failed \\[user: (?P<account>.*)\\] \\[Source: (?P<from>[^\\]\\s]*)\\] \\[localport: \\d+\\] \\[Reason: [^\\[\\]]*\\] at [^\\[\\]]*$"},
+    {"type": "signout", "class": "admin", "has": "-LOGOUT: ", "pattern": "^[^%]*%SYS-6-LOGOUT: User (?P<account>.*) has exited tty session \\d+\\((?P<from>[0-9A-Fa-f.:]*)\\)$"},
+    {"type": "account_added", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?username (?P<object>\\S+) (?:.* )?privilege 15\\b.*$", "admin": true},
+    {"type": "account_added", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?username (?P<object>\\S+) .*$"},
+    {"type": "account_rights", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?no username (?P<object>\\S+).*$", "action": "removed"},
+    {"type": "access_opened", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>(?:access-list \\S+ |ip access-list .* )?permit ip any any.*)$"},
+    {"type": "mgmt_changed", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>(?:transport input|ip http (?:secure-)?server|ip name-server).*)$"},
+    {"type": "settings_changed", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>.*)$", "change": true},
+    {"type": "settings_changed", "has": "-CONFIG_I: ", "pattern": "^[^%]*%SYS-5-CONFIG_I: (?P<object>Configured from \\S+) by (?P<account>\\S+)(?: on \\S+(?: \\((?P<from>[0-9A-Fa-f.:]+)\\))?)?$"}
+  ],
+  "samples": [
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SEC-6-IPACCESSLOGP: list 101 denied tcp 10.0.20.15(51000) -> 10.0.10.9(445), 1 packet", "none": true, "inside": {"src": "10.0.20.15", "dst": "10.0.10.9", "port": 445}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: netadmin] [Source: 10.0.20.5] [localport: 22] at 08:00:00 UTC Mon Mar 1 2026", "event": {"type": "signin", "ok": true, "class": "admin", "account": "netadmin", "from": "10.0.20.5"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: a] [Source: 198.51.100.66] [localport: 22] at x] [Source: 10.0.20.5] [localport: 22] at 08:00:00 UTC", "event": {"type": "signin", "ok": true, "class": "admin", "account": "a] [Source: 198.51.100.66] [localport: 22] at x", "from": "10.0.20.5"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: root] [Source: 198.51.100.7] [localport: 22] [Reason: Login Authentication Failed] at 08:00:00 UTC Mon Mar 1 2026", "event": {"type": "signin", "class": "admin", "account": "root", "from": "198.51.100.7"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: admin] [Source: 10.0.20.5] [localport: 22] at x] [Source: 198.51.100.7] [localport: 22] [Reason: Login Authentication Failed] at 08:00:00 UTC", "event": {"type": "signin", "class": "admin", "account": "%SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: admin] [Source:", "from": "198.51.100.7"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SYS-6-LOGOUT: User netadmin has exited tty session 1(10.0.20.5)", "event": {"type": "signout", "class": "admin", "account": "netadmin", "from": "10.0.20.5"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SYS-6-LOGOUT: User a has exited tty session 1(198.51.100.66) has exited tty session 1(10.0.20.5)", "event": {"type": "signout", "class": "admin", "account": "a has exited tty session 1(198.51.100.66)", "from": "10.0.20.5"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:username support privilege 15 secret *", "event": {"type": "account_added", "admin": true, "account": "netadmin", "object": "support"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:username vpn1 secret *", "event": {"type": "account_added", "account": "netadmin", "object": "vpn1"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:no username vpn1", "event": {"type": "account_rights", "action": "removed", "account": "netadmin", "object": "vpn1"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:access-list 110 permit ip any any", "event": {"type": "access_opened", "account": "netadmin", "object": "access-list 110 permit ip any any"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:transport input telnet ssh", "event": {"type": "mgmt_changed", "account": "netadmin", "object": "transport input telnet ssh"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:no logging host 10.0.20.9", "event": {"type": "logging_off", "action": "removed", "account": "netadmin", "object": "no logging host 10.0.20.9"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:ip nat inside source static tcp 10.0.10.9 3389 interface GigabitEthernet0/0 3389", "event": {"type": "access_opened", "account": "netadmin", "object": "ip nat inside source static tcp 10.0.10.9 3389 interface GigabitEthernet0/0 3389"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:hostname x logged command:username evil privilege 15", "event": {"type": "settings_changed", "account": "netadmin", "object": "hostname x logged command:username evil privilege 15"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SYS-5-CONFIG_I: Configured from console by netadmin on vty0 (10.0.20.5)", "event": {"type": "settings_changed", "account": "netadmin", "from": "10.0.20.5", "object": "Configured from console"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SYS-5-CONFIG_I: Configured from console by console", "event": {"type": "settings_changed", "account": "console", "object": "Configured from console"}}
+  ]
+}

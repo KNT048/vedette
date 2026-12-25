@@ -12,11 +12,15 @@
     {"type": "account_added", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?username (?P<object>\\S+) .*$"},
     {"type": "account_rights", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?no username (?P<object>\\S+).*$", "action": "removed"},
     {"type": "access_opened", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>(?:access-list \\S+ |ip access-list .* )?permit ip any any.*)$"},
+    {"type": "config_exported", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>copy (?:/\\S+ )*(?:running-config|startup-config) (?:tftp|ftp|scp|https?)\\b.*)$"},
     {"type": "mgmt_changed", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>(?:transport input|ip http (?:secure-)?server|ip name-server).*)$"},
     {"type": "settings_changed", "has": "-CFGLOG_LOGGEDCMD: ", "pattern": "^[^%]*%PARSER-5-CFGLOG_LOGGEDCMD: User:(?P<account>\\S*) +logged command:(?:!exec: )?(?P<object>.*)$", "change": true},
+    {"type": "logging_off", "action": "removed", "has": "-LOGGINGHOST_STARTSTOP: ", "pattern": "^[^%]*%SYS-6-LOGGINGHOST_STARTSTOP: Logging to host (?P<object>\\S+) .*stopped\\b.*$"},
     {"type": "settings_changed", "has": "-CONFIG_I: ", "pattern": "^[^%]*%SYS-5-CONFIG_I: (?P<object>Configured from \\S+) by (?P<account>\\S+)(?: on \\S+(?: \\((?P<from>[0-9A-Fa-f.:]+)\\))?)?$"}
   ],
   "samples": [
+    {"line": "<189>45: *Mar  1 08:00:00.000: %SYS-6-LOGGINGHOST_STARTSTOP: Logging to host 10.0.20.9 port 514 stopped - CLI initiated", "event": {"type": "logging_off", "action": "removed", "object": "10.0.20.9"}},
+    {"line": "<189>45: *Mar  1 08:00:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: User:netadmin  logged command:copy running-config tftp://198.51.100.9/r1.cfg", "event": {"type": "config_exported", "account": "netadmin", "object": "copy running-config tftp://198.51.100.9/r1.cfg"}},
     {"line": "<189>45: *Mar  1 08:00:00.000: %SEC-6-IPACCESSLOGP: list 101 denied tcp 10.0.20.15(51000) -> 10.0.10.9(445), 1 packet", "none": true, "inside": {"src": "10.0.20.15", "dst": "10.0.10.9", "port": 445}},
     {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: netadmin] [Source: 10.0.20.5] [localport: 22] at 08:00:00 UTC Mon Mar 1 2026", "event": {"type": "signin", "ok": true, "class": "admin", "account": "netadmin", "from": "10.0.20.5"}},
     {"line": "<189>45: *Mar  1 08:00:00.000: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: a] [Source: 198.51.100.66] [localport: 22] at x] [Source: 10.0.20.5] [localport: 22] at 08:00:00 UTC", "event": {"type": "signin", "ok": true, "class": "admin", "account": "a] [Source: 198.51.100.66] [localport: 22] at x", "from": "10.0.20.5"}},

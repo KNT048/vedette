@@ -392,6 +392,28 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(res.status).toBe(403)
   })
 
+  // The links that an incident of the box carries (modules/logs/links.go writes them; the parameters are this page's own).
+  it('the link of an incident opens the lines it is about: the view, the source, the range and the search are filled in', async () => {
+    const events = renderApp('/logs?view=events&events.source=ls-1&events.window=7d&events.q=185.220.101.47')
+    expect(await screen.findByLabelText('Keyword')).toHaveValue('185.220.101.47')
+    expect(await screen.findByRole('option', { name: 'FW-HQ' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Source')).toHaveValue('ls-1')
+    expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+    const table = await screen.findByRole('table', { name: 'Log events' })
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2))
+    events.unmount()
+
+    // a space and an ampersand arrive as one search, as url.Values writes them
+    const piece = renderApp('/logs?view=events&events.q=went+down+%26+up&events.source=ls-1&events.window=7d')
+    expect(await screen.findByLabelText('Keyword')).toHaveValue('went down & up')
+    piece.unmount()
+
+    renderApp('/logs?view=bad&bad.q=185.220.101.47')
+    expect(await screen.findByLabelText('Search device, destination or feed')).toHaveValue('185.220.101.47')
+    const bad = await screen.findByRole('table', { name: /bad|connections|destination/i })
+    await waitFor(() => expect(within(bad).getAllByRole('row')).toHaveLength(2))
+  })
+
   it('searching events by keyword; says so when no line matches', async () => {
     renderApp('/logs?tab=events')
     const input = await screen.findByLabelText('Keyword')

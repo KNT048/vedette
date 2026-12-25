@@ -368,6 +368,7 @@ type Service struct {
 	hpCount      int
 	iocHour      time.Time // with iocCount, guarded by hpMu: the known-bad connections let through to the rules this clock hour
 	iocCount     int
+	iocSureCount int       // the same for the hits of high confidence (sureIocConfidence)
 	logPolledAt  time.Time // the last PollLogs that asked the Logs module (only the evaluate job calls it)
 }
 

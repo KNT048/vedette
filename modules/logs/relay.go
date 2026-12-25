@@ -7,9 +7,9 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// maxRelayKept bounds the announcements kept for another relay: past it the oldest are dropped with a WARN (the main database refused
-// writes for that long; what they announce stays on the module's pages and in the digest).
-const maxRelayKept = 2 * (IocEventsPerHour + AuthEventsPerHour)
+// maxRelayKept bounds the announcements kept for another relay: past it the least severe are dropped, the oldest first, with a WARN
+// (the main database refused writes for that long; what they announce stays on the module's pages and in the digest).
+const maxRelayKept = 2 * (2*IocEventsPerHour + AuthEventsPerHour) // two hours of the budgets: critical hits, the others, failed logins
 
 // relayOrKeep relays each announcement (the events of one alert, relayed in one write) to the event log of the main database, after
 // the ones kept by an earlier failure, in order. From the first one that fails on, they are kept and relayed again by the next call and
@@ -49,8 +49,34 @@ func (s *Service) keepRelay(ctx context.Context, units [][]events.Event) {
 	s.relayMu.Lock()
 	defer s.relayMu.Unlock()
 	s.relayKeep = append(units, s.relayKeep...)
-	if over := len(s.relayKeep) - maxRelayKept; over > 0 {
-		s.cfg.Log.WarnContext(ctx, "logs: too many announcements wait for the main database; the oldest are dropped", "dropped", over)
-		s.relayKeep = s.relayKeep[over:]
+	over := len(s.relayKeep) - maxRelayKept
+	if over <= 0 {
+		return
 	}
+	s.cfg.Log.WarnContext(ctx, "logs: too many announcements wait for the main database; the least severe are dropped", "dropped", over)
+	for rank := 0; over > 0; rank++ {
+		kept := make([][]events.Event, 0, len(s.relayKeep))
+		for _, u := range s.relayKeep {
+			if over > 0 && unitRank(u) <= rank {
+				over--
+				continue
+			}
+			kept = append(kept, u)
+		}
+		s.relayKeep = kept
+	}
+}
+
+// unitRank is the severity (severityRank) of the worst event of an announcement.
+func unitRank(u []events.Event) int {
+	rank := 0
+	for _, e := range u {
+		switch d := e.Data.(type) {
+		case BadAddressEvent:
+			rank = max(rank, severityRank(d.Severity))
+		case AnomalyEvent:
+			rank = max(rank, severityRank(d.Severity))
+		}
+	}
+	return rank
 }

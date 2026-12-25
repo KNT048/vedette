@@ -17,6 +17,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode"
 
 	logsdata "github.com/knt048/vedette/content/logs"
 	"github.com/knt048/vedette/core/events"
@@ -768,6 +769,10 @@ func notifyAccepts(t *testing.T, ev AnomalyEvent) {
 		t.Errorf("source %d target %d characters", n(ev.Source), n(ev.Target))
 	case len(ev.Devices) > 20:
 		t.Errorf("%d devices", len(ev.Devices))
+	}
+	// an incident opens its link only when it is a place on the Logs page
+	if l := ev.Link; l != "" && (l != "/logs" && !strings.HasPrefix(l, "/logs?") || len(l) > 300 || strings.ContainsFunc(l, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })) {
+		t.Errorf("link %q", l)
 	}
 	switch ev.Severity {
 	case "critical", "high", "medium", "low", "info":

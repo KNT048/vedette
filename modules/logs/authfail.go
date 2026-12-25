@@ -79,9 +79,10 @@ type authAlert struct {
 	at        time.Time
 	attempts  int
 	users     []string
-	accepted  bool      // a login from the address was accepted: high severity
-	escalated bool      // this alert is the second one: the acceptance came after the first
-	since     time.Time // a held repeat: when the incident it would count on was announced
+	accepted  bool       // a login from the address was accepted: high severity
+	escalated bool       // this alert is the second one: the acceptance came after the first
+	since     time.Time  // a held repeat: when the incident it would count on was announced
+	seen      netip.Addr // the exact address of the line that raised it (addr is its /64 for IPv6): what the link searches for
 }
 
 // authLine reads the kind of login a line is: sig is its signature, bounded says the signature comes from shipped data (a Windows event id:
@@ -189,7 +190,7 @@ func (s *Service) noteAuth(obs []authObs) (out, held []authAlert) {
 			}
 			st.success, st.last = o.at, o.at
 			if !st.firedAt.IsZero() && o.at.Sub(st.firedAt) < AuthDedupe { // the incident of an hour ago is over
-				a := authAlert{o.source, net, o.at, authAttempts(st, o.at), slices.Clone(st.users), true, true, time.Time{}}
+				a := authAlert{o.source, net, o.at, authAttempts(st, o.at), slices.Clone(st.users), true, true, time.Time{}, o.addr}
 				if !st.escalated {
 					st.escalated, st.escAt = true, o.at
 					out = append(out, a)
@@ -227,9 +228,9 @@ func (s *Service) noteAuth(obs []authObs) (out, held []authAlert) {
 			if acc {
 				st.escAt = o.at
 			}
-			out = append(out, authAlert{o.source, net, o.at, n, slices.Clone(st.users), acc, false, time.Time{}})
+			out = append(out, authAlert{o.source, net, o.at, n, slices.Clone(st.users), acc, false, time.Time{}, o.addr})
 		default:
-			hold(k, 0, authAlert{o.source, net, o.at, n, slices.Clone(st.users), false, false, st.firedAt})
+			hold(k, 0, authAlert{o.source, net, o.at, n, slices.Clone(st.users), false, false, st.firedAt, o.addr})
 		}
 	}
 	for _, h := range holding {
@@ -363,7 +364,9 @@ func (s *Service) announceAuth(ctx context.Context, obs []authObs, names map[str
 		if a.addr.Is4() && a.addr.IsPrivate() {
 			devices = append(devices, s.devicesAt(ctx, a.addr.String(), devices)...)
 		}
-		s.relayOrKeep(ctx, "failed logins", []events.Event{{Name: EventAnomalyDetected, Data: authEvent(a, names[a.source], devices)}}) // kept and relayed again when it fails
+		ev := authEvent(a, names[a.source], devices)
+		ev.Link = s.sourceLink(ctx, a.source, a.seen.String())
+		s.relayOrKeep(ctx, "failed logins", []events.Event{{Name: EventAnomalyDetected, Data: ev}}) // kept and relayed again when it fails
 	}
 }
 

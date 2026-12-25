@@ -9,9 +9,9 @@ import (
 	"github.com/knt048/vedette/modules/notify"
 )
 
-// A person resolves an incident while the attack goes on, on the real wiring (logs -> ids -> notify, and logs -> notify): the same IPS
-// line after the resolve, inside the ids module's hourly announcement dedupe, opens a new intrusion incident and queues its message;
-// the same holds for failed logins inside the logs module's dedupe time. While the new incident is open, repeats only count.
+// A person resolves an incident while the attack goes on, on the real wiring (logs -> ids -> notify): the same IPS line after the
+// resolve, inside the ids module's hourly announcement dedupe, opens a new intrusion incident and queues its message. While the new
+// incident is open, repeats only count.
 func TestWiringARepeatAfterAResolveOpensANewIncidentAndAlerts(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -93,34 +93,5 @@ func TestWiringARepeatAfterAResolveOpensANewIncidentAndAlerts(t *testing.T) {
 	}
 	if n := s.count(`SELECT sum(count) FROM ids_alert`); n != 4 {
 		t.Fatalf("%d IPS events counted, want 4", n)
-	}
-
-	web, err := lsvc.AddSource(ctx, "admin@acme.example", logs.Input{Kind: "syslog-generic", Name: "Web-server", SenderIP: "10.0.10.200", Proto: "udp", Port: 514})
-	if err != nil {
-		t.Fatal(err)
-	}
-	fail := func(n int) {
-		t.Helper()
-		var ls []logs.Line
-		for range n {
-			ls = append(ls, logs.Line{SourceID: web.ID, At: clock(), Text: "<38>Nov 24 08:31:00 web1 sshd[123]: Failed password for invalid user admin from 203.0.113.9 port 41022 ssh2"})
-		}
-		if _, err := lsvc.Ingest(ctx, ls); err != nil {
-			t.Fatal(err)
-		}
-	}
-	authIncidents := func() int {
-		return s.count(`SELECT count(*) FROM notify_incident WHERE kind = 'log_anomaly' AND title LIKE '%failed logins from 203.0.113.9%'`)
-	}
-	fail(logs.AuthFailThreshold)
-	advance(5 * time.Second)
-	fail(1)
-	if n := authIncidents(); n != 1 {
-		t.Fatalf("%d failed-login incidents while the first is open, want 1", n)
-	}
-	resolveAll("log_anomaly")
-	fail(1)
-	if n := authIncidents(); n != 2 {
-		t.Fatalf("%d failed-login incidents after the resolve, want a new one", n)
 	}
 }

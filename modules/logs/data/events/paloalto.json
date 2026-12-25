@@ -1,0 +1,19 @@
+{
+  "id": "paloalto",
+  "title": "Palo Alto Networks (PAN-OS) sign-ins and changes",
+  "source": "https://docs.paloaltonetworks.com/pan-os/11-1/pan-os-admin/monitoring/use-syslog-for-monitoring/syslog-field-descriptions",
+  "kinds": ["paloalto"],
+  "skip": {"csv:3": ["TRAFFIC", "THREAT"]},
+  "rules": [
+    {"type": "signin", "ok": true, "class": "admin", "has": "authenticated for user", "when": {"csv:3": ["SYSTEM"]}, "on": "csv:14", "pattern": "^authenticated for user '(?P<account>.*)'\\.\\s+From: (?P<from>[0-9A-Fa-f.:]*[0-9A-Fa-f:])\\.?$"},
+    {"type": "settings_changed", "change": true, "when": {"csv:3": ["CONFIG"], "csv:12": ["Succeeded"]}, "not": {"csv:9": ["commit", "commit-all"]}, "take": {"account": ["csv:10"], "from": ["csv:7"], "object": ["csv:9+csv:13"]}}
+  ],
+  "samples": [
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,SYSTEM,auth,2817,2026/12/07 08:12:09,,auth-success,,0,0,general,informational,\"authenticated for user 'elena'.   From: 10.0.20.15.\",28102,0x0", "event": {"type": "signin", "ok": true, "class": "admin", "account": "elena", "from": "10.0.20.15"}},
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,SYSTEM,auth,2817,2026/12/07 08:12:09,,auth-success,,0,0,general,informational,\"authenticated for user 'x'. From: 8.8.8.8.'. From: 45.9.1.1.\",28102,0x0", "event": {"type": "signin", "ok": true, "class": "admin", "account": "x'. From: 8.8.8.8.", "from": "45.9.1.1"}},
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,CONFIG,0,2817,2026/12/07 10:22:45,10.0.20.5,vsys1,edit,netadmin,Web,Succeeded,vsys vsys1 address printer-1,\"{ ip-netmask 10.0.20.41; }\",\"{ ip-netmask 10.0.20.51; }\",28128,0x0", "event": {"type": "settings_changed", "account": "netadmin", "from": "10.0.20.5", "object": "edit vsys vsys1 address printer-1"}},
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,CONFIG,0,2817,2026/12/07 10:22:45,10.0.20.5,vsys1,set,netadmin,Web,Succeeded,shared log-settings syslog corp,\"\",\"\",28128,0x0", "event": {"type": "logging_off", "action": "added", "account": "netadmin", "from": "10.0.20.5", "object": "set shared log-settings syslog corp"}},
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,CONFIG,0,2817,2026/12/07 10:22:45,10.0.20.5,vsys1,commit,netadmin,Web,Succeeded,,\"\",\"\",28128,0x0", "none": true},
+    {"line": "<14>Dec  7 08:12:09 PA-HQ 1,2026/12/07 08:12:09,012801087345,TRAFFIC,end,2817,2026/12/07 08:12:09,10.0.20.15,8.8.8.8", "none": true}
+  ]
+}

@@ -38,9 +38,16 @@ CREATE INDEX logs_sec_events_at ON logs_sec_events (at);
 
 CREATE INDEX logs_sec_events_source ON logs_sec_events (source_id, type, at);
 
+-- The latest accepted and refused sign-in of a source, without walking the rows of the other outcome.
+CREATE INDEX logs_sec_events_signin ON logs_sec_events (source_id, ok, at) WHERE type = 'signin';
+
 CREATE INDEX logs_sec_events_actor ON logs_sec_events (actor, at) WHERE actor <> '';
 
 CREATE INDEX logs_sec_events_story ON logs_sec_events (story) WHERE story <> '';
+
+-- The rows that still take lines, by account and outcome: a sign-in of the other outcome ends them. ok is in the key so that a
+-- flood of refused rows of one account is not walked to find no accepted one.
+CREATE INDEX logs_sec_events_open ON logs_sec_events (source_id, who, ok) WHERE fold IS NOT NULL;
 
 -- One row. epoch is random and made with the database: it is part of every story id, so a new logs.db (it is not in the backup) never
 -- repeats the id of an old story. seq is the last change counter handed out, cursor the last one the rules have seen. medium_day and medium_count

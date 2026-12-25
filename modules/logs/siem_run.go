@@ -173,6 +173,11 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 			if name == siemEventIncident && str(m, "kind") == "bad_address" && slices.Contains(cfg.Events, "bad_conn") {
 				return nil
 			}
+			// An incident of what a person did is recorded from its story (below), at each level it reaches: not a second time when notify
+			// opens it. A story is told at every change; only a new level is a record.
+			if name == siemEventIncident && str(m, "kind") == "access" || name == EventStoryChanged && str(m, "rose") == "" {
+				return nil
+			}
 			if name == siemEventFindingUrgency {
 				if to, ok := m["to"].(float64); !ok || to < 1 || to > 2 {
 					return nil
@@ -207,6 +212,10 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 		return newSiemRecord("incident.created", sevOr(str(m, "severity"), "medium"), now(),
 			siemField{Key: "id", CEF: "externalId", Val: str(m, "id")}, siemField{Key: "kind", Val: str(m, "kind")})
 	})
+	on(EventStoryChanged, "alerts", func(m map[string]any) siemRecord {
+		return newSiemRecord("story.raised", sevOr(str(m, "rose"), "medium"), now(),
+			siemField{Key: "id", CEF: "externalId", Val: str(m, "story") + ":" + str(m, "rose")}, siemField{Key: "kind", Val: str(m, "kind")})
+	})
 	on(siemEventHoneypot, "honeypot", func(m map[string]any) siemRecord {
 		return newSiemRecord("honeypot.hit", "high", now(),
 			siemField{Key: "id", CEF: "externalId", Val: str(m, "id")}, siemField{Key: "kind", Val: str(m, "kind")}, siemField{Key: "service", Val: str(m, "service")},
@@ -221,8 +230,13 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 			siemField{Key: "blocked", CEF: "act", Val: strconv.FormatBool(m["blocked"] == true)}, // an event without the key is "false"
 			siemField{Key: "listed_as", Val: str(m, "listed_as")})                                // The listed parent name, "" when a feed lists dest itself
 	})
-	return bus.Subscribe(events.Subscriber{Name: "logs.siem", Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
+	siem := bus.Subscribe(events.Subscriber{Name: "logs.siem", Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
 		Handle: func(ctx context.Context, e events.Event) error { return handlers[e.Name](ctx, e) }})
+	answers := bus.Subscribe(events.Subscriber{Name: "logs.answers", Events: []string{EventIncidentAnswered}, Durable: true, Handle: s.answered})
+	return func() {
+		siem()
+		answers()
+	}
 }
 
 // errSiemStarting is the answer of a SIEM handler while the forwarder is not running yet (the box is starting, the configuration is

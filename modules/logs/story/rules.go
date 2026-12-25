@@ -1,0 +1,1048 @@
+package story
+
+import (
+	"net/netip"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/modules/logs/signature"
+)
+
+// Why a step raised its story: the head of a story says it, and the words are chosen by it.
+const (
+	whyGuessed     = "guessed"    // wrong passwords, then in
+	whySlow        = "slow"       // guessing spread over a day, then in from a new address
+	whyMistyped    = "mistyped"   // the same from an ordinary address: likely the person
+	whyAdmin       = "admin"      // an administrator from the internet
+	whyPlace       = "place"      // a sign-in from a new place
+	whyPlaceOther  = "placeother" // another account after it
+	whyPlaceGuess  = "placeguess"
+	whyChange      = "change"  // a sensitive change
+	whyTwo         = "two"     // two kinds of sensitive change
+	whyOutside     = "outside" // a sensitive change by somebody from the internet
+	whyAfterGuess  = "after"   // a change after a guessed password
+	whySick        = "sick"    // from a computer under an open alarm
+	whyService     = "service" // a program account acted like a person
+	whyStops       = "stops"
+	whyScan        = "scan"
+	whyDoor        = "door"
+	whyInside      = "inside"      // computers inside keep trying wrong passwords
+	whyInsideNames = "insidenames" // many names from one computer
+	whyDenied      = "denied"      // a person said it was not them
+	whyLearned     = "learned"
+)
+
+// Kinds of sensitive step.
+const (
+	kindStops   = "destroy"
+	kindLogs    = "logging"
+	kindAccount = "account"
+	kindRights  = "rights"
+	kindExport  = "export"
+	kindAccess  = "access"
+	kindMgmt    = "mgmt"
+	kindScript  = "script"
+	kindScan    = "scan"
+	kindMoved   = "logchange"
+)
+
+// kindOrder is what a title names first.
+var kindOrder = []string{kindStops, kindLogs, kindAccount, kindRights, kindExport, kindAccess, kindMgmt, kindScript, kindScan, kindMoved}
+
+func kindRank(k string) int {
+	if i := slices.Index(kindOrder, k); i >= 0 {
+		return len(kindOrder) - i
+	}
+	return 0
+}
+
+// The accounts programs run as: no person signs in with them.
+var serviceAccount = regexp.MustCompile(`^(?:www-data|apache2?|nginx|httpd?|nobody|mysql|mariadb|postgres|mongodb|redis|tomcat\d*|jenkins|git|php-fpm|daemon|bin|www|wwwrun)$`)
+
+var adminName = regexp.MustCompile(`(?i)admin|^root$`)
+
+func isChange(t string) bool {
+	switch t {
+	case signature.EventAccountAdded, signature.EventAccountRights, signature.EventSettings, signature.EventAccessOpened,
+		signature.EventConfigExported, signature.EventLoggingOff, signature.EventMgmtChanged, signature.EventScriptAdded,
+		signature.EventServiceAdded, signature.EventVMOff, signature.EventSnapshotRemoved, signature.EventBackupDeleted:
+		return true
+	}
+	return false
+}
+
+func isStop(t string) bool {
+	return t == signature.EventVMOff || t == signature.EventSnapshotRemoved || t == signature.EventBackupDeleted
+}
+
+// plainKind is the kind of sensitive step a change is by its own fields, before anything about who did it.
+func plainKind(r *Row) string {
+	switch r.Type {
+	case signature.EventAccountAdded:
+		if r.Admin || adminName.MatchString(r.Object) {
+			return kindAccount
+		}
+	case signature.EventAccountRights:
+		if isAdminRights(r) {
+			return kindRights
+		}
+	case signature.EventLoggingOff:
+		if r.Action == signature.ActionChanged {
+			return kindMoved
+		}
+		return kindLogs
+	case signature.EventAccessOpened:
+		return kindAccess
+	case signature.EventConfigExported:
+		return kindExport
+	case signature.EventMgmtChanged:
+		return kindMgmt
+	case signature.EventScriptAdded:
+		return kindScript
+	}
+	return ""
+}
+
+func isAdminRights(r *Row) bool {
+	adm := r.Admin || r.Action == signature.ActionGranted || adminName.MatchString(r.Object)
+	return adm && !(r.Action == signature.ActionChanged && !r.Admin)
+}
+
+func copyKey(r *Row) string {
+	return r.Type + "|" + r.Who + "|" + strings.ToLower(r.Object) + "|" + r.Action
+}
+
+// feed holds back what the next lines may explain, then applies the rest.
+func (e *Engine) feed(r Row) {
+	if isChange(r.Type) {
+		// Rows come about in the order of their time: the old ones are at the front.
+		old := 0
+		for old < len(e.originals) && (r.At.Sub(e.originals[old].at) > copySpan || len(e.originals)-old >= maxPairing) {
+			old++
+		}
+		e.originals = e.originals[old:]
+		key := copyKey(&r)
+		if r.Copy {
+			said := func(o original) bool { return o.key == key && r.At.Sub(o.at) <= copySpan }
+			if slices.ContainsFunc(e.originals, said) || e.hold(r, r.At.Add(copyWait), "copy") {
+				e.mark(r.ID, "", nil)
+				return
+			}
+		} else {
+			for _, h := range e.waiting(func(h *Hold) bool { return h.Why == "copy" && h.Key == key }) {
+				e.unhold(h)
+			}
+			e.originals = append(e.originals, original{key, r.At})
+		}
+	}
+	if r.Type == signature.EventLoggingOff && r.Action == signature.ActionAdded {
+		removed := e.waiting(func(h *Hold) bool { return h.Why == "logserver" && h.Row.SourceID == r.SourceID })
+		if len(removed) == 0 {
+			r.Type, r.Action = signature.EventSettings, ""
+		} else {
+			for _, h := range removed {
+				e.unhold(h)
+				h.Row.Action = signature.ActionChanged
+				e.apply(h.Row)
+			}
+			r.Action = signature.ActionChanged
+		}
+	}
+	if r.Type == signature.EventLoggingOff && r.Action == signature.ActionRemoved && !e.cannotWait(r) &&
+		e.hold(r, r.At.Add(serverWait), "logserver") {
+		e.mark(r.ID, "", nil)
+		return
+	}
+	e.apply(r)
+}
+
+// cannotWait says whether a log server taken away is told at once: by somebody from the internet, or who got in.
+func (e *Engine) cannotWait(r Row) bool {
+	a := e.attribute(&r)
+	s := e.story(KindActor, a.key)
+	return e.public(a.addr) || s != nil && s.State.GotIn && r.At.Sub(s.Last) <= gap
+}
+
+// apply is what a row means, once nothing is waited for.
+func (e *Engine) apply(r Row) {
+	a := e.attribute(&r)
+	switch {
+	case r.Type == signature.EventSignin && r.OK:
+		e.accepted(a, &r)
+	case r.Type == signature.EventSignin:
+		e.refused(a, &r)
+	case isChange(r.Type):
+		e.change(a, &r)
+	case r.Type == RowScan:
+		e.scan(a, &r)
+	case r.Type == RowListed:
+		e.listed(a, &r)
+	case r.Type == RowReport:
+		e.report(a, &r)
+	case r.Type == RowAnswer:
+		e.answer(a, &r)
+	case r.Type == RowLearned:
+		e.learned(&r)
+	default:
+		e.mark(r.ID, a.key, nil)
+	}
+}
+
+// find is the story a new event of a person belongs to: the live one, or a high one of the last three days that the person comes back to
+// (live false). An account made in a story belongs to that story.
+func (e *Engine) find(a actor, at time.Time) (s *Story, live bool) {
+	if a.who != "" {
+		if s := e.stories[e.created[a.who]]; s != nil && at.Sub(s.First) <= longLife {
+			return s, true
+		}
+	}
+	s = e.story(KindActor, a.key)
+	if s == nil {
+		return nil, false
+	}
+	life := dayLife
+	if s.Level >= LevelHigh {
+		life = longLife
+	}
+	if at.Sub(s.Last) <= gap && at.Sub(s.First) <= life {
+		return s, true
+	}
+	if s.Level >= LevelHigh && at.Sub(s.First) <= longLife {
+		return s, false
+	}
+	return nil, false
+}
+
+// askedAbout is the story whose open question is about this very sign-in: later ones of the pair join it.
+func (e *Engine) askedAbout(a actor, r *Row) *Story {
+	var found *Story
+	for s := range e.openQuestions {
+		q := s.Question
+		if q.Kind == AskSignin && signature.NormAccount(q.Account) == a.who && q.Address == a.addr && q.SourceID == r.SourceID &&
+			r.At.Sub(q.At) <= askSpan && (found == nil || s.ID < found.ID) {
+			found = s
+		}
+	}
+	return found
+}
+
+// ask puts the question of a story, when there is room for one: no open one about the same account (without account: address) in the last
+// three days, and three new ones a day.
+func (e *Engine) ask(s *Story, kind string, a actor, r *Row) {
+	if s.Question != nil || s.State.Answered != "" || !s.State.Asked.IsZero() || e.askDay[utcDay(r.At)] >= maxAskDay {
+		return
+	}
+	for o := range e.openQuestions {
+		q := o.Question
+		if r.At.Sub(q.At) > askSpan {
+			continue
+		}
+		if a.who != "" && signature.NormAccount(q.Account) == a.who || a.who == "" && q.Account == "" && q.Address == a.addr {
+			return
+		}
+	}
+	e.askDay[utcDay(r.At)]++
+	s.State.Asked = r.At
+	e.asking[s.ID] = true
+	s.Question = &Question{Kind: kind, Account: a.account, Address: a.addr, SourceID: r.SourceID, Class: r.Class, At: r.At}
+}
+
+// keepQuiet remembers what is in no story: it becomes the start of one that follows within the hour.
+func (e *Engine) keepQuiet(a actor, r *Row, kind string, lv Level) {
+	w := e.window(a.key)
+	w.quiet = slices.DeleteFunc(w.quiet, func(x seen) bool { return x.row.ID == r.ID || r.At.Sub(x.row.At) > gap })
+	if len(w.quiet) >= maxWindow {
+		w.quiet = slices.Delete(w.quiet, 0, 1)
+	}
+	c := *r
+	w.quiet = append(w.quiet, seen{&c, kind, lv})
+}
+
+// absorb makes what the person did in the hour before the story part of it.
+func (e *Engine) absorb(s *Story, a actor, r *Row) {
+	w := e.window(a.key)
+	for _, q := range w.quiet {
+		if q.row.ID == r.ID || r.At.Sub(q.row.At) > gap {
+			continue
+		}
+		e.addStep(s, a, q.row, LevelNone)
+		// Where the person came in from the internet, when that was before anything worth telling.
+		if q.row.Type == signature.EventSignin && e.public(a.addr) && s.State.Entry == "" {
+			s.State.Entry, s.State.EntryWho, s.State.Public = q.row.SourceID, q.row.Who, true
+		}
+		if q.kind != "" {
+			addKind(s, Kind{Kind: q.kind, Source: q.row.SourceID})
+		}
+		e.mark(q.row.ID, a.key, s)
+	}
+	w.quiet = nil
+}
+
+func addKind(s *Story, k Kind) (isNew bool) {
+	if slices.ContainsFunc(s.State.Kinds, func(o Kind) bool { return o.Kind == k.Kind }) {
+		return false
+	}
+	s.State.Kinds = append(s.State.Kinds, k)
+	return true
+}
+
+// raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act.
+func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
+	h.Level = lv
+	switch {
+	case lv == LevelNone || lv < s.Level:
+		return
+	case lv == s.Level && (kindRank(h.Kind) <= kindRank(s.State.Head.Kind) || s.State.Head.Why == whyDenied):
+		return
+	}
+	rose := lv > s.Level
+	s.Level, s.State.Head = lv, h
+	if rose && lv >= LevelHigh {
+		e.sightHigh(s, r.At)
+	}
+}
+
+// sightHigh marks the pairs of a story that became high: they are never ordinary by habit.
+func (e *Engine) sightHigh(s *Story, at time.Time) {
+	for _, st := range s.Steps {
+		if st.Type != signature.EventSignin || st.Account == "" || !st.Address.IsValid() || st.Level == LevelNone && !e.public(st.Address) {
+			continue
+		}
+		who := signature.NormAccount(st.Account)
+		pair := who + "@" + st.SourceID
+		e.sight(HabitPair, pair, st.Address.String(), at, HabitInHigh)
+		if _, ok := e.habit(HabitAdmin, pair, st.Address.String()); ok {
+			e.sight(HabitAdmin, pair, st.Address.String(), at, HabitInHigh)
+		}
+	}
+}
+
+// done dresses a story that a row changed and tells the loop.
+func (e *Engine) done(s *Story, a actor, r *Row) {
+	if r.At.After(s.Last) {
+		s.Last = r.At
+	}
+	if s.Level >= LevelMedium {
+		for _, st := range s.Steps {
+			last := st.At
+			if st.Until.After(last) {
+				last = st.Until
+			}
+			if st.Level >= LevelMedium && last.After(s.Weighty) {
+				s.Weighty = last
+			}
+		}
+	}
+	e.describe(s)
+	e.touch(s)
+	e.mark(r.ID, a.key, s)
+}
+
+// comesBack marks the step by which a critical story starts again after an hour of quiet.
+func comesBack(s *Story, at time.Time) bool { return s.Level == LevelCritical && at.Sub(s.Last) > gap }
+
+// ordinaryPair says whether an administrator using this address is how things are.
+func (e *Engine) ordinaryPair(a actor, r *Row) bool {
+	if a.who == "" || !a.addr.IsValid() || a.hidden {
+		return false
+	}
+	if e.w.Known(AskSignin, r.SourceID, a.who, a.addr) {
+		return true
+	}
+	h, ok := e.habit(HabitAdmin, a.who+"@"+r.SourceID, a.addr.String())
+	if !ok || h.Flags&HabitNo != 0 {
+		return false
+	}
+	return h.Flags&HabitYes != 0 || h.Flags&HabitInHigh == 0 && h.Days >= 3 && h.Last.Sub(h.First) >= 7*24*time.Hour
+}
+
+// placeSlot is the habit that counts the places of an account: there are four of them.
+func placeSlot(i int) string { return "#" + strconv.Itoa(i) }
+
+// firstNumber is the habit of the first number of an IPv4 address.
+func firstNumber(a netip.Addr) string {
+	if !a.Is4() {
+		return ""
+	}
+	return "first:" + strconv.Itoa(int(a.As4()[0]))
+}
+
+// newPlace says whether a sign-in of this account from this address is news by where it is.
+func (e *Engine) newPlace(who string, from netip.Addr) bool {
+	// A place that was part of something serious, or that a person refused, is not one the account uses.
+	if h, ok := e.habit(HabitPlace, who, signature.Place(from).String()); ok &&
+		(h.Flags&HabitYes != 0 || h.Flags&(HabitNo|HabitInHigh) == 0) {
+		return false
+	}
+	places := 0
+	for places < 4 {
+		if _, ok := e.habit(HabitPlace, who, placeSlot(places)); !ok {
+			break
+		}
+		places++
+	}
+	switch {
+	case places == 0:
+		return false
+	case places < 4:
+		return true
+	}
+	first := firstNumber(from)
+	_, ok := e.habit(HabitPlace, who, first)
+	return first != "" && !ok
+}
+
+// seePlace records where an account signed in from.
+func (e *Engine) seePlace(who string, from netip.Addr, at time.Time, flags int) {
+	place := signature.Place(from).String()
+	if _, ok := e.habit(HabitPlace, who, place); !ok {
+		for i := range 4 {
+			if _, taken := e.habit(HabitPlace, who, placeSlot(i)); !taken {
+				e.sight(HabitPlace, who, placeSlot(i), at, 0)
+				break
+			}
+		}
+		if first := firstNumber(from); first != "" {
+			e.sight(HabitPlace, who, first, at, 0)
+		}
+	}
+	e.sight(HabitPlace, who, place, at, flags)
+}
+
+func (e *Engine) accepted(a actor, r *Row) {
+	public := e.public(a.addr)
+	source := e.w.Source(r.SourceID)
+	learned := !source.Since.IsZero() && r.At.Sub(source.Since) >= e.set.Learn
+	pair := a.who + "@" + r.SourceID
+
+	from := a.addr // of the person, also through a VPN
+	before := r.RefusedAddr
+	if a.hidden || !r.From.IsValid() {
+		before = r.RefusedWho
+	}
+	many := len(r.Tried) >= 3 || r.MoreTried && len(r.Tried) >= 2
+	known, newAddress := false, false
+	if a.who != "" && from.IsValid() && !a.hidden {
+		h, ok := e.habit(HabitPair, pair, from.String())
+		newAddress = !ok || h.Flags&HabitNo != 0
+		known = e.ordinaryPair(a, r)
+	}
+
+	var lv Level
+	var why string
+	gotIn, ask := false, false
+	switch {
+	case before >= gotInAfter && public:
+		if known && !many {
+			lv, why = LevelMedium, whyMistyped
+			break
+		}
+		lv, why, gotIn, ask = LevelHigh, whyGuessed, true, true
+		if (r.Class == signature.ClassAdmin || r.Class == signature.ClassVPN) && !r.General && !a.hidden {
+			lv = LevelCritical
+		}
+	case before >= gotInAfter && a.hidden:
+		lv, why, gotIn = LevelHigh, whyGuessed, true
+	case before >= gotInAfter:
+		old := !source.Since.IsZero() && r.At.Sub(source.Since) >= 7*24*time.Hour
+		if many || newAddress && old {
+			lv, why, gotIn = LevelHigh, whyGuessed, true
+		}
+	case public && newAddress && !known && (r.RefusedAddrDay >= 3 || r.RefusedWhoDay >= 10):
+		lv, why, ask, before = LevelHigh, whySlow, true, max(r.RefusedAddrDay, r.RefusedWhoDay)
+	}
+	if public && !known {
+		if r.Class == signature.ClassAdmin {
+			admin := LevelMedium
+			if source.AtRisk {
+				admin = LevelHigh
+			}
+			if admin > lv {
+				lv, why = admin, whyAdmin
+			}
+			ask = ask || why != whyMistyped
+		} else if lv == LevelNone && learned && a.who != "" && e.newPlace(a.who, from) {
+			lv, why, ask = LevelMedium, whyPlace, true
+		}
+	}
+
+	s, live := e.find(a, r.At)
+	if asked := e.askedAbout(a, r); s == nil && asked != nil {
+		s = asked
+	}
+	if s != nil && s.State.NewPlace != "" && a.who != "" && a.who != s.State.NewPlace {
+		lv, why = LevelCritical, whyPlaceOther
+	}
+
+	// What was seen is recorded after it was judged.
+	if a.who != "" && from.IsValid() && !a.hidden {
+		flags := 0
+		if lv >= LevelHigh {
+			flags = HabitInHigh
+		}
+		e.sight(HabitPair, pair, from.String(), r.At, flags)
+		if public {
+			if r.Class == signature.ClassAdmin {
+				e.sight(HabitAdmin, pair, from.String(), r.At, flags)
+			}
+			e.seePlace(a.who, from, r.At, flags)
+		}
+	}
+
+	switch {
+	case s == nil && lv == LevelNone:
+		if r.Class == signature.ClassAdmin || public {
+			e.keepQuiet(a, r, "", LevelNone)
+		}
+		e.mark(r.ID, a.key, nil)
+		return
+	case s != nil && !live && lv == LevelNone && !public && r.Class != signature.ClassAdmin:
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	isNew := s == nil
+	if isNew {
+		s = e.open(KindActor, a.key, r)
+		e.absorb(s, a, r)
+	}
+	back := !isNew && (public || gotIn) && comesBack(s, r.At)
+	if gotIn || why == whySlow {
+		if w, ok := e.actors.get(a.key); ok {
+			for _, f := range w.refused {
+				if r.At.Sub(f.At) <= gap {
+					e.addStep(s, a, f, LevelNone)
+					e.mark(f.ID, a.key, s)
+				}
+			}
+		}
+	}
+	step := e.addStep(s, a, r, lv)
+	step.Tell = step.Tell || back
+	s.State.GotIn = s.State.GotIn || gotIn
+	s.State.Public = s.State.Public || public
+	if s.State.Entry == "" && (public || gotIn) {
+		s.State.Entry, s.State.EntryWho = r.SourceID, a.who
+	}
+	if why == whyPlace {
+		s.State.NewPlace = a.who
+	}
+	e.raise(s, lv, Head{Why: why, Account: a.account, Address: a.addr, Source: r.SourceID, Class: r.Class, N: before, Outside: public}, r)
+	if ask && learned && public && lv >= LevelMedium {
+		e.ask(s, AskSignin, a, r)
+	}
+	e.done(s, a, r)
+}
+
+// countRefused puts a refusal into the windows: the actor's of the last hour, and the source's of the last day when it is from the
+// internet.
+func (e *Engine) countRefused(a actor, r *Row) *actorWindow {
+	w := e.window(a.key)
+	w.refused = into(w.refused, r, gap, maxWindow)
+	if e.public(a.addr) {
+		e.door[r.SourceID] = into(e.door[r.SourceID], r, dayLife, maxDoorDay)
+	}
+	return w
+}
+
+func lines(rows []*Row, since time.Time) (n int) {
+	for _, r := range rows {
+		if !r.At.Before(since) {
+			n += r.Count
+		}
+	}
+	return n
+}
+
+func namesTried(rows []*Row) int {
+	var names []string
+	more := false
+	for _, r := range rows {
+		more = more || r.MoreTried
+		for _, t := range r.Tried {
+			if t = signature.NormAccount(t); !slices.Contains(names, t) {
+				names = append(names, t)
+			}
+		}
+		if r.Who != "" && !slices.Contains(names, r.Who) {
+			names = append(names, r.Who)
+		}
+	}
+	if more && len(names) >= 2 {
+		return max(len(names), 3)
+	}
+	return len(names)
+}
+
+func (e *Engine) refused(a actor, r *Row) {
+	w := e.countRefused(a, r)
+	burst := lines(w.refused, r.At.Add(-burstSpan)) >= doorBurst
+	s, _ := e.find(a, r.At)
+	if s == nil {
+		if o := e.story(KindActor, a.key); o != nil && o.State.Guessing && r.At.Sub(o.First) < dayLife {
+			s = o
+		}
+	}
+	if s != nil && s.Kind == KindActor {
+		back := burst && comesBack(s, r.At)
+		step := e.addStep(s, a, r, LevelNone)
+		step.Tell = step.Tell || back
+		if s.State.NewPlace != "" && burst {
+			step.Level = LevelCritical
+			e.raise(s, LevelCritical, Head{Why: whyPlaceGuess, Address: a.addr, Source: r.SourceID, Outside: true}, r)
+		}
+		e.done(s, a, r)
+		return
+	}
+	if e.public(a.addr) {
+		e.tried(a, r, w, burst)
+		return
+	}
+	if !burst {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	n := lines(w.refused, r.At.Add(-gap))
+	if namesTried(w.refused) >= 3 {
+		s = e.open(KindActor, a.key, r)
+		s.State.Guessing = true
+		for _, f := range w.refused {
+			e.addStep(s, a, f, LevelMedium)
+			e.mark(f.ID, a.key, s)
+		}
+		e.raise(s, LevelMedium, Head{Why: whyInsideNames, Address: a.addr, Source: r.SourceID, N: n}, r)
+		e.done(s, a, r)
+		return
+	}
+	// One per source and day: usually a device with an old saved password.
+	key := r.SourceID + "|" + r.At.UTC().Format(time.DateOnly)
+	if s = e.story(KindInside, key); s == nil {
+		s = e.open(KindInside, key, r)
+	}
+	for _, f := range w.refused {
+		e.addStep(s, a, f, LevelMedium)
+		e.mark(f.ID, a.key, s)
+	}
+	e.raise(s, LevelMedium, Head{Why: whyInside, Source: r.SourceID}, r)
+	e.done(s, a, r)
+}
+
+// tried is a refusal from the internet that belongs to no person's story: the sign-in page of the source is being tried.
+func (e *Engine) tried(a actor, r *Row, w *actorWindow, burst bool) {
+	day := e.door[r.SourceID]
+	head := Head{Why: whyDoor, Source: r.SourceID, Outside: true}
+	s := e.story(KindDoor, r.SourceID)
+	if s != nil && r.At.Sub(s.Last) <= longLife {
+		e.addStep(s, a, r, LevelMedium)
+		e.sight(HabitDoor, r.SourceID, "", r.At, 0)
+		e.done(s, a, r)
+		return
+	}
+	if !burst && lines(day, r.At.Add(-dayLife)) < doorDay {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	h, ok := e.habit(HabitDoor, r.SourceID, "")
+	e.sight(HabitDoor, r.SourceID, "", r.At, 0)
+	if ok && r.At.Sub(h.Last) <= doorQuiet {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	s = e.open(KindDoor, r.SourceID, r)
+	first := day
+	if burst {
+		first = w.refused
+	}
+	for _, f := range first {
+		e.addStep(s, a, f, LevelMedium)
+		e.mark(f.ID, a.key, s)
+	}
+	e.raise(s, LevelMedium, head, r)
+	e.done(s, a, r)
+}
+
+// countStop keeps the stops and deletions of one account on a source, and says whether they are many.
+func (e *Engine) countStop(a actor, r *Row) (many bool, earlier []*Row) {
+	who := a.who
+	if who == "" {
+		who = linkAddr(a.addr)
+	}
+	w := e.window("stops:" + r.SourceID + "|" + who)
+	w.stops = into(w.stops, r, stopSpan, maxWindow)
+	// The same stop is written by some devices in more than one way: each way is counted by itself.
+	forms := map[string]map[string]bool{}
+	total, weight := 0, 1
+	for i, x := range w.stops {
+		thing := x.Type + "|" + x.Object
+		if x.Object == "" {
+			thing += "#" + strconv.Itoa(i)
+		}
+		if forms[x.Form] == nil {
+			forms[x.Form] = map[string]bool{}
+		}
+		forms[x.Form][thing] = true
+		total = max(total, len(forms[x.Form]))
+		weight = max(weight, x.Weight)
+	}
+	return total+weight-1 >= stopTotal, w.stops
+}
+
+func (e *Engine) change(a actor, r *Row) {
+	public := e.public(a.addr)
+	s, _ := e.find(a, r.At)
+	got := s != nil && s.State.GotIn
+	outside := public || got
+	pair := a.who + "@" + r.SourceID
+
+	var lv Level
+	var why, kind string
+	var before []*Row // stops that came before this one
+	ordinary := false
+	switch r.Type {
+	case signature.EventAccountAdded:
+		adm := r.Admin || adminName.MatchString(r.Object)
+		if adm || outside {
+			kind = kindAccount
+		}
+		if adm {
+			lv, why = LevelHigh, whyChange
+		}
+	case signature.EventAccountRights:
+		switch {
+		case r.Action == signature.ActionRoot:
+			command := cut(r.Object, 120)
+			h, _ := e.habit(HabitService, pair, command)
+			ordinary = daysBefore(h, r.At) >= scanDays && h.Flags&HabitNo == 0 && !public
+			e.sight(HabitService, pair, command, r.At, 0)
+			if !ordinary {
+				kind, lv, why = kindRights, LevelCritical, whyService
+			}
+		case isAdminRights(r):
+			kind, lv, why = kindRights, LevelHigh, whyChange
+		}
+	case signature.EventLoggingOff:
+		if kind = plainKind(r); kind == kindMoved {
+			lv, why = LevelMedium, whyChange
+		} else {
+			lv, why = LevelHigh, whyChange
+		}
+	case signature.EventAccessOpened:
+		kind, lv, why = kindAccess, LevelMedium, whyChange
+	case signature.EventConfigExported:
+		kind = kindExport
+		to := linkAddr(a.addr)
+		if h, ok := e.habit(HabitExport, pair, to); !ok || h.Flags&HabitNo != 0 {
+			lv, why = LevelMedium, whyChange
+		}
+		e.sight(HabitExport, pair, to, r.At, 0)
+	case signature.EventMgmtChanged:
+		kind = kindMgmt
+	case signature.EventScriptAdded:
+		kind = kindScript
+	case signature.EventVMOff, signature.EventSnapshotRemoved, signature.EventBackupDeleted:
+		if r.Type == signature.EventSnapshotRemoved && !outside {
+			break
+		}
+		many, rows := e.countStop(a, r)
+		hour := strconv.Itoa(r.At.UTC().Hour())
+		h, _ := e.habit(HabitDestroy, pair, hour)
+		ordinary = !public && daysBefore(h, r.At) >= scanDays && h.Flags&HabitNo == 0
+		e.sight(HabitDestroy, pair, hour, r.At, 0)
+		if many && !ordinary {
+			kind, lv, why, before = kindStops, LevelHigh, whyStops, rows
+			if outside || a.computer.IsValid() {
+				lv = LevelCritical
+			}
+		}
+	}
+
+	if kind != "" {
+		kinds := []string{kind}
+		if w, ok := e.actors.get(a.key); ok {
+			for _, q := range w.quiet {
+				if q.kind != "" && r.At.Sub(q.row.At) <= gap {
+					kinds = append(kinds, q.kind)
+				}
+			}
+		}
+		if s != nil {
+			for _, k := range s.State.Kinds {
+				kinds = append(kinds, k.Kind)
+			}
+		}
+		var different []string
+		for _, k := range kinds {
+			if k == kindMoved {
+				k = kindLogs
+			}
+			if k != kindScan && !slices.Contains(different, k) {
+				different = append(different, k)
+			}
+		}
+		switch {
+		case kind != kindMoved && e.underAlarm(a, r, s):
+			lv, why = LevelCritical, whySick
+		case outside && kind == kindMoved:
+			if got {
+				lv = max(lv, LevelHigh)
+			}
+		case outside:
+			lv, why = LevelCritical, whyOutside
+			if !public {
+				why = whyAfterGuess
+			}
+		case kind != kindStops && len(different) >= 2 && lv < LevelHigh:
+			lv, why = LevelHigh, whyTwo
+		}
+		if s != nil && s.State.NewPlace != "" && (kind == kindAccount || kind == kindLogs) {
+			lv = LevelCritical
+		}
+		if serviceAccount.MatchString(a.who) && kind == kindScript && lv < LevelHigh {
+			lv, why = LevelHigh, whyService
+		}
+	}
+	if got && lv < LevelCritical && s.State.Public && r.Type != signature.EventServiceAdded && !ordinary {
+		lv, why = LevelCritical, whyAfterGuess
+	}
+
+	if s == nil && lv == LevelNone {
+		e.keepQuiet(a, r, kind, lv)
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	isNew := s == nil
+	if isNew {
+		s = e.open(KindActor, a.key, r)
+		e.absorb(s, a, r)
+	}
+	for _, x := range before {
+		if x.ID != r.ID {
+			e.addStep(s, a, x, LevelNone)
+			e.mark(x.ID, a.key, s)
+		}
+	}
+	back := !isNew && (kind != "" || public || got) && comesBack(s, r.At)
+	high := s.Level >= LevelHigh
+	step := e.addStep(s, a, r, lv)
+	plain := kind == kindAccount && !r.Admin && !adminName.MatchString(r.Object)
+	newKind := kind != "" && addKind(s, Kind{Kind: kind, Source: r.SourceID, Plain: plain})
+	// The message about a story that was already serious does not say what it does next by itself.
+	step.Tell = step.Tell || back || high && newKind && kind != kindMoved
+	if r.Type == signature.EventAccountAdded {
+		if made := signature.NormAccount(r.Object); made != "" && len(s.State.Created) < 10 && !slices.Contains(s.State.Created, made) {
+			s.State.Created = append(s.State.Created, made)
+			e.created[made] = s.ID
+		}
+	}
+	s.State.Public = s.State.Public || public
+	e.raise(s, lv, Head{Why: why, Kind: kind, Account: a.account, Address: a.addr, Source: r.SourceID,
+		Object: r.Object, Outside: outside}, r)
+	e.done(s, a, r)
+}
+
+// underAlarm says whether the computer a change came from is itself under an open alarm.
+func (e *Engine) underAlarm(a actor, r *Row, except *Story) bool {
+	from := r.From
+	if !from.IsValid() || a.hidden || e.public(from) {
+		return false
+	}
+	id := ""
+	if except != nil {
+		id = except.ID
+	}
+	if e.w.Alarmed(from, id) {
+		return true
+	}
+	// Stories of this pass are not incidents yet.
+	for other := range e.dirty {
+		s := e.stories[other]
+		if s != nil && other != id && s.Level >= LevelHigh && r.At.Sub(s.Last) <= longLife && (s.Address == from || slices.Contains(s.Inside, from)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Engine) scan(a actor, r *Row) {
+	from := r.From
+	if !from.IsValid() || e.w.Own(from) || e.w.Shared(from) || e.w.Server(from) {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	s, _ := e.find(a, r.At)
+	outside := e.public(a.addr) || a.computer.IsValid() || s != nil && s.State.Public
+	computer := signature.ActorAddr(from).String()
+	h, ok := e.habit(HabitScan, computer, "")
+	ordinary := e.w.Known(AskScan, r.SourceID, "", from) || ok && h.Flags&HabitNo == 0 && (h.Flags&HabitYes != 0 || daysBefore(h, r.At) >= scanDays)
+	e.sight(HabitScan, computer, "", r.At, 0)
+	if ordinary && !outside {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	lv, why := LevelCritical, whyScan
+	if !outside {
+		lv = LevelHigh
+		if since := e.w.Source(r.SourceID).Since; since.IsZero() || r.At.Sub(since) < e.set.LearnScan {
+			lv = LevelMedium
+		}
+		if s != nil && s.State.NewPlace != "" {
+			lv = LevelCritical
+		}
+	}
+	isNew := s == nil
+	if isNew {
+		s = e.open(KindActor, a.key, r)
+		e.absorb(s, a, r)
+	}
+	back := !isNew && comesBack(s, r.At)
+	high := s.Level >= LevelHigh
+	step := e.addStep(s, a, r, lv)
+	newKind := addKind(s, Kind{Kind: kindScan, Source: r.SourceID})
+	step.Tell = step.Tell || back || high && newKind
+	e.raise(s, lv, Head{Why: why, Kind: kindScan, Account: a.account, Address: a.addr, Source: r.SourceID,
+		N: r.Targets, Outside: outside}, r)
+	if !outside {
+		q := a
+		q.addr = from
+		e.ask(s, AskScan, q, r)
+	}
+	e.done(s, a, r)
+}
+
+// listed puts a connection to a listed address into the story of who made it, for context only: it never raises the story, never keeps it
+// alive and never names it (the incident of the address does that).
+func (e *Engine) listed(a actor, r *Row) {
+	s, live := e.find(a, r.At)
+	if s == nil || !live || r.Listed == nil {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	e.addStep(s, a, r, LevelNone)
+	e.touch(s)
+	e.mark(r.ID, a.key, s)
+}
+
+// pairHabits records what a person said about an account and an address.
+func (e *Engine) pairHabits(who, source string, addr netip.Addr, at time.Time, flag int) {
+	if who == "" || !addr.IsValid() {
+		return
+	}
+	pair := who + "@" + source
+	e.sight(HabitPair, pair, addr.String(), at, flag)
+	e.sight(HabitAdmin, pair, addr.String(), at, flag)
+	if e.public(addr) {
+		e.seePlace(who, addr, at, flag)
+	}
+}
+
+func (e *Engine) report(a actor, r *Row) {
+	s, _ := e.find(a, r.At)
+	if s == nil {
+		s = e.open(KindActor, a.key, r)
+	}
+	e.pairHabits(a.who, r.SourceID, a.addr, r.At, HabitNo)
+	if a.who != "" {
+		if _, ok := e.habit(HabitExport, a.who+"@"+r.SourceID, linkAddr(a.addr)); ok {
+			e.sight(HabitExport, a.who+"@"+r.SourceID, linkAddr(a.addr), r.At, HabitNo)
+		}
+	}
+	if from := r.From; from.IsValid() {
+		computer := signature.ActorAddr(from).String()
+		if _, ok := e.habit(HabitScan, computer, ""); ok {
+			e.sight(HabitScan, computer, "", r.At, HabitNo)
+		}
+	}
+	e.addStep(s, a, r, LevelCritical)
+	s.Question = nil
+	account := a.account
+	if !r.OK && r.Class != "" {
+		account = "" // a refused sign-in: the name was only tried
+	}
+	e.raise(s, LevelCritical, Head{Why: whyDenied, Account: account, Address: a.addr, Source: r.SourceID}, r)
+	e.done(s, a, r)
+}
+
+func (e *Engine) answer(a actor, r *Row) {
+	if r.Answer == nil {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	s := e.stories[r.Answer.Story]
+	pairs := []PairRef{{Who: a.who, Address: a.addr, SourceID: r.SourceID}}
+	scanned := netip.Addr{}
+	if s != nil {
+		if q := s.Question; q != nil {
+			pairs = []PairRef{{Who: signature.NormAccount(q.Account), Address: q.Address, SourceID: q.SourceID}}
+			if q.Kind == AskScan {
+				pairs, scanned = nil, q.Address
+			}
+			if q.Kind == AskLearned {
+				pairs = s.State.Pairs
+			}
+		} else {
+			pairs = nil
+		}
+	}
+	flag := 0
+	switch r.Answer.Value {
+	case AnswerYes:
+		flag = HabitYes
+	case AnswerNo:
+		flag = HabitNo
+	}
+	if flag != 0 {
+		for _, p := range pairs {
+			e.pairHabits(p.Who, p.SourceID, p.Address, r.At, flag)
+		}
+		if scanned.IsValid() {
+			e.sight(HabitScan, scanned.String(), "", r.At, flag)
+		}
+	}
+	if s == nil {
+		e.mark(r.ID, a.key, nil)
+		return
+	}
+	s.Question, s.State.Answered = nil, r.Answer.Value
+	if flag != 0 {
+		row := *r
+		if row.Account == "" {
+			row.Account, row.From = s.Account, s.Address
+		}
+		lv := LevelNone
+		if flag == HabitNo {
+			lv = LevelCritical
+		}
+		e.addStep(s, a, &row, lv)
+		if flag == HabitNo {
+			e.raise(s, lv, Head{Why: whyDenied, Account: s.Account, Address: s.Address, Source: s.Source}, r)
+		}
+	}
+	e.describe(s)
+	e.touch(s)
+	e.mark(r.ID, a.key, s)
+}
+
+// learned asks once about everybody who signed in from the internet while a source was being learned.
+func (e *Engine) learned(r *Row) {
+	pairs := e.w.Pairs(r.SourceID)
+	e.sight(HabitLearned, r.SourceID, "", r.At, 0)
+	if len(pairs) == 0 || e.story(KindLearned, r.SourceID) != nil {
+		e.mark(r.ID, "", nil)
+		return
+	}
+	s := e.open(KindLearned, r.SourceID, r)
+	for i, p := range pairs[:min(len(pairs), MaxSteps)] {
+		s.State.Pairs = append(s.State.Pairs, PairRef{Who: p.Who, Address: p.From, SourceID: r.SourceID})
+		s.Steps = append(s.Steps, Step{Key: "p" + strconv.Itoa(i), At: p.First, Until: p.Last, N: max(p.Days, 1), Type: signature.EventSignin,
+			Level: LevelMedium, Text: pairText(p, e.w), Account: clean(p.Who, 64), Address: p.From, SourceID: r.SourceID})
+	}
+	s.Sources = []string{r.SourceID}
+	e.raise(s, LevelMedium, Head{Why: whyLearned, Source: r.SourceID, N: len(s.Steps)}, r)
+	s.State.Asked = r.At
+	e.askDay[utcDay(r.At)]++
+	e.asking[s.ID] = true
+	s.Question = &Question{Kind: AskLearned, SourceID: r.SourceID, At: r.At}
+	e.done(s, actor{}, r)
+}

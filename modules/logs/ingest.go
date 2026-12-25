@@ -188,7 +188,6 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		s.wakeStories()
 	}
 	s.announceIOC(ctx, fresh)
-	s.announceAuth(ctx, sigs.auth, names, senders)
 	if s.cfg.Received != nil {
 		out := make([]StoredLine, len(keep))
 		for i, l := range keep {

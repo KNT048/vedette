@@ -72,7 +72,6 @@ type sigBatch struct {
 	addrs  map[bucketKey]addrGroup // the remote addresses of the lines, by the same key as bucket
 	commit *pendingUpdate          // what storeAddrs leaves in memory once the batch is stored
 	conns  map[connKey]connObs     // the connections the lines are about, the first line of each
-	auth   []authObs               // the login lines that name a remote address (authfail.go), in receive order
 	events []secLine               // what the lines say happened, in receive order
 	unread map[secSourceHour]int   // the lines of a source whose format is known that nothing could read
 }
@@ -100,7 +99,7 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 		} else if !r.Read && s.reads(kind) == signature.ReadsChanges {
 			b.unread[secSourceHour{l.SourceID, l.At.Unix() / 3600}]++
 		}
-		if c := r.Inside; c.Dst.IsValid() && s.scanned != nil && !never(c.Src) {
+		if c := r.Inside; c.Dst.IsValid() && !never(c.Src) {
 			if n := s.scanned(c, l.At); n > 0 {
 				b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, targets: n, ev: signature.Event{Type: story.RowScan, From: c.Src.Unmap()}})
 			}
@@ -130,9 +129,6 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 				b.addrs[bk] = g
 			}
 			g[r.Remote]++
-			if class, user, ok := authLine(r.Signature, r.Bounded, l.Text); ok && len(b.auth) < MaxBatch {
-				b.auth = append(b.auth, authObs{l.SourceID, r.Remote, l.At, class, user})
-			}
 		}
 		if c := r.Conn; c.Local.IsValid() && !never(c.Local) { // the box, its gateway and a decoy are not a device that made a connection
 			for _, d := range c.Dests {

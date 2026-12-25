@@ -419,6 +419,8 @@ func Jobs(svc *Service) []jobs.Job {
 		{Module: ModuleID, Name: "syslog", Every: SyslogRetry, Run: svc.runSyslog, LongLived: "holds the syslog ports while the module is on"},
 		// Not housekeeping either: it announces, so it runs only while the module is on (SYS-5).
 		anomalyJob(svc),
+		// Not housekeeping: it announces (SYS-5). The one writer of the stories (stories.go).
+		{Module: ModuleID, Name: "stories", Every: SyslogRetry, Run: svc.runStories, LongLived: "reads new events as they come while the module is on"},
 		// Not housekeeping: it sends data out, so it runs only while the module is on (SYS-5, FORBID-3).
 		{Module: ModuleID, Name: "siem", Every: SyslogRetry, Run: svc.runSiem, LongLived: "forwards records as they come while the module is on"},
 	}

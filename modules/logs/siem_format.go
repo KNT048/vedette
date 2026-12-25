@@ -184,6 +184,8 @@ func siemTitle(name string) string {
 		return "Finding status changed"
 	case "incident.created":
 		return "Incident opened"
+	case "story.raised":
+		return "Sign-ins and changes reached a new level"
 	case "honeypot.hit":
 		return "Trap touched"
 	case "ioc.hit":

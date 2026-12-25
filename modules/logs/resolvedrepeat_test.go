@@ -41,50 +41,6 @@ func (f *fakeIncidents) since(_ context.Context, event string, data any, since t
 	return ok && !at.Before(since), nil
 }
 
-// A person resolved the failed-login incident while the guessing goes on inside the dedupe time: the next failure past the threshold
-// opens a new incident, once; while that one is open the failures only count. The same holds for the incident of an accepted login.
-func TestAuthFail_ARepeatAfterTheIncidentWasResolvedOpensANewOne(t *testing.T) {
-	t.Parallel()
-	e, src, p := authEnv(t)
-	inc := &fakeIncidents{}
-	e.svc.cfg.Incidents = inc.since
-	for range AuthFailThreshold {
-		e.ingest(src, failedPassword("root", attacker))
-	}
-	e.advance(time.Second)
-	e.ingest(src, failedPassword("root", attacker))
-	if len(p.summaries) != 1 {
-		t.Fatalf("%d incidents while the first is open, want 1", len(p.summaries))
-	}
-	e.advance(time.Second)
-	inc.resolve("auth:"+attacker, *e.clock)
-	e.advance(time.Second)
-	e.ingest(src, failedPassword("root", attacker), failedPassword("admin", attacker))
-	if len(p.summaries) != 2 || p.summaries[1].Target != "auth:"+attacker {
-		t.Fatalf("after the resolve: %+v, want a second incident of the same address", p.summaries)
-	}
-	e.advance(time.Second)
-	e.ingest(src, failedPassword("root", attacker))
-	if len(p.summaries) != 2 {
-		t.Fatalf("%d incidents while the new one is open, want 2", len(p.summaries))
-	}
-
-	accepted := "Nov  9 10:01:00 web1 sshd[9]: Accepted password for root from " + attacker + " port 5 ssh2"
-	e.ingest(src, accepted)
-	e.advance(time.Second)
-	e.ingest(src, accepted)
-	if len(p.summaries) != 3 || p.summaries[2].Target != "auth:"+attacker+" accepted" {
-		t.Fatalf("accepted logins: %+v, want one incident of the acceptance", p.summaries)
-	}
-	e.advance(time.Second)
-	inc.resolve("auth:"+attacker+" accepted", *e.clock)
-	e.advance(time.Second)
-	e.ingest(src, accepted)
-	if len(p.summaries) != 4 || p.summaries[3].Target != "auth:"+attacker+" accepted" || p.summaries[3].Severity != "high" {
-		t.Fatalf("an accepted login after its incident was resolved: %+v", p.summaries)
-	}
-}
-
 // A device meets a listed address again inside the 24-hour dedupe after a person resolved the bad-connection incident: the connection is
 // a new hit (stored, announced: notify opens a new incident), once; while that incident is open the connections are repeats again.
 // Without a resolve nothing more is stored for 24 hours.

@@ -225,6 +225,9 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 	if err != nil {
 		return err
 	}
+	if n.After > 0 {
+		n.NotBefore = now.Add(n.After)
+	}
 	raw, err := json.Marshal(n)
 	if err != nil {
 		return fmt.Errorf("notify: encode notice: %w", err)
@@ -555,6 +558,8 @@ func (s *Service) claim(ctx context.Context, now time.Time) ([]claim, error) {
 			for _, r := range list {
 				rowOf[r.notice.ID], triesOf[r.notice.ID] = r.id, r.attempts
 				switch {
+				case r.notice.NotBefore.After(now): // its pause is not over, even if the quiet hours it would end in have not begun
+					seen[r.notice.ID] = true
 				case r.reason == "quiet":
 					heldN = append(heldN, r.notice)
 				case r.reason == "group" && r.attempts == 0: // queued by an earlier build for its grouping window (gone): it goes now

@@ -650,3 +650,21 @@ func TestANoticeAboutLaterDevicesThatFallsDueInQuietHoursWaitsForTheirEnd(t *tes
 	e.clock.Add(50 * time.Minute)
 	wantMessages(t, e.told(&seen), 1, "pc-2")
 }
+
+// The same notice queued before quiet hours start: the pause is kept, and one notice goes on collecting the devices.
+func TestANoticeAboutLaterDevicesQueuedBeforeQuietHoursIsNotSentBeforeThem(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.rules(notify.Quiet{Enabled: true, From: "10:05", To: "11:00"}) // now is 10:00
+	e.pubBadAddress(badEvent("high", "w", "pc-1"))
+	wantMessages(t, e.told(&seen), 1)
+	e.clock.Add(2 * time.Minute)
+	e.pubBadAddress(badEvent("high", "w", "pc-2")) // due at 10:10
+	wantMessages(t, e.told(&seen), 0)              // flushed at once, quiet hours not begun
+	e.clock.Add(time.Minute)
+	e.pubBadAddress(badEvent("high", "w", "pc-3"))
+	wantMessages(t, e.told(&seen), 0)
+	e.clock.Add(time.Hour)
+	wantMessages(t, e.told(&seen), 1, "pc-2", "pc-3")
+}

@@ -112,12 +112,17 @@ func (f *fakeIncidents) resolve(source, target string, at time.Time) {
 
 // recorder keeps the alerts announced by committed writes, as the event log announces them.
 type recorder struct {
-	mu  sync.Mutex
-	db  *store.DB
-	got []AlertEvent
+	fail error // returned once instead of keeping the event: the flush's write fails
+	mu   sync.Mutex
+	db   *store.DB
+	got  []AlertEvent
 }
 
 func (r *recorder) AddTx(_ context.Context, tx *sql.Tx, e events.Event) error {
+	if err := r.fail; err != nil {
+		r.fail = nil
+		return err
+	}
 	r.db.AfterCommit(tx, func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -523,7 +528,7 @@ func TestARepeatAtAnAffectedDeviceRaisesTheIncident(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.5"), fortiLine("198.51.100.9", "10.0.10.21"))
-	if len(e.ev.got) != 1 || e.ev.got[0].Severity != "critical" {
+	if len(e.ev.got) != 1 || e.ev.got[0].Severity != "critical" || deviceIDs(e.ev.got[0]) != "a-nas,a-app" {
 		t.Fatalf("same flush: %+v", e.ev.got)
 	}
 	e2 := newEnv(t)
@@ -536,6 +541,140 @@ func TestARepeatAtAnAffectedDeviceRaisesTheIncident(t *testing.T) {
 	}
 	if !slices.Equal(sev, []string{"medium", "critical"}) || e2.ev.got[0].Target != e2.ev.got[1].Target {
 		t.Fatalf("across flushes: %v %+v", sev, e2.ev.got)
+	}
+}
+
+func deviceIDs(ev AlertEvent) string {
+	var out []string
+	for _, d := range ev.Devices {
+		out = append(out, d.ID)
+	}
+	return strings.Join(out, ",")
+}
+
+// The same attacker and rule at another device in the same hour: the incident must name it, so it is announced, with that device
+// alone. The same device again is not.
+func TestASecondVictimIsAnnouncedOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.5"))
+	e.now = e.now.Add(5 * time.Minute)
+	e.offer(0, fortiLine("198.51.100.9", "10.0.10.10"), fortiLine("198.51.100.9", "10.0.10.5"))
+	if len(e.ev.got) != 2 || deviceIDs(e.ev.got[1]) != "a-dc" || !strings.Contains(e.ev.got[1].Title, "dc-01") {
+		t.Fatalf("second victim: %+v", e.ev.got)
+	}
+	e.now = e.now.Add(5 * time.Minute)
+	e.offer(0, fortiLine("198.51.100.9", "10.0.10.10"), fortiLine("198.51.100.9", "10.0.10.5"))
+	if len(e.ev.got) != 2 {
+		t.Fatalf("the same victims again: %+v", e.ev.got)
+	}
+}
+
+// The higher severity of a key stays: a medium victim after a critical one announces its device and nothing lowers, so the first
+// victim is not announced again.
+func TestAMediumVictimAfterACriticalOneKeepsTheKeysSeverity(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.21"))
+	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.5"))
+	e.offer(0, fortiLine("198.51.100.9", "10.0.10.21"))
+	if len(e.ev.got) != 2 || e.ev.got[1].Severity != "medium" || deviceIDs(e.ev.got[1]) != "a-app" {
+		t.Fatalf("%+v", e.ev.got)
+	}
+}
+
+// sweepInventory knows a device at every address of 10.0.20.0/24.
+type sweepInventory struct{ fakeInventory }
+
+func (sweepInventory) DevicesAt(_ context.Context, ips []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, ip := range ips {
+		if k, ok := strings.CutPrefix(ip, "10.0.20."); ok {
+			out[ip] = "a-s" + k
+		}
+	}
+	return out, nil
+}
+
+func (sweepInventory) Names(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		out[id] = "host-" + id
+	}
+	return out, nil
+}
+
+// One sweep over 150 devices: an event names at most 20, at most 100 are told for the key, and another attacker is still
+// announced.
+func TestASweepOverManyDevicesLeavesOtherAttackersTheirAnnouncements(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.svc.cfg.Inventory = sweepInventory{}
+	ts := store.FormatTS(e.now)
+	for k := range 150 {
+		e.exec(`INSERT INTO inv_asset (id, kind, origin, first_seen, last_seen) VALUES (?, 'server', 'manual', ?, ?)`, "a-s"+strconv.Itoa(k), ts, ts)
+	}
+	for flush := range 5 {
+		var lines [][2]string
+		for k := range 30 {
+			lines = append(lines, fortiLine("198.51.100.9", "10.0.20."+strconv.Itoa(flush*30+k)))
+		}
+		e.offer(0, lines...)
+		e.now = e.now.Add(time.Minute)
+	}
+	named := map[string]bool{}
+	for _, ev := range e.ev.got {
+		if len(ev.Devices) > 20 {
+			t.Fatalf("an event with %d devices", len(ev.Devices))
+		}
+		for _, d := range ev.Devices {
+			named[d.ID] = true
+		}
+	}
+	if len(e.ev.got) != 5 || len(named) != 100 {
+		t.Fatalf("%d events naming %d devices", len(e.ev.got), len(named))
+	}
+	e.offer(0, fortiLine("192.0.2.7", "10.0.10.5"))
+	if n := len(e.ev.got); n != 6 || e.ev.got[n-1].Source != "192.0.2.7" {
+		t.Fatalf("another attacker: %+v", e.ev.got[n-1])
+	}
+}
+
+// Announcements for further victims have a budget of their own of the same size.
+func TestFurtherVictimsHaveABudgetOfTheirOwn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	var first, second [][2]string
+	for i := range AlertEventsPerHour {
+		src := "198.51.100." + strconv.Itoa(i+1)
+		first, second = append(first, fortiLine(src, "10.0.10.5")), append(second, fortiLine(src, "10.0.10.10"))
+	}
+	e.offer(2*time.Minute, first...)
+	e.offer(time.Minute, second...)
+	if n := len(e.ev.got); n != 2*AlertEventsPerHour {
+		t.Fatalf("%d announced, want both budgets", n)
+	}
+	e.offer(0, fortiLine("198.51.100.1", "10.0.10.113"), fortiLine("192.0.2.7", "10.0.10.5"))
+	if n := len(e.ev.got); n != 2*AlertEventsPerHour+1 || e.ev.got[n-1].Source != "ids" {
+		t.Fatalf("%d announced, last %+v: want only the hour's summary", n, e.ev.got[n-1])
+	}
+}
+
+// A flush whose write fails announces the second victim when it is tried again.
+func TestAFailedWriteDoesNotMarkAVictimTold(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.5"))
+	e.ev.fail = errors.New("disk full")
+	e.svc.Offer(t.Context(), []Line{{Kind: "fortigate", At: e.now, Text: fortiLine("198.51.100.9", "10.0.10.10")[1]}})
+	if err := e.svc.Flush(t.Context()); err == nil {
+		t.Fatal("the flush did not fail")
+	}
+	if err := e.svc.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.ev.got) != 2 || deviceIDs(e.ev.got[1]) != "a-dc" {
+		t.Fatalf("%+v", e.ev.got)
 	}
 }
 

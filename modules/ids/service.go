@@ -139,11 +139,21 @@ type Service struct {
 	ann   annState
 }
 
-// told is the last announcement of an incident key in the hour: its severity rank and the time.
+// told is what was announced for an incident key in the hour: the highest severity rank, the time of the last announcement and the
+// devices announced (at most maxToldDevices). A new value replaces it on every change and its slice is never written again, so the
+// budget of a write that fails stays as it was.
 type told struct {
-	rank int
-	at   time.Time
+	rank    int
+	at      time.Time
+	devices []string
 }
+
+const (
+	// maxEventDevices is the most devices one announcement names: notify refuses an event with more.
+	maxEventDevices = 20
+	// maxToldDevices is the most devices announced for a key in the hour: the most its incident holds.
+	maxToldDevices = 100
+)
 
 // NewService checks the config and returns the service.
 func NewService(cfg Config) (*Service, error) {
@@ -306,11 +316,13 @@ func (s *Service) Flush(ctx context.Context) error {
 	return nil
 }
 
-// annState is the hourly announcement budget: the clock hour, how many alerts were announced in it, the severity and time each key
-// was announced with, how many were left out, and the severity and time of the hour's summary (sumRank -1: none yet).
+// annState is the hourly announcement budget: the clock hour, how many alerts were announced in it, how many repeats of a key for
+// further devices, what each key was announced with, how many were left out, and the severity and time of the hour's summary
+// (sumRank -1: none yet).
 type annState struct {
 	hour    int64
 	sent    int
+	again   int
 	told    map[string]told
 	left    int
 	sumRank int
@@ -442,13 +454,16 @@ var severityRank = map[string]int{"info": 0, "low": 1, "medium": 2, "high": 3, "
 // hour is appended, so each hour that overflows is its own incident.
 const summaryTarget = "more intrusion alerts"
 
-// announce writes ids.alert.detected in tx, the flush's write, for the alerts it stored, in a fixed order: the most severe first
-// (critical: the attacked device is affected by a CVE the alert names), then the newest, then by source address, incident target and
-// alert. An incident key already announced in this clock hour with the same or a higher severity is not announced again while its
-// incident is open (its alert row counts the events); once a person or Vedette resolved that incident, the repeat is a new incident and
-// is announced again. One whose severity rose is, so notify raises the incident. At most AlertEventsPerHour announcements a clock hour;
-// past it, one summary incident for the hour with the highest severity left out. It returns the budget as it is once tx commits; the
-// budget kept in the service changes only then (a write tried again announces the same).
+// announce writes ids.alert.detected in tx, the flush's write, for the alerts it stored, one event per incident key, in a fixed
+// order: the most severe first (critical: the attacked device is affected by a CVE the alert names), then the newest, then by source
+// address, incident target and alert. The event has the words of the key's most severe alert and the devices of all of them that were
+// not announced for the key in this clock hour. A key already announced in the hour with the same or a higher severity is announced
+// again only for such a device (notify adds it to the incident and tells it), and these repeats have a budget of their own, so one
+// sweep over many devices does not use up the announcements of other attackers. Once a person or Vedette resolved the key's
+// incident, the repeat is a new incident and is announced again. One whose severity rose is, so notify raises the incident. At most
+// AlertEventsPerHour announcements a clock hour of each kind; past it, one summary incident for the hour with the highest severity
+// left out. It returns the budget as it is once tx commits; the budget kept in the service changes only then (a write tried again
+// announces the same).
 func (s *Service) announce(ctx context.Context, tx *sql.Tx, rows []stored) (annState, error) {
 	s.annMu.Lock()
 	st := s.ann
@@ -467,37 +482,49 @@ func (s *Service) announce(ctx context.Context, tx *sql.Tx, rows []stored) (annS
 	if hour != st.hour || st.told == nil {
 		st = annState{hour: hour, told: map[string]told{}, sumRank: -1}
 	}
-	var send []AlertEvent
-	left, leftSev := 0, "info"
-	sent := map[string]bool{}  // the keys announced in this flush
-	again := map[string]bool{} // whether the incident of a key was resolved since its announcement, asked once a flush
+	var keys []string // in the order of their most severe alert
+	byKey := map[string][]AlertEvent{}
 	for _, ev := range evs {
 		key := ev.Source + "\x00" + ev.Target
-		rank := severityRank[ev.Severity]
-		if t, ok := st.told[key]; ok && t.rank >= rank {
-			// A repeat waits while its incident is open; once the incident was resolved since the announcement, the repeat is a new
-			// incident and is announced again (within the budget below). A key announced in this flush is not asked again.
-			if sent[key] {
-				continue
-			}
-			res, asked := again[key]
-			if !asked {
-				res = s.resolvedSince(ctx, ev, t.at)
-				again[key] = res
-			}
-			if !res {
-				continue
-			}
+		if byKey[key] == nil {
+			keys = append(keys, key)
 		}
-		if st.sent >= AlertEventsPerHour {
+		byKey[key] = append(byKey[key], ev)
+	}
+	var send []AlertEvent
+	left, leftSev := 0, "info"
+	for _, key := range keys {
+		group := byKey[key]
+		rank := severityRank[group[0].Severity]
+		t, ok := st.told[key]
+		if ok && s.resolvedSince(ctx, group[0], t.at) {
+			t, ok = told{}, false // a new incident: every device is news to it
+		}
+		repeat := ok && rank <= t.rank // announced already: only further devices are news
+		ev, devices := newDevices(group, t.devices)
+		if repeat && len(devices) == 0 {
+			continue
+		}
+		spent := &st.sent
+		if repeat {
+			spent = &st.again
+		}
+		if *spent >= AlertEventsPerHour {
 			left++
 			if rank > severityRank[leftSev] {
-				leftSev = ev.Severity
+				leftSev = group[0].Severity
 			}
 			continue
 		}
-		st.sent++
-		st.told[key], sent[key] = told{rank, now}, true
+		*spent++
+		ids := make([]string, len(devices))
+		for i, d := range devices {
+			ids[i] = d.ID
+		}
+		st.told[key] = told{rank: max(rank, t.rank), at: now, devices: slices.Concat(t.devices, ids)}
+		if len(devices) > 0 { // a rise without a further device keeps the alert's own
+			ev.Devices = devices
+		}
 		send = append(send, ev)
 	}
 	if severityRank[leftSev] < severityRank["medium"] {
@@ -535,6 +562,26 @@ func (s *Service) summaryEvent(hour int64, total int, sev string) AlertEvent {
 	return AlertEvent{Source: "ids", Target: summaryTarget + " " + strconv.FormatInt(hour, 10), Title: title, What: what,
 		Action:   "Open Intrusion detection and read the alerts of the last 24 hours, the most severe first.",
 		Severity: sev, Link: "/detection", At: s.now(), Devices: []DeviceRef{}}
+}
+
+// newDevices is the devices of the alerts of a key that are not in known, at most as many as one event names and as the key may
+// still announce, and the alert whose words go with them: the most severe one, of those the first that brings one of the devices.
+func newDevices(group []AlertEvent, known []string) (AlertEvent, []DeviceRef) {
+	room := max(0, min(maxEventDevices, maxToldDevices-len(known)))
+	devices := []DeviceRef{}
+	pick := -1
+	for i, ev := range group {
+		for _, d := range ev.Devices {
+			if len(devices) == room || slices.Contains(known, d.ID) || slices.ContainsFunc(devices, func(x DeviceRef) bool { return x.ID == d.ID }) {
+				continue
+			}
+			devices = append(devices, d)
+			if pick < 0 && ev.Severity == group[0].Severity {
+				pick = i
+			}
+		}
+	}
+	return group[max(pick, 0)], devices
 }
 
 // resolvedSince asks notify whether the incident of ev was resolved at or after since with none of its key open (Incidents.ResolvedSince).

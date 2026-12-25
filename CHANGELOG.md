@@ -50,6 +50,10 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Findings opens at once again, also right after a restart: the list it opens on (the most urgent status with something in it) is kept ready like the rest of the page.
 - After an update that reads the stored CVE records again, only the records that now read differently are written and matched again, and the re-read takes about 40 % less time.
 - The database's write-ahead log file no longer stays at its largest size, which was hundreds of MB on a new box: it goes back to 64 MB once its content is in the database.
+- A box of 4 GB with many devices no longer has Vedette stopped by the system for its memory while every device is matched, again after each restart: the program leaves room for the database's own memory and copies far less of the database into it.
+- After a reboot Vedette answers sooner: it reads its database file once in order before checking it. The check alone took about 20 seconds on a SATA SSD and many minutes on a hard disk.
+- When one person changes a finding, the others no longer wait for the lists to be computed again: they see the list they have, marked as being updated, and only the person who made the change waits. Requests for the same list share one computation.
+- Memory no longer grows with every pull that changes many CVEs until the twice-daily rebuild.
 - A product a person typed on a device and then removed no longer counts as patched by Vedette: its findings close as that person's word that it is not installed.
 - The report says again when Vedette began keeping findings inside its period, instead of counting everything it found as new.
 - Copy buttons work on plain http and say when the browser refuses.

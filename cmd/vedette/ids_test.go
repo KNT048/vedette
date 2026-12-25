@@ -135,8 +135,8 @@ func TestWiringFirewallIPSEventRaisesAnIntrusionIncidentAndTheFindingIsUnderAtta
 	if at(ov, "watchers", 1, "id") != "logs" || at(ov, "watchers", 1, "state") != "watching" {
 		t.Errorf("logs watcher %v", at(ov, "watchers", 1))
 	}
-	if at(ov, "kinds", 4, "kind") != "intrusion" || at(ov, "kinds", 4, "incidents") != float64(2) || at(ov, "kinds", 4, "new") != float64(2) {
-		t.Errorf("intrusion kind %v", at(ov, "kinds", 4))
+	if at(ov, "kinds", 5, "kind") != "intrusion" || at(ov, "kinds", 5, "incidents") != float64(2) || at(ov, "kinds", 5, "new") != float64(2) {
+		t.Errorf("intrusion kind %v", at(ov, "kinds", 5))
 	}
 
 	s.setModule("ids", false)

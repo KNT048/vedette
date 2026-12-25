@@ -119,3 +119,31 @@ func TestALogRunOnAModelInsideTheNetworkWaitsLonger(t *testing.T) {
 		}
 	}
 }
+
+func TestARunMayTakeLongerWhenAModelInsideTheNetworkMayAnswerIt(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	e.add("Cloud", LocationCloud)
+	e.add("Box", LocationInternal)
+	if e.mayRunInside(JobLogDigest) {
+		t.Fatal("no model of the job is inside")
+	}
+	sn := e.snap.Load()
+	slot := func(primary, fallback int) {
+		a := cloneAssign(sn.assign)
+		s := Slot{Primary: sn.profiles[primary].ID}
+		if fallback >= 0 {
+			s.Fallback = sn.profiles[fallback].ID
+		}
+		a.Jobs[JobLogDigest] = s
+		if err := e.router.SetConfig(sn.libProfiles(), a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ primary, fallback int }{{1, -1}, {0, 1}, {1, 0}} {
+		slot(tc.primary, tc.fallback)
+		if !e.mayRunInside(JobLogDigest) {
+			t.Errorf("primary %d fallback %d", tc.primary, tc.fallback)
+		}
+	}
+}

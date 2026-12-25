@@ -294,6 +294,9 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		args = "{}"
 		shownArgs = args
 	}
+	if impl.lines { // run as written, recorded without the personal data in it
+		shownArgs = ts.recorded(ctx, hooks, args)
+	}
 	parse := impl.parse
 	if parse == nil {
 		parse = parseObject
@@ -385,6 +388,18 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	record(summary, act(outcome))
 	res.Content = wrapped
 	return res
+}
+
+// recorded is the arguments of a lookup of lines as the AI log and the answer keep them: through the personal-data hook, which the call
+// itself does not go through.
+func (ts *toolSession) recorded(ctx context.Context, hooks *HookRunner, args string) string {
+	hctx, cancel := context.WithTimeout(ctx, ts.svc.hookTimeout())
+	defer cancel()
+	r, err := hooks.RunPersonalData(hctx, args)
+	if err != nil || r.Outcome == OutcomeBlocked || r.Outcome == OutcomeHeld {
+		return "[holds personal data]"
+	}
+	return r.Text
 }
 
 // linesResult is the result of a lookup of log lines as the model gets it: cut after a whole line at the size of one result, checked
@@ -508,7 +523,7 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 	lim := limitsOf(spec.Job)
 	timeout := s.cfg.AskTimeout
 	if timeout <= 0 {
-		timeout = runTime(spec.Job, s.internalFirst(spec.Job))
+		timeout = runTime(spec.Job, s.mayRunInside(spec.Job))
 	}
 	lctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -616,10 +631,10 @@ func answerOnly(req provider.Request, a *AnswerTool) provider.Request {
 	return req
 }
 
-// internalFirst says the profile a run of job would start on runs inside the network.
-func (s *Service) internalFirst(job Job) bool {
+// mayRunInside says a profile that may answer a run of job, the fallback too, runs inside the network.
+func (s *Service) mayRunInside(job Job) bool {
 	cands, _ := s.router.Candidates(job)
-	return len(cands) > 0 && cands[0].Location == LocationInternal
+	return slices.ContainsFunc(cands, func(p Profile) bool { return p.Location == LocationInternal })
 }
 
 // areaOf is the area a read_box call names, for the page; "" when it names none of them.

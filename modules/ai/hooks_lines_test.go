@@ -242,3 +242,22 @@ func TestAfterLinesWereReadNoConnectionOutsideTheNetworkIsCalled(t *testing.T) {
 		t.Fatalf("%+v, %d calls", res, outside)
 	}
 }
+
+// The search runs on the words as written; what is kept of them, in the AI log and with an answer, holds no personal data.
+func TestTheRecordOfASearchOfLinesHoldsNoPersonalData(t *testing.T) {
+	permitLogLines(t, JobLogInvestigate)
+	e := newEngine(t)
+	var args map[string]any
+	ts := linesSession(e, JobLogInvestigate, &args)
+	hooks := e.harness.Load().runner
+	ts.runCall(context.Background(), hooks, Prompt{Fence: "f3nce"}, toolCall("log_lines", `{"any":["john@company.vn"]}`), 0, 0)
+	ts.runCall(context.Background(), hooks, Prompt{Fence: "f3nce"}, toolCall("log_lines", `{"any":["123456789"]}`), 0, 1)
+	if fmt.Sprint(args["any"]) != "[123456789]" || len(ts.calls) != 2 {
+		t.Fatalf("%v %+v", args, ts.calls)
+	}
+	for i, w := range []string{"john@company.vn", "123456789"} {
+		if strings.Contains(ts.calls[i].Args, w) || strings.Contains(ts.acts[i].Args, w) {
+			t.Errorf("%q is recorded: %q, %q", w, ts.calls[i].Args, ts.acts[i].Args)
+		}
+	}
+}

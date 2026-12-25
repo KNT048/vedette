@@ -11,26 +11,18 @@ import { ErrorState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/collapse'
 import { errorText } from '@/lib/errorText'
-import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useCheckNow, useLogCheck } from '@/features/ai/api'
-import { canStart, StopNote, when } from '@/features/ai/logParts'
+import { useCheckNow } from '@/features/ai/api'
+import { StopNote } from '@/features/ai/logParts'
+import { canStart, when } from '@/features/ai/logReads'
 import type { LogCheck, LogCheckResult, LogRef } from '@/features/ai/types'
 import { StoredLines } from '@/features/logs/StoredLines'
-import { storyOf } from './access'
 import type { Part } from './incidentParts'
 import type { IncidentDetail } from './types'
+import type { AiCheckRead as Check } from './useAiCheck'
 
 const TONE = { attack: 'text-danger', likely: 'text-warn', unclear: 'text-ink' } as const
-
-/** The check of the incident's story, read once for the line and the block; nothing is asked while the AI module is off. */
-export function useAiCheck(d: IncidentDetail) {
-  const story = storyOf(d.incident)
-  const on = useModuleEnabled('ai') === true && !!story
-  return { on, story, q: useLogCheck(story, on) }
-}
-type Check = ReturnType<typeof useAiCheck>
 
 /** Under the title: what the check made of it and when, with the way down to the block. */
 export function AiCheckLine({ check }: { check: Check }) {

@@ -1,25 +1,8 @@
-// What the pages of the AI on the logs share: when a time was, which models read lines, why the AI does not look and the way out.
+// Why the AI does not look at the logs now, and the way out of it (the watch and the check of an incident draw it).
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useCan } from '@/lib/session'
-import { fmtDate, fmtDateTime, fmtTime } from '@/lib/format'
-import type { AiJob, AiProfile, Assignments, LogStop, LogStopped } from './types'
-
-/** The time of today, the date and time of another day. */
-export const when = (iso: string) => (fmtDate(iso) === fmtDate(new Date().toISOString()) ? fmtTime(iso) : fmtDateTime(iso))
-
-/** The watch and the check: the two jobs that read log lines by themselves. */
-export const LOG_JOBS = ['log-digest', 'log-investigate'] as const satisfies readonly AiJob[]
-
-/** The profiles that read log lines: the first choice of the two jobs, and those asked only when it does not answer. */
-export function logReaders(profiles: AiProfile[], assign: Assignments) {
-  const of = (slot: 'primary' | 'fallback') => [...new Set(LOG_JOBS.map((j) => assign.jobs[j]?.[slot]))].flatMap((id) => profiles.find((p) => p.id === id) ?? [])
-  const primary = of('primary')
-  return { primary, fallback: of('fallback').filter((p) => !primary.includes(p)) }
-}
-
-/** A person may start a look or a check in these states; in the others nothing would answer. */
-export const canStart = (stopped: LogStopped | null) => !stopped || stopped.code === 'budget' || stopped.code === 'model_failing'
+import type { LogStop, LogStopped } from './types'
 
 /** Where each state is lifted: the page and the words of the link. */
 const WAY: Record<LogStop, { to: string; key: string }> = {

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { errorText } from '@/lib/errorText'
 import { useCan } from '@/lib/session'
 import { useAiConfig, useAssignments, useCloseLogsNotice, useProfiles } from './api'
-import { logReaders } from './logParts'
+import { logReaders } from './logReads'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 const or = new Intl.ListFormat('en', { type: 'disjunction' })

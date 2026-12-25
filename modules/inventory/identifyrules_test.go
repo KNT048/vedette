@@ -17,7 +17,7 @@ import (
 
 // identifyCodeAt is the identification code identifyRules was last set for: the generation, then a hash of the code (comments left
 // out). Update it with the generation, after deciding whether the change can give a stored reading another product or train.
-const identifyCodeAt = "11:ef3070d4c867bd42"
+const identifyCodeAt = "11:7192e6d0c7f9160b"
 
 // identificationCode is a hash of the code that decides a reading's product and train: every non-test Go file of core/productid,
 // and identify, trainOf and installInstance in this package. Comments and layout do not count.

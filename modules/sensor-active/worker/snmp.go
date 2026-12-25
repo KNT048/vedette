@@ -27,7 +27,7 @@ import (
 // redacts itself) and never sent back. A request goes to the credential's UDP port: 161 unless the credential names another.
 //
 // When the job allows it (vendor_objects) and the first GET was answered, not refused, the worker sends one more GET: the objects
-// of sensorlink.VendorObjectsFor the answer's sysObjectID, at most three, from the fixed table (a maker's own version or model
+// of sensorlink.VendorObjectsFor the answer's sysObjectID, at most MaxVendorObjects, from the fixed table (a maker's own version or model
 // objects). It waits 1 s for that answer and does not repeat it; any failure leaves the first answer whole.
 const (
 	SNMPTimeout = 2 * time.Second

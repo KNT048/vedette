@@ -293,6 +293,14 @@ Real data in a Go test fixture: `modules/feeds/testdata/nvdhistory/CVE-2021-2220
 |---|---|---|
 | NVD CPE dictionary, bulk file (`nvd.nist.gov/feeds/json/cpe/2.0/nvdcpe-2.0.tar.gz`) | NVD terms of use; NVD data is in the public domain. This product uses NVD data but is not endorsed or certified by the NVD. | data: `content/catalog/model-aliases.json`, built into the program, holds the short model names the dictionary's English titles give a device's firmware ("HP Integrated Lights-Out 4 (iLO 4)": `hp\|ilo4` for the product integrated_lights-out_4), only the vendor, the short name and the product's normalised name (no title is copied); made by a maintainer with `make model-aliases` (scripts/modelaliases), which downloads the file once and records its SHA-256 and timestamp in the JSON. The same run writes `content/cpenames/products.tsv.gz`, built into the program: every product name of the dictionary (vendor:product as a CPE writes them, about 150,000, deprecated names left out; no title or version), with its source's SHA-256 and timestamp in `content/cpenames/products.source`, which the box reads to keep an NVD product name the customer's AI gives only when the dictionary has it (findings P-9f). The box never downloads the dictionary. |
 
+## Names of installed programs embedded for matching
+
+| Data | Terms | How it is used |
+|---|---|---|
+| Windows Package Manager community repository (`github.com/microsoft/winget-pkgs`), the publisher and name each manifest says its installer registers, read 2026-12-25 | MIT License, "Copyright (c) Microsoft Corporation" (the repository's `LICENSE`) | data, built into the program: `content/programs/names.tsv` pairs the publisher and name of an installed program with the names the vulnerability lists give the same product, where no general rule can tell. Facts only, one line per product, reviewed one by one; no manifest text, address or checksum is copied, and nothing is fetched by a box |
+| Names of the packages in makers' own public apt and yum repositories (their package indexes), read 2026-12-25 | facts (the name a maker gives its package) | the same file: a package's name beside the names the lists give its product |
+| Product names of NVD and of the CVE List | NVD data is in the public domain (this product uses NVD data but is not endorsed or certified by the NVD); CVE terms of use (https://www.cve.org/Legal/TermsOfUse), "Copyright (c) 1999-2026, The MITRE Corporation" | the same file, in lower case letters and digits only |
+
 ## Facts copied by hand into the catalog
 
 None: `content/catalog/platform-limits.json` names only the package (`openssh-server`, source package `openssh`) and the command that shows its release; the fixed releases per Alpine branch come from the built-in feed `alpine-osv` (row above, Alpine's secdb through OSV.dev), and the catalog refuses a hand-copied list (`TestPlatformLimits_DataIsValid`).

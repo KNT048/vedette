@@ -339,7 +339,6 @@ microsoft|arcenabledserversazureconnectedmachineagent	Microsoft Corporation|Azur
 microsoft|globalsecureaccess microsoft|globalsecureaccessgsa	Microsoft Corporation|Global Secure Access Client Installer
 vfsforgit|vfsforgit	Microsoft Corporation|GVFS
 microsoft|netsdk	Microsoft Corporation|Microsoft .NET Core SDK
-!microsoft|netframework	Microsoft Corporation|Microsoft .NET Framework
 microsoft|m365copilotfordesktop	Microsoft Corporation|Microsoft 365 Copilot
 microsoft|servicefabric	Microsoft Corporation|Microsoft Azure Service Fabric
 microsoft|configurationmanager	Microsoft Corporation|Microsoft Configuration Manager Primary Site Setup	Microsoft Corporation|System Center Configuration Manager Primary Site Setup

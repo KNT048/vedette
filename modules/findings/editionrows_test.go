@@ -225,3 +225,33 @@ func TestMatchAsset_TheVersionSaysTheReleaseChannel(t *testing.T) {
 		}
 	}
 }
+
+// Windows shows the release of .NET Framework installed, and its updates change neither the release nor its build: a list that names the
+// release, or bounds it by the file version of an update, is asked about, for an exploited CVE too, and never a finding nor a "not affected".
+func TestMatchAsset_DotNetFrameworksUpdatesAreNotInItsVersion(t *testing.T) {
+	t.Parallel()
+	exact := func(release string) Affected { return Affected{CPE: "cpe:2.3:a:microsoft:.net_framework:" + release + ":*:*:*:*:*:*:*"} }
+	fixed := Affected{CPE: "cpe:2.3:a:microsoft:.net_framework:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "4.8", EndExcl: "4.8.04690.02"}}
+	for _, c := range []struct {
+		name, release, version string
+		kev                    string
+		row                    Affected
+		asked                  int
+	}{
+		{"the release is listed", "4.7.2", "4.7.2", "", exact("4.7.2"), 1},
+		{"the release is listed, exploited", "4.7.2", "4.7.2", ".NET Framework", exact("4.7.2"), 1},
+		{"the release with its build, exploited", "4.8", "4.8.03761", ".NET Framework", exact("4.8"), 1},
+		{"bounded by an update's file version", "4.8", "4.8.03761", "", fixed, 1},
+		{"an older release line than the listed one", "4.7.2", "4.7.2", "", fixed, 1},
+	} {
+		vendor := ""
+		if c.kev != "" {
+			vendor = "Microsoft"
+		}
+		s := formsLine("agent", "Microsoft Corporation", "Microsoft .NET Framework "+c.release, c.version)
+		r := MatchAsset(formsAsset(s), []Vuln{formsVuln("CVE-2026-0012", vendor, c.kev, c.row)}, nil, formsNow)
+		if len(r.New) != 0 || len(r.NotAffected) != 0 || len(r.Unchecked) != c.asked {
+			t.Errorf("%s: %d findings, %d not affected and %d questions, want %d questions alone: %+v %+v", c.name, len(r.New), len(r.NotAffected), len(r.Unchecked), c.asked, r.New, r.Unchecked)
+		}
+	}
+}

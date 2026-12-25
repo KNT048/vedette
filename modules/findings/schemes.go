@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -70,6 +71,28 @@ func officeEdition(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
 		}
 	}
 	return No, true
+}
+
+// frameworkRelease reads a row of .NET Framework against ver, what Windows shows of it: its release ("4.7.2"), or the release with its build
+// ("4.8.03761"). Its updates come with the monthly ones of Windows and change neither, so no row says whether an installation holds a fix: a
+// row bounded by an update's file version on the same release line ("4.8 or later, before 4.8.04690.02") is not comparable, and one that names
+// a release alone lists it, as every list of single releases, for a person to check (UndecidedExactOnly).
+func frameworkRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
+	if !netFramework(c) {
+		return Unknown, false
+	}
+	if exact {
+		return No, true
+	}
+	row, line := leadingNumbers(cmp.Or(r.StartIncl, r.StartExcl, r.EndExcl, r.EndIncl), 2), leadingNumbers(ver, 2)
+	return Unknown, len(row) > 0 && slices.Equal(row, line)
+}
+
+// netFramework says c names .NET Framework.
+func netFramework(c CPE) bool {
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	return okV && okP && productid.Norm(v) == "microsoft" && productid.Norm(p) == "netframework"
 }
 
 // sqlServerMajors maps the release names NVD gives SQL Server ("cpe:...:microsoft:sql_server:2014:sp3") to the major of

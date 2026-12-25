@@ -3936,7 +3936,7 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 	if t == Yes && !versionKnown(ver) {
 		t = Unknown // "all versions" does not make an unknown version a version match
 	}
-	if exact && t != Yes && c.Update.Kind == Any && sameVersionText(r.StartIncl, ver) {
+	if exact && t != Yes && c.Update.Kind == Any && sameVersionText(r.StartIncl, ver) && !netFramework(c) {
 		t = Yes // the exact version NVD lists, character for character: Cisco "15.2(4)m3" needs no ordering
 	}
 	if t = pinnedAttrs(c, sw, hasSW, t); t == No {
@@ -3946,10 +3946,14 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 }
 
 // releaseRule is the first of the rules that read which release of its product an NVD row names (an Office edition, a SQL Server
-// release) against the software version: No when the row names another release than the version's. ok is false when no rule
-// applies. evalAffected reads rows through it, and the closing gate applies a row only to the release it names (rowOfAnotherRelease).
+// release, a release of .NET Framework) against the software version: No when the row names another release than the version's, or names
+// one alone that says nothing of an installation. ok is false when no rule applies. evalAffected reads rows through it, and the closing
+// gate applies a row only to the release it names (rowOfAnotherRelease).
 func releaseRule(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
 	if t, ok := officeEdition(c, r, exact, ver); ok {
+		return t, true
+	}
+	if t, ok := frameworkRelease(c, r, exact, ver); ok {
 		return t, true
 	}
 	return sqlServerRelease(c, r, exact, ver)

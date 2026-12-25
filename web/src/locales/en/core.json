@@ -2073,8 +2073,8 @@
       },
       "ai": {
         "title": "AI model",
-        "sub": "Explanations, log digests and Ask, with your own AI.",
-        "info": "Your provider and key, or a model inside your network. Vedette counts tokens and charges nothing; the provider bills you. Nothing is sent to the AI until a model is added.",
+        "sub": "Explanations, a watch over your logs and Ask, with your own AI.",
+        "info": "Your provider and key, or a model inside your network. Vedette counts tokens and charges nothing; the provider bills you. Nothing is sent to the AI until a model is added. A model also reads your log lines to watch for break-ins, while the Logs module is on; a switch in Settings, AI turns that off.",
         "add": "Add AI model"
       },
       "channel": {

@@ -34,8 +34,8 @@
     "sensitiveHint": "For example health, biometrics, personal location or bank cards.",
     "sensitiveHintInfo": "As listed in Decree 356/2025/ND-CP: health, biometrics, personal location, bank accounts and cards, citizen ID card images, online behavior tracking data.",
     "crossBorder": "We transfer data abroad",
-    "crossBorderHint": "Stored, sent or processed outside Vietnam, including by an AI abroad.",
-    "crossBorderHintInfo": "Stored on a server or cloud abroad, sent to a recipient abroad, or put on a platform outside Vietnam for further processing. Sending logs that contain personal data to an AI hosted abroad counts too.",
+    "crossBorderHint": "Stored, sent or processed outside Vietnam, including log lines read by an AI abroad.",
+    "crossBorderHintInfo": "Stored on a server or cloud abroad, sent to a recipient abroad, or put on a platform outside Vietnam for further processing. Sending logs that contain personal data to an AI hosted abroad counts too. With a cloud AI model hosted abroad this happens by itself while the AI may read log lines (Settings, AI): the account names, email and IP addresses in the lines are sent.",
     "processors": "We use other parties to process data",
     "processorsHint": "For example payroll, email marketing, cloud or outsourced storage services.",
     "volume": {

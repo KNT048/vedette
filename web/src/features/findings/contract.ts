@@ -923,7 +923,7 @@ export const Overview = z.object({
     }).nullable().describe('The newest reason of layer 1 or 2 among those findings, and its finding; null when none has one'),
   }).optional().describe('The evidence behind the open findings under attack or exploited (devices not ignored)'),
   devices: z.object({
-    total: z.number().int().min(0).describe('Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one device of By device), so affected never exceeds it'),
+    total: z.number().int().min(0).describe('Devices on the Devices page: the added ones'),
     not_added: z.number().int().min(0).describe('Devices nobody added yet'),
     by_status: z.object({
       under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),
@@ -934,6 +934,8 @@ export const Overview = z.object({
       checked: z.number().int().min(0), checking: z.number().int().min(0), cannot_check: z.number().int().min(0).describe('Not muted'), muted: z.number().int().min(0),
     }).describe('Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home: "6 of 44 devices checked"'),
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
+    affected_not_added: z.number().int().min(0).describe('Of affected, the devices nobody added yet: By device lists them, the Devices page (total) does not'),
+    affected_public: z.number().int().min(0).describe('Of affected, the public targets (DeviceRef.public): in By device, not in total. "8 of 8 devices" is affected less these two, of total'),
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
   public_review: z.number().int().min(0).describe('The public targets\' exploited CVEs whose evidence does not prove the flaw (a version that does not compare, a possible backport, a library\'s version): Needs review lists them (GET /findings/public-review), counted apart from the open findings, like possible'),

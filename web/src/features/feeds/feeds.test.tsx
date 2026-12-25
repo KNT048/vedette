@@ -145,7 +145,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
       const v = overview()
       const none = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0 }
       return HttpResponse.json({ ...v, open: { findings: 3, by_status: { ...none, critical_edge: 3 } },
-        devices: { ...v.devices, by_status: { ...none, possible: 0 }, affected: { ...none, critical_edge: 1 } } })
+        devices: { ...v.devices, by_status: { ...none, possible: 0 }, affected: { ...none, critical_edge: 1 }, affected_not_added: 0, affected_public: 0 } })
     }))
     renderApp('/')
     const posture = await screen.findByRole('region', { name: 'Your posture' })

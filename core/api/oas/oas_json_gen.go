@@ -235812,6 +235812,14 @@ func (s *FindingsGetFindingsOverviewOKDevices) encodeFields(e *jx.Encoder) {
 		s.Affected.Encode(e)
 	}
 	{
+		e.FieldStart("affected_not_added")
+		e.Int(s.AffectedNotAdded)
+	}
+	{
+		e.FieldStart("affected_public")
+		e.Int(s.AffectedPublic)
+	}
+	{
 		e.FieldStart("by_status")
 		s.ByStatus.Encode(e)
 	}
@@ -235829,12 +235837,14 @@ func (s *FindingsGetFindingsOverviewOKDevices) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKDevices = [5]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKDevices = [7]string{
 	0: "affected",
-	1: "by_status",
-	2: "check",
-	3: "not_added",
-	4: "total",
+	1: "affected_not_added",
+	2: "affected_public",
+	3: "by_status",
+	4: "check",
+	5: "not_added",
+	6: "total",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKDevices from json.
@@ -235856,8 +235866,32 @@ func (s *FindingsGetFindingsOverviewOKDevices) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"affected\"")
 			}
-		case "by_status":
+		case "affected_not_added":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.AffectedNotAdded = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affected_not_added\"")
+			}
+		case "affected_public":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.AffectedPublic = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affected_public\"")
+			}
+		case "by_status":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.ByStatus.Decode(d); err != nil {
 					return err
@@ -235867,7 +235901,7 @@ func (s *FindingsGetFindingsOverviewOKDevices) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"by_status\"")
 			}
 		case "check":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Check.Decode(d); err != nil {
 					return err
@@ -235877,7 +235911,7 @@ func (s *FindingsGetFindingsOverviewOKDevices) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"check\"")
 			}
 		case "not_added":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.NotAdded = int(v)
@@ -235889,7 +235923,7 @@ func (s *FindingsGetFindingsOverviewOKDevices) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"not_added\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -235910,7 +235944,7 @@ func (s *FindingsGetFindingsOverviewOKDevices) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

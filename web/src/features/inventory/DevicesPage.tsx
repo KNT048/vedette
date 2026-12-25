@@ -59,9 +59,9 @@ function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
   const cat = kind === 'unknown' ? '' : categoryLabel(categoryOf(kind))
   const saysMore = cat && !cat.toLowerCase().startsWith(type.toLowerCase().slice(0, 4))
   return (
-    <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap" title={applied ? cat || undefined : cat && guessed && d.guess?.evidence ? `${cat}: ${d.guess.evidence}` : (guessed ? d.guess?.evidence : cat) || undefined}>
-      {createElement(kindIcon(kind), { className: 'size-4 shrink-0 text-muted', 'aria-hidden': true })}
-      <span>{type}</span>
+    // a long type with its marker ("Server management card", "not confirmed") wraps in its column instead of widening the table past a laptop
+    <span className={cn('inline-flex flex-wrap items-center gap-x-1.5', dense && 'w-max max-w-32 min-[1360px]:max-w-48 2xl:max-w-none')} title={applied ? cat || undefined : cat && guessed && d.guess?.evidence ? `${cat}: ${d.guess.evidence}` : (guessed ? d.guess?.evidence : cat) || undefined}>
+      <span className="inline-flex items-center gap-x-1.5">{createElement(kindIcon(kind), { className: 'size-4 shrink-0 text-muted', 'aria-hidden': true })}<span>{type}</span></span>
       {appliedKind ? <NotConfirmed v={appliedKind} /> : guessed ? <Chip tone="off">{t('guess.likely')}</Chip> : null}
       {saysMore && !dense ? <span className="text-caption text-muted">{cat}</span> : null}
     </span>

@@ -402,11 +402,10 @@
       "time": "When",
       "user": "Who",
       "action": "What was done",
-      "target": "Target",
-      "detail": "Detail",
-      "ip": "IP address",
-      "via": "How"
+      "detail": "Detail"
     },
+    "all": "Show all",
+    "less": "Show less",
     "filter": {
       "text": "Search text",
       "label": "Filter the audit log",

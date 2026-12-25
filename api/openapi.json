@@ -69681,7 +69681,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one device of By device), so affected never exceeds it"
+                          "description": "Devices on the Devices page: the added ones"
                         },
                         "not_added": {
                           "type": "integer",
@@ -69818,6 +69818,18 @@
                           ],
                           "additionalProperties": false,
                           "description": "Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device's): \"3 open findings on 1 device\""
+                        },
+                        "affected_not_added": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of affected, the devices nobody added yet: By device lists them, the Devices page (total) does not"
+                        },
+                        "affected_public": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of affected, the public targets (DeviceRef.public): in By device, not in total. \"8 of 8 devices\" is affected less these two, of total"
                         }
                       },
                       "required": [
@@ -69825,7 +69837,9 @@
                         "not_added",
                         "by_status",
                         "check",
-                        "affected"
+                        "affected",
+                        "affected_not_added",
+                        "affected_public"
                       ],
                       "additionalProperties": false
                     },

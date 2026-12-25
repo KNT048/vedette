@@ -54,6 +54,9 @@
       "devices": "Devices affected",
       "ofDevices_one": "of {{formatted}} device",
       "ofDevices_other": "of {{formatted}} devices",
+      "notAdded": "+ {{formatted}} not added",
+      "public_one": "+ {{formatted}} public address",
+      "public_other": "+ {{formatted}} public addresses",
       "fixes_one": "Cleared by {{formatted}} fix, {{exploited, number}} for exploited vulnerabilities",
       "fixes_other": "Cleared by {{formatted}} fixes, {{exploited, number}} for exploited vulnerabilities"
     },

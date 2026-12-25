@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/common/StatusChip'
 import { DateField } from '@/components/ui/date-field'
 import { fmtNumber, fmtDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { auditExportPath, useAudit } from './api'
 import type { AuditQuery, AuditRow } from './types'
 import { ListSummary, ListToolbar } from '@/components/common/ListParts'
@@ -60,22 +61,52 @@ const detailText = (s: string) => (CODE.test(s) ? s.charAt(0).toUpperCase() + s.
 /** Device (a-…) and finding (f-…) ids in a target or detail. */
 const ID_RE = /\b[af]-[a-z0-9]{1,64}\b/g // the same as auditIDRE in modules/core/handlers_audit.go
 
-/** A target or detail with the ids the box could name replaced by their names; the text as stored stays below it, smaller. */
-function Named({ text, names }: { text: string; names: Record<string, string> }) {
-  const shown = text.replace(ID_RE, (id) => names[id] ?? id)
-  if (shown === text) return <>{text}</>
-  return <div className="grid"><span>{shown}</span><span className="break-all font-mono text-caption text-muted">{text}</span></div>
+/** A stored text this short (one id) stands under the name shown for it; a longer one is under the whole text, once that is opened. */
+const BRIEF = 40
+
+/** A target or a detail in two lines at most, with the ids the box could name replaced by their names; `code`: a detail that may be one
+ *  stored code (CODE). "Show all" opens the rest: what the two lines cut (read from the element, so it never opens nothing), and the text
+ *  as the box stored it. Give it the row's id as key: the table reuses a row's place for the next page's row. */
+function Said({ text, names, code = false, className }: { text: string; names: Record<string, string>; code?: boolean; className?: string }) {
+  const { t } = useTranslation('core')
+  const el = useRef<HTMLSpanElement>(null)
+  const [whole, setWhole] = useState(false)
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const e = el.current
+    if (whole || !e) return // opened: what it cuts when closed stays known, so its button stays in place
+    const ro = new ResizeObserver(() => setCut(e.scrollHeight > e.clientHeight + 1))
+    ro.observe(e)
+    return () => ro.disconnect()
+  }, [whole])
+  const words = code && CODE.test(text)
+  const shown = words ? detailText(text) : text.replace(ID_RE, (id) => names[id] ?? id)
+  const named = !words && shown !== text
+  const brief = named && text.length <= BRIEF
+  return (
+    <span className={cn('grid justify-items-start gap-0.5', className)}>
+      <span ref={el} title={words ? text : undefined} className={cn('[overflow-wrap:anywhere]', !whole && 'line-clamp-2')}>{shown}</span>
+      {brief || (named && whole) ? <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">{text}</span> : null}
+      {whole || cut || (named && !brief) ? <button type="button" className="link text-meta" aria-expanded={whole} onClick={() => setWhole((v) => !v)}>{t(whole ? 'audit.less' : 'audit.all')}</button> : null}
+    </span>
+  )
 }
 
-/** The address a line came from, with what the box knows about it: a person's first time from it, or a container gateway. */
-function From({ row }: { row: AuditRow }) {
+/** Who acted, and under the name where from and how: the address, with what the box knows about it (a person's first time from it, or a
+ *  container gateway), and the way in. A line written before the box recorded them has the name alone. */
+function Who({ row, via }: { row: AuditRow; via: string }) {
   const { t } = useTranslation('core')
-  if (!row.ip) return <span className="text-muted">–</span>
   return (
-    <div className="grid">
-      <span className="whitespace-nowrap font-mono">{row.ip}</span>
+    <div className="grid w-max max-w-44 gap-0.5 2xl:max-w-64">
+      <span className="[overflow-wrap:anywhere]">{row.user}</span>
+      {row.ip || via ? (
+        <span className="flex flex-wrap gap-x-2 text-caption text-muted">
+          {row.ip ? <span className="font-mono [overflow-wrap:anywhere]">{row.ip}</span> : null}
+          {via ? <span>{via}</span> : null}
+          {row.via_gateway ? <span title={t('audit.gatewayInfo')}>{t('audit.gateway')}</span> : null}
+        </span>
+      ) : null}
       {row.new_address ? <Chip tone="warn" className="justify-self-start">{t('audit.newAddress')}</Chip> : null}
-      {row.via_gateway ? <span className="text-caption text-muted" title={t('audit.gatewayInfo')}>{t('audit.gateway')}</span> : null}
     </div>
   )
 }
@@ -108,14 +139,15 @@ export default function AuditSection() {
   const via = (v: string | undefined) => (v ? t(`audit.via.${v}`, { defaultValue: v }) : '')
   const columns: ColumnDef<AuditRow>[] = [
     { id: 'ts', header: t('audit.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.ts)}</span> },
-    { id: 'user', header: t('audit.col.user'), accessorFn: (r) => r.user },
-    { id: 'ip', header: t('audit.col.ip'), accessorFn: (r) => r.ip ?? '', cell: ({ row }) => <From row={row.original} /> },
+    { id: 'user', header: t('audit.col.user'), accessorFn: (r) => r.user, cell: ({ row }) => <Who row={row.original} via={via(row.original.via)} /> },
+    // what was done and to what in one cell of a fixed width; the detail takes the width left
     { id: 'action', header: t('audit.col.action'), accessorFn: (r) => actionLabel(t, r.action), cell: ({ row }) => (
-      <span title={row.original.action} className="block min-w-48">{actionLabel(t, row.original.action)}</span>
+      <div className="grid w-52 gap-0.5 2xl:w-64">
+        <span title={row.original.action}>{actionLabel(t, row.original.action)}</span>
+        {row.original.target ? <Said key={row.original.id} text={row.original.target} names={names} className="text-meta text-muted" /> : null}
+      </div>
     ) },
-    { id: 'target', header: t('audit.col.target'), accessorFn: (r) => named(r.target), cell: ({ row }) => <Named text={row.original.target} names={names} /> },
-    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (!row.original.detail ? <span className="text-muted">–</span> : CODE.test(row.original.detail) ? <span title={row.original.detail}>{detailText(row.original.detail)}</span> : <Named text={row.original.detail} names={names} />) },
-    { id: 'via', header: t('audit.col.via'), accessorFn: (r) => via(r.via), cell: ({ row }) => (row.original.via ? <span className="whitespace-nowrap">{via(row.original.via)}</span> : <span className="text-muted">–</span>) },
+    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (row.original.detail ? <Said key={row.original.id} code text={row.original.detail} names={names} /> : <span className="text-muted">–</span>) },
   ]
 
   return (
@@ -150,11 +182,16 @@ export default function AuditSection() {
         {(d) => (
           <>
             <DataTable urlKey="audit" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('audit.caption')} pageSize={AUDIT_PAGE} server={{ total: d.total, list }}
+              fillColumn="detail" listBelow={48}
               mobileRow={(r) => (
-                <div className="grid gap-0.5 text-meta">
+                <div key={r.id} className="grid gap-0.5 text-meta">
                   <span className="font-medium">{actionLabel(t, r.action)}</span>
-                  <span className="break-words">{named(r.target)}{r.detail ? `: ${CODE.test(r.detail) ? detailText(r.detail) : named(r.detail)}` : ''}</span>
-                  <span className="text-caption text-muted">{[fmtDateTime(r.ts), r.user, r.ip, via(r.via), r.new_address ? t('audit.newAddress') : ''].filter(Boolean).join(', ')}</span>
+                  {r.target ? <Said text={r.target} names={names} className="text-muted" /> : null}
+                  {r.detail ? <Said code text={r.detail} names={names} /> : null}
+                  <span className="text-caption text-muted">
+                    {[fmtDateTime(r.ts), r.user, r.ip, via(r.via), r.new_address ? t('audit.newAddress') : ''].filter(Boolean).join(', ')}
+                    {r.via_gateway ? <>, <span title={t('audit.gatewayInfo')}>{t('audit.gateway')}</span></> : null}
+                  </span>
                 </div>
               )}
               empty={t('audit.empty')} filtered={filtered} onClearFilters={clear}

@@ -159,6 +159,8 @@ func TestExport_PolicyClassifiesEveryColumn(t *testing.T) {
 		"fnd_line_statement.record_hash": true, "fnd_line_statement.page_hash": true,
 		// Counts of tokens a research of a CVE used, not tokens as in credentials.
 		"fnd_line_research.tokens": true,
+		// Counts of tokens a run of the AI over the logs used.
+		"ai_log_run.tokens": true,
 	}
 	for tbl, cols := range schema {
 		if !known[tbl] {

@@ -45,7 +45,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
 }
 
 /** Which question was answered, in words. */
-const suffix = { signin: '', scan: 'Scan', learned: 'Learned' } as const
+const suffix = { signin: '', scan: 'Scan', learned: 'Learned', noticed: 'Noticed' } as const
 
 /** The one question of the incident: what each answer does, and what came of it. */
 function QuestionCard({ d }: { d: IncidentDetail }) {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/modules/response"
 )
 
 func TestAnUnreadableChannelListLeavesALineOnTheRequest(t *testing.T) {
@@ -86,4 +87,36 @@ func TestABlockListNobodyUsesIsNoProblem(t *testing.T) {
 	answer(1, health.EndRecovered)
 	fetched(30 * 24 * time.Hour)
 	answer(0, health.EndRemoved)
+}
+
+// The box cannot read its own network while its host service is stopped, so the list cannot be served then. That is a problem of
+// the list only when a firewall uses it.
+func TestAListThatCannotBeServedIsAProblemOnlyWhenAFirewallUsesIt(t *testing.T) {
+	t.Parallel()
+	var down error
+	e := newLinkEnv(t, func(c *response.Config) {
+		c.HostInfra = func() ([]response.HostInfra, error) { return nil, down }
+	})
+	answer := func(want int) {
+		t.Helper()
+		for _, c := range e.svc.HealthChecks() {
+			if c.Name == "response/blocklist" {
+				if got, known, err := c.Run(e.ctx()); err != nil || !known || len(got) != want {
+					t.Fatalf("%+v, %v, %v, want %d", got, known, err, want)
+				}
+			}
+		}
+	}
+	if _, err := e.svc.Blocklist(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	request := e.pending().ID
+	down = errors.New("the host does not answer")
+	answer(0) // no entry, and no firewall ever fetched it
+	e.exec1(`UPDATE resp_blocklist SET last_fetch_at = ?`, e.clock.Now().Add(-time.Hour).UTC().Format("2006-01-02T15:04:05.000Z"))
+	answer(0) // no entry
+	e.exec1(`INSERT INTO resp_block_entries (value, request_id, item_id, source, reason, added_at, expires_at) VALUES ('203.0.113.9', ?, 'i1', 'x', 'x', '2026-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')`, request)
+	answer(1)
+	down = nil
+	answer(0)
 }

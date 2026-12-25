@@ -96,14 +96,18 @@ func (s *Service) checkBreakerState(ctx context.Context) ([]health.Problem, bool
 // entries. A list with no entry, or that nothing fetched for blocklistUnused, is not in use.
 func (s *Service) checkBlocklist(ctx context.Context) ([]health.Problem, bool, error) {
 	p := health.Problem{Code: "response.blocklist_unavailable", Object: "Block list", Link: "/response?tab=blocklist"}
-	// The list is read as a fetch reads it: after a restart no request says whether that works.
-	if _, err := s.blockEntries(ctx, s.cfg.DB.Reader()); err != nil || s.blocklistFailed.Load() {
-		p.Detail = "The box could not serve the list at the last request."
-		return []health.Problem{p}, true, nil
-	}
 	last, inUse, err := s.blocklistUse(ctx)
 	if err != nil {
 		return nil, false, err
+	}
+	failed := s.blocklistFailed.Load()
+	if inUse && !failed { // read as a fetch reads it: after a restart no request says whether that works
+		_, err := s.blockEntries(ctx, s.cfg.DB.Reader())
+		failed = err != nil
+	}
+	if failed {
+		p.Detail = "The box could not serve the list at the last request."
+		return []health.Problem{p}, true, nil
 	}
 	if !inUse || s.now().Sub(last) < blocklistQuiet {
 		return nil, true, nil

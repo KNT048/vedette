@@ -583,6 +583,22 @@ func TestAMediumVictimAfterACriticalOneKeepsTheKeysSeverity(t *testing.T) {
 	}
 }
 
+// The only further device of a flush comes from a less severe alert, while the severe one repeats for its device: the announcement
+// has the words and severity of the alert that brings the device.
+func TestAFurtherVictimKeepsTheWordsOfItsOwnAlert(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.offer(time.Minute, fortiLine("198.51.100.9", "10.0.10.21"))
+	e.offer(0, fortiLine("198.51.100.9", "10.0.10.5"), fortiLine("198.51.100.9", "10.0.10.21"))
+	if len(e.ev.got) != 2 {
+		t.Fatalf("%+v", e.ev.got)
+	}
+	got := e.ev.got[1]
+	if got.Severity != "medium" || deviceIDs(got) != "a-app" || !strings.Contains(got.Title, "10.0.10.5") || strings.Contains(got.What, "is affected by") {
+		t.Fatalf("%+v", got)
+	}
+}
+
 // sweepInventory knows a device at every address of 10.0.20.0/24.
 type sweepInventory struct{ fakeInventory }
 

@@ -456,8 +456,8 @@ const summaryTarget = "more intrusion alerts"
 
 // announce writes ids.alert.detected in tx, the flush's write, for the alerts it stored, one event per incident key, in a fixed
 // order: the most severe first (critical: the attacked device is affected by a CVE the alert names), then the newest, then by source
-// address, incident target and alert. The event has the words of the key's most severe alert and the devices of all of them that were
-// not announced for the key in this clock hour. A key already announced in the hour with the same or a higher severity is announced
+// address, incident target and alert. The event has the words of the key's most severe alert (a repeat: of the most severe one that
+// brings a new device, newDevices) and the devices of all of them that were not announced for the key in this clock hour. A key already announced in the hour with the same or a higher severity is announced
 // again only for such a device (notify adds it to the incident and tells it), and these repeats have a budget of their own, so one
 // sweep over many devices does not use up the announcements of other attackers. Once a person or Vedette resolved the key's
 // incident, the repeat is a new incident and is announced again. One whose severity rose is, so notify raises the incident. At most
@@ -501,7 +501,7 @@ func (s *Service) announce(ctx context.Context, tx *sql.Tx, rows []stored) (annS
 			t, ok = told{}, false // a new incident: every device is news to it
 		}
 		repeat := ok && rank <= t.rank // announced already: only further devices are news
-		ev, devices := newDevices(group, t.devices)
+		ev, devices := newDevices(group, t.devices, repeat)
 		if repeat && len(devices) == 0 {
 			continue
 		}
@@ -511,8 +511,8 @@ func (s *Service) announce(ctx context.Context, tx *sql.Tx, rows []stored) (annS
 		}
 		if *spent >= AlertEventsPerHour {
 			left++
-			if rank > severityRank[leftSev] {
-				leftSev = group[0].Severity
+			if severityRank[ev.Severity] > severityRank[leftSev] {
+				leftSev = ev.Severity
 			}
 			continue
 		}
@@ -565,8 +565,10 @@ func (s *Service) summaryEvent(hour int64, total int, sev string) AlertEvent {
 }
 
 // newDevices is the devices of the alerts of a key that are not in known, at most as many as one event names and as the key may
-// still announce, and the alert whose words go with them: the most severe one, of those the first that brings one of the devices.
-func newDevices(group []AlertEvent, known []string) (AlertEvent, []DeviceRef) {
+// still announce, and the alert whose words go with them. A first announcement or a rise has the key's highest severity: the first
+// alert of that severity that brings one of the devices, else the key's first. A repeat has the words of the most severe alert that
+// brings one of them, which may be less severe than the key's: the others are not about these devices.
+func newDevices(group []AlertEvent, known []string, repeat bool) (AlertEvent, []DeviceRef) {
 	room := max(0, min(maxEventDevices, maxToldDevices-len(known)))
 	devices := []DeviceRef{}
 	pick := -1
@@ -576,7 +578,7 @@ func newDevices(group []AlertEvent, known []string) (AlertEvent, []DeviceRef) {
 				continue
 			}
 			devices = append(devices, d)
-			if pick < 0 && ev.Severity == group[0].Severity {
+			if pick < 0 && (repeat || ev.Severity == group[0].Severity) {
 				pick = i
 			}
 		}

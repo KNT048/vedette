@@ -1,14 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { z } from 'zod'
 import { api } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
 import { MAX_SEEN } from './contract'
-import type { LinesResponse as Lines } from '@/features/logs/contract'
 import type { AlertTrigger, AlertTriggerView, VulnerabilityTriggerView, EmailSignin, EmailSigninStart, FindingNotices, HistoryItem, HistoryResponse, IncidentDetail, IncidentsResponse, IncidentStatus, Channel, ChannelInput, ChannelsResponse, ChannelType, Quiet, TestResult, LinkApprover, LinkApprovers, ZaloContacts, ZaloFound, ZaloLogin, TelegramChat, UnsentNotice, AnswerValue } from './types'
-
-type LinesResponse = z.infer<typeof Lines>
 
 export const INCIDENTS_KEY = ['notify', 'incidents']
 // The page reads it again by itself (useLiveRead), which holds off while the person works on the rows: no reconnect refetch.
@@ -46,7 +42,6 @@ export function useAnswerIncident(id: string) {
   })
 }
 /** The stored log line behind a step; read only when the person opens it. */
-export const useLogLine = (ref: string, enabled: boolean) => useQuery({ queryKey: ['logs', 'lines', ref], queryFn: () => api.get<LinesResponse>(`/logs/lines?refs=${encodeURIComponent(ref)}`), enabled, retry: false })
 export const useResend = () => useInvalidating((id: string) => api.post<HistoryItem>(`/notify/history/${encodeURIComponent(id)}/resend`))
 /** Marks messages that did not arrive as seen, or takes the mark back; Home and the top bar count them again from the box. */
 export function useMarkSeen() {

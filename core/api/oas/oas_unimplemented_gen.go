@@ -3672,10 +3672,10 @@ func (UnimplementedHandler) NotifyPostNotifyHistorySeen(ctx context.Context, req
 
 // NotifyPostNotifyIncidentsIDAnswer implements notify_post_notify_incidents_id_answer operation.
 //
-// Answer the question of an incident of kind access. yes closes it when nothing else in it is serious
-// (and may remember the sign-in for 90 days), no makes it critical, unsure only marks it. 409
-// no_question, already_resolved, or changed (more has happened since the person opened it: the
-// incident of now comes with it).
+// Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why
+// not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it
+// critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened
+// since the person opened it: the incident of now comes with it).
 //
 // POST /notify/incidents/{id}/answer
 func (UnimplementedHandler) NotifyPostNotifyIncidentsIDAnswer(ctx context.Context, req *NotifyPostNotifyIncidentsIDAnswerReq, params NotifyPostNotifyIncidentsIDAnswerParams) (r *NotifyPostNotifyIncidentsIDAnswerOK, _ error) {

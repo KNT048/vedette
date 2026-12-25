@@ -128629,6 +128629,24 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.KeepsOpen.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "keeps_open",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Kind.Validate(); err != nil {
 			return err
 		}
@@ -128667,6 +128685,17 @@ func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) Validate() error {
 	case "server":
 		return nil
 	case "other":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Validate() error {
+	switch s {
+	case "steps":
+		return nil
+	case "severity":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -129278,6 +129307,24 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.KeepsOpen.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "keeps_open",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Kind.Validate(); err != nil {
 			return err
 		}
@@ -129316,6 +129363,17 @@ func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) Validate() error {
 	case "server":
 		return nil
 	case "other":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) Validate() error {
+	switch s {
+	case "steps":
+		return nil
+	case "severity":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -130246,6 +130304,24 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.KeepsOpen.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "keeps_open",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Kind.Validate(); err != nil {
 			return err
 		}
@@ -130284,6 +130360,17 @@ func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) Validate() error {
 	case "server":
 		return nil
 	case "other":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Validate() error {
+	switch s {
+	case "steps":
+		return nil
+	case "severity":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -131491,6 +131578,24 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.KeepsOpen.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "keeps_open",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Kind.Validate(); err != nil {
 			return err
 		}
@@ -131529,6 +131634,17 @@ func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) Validate() err
 	case "server":
 		return nil
 	case "other":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Validate() error {
+	switch s {
+	case "steps":
+		return nil
+	case "severity":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

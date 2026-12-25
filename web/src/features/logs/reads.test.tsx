@@ -45,7 +45,7 @@ describe('logs: what is read from a source', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { d } = await open({ over_24h: 7 })
     const value = (label: string) => d.getByText(label).nextElementSibling
-    expect(value('Lines it could not read')).toHaveTextContent('3')
+    expect(screen.queryByText('Lines it could not read')).not.toBeInTheDocument()
     expect(value('Too many to keep one by one')).toHaveTextContent('7')
     expect(value('Read as activity')).toHaveTextContent('41')
     expect(value('Refused sign-in')).toHaveTextContent('Not seen yet')

@@ -306,15 +306,17 @@ func scanSends(rows *sql.Rows) ([]SendView, error) {
 
 const incidentCols = `id, kind, attempt, title, link, severity, what, action, first_seen, last_seen, count, status, handled_by, handled_at, note, resolved_reason, first_run = 1,
 	question, answer, answered_by, answered_at, account, address, story_rev, more_devices,
+	EXISTS (SELECT 1 FROM notify_incident_step s WHERE s.incident_id = notify_incident.id AND s.level IN ('medium', 'high', 'critical')
+		AND s.type <> iif(json_extract(question, '$.kind') = 'scan', 'scan', 'signin')),
 	more_steps + (SELECT count(*) FROM notify_incident_step s WHERE s.incident_id = notify_incident.id)`
 
 func scanIncident(r scanner) (Incident, error) {
 	var i Incident
 	var kind, sev, status string
 	var by, at, note, reason, question, answer, answeredBy, answeredAt, account, address sql.NullString
-	var firstRun bool
+	var firstRun, others bool
 	if err := r.Scan(&i.ID, &kind, &i.Attempt, &i.Title, &i.Link, &sev, &i.What, &i.Action, &i.FirstSeen, &i.LastSeen, &i.Count, &status, &by, &at, &note, &reason, &firstRun,
-		&question, &answer, &answeredBy, &answeredAt, &account, &address, &i.Rev, &i.MoreDevices, &i.StepsTotal); err != nil {
+		&question, &answer, &answeredBy, &answeredAt, &account, &address, &i.Rev, &i.MoreDevices, &others, &i.StepsTotal); err != nil {
 		return i, err
 	}
 	i.Account, i.Address = ptr(account.String), ptr(address.String)
@@ -323,6 +325,8 @@ func scanIncident(r scanner) (Incident, error) {
 			return i, fmt.Errorf("notify: read a question: %w", err)
 		}
 		i.Question.Answer, i.Question.AnsweredBy, i.Question.AnsweredAt = ptr(answer.String), ptr(answeredBy.String), ptr(answeredAt.String)
+		keeps, remembers := yesDoes(i.Question.Kind, Severity(sev), others)
+		i.Question.KeepsOpen, i.Question.CanRemember = ptr(keeps), remembers
 	}
 	i.Kind, i.Severity, i.Status = IncidentKind(kind), Severity(sev), IncidentStatus(status)
 	i.HandledBy, i.HandledAt, i.Note, i.ResolvedReason = ptr(by.String), ptr(at.String), ptr(note.String), ptr(reason.String)

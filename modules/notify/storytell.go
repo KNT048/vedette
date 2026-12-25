@@ -36,23 +36,35 @@ var questionWords = map[string]string{
 }
 
 type keptStep struct {
-	at, text, level string
-	told            bool
+	at, kind, text, level string
+	told, urgent          bool
 }
 
-// stepLines picks the lines a message shows, at most maxStepLines: those not told yet first, then the most serious, then the newest, in
-// the order they happened; more counts the others. With untold only the steps no message named are read; a message about the whole
-// incident also counts the steps the incident does not hold (more_steps).
-func (s *Service) stepLines(ctx context.Context, tx *sql.Tx, id string, untoldOnly bool) (lines []string, more int, err error) {
-	rows, err := tx.QueryContext(ctx, `SELECT at, text, level, told_at IS NOT NULL FROM notify_incident_step WHERE incident_id = ? AND (NOT ? OR told_at IS NULL)
-		ORDER BY at, rowid`, id, untoldOnly)
+// first is the comparison result that puts the first of two elements before the second, or after it.
+func first(before bool) int {
+	if before {
+		return -1
+	}
+	return 1
+}
+
+// everBefore is later than every time a step was told at.
+const everBefore = "9999"
+
+// stepLines picks the lines a message shows, at most maxStepLines, in the order they happened; more counts the others. The newest step
+// of each urgent kind not told yet always has a line, then those not told yet, then the most serious, then the newest. Told is what a
+// message queued before since named: everBefore for a new message, the time of the message for one that waits and is written again.
+// With untoldOnly the told ones are left out; a message about the whole incident also counts the steps the incident does not hold.
+func (s *Service) stepLines(ctx context.Context, tx *sql.Tx, id string, untoldOnly bool, since string) (lines []string, more int, err error) {
+	rows, err := tx.QueryContext(ctx, `SELECT at, type, text, level, ifnull(told_at < ?1, 0) AS told FROM notify_incident_step
+		WHERE incident_id = ?2 AND NOT (?3 AND told) ORDER BY at, rowid`, since, id, untoldOnly)
 	if err != nil {
 		return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
 	}
 	var all []keptStep
 	for rows.Next() {
 		var k keptStep
-		if err := rows.Scan(&k.at, &k.text, &k.level, &k.told); err != nil {
+		if err := rows.Scan(&k.at, &k.kind, &k.text, &k.level, &k.told); err != nil {
 			_ = rows.Close()
 			return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
 		}
@@ -61,17 +73,23 @@ func (s *Service) stepLines(ctx context.Context, tx *sql.Tx, id string, untoldOn
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
 	}
+	named := map[string]bool{}
+	for i := len(all) - 1; i >= 0; i-- {
+		if k := &all[i]; !k.told && !named[k.kind] && slices.Contains(urgentSteps, k.kind) {
+			k.urgent, named[k.kind] = true, true
+		}
+	}
 	pick := make([]int, len(all))
 	for i := range pick {
 		pick[i] = i
 	}
 	slices.SortStableFunc(pick, func(a, b int) int {
 		x, y := all[a], all[b]
+		if x.urgent != y.urgent {
+			return first(x.urgent)
+		}
 		if x.told != y.told {
-			if y.told {
-				return -1
-			}
-			return 1
+			return first(y.told)
 		}
 		return cmp.Or(cmp.Compare(Severity(y.level).rank(), Severity(x.level).rank()), cmp.Compare(b, a))
 	})
@@ -112,11 +130,11 @@ func (s *Service) accessNotice(ctx context.Context, tx *sql.Tx, id, noticeID str
 		return Notice{}, err
 	}
 	names, ids := splitDevices(devs[:min(len(devs), maxNoticeItems)])
-	lines, more, err := s.stepLines(ctx, tx, id, untoldOnly)
+	lines, more, err := s.stepLines(ctx, tx, id, untoldOnly, everBefore)
 	if err != nil {
 		return Notice{}, err
 	}
-	n := Notice{ID: noticeID, Kind: KindIncident, IncidentKind: string(IncidentAccess), Severity: r.severity, Title: r.title, Action: r.action,
+	n := Notice{NewOnly: untoldOnly, ID: noticeID, Kind: KindIncident, IncidentKind: string(IncidentAccess), Severity: r.severity, Title: r.title, Action: r.action,
 		Devices: names, DeviceIDs: ids, StepLines: lines, More: more, Link: s.link("/incidents/" + id), At: s.now()}
 	if r.question != "" && r.answer == "" {
 		var q storyQuestion
@@ -181,7 +199,7 @@ func (s *Service) tellSteps(ctx context.Context, tx *sql.Tx, id string, sev Seve
 		return nil
 	}
 	now := s.now()
-	lines, more, err := s.stepLines(ctx, tx, id, true)
+	lines, _, err := s.stepLines(ctx, tx, id, true, everBefore)
 	if err != nil || len(lines) == 0 {
 		return err
 	}
@@ -196,14 +214,10 @@ func (s *Service) tellSteps(ctx context.Context, tx *sql.Tx, id string, sev Seve
 			continue
 		}
 		has[w.ch] = true
-		for _, l := range lines {
-			if len(w.notice.StepLines) < maxStepLines {
-				w.notice.StepLines = append(w.notice.StepLines, l)
-			} else {
-				w.notice.More++
-			}
+		// written again from all it has to tell, so that a step that joins a full message can take a line in it
+		if w.notice.StepLines, w.notice.More, err = s.stepLines(ctx, tx, id, w.notice.NewOnly, store.FormatTS(w.notice.At)); err != nil {
+			return err
 		}
-		w.notice.More += more
 		if urgent { // it goes at once, with what was waiting for its pause (quiet hours still hold it)
 			w.notice.NotBefore = time.Time{}
 			if _, err := tx.ExecContext(ctx, `UPDATE notify_pending SET due_at = ? WHERE id = ? AND reason <> 'quiet'`, store.FormatTS(now), w.row); err != nil {

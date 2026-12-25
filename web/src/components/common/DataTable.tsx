@@ -84,8 +84,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   toolbar?: ReactNode
   pageSize?: number
   initialSort?: SortingState
-  /** Rows in groups with a heading each: `of` numbers a row's group (lower first), and the person's sort orders within a group. */
-  group?: { of: (row: T) => number; label: (group: number) => ReactNode }
+  /** Rows in groups with a heading each: `of` numbers a row's group (lower first), and the person's sort orders within a group.
+   *  `count` is how many rows of the group the search and filters leave, on every page. */
+  group?: { of: (row: T) => number; label: (group: number, count: number) => ReactNode }
   caption: string
   /** Narrow screen (< 768 px): show a list instead of the table. The content handles its own links/buttons; filtering, sorting and paging are shared. */
   mobileRow?: (row: T) => ReactNode
@@ -153,7 +154,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const heading = (i: number) => {
     if (!group) return null
     const g = group.of(rows[i]!.original)
-    return i === 0 || group.of(rows[i - 1]!.original) !== g ? group.label(g) : null
+    return i === 0 || group.of(rows[i - 1]!.original) !== g ? group.label(g, table.getPrePaginationRowModel().rows.filter((r) => group.of(r.original) === g).length) : null
   }
   // A server-paged list asked for a page past the last (an old link, rows that aged out): the server returned none, so ask for the
   // last page instead of showing an empty table under a pager that says otherwise

@@ -230,7 +230,7 @@ function Content() {
               {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
             </>} data={cases} columns={columns} onRowClick={openCase}
             rowTone={(c) => (c.status === 'new' && (c.severity === 'critical' || c.severity === 'high') ? (c.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
-            group={tab === 'open' ? { of: (c) => (c.items.some(needsYou) ? 0 : 1), label: (g) => t(g === 0 ? 'incidents.needsYou' : 'incidents.canWait', { count: cases.filter((c) => (c.items.some(needsYou) ? 0 : 1) === g).length }) } : undefined}
+            group={tab === 'open' ? { of: (c) => (c.items.some(needsYou) ? 0 : 1), label: (g, count) => t(g === 0 ? 'incidents.needsYou' : 'incidents.canWait', { count }) } : undefined}
             empty={tab === 'open' ? t('incidents.emptyOpenTitle') : t('incidents.emptyResolvedTitle')} filtered={filtersOn} onClearFilters={clearFilters}
             mobileRow={(c) => (
               <div className="flex items-start gap-3" onClick={() => openCase(c)}>

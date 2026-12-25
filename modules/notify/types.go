@@ -242,6 +242,10 @@ type Question struct {
 	Answer     *string `json:"answer"`
 	AnsweredBy *string `json:"answered_by"`
 	AnsweredAt *string `json:"answered_at"`
+	// KeepsOpen is why a yes does not close the incident (KeptBySteps, KeptBySeverity); nil when it does. CanRemember: a yes can be
+	// remembered. Both are yesDoes of the incident as it stands, which the answer follows.
+	KeepsOpen   *string `json:"keeps_open"`
+	CanRemember bool    `json:"can_remember"`
 }
 
 // Answers of a question. AnswerClosed is only told to the logs module: the incident was closed without an answer.
@@ -266,7 +270,7 @@ type Step struct {
 	Address  *string  `json:"address"`
 	SourceID *string  `json:"source_id"`
 	Source   *string  `json:"source"`
-	Line     *string  `json:"line"` // what GET /logs/lines takes to show the line; nil when it was not saved
+	Line     *string  `json:"line"`     // what GET /logs/lines takes to show the line; nil when it was not saved
 	Activity *string  `json:"activity"` // in the list of a learned source: the activity row a person can say "This was not us" about
 }
 

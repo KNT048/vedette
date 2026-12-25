@@ -105,7 +105,6 @@ export function ReadsDrawer({ source, onClose }: { source: LogSource | null; onC
         <DrawerSection title={t('reads.counts')}>
           <DrawerFacts items={[
             { label: t('reads.events'), value: <span className="tabular-nums">{fmtNumber(c.events_24h)}</span> },
-            { label: t('reads.unread'), value: <span className="tabular-nums">{fmtNumber(c.unread_24h)}</span> },
             ...(c.over_24h > 0 ? [{ label: t('reads.overLimit'), value: <span className="tabular-nums">{fmtNumber(c.over_24h)}</span> }] : []),
           ]} />
           {c.over_24h > 0 ? <p className="mt-2 text-meta text-muted">{t('reads.overHint')}</p> : null}

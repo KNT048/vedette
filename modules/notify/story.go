@@ -235,9 +235,6 @@ func storyWords(e storyState, cut string) words {
 	return w
 }
 
-// keptOpen is added to the description of an incident a person said yes about that stays open.
-const keptOpen = "You said the sign-in was yours. It stays open because more happened than that: look at the steps."
-
 // storyEvent is the handler of logs.story.changed.
 func (s *Service) storyEvent(ctx context.Context, data any) error {
 	if !s.on() {
@@ -354,9 +351,6 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 	w := storyWords(e, cut)
 	rose := w.severity.rank() > cur.severity.rank()
 	if w.severity.rank() >= cur.severity.rank() {
-		if cur.answer == AnswerYes {
-			w.what = appendLine(w.what, keptOpen)
-		}
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?, account = ?, address = ? WHERE id = ?`,
 			string(w.severity), w.title, w.what, w.action, e.Link, nullable(w.account), nullable(w.address), cur.id); err != nil {
 			return fmt.Errorf("notify: update the incident of a story: %w", err)

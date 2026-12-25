@@ -25,9 +25,11 @@ export const knownDevices = (o: Overview) => o.devices.total + o.devices.not_add
 /** A box with no device but itself and nothing open: Home shows the first-run path instead of tiles of zeros. */
 export const isFirstRun = (o: Overview) => knownDevices(o) <= 1 && o.open.findings === 0
 
-/** Devices with an open finding: each is counted once, under its most urgent status, the Vedette box included (it carries no badge,
- *  but "3 open findings on 0 devices" next to its three findings was wrong). */
-export const affectedDevices = (o: Overview) => OPEN_FINDING_STATUSES.reduce((n, s) => n + o.devices.affected[s], 0)
+/** Devices of the Devices page with an open finding: each is counted once, under its most urgent status, the Vedette box included (it
+ *  carries no badge, but "3 open findings on 0 devices" next to its three findings was wrong). The others By device lists, those nobody
+ *  added yet and the public addresses, are said apart: the page this count is measured against does not hold them ("9 of 8 devices"). */
+export const affectedDevices = (o: Overview) =>
+  OPEN_FINDING_STATUSES.reduce((n, s) => n + o.devices.affected[s], 0) - o.devices.affected_not_added - o.devices.affected_public
 
 export const SCANNING_KEY = ['scanning'] as const
 

@@ -507,6 +507,8 @@ export function overview(): Overview {
   }
   // devices with open findings by their most urgent status, the box included (it carries no badge on the real box)
   const affected = statusCounts([...groupBy(open, (r) => r.asset_id).values()].map(mostUrgent))
+  const hit = [...new Set(open.map((r) => r.asset_id))]
+  const added = new Set(assets.filter((a) => stateOf(a) === 'added').map((a) => a.id))
   const first = [...groupBy(open, (r) => `${r.asset_id}\n${r.fix.key}`).values()].map((g) => ({ device: deviceRef(g[0]!.asset), block: block(g) }))
     .sort((a, b) => byUrgency({ layer: layerOf(a.block.status), n: a.block.findings.length, name: a.device.name }, { layer: layerOf(b.block.status), n: b.block.findings.length, name: b.device.name }))
     .slice(0, FIRST_TOP)
@@ -523,8 +525,10 @@ export function overview(): Overview {
     open: { findings: open.length, by_status: statusCounts(open), by_severity: severityCounts(open) },
     fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
     exploited: exploitedEvidence(open),
-    // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
-    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, check, affected },
+    // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count; the devices with open
+    // findings that list does not hold are counted apart
+    devices: { total: added.size, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, check, affected,
+      affected_not_added: hit.filter((id) => !isPublicId(id) && !added.has(id)).length, affected_public: hit.filter(isPublicId).length },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
     public_review: publicReview().total,

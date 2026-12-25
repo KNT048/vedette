@@ -296,7 +296,7 @@ func TestMitigateQuestions(t *testing.T) {
 	// Home counts it as a mitigation, never as closed; once its review day came it is one to check
 	m := func() map[string]any {
 		t.Helper()
-		if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil { // the kept answer, computed now
+		if err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil { // the kept answer, computed now
 			t.Fatal(err)
 		}
 		status, o := e.call("GET", "/findings/overview", "viewer", "")

@@ -143,12 +143,17 @@ func TestPublic_OpenEqualsSumByDeviceEqualsSumByFix(t *testing.T) {
 	if a := o.Devices.Affected; a.Exploited != 4 {
 		t.Errorf("affected %+v: want 4 exploited (nas01, printer-07 and the two public targets)", a)
 	}
-	lan, err := e.inv.AssetIDs(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	if d := o.Devices; d.AffectedPublic != 2 || d.AffectedNotAdded != 1 { // printer-07 is the one not added
+		t.Errorf("devices %+v: want the 2 public targets and the 1 device not added counted apart from those of the Devices page", d)
 	}
-	if o.Devices.Total != len(lan)+2 { // the public targets counted in affected are devices of the total too
-		t.Errorf("devices total %d, want the inventory's %d and the 2 public targets", o.Devices.Total, len(lan))
+	added := 0
+	for id, a := range e.inv.assets {
+		if _, read := e.inv.match[id]; read && (a.Approved || a.Box) {
+			added++
+		}
+	}
+	if o.Devices.Total != added {
+		t.Errorf("devices total %d, want the %d added devices: a public target is no device of the Devices page", o.Devices.Total, added)
 	}
 	if o.Devices.ByStatus.Exploited != 2 {
 		t.Errorf("by_status %+v: the Devices page's badges, public targets left out", o.Devices.ByStatus)

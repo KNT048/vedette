@@ -751,9 +751,23 @@ func (h *FindingHandlers) DevicesChanged(ctx context.Context, ids ...string) {
 	h.kept.outsideChanged(ctx, false)
 }
 
-// StartKept reads what a previous run kept and computes the kept answers in the background (at the start, before anyone asks).
+// StartKept reads what a previous run kept and computes the kept answers in the background (at the start, before anyone asks). Home's
+// answer is computed then only when none can be read: a new box, or an update whose Overview has other fields (overviewShape), after
+// which the first person to open Home would wait for the whole count.
 func (h *FindingHandlers) StartKept(ctx context.Context) {
 	h.watchWrites()
 	h.kept.start(ctx)
 	h.kept.wake(ctx, true)
+	h.mu.RLock()
+	c, loaded := h.ov, h.ovLoaded
+	h.mu.RUnlock()
+	if !loaded {
+		c = h.loadKept(ctx)
+	}
+	if c.val == nil {
+		h.mu.Lock()
+		h.startCount = true
+		h.mu.Unlock()
+		h.wakeRefresher(ctx, false)
+	}
 }

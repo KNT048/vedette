@@ -38,7 +38,7 @@ func exploitedBy(source string, age time.Duration) Signal {
 func overviewJSON(t *testing.T, e *httpEnv) Overview {
 	t.Helper()
 	e.svc.gen.Add(1)
-	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil {
+	if err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil {
 		t.Fatal(err)
 	}
 	conform[oas.FindingsGetFindingsOverviewOK](t, e, "GET", "/findings/overview", "viewer", "")
@@ -190,7 +190,7 @@ func TestOverview_UnreadableReasonsFailTheComputation(t *testing.T) {
 	broken := errors.New("signals unreadable")
 	e.svc.cfg.Urgency.Facts = func(context.Context, []string) (map[string]CVEFacts, error) { return nil, broken }
 	e.svc.gen.Add(1)
-	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); !errors.Is(err, broken) {
+	if err := e.fh.refreshOverview(t.Context(), HomeSources{}); !errors.Is(err, broken) {
 		t.Fatalf("computation: %v, want the read's error", err)
 	}
 	e.fh.mu.RLock()
@@ -199,4 +199,34 @@ func TestOverview_UnreadableReasonsFailTheComputation(t *testing.T) {
 	if !reflect.DeepEqual(got, kept.Exploited) {
 		t.Errorf("kept exploited %+v, want the previous answer %+v", got, kept.Exploited)
 	}
+}
+
+// Home counts the affected devices of the Devices page against that page's total, and those the page does not list apart: a device
+// nobody added yet has findings too (By device lists it), and counted with the others Home said "9 of 8 devices".
+func TestOverview_AffectedDevicesOutsideTheDevicesPageAreCountedApart(t *testing.T) {
+	e := modelEnv(t) // nas01 and fw01 are added, printer-07 is not, lab-box is ignored; each has open findings
+	check := func(when string, src HomeSources, total, notAdded int) {
+		t.Helper()
+		e.svc.gen.Add(1)
+		o, err := e.fh.overviewIn(t.Context(), src, e.svc.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := o.Devices.Affected
+		sum := a.UnderAttack + a.Exploited + a.PublicExploit + a.CriticalEdge + a.UpdateRecommended
+		if sum != 3 || o.Devices.Total != total || o.Devices.AffectedNotAdded != notAdded || o.Devices.NotAdded != notAdded || o.Devices.AffectedPublic != 0 {
+			t.Errorf("%s: affected %d, devices %+v; want 3 affected, %d of them not added, and a total of %d", when, sum, o.Devices, notAdded, total)
+		}
+		if listed := sum - o.Devices.AffectedNotAdded - o.Devices.AffectedPublic; listed > o.Devices.Total {
+			t.Errorf("%s: %d of %d devices", when, listed, o.Devices.Total)
+		}
+	}
+	counts := func(added, waiting int) HomeSources {
+		return HomeSources{Devices: func(context.Context) (int, int, error) { return added, waiting, nil }}
+	}
+	check("one not added", counts(2, 1), 2, 1)
+	a := e.inv.assets["a-new"]
+	a.Approved = true
+	e.inv.assets["a-new"] = a
+	check("every one added", counts(3, 0), 3, 0)
 }

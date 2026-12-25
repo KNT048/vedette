@@ -259,6 +259,94 @@ func TestOverview_KeptAcrossARestart(t *testing.T) {
 	})
 }
 
+// After an update whose answer has other fields nothing kept can be read: the start computes Home before anyone asks, so nobody waits
+// for the whole count. A kept answer that can be read is served as it is; the start computes nothing then.
+func TestOverview_TheStartComputesHomeWhenNothingKeptCanBeRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh) // kept by this build
+		start := func() (*FindingHandlers, *atomic.Int32) {
+			fh, runs := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil), &atomic.Int32{}
+			fh.SetHome(HomeSources{Devices: func(context.Context) (int, int, error) { runs.Add(1); return 1, 0, nil }})
+			fh.StartKept(t.Context())
+			synctest.Wait()
+			return fh, runs
+		}
+		if _, runs := start(); runs.Load() != 0 {
+			t.Fatalf("a kept answer that can be read: %d computations at the start, want none", runs.Load())
+		}
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE fnd_overview_kept SET shape = 'another build'`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fh, runs := start()
+		if runs.Load() != 1 {
+			t.Fatalf("nothing kept can be read: %d computations at the start, want 1", runs.Load())
+		}
+		// a new box finds its devices after its start: the first person gets the start's answer at once, and a newer one is counted
+		if n, stale := openOnHome(t, fh); n != 1 || !stale {
+			t.Fatalf("the first request: open %d stale %v, want the start's 1, stale", n, stale)
+		}
+		synctest.Wait()
+		if _, stale := openOnHome(t, fh); stale || runs.Load() != 2 {
+			t.Fatalf("the next request: stale %v after %d computations, want the newer answer after 2", stale, runs.Load())
+		}
+	})
+}
+
+// A person who opens Home while the start still counts it waits for that count alone: the findings written meanwhile are counted after
+// the answer, in the background, not once more in front of the person. The same holds for a write during the person's own count.
+func TestOverview_AFirstRequestWaitsForOneCount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		source := func() (HomeSources, *atomic.Int32) { // somebody's write lands in the middle of the first count
+			runs, counting, wrote := &atomic.Int32{}, make(chan struct{}), make(chan struct{})
+			go func() {
+				<-counting
+				e.svc.changed(t.Context())
+				close(wrote)
+			}()
+			return HomeSources{Devices: func(context.Context) (int, int, error) {
+				if runs.Add(1) == 1 {
+					close(counting)
+					<-wrote
+				}
+				return 1, 0, nil
+			}}, runs
+		}
+		src, runs := source()
+		if err := e.fh.refreshOverview(t.Context(), src); err != nil { // the start's
+			t.Fatal(err)
+		}
+		c, err := e.fh.firstOverview(t.Context(), src) // the request that waited for it
+		if err != nil || c.val == nil || runs.Load() != 1 {
+			t.Fatalf("the request that waited: %v after %d computations, want the answer of the 1 it waited for", err, runs.Load())
+		}
+
+		fh := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `DELETE FROM fnd_overview_kept`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		src, runs = source()
+		fh.SetHome(src)
+		if _, stale := openOnHome(t, fh); !stale {
+			t.Fatal("a write during the first count: its answer does not hold it and must say so")
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		if _, stale := openOnHome(t, fh); stale || runs.Load() != 2 {
+			t.Fatalf("after it: stale %v after %d computations, want the newer answer after 2", stale, runs.Load())
+		}
+	})
+}
+
 // The service stopping ends Home's background: a refresher waiting for the writes to be quiet ends at once, and nothing is computed
 // after it (a stopping core reads no more counts from a closing store).
 func TestOverview_TheServiceStoppingEndsTheBackground(t *testing.T) {

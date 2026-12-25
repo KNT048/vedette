@@ -119,12 +119,15 @@ type Overview struct {
 		BySeverity SeverityCounts `json:"by_severity"` // the bands add up to Findings
 	} `json:"open"`
 	Devices struct {
-		Total    int                `json:"total"`
+		Total    int                `json:"total"` // the added devices, as the Devices page lists them
 		NotAdded int                `json:"not_added"`
 		ByStatus DeviceStatusCounts `json:"by_status"`
 		Check    DeviceCheckCounts  `json:"check"`
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
+		// Of Affected, those By device lists and the Devices page (Total) does not: the devices nobody added yet and the public targets.
+		AffectedNotAdded int `json:"affected_not_added"`
+		AffectedPublic   int `json:"affected_public"`
 	} `json:"devices"`
 	Fixes     OverviewFixes     `json:"fixes"`
 	Exploited ExploitedEvidence `json:"exploited"`
@@ -176,6 +179,11 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.watchWrites()
 	h.mu.Lock()
+	if h.startCount {
+		// counted at the start, for nobody yet: it can miss the devices a new box found since, which no write of the findings tells. The
+		// first person gets it at once and a newer one is counted, as for the answer of a previous run.
+		h.ov.gen, h.startCount = staleGen, false
+	}
 	h.lastAsked = now
 	c, src, loaded, failures, lastErr := h.ov, h.home, h.ovLoaded, h.failures, h.lastErr
 	h.mu.Unlock()
@@ -189,10 +197,14 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		return nil, fmt.Errorf("findings: overview: %d computations in a row failed: %w", failures, lastErr)
 	case c.val == nil:
 		var err error
-		if c, err = h.refreshOverview(ctx, src); err != nil {
+		if c, err = h.firstOverview(ctx, src); err != nil {
 			return nil, err
 		}
 		o = *c.val
+		if !c.current(h.ovGen(), notifyOn) { // the findings changed while it was counted
+			o.Stale = true
+			h.wakeRefresher(ctx, false)
+		}
 	case c.fresh(gen, notifyOn, now):
 		o = *c.val
 	case c.current(gen, notifyOn) && now.Sub(c.at) < overviewWatched: // only older than overviewTTL while Home is watched: renewed silently
@@ -228,9 +240,29 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 
 // refreshOverview computes a new answer unless the kept one is already fresh (another call computed it meanwhile), keeps it and
 // writes it to fnd_overview_kept. sumMu runs one computation at a time.
-func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
+func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) error {
 	h.sumMu.Lock()
 	defer h.sumMu.Unlock()
+	_, err := h.countOverview(ctx, src)
+	return err
+}
+
+// firstOverview is a request's answer when none is kept: the one it counts, or the one another call (the start's, another person's)
+// counted while this one waited, also when the findings changed since: a person waits for one count, never for two.
+func (h *FindingHandlers) firstOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
+	h.sumMu.Lock()
+	defer h.sumMu.Unlock()
+	h.mu.RLock()
+	c := h.ov
+	h.mu.RUnlock()
+	if c.val != nil {
+		return c, nil
+	}
+	return h.countOverview(ctx, src)
+}
+
+// countOverview is refreshOverview for a caller that holds sumMu.
+func (h *FindingHandlers) countOverview(ctx context.Context, src HomeSources) (overviewCache, error) {
 	now := h.svc.now()
 	gen := h.ovGen() // read before: a write during the computation leaves the answer stale
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
@@ -332,7 +364,7 @@ func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 		src := h.home
 		h.mu.RUnlock()
 		ctx, cancel := context.WithTimeout(base, overviewTimeout)
-		_, err := h.refreshOverview(ctx, src)
+		err := h.refreshOverview(ctx, src)
 		if err != nil && base.Err() == nil { // the service stopping is no failure to report
 			h.svc.cfg.Log.WarnContext(ctx, "findings: computing Home's overview in the background failed", "error", err)
 		}
@@ -473,18 +505,21 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 	if err != nil {
 		return nil, err
 	}
-	publicDevices := 0 // the public targets with an open finding: devices of By device, so of Home's total too
+	var affected []string // the inventory's devices with an open finding
 	for id, st := range statuses {
-		if ignored[id] {
+		l, ok := layerOf(st.Code)
+		if !ok || ignored[id] {
 			continue
 		}
-		if _, ok := layerOf(st.Code); ok && isPublic(id) {
-			publicDevices++
+		o.Devices.Affected.add(l, 1)
+		if isPublic(id) { // one device of By device, as each of the inventory's
+			o.Devices.AffectedPublic++
+		} else {
+			affected = append(affected, id)
 		}
-		l, ok := layerOf(st.Code)
-		if ok {
-			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
-		}
+	}
+	if o.Devices.AffectedNotAdded, err = s.notAdded(ctx, affected); err != nil {
+		return nil, err
 	}
 	badges, checks, err := s.deviceBadges(ctx, nil)
 	if err != nil {
@@ -561,10 +596,30 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 		if err != nil {
 			return nil, fmt.Errorf("findings: overview: counting devices: %w", err)
 		}
-		o.Devices.Total = len(all)
+		if o.Devices.NotAdded, err = s.notAdded(ctx, all); err != nil {
+			return nil, err
+		}
+		o.Devices.Total = len(all) - o.Devices.NotAdded
 	}
-	o.Devices.Total += publicDevices // affected never counts more devices than the total
 	return o, nil
+}
+
+// notAdded counts those of the devices ids that nobody added yet.
+func (s *Service) notAdded(ctx context.Context, ids []string) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	assets, err := s.cfg.Inventory.Assets(ctx, ids)
+	if err != nil {
+		return 0, fmt.Errorf("findings: overview: reading the devices not added: %w", err)
+	}
+	n := 0
+	for _, id := range ids {
+		if a := assets[id]; !a.Approved && !a.Box { // a device deleted meanwhile too: the Devices page does not list it either
+			n++
+		}
+	}
+	return n, nil
 }
 
 // openByLayer counts the open findings of devices nobody ignored by status.

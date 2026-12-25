@@ -131,6 +131,7 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		return false, err
 	}
 	more = len(rows) == storyBatch
+	news := &diary{w: w}
 	for _, r := range rows {
 		if r.Seq == l.failSeq && l.failCount >= stepTries {
 			l.passed++
@@ -142,6 +143,7 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		if err := s.step(ctx, w, r, now); err != nil {
 			return false, err
 		}
+		news.read(r)
 		st.cursor = r.Seq
 		if r.Type != story.RowNoticed { // the line of a finding can be old: the rules' time does not go back to it
 			l.lastAt = r.At
@@ -161,11 +163,19 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 	if len(rows) == 0 && len(c.Stories)+len(c.Links)+len(c.Habits)+len(c.Holds)+len(c.Rows) == 0 && len(w.since) == 0 {
 		return false, nil
 	}
+	items, err := news.keep(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	if w.err != nil {
+		return false, w.err
+	}
+	c.Habits = append(c.Habits, news.uses...)
 	tell, held := s.toTell(&st, c.Stories, now)
 	if err := s.relayStories(ctx, w, tell); err != nil {
 		return false, err
 	}
-	if err := s.saveStories(ctx, st, c, w, held); err != nil {
+	if err := s.saveStories(ctx, st, c, w, held, items); err != nil {
 		return false, err
 	}
 	for id, v := range held {
@@ -431,7 +441,7 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 const maxStoryDevices = 20
 
 // saveStories writes what the pass changed and the cursor in one transaction of logs.db.
-func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes, w *world, held map[string]bool) error {
+func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes, w *world, held map[string]bool, news []newsItem) error {
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		exec := func(q string, args ...any) error {
 			_, err := tx.ExecContext(ctx, q, args...)
@@ -463,6 +473,11 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 		}
 		for _, u := range c.Habits {
 			if err := addHabit(ctx, tx, u); err != nil {
+				return err
+			}
+		}
+		for _, n := range news {
+			if err := insertNews(ctx, tx, n); err != nil {
 				return err
 			}
 		}

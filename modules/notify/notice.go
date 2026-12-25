@@ -70,6 +70,9 @@ type Notice struct {
 	IncidentID string         `json:",omitempty"`
 	Only       []channel.Type `json:"-"`
 	After      time.Duration  `json:"-"`
+	// NotBefore is the end of that wait, set when the notice is queued and kept with it: a row that also waits for quiet hours
+	// does not leave before it.
+	NotBefore time.Time `json:",omitzero"`
 }
 
 // Sendable implements INV-2: a vulnerability notice needs at least one matched

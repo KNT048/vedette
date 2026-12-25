@@ -190,8 +190,9 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 					return err
 				}
 			}
+			newFrom := false
 			if len(in.Devices) == 0 && in.From != "" && (in.Kind == IncidentBadAddress || in.Kind == IncidentLogAnomaly) {
-				if err := addFrom(ctx, tx, id, in.From); err != nil {
+				if newFrom, err = addFrom(ctx, tx, id, in.From); err != nil {
 					return err
 				}
 			}
@@ -206,12 +207,12 @@ func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then f
 			}
 			// Another device of a serious incident: a person who acknowledged it has not seen this one, and when the event is serious
 			// itself the channels are told (a rise above has said so already).
-			if len(added) > 0 && (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && Severity(cur).rank() >= High.rank() {
+			if (len(added) > 0 || newFrom) && (in.Kind == IncidentIntrusion || in.Kind == IncidentBadAddress) && Severity(cur).rank() >= High.rank() {
 				if err := s.backToNew(ctx, tx, id, strings.TrimSpace(in.Title), "another device"); err != nil {
 					return err
 				}
 				if in.Severity.rank() >= High.rank() {
-					return s.tellNewDevices(ctx, tx, id, r.firstSeen, in, at)
+					return s.tellNewDevices(ctx, tx, id, r.firstSeen, in, newFrom, at)
 				}
 			}
 			if then != nil {

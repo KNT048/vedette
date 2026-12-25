@@ -717,3 +717,36 @@ func TestACriticalDeviceDoesNotWaitInAHighMessage(t *testing.T) {
 	got := e.told(&seen)
 	wantMessages(t, got, 1, "nas-03", "at nas-03")
 }
+
+// A computer the inventory does not know yet counts like a known one: it may be the one somebody just brought in.
+func TestAnUnknownSecondComputerOnASeriousIncidentIsTold(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	from := func(ip string) {
+		ev := badEvent("high", ip+" connected to 198.51.100.47.")
+		ev["title"], ev["src_ip"] = ip+" connected to 198.51.100.47", ip
+		e.pubBadAddress(ev)
+	}
+	from("192.0.2.150")
+	wantMessages(t, e.told(&seen), 1, "192.0.2.150")
+	if _, err := e.svc.HandleIncident(e.ctx(), "op@example.com", e.only().ID, notify.StatusAcknowledged, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Add(2 * time.Minute)
+	from("192.0.2.150") // the same computer says nothing new
+	if i := e.only(); i.Status != notify.StatusAcknowledged {
+		t.Fatalf("status = %s", i.Status)
+	}
+	from("192.0.2.15")
+	from("192.0.2.16")
+	if i := e.only(); i.Status != notify.StatusNew {
+		t.Fatalf("status = %s", i.Status)
+	}
+	wantMessages(t, e.told(&seen), 0)
+	e.clock.Add(10 * time.Minute)
+	wantMessages(t, e.told(&seen), 1, "192.0.2.15 connected", "Also from 192.0.2.16")
+	e.clock.Add(2 * time.Hour)
+	from("192.0.2.16")
+	wantMessages(t, e.told(&seen), 0)
+}

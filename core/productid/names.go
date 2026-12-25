@@ -1,6 +1,7 @@
 package productid
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,6 +25,7 @@ type Names struct {
 	listed []listKey // the list names the table gives it
 	other  []listKey // the list names the table says are another product
 	keys   []string  // what every list name that reaches it is indexed under (Keys)
+	name   string    // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
 }
 
 // listKey is a list name's MakerKey and ProductStem.
@@ -74,7 +76,7 @@ var (
 )
 
 func newNames(vendor, product, display, version string, known [][2]string) *Names {
-	n := &Names{maker: MakerKey(vendor)}
+	n := &Names{maker: MakerKey(vendor), name: plainName(cmp.Or(display, product))}
 	forms := nameForms(product, version)
 	if display != "" && display != product { // the installer's own name of a program the catalogue calls otherwise
 		forms = append(nameForms(display, version), forms...)
@@ -125,6 +127,22 @@ func (n *Names) Reaches(l *ListedName) bool {
 	}
 	w := WithoutKind(l.Product)
 	return slices.Contains(n.wholes, w) && ownProject(l.Vendor, w)
+}
+
+// PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1".
+func (n *Names) PartOf(m *Names) bool {
+	rest, ok := strings.CutPrefix(n.name, m.name)
+	return ok && m.name != "" && strings.HasPrefix(rest, " ")
+}
+
+func plainName(name string) string {
+	var out []string
+	for i, w := range strings.Fields(parenNote.ReplaceAllString(marks.Replace(name), " ")) {
+		if w = nameWord(w); w != "" && (i == 0 || !versionWord.MatchString(w) && !noteWords[Norm(w)]) {
+			out = append(out, w)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // Keys are what every list name that reaches the program is indexed under (ListedName.Keys); Reaches decides. Read only.
@@ -184,7 +202,7 @@ func withoutPlatform(stem string) string {
 var tailNotes = map[string]bool{
 	"beta": true, "alpha": true, "nightly": true, "canary": true, "dev": true, "preview": true, "insider": true, "insiders": true, "eap": true,
 	"stable": true, "current": true, "rc": true, "prerelease": true, "snapshot": true, "release": true, "lts": true, "ltsr": true,
-	"version": true, "ver": true, "build": true, "edition": true, "installer": true, "setup": true, "portable": true, "msi": true,
+	"version": true, "ver": true, "build": true, "edition": true, "installer": true, "portable": true, "msi": true,
 	"windows": true, "win": true, "for": true, "x": true, "standalone": true,
 }
 
@@ -214,8 +232,8 @@ var (
 	firstNumber   = regexp.MustCompile(`\d+`)
 	listedRelease = regexp.MustCompile(`^version\d+(?:includes\d+)?$`)
 	marks         = strings.NewReplacer("®", " ", "™", " ", "©", " ", "\u00a0", " ", "\u202f", " ")
-	// joinedVersion is a word that ends in a dotted version after a dash or underscore: "Acme-1.13", "libacme_2.0.1".
-	joinedVersion = regexp.MustCompile(`(?i)^(.*[a-z)])[-_]v?\d+(?:\.\d+)+[a-z0-9.+_-]*$`)
+	// joinedVersion is a word that ends in a dotted version: "Acme-1.13", "libacme_2.0.1", "Acme2022.2".
+	joinedVersion = regexp.MustCompile(`(?i)^(.*[a-z)])[-_]?v?\d+(?:\.\d+)+[a-z0-9.+_-]*$`)
 )
 
 func nameWord(w string) string { return strings.ToLower(strings.Trim(w, "-–,;:")) }
@@ -235,8 +253,8 @@ func wholeName(f string) string {
 	return WithoutKind(Norm(strings.Join(withoutVersionTail(strings.Fields(parenNote.ReplaceAllString(marks.Replace(f), " "))), " ")))
 }
 
-// nameForms are product as an installer writes it, without the version at its end, then every shorter form of it: cut at a version inside
-// it, without a description after a dash or a colon, and without the words of tailNotes and editionWords, a year or the program's own
+// nameForms are product as an installer writes it, without the version at its end, then every shorter form of it: without a version inside
+// it, cut at that version, without a description after a dash or a colon, and without the words of tailNotes and editionWords, a year or the program's own
 // major version at its end, one step at a time (a list may keep such a word).
 func nameForms(product, version string) []string {
 	p := languageTail.ReplaceAllString(strings.TrimSpace(parenNote.ReplaceAllString(marks.Replace(product), " ")), "")
@@ -246,18 +264,19 @@ func nameForms(product, version string) []string {
 	}
 	forms := [][]string{withoutVersionTail(ws)}
 	for i, w := range ws {
+		head := slices.Clone(ws[:i])
 		if m := joinedVersion.FindStringSubmatch(w); m != nil {
-			if !ofPart(ws[i+1:]) {
-				forms = append(forms, withoutVersionTail(append(slices.Clone(ws[:i]), m[1])))
-			}
-			break
+			head = append(head, m[1])
+		} else if i == 0 || !versionWord.MatchString(nameWord(w)) {
+			continue
 		}
-		if i > 0 && versionWord.MatchString(nameWord(w)) {
-			if !ofPart(ws[i+1:]) {
-				forms = append(forms, withoutVersionTail(ws[:i]))
-			}
-			break
+		if i+1 < len(ws) { // what follows may tell a product apart: "Acme Browser 115.10.0 ESR" is "Acme Browser ESR", then "Acme Browser"
+			forms = append(forms, withoutVersionTail(slices.Concat(head, ws[i+1:])))
 		}
+		if !ofPart(ws[i+1:]) {
+			forms = append(forms, withoutVersionTail(head))
+		}
+		break
 	}
 	for i, w := range ws {
 		if head, ok := strings.CutSuffix(w, ":"); ok && i+1 < len(ws) && head != "" {

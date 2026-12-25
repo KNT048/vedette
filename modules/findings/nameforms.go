@@ -2,6 +2,7 @@ package findings
 
 import (
 	"cmp"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -13,10 +14,72 @@ import (
 // the line is read with all its names, and that reading counts whole: what opened a finding also closes it once the version leaves the
 // range (readNames; the closing gate reads the names the match read).
 
+// One installation may register its parts beside the program, each with its version: a line whose further names lead to what another line of
+// that version is by its own names, or to what the program is whose name it starts with ("Acme Studio 5.1 Help Pack" beside "Acme Studio
+// 5.1"), is such a part, and only the program's line says it (setBeside).
+
 // rowNames are a row's exploited-list keys as keyedBy compares them (rowKeys), and its further names.
 type rowNames struct {
 	keys    []string
+	further *lineNames
+}
+
+// lineNames are a line's further names, and the lines beside it on its device that take some of them (setBeside).
+type lineNames struct {
+	*productid.Names
+	beside []besideLine
+}
+
+// besideLine is another program of the device at a line's version, with its further names when the line is a part of it.
+type besideLine struct {
+	in      *swInfo
 	further *productid.Names
+}
+
+// reaches says list name l is one of the line's further names.
+func (n *lineNames) reaches(l *productid.ListedName) bool {
+	return n != nil && n.Names.Reaches(l) && !slices.ContainsFunc(n.beside, func(b besideLine) bool { return b.is(l) })
+}
+
+// is says l names the program by its own names, or by a further one.
+func (b besideLine) is(l *productid.ListedName) bool {
+	if b.in.hasCPE {
+		if v, p, ok := b.in.cpe.normNames(); ok && v == l.Vendor && p == l.Product {
+			return true
+		}
+	}
+	return b.further != nil && b.further.Reaches(l) || slices.ContainsFunc(b.in.ids, func(i identity) bool {
+		if i.fold {
+			return i.foldMatches(l)
+		}
+		return !i.weak && i.fw == nil && i.matches(l.Vendor, l.Product)
+	})
+}
+
+// setBeside gives each program line of a device the lines beside it.
+func setBeside(sws []Software, infos []swInfo) {
+	byVer := map[string][]int{}
+	for i, s := range sws {
+		if s.builtBy() == "agent" && !s.Packaged && versionKnown(infos[i].ver) {
+			byVer[infos[i].ver] = append(byVer[infos[i].ver], i)
+		}
+	}
+	for i := range infos {
+		n := infos[i].further
+		if n == nil {
+			continue
+		}
+		for _, j := range byVer[infos[i].ver] {
+			if j == i {
+				continue
+			}
+			b := besideLine{in: &infos[j]}
+			if m := infos[j].further; m != nil && n.PartOf(m.Names) {
+				b.further = m.Names
+			}
+			n.beside = append(n.beside, b)
+		}
+	}
 }
 
 // own is n without the further names.
@@ -24,7 +87,7 @@ func (n rowNames) own() rowNames { return rowNames{keys: n.keys} }
 
 // furtherNames are the further names of line s: nil for anything but a program the agent read or a line a person gave, so none for a
 // distribution's package, a device's firmware or an operating system.
-func furtherNames(s Software) *productid.Names {
+func furtherNames(s Software) *lineNames {
 	program := s.builtBy() == "agent" && !s.Packaged || s.Source == "manual"
 	if !program || s.Guess || ownFirmware(s) {
 		return nil
@@ -47,7 +110,11 @@ func furtherNames(s Software) *productid.Names {
 			known = append(known, [2]string{a.vendor, a.product})
 		}
 	}
-	return productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	n := productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	if n == nil {
+		return nil
+	}
+	return &lineNames{Names: n}
 }
 
 // exact is the row's reading without its further names.
@@ -58,11 +125,11 @@ func (in swInfo) exact() swInfo {
 
 // furtherReach says one of n's names, a line's further ones, is a name entry v (ek: keyOf) gives a product: only then can they say anything
 // of it (foldReach, keyedBy).
-func furtherReach(n *productid.Names, v Vuln, ek entryKey) bool {
+func furtherReach(n *lineNames, v Vuln, ek entryKey) bool {
 	if n == nil {
 		return false
 	}
-	if !ek.none && !ek.multi && n.Reaches(&ek.list) {
+	if !ek.none && !ek.multi && n.reaches(&ek.list) {
 		return true
 	}
 	var last *productid.ListedName
@@ -73,7 +140,7 @@ func furtherReach(n *productid.Names, v Vuln, ek entryKey) bool {
 				continue
 			}
 			if l := c.listName(); l != nil && l != last { // the rows of one CPE share it (ParseCPEs)
-				if last = l; n.Reaches(l) {
+				if last = l; n.reaches(l) {
 					return true
 				}
 			}
@@ -119,14 +186,13 @@ func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKe
 	return m, out, in, keyed
 }
 
-// furtherCandidates are, per row of sws, the entries of vulns whose rows give a product one of the row's further names.
-func furtherCandidates(sws []Software, vulns []Vuln) []map[int]bool {
-	out := make([]map[int]bool, len(sws))
+// furtherCandidates are, per row, the entries of vulns whose rows give a product one of the row's further names.
+func furtherCandidates(names []*lineNames, vulns []Vuln) []map[int]bool {
+	out := make([]map[int]bool, len(names))
 	rows := map[string][]int{}
-	names := make([]*productid.Names, len(sws))
-	for i, s := range sws {
-		if names[i] = furtherNames(s); names[i] != nil {
-			for _, k := range names[i].Keys() {
+	for i, n := range names {
+		if n != nil {
+			for _, k := range n.Keys() {
 				rows[k] = append(rows[k], i)
 			}
 		}
@@ -138,7 +204,7 @@ func furtherCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 		eachListName(v, func(l *productid.ListedName) {
 			for _, k := range l.Keys() {
 				for _, i := range rows[k] {
-					if !out[i][vi] && names[i].Reaches(l) {
+					if !out[i][vi] && names[i].reaches(l) {
 						if out[i] == nil {
 							out[i] = map[int]bool{}
 						}
@@ -147,6 +213,15 @@ func furtherCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 				}
 			}
 		})
+	}
+	return out
+}
+
+// furtherOf are the further names of rows read as infos.
+func furtherOf(infos []swInfo) []*lineNames {
+	out := make([]*lineNames, len(infos))
+	for i := range infos {
+		out[i] = infos[i].further
 	}
 	return out
 }

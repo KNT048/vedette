@@ -1180,11 +1180,17 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		for i := range infos {
 			infos[i].edgeHost = host
 		}
+		setBeside(sws, infos)
+		for i := range keys {
+			if keys[i].further != nil {
+				keys[i].further = infos[i].further // with the lines beside it
+			}
+		}
 		if m := a.memo; m != nil {
 			m.rows = &memoRows{winList: winList, sws: sws, infos: slices.Clone(infos), keys: slices.Clone(keys)}
 		}
 	}
-	further := furtherCandidates(sws, vulns)
+	further := furtherCandidates(furtherOf(infos), vulns)
 	named := withCandidates(ownCandidates(sws, vulns), further)
 	distroCandidates(infos, vulns, named)
 	var own []*ownRow
@@ -2034,7 +2040,7 @@ func keyedBy(keys rowNames, k entryKey) bool {
 			return true
 		}
 	}
-	return !k.multi && keys.further != nil && keys.further.Reaches(&k.list)
+	return !k.multi && keys.further.reaches(&k.list)
 }
 
 // trustedReading says whether a row's version may make a finding of a CVE on no exploited list: the device's agent, a person, the
@@ -2246,7 +2252,11 @@ func distroBuilt(in swInfo) bool {
 // nvdCandidates is, per row of sws, the entries of vulns whose NVD list names a vendor the row is known by (rowVendors): the only
 // ones viaNVD can read for it. One pass over the list, so the matcher does not read every entry for every row.
 func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
-	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(sws, vulns))
+	names := make([]*lineNames, len(sws))
+	for i, s := range sws {
+		names[i] = furtherNames(s)
+	}
+	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(names, vulns))
 }
 
 // ownCandidates are nvdCandidates by the rows' own names, without their further ones (furtherCandidates).
@@ -2929,7 +2939,7 @@ type swInfo struct {
 	ids    []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
 	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
 	// the own names alone.
-	further *productid.Names
+	further *lineNames
 	// os and osVer: the device's operating system as an NVD product ("canonical:ubuntu_linux", "26.04.1"), when known.
 	os    identity
 	osVer string
@@ -4207,7 +4217,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		}
 		for _, k := range l.Keys() {
 			for _, i := range x.further[k] {
-				if d.speakAt[i] != gen && d.infos[i].further.Reaches(l) {
+				if d.speakAt[i] != gen && d.infos[i].further.reaches(l) {
 					d.speakAt[i] = gen
 				}
 			}

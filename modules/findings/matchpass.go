@@ -93,8 +93,8 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 			}
 			if in.further != nil {
 				for _, k := range in.further.Keys() {
-					if !slices.Contains(sc.further[k], in.further) { // a fleet's computers share them
-						sc.further[k] = append(sc.further[k], in.further)
+					if !slices.Contains(sc.further[k], in.further.Names) { // a fleet's computers share them
+						sc.further[k] = append(sc.further[k], in.further.Names)
 					}
 				}
 			}
@@ -459,7 +459,7 @@ func (m *matchSet) devIdx(a Asset) []int {
 			at = append(at, m.byMaker[mk]...)
 		}
 		if n := furtherNames(s); n != nil {
-			at = append(at, m.named(n)...)
+			at = append(at, m.named(n.Names)...)
 		}
 	}
 	if len(m.byPkg) > 0 {

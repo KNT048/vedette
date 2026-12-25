@@ -190,7 +190,7 @@ func (d *devRows) nvdRows(vulns []Vuln) map[string]string {
 	}
 	sws := d.sws
 	need := false // a row the matcher may match through NVD's list; else no need to run it
-	for i, named := range withCandidates(nvdCandidatesOf(d.rowVendors(), vulns), furtherCandidates(d.sws, vulns)) {
+	for i, named := range withCandidates(nvdCandidatesOf(d.rowVendors(), vulns), furtherCandidates(furtherOf(d.infos), vulns)) {
 		for vi := range named {
 			need = need || !keyedBy(d.keys[i], keyOf(vulns[vi]))
 		}

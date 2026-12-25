@@ -16,7 +16,6 @@ adobe|airdesktopruntime	Adobe Systems Incorporated|Adobe AIR	HARMAN Internationa
 adobe|flashplayer adobe|flashplayerdesktopruntime adobe|flashplayerformicrosoftedgeandinternetexplorer11	Adobe Systems Incorporated|Adobe Flash Player 18 ActiveX
 adobe|flashplayer adobe|flashplayerdesktopruntime	Adobe Systems Incorporated|Adobe Flash Player 18 NPAPI
 adobe|flashplayer adobe|flashplayerdesktopruntime adobe|flashplayerforgooglechrome adobe|flashplayerformicrosoftedgeandinternetexplorer11 adobe|flashplayerinstaller	Adobe Systems Incorporated|Adobe Flash Player 31 ActiveX
-adobe|coldfusion	Adobe Systems|Adobe ColdFusion 10 Jetty Service	Adobe Systems|Adobe ColdFusion 9 .NET Integration Services	Adobe Systems|Adobe ColdFusion 9 Solr Service
 adobe|connectdesktopapplication adobe|connectdesktopapp	Adobe|Adobe Connect application MSI
 typesettingtools|aegisub	Aegisub Team|Aegisub
 toeverything|affine affine|monorepo	AFFiNE|AFFiNE	AFFiNE|AFFiNE stable
@@ -84,7 +83,7 @@ brotherindustries|iprintscandesktopforwindows	Brother Industries, Ltd.|Brother i
 ffmpeg|ffmpeg	BtbN|FFmpeg	Defisym|FFmpeg	Gyan|FFmpeg	The Jellyfin Project|Jellyfin FFmpeg
 governikus|ausweisappdesktop	Bundesamtes für Sicherheit in der Informationstechnik|AusweisApp	Bundesamtes für Sicherheit in der Informationstechnik|AusweisApp2
 kovidgoyal|calibre	calibre-ebook.com|calibre portable	calibre|calibre
-!canonical|ubuntu	Canonical Group Limited|Ubuntu 18.04 LTS	Canonical Group Limited|Ubuntu 20.04 LTS	Canonical Group Limited|Ubuntu 22.04 LTS	Canonical Group Limited|Ubuntu 24.04 LTS
+!canonical|ubuntu	Canonical Group Limited|Ubuntu LTS
 juju|juju	Canonical, Ltd|Juju
 canva|desktop	Canva Pty Ltd|Canva
 !capsoftware|cap	cap|Cap
@@ -104,7 +103,7 @@ cisco|networkacademypackettracer	Cisco Systems, Inc.|Cisco Packet Tracer
 cisco|anyconnectsecuremobilityclient cisco|anyconnectvpnclient	Cisco Systems, Inc.|Cisco Secure Client - AnyConnect VPN
 clamav|clamav	Cisco Systems, Inc.|ClamAV
 cisco|smartlicenseutility	Cisco Systems, Inc.|CSLU
-citrix|workspaceappforwindows citrix|workspace	Citrix Systems, Inc.|Citrix Receiver 4.9 LTSR
+citrix|workspaceappforwindows citrix|workspace	Citrix Systems, Inc.|Citrix Receiver LTSR
 citrix|sessionrecording citrixsessionrecording|citrixsessionrecording	Citrix Systems, Inc.|Citrix Session Recording Agent	Citrix Systems, Inc.|Citrix Virtual Apps and Desktops 7 Session Recording
 citrix|storefrontserver	Citrix Systems, Inc.|Citrix Storefront Service
 citrix|workspaceappforwindows citirx|citrixworkspaceappforwindows citirx|workspaceappforwindows !citrix|workspaceapp	Citrix Systems, Inc.|Citrix Workspace
@@ -214,7 +213,7 @@ lpil|gleam	Gleam|Gleam
 gleamlang|gleam lpil|gleam	Gleam|The Gleam Programming Language
 fileproject|file	GnuWin32|File
 gnu|m4	GnuWin32|GnuWin32: M4
-redhat|tar	GnuWin32|Tar-1.13 Binaries
+redhat|tar	GnuWin32|Tar Binaries
 gocd|gocd	GoCD|Server	ThoughtWorks, Inc.|GoCD Server
 chromiumbrowser|chromiumbrowser chromium|chromium	Google LLC|Google Chrome
 google|chromeosreadinesstool	Google LLC|Google Chrome OS Readiness Tool Bundle
@@ -226,7 +225,7 @@ patrickhener|goshs	GoshsLabs|goshs
 xnsoft|xnconvert	Gougelet Pierre-e|XnConvert	Pierre-e Gougelet|XnConvert
 grafana|oss grafana|grafana	Grafana Labs|GrafanaEnterprise
 grafana|grafana	Grafana Labs|GrafanaOSS
-redhat|gstreamer	GStreamer Project|GStreamer	GStreamer Project|GStreamer 1.0 version
+redhat|gstreamer	GStreamer Project|GStreamer	GStreamer Project|GStreamer version
 gurayyarar|snipcommand	Güray Yarar|SnipCommand
 haivision|srt	Haivision Systems Inc.|libsrt
 hashicorp|boundaryenterprise	HashiCorp|HashiCorp Boundary
@@ -271,7 +270,6 @@ nikkhokkho|fileoptimizer	Javier Gutiérrez Chamorro (Guti)|FileOptimizer
 justiceavsolutions|viewer	JAVS, Inc.|Viewer
 jdx|mise	jdx|mise-en-place
 gnu|wget gnuproject|wget debian|wget gnuwgetwindowsbuilds|wget thegnuprojec|gnuwget	Jernej Simoncic|Wget
-jetbrains|youtrack	JetBrains|JetBrains YouTrack2022.2	JetBrains|JetBrains YouTrack2022.3
 jgraph|drawio diagrams|drawio jgraph|drawiodesktop	JGraph|Draw	JGraph|diagrams.net
 diagrams|drawio	JGraph|draw.io
 igniterealtime|openfire	Jive Software|Openfire
@@ -325,7 +323,7 @@ zohocorp|manageengineservicedeskplus zohocorp|servicedeskplus	ManageEngine|Manag
 mariadb|server	MariaDB Corporation Ab|MariaDB
 earendilworks|pi badlogic|pimono	Mario Zechner|pi
 winscp|winscp	Martin Prikryl|WinSCP	Martin Prikryl|WinSCP RC
-python|cpython python|python redhat|python talos|python thepythonproject|python vuldb|python	Martin v. Löwis|Python 2	Python Software Foundation|Python 3.13.7 Executables
+python|cpython python|python redhat|python talos|python thepythonproject|python vuldb|python	Martin v. Löwis|Python 2
 mar10|wsgidav	Martin Wendt|WsgiDAV
 devolutions|unigetui	Martí Climent|UniGetUI
 mattermost|mattermostdesktop	Mattermost, Inc.|Mattermost
@@ -343,7 +341,6 @@ microsoft|arcenabledserversazureconnectedmachineagent	Microsoft Corporation|Azur
 microsoft|globalsecureaccess microsoft|globalsecureaccessgsa	Microsoft Corporation|Global Secure Access Client Installer
 vfsforgit|vfsforgit	Microsoft Corporation|GVFS
 microsoft|netsdk	Microsoft Corporation|Microsoft .NET Core SDK
-!microsoft|netframework	Microsoft Corporation|Microsoft .NET Framework
 microsoft|m365copilotfordesktop	Microsoft Corporation|Microsoft 365 Copilot
 microsoft|servicefabric	Microsoft Corporation|Microsoft Azure Service Fabric
 microsoft|configurationmanager	Microsoft Corporation|Microsoft Configuration Manager Primary Site Setup	Microsoft Corporation|System Center Configuration Manager Primary Site Setup
@@ -379,12 +376,11 @@ microsoft|windowssoftwaredevelopmentkit	Microsoft Corporation|Windows SDK
 microsoft|windowssdk	Microsoft Corporation|Windows Software Development Kit - Windows
 microsoft|terminal microsoft|windowsterminalforwindows10 microsoft|windowsterminalforwindows11	Microsoft Corporation|Windows Terminal	Microsoft Corporation|Windows Terminal Preview
 microsoft|openapikiota microsoft|openapikiotabuilder	Microsoft|Kiota
-!microsoft|azurearc	Microsoft|Microsoft Azure Arc Setup
-microsoft|xmlcoreservices	Microsoft|Microsoft MSXML 4.0 Parser
+microsoft|xmlcoreservices	Microsoft|Microsoft MSXML Parser
 microsoft|odbcdriver17forsqlserveronwindows microsoft|odbcdriverforsqlserver microsoft|odbcdriver17forsqlserver	Microsoft|MicrosoftODBCDriver17forSQLServe
 mobatek|mobaxtermpersonaleditionportable mobatek|mobaxtermhomeedition	Mobatek|MobaXterm
 microsoft|minecraftbedrockdedicatedserver	Mojang|Bedrock Dedicated Server	Mojang|Minecraft Bedrock Dedicated Server
-mongodb|server	MongoDB Inc.|MongoDB 4.4.30 2008R2Plus SSL	MongoDB Inc.|MongoDB 8.0.17 2008R2Plus SSL
+mongodb|server	MongoDB Inc.|MongoDB 2008R2Plus SSL
 mongodb|mongosh	MongoDB Inc.|MongoDB Shell
 mongodb|databasetools	MongoDB Inc.|MongoDB Tools	MongoDB Inc.|MongoDB Tools 100
 mongodb|compass	MongoDB Inc|MongoDB Compass Isolated Edition	MongoDB Inc|MongoDB Compass Readonly
@@ -393,7 +389,6 @@ microsoft|mono	Mono Project|Mono	Xamarin, Inc.|Mono for Windows
 motex|lanscopeendpointmanager	MOTEX|LanScope Cat MR
 mozillaai|llamafile	Mozilla Ocho|llamafile
 redhat|mozillafirefox	Mozilla|Mozilla Firefox
-mozilla|firefoxesr	Mozilla|Mozilla Firefox 115.10.0 ESR	Mozilla|Mozilla Firefox 45.2.0 ESR
 mozilla|thunderbirdesr	Mozilla|Mozilla Thunderbird
 zenbrowser|desktop	Mozilla|Zen Browser	Zen OSS Team|Zen Browser
 redis|redis	MSOpenTech|Redis on Windows	taizod1024|redis-windows
@@ -456,7 +451,7 @@ linuxfoundation|osquery	osquery|osquery
 o2sh|onefetch	Ossama Hjaji|onefetch	Ossama Hjaji|onefetch version
 anthropic|bun bun|bun	Oven-sh|Bun	Oven-sh|Bun Baseline	Oven-sh|Bun Baseline Profile	Oven-sh|Bun Profile
 freedesktop|poppler	Owen Schwartz|Poppler
-paloaltonetworks|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
+paloalto|prismabrowser	Palo Alto Networks Inc|Prisma Access Browser
 papercut|ngmf papercut|papercutng papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut MF
 papercut|ngmf papercut|papercutmf papercut|ng papercut|mfng	PaperCut Software International Pty Ltd|PaperCut NG
 parallels|rasclient	Parallels International GmbH|Parallels Client	Parallels International GmbH|Parallels Client portable
@@ -468,7 +463,7 @@ pdfxchange|editor	PDF-XChange Co Ltd.|PDF-XChange PRO
 geek|pdf24creator	PDF24.org|PDF24 Creator
 xpf0000|flyenv	pengfei xu|FlyEnv
 pjo2|tftpd32se	Ph. Jounin|Tftpd64
-thephpgroup|thephpgroup	PHP Group|PHP 8.3 - Non-thread safe	PHP Group|PHP 8.4 - Non-thread safe	PHP Group|PHP 8.5 - Non-thread safe	The PHP Group|PHP
+thephpgroup|thephpgroup	PHP Group|PHP - Non-thread safe	The PHP Group|PHP
 molunerfinn|picgo	PicGo|PicGo	PicGo|PicGo Beta
 pidgin|pidgin	Pidgin IM|Pidgin IM
 gendigital|ccleaner	Piriform|CCleaner	Piriform|CCleaner 7
@@ -488,12 +483,9 @@ pj64emu|project64	Project64 Development Team|Project64
 !elixirprotobuf|protobuf	Protocol Buffers|protobuf
 prusa3d|prusaslicer	Prusa Research|PrusaSlicer	Prusa Research|PrusaSlicer Alpha
 puppet|puppet	Puppet Inc|Puppet Agent	PupppetLabs|Puppet Agent
-pypy|pypy	PyPy Team|PyPy2.7	PyPy Team|PyPy3.11
 psf|black	Python Software Foundation|Black
 python|cpython redhat|python snyk|pythoncpython talos|python vuldb|python	Python Software Foundation|Python
 python|cpython redhat|python talos|python vuldb|python	Python Software Foundation|Python 2
-python|cpython python|python snyk|pythoncpython thepythonproject|python vuldb|python	Python Software Foundation|Python 3.13.7 Core Interpreter	Python Software Foundation|Python 3.13.7 Development Libraries	Python Software Foundation|Python 3.13.7 Test Suite
-python|cpython python|python thepythonproject|python vuldb|python	Python Software Foundation|Python 3.13.7 Standard Library	Python Software Foundation|Python 3.13.7 pip Bootstrap
 python|cpython python|python redhat|python snyk|pythoncpython talos|python thepythonproject|python vuldb|python	Python Software Foundation|Python Embeddable Package	|Python Embeddable Package
 python|pymanager	Python Software Foundation|Python Install Manager
 qlik|qliksense	QlikTech International AB|Qlik Sense Proxy
@@ -514,7 +506,7 @@ rejetto|httpfileserver rejetto|hfs2	rejetto|hfs
 estonianinformationsystemauthorityria|digidoc4 digidoc|4	RIA|DigiDoc4 Client
 estonianinformationsystemauthorityria|libdigidocpp	RIA|Libdigidocpp
 !rocketchat|rocketchat	Rocket.Chat Support|Rocket.Chat
-rubylang|ruby	RubyInstaller Team|Ruby	RubyInstaller Team|Ruby 2.6.10-1-x64-msvcrt with MSYS2	RubyInstaller Team|Ruby 2.7.0-1-x86 with MSYS2	RubyInstaller Team|Ruby 3.0.0-1-x86 with MSYS2
+rubylang|ruby	RubyInstaller Team|Ruby	RubyInstaller Team|Ruby with MSYS2
 akeo|rufus pbatard|rufus	Rufus|Rufus
 rustlang|rust	Rustlang|rust-gnu
 vmware|salt saltstack|salt saltproject|salt	SaltStack, Inc|Salt Minion
@@ -530,7 +522,7 @@ servo|servo	Servo|ServoShell
 drakkan|sftpgo	SFTPGo|SFTPGo Enterprise
 mpvplayer|mpv	shinchiro|MPV Player	shinchiro|mpv
 theopensslproject|openssl	Shining Light Productions|OpenSSL
-openssl|openssl theopensslproject|openssl	Shining Light Productions|OpenSSL 3.6.1 for ARM	Shining Light Productions|OpenSSL Light 3.5.6 LTS	Shining Light Productions|OpenSSL Light 3.5.6 LTS for ARM
+openssl|openssl theopensslproject|openssl	Shining Light Productions|OpenSSL Light LTS	Shining Light Productions|OpenSSL Light LTS for ARM	Shining Light Productions|OpenSSL for ARM
 goshiori|shiori	Shiori|shiori
 alekseyhoffman|sigmafilemanager	sigma-file-manager|Sigma File Manager
 putty|putty	Simon Tatham|PuTTY CAC

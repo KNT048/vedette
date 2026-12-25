@@ -77,19 +77,18 @@ func (s *Service) possibleActions(ctx context.Context, data Data, want []AskActi
 			}
 			a.Name, a.Href, ok = clip(f.CVE, 24)+", "+clip(f.Asset, 80), "/findings/"+a.ID, true
 		case actResolveIncident:
-			if s.cfg.AskArea == nil {
+			if s.cfg.AskIncident == nil {
 				continue
 			}
-			d, on, err := s.cfg.AskArea(ctx, AreaIncidents)
-			if err != nil || !on {
+			d, found, err := s.cfg.AskIncident(ctx, a.ID)
+			if err != nil || !found || len(d.Rows) != 1 {
 				continue
 			}
-			href, status := "/incidents/"+a.ID, slices.Index(d.Columns, "Status")
-			i := slices.IndexFunc(d.Rows, func(r AskRow) bool { return r.Href == href })
-			if i < 0 || status < 0 || d.Rows[i].Cells[status] == "resolved" {
+			status := slices.Index(d.Columns, "Status")
+			if status < 0 || d.Rows[0].Cells[status] == "resolved" {
 				continue
 			}
-			a.Name, a.Href, ok = clip(d.Rows[i].Cells[0], 200), href, true
+			a.Name, a.Href, ok = clip(d.Rows[0].Cells[0], 200), "/incidents/"+a.ID, true
 		}
 		if ok {
 			out = append(out, a)

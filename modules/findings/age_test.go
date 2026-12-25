@@ -132,7 +132,7 @@ func TestGolden_WhatTheAgeRuleCloses(t *testing.T) {
 		flood := map[string]bool{}
 		for _, v := range d.vulns {
 			for _, sw := range deviceSoftware(d.a) {
-				if keyedTo(sw, v) {
+				if keyedTo(sw, newSWInfo(sw, ""), v) {
 					flood[v.CVE] = true
 				}
 			}

@@ -5,8 +5,9 @@
 //
 // names.tsv has one product per line, tab separated. The first field is the product's list names, "vendor|product" in lower case
 // letters and digits only, separated by spaces; a name after "!" is another product that the rules would take for this one. The other
-// fields are "publisher|name" as an installer registers them, without the version. The names are facts gathered from public package
-// manifests and the lists themselves (THIRD_PARTY_NOTICES.md), each product checked against the CVEs its list names carry.
+// fields are "publisher|name" as an installer registers them, without the version, or, with no "|", the name of a Linux package from a
+// vendor's own repository. The names are facts gathered from public package manifests and the lists themselves (THIRD_PARTY_NOTICES.md),
+// each product checked against the CVEs its list names carry.
 package programs
 
 import (
@@ -19,10 +20,12 @@ import (
 //go:embed names.tsv
 var table string
 
-// Program is one product: the list names it goes by, those of other products the rules must not give it, and its installed names.
+// Program is one product: the list names it goes by, those of other products the rules must not give it, its installed names and the names
+// of its Linux packages.
 type Program struct {
 	Listed, Other []Listed
 	Installed     []Installed
+	Packages      []string
 }
 
 // Listed is a list's name of a product: vendor and product in letters and digits.
@@ -50,8 +53,11 @@ func Each(f func(Program)) {
 			}
 		}
 		for _, x := range fields[1:] {
-			pub, n, _ := strings.Cut(x, "|")
-			p.Installed = append(p.Installed, Installed{pub, n})
+			if pub, n, ok := strings.Cut(x, "|"); ok {
+				p.Installed = append(p.Installed, Installed{pub, n})
+			} else {
+				p.Packages = append(p.Packages, x)
+			}
 		}
 		f(p)
 	}

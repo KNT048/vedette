@@ -8,8 +8,9 @@ import (
 	"github.com/knt048/vedette/core/productid"
 )
 
-// A program or picked line is also known by further names (productid.Names): its name without the version, channel or edition written in
-// it, its maker under a longer or a shorter name, a project under its own name, and the reviewed names of content/programs. The line's own
+// A program, a vendor's own package or a picked line is also known by further names (productid.Names): its name without the version, channel
+// or edition written in it, its maker under a longer or a shorter name, a package's maker as its metadata names it, a project under its
+// own name, and the reviewed names of content/programs. The line's own
 // names come first: where they say anything of an entry, that is the answer, whatever the further ones would say. Where they say nothing,
 // the line is read with all its names, and that reading counts whole: what opened a finding also closes it once the version leaves the
 // range (readNames; the closing gate reads the names the match read).
@@ -60,7 +61,7 @@ func (b besideLine) is(l *productid.ListedName) bool {
 func setBeside(sws []Software, infos []swInfo) {
 	byVer := map[string][]int{}
 	for i, s := range sws {
-		if s.builtBy() == "agent" && !s.Packaged && versionKnown(infos[i].ver) {
+		if s.builtBy() == "agent" && (!s.Packaged || infos[i].further != nil) && versionKnown(infos[i].ver) {
 			byVer[infos[i].ver] = append(byVer[infos[i].ver], i)
 		}
 	}
@@ -85,10 +86,11 @@ func setBeside(sws []Software, infos []swInfo) {
 // own is n without the further names.
 func (n rowNames) own() rowNames { return rowNames{keys: n.keys} }
 
-// furtherNames are the further names of line s: nil for anything but a program the agent read or a line a person gave, so none for a
-// distribution's package, a device's firmware or an operating system.
-func furtherNames(s Software) *lineNames {
-	program := s.builtBy() == "agent" && !s.Packaged || s.Source == "manual"
+// furtherNames are the further names of line s: nil for anything but a program the agent read, a package another party than the
+// distribution built (vendorBuilt: vendorPackage) or a line a person gave, so none for a distribution's package, a device's firmware or an
+// operating system.
+func furtherNames(s Software, vendorBuilt bool) *lineNames {
+	program := s.builtBy() == "agent" && (!s.Packaged || vendorBuilt) || s.Source == "manual"
 	if !program || s.Guess || ownFirmware(s) {
 		return nil
 	}
@@ -110,7 +112,12 @@ func furtherNames(s Software) *lineNames {
 			known = append(known, [2]string{a.vendor, a.product})
 		}
 	}
-	n := productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	var n *productid.Names
+	if vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product) { // no catalogue names it: the line is the package's name
+		n = productid.PackageNames(s.Product, s.Version, s.Meta, known...)
+	} else {
+		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	}
 	if n == nil {
 		return nil
 	}

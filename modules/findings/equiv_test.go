@@ -302,9 +302,10 @@ func TestKeyedBy_SameAsKeyedTo(t *testing.T) {
 	}
 	n := 0
 	for _, s := range rows {
-		keys := rowKeys(s)
+		in := newSWInfo(s, "")
+		keys := rowKeys(s, in)
 		for _, v := range vulns {
-			if got, want := keyedBy(keys, keyOf(v)), keyedTo(s, v); got != want {
+			if got, want := keyedBy(keys, keyOf(v)), keyedTo(s, in, v); got != want {
 				t.Fatalf("row %s %v, entry %s %q|%q: keyedBy %v, keyedTo %v", s.ID, s.KevKeys, v.CVE, v.Vendor, v.Product, got, want)
 			} else if got {
 				n++

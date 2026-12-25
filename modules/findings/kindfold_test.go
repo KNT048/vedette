@@ -281,7 +281,7 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if want := "rule:names-5-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp() + "-" + programs.Stamp(); scopeRule != want {
+	if want := "rule:names-6-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp() + "-" + programs.Stamp(); scopeRule != want {
 		t.Errorf("scopeRule %q, want %q: the rule names its data, so a change of it fills every box once more", scopeRule, want)
 	}
 }

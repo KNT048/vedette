@@ -876,11 +876,12 @@ type keyedLine struct {
 	further                   *productid.Names // furtherNames
 }
 
-// furtherNames are the further names of a line, as findings reads them (its furtherNames): only a program the agent read or a line a
-// person gave has them, never a distribution's package, firmware, an operating system or hardware.
-func furtherNames(vendor, product, display, version, source, cpe string, packaged bool) *productid.Names {
-	if source != sourceManual && (!agentSource(source) || packaged) || strings.HasPrefix(cpe, "cpe:2.3:o:") || strings.HasPrefix(cpe, "cpe:2.3:h:") ||
-		strings.HasSuffix(productid.Norm(product), "firmware") {
+// furtherNames are the further names of a line, as findings reads them (its furtherNames): only a program the agent read, a package the
+// device's package manager says another party than the distribution built (meta) or a line a person gave has them, never a distribution's
+// package, firmware, an operating system or hardware.
+func furtherNames(vendor, product, display, version, source, cpe string, packaged bool, meta observe.PkgMeta) *productid.Names {
+	if source != sourceManual && (!agentSource(source) || packaged && meta.Origin != observe.OriginVendor) || strings.HasPrefix(cpe, "cpe:2.3:o:") ||
+		strings.HasPrefix(cpe, "cpe:2.3:h:") || strings.HasSuffix(productid.Norm(product), "firmware") {
 		return nil
 	}
 	var known [][2]string
@@ -890,6 +891,9 @@ func furtherNames(vendor, product, display, version, source, cpe string, package
 				known = append(known, [2]string{c.Vendor, c.Product})
 			}
 		}
+	}
+	if packaged && productid.Norm(vendor) == productid.Norm(product) { // no catalogue names it: the line is the package's name
+		return productid.PackageNames(product, version, meta, known...)
 	}
 	return productid.LineNames(vendor, product, display, version, known...)
 }
@@ -917,7 +921,9 @@ func (s *Service) deviceMakers(ctx context.Context) ([]deviceMaker, error) {
 
 // keyedLines reads every software line that counts for matching, with its match keys (matchKeys), ordered by device.
 func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged, ifnull(s.version, '') FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged, ifnull(s.version, ''),
+	CASE WHEN s.packaged THEN ifnull((SELECT r.pkg_meta FROM inv_software_reading r WHERE r.software_id = s.id AND r.pkg_meta LIKE '%"origin":"`+observe.OriginVendor+`"%' LIMIT 1), '') ELSE '' END
+	FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read match keys: %w", err)
 	}
@@ -925,9 +931,9 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 	out := []keyedLine{}
 	for rows.Next() {
 		var l keyedLine
-		var key, vendor, source, cpe, version string
+		var key, vendor, source, cpe, version, meta string
 		var guess, packaged bool
-		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged, &version); err != nil {
+		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged, &version, &meta); err != nil {
 			return nil, fmt.Errorf("inventory: read match keys: %w", err)
 		}
 		if l.keys = matchKeys(key, guess); len(l.keys) > 0 {
@@ -935,7 +941,7 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 				v, _, _ := strings.Cut(k, "|")
 				l.loose, l.makers = append(l.loose, productid.LooseOfKey(k)), append(l.makers, productid.MakerKey(v))
 			}
-			l.further = furtherNames(vendor, l.product, l.display, version, source, cpe, packaged)
+			l.further = furtherNames(vendor, l.product, l.display, version, source, cpe, packaged, metaOf(meta))
 			out = append(out, l)
 		}
 	}

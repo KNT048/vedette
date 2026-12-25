@@ -261,12 +261,12 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 // (swInfoOn(s, a)).
 func rangeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
 	if _, ok := schemeFixIn(a, s, in, v); ok {
-		return schemeParts(a, s, in, v, keyedTo(s, v))
+		return schemeParts(a, s, in, v, keyedTo(s, in, v))
 	}
 	if _, ok := windowsFixedIn(in, v); ok {
 		return nil
 	}
-	in, key := fixNames(in, rowKeys(s), v)
+	in, key := fixNames(in, rowKeys(s, in), v)
 	if f := fixedInSoftware(in, v, key); f == nil || f.Kind != "fixed" {
 		return nil
 	}

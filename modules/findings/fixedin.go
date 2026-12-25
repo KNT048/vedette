@@ -80,7 +80,7 @@ func FixedInOn(a Asset, s Software, v Vuln) *FixedIn {
 	if f, ok := windowsFixedIn(in, v); ok {
 		return f
 	}
-	in, key := fixNames(in, rowKeys(s), v)
+	in, key := fixNames(in, rowKeys(s, in), v)
 	return newDevRows(a).withRestart(s, fixedInSoftware(in, v, key))
 }
 
@@ -98,7 +98,8 @@ func newDevRows(a Asset) *devRows {
 	sws := deviceSoftware(a)
 	infos, keys := make([]swInfo, len(sws)), make([]rowNames, len(sws))
 	for i, s := range sws {
-		infos[i], keys[i] = swInfoOn(s, a), rowKeys(s)
+		infos[i] = swInfoOn(s, a)
+		keys[i] = rowKeys(s, infos[i])
 	}
 	return &devRows{a: a, sws: sws, infos: infos, keys: keys}
 }

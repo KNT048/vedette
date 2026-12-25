@@ -179,7 +179,7 @@ func oldTierSkips(vendor, product string) bool {
 // the kind fold and the short model names of NVD's CPE dictionary (productid MatchModelOf), the stamp of whose data the name carries, so a
 // regenerated alias file fills every box once more by itself; 3 is the loose name (a maker under any spelling, a product's stem); 5 the
 // further names of a program line (productid.Names), which read NVD's dictionary and the reviewed names, so their stamps are carried too.
-var scopeRule = "rule:names-5-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp() + "-" + programs.Stamp()
+var scopeRule = "rule:names-6-" + productid.ModelAliasesStamp() + "-" + cpenames.Stamp() + "-" + programs.Stamp()
 
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
 // record writes, a Windows release, a firmware line's model, an alias that matches a prefix, and the rule Keep reads them by (scopeRule).
@@ -458,7 +458,7 @@ func (m *matchSet) devIdx(a Asset) []int {
 			seen[makerMark+mk] = true
 			at = append(at, m.byMaker[mk]...)
 		}
-		if n := furtherNames(s); n != nil {
+		if n := furtherNames(s, vendorPackage(a.OS, s)); n != nil {
 			at = append(at, m.named(n.Names)...)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -100,7 +101,8 @@ func TestMatch_AFurtherNameOfTheLineOpensTheFinding(t *testing.T) {
 // An exploited-list entry reaches a line by its further names, its vendor's "Multiple Products" by none.
 func TestKeyedBy_AFurtherName(t *testing.T) {
 	t.Parallel()
-	keys := rowKeys(formsLine("agent", "Quillstack Web Services", "Fernwheel Studio Community 2022", "2.1.0"))
+	s := formsLine("agent", "Quillstack Web Services", "Fernwheel Studio Community 2022", "2.1.0")
+	keys := rowKeys(s, newSWInfo(s, ""))
 	for _, c := range []struct {
 		vendor, product string
 		want            bool
@@ -170,11 +172,12 @@ func TestMatch_AnExactNamesAnswerIsNeverChanged(t *testing.T) {
 		v := formsVuln("CVE-2024-45519", "Synacor", "Zimbra Collaboration", c.rows...)
 		s := zimbraLine("10.0.8")
 		a := formsAsset(s)
-		in, keys := rowInfo(s, a), rowKeys(s)
+		in := rowInfo(s, a)
+		keys := rowKeys(s, in)
 		if in.further == nil {
 			t.Fatal("the line has no further name: the test compares nothing")
 		}
-		named := nvdCandidates([]Software{s}, []Vuln{v})[0][0]
+		named := nvdCandidates([]Software{s}, []swInfo{in}, []Vuln{v})[0][0]
 		m, out, _, _ := readNames(a, s, in, v, keys, keyOf(v), nil, named, formsNow)
 		m0, out0 := matchOne(a, s, in.exact(), v, keyedBy(keys.own(), keyOf(v)), keyIDs(v), named, formsNow)
 		if out != c.want || out != out0 || !reflect.DeepEqual(m, m0) {
@@ -225,7 +228,7 @@ func TestMatch_AFurtherNamesReadingIsRuledOutAsAnyOther(t *testing.T) {
 func TestFurtherNames_OnlyProgramsAndPickedLines(t *testing.T) {
 	t.Parallel()
 	base := sharePointLine("2019", "16.0.10417.20027")
-	if rowKeys(base).further == nil || newSWInfo(base, "").further == nil {
+	if in := newSWInfo(base, ""); in.further == nil || rowKeys(base, in).further == nil {
 		t.Fatal("an installed program has no further name: the test tells nothing apart")
 	}
 	for name, change := range map[string]func(*Software){
@@ -238,7 +241,7 @@ func TestFurtherNames_OnlyProgramsAndPickedLines(t *testing.T) {
 	} {
 		s := base
 		change(&s)
-		if rowKeys(s).further != nil || newSWInfo(s, "").further != nil {
+		if in := newSWInfo(s, ""); in.further != nil || rowKeys(s, in).further != nil {
 			t.Errorf("%s has further names", name)
 		}
 	}
@@ -287,5 +290,57 @@ func TestMatch_APartLeavesTheProductToTheProgramsLine(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: findings on %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// vendorPackageLine is package pkg at version of quillstack.example's own repository, as an agent reads it.
+func vendorPackageLine(id, pkg, version string) Software {
+	return Software{ID: id, Display: pkg, Vendor: pkg, Product: pkg, Version: version, Source: "agent", Packaged: true, PkgVersion: version + "-1", PkgSource: pkg,
+		PkgOrigin: PkgOriginVendor, Meta: observe.PkgMeta{Origin: observe.OriginVendor, Maint: "quillstack.example"}, KevKeys: []string{productid.Key(pkg, pkg)}}
+}
+
+// A package a vendor built is read by the product its name and its maker say, on every system: it opens the finding, on the exploited list
+// too, and "not affected" outside the range. The distribution's package of that name is never read so.
+func TestMatch_AVendorsPackageIsItsMakersProduct(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2026-0006", "", "", Affected{CPE: "cpe:2.3:a:quillstack:fernwheel:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "2.0.0", EndExcl: "2.1.4"}})
+	kev := formsVuln("CVE-2026-0006", "Quillstack", "Fernwheel", v.Affected...)
+	distribution := vendorPackageLine("s", "fernwheel-server", "2.1.0")
+	distribution.PkgOrigin, distribution.Meta.Origin = PkgOriginDistribution, observe.OriginDistribution
+	for _, c := range []struct {
+		name string
+		os   string
+		s    Software
+		v    Vuln
+		want int
+	}{
+		{"on Debian", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-server", "2.1.0"), v, 1},
+		{"on Ubuntu", "Ubuntu 24.04.1 LTS", vendorPackageLine("s", "fernwheel-server", "2.1.0"), v, 1},
+		{"on a system whose data is not read", "SUSE Linux Enterprise Server 15 SP6", vendorPackageLine("s", "fernwheel-server", "2.1.0"), v, 1},
+		{"on the exploited list", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-server", "2.1.0"), kev, 1},
+		{"at the fixed release", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-server", "2.1.4"), kev, 0},
+		{"the maker's other program", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-client", "2.1.0"), kev, 0},
+		{"the distribution's package", "Debian GNU/Linux 12 (bookworm)", distribution, v, 0},
+	} {
+		a := Asset{ID: "a-1", Name: "box", OS: c.os, Software: []Software{c.s}}
+		r := MatchAsset(a, []Vuln{c.v}, nil, formsNow)
+		if len(r.New) != c.want {
+			t.Errorf("%s: %d findings, want %d (%+v)", c.name, len(r.New), c.want, r.New)
+		}
+		if set := newMatchSet([]Vuln{c.v}); c.want > 0 && len(set.forDevice(a)) == 0 {
+			t.Errorf("%s: the pass never reads the entry for the device", c.name)
+		}
+	}
+}
+
+// Of the packages one product is split into, one line has the finding.
+func TestMatch_OneLineOfAProductsPackages(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2026-0007", "", "", Affected{CPE: "cpe:2.3:a:quillstack:fernwheel:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.1.4"}})
+	a := Asset{ID: "a-1", Name: "box", OS: "Debian GNU/Linux 12 (bookworm)", Software: []Software{
+		vendorPackageLine("common", "fernwheel-common-static", "2.1.0"), vendorPackageLine("server", "fernwheel-server", "2.1.0"), vendorPackageLine("client", "fernwheel-client", "2.1.0")}}
+	r := MatchAsset(a, []Vuln{v}, nil, formsNow)
+	if len(r.New) != 1 || r.New[0].SoftwareID != "server" || len(r.New[0].Lines) != 0 {
+		t.Errorf("findings %+v, want one on the server's line", r.New)
 	}
 }

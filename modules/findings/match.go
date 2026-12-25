@@ -1174,7 +1174,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 				infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
 				infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
 			}
-			keys[i] = rowKeys(s)
+			keys[i] = rowKeys(s, infos[i])
 		}
 		host := edgeHostOf(a, infos) // Whether Edge Legacy may still be on the device's Windows
 		for i := range infos {
@@ -1973,12 +1973,12 @@ func betterMatch(m, best Match) bool {
 
 // keyedTo reports whether the software's KEV keys match the entry: its key, or for "Multiple Products" its vendor, each as the one
 // product of one maker however the list and the line spell it (productid.LooseKey: the line "Fortinet Technologies Inc|FortiOS" is
-// CISA's "Fortinet|FortiOS").
-func keyedTo(s Software, v Vuln) bool {
+// CISA's "Fortinet|FortiOS"), or one of its further names. in is the line as the matcher reads it.
+func keyedTo(s Software, in swInfo, v Vuln) bool {
 	if v.Vendor == "" && v.Product == "" || len(s.KevKeys) == 0 {
 		return false // a catalogue CVE on no exploited list has no key
 	}
-	return keyedBy(rowKeys(s), keyOf(v))
+	return keyedBy(rowKeys(s, in), keyOf(v))
 }
 
 // entryKey is an entry's exploited-list key as keyedTo compares it, normalised once: its key, or for "Multiple Products" its vendor's
@@ -2008,8 +2008,8 @@ func keyOf(v Vuln) entryKey {
 const looseMark = "\x00"
 
 // rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark), and the row's
-// further names.
-func rowKeys(s Software) rowNames {
+// further names, as in holds them.
+func rowKeys(s Software, in swInfo) rowNames {
 	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
 	for i, k := range s.KevKeys {
 		out[i] = productid.NormalizeKey(k)
@@ -2021,7 +2021,7 @@ func rowKeys(s Software) rowNames {
 	}
 	n := rowNames{keys: out}
 	if len(out) > 0 { // a line without a key is keyed to nothing, by any name
-		n.further = furtherNames(s)
+		n.further = in.further
 	}
 	return n
 }
@@ -2251,12 +2251,8 @@ func distroBuilt(in swInfo) bool {
 
 // nvdCandidates is, per row of sws, the entries of vulns whose NVD list names a vendor the row is known by (rowVendors): the only
 // ones viaNVD can read for it. One pass over the list, so the matcher does not read every entry for every row.
-func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
-	names := make([]*lineNames, len(sws))
-	for i, s := range sws {
-		names[i] = furtherNames(s)
-	}
-	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(names, vulns))
+func nvdCandidates(sws []Software, infos []swInfo, vulns []Vuln) []map[int]bool {
+	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(furtherOf(infos), vulns))
 }
 
 // ownCandidates are nvdCandidates by the rows' own names, without their further ones (furtherCandidates).
@@ -3019,6 +3015,16 @@ func (in swInfo) pkgBuilt() bool {
 	return in.packaged || in.personPkg != "" && (linuxDistro(in.osName) != "" || pkgReleaseText(in.personPkg))
 }
 
+// vendorPackage says agent row s on a device whose OS is osName is a package another party than the distribution built (upstreamBuild) and the
+// device's package manager does not say otherwise: a version without the distribution's marks may still be from its archive.
+func vendorPackage(osName string, s Software) bool {
+	if !s.Packaged || s.builtBy() != "agent" || s.PkgOrigin == PkgOriginDistribution {
+		return false
+	}
+	_, upstream := distroBuild(osName, s)
+	return upstream
+}
+
 // build is the build row in is of, the one the matcher reads a distribution's data for and the closing gate reads every proof against
 // (installationOf), so that a proof the match decided on speaks for the installation it decided. A distribution's package (pkgBuilt)
 // is that distribution's build of one release: an agent's package row, of the distribution and release its data is asked for
@@ -3069,16 +3075,24 @@ func (in swInfo) shownPkg() string {
 
 // distroBuild is the distribution whose data judges an agent's packaged row s on a device whose OS is osName: nil when the feeds supply
 // none for that OS. upstream is true for a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one
-// the device's package manager says another party's archive gave, whatever its version looks like): its upstream product, judged by
+// the device's package manager says another party's archive gave, whatever its version looks like; on an OS without data only the latter,
+// and only of a builder that is no distribution): its upstream product, judged by
 // the upstream ranges like a program, never by the distribution's word on its own build of the same source (d is then nil).
 func distroBuild(osName string, s Software) (d *distroData, upstream bool) {
 	if d = distroOfOS(osName); d == nil {
-		return nil, false
+		return nil, s.PkgOrigin == PkgOriginVendor && !distributionBuilt(s)
 	}
 	if upstreamPackage(d, s) {
 		return nil, true
 	}
 	return d, false
+}
+
+// distributionBuilt says some distribution built packaged row s though the device's package manager names another builder than the device's
+// own: a derivative takes its parent's packages ("Ubuntu" on Linux Mint), an enterprise system Fedora's extra ones, and such a build may
+// carry fixes under an older upstream release.
+func distributionBuilt(s Software) bool {
+	return productid.DistributionName(cmp.Or(s.Meta.Archive, s.Meta.Vendor)) || ubuntuMarkRE.MatchString(s.PkgVersion) || debianMarkRE.MatchString(s.PkgVersion)
 }
 
 // upstreamPackage says another party than distribution d built packaged row s (distroBuild): the one place that decides it, derived at
@@ -3149,7 +3163,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
-	in.further = furtherNames(s)
+	in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution) // vendorPackage
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)

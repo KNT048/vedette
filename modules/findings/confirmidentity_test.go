@@ -19,7 +19,7 @@ func confirmWorld(t *testing.T) *env {
 			Range: VersionRange{StartIncl: "3.0", EndExcl: "3.2"}, VendorList: true, VendorCNA: true}}})
 	second := e.inv.match["srv-01"]
 	second.ID, second.Name = "srv-02", "srv-02"
-	second.Software = []Software{acmeDeb("sw-server-2", "acme-widget-server", "2.1.0", acmeMeta)}
+	second.Software = []Software{acmeDeb("sw-server-2", "blue-widget-server", "2.1.0", acmeMeta)}
 	e.inv.match["srv-02"] = second
 	e.inv.assets["srv-02"] = AssetView{ID: "srv-02", Name: "srv-02", Hostname: ptr("srv-02"), IP: "192.0.2.21", Kind: "server", Approved: true}
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
@@ -76,17 +76,17 @@ func TestConfirmIdentity_TheVendorsDataDecidesTheConfirmedLine(t *testing.T) {
 		t.Fatalf("before: %d not affected and %d identity_unproven, want 0 and 4 (two CVEs on each server)", na, un)
 	}
 	id := serverFinding(t, e)
-	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_identity_confirmed WHERE line = 'sw-server' AND by = 'it@acme.example'`); n != 1 {
+	if n := e.count(`SELECT count(*) FROM fnd_identity_confirmed WHERE line = 'sw-server' AND by = 'it@bluewidget.example'`); n != 1 {
 		t.Errorf("%d confirmations of the line, want 1", n)
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.metadata_identity_confirmed' AND target = '` + id + `'`); n != 1 {
 		t.Errorf("%d audit entries of the confirmation, want 1", n)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE software_id = 'sw-server' AND cve = '` + cveAcmeIn + `' AND state = 'open'
-		AND json_extract(evidence, '$.identity.confirmed_by') = 'it@acme.example'`); n != 1 {
+		AND json_extract(evidence, '$.identity.confirmed_by') = 'it@bluewidget.example'`); n != 1 {
 		t.Errorf("%d open findings on the confirmed line carrying the confirmation at once, want 1", n)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE software_id = 'sw-server-2' AND state = 'open' AND verified = 'no'
@@ -110,10 +110,10 @@ func TestConfirmIdentity_TheVendorsDataDecidesTheConfirmedLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := v.JSON().Identity; got == nil || got.Method != IdentityMetadata || got.Confirmed == nil || got.Confirmed.By != "it@acme.example" {
+	if got := v.JSON().Identity; got == nil || got.Method != IdentityMetadata || got.Confirmed == nil || got.Confirmed.By != "it@bluewidget.example" {
 		t.Errorf("view identity %+v: want the metadata identity confirmed by the person", got)
 	}
-	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil { // a second click changes nothing
+	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil { // a second click changes nothing
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.metadata_identity_confirmed'`); n != 1 {
@@ -126,13 +126,13 @@ func TestConfirmIdentity_TheVendorsDataDecidesTheConfirmedLine(t *testing.T) {
 func TestConfirmIdentity_ItLapsesWhenTheMetadataChanges(t *testing.T) {
 	t.Parallel()
 	e := confirmWorld(t)
-	if err := e.svc.ConfirmIdentity(t.Context(), serverFinding(t, e), "it@acme.example"); err != nil {
+	if err := e.svc.ConfirmIdentity(t.Context(), serverFinding(t, e), "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
 	a := e.inv.match["srv-01"]
 	moved := acmeMeta
-	moved.Home = "www.acme-widgets.example"
-	a.Software = []Software{acmeDeb("sw-server", "acme-widget-server", "2.1.0", moved), acmeDeb("sw-doc", "acme-widget-doc", "2.1.0", moved)}
+	moved.Home = "www.blue-widgets.example"
+	a.Software = []Software{acmeDeb("sw-server", "blue-widget-server", "2.1.0", moved), acmeDeb("sw-doc", "blue-widget-doc", "2.1.0", moved)}
 	e.inv.match["srv-01"] = a
 	e.advance(time.Hour)
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
@@ -156,10 +156,10 @@ func TestConfirmIdentity_UndoAndNotThisProduct(t *testing.T) {
 	t.Parallel()
 	e := confirmWorld(t)
 	id := serverFinding(t, e)
-	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.UnconfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.UnconfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_identity_confirmed`) + e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.metadata_identity_unconfirmed'`); n != 1 {
@@ -174,13 +174,13 @@ func TestConfirmIdentity_UndoAndNotThisProduct(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE id = '` + id + `' AND state = 'open' AND json_extract(evidence, '$.identity.confirmed_by') IS NULL`); n != 1 {
 		t.Errorf("the finding after Undo: want open on the metadata identity alone")
 	}
-	if err := e.svc.UnconfirmIdentity(t.Context(), id, "it@acme.example"); err != nil { // nothing to undo: changes nothing
+	if err := e.svc.UnconfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil { // nothing to undo: changes nothing
 		t.Fatal(err)
 	}
-	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.RejectIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.RejectIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_identity_confirmed`); n != 0 {
@@ -201,10 +201,10 @@ func TestConfirmIdentity_OnlyTheMetadataIdentityTheBoxStillReads(t *testing.T) {
 	if err := ea.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE cve = ? LIMIT 1`, cveWidgetIn).Scan(&aiID); err != nil {
 		t.Fatal(err)
 	}
-	if err := ea.svc.ConfirmIdentity(t.Context(), aiID, "it@acme.example"); !errors.Is(err, ErrNoMetadataIdentity) {
+	if err := ea.svc.ConfirmIdentity(t.Context(), aiID, "it@bluewidget.example"); !errors.Is(err, ErrNoMetadataIdentity) {
 		t.Errorf("confirming the AI's choice: %v, want %v", err, ErrNoMetadataIdentity)
 	}
-	if err := ea.svc.ConfirmIdentity(t.Context(), "no-such-finding", "it@acme.example"); !errors.Is(err, ErrNotFound) {
+	if err := ea.svc.ConfirmIdentity(t.Context(), "no-such-finding", "it@bluewidget.example"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("confirming no finding: %v, want %v", err, ErrNotFound)
 	}
 	e := confirmWorld(t)
@@ -212,9 +212,9 @@ func TestConfirmIdentity_OnlyTheMetadataIdentityTheBoxStillReads(t *testing.T) {
 	a := e.inv.match["srv-01"]
 	bare := acmeMeta // the package states nothing about who made it any more
 	bare.Maint, bare.Home, bare.Repo, bare.Archive = "", "", "", ""
-	a.Software = []Software{acmeDeb("sw-server", "acme-widget-server", "2.1.0", bare)}
+	a.Software = []Software{acmeDeb("sw-server", "blue-widget-server", "2.1.0", bare)}
 	e.inv.match["srv-01"] = a
-	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); !errors.Is(err, ErrIdentityChanged) {
+	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@bluewidget.example"); !errors.Is(err, ErrIdentityChanged) {
 		t.Errorf("confirming a product the line no longer gives: %v, want %v", err, ErrIdentityChanged)
 	}
 	if err := e.svc.ConfirmIdentity(t.Context(), id, ""); !errors.Is(err, ErrInvalidUser) {
@@ -228,8 +228,8 @@ func TestConfirmIdentity_OnlyTheMetadataIdentityTheBoxStillReads(t *testing.T) {
 // The hash a confirmation is pinned to changes with every field the metadata identity rests on.
 func TestConfirmIdentity_MetaHashCoversWhatTheIdentityRestsOn(t *testing.T) {
 	t.Parallel()
-	q := MakerQuery{Package: "acme-widget-server", Source: "acme-widget", Maint: "acme.example", Home: "www.acme.example", Repo: "pkg.acme.example", Label: "Acme"}
-	p := AIProduct{Vendor: "acme", Product: "widgetserver", Publisher: metaPublisher("acme"), Name: "acme-widget-server"}
+	q := MakerQuery{Package: "blue-widget-server", Source: "blue-widget", Maint: "bluewidget.example", Home: "www.bluewidget.example", Repo: "pkg.bluewidget.example", Label: "Acme"}
+	p := AIProduct{Vendor: "acme", Product: "widgetserver", Publisher: metaPublisher("acme"), Name: "blue-widget-server"}
 	base := metaHash(q, &p)
 	if len(base) != 64 {
 		t.Fatalf("hash %q: want 64 hex digits", base)
@@ -260,10 +260,10 @@ func TestConfirmIdentity_TheGateReadsTheConfirmedProduct(t *testing.T) {
 	a := Asset{ID: "srv-01", OS: "Ubuntu 24.04.1 LTS", AgentOS: "Ubuntu 24.04.1 LTS"}
 	product := ProductRef{Vendor: "acme", Product: "widgetserver"}
 	for _, confirmed := range []bool{false, true} {
-		s := acmeDeb("sw-server", "acme-widget-server", "2.1.0", acmeMeta)
-		s.AIProduct = &AIProduct{Method: IdentityMetadata, Vendor: "acme", Product: "widgetserver", Record: true, Publisher: metaPublisher("acme"), Name: "acme-widget-server"}
+		s := acmeDeb("sw-server", "blue-widget-server", "2.1.0", acmeMeta)
+		s.AIProduct = &AIProduct{Method: IdentityMetadata, Vendor: "acme", Product: "widgetserver", Record: true, Publisher: metaPublisher("acme"), Name: "blue-widget-server"}
 		if confirmed {
-			s.AIProduct.Confirmed = &IdentityConfirmation{By: "it@acme.example", At: t0}
+			s.AIProduct.Confirmed = &IdentityConfirmation{By: "it@bluewidget.example", At: t0}
 		}
 		in := rowInfo(s, a)
 		got := slices.Contains(installationOf(a, s, in, nil).Product, product)

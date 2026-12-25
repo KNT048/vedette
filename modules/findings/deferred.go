@@ -343,7 +343,8 @@ func versioned(f Fix) bool { return f.Kind == FixUpdate && f.Version != "" }
 // target there. A CVE the target does not cover is not deferred, so the group never says an update covers a CVE it does not. It reads
 // only the catalogue and the device, never the AI.
 func updateTarget(a Asset, s Software, vs []Vuln, fix, product string) (string, map[string]bool) {
-	line, keys := swInfoOn(s, a), rowKeys(s)
+	line := swInfoOn(s, a)
+	keys := rowKeys(s, line)
 	stated := make([][]fixedEntry, len(vs))
 	cands := map[string]bool{fix: true}
 	for i, v := range vs {
@@ -513,7 +514,7 @@ func lineCovered(a Asset, s Software, v Vuln) bool {
 		return false
 	}
 	var key []identity
-	if keyedTo(s, v) {
+	if keyedTo(s, in, v) {
 		key = keyIDs(v)
 	}
 	line := ""

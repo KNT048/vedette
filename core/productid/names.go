@@ -19,13 +19,19 @@ import (
 // program: general rules for any maker, and the reviewed table content/programs for what the rules cannot see. A list's name, ProductStem,
 // LooseKey and the stored keys stay as they are: the matcher reads Names only where a line's own names say nothing.
 type Names struct {
-	maker  string    // the program's MakerKey
-	stems  []string  // ProductStem of its name and of each shorter form of it
-	wholes []string  // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
-	listed []listKey // the list names the table gives it
-	other  []listKey // the list names the table says are another product
-	keys   []string  // what every list name that reaches it is indexed under (Keys)
-	name   string    // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
+	by     []makerNames // its names per maker it is said to be of: one for a program, several for a package (packageMakers)
+	wholes []string     // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
+	listed []listKey    // the list names the table gives it
+	other  []listKey    // the list names the table says are another product
+	keys   []string     // what every list name that reaches it is indexed under (Keys)
+	name   string       // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
+	pkg    bool         // a Linux package's (PackageNames)
+}
+
+// makerNames are a program's names as one maker's.
+type makerNames struct {
+	maker string   // its MakerKey
+	stems []string // ProductStem of the program's name and of each shorter form of it
 }
 
 // listKey is a list name's MakerKey and ProductStem.
@@ -63,13 +69,18 @@ func (l ListedName) Keys() [3]string { return [3]string{l.Stem, WithoutKind(l.Pr
 // table is asked for them too. nil when nothing names it.
 func LineNames(vendor, product, display, version string, known ...[2]string) *Names {
 	key := vendor + "\x00" + product + "\x00" + display + "\x00" + firstNumber.FindString(version)
+	return keptNames(key, known, func() *Names { return newNames(vendor, product, display, version, known) })
+}
+
+// keptNames is read(), kept under key and known (lineNames).
+func keptNames(key string, known [][2]string, read func() *Names) *Names {
 	for _, k := range known {
 		key += "\x00" + k[0] + "|" + k[1]
 	}
 	if n, ok := lineNames.Load(key); ok {
 		return n.(*Names)
 	}
-	n := newNames(vendor, product, display, version, known)
+	n := read()
 	if lineNamesKept.Add(1) <= maxCachedKeys { // past it a line's names are read and not kept, as keyCache does
 		if kept, dup := lineNames.LoadOrStore(key, n); dup {
 			return kept.(*Names)
@@ -86,25 +97,48 @@ var (
 )
 
 func newNames(vendor, product, display, version string, known [][2]string) *Names {
-	n := &Names{maker: MakerKey(vendor), name: plainName(cmp.Or(display, product))}
+	n := &Names{name: plainName(cmp.Or(display, product))}
 	forms := nameForms(product, version)
 	if display != "" && display != product { // the installer's own name of a program the catalogue calls otherwise
 		forms = append(nameForms(display, version), forms...)
 	}
+	n.addMaker(vendor, forms, LineForms(vendor, product)...)
 	for _, f := range forms {
-		n.stems = addName(addName(n.stems, ProductStem(f, vendor)), withoutShortMaker(f, n.maker))
 		if w := wholeName(f); distinctive(f, w) {
 			n.wholes = addName(n.wholes, w)
 		}
 	}
-	for _, s := range LineForms(vendor, product) {
-		n.stems = addName(n.stems, s)
+	n.read(forms, []string{vendor}, known)
+	return n.indexed()
+}
+
+// addMaker adds the names forms give the program as one of maker, and the stems more.
+func (n *Names) addMaker(maker string, forms []string, more ...string) {
+	b := makerNames{maker: MakerKey(maker)}
+	for _, f := range forms {
+		b.stems = addName(addName(b.stems, ProductStem(f, maker)), withoutShortMaker(f, b.maker))
 	}
-	n.read(vendor, forms, known)
-	if (n.maker == "" || len(n.stems) == 0) && len(n.wholes)+len(n.listed) == 0 {
+	for _, s := range more {
+		b.stems = addName(b.stems, s)
+	}
+	if b.maker != "" && len(b.stems) > 0 && !slices.ContainsFunc(n.by, func(x makerNames) bool { return x.maker == b.maker && slices.Equal(x.stems, b.stems) }) {
+		n.by = append(n.by, b)
+	}
+}
+
+// indexed is n with its Keys; nil when nothing names the program.
+func (n *Names) indexed() *Names {
+	if len(n.by)+len(n.wholes)+len(n.listed) == 0 {
 		return nil
 	}
-	n.keys = slices.Concat(n.stems, n.wholes)
+	for _, b := range n.by {
+		for _, s := range b.stems {
+			n.keys = addName(n.keys, s)
+		}
+	}
+	for _, w := range n.wholes {
+		n.keys = addName(n.keys, w)
+	}
 	for _, k := range n.listed {
 		n.keys = addName(n.keys, k.stem)
 	}
@@ -128,8 +162,13 @@ func (n *Names) Reaches(l *ListedName) bool {
 		if slices.Contains(n.other, k) {
 			return false
 		}
-		if slices.Contains(n.listed, k) || (l.Maker == n.maker || kin(l.Maker, n.maker)) && (slices.Contains(n.stems, l.Stem) || slices.Contains(n.stems, l.short)) {
+		if slices.Contains(n.listed, k) {
 			return true
+		}
+		for _, b := range n.by {
+			if (l.Maker == b.maker || kin(l.Maker, b.maker)) && (slices.Contains(b.stems, l.Stem) || !n.pkg && slices.Contains(b.stems, l.short)) {
+				return true
+			}
 		}
 	}
 	if len(n.wholes) == 0 {
@@ -139,8 +178,12 @@ func (n *Names) Reaches(l *ListedName) bool {
 	return slices.Contains(n.wholes, w) && ownProject(l.Vendor, w)
 }
 
-// PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1".
+// PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1". Of two packages that
+// both hold a product ("acme-db-server", "acme-db-common-static") the longer name is the part, then the later one.
 func (n *Names) PartOf(m *Names) bool {
+	if n.pkg && m.pkg {
+		return cmp.Or(cmp.Compare(len(n.name), len(m.name)), strings.Compare(n.name, m.name)) > 0
+	}
 	rest, ok := strings.CutPrefix(n.name, m.name)
 	return ok && m.name != "" && strings.HasPrefix(rest, " ")
 }
@@ -321,15 +364,15 @@ func nameForms(product, version string) []string {
 }
 
 // table is content/programs indexed on first use: the programs by an installed name (installedKey), by a distinctive installed name whoever
-// publishes it (-1: two programs have it), and by a list name (LooseKey).
+// publishes it (-1: two programs have it), by a package's name, and by a list name (LooseKey).
 var table struct {
-	once                       sync.Once
-	all                        []programs.Program
-	installed, whole, listName map[string]int
+	once                                 sync.Once
+	all                                  []programs.Program
+	installed, whole, packages, listName map[string]int
 }
 
 func loadTable() {
-	table.installed, table.whole, table.listName = map[string]int{}, map[string]int{}, map[string]int{}
+	table.installed, table.whole, table.packages, table.listName = map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	programs.Each(func(p programs.Program) {
 		i := len(table.all)
 		table.all = append(table.all, p)
@@ -343,6 +386,9 @@ func loadTable() {
 					table.whole[w] = i
 				}
 			}
+		}
+		for _, x := range p.Packages {
+			table.packages[strings.Join(packageWords(x), " ")] = i
 		}
 		for _, k := range p.Listed {
 			key := LooseKey(k.Vendor, k.Product)
@@ -376,34 +422,50 @@ func installedKey(publisher, name string) string {
 	return mk + "|" + ProductStem(name, publisher)
 }
 
-// read adds the table's list names of the program: found by its publisher and the longest form of its name the table has, by a list name
+// read adds the table's list names of the program: found by one of its makers and the longest form of its name the table has, by a list name
 // it is already known by, or by a distinctive name whoever publishes it.
-func (n *Names) read(vendor string, forms []string, known [][2]string) {
+func (n *Names) read(forms, makers []string, known [][2]string) {
 	table.once.Do(loadTable)
-	at := -1
 	for _, f := range forms {
-		if i, ok := table.installed[installedKey(vendor, f)]; ok {
-			at = i
-			break
+		for _, mk := range makers {
+			if i, ok := table.installed[installedKey(mk, f)]; ok {
+				n.take(i)
+				return
+			}
 		}
 	}
 	for _, k := range known {
-		if i, ok := table.listName[LooseKey(k[0], k[1])]; ok && at < 0 {
-			at = i
+		if i, ok := table.listName[LooseKey(k[0], k[1])]; ok {
+			n.take(i)
+			return
 		}
 	}
 	for _, f := range forms {
-		if i, ok := table.whole[letters(f)]; ok && at < 0 {
-			at = i
+		if i, ok := table.whole[letters(f)]; ok && i >= 0 {
+			n.take(i)
+			return
 		}
 	}
-	if at < 0 {
-		return
+}
+
+// readPackage is read for a package: found by the longest form of its own name the table has first.
+func (n *Names) readPackage(forms, makers []string, known [][2]string) {
+	table.once.Do(loadTable)
+	for _, f := range forms {
+		if i, ok := table.packages[f]; ok {
+			n.take(i)
+			return
+		}
 	}
-	for _, k := range table.all[at].Listed {
+	n.read(forms, makers, known)
+}
+
+// take adds the list names of the table's program i.
+func (n *Names) take(i int) {
+	for _, k := range table.all[i].Listed {
 		n.listed = append(n.listed, listKey{MakerKey(k.Vendor), ProductStem(k.Product, k.Vendor)})
 	}
-	for _, k := range table.all[at].Other {
+	for _, k := range table.all[i].Other {
 		n.other = append(n.other, listKey{MakerKey(k.Vendor), ProductStem(k.Product, k.Vendor)})
 	}
 }

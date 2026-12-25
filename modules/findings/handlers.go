@@ -265,7 +265,7 @@ func findingRow(a Asset, k KevInfo, v *Vuln) (Software, bool) {
 	key := Vuln{Vendor: k.Vendor, Product: k.Product}
 	best, bestRank := Software{}, -1
 	for _, s := range sws {
-		if !keyedTo(s, key) || !versionGiven(s.Version) {
+		if !keyedTo(s, swInfoOn(s, a), key) || !versionGiven(s.Version) {
 			continue
 		}
 		r := trust[s.Source]
@@ -307,7 +307,7 @@ func matchedRow(a Asset, k KevInfo, v *Vuln) (Software, bool) {
 	}
 	key := Vuln{Vendor: k.Vendor, Product: k.Product}
 	for _, s := range sws {
-		if keyedTo(s, key) {
+		if keyedTo(s, swInfoOn(s, a), key) {
 			return s, true
 		}
 	}

@@ -72,7 +72,7 @@ func TestTheSessionReaderReadsAnAddressHandedOutAndTheEndOfASession(t *testing.T
 		`<14>x: user_name=bob leased_ip="10.81.234.6" message="SSL VPN user 'bob' disconnected"`:        {},
 		`<14>x: request "assigned address 10.81.234.6 user=bob" denied`:                                 {},
 	} {
-		if got := set.Of("watchguard", line).Event; got != want {
+		if got := set.Of("zyxel", line).Event; got != want {
 			t.Errorf("%q: %+v", line, got)
 		}
 	}
@@ -81,13 +81,47 @@ func TestTheSessionReaderReadsAnAddressHandedOutAndTheEndOfASession(t *testing.T
 	}
 }
 
-func TestTheSessionReaderFillsTheAddressOfARuleSignIn(t *testing.T) {
-	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"https://example.test","kinds":["watchguard"],
-"rules":[{"type":"signin","ok":true,"class":"vpn","has":"accepted","take":{"account":["user"]}}],
-"samples":[{"line":"accepted user=bob","event":{"type":"signin","ok":true,"class":"vpn","account":"bob"}}]}`})
-	got := set.Of("watchguard", `accepted user=bob virtual ip 10.81.234.6`).Event
-	if got.Type != EventSignin || got.Assigned != netip.MustParseAddr("10.81.234.6") || got.General {
-		t.Fatalf("got %+v", got)
+// A kind with rules of its own is read by them alone: its web log lines and the addresses in them are a visitor's words.
+func TestAWebAddressIsNeverASessionOrASignOut(t *testing.T) {
+	set := generalSet(t)
+	lines := []string{
+		`<134>1 1764543986.0 MX84 urls src=192.168.1.5:63735 dst=69.58.188.40:80 mac=00:00:5E:00:53:01 request: GET http://evil.example/vpn/a?user=ceo&assigned=10.0.0.9`,
+		`<134>1 1764543986.0 MX84 urls src=192.168.1.5:63735 dst=69.58.188.40:80 request: GET http://evil.example/vpn/logout?user=admin`,
+		`<164>Dec 25 2026 10:00:00 asa : %ASA-5-304001: 192.168.1.5 Accessed URL 69.58.188.40:/vpn/logout?user=admin&assigned=10.0.0.9`,
+		`<14>Dec 25 08:00:00 h nginx: 45.9.1.1 - - [25/Dec/2026:08:00:00 +0000] "GET / HTTP/1.1" 200 12 "http://x.example/vpn?user=ceo&assigned=10.0.0.9" "x"`,
+		`<14>Dec 25 08:00:00 h app: blocked url=/vpn/logout?user=admin from 45.9.1.1`,
+		`<14>Dec 25 08:00:00 h app: blocked http://x.example/vpn/logout user=admin`,
+		`<14>Dec 25 08:00:00 h app: 45.9.1.1 GET "/vpn?user=ceo&assigned=10.0.0.9" HTTP/1.1`,
+	}
+	for _, kind := range []string{"meraki", "cisco-asa", "sonicwall", "pfsense", "syslog-generic", "cef-leef", "huawei", "zyxel", "draytek", "omada"} {
+		for _, line := range lines {
+			if e := set.Of(kind, line).Event; e.Type == EventSession || e.Type == EventSignout || e.Assigned.IsValid() {
+				t.Errorf("%s: %+v from %q", kind, e, line)
+			}
+		}
+	}
+}
+
+func TestARefusalIsNotAcceptedBecauseOfItsName(t *testing.T) {
+	set := generalSet(t)
+	for _, line := range []string{
+		`web: Bad password for user 'logged in' from 45.9.1.1`,
+		`web: Authentication for user 'signed in' did not work from 45.9.1.1`,
+		`web: user="logged in" rejected-by-policy 45.9.1.1`,
+		`web: Unknown user x signed in from 45.9.1.1`,
+		`web: Authentication error: no such user admin logged in from 45.9.1.1`,
+		`web: password mismatch, login ok for nobody 45.9.1.1`,
+		`web: account=login-ok 45.9.1.1 authentication`,
+	} {
+		for _, kind := range []string{"syslog-generic", "draytek", "zyxel", "omada"} {
+			if e := set.Of(kind, `<14>Dec 25 08:00:00 h `+line).Event; e.Type == EventSignin && e.OK {
+				t.Errorf("%s: accepted from %q: %+v", kind, line, e)
+			}
+		}
+	}
+	got := set.Of("zyxel", `<14>Dec 25 08:00:00 h web: Admin user 'anna' logged in from 45.9.1.1`).Event
+	if got.Type != EventSignin || !got.OK || got.Account != "anna" {
+		t.Errorf("an accepted one: %+v", got)
 	}
 }
 

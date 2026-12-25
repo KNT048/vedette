@@ -221430,8 +221430,16 @@ type LogsDeleteLogsKnownIDNoContent struct{}
 type LogsDeleteLogsSourcesIDNoContent struct{}
 
 type LogsGetLogsActivityOK struct {
-	Items []LogsGetLogsActivityOKItemsItem `json:"items"`
-	Total int                              `json:"total"`
+	// Less serious stories of today that are only in this list: past 100 in a day they are not made
+	// incidents. Serious ones always are.
+	HeldToday int                              `json:"held_today"`
+	Items     []LogsGetLogsActivityOKItemsItem `json:"items"`
+	Total     int                              `json:"total"`
+}
+
+// GetHeldToday returns the value of HeldToday.
+func (s *LogsGetLogsActivityOK) GetHeldToday() int {
+	return s.HeldToday
 }
 
 // GetItems returns the value of Items.
@@ -221442,6 +221450,11 @@ func (s *LogsGetLogsActivityOK) GetItems() []LogsGetLogsActivityOKItemsItem {
 // GetTotal returns the value of Total.
 func (s *LogsGetLogsActivityOK) GetTotal() int {
 	return s.Total
+}
+
+// SetHeldToday sets the value of HeldToday.
+func (s *LogsGetLogsActivityOK) SetHeldToday(val int) {
+	s.HeldToday = val
 }
 
 // SetItems sets the value of Items.

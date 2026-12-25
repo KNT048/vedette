@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
@@ -400,6 +401,9 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 		ev.Steps[i] = step
 	}
+	if v.Kind == story.KindLearned {
+		w.fail(s.learnedRows(ctx, v, ev.Steps))
+	}
 	if q := v.Question; q != nil {
 		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class}
 		if q.SourceID != "" {
@@ -407,6 +411,31 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 	}
 	return ev
+}
+
+// learnedRows gives each address of a learned source its latest row of the diary, the one a person can say "This was not us" about. An
+// address whose rows are no longer kept has none.
+func (s *Service) learnedRows(ctx context.Context, v *story.Story, steps []StoryStep) error {
+	type pair struct {
+		who  string
+		from netip.Addr
+	}
+	latest := map[pair]int64{}
+	for _, source := range v.Sources {
+		rows, err := secRows(ctx, s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 ORDER BY at`, source)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			latest[pair{r.Who, signature.ActorAddr(r.From)}] = r.ID
+		}
+	}
+	for i, p := range v.State.Pairs[:min(len(v.State.Pairs), len(steps))] {
+		if id := latest[pair{p.Who, p.Address}]; id != 0 {
+			steps[i].Activity = strconv.FormatInt(id, 10)
+		}
+	}
+	return nil
 }
 
 // maxStoryDevices is how many devices an event of a story names.

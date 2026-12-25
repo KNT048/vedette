@@ -146,6 +146,7 @@ export function ActivityView({ sources }: { sources: { id: string; name: string 
           </Select>
         </ListToolbar>
       )}
+      {!story && q.data?.held_today ? <p className="mb-3 text-sm text-muted">{t('activity.held', { count: q.data.held_today })}</p> : null}
       <QueryState query={keepRows(q)}>
         {(d) => (
           <DataTable settling={q.isPlaceholderData} caption={t('activity.caption')} data={d.items} columns={columns} pageSize={PAGE} urlKey="activity" fillColumn="what"

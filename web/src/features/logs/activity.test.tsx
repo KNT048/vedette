@@ -15,13 +15,14 @@ const item = (over: Partial<ActivityItem> = {}): ActivityItem => ({
   account: 'anna', address: '203.0.113.24', device: null, source_id: 'ls-1', source_name: 'FW-HQ', count: 1, line: '7.ls-1.1763028000000', story: null, weighty: false, reported: false, ...over,
 })
 
+let held = 0
 /** The box answers with these rows; returns every query it was asked. */
 function box(items: ActivityItem[] | (() => ActivityItem[]), total?: number) {
   const asked: URLSearchParams[] = []
   server.use(http.get('*/logs/activity', ({ request }) => {
     asked.push(new URL(request.url).searchParams)
     const rows = typeof items === 'function' ? items() : items
-    return HttpResponse.json({ items: rows, total: total ?? rows.length })
+    return HttpResponse.json({ items: rows, total: total ?? rows.length, held_today: held })
   }))
   return asked
 }
@@ -48,6 +49,15 @@ describe('logs: activity', () => {
     expect(table.getByText('Important')).toBeInTheDocument()
     expect(table.getByRole('link', { name: /^Part of an incident/ })).toHaveAttribute('href', '/incidents/st-0a0b0c0d-a1')
     await expectNoA11yViolations()
+  })
+
+  it('says when stories of today are only in this list', async () => {
+    held = 12
+    try {
+      box([item()])
+      await open()
+      expect(screen.getByText(/^12 less serious stories of today are only in this list/)).toBeInTheDocument()
+    } finally { held = 0 }
   })
 
   it('the filters are in the URL and are what the box is asked for', async () => {

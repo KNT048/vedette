@@ -363522,6 +363522,10 @@ func (s *LogsGetLogsActivityOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *LogsGetLogsActivityOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("held_today")
+		e.Int(s.HeldToday)
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -363535,9 +363539,10 @@ func (s *LogsGetLogsActivityOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLogsGetLogsActivityOK = [2]string{
-	0: "items",
-	1: "total",
+var jsonFieldsNameOfLogsGetLogsActivityOK = [3]string{
+	0: "held_today",
+	1: "items",
+	2: "total",
 }
 
 // Decode decodes LogsGetLogsActivityOK from json.
@@ -363549,8 +363554,20 @@ func (s *LogsGetLogsActivityOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "items":
+		case "held_today":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.HeldToday = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"held_today\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Items = make([]LogsGetLogsActivityOKItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -363568,7 +363585,7 @@ func (s *LogsGetLogsActivityOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -363589,7 +363606,7 @@ func (s *LogsGetLogsActivityOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

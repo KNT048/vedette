@@ -465,6 +465,8 @@
     "reported": "You said: not us",
     "partOf": "Part of an incident",
     "partOfFor": "Part of an incident: {{text}}",
+    "held_one": "{{count}} less serious story of today is only in this list: past 100 in a day they are not made incidents.",
+    "held_other": "{{count}} less serious stories of today are only in this list: past 100 in a day they are not made incidents.",
     "empty": "Nothing recorded in this time range",
     "emptyBody": "Sign-ins and changes of settings or accounts appear here once a device sends its logs.",
     "emptySources": "Check log sources",

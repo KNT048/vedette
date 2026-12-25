@@ -127,7 +127,7 @@ export const activityHandlers = [
       .sort((a, b) => b.at.localeCompare(a.at))
     const offset = Number(p.get('offset') ?? 0) || 0
     const limit = Math.min(200, Number(p.get('limit') ?? 50) || 50)
-    return HttpResponse.json({ items: found.slice(offset, offset + limit).map(item), total: found.length })
+    return HttpResponse.json({ items: found.slice(offset, offset + limit).map(item), total: found.length, held_today: 0 })
   }),
 
   http.post(`${API}/logs/activity/:id/not-us`, ({ params }) => {

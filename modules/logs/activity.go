@@ -61,6 +61,8 @@ type ActivityHost struct {
 type ActivityView struct {
 	Items []ActivityItem `json:"items"`
 	Total int            `json:"total"`
+	// Held are the medium stories of today that no incident tells of, because more than mediumPerDay came.
+	Held int `json:"held_today"`
 }
 
 // boxRows are the rows that are not something a person or a device did.
@@ -165,6 +167,9 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 	out := ActivityView{Items: []ActivityItem{}}
 	if err := vol.QueryRowContext(ctx, `SELECT count(*) FROM logs_sec_events WHERE `+cond, args...).Scan(&out.Total); err != nil { //nolint:gosec // cond is built from constants and ? placeholders only
 		return ActivityView{}, fmt.Errorf("logs: counting events: %w", err)
+	}
+	if err := vol.QueryRowContext(ctx, `SELECT max(0, medium_count - ?) FROM logs_sec_state WHERE id = 1 AND medium_day = ?`, s.mediumCap, s.ts().Format("2006-01-02")).Scan(&out.Held); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return ActivityView{}, fmt.Errorf("logs: counting the stories held back: %w", err)
 	}
 	limit := q.Limit
 	if limit <= 0 || limit > maxActivityPage {

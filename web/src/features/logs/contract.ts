@@ -193,7 +193,8 @@ export const ActivityItem = z.object({
   weighty: z.boolean().describe('It matters by itself: a new administrator, logging switched off, settings downloaded'),
   reported: z.boolean().describe('A person said that this was not them'),
 })
-export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0) })
+export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0),
+  held_today: z.number().int().min(0).describe('Less serious stories of today that are only in this list: past 100 in a day they are not made incidents. Serious ones always are') })
 export const LinesResponse = z.object({ items: z.array(LogEvent).describe('The stored lines whose id, source and time all match; a line that is no longer kept is left out') })
 /** What a person said is theirs: it is not asked about again until it runs out. */
 export const KnownItem = z.object({

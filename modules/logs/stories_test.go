@@ -324,6 +324,9 @@ func TestStories_MediumStoriesAreLimitedADay(t *testing.T) {
 	if n := count(t, e.vol, `SELECT medium_count FROM logs_sec_state`); n != 2 {
 		t.Fatalf("medium stories of the day = %d", n)
 	}
+	if v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"}); err != nil || v.Held != 1 {
+		t.Fatalf("held today = %d, %v: a story nobody is told of is said on the page", v.Held, err)
+	}
 	e = e.restarted(p)
 	e.ingest(src, fortiNewAdmin("boss", "198.51.100.12", "support2"))
 	e.storyStep()
@@ -357,6 +360,17 @@ func TestStories_ALearnedSourceIsAskedAboutOnce(t *testing.T) {
 	ev := p.last(t)
 	if ev.Kind != story.KindLearned || ev.Question == nil || ev.Question.Kind != story.AskLearned || ev.Question.Source != "FW-HQ" {
 		t.Fatalf("event = %+v", ev)
+	}
+	// the address can be pointed at: its step names the row of the diary that "This was not us" takes
+	if len(ev.Steps) != 1 || ev.Steps[0].Activity == "" {
+		t.Fatalf("steps = %+v", ev.Steps)
+	}
+	if err := e.svc.NotUs(t.Context(), "anna@acme.example", ev.Steps[0].Activity); err != nil {
+		t.Fatal(err)
+	}
+	e.storyStep()
+	if ev := p.last(t); ev.Kind != story.KindActor || ev.Level != "critical" {
+		t.Fatalf("after pointing at the address: %+v", ev)
 	}
 }
 

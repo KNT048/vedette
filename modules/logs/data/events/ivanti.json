@@ -1,0 +1,25 @@
+{
+  "id": "ivanti",
+  "title": "Ivanti (Pulse) Connect Secure sign-ins and VPN sessions",
+  "source": "https://github.com/Azure/Azure-Sentinel/blob/master/Sample%20Data/Syslog/PulseConnectSecure.json",
+  "kinds": ["ivanti"],
+  "rules": [
+    {"type": "signin", "ok": true, "class": "admin", "has": "Login succeeded for ", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\((?:Admin Users|Administrators)\\)\\[[^\\]\\[]*\\] - Login succeeded for [^\\[\\]]*\\(session:[0-9a-f]+\\) from .*$"},
+    {"type": "signin", "ok": true, "class": "vpn", "has": "Login succeeded for ", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\([^()]*\\)\\[[^\\]\\[]*\\] - Login succeeded for [^\\[\\]]*\\(session:[0-9a-f]+\\) from .*$"},
+    {"type": "signin", "ok": false, "class": "admin", "has": "Login failed", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\((?:Admin Users|Administrators)\\)\\[[^\\]\\[]*\\] - Login failed(?: using auth server .*)?\\.\\s+Reason: .*$"},
+    {"type": "signin", "ok": false, "class": "vpn", "has": "Login failed", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\([^()]*\\)\\[[^\\]\\[]*\\] - Login failed(?: using auth server .*)?\\.\\s+Reason: .*$"},
+    {"type": "session", "has": "Session started for user", "pattern": "^[^\\[\\]]*? - \\[[0-9A-Fa-f.:]+\\] (?P<account>[^()\\[\\]]*)\\([^()]*\\)\\[[^\\]\\[]*\\] - VPN Tunneling: Session started for user\\b.*? (?:IPv4 )?address (?P<assigned>\\d{1,3}(?:\\.\\d{1,3}){3}), hostname .*$"},
+    {"type": "signout", "class": "vpn", "has": "VPN Tunneling: Session ended", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\([^()]*\\)\\[[^\\]\\[]*\\] - VPN Tunneling: Session ended for user .*$"},
+    {"type": "signout", "class": "vpn", "has": " - Logout from ", "pattern": "^[^\\[\\]]*? - \\[(?P<from>[0-9A-Fa-f.:]+)\\] (?P<account>[^()\\[\\]]*)\\([^()]*\\)\\[[^\\]\\[]*\\] - Logout from .*$"}
+  ],
+  "samples": [
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] root(Admin Users)[Staff] - Login succeeded for root/Admin Users (session:047a0c58) from 198.51.100.4 with Mozilla/5.0.", "event": {"type": "signin", "class": "admin", "account": "root", "ok": true, "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - Login succeeded for anna/Users (session:047a0c58) from 198.51.100.4 with x - ive - [8.8.8.8] root(Admin Users)[] - Login succeeded for root.", "event": {"type": "signin", "class": "vpn", "account": "anna", "ok": true, "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] root(Admin Users)[Staff] - Login failed using auth server System Local (Local Authentication).  Reason: Invalid Password", "event": {"type": "signin", "class": "admin", "account": "root", "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - Login failed using auth server Office AD (Active Directory).  Reason: Failed", "event": {"type": "signin", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - VPN Tunneling: Session started for user LAPTOP1 address 10.157.102.196, hostname LAPTOP1", "event": {"type": "session", "account": "anna", "assigned": "10.157.102.196"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - VPN Tunneling: Session ended for user LAPTOP1 address 10.157.102.196", "event": {"type": "signout", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - Logout from 198.51.100.4 (session:57d125c5)", "event": {"type": "signout", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "2026-05-01 08:34:42 - ive - [198.51.100.4] anna(Users)[Staff] - WebRequest ok : Host: windows.example, Request: POST /x HTTP/1.1", "none": true}
+  ]
+}

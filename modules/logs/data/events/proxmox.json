@@ -1,0 +1,29 @@
+{
+  "id": "proxmox",
+  "title": "Proxmox VE sign-ins and tasks",
+  "source": "https://pve.proxmox.com/pve-docs/chapter-pveum.html",
+  "kinds": ["proxmox"],
+  "include": ["sshd"],
+  "rules": [
+    {"type": "signin", "ok": false, "class": "admin", "apps": ["pvedaemon", "pveproxy"], "has": "authentication failure", "pattern": "^authentication failure; rhost=(?:::ffff:)?(?P<from>[0-9A-Fa-f.:]+) user=(?P<account>.*) msg=.*$"},
+    {"type": "signin", "ok": true, "class": "admin", "apps": ["pvedaemon", "pveproxy"], "has": "successful auth", "pattern": "^<[^>]*> successful auth for user \\'(?P<account>.*)\\'$"},
+    {"type": "vm_off", "apps": ["pvedaemon", "pveproxy"], "has": "starting task", "pattern": "^<(?P<account>[^>]*)> starting task UPID:[^:]*:[0-9A-F]+:[0-9A-F]+:[0-9A-F]+:(?:qmstop|qmshutdown|vzstop|vzshutdown):(?P<object>[^:]*):[^:]*:$"},
+    {"type": "snapshot_removed", "apps": ["pvedaemon", "pveproxy"], "has": "delsnapshot", "pattern": "^<(?P<account>[^>]*)> starting task UPID:[^:]*:[0-9A-F]+:[0-9A-F]+:[0-9A-F]+:(?:qm|vz)delsnapshot:(?P<object>[^:]*):[^:]*:$"},
+    {"type": "backup_deleted", "apps": ["pvedaemon", "pveproxy"], "has": "starting task", "pattern": "^<(?P<account>[^>]*)> starting task UPID:[^:]*:[0-9A-F]+:[0-9A-F]+:[0-9A-F]+:(?:qmdestroy|vzdestroy|imgdel):(?P<object>[^:]*):[^:]*:$"},
+    {"type": "account_added", "admin": true, "apps": ["pvedaemon", "pveproxy"], "has": "user", "pattern": "^<(?P<account>[^>]*)> (?:add|adding|create|created) user \\'?(?P<object>[\\w.\\-]+@\\w+)\\'?$"},
+    {"type": "account_rights", "action": "granted", "admin": true, "apps": ["pvedaemon", "pveproxy"], "has": "Administrator", "pattern": "^<(?P<account>[^>]*)> (?:add|update|modify)\\w* (?:ACL|permissions?)\\b(?P<object>.*Administrator.*)$"},
+    {"type": "skip", "apps": ["pvedaemon", "pveproxy"], "has": "end task"}
+  ],
+  "samples": [
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: authentication failure; rhost=::ffff:172.20.20.99 user=root@pam msg=Authentication failure", "event": {"type": "signin", "class": "admin", "account": "root@pam", "from": "172.20.20.99"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: authentication failure; rhost=203.0.113.9 user=a rhost=8.8.8.8 msg=x@pam msg=Authentication failure", "event": {"type": "signin", "class": "admin", "account": "a rhost=8.8.8.8 msg=x@pam", "from": "203.0.113.9"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> successful auth for user 'root@pam'", "event": {"type": "signin", "class": "admin", "ok": true, "account": "root@pam"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> starting task UPID:pve1:00004ECF:0E163F57:6B1C6504:qmshutdown:101:root@pam:", "event": {"type": "vm_off", "account": "root@pam", "object": "101"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> starting task UPID:pve1:00004ECF:0E163F57:6B1C6504:qmdelsnapshot:101:root@pam:", "event": {"type": "snapshot_removed", "account": "root@pam", "object": "101"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> starting task UPID:pve1:00004ECF:0E163F57:6B1C6504:qmdestroy:101:root@pam:", "event": {"type": "backup_deleted", "account": "root@pam", "object": "101"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> adding user 'ops@pve'", "event": {"type": "account_added", "admin": true, "account": "root@pam", "object": "ops@pve"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> update ACL /: users ops@pve, role Administrator", "event": {"type": "account_rights", "action": "granted", "admin": true, "account": "root@pam", "object": "/: users ops@pve, role Administrator"}},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> end task UPID:pve1:00004E3C:01F805E8:6B19EACF:vzdump:104:root@pam: OK", "none": true},
+    {"line": "<30>Dec 11 22:03:00 pve1 pvedaemon[20175]: <root@pam> starting task UPID:pve1:00004ECF:0E163F57:6B1C6504:vzdump:105:root@pam:", "none": true}
+  ]
+}

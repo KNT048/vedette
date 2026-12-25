@@ -1,0 +1,15 @@
+{
+  "id": "sshd",
+  "title": "OpenSSH sign-ins, for the makers whose system runs it",
+  "source": "https://man.openbsd.org/sshd.8",
+  "kinds": [],
+  "rules": [
+    {"type": "signin", "ok": false, "class": "server", "apps": ["sshd", "sshd-session"], "has": "Failed ", "pattern": "^Failed (?:password|publickey|keyboard-interactive\\S*|none) for (?:invalid user )?(?P<account>.*) from (?P<from>[0-9A-Fa-f.:]+) port \\d+(?: ssh2)?(?:: .*)?$"},
+    {"type": "signin", "ok": true, "class": "server", "apps": ["sshd", "sshd-session"], "has": "Accepted ", "pattern": "^Accepted \\S+ for (?P<account>\\S+) from (?P<from>[0-9A-Fa-f.:]+) port \\d+(?: ssh2)?(?:: .*)?$"}
+  ],
+  "samples": [
+    {"line": "<38>Dec  9 01:18:04 host sshd[7]: Failed password for invalid user a from 8.8.8.8 port 22 ssh2 from 203.0.113.9 port 51234 ssh2", "event": {"type": "signin", "class": "server", "account": "a from 8.8.8.8 port 22 ssh2", "from": "203.0.113.9"}},
+    {"line": "<38>Dec  9 01:18:05 host sshd-session[7]: Accepted keyboard-interactive/pam for root from 198.51.100.7 port 49822 ssh2", "event": {"type": "signin", "class": "server", "ok": true, "account": "root", "from": "198.51.100.7"}},
+    {"line": "<38>Dec  9 01:18:06 host sshd[7]: Disconnected from user root 198.51.100.7 port 49822", "none": true}
+  ]
+}

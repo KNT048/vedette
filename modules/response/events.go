@@ -440,13 +440,22 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 		s.cfg.Log.WarnContext(ctx, "response: known-bad connection skipped: confidence is not between 0 and 1")
 		return nil
 	}
-	// Logs announces a hit again under its id when it saw more of it (a lookup, then the connection): the rules have it already, and it
-	// takes none of the hour's room.
-	var known int
-	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM resp_events WHERE id = ?`, "ioc:"+e.ID).Scan(&known); err != nil {
+	// Logs announces a hit again under its id when it saw more of it. At the same or a lower confidence (a lookup, then the connection)
+	// the rules have it already, and it takes none of the hour's room. A surer one (a second feed lists the destination) is a new event
+	// under its own id, so a condition on confidence runs on it.
+	id := "ioc:" + e.ID
+	var known sql.NullFloat64 // the highest confidence stored under the hit's id or its suffixed forms (';' follows ':')
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT max(CAST(json_extract(fields, '$.confidence') AS REAL)) FROM resp_events
+		WHERE id = ?1 OR (id >= ?1 || ':' AND id < ?1 || ';')`, id).Scan(&known); err != nil {
 		return fmt.Errorf("response: read a known-bad connection: %w", err)
 	}
-	if known > 0 || !s.iocRoom(ctx, e.Confidence >= sureIocConfidence) {
+	if known.Valid {
+		if e.Confidence <= known.Float64 {
+			return nil
+		}
+		id += ":" + strconv.FormatFloat(e.Confidence, 'f', -1, 64)
+	}
+	if !s.iocRoom(ctx, e.Confidence >= sureIocConfidence) {
 		return nil
 	}
 	var dev DeviceInfo
@@ -484,7 +493,7 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 	if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil {
 		ts = store2(t)
 	}
-	return s.StoreEvent(ctx, Det{ID: "ioc:" + e.ID, Trigger: "ioc_connection", TS: ts, DeviceKind: dev.Kind, AssetID: dev.ID,
+	return s.StoreEvent(ctx, Det{ID: id, Trigger: "ioc_connection", TS: ts, DeviceKind: dev.Kind, AssetID: dev.ID,
 		Summary: oneLine(who+" connected to "+dest+", listed by "+firstNonEmpty(fields["feeds"], "a feed"), 300), Fields: fields})
 }
 

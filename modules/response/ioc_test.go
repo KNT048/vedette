@@ -192,3 +192,35 @@ func TestIocHitAnnouncedAgainTakesNoRoom(t *testing.T) {
 		t.Fatal("repeats of one hit used up the hour")
 	}
 }
+
+// Logs keeps the id of a hit that became surer (a second feed lists the destination): the rules see it again, so a condition on
+// confidence that the first announcement did not meet can match. The same or a lower confidence is not a new event.
+func TestIocHitAnnouncedAgainSurerRunsTheRules(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	e.rule("Block sure ones", "ioc_connection", blockAction(60), func(in *response.RuleInput) {
+		in.Conditions = []response.Condition{{Field: "confidence", Op: "gte", Value: "0.9"}}
+	})
+	announce := func(conf float64) {
+		t.Helper()
+		h := iocHit("h1", "192.168.10.105", "185.220.101.47", "ip")
+		h["confidence"] = conf
+		pubIoc(e, h)
+		_, err := e.svc.Evaluate(e.ctx())
+		e.must(err)
+	}
+	announce(0.6)
+	if l := e.actions(); len(l) != 0 {
+		t.Fatalf("requests at 0.6: %+v", l)
+	}
+	announce(0.95)
+	if l := e.actions(); len(l) != 1 {
+		t.Fatalf("%d requests after the hit became surer, want 1", len(l))
+	}
+	announce(0.95)
+	announce(0.92)
+	announce(0.6)
+	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE trigger = 'ioc_connection'`); n != 2 {
+		t.Fatalf("%d events stored, want one for each rise of the confidence", n)
+	}
+}

@@ -80,6 +80,18 @@ func TestResolve(t *testing.T) {
 		{Windows, "Liberica JDK 21.0.7+9 (64-bit)", "openjdk", "Liberica", "21.0.7", "21", false, true},
 		{Windows, "AdoptOpenJDK JDK with Hotspot 11.0.6.10 (x64)", "openjdk", "Temurin", "11.0.6", "11", false, true}, // the old installers' fourth number is the build
 		{Windows, "Microsoft Build of OpenJDK with Hotspot 11.0.32.1+1 (x64)", "openjdk", "Microsoft", "11.0.32.1", "11", false, true},
+		{Windows, "Microsoft Build of OpenJDK  17.0.21.1+2 (x64)", "openjdk", "Microsoft", "17.0.21.1", "17", false, true}, // its installer writes two spaces
+		{Windows, "Java(TM) SE Development Kit 25.0.5.1 (64-bit)", "openjdk", "Oracle", "25.0.5.1", "25", false, true},     // a patch between the quarterly releases
+		{Windows, "AdoptOpenJDK 11.0.10+9 (x64)", "openjdk", "Temurin", "11.0.10", "11", false, true},
+		{Windows, "AdoptOpenJDK 8.0.282.8 (x64)", "openjdk", "Temurin", "1.8.0_282", "8", false, true},
+		{Windows, "Eclipse Temurin JDK with Hotspot 21+35 (x64)", "openjdk", "Temurin", "21", "21", false, true},
+		{Windows, "Azul Zulu JDK 8.98.0.201 (8u514), 64-bit", "openjdk", "Zulu", "1.8.0_514", "8", false, true},
+		{Windows, "Zulu 9.0.1.3 (64-bit)", "openjdk", "Zulu", "", "", false, true}, // Zulu's own numbers: the Java release is not said
+		{Windows, "IBM Semeru Runtime Open Edition (JDK) 17.0.7+7", "openjdk", "Semeru", "17.0.7", "17", false, true},
+		{Windows, "OpenLogic-OpenJDK JDK with Hotspot 8u512-b09 (x64)", "openjdk", "OpenJDK", "1.8.0_512", "8", false, true},
+		{Windows, "OpenJDK 1.8.0_332-1-ojdkbuild", "openjdk", "OpenJDK", "1.8.0_332", "8", false, true},
+		{Windows, "Amazon Corretto (x64)", "openjdk", "Corretto", "", "", false, false}, // the reported version is the release (TestCanonical_JavaInstallers)
+		{Windows, "SapMachine 21 JDK", "openjdk", "OpenJDK", "", "", false, false},
 		{Linux, "openjdk-17-jre-headless", "openjdk", "OpenJDK", "", "", false, false},
 		{Linux, "java-21-openjdk-headless", "openjdk", "OpenJDK", "", "", false, false},
 		{Windows, "Microsoft .NET Runtime - 8.0.19 (x64)", "dotnet", "", "8.0.19", "8.0", false, true},
@@ -384,5 +396,24 @@ func TestStatement_Group(t *testing.T) {
 	}
 	if _, ok := GroupOf("fortinet|fortigate", "7.0.1"); ok {
 		t.Error("a product of no row has no group")
+	}
+}
+
+// The version a Java installer reports holds the release in four fields: the fourth is the build, or a patch between two quarterly
+// releases, alone or with its build. A build is no part of the release: read as one it would stand past the patch that fixes a flaw.
+func TestCanonical_JavaInstallers(t *testing.T) {
+	t.Parallel()
+	java, ok := ByKey("oracle|java se")
+	if !ok {
+		t.Fatal("the catalogue has no Java SE")
+	}
+	for v, want := range map[string]string{
+		"11.0.22.7": "11.0.22", "17.0.8.12": "17.0.8", "21.0.13.1": "21.0.13.1", "17.0.12.0": "17.0.12.0", "17.0.21.102": "17.0.21.1", "11.0.33.10005": "11.0.33.1",
+		"25.0.5.256": "25.0.5.1", "1.8.0.402": "1.8.0_402", "8.0.514.1": "1.8.0_514", "8.0.281": "1.8.0_281", "8.0.4910.10": "1.8.0_491-b10", "8.0.510.13": "1.8.0_51-b13",
+		"25.0.5.0.3": "25.0.5.0.3", "17.0.9.0.9": "17.0.9.0.9", "1.8.0.392.b08": "1.8.0.392.b08",
+	} {
+		if got := java.Canonical(v); got != want {
+			t.Errorf("Java %s is read as %s, want %s", v, got, want)
+		}
 	}
 }

@@ -84,7 +84,8 @@ func (c *catalogue) binaryOnly(name string) bool {
 }
 
 func resolveWindows(name string) (Product, bool) {
-	n := strings.ToLower(strings.TrimSpace(name))
+	name = strings.Join(strings.Fields(name), " ") // some installers write two spaces ("Microsoft Build of OpenJDK  21.0.7+6 (x64)")
+	n := strings.ToLower(name)
 	if e, ok := cat.windows[n]; ok {
 		return withPatterns(e, name), true
 	}

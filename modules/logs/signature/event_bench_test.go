@@ -47,21 +47,27 @@ func benchLines(b *testing.B) map[string][]string {
 	return out
 }
 
-func benchOf(b *testing.B, set *Set) {
+// BenchmarkOf measures Set.Of over distinct lines of each kind, without event files (signature) and with the shipped ones (events),
+// back to back so that the two can be compared on a busy machine.
+func BenchmarkOf(b *testing.B) {
 	lines := benchLines(b)
+	sets := []struct {
+		name string
+		set  *Set
+	}{{"signature", shipped(b)}, {"events", shippedEvents(b)}}
 	for _, k := range benchKinds {
 		for _, key := range []string{k, k + "/traffic"} {
 			l := lines[key]
 			if len(l) == 0 {
 				continue
 			}
-			b.Run(key, func(b *testing.B) {
-				for i := 0; b.Loop(); i++ {
-					set.Of(k, l[i%len(l)])
-				}
-			})
+			for _, s := range sets {
+				b.Run(key+"/"+s.name, func(b *testing.B) {
+					for i := 0; b.Loop(); i++ {
+						s.set.Of(k, l[i%len(l)])
+					}
+				})
+			}
 		}
 	}
 }
-
-func BenchmarkOfSignature(b *testing.B) { benchOf(b, shipped(b)) }

@@ -3,6 +3,7 @@ package signature
 import (
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -73,27 +74,27 @@ var (
 	generalAccount = regexp.MustCompile(`(?i)\b(?:user(?:name)?|usrName|usr|account)(?:=|:\s*| )["']?([\w.\-@\\$]{1,64})["']?`)
 	generalVPN     = regexp.MustCompile(`(?i)\bvpn\b`)
 	generalAdmin   = regexp.MustCompile(`(?i)\b(?:web-)?admin\b(?:[^'@]|$)`)
-	anyIPv4        = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
 )
 
 // onlyAddress returns the one address of a text: none when it has none or more than one.
 func onlyAddress(s string) (netip.Addr, bool) {
 	var found netip.Addr
 	n := 0
-	for _, m := range anyIPv4.FindAllStringIndex(s, 4) {
-		if m[0] > 0 && (isDigit(s[m[0]-1]) || s[m[0]-1] == '.') {
+	for i := 0; i < len(s); i++ {
+		if !isDigit(s[i]) {
 			continue
 		}
-		rest := strings.TrimLeft(s[m[1]:], ".")
-		if m[1] < len(s) && isDigit(s[m[1]]) || rest != s[m[1]:] && rest != "" && isDigit(rest[0]) { // a longer dotted number
-			continue
+		j := i
+		for j < len(s) && (isDigit(s[j]) || s[j] == '.') {
+			j++
 		}
-		a, err := netip.ParseAddr(s[m[0]:m[1]])
-		if err != nil {
-			continue
+		if run := strings.TrimRight(s[i:j], "."); strings.Count(run, ".") == 3 {
+			if a, err := netip.ParseAddr(run); err == nil {
+				found = a
+				n++
+			}
 		}
-		found = a
-		n++
+		i = j - 1
 	}
 	if strings.Count(s, ":") > 1 {
 		for _, w := range splitWords(s) {
@@ -110,6 +111,29 @@ func onlyAddress(s string) (netip.Addr, bool) {
 		}
 	}
 	return found, n == 1
+}
+
+// fromLiteral is where a pattern needs to start looking: a little before the first of its literals, so that it does not run over the
+// whole line. low is text in ASCII lower case; false: none is there.
+func fromLiteral(low string, lits []string, before int) (int, bool) {
+	first := -1
+	for _, l := range lits {
+		if i := strings.Index(low, l); i >= 0 && (first < 0 || i < first) {
+			first = i
+		}
+	}
+	return max(first-before, 0), first >= 0
+}
+
+// lowerASCII lower-cases without moving any byte, so that a place in the result is a place in s.
+func lowerASCII(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // generalRead reads a sign-in said in common words: exactly one address, at most one account.
@@ -144,17 +168,21 @@ func generalRead(l *line, e *Event) {
 	}
 }
 
+// assignPatterns are the ways of saying which address a session was given; each runs only on a line that has one of its literals.
 var (
-	assignLits = []string{"assign", "virtual", "tunnel", "framed", "private ip", "office", "leased", "pool returned"}
-	outLits    = []string{"logged out", "logout", "log off", "logoff", "disconnect", "tunnel-down", "session ended", "session closed", "session terminated"}
-	vpnLits    = []string{"vpn", "tunnel", "anyconnect", "globalprotect", "l2tp", "pptp", "sstp", "113019"}
+	assignStems = []string{"assign", "virtual", "tunnel", "framed", "private ip", "office", "leased", "pool returned"} // one scan for all the literals below
+	outLits     = []string{"logged out", "logout", "log off", "logoff", "disconnect", "tunnel-down", "session ended", "session closed", "session terminated"}
+	vpnLits     = []string{"vpn", "tunnel", "anyconnect", "globalprotect", "l2tp", "pptp", "sstp", "113019"}
 
-	assignPatterns = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)IPv4 Address <(\d{1,3}(?:\.\d{1,3}){3})>`),
-		regexp.MustCompile(`(?i)\b(?:assigned(?:[ _\-](?:ip|address|ip[ _]address))?|virtual[ _]?(?:ip|address)(?: address)?|tunnel[ _]?ip|framed[\-_ ]ip(?:[\-_ ]address)?|private ip|office[ _]mode[ _]ip|leased[_ ]ip|client[ _]ip[ _]assigned)(?: is| of)?[ :=<"'\[]{1,4}(\d{1,3}(?:\.\d{1,3}){3})`),
-		regexp.MustCompile(`(?i)(\d{1,3}(?:\.\d{1,3}){3})>? (?:was )?assigned\b`),
-		regexp.MustCompile(`(?i)pool returned IPv4=(\d{1,3}(?:\.\d{1,3}){3})`),
+	assignPatterns = []wordTest{
+		words(`(?i)IPv4 Address <(\d{1,3}(?:\.\d{1,3}){3})>`, "ipv4 address <"),
+		words(`(?i)\b(?:assigned(?:[ _\-](?:ip|address|ip[ _]address))?|virtual[ _]?(?:ip|address)(?: address)?|tunnel[ _]?ip|framed[\-_ ]ip(?:[\-_ ]address)?|private ip|office[ _]mode[ _]ip|leased[_ ]ip|client[ _]ip[ _]assigned)(?: is| of)?[ :=<"'\[]{1,4}(\d{1,3}(?:\.\d{1,3}){3})`,
+			"assigned", "virtualip", "virtual ip", "virtual_ip", "virtualaddress", "virtual address", "virtual_address", "tunnelip", "tunnel ip", "tunnel_ip",
+			"framed", "private ip", "office mode ip", "office_mode_ip", "leased ip", "leased_ip"),
+		words(`(?i)(\d{1,3}(?:\.\d{1,3}){3})>? (?:was )?assigned\b`, "assigned"),
+		words(`(?i)pool returned IPv4=(\d{1,3}(?:\.\d{1,3}){3})`, "pool returned"),
 	}
+	accountLits    = []string{"user", "usr", "uname"}
 	sessionAccount = regexp.MustCompile(`(?i)\b(?:user(?:[ _]?name)?|usr|uname)(?:=| = |:\s*| <| ')\s*["']?([\w.\-@\\$]{1,64})`)
 )
 
@@ -165,7 +193,7 @@ func sessionRead(l *line, e *Event) {
 		return
 	}
 	low := l.lower()
-	assign := containsAny(low, assignLits) && !strings.Contains(low, "dhcp")
+	assign := containsAny(low, assignStems) && slices.ContainsFunc(assignPatterns, func(w wordTest) bool { return containsAny(low, w.lits) }) && !strings.Contains(low, "dhcp")
 	out := e.Type == "" && containsAny(low, outLits) && containsAny(low, vpnLits)
 	if !assign && !out {
 		return
@@ -174,19 +202,28 @@ func sessionRead(l *line, e *Event) {
 	if !ok {
 		return
 	}
+	place := lowerASCII(text)
 	account := func() string {
-		if m := sessionAccount.FindStringSubmatch(text); m != nil {
-			return plain(m[1], maxAccountRunes)
+		if i, ok := fromLiteral(place, accountLits, 1); ok {
+			if m := sessionAccount.FindStringSubmatch(text[i:]); m != nil {
+				return plain(m[1], maxAccountRunes)
+			}
 		}
 		return ""
 	}
 	if assign {
-		for _, re := range assignPatterns {
-			m := re.FindStringSubmatchIndex(text)
+		for _, w := range assignPatterns {
+			// One byte before the literal keeps the word boundary; an address written before it needs more.
+			start, ok := fromLiteral(place, w.lits, 24)
+			if !ok {
+				continue
+			}
+			m := w.re.FindStringSubmatchIndex(text[start:])
 			if m == nil {
 				continue
 			}
-			a, err := netip.ParseAddr(text[m[2]:m[3]])
+			from, to := start+m[2], start+m[3]
+			a, err := netip.ParseAddr(text[from:to])
 			if err != nil || !officeAddr(a) {
 				continue
 			}
@@ -195,7 +232,7 @@ func sessionRead(l *line, e *Event) {
 				e.Assigned = a
 			case name != "":
 				*e = Event{Type: EventSession, Account: name, Assigned: a, General: true}
-				if from, ok := onlyAddress(text[:m[2]] + " " + text[m[3]:]); ok && Countable(from) && !officeAddr(from) {
+				if from, ok := onlyAddress(text[:from] + " " + text[to:]); ok && Countable(from) && !officeAddr(from) {
 					e.From = from
 				}
 			}

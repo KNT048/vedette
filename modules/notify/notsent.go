@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -38,23 +37,13 @@ func (s *Service) withNotSent(ctx context.Context, q dbtx, list []Incident) erro
 		quiet string // the earliest release of a held message
 	}
 	queue := map[string]*waiting{}
-	// The notices of an incident: its own, and those of its raises (raise: <id>-raised-<severity>).
-	noticeIDs := slices.Clone(ids)
-	for _, id := range ids {
-		for _, sev := range []Severity{Critical, High, Medium, Low, Info} {
-			noticeIDs = append(noticeIDs, raisedNoticeID(id.(string), sev))
-		}
-	}
-	// The messages about Vedette's own problems may name several incidents (notify_system_notice).
+	// The messages about Vedette's own problems may name several incidents (notify_system_notice); every other notice of an incident
+	// says whose it is in its id (incidentOfNotice). The queue is short: it is read once, whole.
 	named, err := systemNoticesOf(ctx, q, in, ids)
 	if err != nil {
 		return err
 	}
-	for notice := range named {
-		noticeIDs = append(noticeIDs, notice)
-	}
-	nin := "(" + strings.TrimSuffix(strings.Repeat("?,", len(noticeIDs)), ",") + ")"
-	rows, err := q.QueryContext(ctx, `SELECT notice_id, reason, MIN(due_at) FROM notify_pending WHERE notice_id IN `+nin+` GROUP BY notice_id, reason`, noticeIDs...)
+	rows, err := q.QueryContext(ctx, `SELECT notice_id, reason, MIN(due_at) FROM notify_pending GROUP BY notice_id, reason`)
 	if err != nil {
 		return fmt.Errorf("notify: read queued incidents: %w", err)
 	}

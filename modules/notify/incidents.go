@@ -361,7 +361,7 @@ type IncidentTop struct {
 	LastSeen   time.Time
 	DeviceID   string
 	DeviceName string
-	Devices    int // how many devices the incident names (DeviceID is the first by name)
+	Devices    int // how many devices the incident names (DeviceID is the one that opened it, which its title names)
 }
 
 // IncidentPeriod is the incidents with activity in a period: how many of each kind (all of them, however many there are, with the
@@ -374,7 +374,7 @@ type IncidentPeriod struct {
 }
 
 // IncidentGroup is the critical and high incidents of one kind on one device: how many, how many nobody closed, how often they happened
-// (the sum of their counts), and the newest one's title.
+// (the sum of their counts), and the newest one's title and number of devices.
 type IncidentGroup struct {
 	IncidentTop
 	Incidents, Open, Hits int
@@ -411,8 +411,8 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 		return p, fmt.Errorf("notify: count incidents: %w", err)
 	}
 	rows, err = db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.last_seen,
-			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
-			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
+			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
 			(SELECT count(*) FROM notify_incident_device d WHERE d.incident_id = i.id)
 		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.kind <> 'system'
 		ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, i.last_seen DESC, i.id LIMIT ?`, f, t, top)
@@ -449,8 +449,9 @@ func (s *Service) IncidentsIn(ctx context.Context, from, to time.Time, top int) 
 // eight times is one row, not eight.
 func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) ([]IncidentGroup, error) {
 	rows, err := db.QueryContext(ctx, `SELECT i.id, i.kind, i.severity, i.title, i.first_seen, i.last_seen, i.count, i.status <> 'resolved',
-			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), ''),
-			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.name, d.asset_id LIMIT 1), '')
+			ifnull((SELECT d.asset_id FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			ifnull((SELECT d.name FROM notify_incident_device d WHERE d.incident_id = i.id ORDER BY d.rowid LIMIT 1), ''),
+			(SELECT count(*) FROM notify_incident_device d WHERE d.incident_id = i.id)
 		FROM notify_incident i WHERE i.last_seen > ? AND i.first_seen <= ? AND i.severity IN ('critical', 'high') AND i.kind <> 'system'
 		ORDER BY i.severity = 'high', i.last_seen DESC, i.id LIMIT ?`, from, to, maxGrouped)
 	if err != nil {
@@ -463,7 +464,7 @@ func (s *Service) incidentGroups(ctx context.Context, db dbtx, from, to string) 
 	for rows.Next() {
 		var g IncidentGroup
 		var id, kind, sev, first, last string
-		if err := rows.Scan(&id, &kind, &sev, &g.Title, &first, &last, &g.Hits, &g.Open, &g.DeviceID, &g.DeviceName); err != nil {
+		if err := rows.Scan(&id, &kind, &sev, &g.Title, &first, &last, &g.Hits, &g.Open, &g.DeviceID, &g.DeviceName, &g.Devices); err != nil {
 			return nil, fmt.Errorf("notify: group incidents: %w", err)
 		}
 		g.Kind, g.Severity, g.Incidents = IncidentKind(kind), Severity(sev), 1
@@ -577,7 +578,13 @@ func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	if err := errors.Join(drows.Err(), drows.Close()); err != nil {
 		return nil, fmt.Errorf("notify: read incident devices: %w", err)
 	}
-	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+` ORDER BY at, rowid`, seesAccounts(ctx), incidentsLimit)
+	// A message about Vedette's own problems is filed under its own id and may name several incidents: it counts for each, as on the
+	// incident's page (fillIncident).
+	srows, err := db.QueryContext(ctx, `SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at FROM (
+		SELECT ref_id, id, channel, "to", at, ok, error, delayed, seen_at, rowid AS n FROM notify_send WHERE kind = 'incident' AND ref_id IN `+page+`
+		UNION ALL SELECT m.incident_id, s.id, s.channel, s."to", s.at, s.ok, s.error, s.delayed, s.seen_at, s.rowid FROM notify_system_notice m
+			JOIN notify_send s ON s.kind = 'incident' AND s.ref_id = m.notice_id WHERE m.incident_id IN `+page+`) ORDER BY at, n`,
+		seesAccounts(ctx), incidentsLimit, seesAccounts(ctx), incidentsLimit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident sends: %w", err)
 	}

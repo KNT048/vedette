@@ -143,6 +143,9 @@ func (s *Service) backToNew(ctx context.Context, tx *sql.Tx, id, title, why stri
 
 // queueIncident queues a notice of an incident. The devices it names are told from then on, when a channel has it waiting.
 func (s *Service) queueIncident(ctx context.Context, tx *sql.Tx, incidentID string, n Notice) error {
+	if _, err := fitNotice(&n); err != nil {
+		return err
+	}
 	if err := s.enqueue(ctx, tx, n); err != nil {
 		return err
 	}
@@ -166,10 +169,29 @@ func waitingNotices(ctx context.Context, tx *sql.Tx, incidentID string) ([]waiti
 		AND (notice_id = ?1 OR notice_id GLOB ?1 || '-raised-*' OR notice_id GLOB ?1 || '-more-*')`, incidentID)
 }
 
-func saveWaiting(ctx context.Context, tx *sql.Tx, w waitingNotice) error {
-	raw, err := json.Marshal(w.notice)
+// maxQueuedNotice is the most characters the queue takes of a notice (the CHECK of notify_pending).
+const maxQueuedNotice = 65536
+
+// fitNotice encodes n for the queue, naming fewer of its devices when their names are so long that all would not fit: a notice
+// the queue refuses would hold its event back for ever.
+func fitNotice(n *Notice) ([]byte, error) {
+	for {
+		raw, err := json.Marshal(n)
+		if err != nil {
+			return nil, fmt.Errorf("notify: encode notice: %w", err)
+		}
+		if utf8.RuneCount(raw) <= maxQueuedNotice || len(n.Devices) == 0 {
+			return raw, nil
+		}
+		keep := len(n.Devices) * 3 / 4
+		n.Devices, n.DeviceIDs = n.Devices[:keep], n.DeviceIDs[:min(keep, len(n.DeviceIDs))]
+	}
+}
+
+func saveWaiting(ctx context.Context, tx *sql.Tx, w *waitingNotice) error {
+	raw, err := fitNotice(&w.notice)
 	if err != nil {
-		return fmt.Errorf("notify: encode notice: %w", err)
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE notify_pending SET notice = ? WHERE id = ?`, string(raw), w.row); err != nil {
 		return fmt.Errorf("notify: change a waiting notice: %w", err)
@@ -199,20 +221,15 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 	has := map[channel.Type]bool{}
 	for _, w := range waiting {
 		has[w.ch] = true
-		var named []string
 		for _, d := range untold {
-			if !slices.Contains(w.notice.DeviceIDs, d.ID) {
-				if len(w.notice.Devices) >= maxNoticeItems {
-					continue
-				}
+			if len(w.notice.Devices) < maxNoticeItems && !slices.Contains(w.notice.DeviceIDs, d.ID) {
 				w.notice.Devices, w.notice.DeviceIDs = append(w.notice.Devices, d.Name), append(w.notice.DeviceIDs, d.ID)
 			}
-			named = append(named, d.ID)
 		}
-		if err := saveWaiting(ctx, tx, w); err != nil {
+		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err
 		}
-		if err := s.markTold(ctx, tx, incidentID, w.notice.ID, named); err != nil {
+		if err := s.markTold(ctx, tx, incidentID, w.notice.ID, w.notice.DeviceIDs); err != nil {
 			return err
 		}
 	}
@@ -343,7 +360,7 @@ func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput
 	}
 	for _, w := range waiting {
 		w.notice.Title, w.notice.What, w.notice.Action = title, what, in.Action
-		if err := saveWaiting(ctx, tx, w); err != nil {
+		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err
 		}
 	}

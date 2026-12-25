@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/health"
 	"github.com/knt048/vedette/modules/notify"
+	"github.com/knt048/vedette/modules/notify/channel"
 )
 
 type dev = map[string]string
@@ -511,5 +513,124 @@ func TestASeriousLogIncidentDoesNotHideTheNextOne(t *testing.T) {
 	l, err := e.svc.Incidents(e.ctx())
 	if err != nil || len(l) != 2 || l[0].Status != notify.StatusNew || l[1].Status != notify.StatusNew || l[0].Count != 1 || l[1].Count != 2 {
 		t.Fatalf("%v %+v", err, l)
+	}
+}
+
+func TestTheListShowsTheMessagesOfSystemAlerts(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.telegram(notify.Low)
+	one := e.raise(false, alert(1, health.High))[0]
+	e.flush()
+	l, err := e.svc.Incidents(e.ctx())
+	if err != nil || len(l) != 1 || l[0].ID != one || len(l[0].Sends) != 1 || l[0].NotSent != nil {
+		t.Fatalf("one alert: %v %+v", err, l)
+	}
+	e.raise(false, alert(2, health.High), alert(3, health.High)) // one message that names both
+	e.settle()
+	l, err = e.svc.Incidents(e.ctx())
+	if err != nil || len(l) != 3 {
+		t.Fatalf("%v %+v", err, l)
+	}
+	for _, i := range l {
+		if len(i.Sends) != 1 || i.NotSent != nil {
+			t.Fatalf("%s: sends %+v, not sent %+v", i.Title, i.Sends, i.NotSent)
+		}
+	}
+}
+
+// onlyALaterNotice leaves an incident with nothing but the notice about its second device waiting.
+func onlyALaterNotice(t *testing.T, opts ...func(*notify.Config)) *env {
+	t.Helper()
+	e := newEnv(t, opts...)
+	e.firstRunAt(e.clock.Now().AddDate(0, -1, 0))
+	e.telegram(notify.Low)
+	e.plain()
+	t.Cleanup(e.svc.Subscribe(e.bus))
+	e.pubBadAddress(badEvent("high", "w", "pc-1"))
+	e.write(func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), `DELETE FROM notify_pending`)
+		return err
+	})
+	e.pubBadAddress(badEvent("high", "w", "pc-2"))
+	if n := e.count(`SELECT count(*) FROM notify_pending WHERE notice_id LIKE '%-more-%'`); n != 1 {
+		t.Fatalf("%d later notices wait", n)
+	}
+	if ns := e.only().NotSent; ns == nil || ns.Reason != notify.UnsentQueued {
+		t.Fatalf("waiting: %+v", ns)
+	}
+	return e
+}
+
+func TestAStaleLaterNoticeDoesNotLeaveItsIncidentQueued(t *testing.T) {
+	t.Parallel()
+	g := &gate{on: true}
+	e := onlyALaterNotice(t, func(c *notify.Config) { c.Modules = g })
+	g.set(false)
+	e.clock.Add(25 * time.Hour)
+	g.set(true)
+	e.flush()
+	if ns := e.only().NotSent; ns == nil || ns.Reason != notify.UnsentDroppedStale {
+		t.Fatalf("%+v", ns)
+	}
+}
+
+func TestALaterNoticeOfARemovedChannelSaysSo(t *testing.T) {
+	t.Parallel()
+	e := onlyALaterNotice(t)
+	if err := e.svc.DeleteChannel(e.ctx(), "admin@acme.example", channel.Telegram); err != nil {
+		t.Fatal(err)
+	}
+	if ns := e.only().NotSent; ns == nil || ns.Reason != notify.UnsentChannelGone {
+		t.Fatalf("%+v", ns)
+	}
+}
+
+// A report names the device that opened an incident, the one its title names, however many joined since.
+func TestAReportKeepsTheDeviceThatOpenedTheIncident(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	e.pubBadAddress(badEvent("high", "w", "pc-sales-02"))
+	e.pubBadAddress(badEvent("high", "w", "AAA-laptop"))
+	own := badEvent("high", "w", "AAA-laptop")
+	own["target"] = "ioc:192.0.2.200"
+	e.clock.Add(time.Minute)
+	e.pubBadAddress(own)
+	now := e.clock.Now()
+	p, err := e.svc.IncidentsIn(e.ctx(), now.Add(-time.Hour), now.Add(time.Hour), 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Top) != 2 || p.Top[1].DeviceName != "pc-sales-02" || p.Top[1].Devices != 2 {
+		t.Fatalf("top %+v", p.Top)
+	}
+	if len(p.Groups) != 2 || p.Groups[0].DeviceName != "AAA-laptop" || p.Groups[0].Incidents != 1 || p.Groups[0].Devices != 1 ||
+		p.Groups[1].DeviceName != "pc-sales-02" || p.Groups[1].Devices != 2 {
+		t.Fatalf("groups %+v", p.Groups)
+	}
+}
+
+// Every message leaves a record, however many devices with long names it lists.
+func TestAMessageAboutAHundredDevicesIsRecorded(t *testing.T) {
+	t.Parallel()
+	for _, mark := range []string{"x", "<"} { // a character JSON writes as six bytes
+		e := newEnv(t)
+		e.firstRunAt(e.clock.Now())
+		e.telegram(notify.Low)
+		e.plain()
+		defer e.svc.Subscribe(e.bus)()
+		for k := range 100 {
+			ev := badEvent("medium", "w")
+			ev["devices"] = []dev{{"id": fmt.Sprintf("a-%03d", k), "name": fmt.Sprintf("%03d%s", k, strings.Repeat(mark, 147))}}
+			e.pubBadAddress(ev)
+		}
+		e.pubBadAddress(badEvent("high", "w"))
+		e.flush()
+		if i := e.only(); len(i.Devices) != 100 {
+			t.Fatalf("%d devices", len(i.Devices))
+		}
+		if n := e.count(`SELECT count(*) FROM notify_send WHERE ok = 1`); n != 1 {
+			t.Fatalf("%s: %d delivered records", mark, n)
+		}
 	}
 }

@@ -232,10 +232,10 @@ var unescape = strings.NewReplacer(`\"`, `"`, `\\`, `\`)
 
 // colonFirst says whether the line writes its fields as key:"value": the first quoted field is one.
 func (l *line) colonFirst() bool {
-	i := strings.Index(l.text, `:"`)
-	if i < 0 {
+	if len(l.colonPairs()) == 0 { // looked for once a line
 		return false
 	}
+	i := strings.Index(l.text, `:"`)
 	j := strings.Index(l.text, `="`)
 	return j < 0 || i < j
 }

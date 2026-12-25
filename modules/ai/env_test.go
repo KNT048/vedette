@@ -185,6 +185,7 @@ type env struct {
 	pruner      *fakePruner
 	hookTimeout time.Duration                                            // 0 = the default; a test sets a tiny one to run out of time
 	askArea     func(context.Context, string) (ai.AreaData, bool, error) // nil = read_box is not offered
+	askIncident func(context.Context, string) (ai.AreaData, bool, error) // nil = no incident is on the box
 	askTimeout  time.Duration                                            // 0 = the default
 	data        *fakeData
 	conns       *fakeConns
@@ -232,7 +233,7 @@ func newEnv(t *testing.T) *env {
 // newService builds a service over the same database, as a restart does.
 func (e *env) newService() *ai.Service {
 	e.t.Helper()
-	svc, err := ai.New(e.ctx(), ai.Config{DB: e.db, Secrets: e.sec, Audit: audit.New(e.clock.Now), Log: slog.New(slog.NewTextHandler(e.logBuf, nil)), Clock: e.clock.Now, Factory: e.fake.factory, Facts: e.facts, ChainPruner: e.pruner, HookTimeout: e.hookTimeout, Data: e.data, Updates: e.data, Conns: e.conns, ConnTargets: e.conns.targets, AskTimeout: e.askTimeout, LogDigest: e.logs.read, LogAround: e.logs.readAround, AskArea: e.askArea,
+	svc, err := ai.New(e.ctx(), ai.Config{DB: e.db, Secrets: e.sec, Audit: audit.New(e.clock.Now), Log: slog.New(slog.NewTextHandler(e.logBuf, nil)), Clock: e.clock.Now, Factory: e.fake.factory, Facts: e.facts, ChainPruner: e.pruner, HookTimeout: e.hookTimeout, Data: e.data, Updates: e.data, Conns: e.conns, ConnTargets: e.conns.targets, AskTimeout: e.askTimeout, LogDigest: e.logs.read, LogAround: e.logs.readAround, AskArea: e.askArea, AskIncident: e.askIncident,
 		Sleep: e.clock.sleep, Build: e.build})
 	if err != nil {
 		e.t.Fatal(err)

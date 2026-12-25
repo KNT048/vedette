@@ -69,7 +69,7 @@ func (s *Service) toolReadBox(ctx context.Context, data Data, raw map[string]any
 	words := strings.Fields(strings.ToLower(str(raw, "text")))
 	var hit []AskRow
 	for _, r := range d.Rows {
-		hay := strings.ToLower(strings.Join(r.Cells, " "))
+		hay := strings.ToLower(strings.Join(r.Cells, " ") + " " + r.Find)
 		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(hay, w) }) {
 			hit = append(hit, r)
 		}
@@ -292,19 +292,18 @@ func (s *Service) aboutBlock(ctx context.Context, data Data, hooks *HookRunner, 
 		}
 		facts = findingMap(f)
 	case "incident":
-		if s.cfg.AskArea == nil {
+		if s.cfg.AskIncident == nil {
 			return none, gone
 		}
-		d, on, err := s.cfg.AskArea(ctx, AreaIncidents)
+		d, found, err := s.cfg.AskIncident(ctx, a.ID)
 		if err != nil {
 			return none, fmt.Errorf("ai: ask about an incident: %w", err)
 		}
-		i := slices.IndexFunc(d.Rows, func(r AskRow) bool { return strings.HasSuffix(r.Href, "/"+a.ID) })
-		if !on || i < 0 {
+		if !found || len(d.Rows) != 1 {
 			return none, gone
 		}
 		m := map[string]any{}
-		for j, c := range d.Rows[i].Cells {
+		for j, c := range d.Rows[0].Cells {
 			put(m, d.Columns[j], clip(c, 400))
 		}
 		facts = m

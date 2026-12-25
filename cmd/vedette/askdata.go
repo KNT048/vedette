@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/api/oas"
+	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/honeypot"
 	"github.com/knt048/vedette/modules/notify"
@@ -71,7 +74,7 @@ func askIncidents(ctx context.Context, d *deps) (ai.AreaData, error) {
 	if err != nil {
 		return ai.AreaData{}, err
 	}
-	out := ai.AreaData{What: "incidents", Columns: []string{"Incident", "Severity", "Status", "Devices", "Last seen", "Times", "What happened", "What to do"}}
+	out := ai.AreaData{What: "incidents", Columns: askIncidentColumns}
 	slices.SortStableFunc(list, func(a, b notify.Incident) int { // open ones first; the list's own order (newest first) stays within
 		x, y := a.Status != notify.StatusResolved, b.Status != notify.StatusResolved
 		switch {
@@ -83,18 +86,64 @@ func askIncidents(ctx context.Context, d *deps) (ai.AreaData, error) {
 		return 1
 	})
 	for _, i := range list {
-		what := ""
-		if slices.Contains(askWhatKinds, i.Kind) {
-			what = aiVal(i.What, 240)
-		}
-		var devs []string
-		for _, v := range i.Devices {
-			devs = append(devs, aiVal(v.Name, 64))
-		}
-		out.Rows = append(out.Rows, ai.AskRow{Href: "/incidents/" + i.ID, Cells: []string{aiVal(i.Title, 200), string(i.Severity), string(i.Status), strings.Join(devs, ", "), i.LastSeen,
-			strconv.Itoa(i.Count), what, aiVal(i.Action, 240)}})
+		out.Rows = append(out.Rows, askIncidentRow(i))
 	}
 	return out, nil
+}
+
+// askIncidentColumns are the columns of the incidents, of the list and of one read by its id.
+var askIncidentColumns = []string{"Incident", "Severity", "Status", "Devices", "Last seen", "Times", "What happened", "What to do"}
+
+func askIncidentRow(i notify.Incident) ai.AskRow {
+	what := ""
+	if slices.Contains(askWhatKinds, i.Kind) {
+		what = aiVal(i.What, 240)
+	}
+	devs, find := askDevices(i.Devices)
+	return ai.AskRow{Href: "/incidents/" + i.ID, Find: find, Cells: []string{aiVal(i.Title, 200), string(i.Severity), string(i.Status), devs, i.LastSeen,
+		strconv.Itoa(i.Count), what, aiVal(i.Action, 240)}}
+}
+
+// askDevicesNamed and askDevicesLen bound the devices of a row: a cell is cut at 240 characters, and a list cut there would not say
+// how many devices there are.
+const askDevicesNamed, askDevicesLen = 10, 240
+
+// askDevices is the devices of an incident as its row shows them: all of them, or how many there are with the first ones. find is then
+// every name, so a search for one that is not shown still finds the incident.
+func askDevices(devs []notify.Device) (cell, find string) {
+	names := make([]string, len(devs))
+	for k, v := range devs {
+		names[k] = aiVal(v.Name, 64)
+	}
+	n := min(len(names), askDevicesNamed)
+	if cell = strings.Join(names, ", "); n == len(names) && utf8.RuneCountInString(cell) <= askDevicesLen {
+		return cell, ""
+	}
+	for ; n > 0; n-- {
+		cell = fmt.Sprintf("%d devices: %s and %d more", len(names), strings.Join(names[:n], ", "), len(names)-n)
+		if utf8.RuneCountInString(cell) <= askDevicesLen {
+			break
+		}
+	}
+	return cell, strings.Join(names, " ")
+}
+
+// aiAskIncident is ai.Config.AskIncident: one incident by its id, in the columns of the list, whose newest askAreaMax leave out the
+// rest. Not found for an id the box does not hold and while notify is off.
+func aiAskIncident(d *deps) func(context.Context, string) (ai.AreaData, bool, error) {
+	return func(ctx context.Context, id string) (ai.AreaData, bool, error) {
+		if d.Reg != nil && !d.Reg.Enabled(notify.ModuleID) {
+			return ai.AreaData{}, false, nil
+		}
+		det, err := newNotify(d).IncidentDetail(ctx, id)
+		if ae, ok := apierr.As(err); ok && ae.Status == http.StatusNotFound {
+			return ai.AreaData{}, false, nil
+		}
+		if err != nil {
+			return ai.AreaData{}, false, fmt.Errorf("ask incident: %w", err)
+		}
+		return ai.AreaData{What: "incidents", Columns: askIncidentColumns, Rows: []ai.AskRow{askIncidentRow(det.Incident)}}, true, nil
+	}
 }
 
 func askScans(ctx context.Context, d *deps) (ai.AreaData, error) {

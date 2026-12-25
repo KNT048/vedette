@@ -19,6 +19,14 @@ func areaAPI(t *testing.T, area func(context.Context, string) (ai.AreaData, bool
 	return newAPIOver(a.env)
 }
 
+// incidentAPI is areaAPI with the door to one incident.
+func incidentAPI(t *testing.T, area, incident func(context.Context, string) (ai.AreaData, bool, error)) *api {
+	t.Helper()
+	a := newAskAPI(t)
+	a.askArea, a.askIncident = area, incident
+	return newAPIOver(a.env)
+}
+
 // S-AI-5: read_box gives the model and the table the same rows, filtered by text; an exploited CVE carries how many devices here have it, those first.
 func TestAskReadBox(t *testing.T) {
 	a := areaAPI(t, func(_ context.Context, area string) (ai.AreaData, bool, error) {
@@ -150,5 +158,38 @@ func TestAskKeepsListLines(t *testing.T) {
 	a.fake.play(turn{text: "Two things.\n\n- **SRV-AD**: patch it\n- NAS: update it\n\nThen rescan."})
 	if got := fmt.Sprint(a.ask("What should I do?", 200, "")["answer"]); got != "[Two things. • SRV-AD: patch it • NAS: update it Then rescan.]" {
 		t.Errorf("answer = %s", got)
+	}
+}
+
+// S-AI-5: a question asked from an incident's page carries that incident, whether or not the list still holds it.
+func TestAskAboutAnIncidentReadsItByItsID(t *testing.T) {
+	a := incidentAPI(t, func(context.Context, string) (ai.AreaData, bool, error) {
+		return ai.AreaData{What: "incidents", Columns: []string{"Incident", "Status"}}, true, nil
+	}, oneIncident)
+	a.fake.play(turn{text: "Fine."})
+	a.want("POST", "/ai/ask", "operator", `{"question":"What is this?","about":{"kind":"incident","id":"i-open"}}`, 200, "")
+	reqs := a.fake.askRequests()
+	if m := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(m, "the incident with id i-open") || !strings.Contains(m, "Port scan") {
+		t.Errorf("message = %s", m)
+	}
+	a.want("POST", "/ai/ask", "operator", `{"question":"What is this?","about":{"kind":"incident","id":"i-none"}}`, 404, "not_found")
+}
+
+// S-AI-5: a row can name more than it shows (the devices of an incident past the tenth); text finds it, and the text is not sent.
+func TestAskReadBoxSearchesWhatARowDoesNotShow(t *testing.T) {
+	a := areaAPI(t, func(context.Context, string) (ai.AreaData, bool, error) {
+		return ai.AreaData{What: "incidents", Columns: []string{"Incident", "Devices"}, Rows: []ai.AskRow{
+			{Href: "/incidents/i-1", Cells: []string{"Known-bad address", "37 devices: pc-01 and 36 more"}, Find: "pc-01 pc-37"},
+			{Href: "/incidents/i-2", Cells: []string{"Port scan", "nas-01"}},
+		}}, true, nil
+	})
+	a.fake.play(turn{calls: []provider.ToolCall{call("read_box", `{"area":"incidents","text":"pc-37"}`)}}, turn{text: "Done."})
+	got := a.ask("Which incidents is PC 37 in?", 200, "")
+	r := toolResults(a.fake.askRequests()[1])[0].Content
+	if !strings.Contains(r, `"total":1`) || !strings.Contains(r, "Known-bad address") || strings.Contains(r, "pc-37") {
+		t.Errorf("result = %s", r)
+	}
+	if s := fmt.Sprint(got["table"]); strings.Contains(s, "pc-37") {
+		t.Errorf("table = %s", s)
 	}
 }

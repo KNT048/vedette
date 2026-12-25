@@ -289,6 +289,8 @@ type Service struct {
 	mu           sync.Mutex                      // serialises changes
 	testSlot     chan struct{}                   // one place: a hook test runs while it holds it, so tests cannot pile up work
 	indexSlot    chan struct{}                   // one place: the documents of the knowledge base are read one at a time (slice 4c)
+	logWake      chan struct{}                   // one place: something was queued for the AI watch or check (logwatch.go)
+	logMu        sync.Mutex                      // one caller at a time hands findings on (settleLogs)
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
@@ -340,7 +342,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), logWake: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)

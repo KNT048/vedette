@@ -24,6 +24,18 @@ type FakeLogBox struct {
 	Bys        []string
 	Asked      []LogWho // by Activity
 	Since      []time.Time
+
+	// What waits for a look, oldest first; NewsRead takes from it and keeps what it was told in ReadBy.
+	Waiting []LogNews
+	ReadBy  map[int64]string
+	// What Notice was handed, and what it answers ({"told", "st-noticed", "anna"} unless set).
+	Notices   []LogFinding
+	Told      LogNoticed
+	NoticeErr error
+	Moments   [][]LogMoment // by Around
+	Abouts    []LogWho
+	// OnActivity and OnNotice run inside those calls: a test cuts a run, or waits for one.
+	OnActivity, OnNotice func()
 }
 
 func (f *FakeLogBox) Ready(context.Context) (string, error) { return f.Why, nil }
@@ -60,16 +72,27 @@ func (f *FakeLogBox) Count(_ context.Context, q LogQuery, by string) (LogCounts,
 	return c, f.Err
 }
 
-func (f *FakeLogBox) Around(context.Context, []LogMoment, int) (LogLines, error) { return f.Page, nil }
+func (f *FakeLogBox) Around(_ context.Context, m []LogMoment, _ int) (LogLines, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Moments = append(f.Moments, m)
+	return f.Page, f.Err
+}
 
-func (f *FakeLogBox) About(context.Context, LogWho, time.Time, time.Time, int) (LogLines, error) {
-	return f.Page, nil
+func (f *FakeLogBox) About(_ context.Context, who LogWho, _, _ time.Time, _ int) (LogLines, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Abouts = append(f.Abouts, who)
+	return f.Page, f.Err
 }
 
 func (f *FakeLogBox) Activity(_ context.Context, who LogWho, _, _ time.Time, limit int) ([]LogDeed, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Asked = append(f.Asked, who)
+	if f.OnActivity != nil {
+		f.OnActivity()
+	}
 	return f.Deeds[:min(len(f.Deeds), limit)], f.Err
 }
 
@@ -88,12 +111,40 @@ func (f *FakeLogBox) Stories(_ context.Context, since time.Time, limit int) ([]L
 	return f.StoryList[:min(len(f.StoryList), limit)], f.Err
 }
 
-func (f *FakeLogBox) News(context.Context, int) ([]LogNews, int, error) { return nil, 0, nil }
+func (f *FakeLogBox) News(_ context.Context, limit int) ([]LogNews, int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.Waiting[:max(min(len(f.Waiting), limit), 0)]), len(f.Waiting), f.Err
+}
 
-func (f *FakeLogBox) NewsRead(context.Context, []int64, string) error { return nil }
+func (f *FakeLogBox) NewsRead(_ context.Context, ids []int64, run string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.ReadBy == nil {
+		f.ReadBy = map[int64]string{}
+	}
+	for _, id := range ids {
+		f.ReadBy[id] = run
+	}
+	f.Waiting = slices.DeleteFunc(f.Waiting, func(n LogNews) bool { return slices.Contains(ids, n.ID) })
+	return f.Err
+}
 
-func (f *FakeLogBox) Notice(context.Context, LogFinding) (LogNoticed, error) {
-	return LogNoticed{}, nil
+func (f *FakeLogBox) Notice(_ context.Context, finding LogFinding) (LogNoticed, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.NoticeErr != nil {
+		return LogNoticed{}, f.NoticeErr
+	}
+	f.Notices = append(f.Notices, finding)
+	if f.OnNotice != nil {
+		defer f.OnNotice()
+		f.OnNotice = nil
+	}
+	if f.Told.Outcome == "" {
+		return LogNoticed{Outcome: NoticeTold, Story: "st-noticed", Who: "anna"}, nil
+	}
+	return f.Told, nil
 }
 
 // LastQuery is the query of the last lookup of lines or count, its words joined, for a test to compare.

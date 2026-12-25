@@ -119,6 +119,9 @@ func (ts Triggers) holds(n Notice) (bool, Severity) {
 	if !t.On {
 		return true, ""
 	}
+	if n.Asks { // a question goes out whatever the lowest severity set
+		return false, ""
+	}
 	if t.ID != TriggerVuln && !MeetsMin(n.Severity, t.Min) {
 		return true, t.Min
 	}

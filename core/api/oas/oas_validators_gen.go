@@ -40587,6 +40587,8 @@ func (s DetectionGetDetectionOverviewOKKindsItemKind) Validate() error {
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -135324,6 +135326,8 @@ func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) Validate() error {
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -135862,6 +135866,8 @@ func (s ReportsGetReportsDocumentOKDetectionsByKindItemKind) Validate() error {
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -136052,6 +136058,8 @@ func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) Validate() error {
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -136223,6 +136231,8 @@ func (s *ReportsGetReportsDocumentOKDetectionsTopItemDevice) Validate() error {
 func (s ReportsGetReportsDocumentOKDetectionsTopItemKind) Validate() error {
 	switch s {
 	case "trap":
+		return nil
+	case "access":
 		return nil
 	case "bad_address":
 		return nil
@@ -143629,6 +143639,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Validate()
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -144167,6 +144179,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) Validate()
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -144357,6 +144371,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Validate()
 	switch s {
 	case "trap":
 		return nil
+	case "access":
+		return nil
 	case "bad_address":
 		return nil
 	case "log_anomaly":
@@ -144528,6 +144544,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemDevice) Validate()
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) Validate() error {
 	switch s {
 	case "trap":
+		return nil
+	case "access":
 		return nil
 	case "bad_address":
 		return nil

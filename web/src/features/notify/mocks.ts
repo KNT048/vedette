@@ -13,7 +13,7 @@ import { identityStore, isLinked } from '@/features/response/state'
 import { CHANNEL_TYPES, FIELDS, OWN_TEXT, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { OAUTH_HOST, emailBinding, emailProvider, isOAuth, isUserSignin, savedFor } from './emailProviders'
-import type { AlertTrigger, AlertTriggerView, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, IncidentStep, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
+import type { AlertTrigger, AlertTriggerView, AnswerValue, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, IncidentStep, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
 
 const SEV: Record<Severity, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' }
 
@@ -92,6 +92,80 @@ export function systemIncidents(): StoredIncident[] {
   ]
 }
 
+/** One access incident of each kind of story the logs tell, in the sample UI; made-up accounts, documentation addresses. */
+export function accessIncidents(): StoredIncident[] {
+  const at = (hours: number, min = 0) => new Date(Date.now() - hours * 36e5 + min * 6e4).toISOString()
+  let n = 100
+  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'account' | 'address' | 'source_id' | 'source' | 'line'>>
+  const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
+    const id = ++n
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(when).getTime()}`, ...extra }
+  }
+  type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
+  const make = ({ steps, ...f }: Fields): StoredIncident => ({
+    kind: 'access', attempt: false, link: `/logs?view=activity&activity.story=st-sample-${f.id}`, status: 'new', count: 1, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.at,
+    sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
+    question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, ...f,
+  })
+  const ask = (kind: 'signin' | 'scan' | 'learned', account: string | null, address: string | null, cls: 'admin' | 'vpn' | null) =>
+    ({ kind, account, address, source_id: 'ls-1', source: 'FW-HQ', class: cls, answer: null, answered_by: null, answered_at: null })
+  const bad = '203.0.113.45'
+  return [
+    make({ id: 'in-acc-takeover', severity: 'critical', asset_ids: ['a-srvfile'], account: 'admin', address: bad,
+      title: `Someone got in as admin from ${bad} and added an administrator`,
+      what: 'Whoever it is now controls the firewall: they can open the office to the internet, read its traffic and come back later.',
+      action: 'Change the password of admin and remove the account support2.\nRemove the forwarded port to 192.168.10.20.\nAsk your IT provider to check the firewall today.',
+      sends: [s('sd-acc-1', 'telegram', 'chat -1002145678901', at(5, 3))],
+      steps: [
+        step(at(5), 'signin', 'info', `40 sign-ins as admin from ${bad} were refused`, { count: 40, until: at(5, 9), account: 'admin', address: bad }),
+        step(at(5, 10), 'signin', 'high', `admin signed in from ${bad}`, { account: 'admin', address: bad }),
+        step(at(5, 11), 'settings_changed', 'info', 'admin changed the system settings', { account: 'admin' }),
+        step(at(5, 13), 'account_added', 'critical', 'admin added the administrator support2', { account: 'admin' }),
+        step(at(5, 14), 'account_rights', 'high', 'admin gave support2 full rights', { account: 'admin' }),
+        step(at(5, 17), 'config_exported', 'high', 'admin downloaded the settings of the firewall', { account: 'admin' }),
+        step(at(5, 21), 'access_opened', 'high', 'admin forwarded port 3389 from the internet to 192.168.10.20', { account: 'admin' }),
+        step(at(5, 25), 'logging_off', 'critical', 'admin removed the log server from the firewall', { account: 'admin' }),
+      ] }),
+    make({ id: 'in-acc-admin', severity: 'medium', asset_ids: ['a-srvfile'], account: 'admin', address: '198.51.100.77',
+      title: 'admin signed in to FW-HQ from 198.51.100.77, on the internet',
+      what: 'Only you or your IT provider should manage the firewall. If neither did, somebody else holds the password.',
+      action: 'Ask your IT provider whether this was them.', question: ask('signin', 'admin', '198.51.100.77', 'admin'),
+      not_sent: { reason: 'quiet_hours', text: 'Not sent yet: it waits for the end of quiet hours.' },
+      steps: [step(at(3), 'signin', 'medium', 'admin signed in from 198.51.100.77', { account: 'admin', address: '198.51.100.77' }),
+        step(at(3, 2), 'settings_changed', 'info', 'admin changed the DNS settings', { account: 'admin' })] }),
+    make({ id: 'in-acc-scan', severity: 'high', asset_ids: ['a-pc05'], address: '192.168.10.105',
+      title: 'PC-SALES-02 is looking at the other computers',
+      what: 'A computer that reaches many others in a few minutes is often infected, or someone is looking for the next one.',
+      action: 'Unplug PC-SALES-02 from the network if nobody expects this.', question: ask('scan', null, '192.168.10.105', null),
+      steps: [step(at(2), 'scan', 'high', 'PC-SALES-02 reached 31 computers of the office in 10 minutes', { count: 31, address: '192.168.10.105' })] }),
+    make({ id: 'in-acc-door', severity: 'medium', asset_ids: [], address: null,
+      title: 'The sign-in page of FW-HQ is being tried from the internet',
+      what: 'Nobody got in. A page open to the internet is tried all day, and a weak password would be found.',
+      action: 'Turn off management from the internet if nobody needs it.',
+      not_sent: { reason: 'trigger_off', text: 'Not sent: your alert settings send sign-ins and changes from high.' },
+      steps: [step(at(8), 'signin', 'medium', '212 sign-ins from 17 addresses on the internet were refused', { count: 212, until: at(1) })] }),
+    make({ id: 'in-acc-learned', severity: 'medium', asset_ids: [], question: ask('learned', null, null, null),
+      title: 'Addresses on the internet that signed in during the first two weeks',
+      what: 'Vedette has read FW-HQ for two weeks. It will ask about new addresses from now on.',
+      action: 'Check the list and say whether you know them all.',
+      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in over the VPN from ${a}`, { account: 'marta', address: a })) }),
+    make({ id: 'in-acc-yes', severity: 'medium', asset_ids: [], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
+      title: 'marta signed in over the VPN from a new address',
+      what: 'A new place can mean somebody else uses the account.', action: 'Ask marta where she signed in from.',
+      question: { ...ask('signin', 'marta', '198.51.100.9', 'vpn'), answer: 'yes' as const, answered_by: 'it@acme.example', answered_at: at(30) },
+      steps: [step(at(31), 'signin', 'medium', 'marta signed in over the VPN from 198.51.100.9', { account: 'marta', address: '198.51.100.9' })] }),
+    make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-web01'], account: 'backup-admin', address: '203.0.113.90',
+      title: 'backup-admin was used from 203.0.113.90 and you said it was not you',
+      what: 'Somebody else holds the password of this account.',
+      action: 'Change the password of backup-admin now.\nCheck the other accounts that can manage WEB01.\nAsk your IT provider to check WEB01 today.',
+      question: { ...ask('signin', 'backup-admin', '203.0.113.90', 'admin'), answer: 'no' as const, answered_by: 'it@acme.example', answered_at: at(1) },
+      steps: [step(at(4), 'signin', 'critical', 'backup-admin signed in from 203.0.113.90', { account: 'backup-admin', address: '203.0.113.90' })] }),
+  ]
+}
+
+/** For tests: the sample incidents plus one of each kind of access incident (the sample UI has them already). */
+export const seedAccessIncidents = (change: (l: StoredIncident[]) => StoredIncident[] = (l) => l) => incidents.update((l) => [...l.filter((x) => x.kind !== 'access'), ...change(accessIncidents())])
+
 const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   const p = (iso: string, h: number) => new Date(new Date(iso).getTime() + h * 36e5).toISOString()
   const t4 = daysAgo(1, 1), t5 = daysAgo(4), t6 = daysAgo(0, 0.2), t7 = daysAgo(0, 1), t8 = daysAgo(2)
@@ -130,7 +204,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
       not_sent: { reason: 'first_run_summary', text: 'Not sent on its own: it was in the first-run summary sent at 10:00.' } },
     // Long names and failed email, to check the list at 1280 px: a hostname with a domain, a range of times, an email that failed
     // Extra rows for the sample UI only (make dev); the tests count the incidents above.
-    ...(import.meta.env.MODE === 'test' ? [] : systemIncidents()),
+    ...(import.meta.env.MODE === 'test' ? [] : [...systemIncidents(), ...accessIncidents()]),
     ...(import.meta.env.MODE === 'test' ? [] : ['File token Passwords', 'File token Payroll-2026', 'File token VPN-setup', 'SSH trap', 'FTP trap', 'URL token Router admin']).map((what, n): StoredIncident => {
       const t = daysAgo(0, 3 + n)
       return { id: `al-long-${n}`, kind: 'trap', attempt: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
@@ -623,6 +697,27 @@ export const handlers = [
     return HttpResponse.json(detail(a))
   }),
 
+  // The answer to the question of an access incident, as the box takes it: a person who saw an older state is told so.
+  http.post(`${API}/notify/incidents/:id/answer`, async ({ params, request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const a = incidents.get().find((x) => x.id === params.id)
+    if (!a) return fail(404, 'not_found', 'No such incident.')
+    const b = await body<{ answer: AnswerValue; remember: 'address' | 'account'; seen_rev: number }>(request)
+    if (!a.question) return fail(409, 'no_question', 'This incident asks no question.')
+    if (a.status === 'resolved') return fail(409, 'already_resolved', 'This incident is already resolved.')
+    if ((b.seen_rev ?? -1) < (a.rev ?? 0)) return fail(409, 'changed', 'More has happened since you opened this incident. Look at it again, then answer.')
+    if (b.answer !== 'yes' && b.answer !== 'no' && b.answer !== 'unsure') return fail(400, 'invalid', 'Choose yes, no or not sure.')
+    const by = currentUser()!.email
+    const question = { ...a.question, answer: b.answer, answered_by: by, answered_at: nowIso() }
+    // yes closes it only when the sign-in is all there is to it; no makes it critical for good
+    const harmless = a.severity === 'medium' && (a.steps ?? []).every((x) => x.type === 'signin' || x.level === 'info' || x.level === 'low')
+    const next: StoredIncident = { ...a, question,
+      ...(b.answer === 'no' ? { severity: 'critical' as const, status: 'new' as const, action: `Change the password of ${a.account ?? 'the account'} now.\nAsk your IT provider to check ${a.question.source ?? 'the device'} today.` } : {}),
+      ...(b.answer === 'yes' && harmless ? { status: 'resolved' as const, handled_by: by, handled_at: nowIso() } : {}) }
+    incidents.update((l) => l.map((x) => (x.id === a.id ? next : x)))
+    audit('notify.incident_answered', a.title, b.answer)
+    return HttpResponse.json(detail(next))
+  }),
   http.patch(`${API}/notify/incidents/:id`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
     const id = String(params.id)

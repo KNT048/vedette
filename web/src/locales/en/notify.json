@@ -534,6 +534,7 @@
     "seen": "{{first}} to {{last}}",
     "kind": {
       "trap": "Trap touched",
+      "access": "Sign-ins and changes",
       "bad_address": "Connection to a known-bad address",
       "bad_address_attempt": "Attempt to reach a known-bad address",
       "log_anomaly": "Log anomaly",
@@ -545,6 +546,7 @@
     "kf": {
       "all": "All kinds",
       "trap": "Trap touches",
+      "access": "Sign-ins and changes",
       "bad_address": "Bad addresses",
       "log_anomaly": "Log anomalies",
       "unknown_device": "Unknown devices",
@@ -564,10 +566,10 @@
     "sentAt": "{{channel}} {{time}}",
     "sentFailed": "{{channel}} failed",
     "emptyOpenTitle": "No open incidents",
-    "emptyBody": "Trap hits, bad connections, odd logs and unknown devices show up here.",
-    "emptyBodyInfo": "When a trap is touched, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
-    "emptyBodyNoTraps": "Bad connections, odd logs and unknown devices show up here.",
-    "emptyBodyNoTrapsInfo": "When a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
+    "emptyBody": "Sign-ins and changes that matter, trap hits, bad connections, odd logs and unknown devices show up here.",
+    "emptyBodyInfo": "When someone gets in or changes an account or a setting, a trap is touched, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
+    "emptyBodyNoTraps": "Sign-ins and changes that matter, bad connections, odd logs and unknown devices show up here.",
+    "emptyBodyNoTrapsInfo": "When someone gets in or changes an account or a setting, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
     "setupChannels": "Set up alert channels",
     "noChannelTitle": "No alert channel is set up, so incidents are not sent.",
     "fix": {
@@ -594,7 +596,12 @@
     "unsentOpen_other": "{{count}} not sent",
     "seeResolved": "See resolved incidents",
     "showLeftOut_one": "Show {{count}} left out of All kinds",
-    "showLeftOut_other": "Show {{count}} left out of All kinds"
+    "showLeftOut_other": "Show {{count}} left out of All kinds",
+    "needsYou_one": "Needs you now ({{count}})",
+    "needsYou_other": "Needs you now ({{count}})",
+    "canWait_one": "Check when you can ({{count}})",
+    "canWait_other": "Check when you can ({{count}})",
+    "asks": "Question for you"
   },
   "detail": {
     "devices": "Devices",
@@ -610,7 +617,8 @@
       "unknown_device": "Open the device",
       "intrusion": "Open the alert",
       "other": "Open the incident",
-      "system": "Open where the problem is"
+      "system": "Open where the problem is",
+      "access": "Open in Logs"
     },
     "respond": "Respond",
     "subject": "Subject: {{subject}}",
@@ -865,6 +873,10 @@
         "label": "Intrusion alert (IPS/IDS)",
         "why": "High and Critical match real attacks; lower ones are mostly scan noise."
       },
+      "access": {
+        "label": "Sign-ins and changes",
+        "why": "Someone got in, or an account or a setting was changed."
+      },
       "bad_address": {
         "label": "Connection to a known-bad address",
         "why": "A device talked to an address a threat list names."
@@ -915,7 +927,8 @@
       "unknown_device": "{{device}}: {{count}} unknown-device incidents, {{times}} times",
       "intrusion": "{{device}}: {{count}} intrusion alerts, {{times}} times",
       "other": "{{device}}: {{count}} incidents, {{times}} times",
-      "system": "{{device}}: {{count}} problems with Vedette, {{times}} times"
+      "system": "{{device}}: {{count}} problems with Vedette, {{times}} times",
+      "access": "{{device}}: {{count}} sign-in and change incidents, {{times}} times"
     }
   },
   "drawer": {
@@ -942,5 +955,99 @@
     "summary": "The daily summary is on and has no channel to go to.",
     "summaryUnknown": "Could not check whether the daily summary is on.",
     "openSummary": "Daily summary"
+  },
+  "access": {
+    "why": "Why it matters",
+    "do": "Do this",
+    "doNow": "Do this now",
+    "steps": "What happened, in order",
+    "stepsList": "Steps",
+    "details": "Details",
+    "account": "Account",
+    "from": "From",
+    "seenBy": "Seen by",
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times",
+    "until": "last at {{time}}",
+    "showAll_one": "Show all {{count}} steps",
+    "showAll_other": "Show all {{count}} steps",
+    "showMain": "Show the main steps only",
+    "gap_one": "{{count}} step between these is not shown.",
+    "gap_other": "{{count}} steps between these are not shown.",
+    "leftOut_one": "{{count}} more step is not listed here. It is in Logs.",
+    "leftOut_other": "{{count}} more steps are not listed here. They are in Logs.",
+    "line": {
+      "of": "Log line of {{time}}",
+      "gone": "This line is no longer kept.",
+      "label": "Log line",
+      "loading": "Reading the line…"
+    },
+    "q": {
+      "region": "Question for you",
+      "signin": {
+        "ask": "Was this you or your IT provider?",
+        "yes": "Yes, it was us",
+        "yesDoes": "Closes this when nothing else in it is serious.",
+        "no": "No, it was not us",
+        "noDoes": "Marks it critical and shows what to do now."
+      },
+      "scan": {
+        "ask": "Is this computer meant to look at the others?",
+        "yes": "Yes, it is meant to",
+        "yesDoes": "Closes this when nothing else in it is serious.",
+        "no": "No, it is not",
+        "noDoes": "Marks it critical and shows what to do now."
+      },
+      "learned": {
+        "ask": "Do you know all of these?",
+        "yes": "Yes, we know them all",
+        "yesDoes": "Sign-ins from these addresses are normal from now on.",
+        "no": "No, not all of them",
+        "noDoes": "Marks it critical and shows what to do now.",
+        "one": "If you do not know only one of them, open it in Logs and press \"This was not us\"."
+      },
+      "unsure": "Not sure",
+      "unsureDoes": "Gives you a text for your IT provider. The question stays open.",
+      "viewer": "An operator or an administrator can answer.",
+      "markedUnsure": "{{user}} marked \"Not sure\" at {{time}}.",
+      "answeredYes": "{{user}} answered that it was you, at {{time}}.",
+      "answeredYesScan": "{{user}} answered that the computer is meant to do this, at {{time}}.",
+      "answeredYesLearned": "{{user}} answered that all of them are known, at {{time}}.",
+      "stillOpen": "It stays open because other serious things happened in it.",
+      "answeredNo": "{{user}} answered that it was not you, at {{time}}.",
+      "answeredNoScan": "{{user}} answered that the computer should not do this, at {{time}}.",
+      "answeredNoLearned": "{{user}} answered that not all of them are known, at {{time}}.",
+      "changedTitle": "More happened since you opened this",
+      "changedBody": "Read it again, then answer.",
+      "changedMore_one": "and {{count}} more step",
+      "changedMore_other": "and {{count}} more steps",
+      "yesTitle": "Answer: it was us",
+      "yesTitleScan": "Answer: it is meant to",
+      "yesTitleLearned": "Answer: we know them all",
+      "noTitle": "Answer: it was not us",
+      "noTitleScan": "Answer: it should not",
+      "noTitleLearned": "Answer: we do not know all of them",
+      "noBody": "The incident becomes critical and you see what to do now. This cannot be taken back.",
+      "remember": "Next time",
+      "rememberAddress": "Do not ask about {{account}} from {{address}} for 90 days",
+      "rememberAccount": "Do not ask about {{account}} from any address for 90 days",
+      "rememberScan": "Do not ask about this computer for 90 days",
+      "rememberNone": "Ask me again",
+      "sending": "Sending…",
+      "done": "Answer saved.",
+      "unsureTitle": "Ask your IT provider",
+      "unsureBody": "Send them this text. Answer when you know.",
+      "textLabel": "Text for your IT provider",
+      "copy": "Copy the text"
+    },
+    "it": {
+      "intro": "Please check this for us.",
+      "account": "Account: {{account}}",
+      "from": "From: {{address}}",
+      "seenBy": "Seen by: {{source}}",
+      "steps": "What happened:",
+      "ask": "Do you know about this? If not, please tell us today.",
+      "link": "Details: {{link}}"
+    }
   }
 }

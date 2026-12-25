@@ -551,6 +551,7 @@
     "lastCol": "Last",
     "dkind": {
       "trap": "Trap touched",
+      "access": "Sign-ins and changes",
       "bad_address": "Known bad address",
       "log_anomaly": "Unusual log activity",
       "unknown_device": "Unknown device",

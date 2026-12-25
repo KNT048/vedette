@@ -71,7 +71,7 @@ export const FixKind = z.enum(['update', 'distro_update', 'os_update', 'feature_
 // Same shape as the findings contract; import it when the findings branch merges.
 export const SeverityBand = z.enum(['critical', 'high', 'medium', 'low', 'none'])
 // Same shape as the detection contract (DetectionKind); import it when the detection branch merges.
-export const DetectionKind = z.enum(['trap', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion'])
+export const DetectionKind = z.enum(['trap', 'access', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion'])
 // Same shape as the exposure contract (ProofState, IssueEngine); import them when the exposure branch merges.
 export const ProofState = z.enum(['proven', 'covered', 'missing', 'expired'])
 export const IssueEngine = z.enum(['surface', 'nuclei', 'zap', 'openvas', 'match'])

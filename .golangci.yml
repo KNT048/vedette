@@ -55,6 +55,9 @@ linters:
           msg: "use store.Detach: it also drops the request's write wait limit (host/, cmd/vedette-host/, scripts/ and core/store are excluded)"
         - pattern: ^time\.Sleep$
           msg: "wait on a timer with a context; in tests use testing/synctest"
+    misspell:
+      ignore-rules:
+        - signins # a value of the API and of the log source kinds: what is read from a source
     nolintlint:
       require-explanation: true
       require-specific: true

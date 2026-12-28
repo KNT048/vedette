@@ -2,7 +2,6 @@ package logs
 
 import (
 	"database/sql"
-	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -38,6 +37,7 @@ func linesAt(t *testing.T, e *env, link string) []Event {
 	return got.Events
 }
 
+// A story links to its steps on the Logs page, and each step names the stored line that shows it, also two days later.
 func TestLinkOfFailedLoginsFindsTheirLinesTwoDaysLater(t *testing.T) {
 	t.Parallel()
 	for name, addr := range map[string]string{"IPv4": "45.9.148.20", "IPv6": "2001:db8:1:2:a1b2:c3d4:e5f6:7890"} {
@@ -45,18 +45,15 @@ func TestLinkOfFailedLoginsFindsTheirLinesTwoDaysLater(t *testing.T) {
 			t.Parallel()
 			e, src, p := authEnv(t)
 			e.keepDays(7)
-			e.ingest(src, repeat(failedPassword("root", addr), AuthFailThreshold)...)
-			e.ingest(src, failedPassword("root", "198.51.100.77"))
-			if len(p.summaries) != 1 {
-				t.Fatalf("%+v", p.summaries)
-			}
-			link := p.summaries[0].Link
-			if q := linkQuery(t, link); q.Get("events.source") != src.ID || q.Get("events.q") != addr {
-				t.Fatalf("link %q", link)
+			e.guess(src, "root", addr, 5)
+			ev := p.last(t)
+			if q := linkQuery(t, ev.Link); q.Get("view") != "activity" || q.Get("story") != ev.Story {
+				t.Fatalf("link %q", ev.Link)
 			}
 			e.advance(48 * time.Hour)
-			if n := len(linesAt(t, e, link)); n != AuthFailThreshold {
-				t.Errorf("%d lines", n)
+			got, err := e.svc.Lines(t.Context(), ev.Steps[0].Line)
+			if err != nil || len(got) != 1 || !strings.Contains(got[0].Line, "Admin login failed") {
+				t.Errorf("the line of the step: %+v, %v", got, err)
 			}
 		})
 	}
@@ -71,9 +68,9 @@ func TestLinkOfASourceThatDoesNotSaveItsLines(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	e.ingest(src, repeat(failedPassword("root", "45.9.148.20"), AuthFailThreshold)...)
-	if len(p.summaries) != 1 || p.summaries[0].Link != "/logs" {
-		t.Fatalf("%+v", p.summaries)
+	e.guess(src, "root", "45.9.148.20", 5)
+	if ev := p.last(t); ev.Steps[0].Line != "" || !strings.HasPrefix(ev.Link, "/logs?view=activity&story=") {
+		t.Fatalf("%+v", ev)
 	}
 }
 
@@ -124,65 +121,28 @@ func TestLinkSearchPieceOfASignature(t *testing.T) {
 	}
 }
 
-// Every kind of anomaly carries a link: one kind of message searches its destination or its own words, a summary shows the source.
+// The event of a source's new messages links to the lines of the newest: by its own words.
 func TestLinkOfEveryAnomaly(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		line, q string
-		n       int
-		after   time.Duration
-	}{
-		"with a destination": {line: fmt.Sprintf(`logid="%s" type="event" subtype="system" dstip=203.0.113.7`, fgLogids[3]), q: "203.0.113.7", n: 2, after: 25 * time.Hour},
-		"without one":        {line: "the fan of the chassis stopped turning", q: "the fan of the chassis stopped turning", n: 2, after: 25 * time.Hour},
-		"a spike":            {line: fw(22, "10.0.0.1"), q: "10.0.0.1", n: 200},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t)
-			p := &pubs{}
-			e.svc.cfg.Events = p
-			src := e.add("FW-HQ", "192.168.10.1")
-			if c.after == 0 {
-				e.history(src, 3) // a baseline of 10 a day, for the spike
-			} else {
-				e.feed(src, fw(22, "10.0.0.1"), 10)
-				*e.clock = t0.Add(c.after)
-			}
-			e.feed(src, c.line, c.n)
-			e.detect()
-			got := p.events()
-			if len(got) != 1 {
-				t.Fatalf("%+v", got)
-			}
-			notifyAccepts(t, got[0])
-			if q := linkQuery(t, got[0].Link); q.Get("events.source") != src.ID || q.Get("events.q") != c.q {
-				t.Fatalf("link %q of %q", got[0].Link, got[0].Title)
-			}
-			if len(linesAt(t, e, got[0].Link)) == 0 {
-				t.Error("the link finds no line")
-			}
-		})
+	e := newEnv(t)
+	p := &pubs{}
+	e.svc.cfg.Events = p
+	src := e.addKind("nginx", "WEB-1", "192.168.10.11")
+	e.feed(src, "the worker started", 10)
+	*e.clock = t0.Add(25 * time.Hour)
+	e.feed(src, "the fan of the chassis stopped turning", 2)
+	e.detect()
+	got := p.events()
+	if len(got) != 1 {
+		t.Fatalf("%+v", got)
 	}
-	t.Run("a flood", func(t *testing.T) {
-		t.Parallel()
-		e := newEnv(t)
-		p := &pubs{}
-		e.svc.cfg.Events = p
-		src := e.add("FW-HQ", "192.168.10.1")
-		e.feed(src, fw(22, "10.0.0.1"), 10)
-		*e.clock = t0.Add(25 * time.Hour)
-		for i := range EventsPerHour + 1 {
-			e.feed(src, fmt.Sprintf("part%s of the chassis failed", letters(i)), 1)
-		}
-		e.detect()
-		got := p.events()
-		if len(got) != 1 {
-			t.Fatalf("%d events", len(got))
-		}
-		if q := linkQuery(t, got[0].Link); q.Get("events.source") != src.ID || q.Has("events.q") {
-			t.Fatalf("link %q", got[0].Link)
-		}
-	})
+	notifyAccepts(t, got[0])
+	if q := linkQuery(t, got[0].Link); q.Get("events.source") != src.ID || q.Get("events.q") != "the fan of the chassis stopped turning" {
+		t.Fatalf("link %q of %q", got[0].Link, got[0].Title)
+	}
+	if len(linesAt(t, e, got[0].Link)) == 0 {
+		t.Error("the link finds no line")
+	}
 }
 
 func TestLinkOfTheSummaryOfBadConnections(t *testing.T) {

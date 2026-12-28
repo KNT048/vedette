@@ -28,16 +28,21 @@ const (
 var quietWindows = []struct {
 	kind IncidentKind
 	days int
-}{{IncidentTrap, 7}, {IncidentBadAddress, 7}, {IncidentLogAnomaly, logQuietDays}, {IncidentIntrusion, 7}}
+}{{IncidentTrap, 7}, {IncidentBadAddress, 7}, {IncidentLogAnomaly, logQuietDays}, {IncidentIntrusion, 7}, {IncidentAccess, accessQuietDays}}
 
 // logQuietDays is the quiet window of a log anomaly. A high or critical one never closes by itself (a login accepted after failed
 // attempts is not undone by nothing more happening); what comes after this quiet is a new incident beside it.
 const logQuietDays = 3
 
+// accessQuietDays is the quiet window of a medium access incident that asks nothing unanswered; the others never close by themselves.
+const accessQuietDays = 3
+
 // heldKind is a kind whose low and medium incidents the first-run window holds for the summary (INV-23): on a fresh box the
 // existing state of the network (devices that already talk to listed addresses, a log source read for the first time) all looks
 // new. Traps are never held (nobody has a reason to touch one), and devices have their own first-discovery summary (INV-10, B9).
 func heldKind(k IncidentKind) bool { return k == IncidentBadAddress || k == IncidentLogAnomaly }
+
+// (An access incident is held by applyStory, which also looks at whether it asks something.)
 
 // runAutoClose is the body of the "autoclose" job: the first-run summary first (an incident held in it may also be quiet), then the
 // quiet incidents, then the new-device incidents of devices approved or renamed in Devices, then the discovery summary's
@@ -113,7 +118,10 @@ func (s *Service) closeBySystem(ctx context.Context, tx *sql.Tx, id, title, reas
 		systemUser, store.FormatTS(s.now()), clip(reason, maxNote), id); err != nil {
 		return fmt.Errorf("notify: close an incident: %w", err)
 	}
-	return s.record(ctx, tx, systemUser, "notify.incident_status", clip(title, 400), "resolved: "+reason)
+	if err := s.record(ctx, tx, systemUser, "notify.incident_status", clip(title, 400), "resolved: "+reason); err != nil {
+		return err
+	}
+	return s.resolved(ctx, tx, id, systemUser)
 }
 
 // quietSince is when an incident last showed life (INV-22): the latest of when the box last received a hit of it or a person reopened
@@ -127,7 +135,8 @@ func (s *Service) closeQuiet(ctx context.Context) error {
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, w := range quietWindows {
 			rows, err := tx.QueryContext(ctx, `SELECT id, title FROM notify_incident WHERE kind = ? AND status <> 'resolved' AND `+quietSince+` < ?
-				AND NOT (kind = 'log_anomaly' AND severity IN ('high', 'critical')) ORDER BY last_seen LIMIT ?`,
+				AND NOT (kind = 'log_anomaly' AND severity IN ('high', 'critical'))
+				AND NOT (kind = 'access' AND (severity <> 'medium' OR (question IS NOT NULL AND ifnull(answer, 'unsure') = 'unsure'))) ORDER BY last_seen LIMIT ?`,
 				string(w.kind), store.FormatTS(now.AddDate(0, 0, -w.days)), maxAutoClose)
 			if err != nil {
 				return fmt.Errorf("notify: find quiet incidents: %w", err)
@@ -211,12 +220,18 @@ func (s *Service) firstRunSummary(ctx context.Context) error {
 		if byKind[IncidentLogAnomaly] > byKind[IncidentBadAddress] {
 			kind = IncidentLogAnomaly
 		}
+		if byKind[IncidentAccess] > byKind[kind] {
+			kind = IncidentAccess
+		}
 		var parts []string
 		if n := byKind[IncidentBadAddress]; n > 0 {
 			parts = append(parts, plural(n, "connection to a known-bad address", "connections to known-bad addresses"))
 		}
 		if n := byKind[IncidentLogAnomaly]; n > 0 {
 			parts = append(parts, plural(n, "log anomaly", "log anomalies"))
+		}
+		if n := byKind[IncidentAccess]; n > 0 {
+			parts = append(parts, plural(n, "sign-in or change to look at", "sign-ins and changes to look at"))
 		}
 		title := "First-run summary: " + plural(total, "new incident", "new incidents")
 		return s.enqueue(ctx, tx, Notice{ID: sid, Kind: KindIncident, IncidentKind: string(kind), Severity: top, Title: title,

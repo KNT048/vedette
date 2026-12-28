@@ -78,6 +78,11 @@ func (s *Service) HandleIncidents(ctx context.Context, actor string, ids []strin
 			if err := s.record(ctx, tx, actor, "notify.incident_status", clip(title, 400), detail); err != nil {
 				return err
 			}
+			if status == StatusResolved {
+				if err := s.resolved(ctx, tx, id, actor); err != nil {
+					return err
+				}
+			}
 			res.Updated++
 		}
 		return nil

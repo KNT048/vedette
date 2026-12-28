@@ -65,6 +65,8 @@ type Notice struct {
 	// fields of the webhook payload (kind, devices[]); the text channels do not use them.
 	IncidentKind string
 	DeviceIDs    []string
+	// NewOnly (incidents of kind access): the message lists only the steps no earlier message had named when it was queued.
+	NewOnly bool `json:",omitempty"`
 	// The next three are for the alerts about Vedette's own problems (system.go). IncidentID is the one incident of the
 	// message ("" for a message of several), Only limits it to these channels, After keeps it waiting that long.
 	IncidentID string         `json:",omitempty"`
@@ -76,6 +78,13 @@ type Notice struct {
 	// NotBefore is the end of that wait, set when the notice is queued and kept with it: a row that also waits for quiet hours
 	// does not leave before it.
 	NotBefore time.Time `json:",omitzero"`
+	// Asks: the notice asks a person a question (an access incident). The minimum of the trigger and of the channels does not hold it back;
+	// a trigger that is off and quiet hours do.
+	Asks bool `json:",omitempty"`
+	// StepLines are what happened, one line each ("14:05 admin signed in to fw-01 from 203.0.113.7"), at most 6: every channel shows them.
+	StepLines []string `json:",omitempty"`
+	// Steps are the keys of the steps the notice tells: those on its lines and those it only counts.
+	Steps []string `json:",omitempty"`
 }
 
 // Sendable implements INV-2: a vulnerability notice needs at least one matched
@@ -138,7 +147,7 @@ func GroupHeld(ns []Notice, floor Severity) []Batch { return group(ns, held, flo
 func group(ns []Notice, window time.Duration, floor Severity) []Batch {
 	sorted := make([]Notice, 0, len(ns))
 	for _, n := range ns {
-		if n.Sendable() && (n.Forced || MeetsMin(n.Severity, floor)) {
+		if n.Sendable() && (n.Forced || n.Asks || MeetsMin(n.Severity, floor)) {
 			sorted = append(sorted, n)
 		}
 	}
@@ -235,7 +244,7 @@ func (b Batch) Message() (channel.Message, error) {
 		return channel.Message{}, ErrUnsendable
 	}
 	for _, n := range b.Notices {
-		if !n.Sendable() || !n.Forced && !MeetsMin(n.Severity, b.min) {
+		if !n.Sendable() || !n.Forced && !n.Asks && !MeetsMin(n.Severity, b.min) {
 			return channel.Message{}, ErrUnsendable
 		}
 	}
@@ -243,11 +252,18 @@ func (b Batch) Message() (channel.Message, error) {
 	if len(b.Notices) == 1 {
 		m := channel.Message{ID: first.ID, Kind: first.Kind, IncidentKind: first.IncidentKind, Severity: string(first.Severity), Title: first.Title, Device: joinDevices(first.Devices),
 			Devices: deviceRefs(first.Devices, first.DeviceIDs), What: first.What, Action: first.Action, Link: first.Link}
-		if first.Kind == KindIncident && first.IncidentKind == string(IncidentSystem) {
+		switch {
+		case first.Kind != KindIncident:
+		case first.IncidentKind == string(IncidentSystem):
 			m.Incident, m.Resolved = first.IncidentID, strings.HasPrefix(first.ID, overPrefix)
+		default:
+			m.Incident = incidentOfNotice(first.ID)
 		}
 		if first.Kind == KindIncident && len(first.Lines) > 0 { // a grouped system alert
 			m.Items, m.More = slices.Clone(first.Lines), first.More
+		}
+		if first.IncidentKind == string(IncidentAccess) { // what happened, a line each
+			m.Items, m.More = slices.Clone(first.StepLines), max(first.More, 0)
 		}
 		if first.Kind == KindVuln {
 			m.Items = slices.Clone(first.CVEs)

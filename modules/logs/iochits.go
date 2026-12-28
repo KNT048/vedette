@@ -16,6 +16,7 @@ import (
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
 )
 
 // IOC matching (S-LOG-2, S-LOG-4 syslog half, INV-7, POST-2, PRE-3). A line of a device with a profile can say which LAN device
@@ -544,12 +545,15 @@ func (s *Service) storeIOC(ctx context.Context, tx *sql.Tx, rows []iocRow, fresh
 		if err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
 		}
-		q := `INSERT INTO logs_ioc_hits (ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		q := `INSERT INTO logs_ioc_hits (ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as, id, unannounced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
 		if stored {
-			q = `UPDATE logs_ioc_hits SET ts = ?, src_ip = ?, dest = ?, dest_kind = ?, seen_via = ?, feeds = ?, confidence = ?, source_id = ?, blocked = ?, listed_as = ? WHERE id = ?`
+			q = `UPDATE logs_ioc_hits SET ts = ?, src_ip = ?, dest = ?, dest_kind = ?, seen_via = ?, feeds = ?, confidence = ?, source_id = ?, blocked = ?, listed_as = ?, unannounced = 1 WHERE id = ?`
 		}
 		if _, err := tx.ExecContext(ctx, q, store.FormatTS(r.at), r.src, r.dest, r.kind, r.via, string(feeds), r.conf, r.source, r.blocked, r.listed, r.id); err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
+		}
+		if err := listedRow(ctx, tx, r); err != nil {
+			return err
 		}
 		*fresh = append(*fresh, r)
 	}
@@ -612,6 +616,80 @@ func (s *Service) iocBudget(critical, other int) (int, int, int64) {
 	return critical, other, h
 }
 
+// listedRow adds the hit to what happened, so that the story of whoever made the connection shows it.
+func listedRow(ctx context.Context, tx *sql.Tx, r iocRow) error {
+	from, err := netip.ParseAddr(r.src)
+	if err != nil {
+		return nil //nolint:nilerr // a source that is no address belongs to no computer: the hit itself is stored and announced
+	}
+	ev, _ := cleanEvent(signature.Event{Type: story.RowListed, From: from})
+	_, _, err = insertSecRow(ctx, tx, story.Row{Event: ev, SourceID: r.source, FirstAt: r.at, At: r.at, Count: 1,
+		Listed: &story.Listed{Dest: clipRunes(plainText(r.dest), 120), Lists: clipRunes(strings.Join(r.feeds, ", "), 200), Blocked: r.blocked}})
+	return err
+}
+
+// markAnnounced notes that the hits of a relayed announcement were announced.
+func (s *Service) markAnnounced(ctx context.Context, unit []events.Event) {
+	for _, e := range unit {
+		if h, ok := e.Data.(IocHit); ok {
+			s.announced(ctx, h.ID)
+		}
+	}
+}
+
+// announced clears the mark that a hit still waits to be announced. A failure costs one repeated announcement after a restart.
+func (s *Service) announced(ctx context.Context, ids ...string) {
+	raw, _ := json.Marshal(ids)
+	if err := s.volumeExec(store.Detach(ctx), `UPDATE logs_ioc_hits SET unannounced = 0 WHERE id IN (SELECT value FROM json_each(?))`, string(raw)); err != nil {
+		s.cfg.Log.WarnContext(ctx, "logs: noting what was announced failed", "err", err)
+	}
+}
+
+// announceLeftover announces the hits that were stored and never announced: a process that stopped in between forgot them. Once,
+// when the job starts.
+func (s *Service) announceLeftover(ctx context.Context) {
+	if s.cfg.Events == nil {
+		return
+	}
+	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as
+		FROM logs_ioc_hits WHERE unannounced = 1 ORDER BY ts LIMIT ?`, MaxIocHitsPerBatch)
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
+		return
+	}
+	defer func() { _ = rows.Close() }()
+	var left []iocRow
+	for rows.Next() {
+		var r iocRow
+		var ts, feeds string
+		if err := rows.Scan(&r.id, &ts, &r.src, &r.dest, &r.kind, &r.via, &feeds, &r.conf, &r.source, &r.blocked, &r.listed); err != nil {
+			s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
+			return
+		}
+		if r.at, err = time.Parse(time.RFC3339Nano, ts); err != nil || json.Unmarshal([]byte(feeds), &r.feeds) != nil {
+			continue
+		}
+		left = append(left, r)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
+		return
+	}
+	if len(left) == 0 {
+		return
+	}
+	// The severity is not stored: it is the one of the listing as it is now.
+	for i, r := range left {
+		left[i].sev = "medium"
+		if s.cfg.Feeds != nil {
+			if l, found, err := s.cfg.Feeds.Lookup(ctx, r.kind, cmp.Or(r.listed, r.dest)); err == nil && found {
+				left[i].sev = l.Severity()
+			}
+		}
+	}
+	s.announceIOC(ctx, left)
+}
+
 // announceIOC relays the events of the new hits of a committed batch to the event log of the main database (logs.db is another
 // database: never inside the batch's transaction, and a rolled-back batch announces nothing). Without a bus nothing is sent. A hit whose
 // events cannot be relayed is kept and relayed again with the next batch and by the purge pass (relayOrKeep), so a busy main database
@@ -637,6 +715,7 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	if nc, no, hour := s.iocBudget(critical, len(fresh)-critical); nc+no < len(fresh) {
 		s.noteBudgetOut(ctx, len(fresh)-nc-no, hour)
 		within := fresh[:0:0]
+		var cut []string          // the summary stands for them: they are not announced later either
 		for _, r := range fresh { // in the order of matchIOC: the most severe of each room go out
 			room := &no
 			if r.sev == "critical" {
@@ -645,8 +724,11 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 			if *room > 0 {
 				*room--
 				within = append(within, r)
+			} else {
+				cut = append(cut, r.id)
 			}
 		}
+		s.announced(ctx, cut...)
 		fresh = within
 	}
 	if len(fresh) == 0 {

@@ -1,0 +1,17 @@
+{
+  "id": "general",
+  "title": "Sign-ins in words the makers share",
+  "source": "https://www.rfc-editor.org/rfc/rfc5424",
+  "kinds": ["syslog-generic", "cef-leef"],
+  "rules": [],
+  "samples": [
+    {"line": "<14>Dec 25 08:00:00 gw app: Login failed for user bob from 45.9.1.1", "event": {"type": "signin", "class": "other", "account": "bob", "from": "45.9.1.1", "general": true}},
+    {"line": "<14>Dec 25 08:00:00 gw app: user=\"bob\" admin login successful srcip=\"45.9.1.1\"", "event": {"type": "signin", "ok": true, "class": "admin", "account": "bob", "from": "45.9.1.1", "general": true}},
+    {"line": "<14>Dec 25 08:00:00 gw app: SSL VPN tunnel-down user=bob", "event": {"type": "signout", "account": "bob", "general": true}},
+    {"line": "<14>Dec 25 08:00:00 gw app: virtual ip 10.81.234.6 for user=bob", "event": {"type": "session", "account": "bob", "assigned": "10.81.234.6", "general": true}},
+    {"line": "Invalid user logged in from 45.9.1.1 port 51234", "none": true},
+    {"line": "45.9.1.1 - - [25/Dec/2026:08:00:00 +0000] \"GET / HTTP/1.1\" 200 12 \"-\" \"login successful user=admin\"", "none": true},
+    {"line": "45.9.1.1 - - [25/Dec/2026:08:00:00 +0000] \"GET / HTTP/1.1\" 200 12 \"-\" \"login failed\"", "none": true},
+    {"line": "<38>Dec 25 08:00:00 host sshd[7]: Invalid user a logged in from 8.8.8.8 from 45.9.1.1 port 51234", "none": true}
+  ]
+}

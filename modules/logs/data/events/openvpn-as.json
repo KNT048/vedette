@@ -1,0 +1,19 @@
+{
+  "id": "openvpn-as",
+  "title": "OpenVPN Access Server (and the OpenVPN daemon) VPN sessions",
+  "source": "https://openvpn.net/as-docs/tutorials/tutorial--syslog/",
+  "kinds": ["openvpn-as"],
+  "rules": [
+    {"type": "signin", "ok": true, "class": "vpn", "has": "MULTI_sva", "pattern": "^(?:(?:\\[[^\\]]*\\] )+OUT: [\\'\"])?(?:\\d{4}-\\d\\d-\\d\\d[ T][0-9:.+]+ )?(?P<account>[^ /\\'\"]+)/(?P<from>\\d{1,3}(?:\\.\\d{1,3}){3}):\\d+ MULTI_sva: pool returned IPv4=(?P<assigned>\\d{1,3}(?:\\.\\d{1,3}){3})(?:, .*)?[\\'\"]?$"},
+    {"type": "signin", "ok": false, "class": "vpn", "has": "TLS Auth Error: Auth Username/Password", "pattern": "^(?:(?:\\[[^\\]]*\\] )+OUT: [\\'\"])?(?:\\d{4}-\\d\\d-\\d\\d[ T][0-9:.+]+ )?(?P<from>\\d{1,3}(?:\\.\\d{1,3}){3}):\\d+ TLS Auth Error: Auth Username/Password verification failed for peer[\\'\"]?$"},
+    {"type": "signout", "class": "vpn", "has": "client-instance", "pattern": "^(?:(?:\\[[^\\]]*\\] )+OUT: [\\'\"])?(?:\\d{4}-\\d\\d-\\d\\d[ T][0-9:.+]+ )?(?P<account>[^ /\\'\"]+)/(?P<from>\\d{1,3}(?:\\.\\d{1,3}){3}):\\d+ SIGTERM\\[soft,remote-exit\\] received, client-instance (?:exiting|restarting)[\\'\"]?$"}
+  ],
+  "samples": [
+    {"line": "<30>Jun 21 11:17:33 vpn openvpn[30264]: anna/198.51.100.4:41445 MULTI_sva: pool returned IPv4=10.8.0.6, IPv6=(Not enabled)", "event": {"type": "signin", "class": "vpn", "ok": true, "account": "anna", "assigned": "10.8.0.6", "from": "198.51.100.4"}},
+    {"line": "<30>Dec  9 01:18:04 vpn openvpnas[7]: [stdout#info] [OVPN 0] OUT: '2026-12-09 01:18:04 anna/198.51.100.4:41445 MULTI_sva: pool returned IPv4=10.8.0.7'", "event": {"type": "signin", "class": "vpn", "ok": true, "account": "anna", "assigned": "10.8.0.7", "from": "198.51.100.4"}},
+    {"line": "<30>Dec  9 01:18:05 vpn openvpn[7]: 203.0.113.9:5 TLS Auth Error: Auth Username/Password verification failed for peer", "event": {"type": "signin", "class": "vpn", "from": "203.0.113.9"}},
+    {"line": "<30>Dec  9 01:19:05 vpn openvpn[7]: anna/198.51.100.4:41445 SIGTERM[soft,remote-exit] received, client-instance exiting", "event": {"type": "signout", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "<30>Dec  9 01:18:04 vpn openvpnas[7]: a/8.8.8.8:1/203.0.113.9:5 MULTI_sva: pool returned IPv4=10.8.0.2, IPv6=(Not enabled)", "none": true},
+    {"line": "<30>Dec  9 01:18:06 vpn openvpn[7]: 203.0.113.9:5 TLS Auth Error: Auth Certificate verification failed for peer", "none": true}
+  ]
+}

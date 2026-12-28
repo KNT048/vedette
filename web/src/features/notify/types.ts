@@ -21,6 +21,9 @@ export type NotSent = z.infer<typeof C.NotSent>
 export type NotSentReason = z.infer<typeof C.NotSentReason>
 export type Preview = z.infer<typeof C.Preview>
 export type IncidentDetail = z.infer<typeof C.IncidentDetail>
+export type IncidentQuestion = z.infer<typeof C.IncidentQuestion>
+export type IncidentStep = z.infer<typeof C.IncidentStep>
+export type AnswerValue = z.infer<typeof C.AnswerValue>
 export type IncidentsResponse = z.infer<typeof C.IncidentsResponse>
 export type HistoryItem = z.infer<typeof C.HistoryItem>
 export type HistoryResponse = z.infer<typeof C.HistoryResponse>
@@ -39,7 +42,7 @@ export type LinkApprovers = z.infer<typeof C.LinkApprovers>
 export const CHANNEL_TYPES: ChannelType[] = ['telegram', 'slack', 'zalo', 'zalo-personal', 'email', 'webhook']
 export const ROUTE_SEVERITIES: RouteSeverity[] = ['critical', 'high', 'medium', 'low']
 /** The kinds that have their own label and filter; any other kind parses and shows the generic one. */
-export const INCIDENT_KINDS = ['trap', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion', 'system'] as const
+export const INCIDENT_KINDS = ['trap', 'access', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion', 'system'] as const
 export type KnownIncidentKind = (typeof INCIDENT_KINDS)[number]
 export const knownKind = (k: IncidentKind): KnownIncidentKind | 'other' => (INCIDENT_KINDS as readonly string[]).includes(k) ? (k as KnownIncidentKind) : 'other'
 

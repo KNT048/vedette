@@ -78,6 +78,7 @@ func (s *Service) Subscriber() events.Subscriber {
 		EventLogBadAddress:        func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogBadAddress, d) },
 		EventIntrusion:            s.intrusionEvent,
 		EventDecisionMade:         s.decisionEvent,
+		EventLogStory:             s.storyEvent,
 	}
 	return events.Subscriber{Name: ModuleID, Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
 		Handle: func(ctx context.Context, e events.Event) error {

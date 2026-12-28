@@ -8,12 +8,15 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/store"
 	hostclient "github.com/knt048/vedette/host/client"
+	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/inventory"
 	"github.com/knt048/vedette/modules/logs"
+	"github.com/knt048/vedette/modules/notify"
 	sensorpassive "github.com/knt048/vedette/modules/sensor-passive"
 )
 
@@ -58,12 +61,13 @@ func logsService(d deps) *logs.Service {
 	if cfg.Syslog.TLS == nil {
 		cfg.Syslog.TLS = syslogTestTLS
 	}
-	cfg.NeverCount = logsNeverCount(&d)       // TopAddresses never counts the box, its gateway or a decoy
-	cfg.Feeds = logsFeeds{&d}                 // L4: destinations are looked up in the indicators of the feeds module (off: no hits)
-	cfg.Hostname = d.BoxName.Name             // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
-	cfg.Received = idsReceived(d)             // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
-	cfg.Incidents = incidentResolvedSince(&d) // a repeat inside a dedupe time after its incident was resolved is a new one
-	cfg.Mirror = logsMirrorPort(&d)           // the mirror port shown as a log source
+	cfg.NeverCount = logsNeverCount(&d)                                                 // TopAddresses never counts the box, its gateway or a decoy
+	cfg.Feeds = logsFeeds{&d}                                                           // L4: destinations are looked up in the indicators of the feeds module (off: no hits)
+	cfg.Hostname = d.BoxName.Name                                                       // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
+	cfg.Received = idsReceived(d)                                                       // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
+	cfg.Incidents = incidentResolvedSince(&d)                                           // a repeat inside a dedupe time after its incident was resolved is a new one
+	cfg.Mirror = logsMirrorPort(&d)                                                     // the mirror port shown as a log source
+	cfg.Facts, cfg.Alarmed, cfg.AtRisk = logsFacts(&d), logsAlarmed(&d), logsAtRisk(&d) // what the rules of the stories ask about the box
 	if d.Reg != nil {
 		cfg.ModuleOn = func() bool { return d.Reg.Enabled(logs.ModuleID) } // a SIEM event at start waits for the forwarder job while the module is on
 	}
@@ -140,6 +144,101 @@ func logsNeverCount(d *deps) func(context.Context) ([]netip.Addr, error) {
 			}
 		}
 		return out, err
+	}
+}
+
+// logsFacts is logs' Config.Facts: the inventory's devices with their names and types, the LAN ranges, the box's own addresses with its
+// gateway and decoys, and the organization's verified public addresses. A read of the databases that fails is an error (the stories
+// wait). What vedette-host has not said is left out: a host helper that never answers must not stop the stories.
+func logsFacts(d *deps) func(context.Context) (logs.Facts, error) {
+	host := notifyBoxAddrs(d.HostNet)
+	var state netStateReader
+	if d.HostSocket != "" {
+		state = hostclient.New(d.HostSocket)
+	}
+	return func(ctx context.Context) (logs.Facts, error) {
+		var f logs.Facts
+		if d.Inventory != nil {
+			devs, err := d.Inventory.DevicesOfKind(ctx, inventory.Kinds)
+			if err != nil {
+				return f, err
+			}
+			names, err := d.Inventory.Names(ctx)
+			if err != nil {
+				return f, err
+			}
+			for _, v := range devs {
+				name := names[v.ID]
+				if name == v.ID { // Names gives the id when nothing names the device
+					name = ""
+				}
+				f.Devices = append(f.Devices, logs.Host{ID: v.ID, Name: name, Kind: v.Kind, IP: v.IP})
+			}
+			st, err := d.Inventory.Settings(ctx)
+			if err != nil {
+				return f, err
+			}
+			for _, r := range st.LANRanges {
+				if p, err := netip.ParsePrefix(r); err == nil {
+					f.LANs = append(f.LANs, p)
+				}
+			}
+		}
+		f.Own, _ = host()
+		decoys, err := (lateDecoys{d}).DecoyIPsRead(ctx)
+		if err != nil {
+			return f, err
+		}
+		f.Own = append(f.Own, decoys...)
+		for _, p := range containerAddrs() {
+			f.Own = append(f.Own, p.Addr())
+		}
+		for _, h := range d.Hosts {
+			if a, err := netip.ParseAddr(strings.Trim(h, "[]")); err == nil {
+				f.Own = append(f.Own, a)
+			}
+		}
+		f.Gateways = procGateways()
+		if state != nil {
+			if st, err := state.StateNet(ctx); err == nil && st.DefaultRoute != nil {
+				if g, err := netip.ParseAddr(st.DefaultRoute.Gateway); err == nil {
+					f.Gateways = append(f.Gateways, g)
+				}
+			}
+		}
+		if d.DB != nil && (d.Reg == nil || d.Reg.Enabled(exposure.ModuleID)) {
+			targets, err := exposureService(*d).Targets(ctx)
+			if err != nil {
+				return f, err
+			}
+			for _, t := range targets {
+				if a, err := netip.ParseAddr(t.Value); err == nil && t.Kind == exposure.KindIP && t.VerifiedAt != nil {
+					f.Public = append(f.Public, a)
+				}
+			}
+		}
+		return f, nil
+	}
+}
+
+// logsAlarmed is logs' Config.Alarmed: notify's open incidents; none while notify is off.
+func logsAlarmed(d *deps) func(context.Context, string, string, string, time.Time) (bool, error) {
+	return func(ctx context.Context, device, address, except string, since time.Time) (bool, error) {
+		if d.Reg != nil && !d.Reg.Enabled(notify.ModuleID) {
+			return false, nil
+		}
+		return newNotify(d).OpenAbout(ctx, device, address, except, since)
+	}
+}
+
+// logsAtRisk is logs' Config.AtRisk: the device has an open finding of a flaw that is exploited or under attack.
+func logsAtRisk(d *deps) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, device string) (bool, error) {
+		if d.Findings == nil || d.Reg != nil && !d.Reg.Enabled("findings") {
+			return false, nil
+		}
+		n, err := d.Findings.ExploitedFindings(ctx, []string{device})
+		return n > 0, err
 	}
 }
 

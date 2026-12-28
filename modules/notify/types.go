@@ -162,10 +162,12 @@ const (
 	IncidentUnknownDevice IncidentKind = "unknown_device"
 	// IncidentIntrusion is an IPS or IDS event (ids.alert.detected): one incident per CVE ids or rule and source address while it repeats.
 	IncidentIntrusion IncidentKind = "intrusion"
+	// IncidentAccess is what one person did, as the logs tell it (logs.story.changed): sign-ins, changes of settings and accounts, a scan.
+	IncidentAccess IncidentKind = "access"
 )
 
 // IncidentKinds lists every kind, in the order the API documents them.
-var IncidentKinds = []IncidentKind{IncidentTrap, IncidentBadAddress, IncidentLogAnomaly, IncidentUnknownDevice, IncidentIntrusion}
+var IncidentKinds = []IncidentKind{IncidentTrap, IncidentAccess, IncidentBadAddress, IncidentLogAnomaly, IncidentUnknownDevice, IncidentIntrusion}
 
 // Valid reports whether k has the shape of a kind (lower case words and digits, at most 40 characters): the vocabulary is open, so a
 // producer's new kind needs no change here. "vuln" is taken: a vulnerability is a finding and its notice, never an incident.
@@ -217,6 +219,59 @@ type Incident struct {
 	Sends           []SendView `json:"sends"`
 	// NotSent says why no channel has the incident (INV-24); nil when any attempt delivered it.
 	NotSent *NotSent `json:"not_sent"`
+
+	// The next are of an access incident. Question is what it asks, with its answer. Account and Address are the person's. Rev is the state of the
+	// story it shows: an answer names the one the person saw. MoreDevices counts devices past those listed, StepsTotal every step.
+	Question    *Question `json:"question"`
+	Account     *string   `json:"account"`
+	Address     *string   `json:"address"`
+	Rev         int64     `json:"rev"`
+	MoreDevices int       `json:"more_devices"`
+	StepsTotal  int       `json:"steps_total"`
+}
+
+// Question is the one question of an access incident.
+type Question struct {
+	Kind     string  `json:"kind"` // signin: was this you or your IT provider? scan: is this computer meant to do that? learned: do you know these?
+	Account  *string `json:"account"`
+	Address  *string `json:"address"`
+	SourceID *string `json:"source_id"`
+	Source   *string `json:"source"` // the name of the log source
+	Class    *string `json:"class"`  // what the account signed in to: admin, vpn, server or other
+	// Answer is yes, no or unsure; nil while nobody answered. unsure is a mark on the page: the question stays open.
+	Answer     *string `json:"answer"`
+	AnsweredBy *string `json:"answered_by"`
+	AnsweredAt *string `json:"answered_at"`
+	// KeepsOpen is why a yes does not close the incident (KeptBySteps, KeptBySeverity); nil when it does. CanRemember: a yes can be
+	// remembered. Both are yesDoes of the incident as it stands, which the answer follows.
+	KeepsOpen   *string `json:"keeps_open"`
+	CanRemember bool    `json:"can_remember"`
+}
+
+// Answers of a question. AnswerClosed is only told to the logs module: the incident was closed without an answer.
+const (
+	AnswerYes    = "yes"
+	AnswerNo     = "no"
+	AnswerUnsure = "unsure"
+	AnswerClosed = "closed"
+)
+
+// Step is one thing that happened in an access incident: a sentence the box wrote from what it read, never a raw line.
+type Step struct {
+	Key      string   `json:"key"`
+	At       string   `json:"at"`
+	Until    *string  `json:"until"` // the latest line, when it stands for several
+	Count    int      `json:"count"`
+	Type     string   `json:"type"`
+	Level    Severity `json:"level"` // info: it only says how the rest came about
+	Text     string   `json:"text"`
+	Detail   *string  `json:"detail"` // what exactly was done, as the device wrote it; nil when the sentence says it, or nothing more is known
+	Account  *string  `json:"account"`
+	Address  *string  `json:"address"`
+	SourceID *string  `json:"source_id"`
+	Source   *string  `json:"source"`
+	Line     *string  `json:"line"`     // what GET /logs/lines takes to show the line; nil when it was not saved
+	Activity *string  `json:"activity"` // in the list of a learned source: the activity row a person can say "This was not us" about
 }
 
 // NotSentReason is why an incident or a vulnerability notice reached no channel (INV-24).
@@ -262,6 +317,9 @@ type Preview struct {
 type IncidentDetail struct {
 	Incident Incident  `json:"incident"`
 	Previews []Preview `json:"previews"`
+	// Steps is what happened, in order (an access incident): at most 200, those of medium or higher always among them; StepsLeftOut the others.
+	Steps        []Step `json:"steps"`
+	StepsLeftOut int    `json:"steps_left_out"`
 }
 
 // IncidentInput is what a producer (honeypot, logs, inventory) gives OpenIncident (PRE-2).

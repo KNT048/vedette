@@ -9,7 +9,7 @@ import (
 
 // maxRelayKept bounds the announcements kept for another relay: past it the least severe are dropped, the oldest first, with a WARN
 // (the main database refused writes for that long; what they announce stays on the module's pages and in the digest).
-const maxRelayKept = 2 * (2*IocEventsPerHour + AuthEventsPerHour) // two hours of the budgets: critical hits, the others, failed logins
+const maxRelayKept = 4 * IocEventsPerHour // two hours of the budgets: critical hits and the others
 
 // relayOrKeep relays each announcement (the events of one alert, relayed in one write) to the event log of the main database, after
 // the ones kept by an earlier failure, in order. From the first one that fails on, they are kept and relayed again by the next call and
@@ -29,6 +29,7 @@ func (s *Service) relayOrKeep(ctx context.Context, what string, units ...[]event
 			s.keepRelay(ctx, all[i:])
 			return
 		}
+		s.markAnnounced(ctx, u)
 	}
 }
 

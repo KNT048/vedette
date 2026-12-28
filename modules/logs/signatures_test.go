@@ -431,23 +431,25 @@ func TestContract_Events_NewSignatureIsAnnouncedOnce(t *testing.T) {
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.add("FW-HQ", "192.168.10.1")
-	e.feed(src, fw(22, "10.0.0.1"), 10)
-	e.feed(src, fw(23, "10.0.0.1"), 10) // new, but inside the warm-up
+	src := e.addKind("nginx", "FW-HQ", "192.168.10.1")
+	e.feed(src, "the worker started", 10)
+	e.feed(src, "the cache was emptied", 10) // new, but inside the warm-up
 	e.detect()
 	if got := p.events(); len(got) != 0 {
 		t.Fatalf("the warm-up announced %+v", got)
 	}
 	*e.clock = t0.Add(25 * time.Hour)
-	e.feed(src, fw(3389, "192.168.10.1"), 4)
+	e.feed(src, "the certificate could not be read", 4)
 	e.detect()
 	e.detect() // the same anomaly is not announced twice
+	e.advance(2 * time.Hour)
+	e.detect()
 	got := p.events()
 	if len(got) != 1 {
 		t.Fatalf("%d events: %+v", len(got), got)
 	}
 	ev := got[0]
-	if ev.Source != "FW-HQ" || ev.Target != "sig:"+sigFor(3389) || !strings.Contains(ev.What, "Destination: 192.168.10.1") || ev.Severity != "low" || ev.Title == "" || len([]rune(ev.Title)) > 200 || ev.What == "" || ev.Action == "" {
+	if ev.Source != "FW-HQ" || ev.Target != NewMessagesTarget || ev.Title != "FW-HQ sent messages it has not sent before" || !strings.Contains(ev.What, "certificate") || ev.Severity != "low" || ev.Action == "" {
 		t.Fatalf("%+v", ev)
 	}
 	if len(ev.Devices) != 1 || ev.Devices[0].ID != "a-fw" || ev.Devices[0].Name != "FW-HQ" {
@@ -458,73 +460,92 @@ func TestContract_Events_NewSignatureIsAnnouncedOnce(t *testing.T) {
 	}
 }
 
-// Events are grouped by source and target, and at most 20 an hour leave one source; what was held back goes out when the hour has passed.
+// One event per source and hour, naming the newest three; a source whose changes are read has none.
 func TestContract_Events_GroupingAndRateLimit(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	a := e.add("FW-HQ", "192.168.10.1")
-	b := e.add("FW-2", "192.168.10.2")
-	e.history(a, 1)
-	*e.clock = t0
-	e.history(b, 1)
-	*e.clock = t0.Add(25 * time.Hour)
-	for port := 100; port < 103; port++ { // three new bounded signatures that aim at one address: an event each (target = the signature, H-2)
-		e.feed(a, fw(port, "203.0.113.7"), 2)
+	a := e.addKind("nginx", "WEB-1", "192.168.10.11")
+	b := e.addKind("nginx", "WEB-2", "192.168.10.12")
+	fortigate := e.add("FW-HQ", "192.168.10.1")
+	for _, src := range []Source{a, b, fortigate} {
+		e.feed(src, "the worker started", 3)
 	}
+	*e.clock = t0.Add(25 * time.Hour)
+	for i := range 5 {
+		e.feed(a, "part"+letters(i)+" of the chassis failed", 1)
+		e.advance(time.Second)
+	}
+	e.feed(b, "the disk is nearly full", 2)
+	e.feed(fortigate, "a kind of line of its own", 2)
 	e.detect()
 	got := p.events()
-	if len(got) != 3 {
-		t.Fatalf("%d events: %+v", len(got), got)
+	if len(got) != 2 || got[0].Source == got[1].Source || got[0].Source == "FW-HQ" || got[1].Source == "FW-HQ" {
+		t.Fatalf("%+v", got)
 	}
-	for i, ev := range got {
-		if !strings.HasPrefix(ev.Target, BoundedPrefix) || !strings.Contains(ev.What, "Destination: 203.0.113.7") || i > 0 && ev.Target == got[i-1].Target {
-			t.Fatalf("a bounded event has its own target and says where it went: %+v", ev)
+	for _, ev := range got {
+		if ev.Source == "WEB-1" && (strings.Count(ev.What, "New: ") != 3 || !strings.Contains(ev.What, "and 2 more.") || !strings.Contains(ev.What, "part"+letters(4))) {
+			t.Fatalf("the newest three: %q", ev.What)
 		}
 	}
-	for i := 0; i < 25; i++ { // 25 more signatures: 17 room left in the hour: 16 one by one and the backlog summary (20 in all)
-		e.feed(a, fw(200+i, fmt.Sprintf("198.51.100.%d", i+1)), 2)
-	}
-	e.feed(b, fw(300, "198.51.100.200"), 2) // another source has its own allowance
+	e.feed(a, "the fan stopped turning", 1)
 	e.detect()
-	perSource := map[string]int{}
-	for _, ev := range p.events() {
-		perSource[ev.Source]++
-	}
-	if perSource["FW-HQ"] != 20 || perSource["FW-2"] != 1 {
-		t.Fatalf("%v", perSource)
-	}
-	e.detect()
-	if len(p.events()) != 21 {
-		t.Fatalf("a second pass in the same hour sent more: %d", len(p.events()))
+	if len(p.events()) != 2 {
+		t.Fatalf("a second event in the same hour: %d", len(p.events()))
 	}
 	e.advance(61 * time.Minute)
 	e.detect()
-	perSource = map[string]int{}
-	for _, ev := range p.events() {
-		perSource[ev.Source]++
-	}
-	// These are signatures of the profile (bounded): they have a room of their own, are never put in a mined summary, and what does not
-	// fit in the hour waits for the next one: 28 signatures in all, 19 events the first hour and a backlog summary (20), the 9 held back the second.
-	if perSource["FW-HQ"] != 29 || eventsAbout(p, "new kinds of message") != 0 || eventsAbout(p, "waiting to be announced") != 1 {
-		t.Fatalf("after the hour: %v, %d summaries", perSource, eventsAbout(p, "new kinds of message"))
+	if got := p.events(); len(got) != 3 || !strings.Contains(got[2].What, "fan stopped") {
+		t.Fatalf("after the hour: %+v", got)
 	}
 }
 
-// A spike is announced too, as medium.
-func TestContract_Events_SpikeIsMedium(t *testing.T) {
+// A kind of message that comes far more often than usual is told too, on a source whose changes are not read: once a day, and never
+// hidden behind many new kinds.
+func TestContract_Events_ASpikeIsToldOnceADay(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.add("FW-HQ", "192.168.10.1")
-	e.history(src, 3)
-	e.feed(src, fw(22, "10.0.0.1"), 60)
+	web, fortigate := e.addKind("nginx", "WEB-1", "192.168.10.11"), e.add("FW-HQ", "192.168.10.1")
+	const refused = "the sign-in page answered 401"
+	for d := range 4 {
+		*e.clock = t0.Add(time.Duration(d) * day)
+		for _, src := range []Source{web, fortigate} {
+			e.feed(src, refused, 2)
+		}
+	}
+	*e.clock = t0.Add(4 * day)
+	for _, src := range []Source{web, fortigate} {
+		e.feed(src, refused, 300)
+	}
 	e.detect()
+	e.advance(2 * time.Hour)
+	e.detect() // the same day
 	got := p.events()
-	if len(got) != 1 || got[0].Severity != "medium" || got[0].Target != "sig:"+sigFor(22) || !strings.Contains(got[0].What, "Destination: 10.0.0.1") {
-		t.Fatalf("%+v", got)
+	if len(got) != 1 {
+		t.Fatalf("%d events: %+v", len(got), got)
+	}
+	ev := got[0]
+	notifyAccepts(t, ev)
+	if ev.Source != "WEB-1" || ev.Target != NewMessagesTarget || ev.Severity != "low" || ev.Title != "WEB-1 sent far more messages of one kind than usual" ||
+		!strings.HasPrefix(ev.What, "Far more than usual: the sign-in page answered <n> (301 lines") || !strings.Contains(ev.What, "usually 2 a day") {
+		t.Fatalf("%+v", ev)
+	}
+	*e.clock = t0.Add(5 * day)
+	e.feed(web, refused, 300)
+	for i := range 5 {
+		e.feed(web, "part"+letters(i)+" of the chassis failed", 1)
+	}
+	e.detect()
+	if got = p.events(); len(got) != 2 {
+		t.Fatalf("the next day: %d events", len(got))
+	}
+	ev = got[1]
+	notifyAccepts(t, ev)
+	if ev.Title != "WEB-1 sent messages it has not sent before" || strings.Count(ev.What, "New: ") != 2 || strings.Count(ev.What, "Far more than usual: ") != 1 || !strings.Contains(ev.What, "and 3 more.") {
+		t.Fatalf("%+v", ev)
 	}
 }
 
@@ -534,10 +555,10 @@ func TestContract_SYS5_NoEventsWhileTheModuleIsOff(t *testing.T) {
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.add("FW-HQ", "192.168.10.1")
-	e.feed(src, fw(22, "10.0.0.1"), 10)
+	src := e.addKind("nginx", "WEB-1", "192.168.10.11")
+	e.feed(src, "the worker started", 10)
 	*e.clock = t0.Add(25 * time.Hour)
-	e.feed(src, fw(3389, "192.168.10.1"), 4)
+	e.feed(src, "the certificate could not be read", 4)
 	gate := &toggleGate{}
 	sched := jobs.New(slog.New(slog.DiscardHandler), gate, nil)
 	found := false
@@ -622,7 +643,7 @@ func TestPurgeDropsOldSignatureCounters(t *testing.T) {
 // The catalog says "parsed" only for a kind that has a profile (honesty: the GUI shows it), and every profile is for a known kind.
 func TestCatalogReadsMatchProfiles(t *testing.T) {
 	t.Parallel()
-	var list []struct{ ID, Reads string }
+	var list []struct{ ID, Reads, Events string }
 	if err := json.Unmarshal(logsdata.Kinds, &list); err != nil {
 		t.Fatal(err)
 	}
@@ -634,6 +655,9 @@ func TestCatalogReadsMatchProfiles(t *testing.T) {
 		}
 		if parsed[k.ID] != e.svc.sigs.HasProfile(k.ID) {
 			t.Errorf("%s: kinds.json says %q, profiles say has=%v", k.ID, k.Reads, e.svc.sigs.HasProfile(k.ID))
+		}
+		if got := string(e.svc.sigs.Reads(k.ID)); k.Events != got {
+			t.Errorf("%s: kinds.json says events %q, the box reads %q", k.ID, k.Events, got)
 		}
 	}
 	for _, id := range e.svc.sigs.Kinds() {
@@ -791,8 +815,8 @@ func TestContract_Events_PayloadFitsWhatNotifyAccepts(t *testing.T) {
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.add("FW-HQ", "192.168.10.1")
-	e.feed(src, fw(22, "10.0.0.1"), 10)
+	src := e.addKind("nginx", strings.Repeat("W", 64), "192.168.10.1")
+	e.feed(src, "the worker started", 10)
 	*e.clock = t0.Add(25 * time.Hour)
 	long := strings.Repeat("x", 30)
 	for i := 0; i < 3; i++ { // three new signatures that aim at one address, with long lines
@@ -1061,19 +1085,26 @@ func TestMeasureIngestCost(t *testing.T) {
 	run("distinct at quota", true, 20, 100000)
 }
 
-// H2 at the limit: a group of five signatures of 240 characters and a sample of 512 still makes a "what" of at most 1,000 characters.
+// H2 at the limit: five signatures of 240 characters and a sample of 512 still make a "what" of at most 1,000 characters.
 func TestEventForClipsEveryPart(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	g := &group{target: strings.Repeat("t", 300)}
-	det := map[string]detail{}
+	p := &pubs{}
+	e.svc.cfg.Events = p
+	var items []anomaly
 	for i := 0; i < 5; i++ {
 		sig := fmt.Sprintf("%d", i) + strings.Repeat("s", 239)
-		g.items = append(g.items, anomaly{Kind: "new", SourceID: "ls-x", Signature: sig, Count: 9})
-		det[sig] = detail{sample: strings.Repeat("é", 512)}
+		e.volumeSQL(`INSERT INTO logs_signature_daily (day, source_id, signature, dest, count, first_seen, sample, mined) VALUES (?, 'ls-x', ?, '', 9, ?, ?, 1)`,
+			t0.Format("2006-01-02"), sig, "2026-11-09T10:00:00.000Z", strings.Repeat("é", 512))
+		items = append(items, anomaly{Kind: "new", SourceID: "ls-x", Signature: sig, Count: 9, First: t0})
 	}
-	ev := e.svc.eventFor(t.Context(), sourceRow{ID: "ls-x", Name: "FW-HQ", SenderIP: "192.168.10.1"}, g, det, nil)
-	notifyAccepts(t, ev)
+	if err := e.svc.detectSource(t.Context(), t0, sourceRow{ID: "ls-x", Name: strings.Repeat("n", 300), SenderIP: "192.168.10.1"}, items); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.events(); len(got) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	notifyAccepts(t, p.events()[0])
 }
 
 // ---- the second review: what ordinary or hostile traffic can do to the quotas, the digest and the events ----
@@ -1204,65 +1235,34 @@ func TestContract_INV6_BurstDoesNotCrowdTheDigest(t *testing.T) {
 	}
 }
 
-func eventsAbout(p *pubs, part string) (n int) {
-	for _, ev := range p.events() {
-		if strings.Contains(ev.What, part) || strings.Contains(ev.Title, part) || strings.Contains(ev.Target, part) {
-			n++
-		}
-	}
-	return n
-}
-
-func summaries(p *pubs) (out []AnomalyEvent) {
-	for _, ev := range p.events() {
-		if strings.Contains(ev.Title, "new kinds of message") || strings.Contains(ev.Title, "spiked") {
-			out = append(out, ev)
-		}
-	}
-	return out
-}
-
 // minedFlood feeds n new kinds of line the miner cannot make alike, one line each.
 func minedFlood(e *env, src Source, n int) {
 	ingestAll(e, src, n, func(i int) string { return "aaa" + letters(i) + " hello" }, 1)
 }
 
-// The design: bounded signatures (shipped vocabulary) have a room of their own and are never put in a mined summary; a flood of mined
-// kinds is itself reported by a summary whose target is different every hour (notify opens a new incident), which lists the rarest
-// items; what the summary covers is not recorded as announced, and the next summary leaves it out (M-1).
+// A flood of new kinds that goes on is one event an hour, in the same incident.
 func TestContract_Events_MinedFloodIsOneSummaryAnHour(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.warmSource("fortigate", "192.168.10.1")
+	src := e.warmSource("nginx", "192.168.10.1")
 	const hours = 6
-	for h := 0; h < hours; h++ { // a flood that goes on: 30 new kinds of message every hour
+	for h := 0; h < hours; h++ { // 30 new kinds of message every hour
 		ingestAll(e, src, 30, func(i int) string { return fmt.Sprintf("hour%s msg%s hello", letters(h), letters(i)) }, 1)
-		before := len(summaries(p))
+		before := len(p.events())
 		e.detect()
 		e.detect() // a second pass in the same hour adds nothing
-		if n := len(summaries(p)) - before; n != 1 {
-			t.Fatalf("hour %d: %d summaries, want 1", h, n)
+		if n := len(p.events()) - before; n != 1 {
+			t.Fatalf("hour %d: %d events, want 1", h, n)
 		}
-		e.advance(time.Hour)
+		e.advance(time.Hour + time.Minute)
 	}
-	if len(p.events()) != hours {
-		t.Fatalf("%d events for a flood of one kind: only the summaries", len(p.events()))
-	}
-	targets := map[string]bool{}
-	for _, ev := range summaries(p) {
-		targets[ev.Source+"\x00"+ev.Target] = true
+	for _, ev := range p.events() {
 		notifyAccepts(t, ev)
-		if !strings.Contains(ev.Title, "possible brute force or scan") || !strings.Contains(ev.Title, " 30 new kinds of message since ") || strings.Contains(ev.Title, "last hour") {
+		if ev.Target != NewMessagesTarget || !strings.Contains(ev.What, "and 27 more.") {
 			t.Fatalf("%+v", ev)
 		}
-	}
-	if len(targets) != hours {
-		t.Fatalf("%d different targets in %d summaries: notify would count up one incident", len(targets), hours)
-	}
-	if n := count(t, e.vol, `SELECT count(*) FROM logs_anomaly_sent WHERE kind = 'new'`); n != 0 {
-		t.Fatalf("%d signatures of the flood were marked as announced one by one", n)
 	}
 }
 
@@ -1282,121 +1282,22 @@ func oneOffBurst(t *testing.T, n int) {
 	e := newEnv(t)
 	p := &pubs{}
 	e.svc.cfg.Events = p
-	src := e.warmSource("fortigate", "192.168.10.1")
+	src := e.warmSource("nginx", "192.168.10.1")
 	minedFlood(e, src, n)
 	for step := 0; step < 26*12; step++ {
 		e.detect()
 		e.advance(5 * time.Minute)
 	}
-	got := summaries(p)
-	if len(got) != 1 || len(p.events()) != 1 {
-		t.Fatalf("a burst of %d: %d summaries in %d events, want 1", n, len(got), len(p.events()))
+	got := p.events()
+	if len(got) != 1 || !strings.Contains(got[0].What, fmt.Sprintf("and %d more.", n-anomaliesShown)) {
+		t.Fatalf("a burst of %d: %+v, want one event", n, got)
 	}
-	if !strings.Contains(got[0].Title, fmt.Sprintf("%d new kinds of message since", n)) {
-		t.Fatalf("%q", got[0].Title)
-	}
-	// a real new kind after the burst is announced on its own, not hidden behind the covered burst
+	// a real new kind after the burst is announced
 	minedFlood(e, src, n) // the same kinds again are not new
 	e.feed(src, "brandnew kind of line", 1)
 	e.detect()
-	if len(p.events()) != 2 || !strings.Contains(p.events()[1].Title, "brandnew") {
+	if len(p.events()) != 2 || !strings.Contains(p.events()[1].What, "brandnew") {
 		t.Fatalf("the new kind after the burst: %+v", p.events()[1:])
-	}
-}
-
-// A summary says what it carries: spikes only is not "new kinds of message", in the title or the target.
-func TestContract_Events_SummaryTargetFitsWhatItCarries(t *testing.T) {
-	t.Parallel()
-	src := sourceRow{ID: "ls-x", Name: "FW-HQ"}
-	spikes := []anomaly{{Kind: "spike", SourceID: "ls-x", Signature: "s1", Count: 99}, {Kind: "spike", SourceID: "ls-x", Signature: "s2", Count: 50}}
-	ev, target := summaryEvent(src, "2026-11-12T14", spikes, nil, nil, time.UTC)
-	if strings.Contains(ev.Title, "new kinds") || strings.Contains(target, "new") || !strings.Contains(ev.Title, "in the last 24 hours") || ev.Target != target {
-		t.Fatalf("%+v %q", ev, target)
-	}
-	both := append(spikes, anomaly{Kind: "new", SourceID: "ls-x", Signature: "n1", Count: 1, First: t0})
-	ev, target = summaryEvent(src, "2026-11-12T14", both, nil, nil, time.UTC)
-	if !strings.Contains(ev.Title, "1 new kinds of message since") || !strings.Contains(ev.Title, "2 spikes") || !strings.HasSuffix(target, " 2026-11-12T14") {
-		t.Fatalf("%+v %q", ev, target)
-	}
-}
-
-// A real event of the profile is announced alone, in the hour it happens, under a flood of mined kinds and 30 mined spikes.
-func TestContract_Events_RealBoundedEventSurvivesAFloodAndSpikes(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	p := &pubs{}
-	e.svc.cfg.Events = p
-	src, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: "fortigate", Name: "FW-HQ", SenderIP: "192.168.10.1", Proto: "udp", Port: 514})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for d := 0; d <= 3; d++ { // 30 mined kinds of line with a steady baseline
-		*e.clock = t0.Add(time.Duration(d) * 24 * time.Hour)
-		for k := 0; k < 30; k++ {
-			e.feed(src, fmt.Sprintf("steady%s line", letters(k)), 10)
-		}
-	}
-	*e.clock = t0.Add(3*24*time.Hour + 2*time.Hour)
-	for k := 0; k < 30; k++ {
-		e.feed(src, fmt.Sprintf("steady%s line", letters(k)), 300) // 30 spikes
-	}
-	minedFlood(e, src, 600)
-	e.feed(src, realNew, 1)
-	e.detect()
-	alone := 0
-	for _, ev := range p.events() {
-		if strings.Contains(ev.Title, "0100044547") && !strings.Contains(ev.Title, "kinds of message") {
-			alone++
-		}
-	}
-	if alone != 1 {
-		t.Fatalf("the real event was announced alone %d times in %d events", alone, len(p.events()))
-	}
-	got := summaries(p)
-	if len(got) != 1 || !strings.Contains(got[0].Title, "new kinds of message") || !strings.Contains(got[0].Title, "spike") {
-		t.Fatalf("one summary that says what it carries: %+v", got)
-	}
-	if first := p.events()[0]; !strings.Contains(first.Title, "0100044547") { // bounded first
-		t.Fatalf("the first event is %q", first.Title)
-	}
-}
-
-// More bounded signatures than the hour has room for are not lost: room-1 go out one by one, the last place is ONE backlog summary that
-// names the rest, and what is left goes out the next hour (each signature once; never in a mined summary).
-func TestContract_Events_BoundedFloodWaitsForTheNextHour(t *testing.T) {
-	t.Parallel()
-	// 26 signatures of the profile, each aimed at its own address
-	e := newEnv(t)
-	p := &pubs{}
-	e.svc.cfg.Events = p
-	src := e.warmSource("fortigate", "192.168.10.1")
-	for i, n := 0, 500; n < 526; i, n = i+1, n+1 {
-		e.feed(src, fw(n, fmt.Sprintf("198.51.100.%d", i+1)), 2)
-	}
-	e.detect()
-	if len(p.events()) != EventsPerHour || len(summaries(p)) != 0 || eventsAbout(p, "waiting to be announced") != 1 {
-		t.Fatalf("first hour: %d events, %d mined summaries", len(p.events()), len(summaries(p)))
-	}
-	e.advance(61 * time.Minute)
-	e.detect()
-	if len(p.events()) != 27 || len(summaries(p)) != 0 {
-		t.Fatalf("second hour: %d events", len(p.events()))
-	}
-	seen := map[string]bool{}
-	for _, ev := range p.events() {
-		if strings.Contains(ev.Title, "waiting to be announced") {
-			if !strings.HasPrefix(ev.Target, BoundedPrefix+BacklogTarget) || !strings.Contains(ev.Title, "7 more events") {
-				t.Fatalf("the backlog summary: %+v", ev)
-			}
-			continue
-		}
-		if seen[ev.Target] {
-			t.Fatalf("%s announced twice", ev.Target)
-		}
-		seen[ev.Target] = true
-	}
-	if len(seen) != 26 {
-		t.Fatalf("%d different targets: something was announced twice or lost", len(seen))
 	}
 }
 
@@ -1446,13 +1347,13 @@ func TestDetectAsksTheInventoryOnce(t *testing.T) {
 	e.svc.cfg.Events = p
 	var calls atomic.Int32
 	e.svc.cfg.Inventory = countInv{fakeInv{byIP: map[string]Device{"192.168.10.1": {ID: "a-fw", Name: "FW-HQ"}}}, &calls}
-	src := e.warmSource("fortigate", "192.168.10.1")
-	for n := 600; n < 605; n++ {
-		e.feed(src, fw(n, fmt.Sprintf("name-%d", n)), 2)
+	src := e.warmSource("nginx", "192.168.10.1")
+	for n := range 5 {
+		e.feed(src, "the worker "+letters(n)+" stopped", 2)
 	}
 	calls.Store(0) // the sources view of the set-up asked too
 	e.detect()
-	if len(p.events()) != 5 || calls.Load() != 1 {
+	if len(p.events()) != 1 || calls.Load() != 1 {
 		t.Fatalf("%d events, %d inventory calls", len(p.events()), calls.Load())
 	}
 }

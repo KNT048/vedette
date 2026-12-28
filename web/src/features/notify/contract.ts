@@ -63,7 +63,7 @@ export const EmailSignin = z.object({
 })
 export const Quiet = z.object({ enabled: z.boolean(), from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), allow_critical: z.boolean() })
 export const Rules = z.object({ quiet: Quiet })
-export const AlertTriggerId = z.enum(['trap', 'intrusion', 'bad_address', 'log_anomaly', 'unknown_device', 'system']).describe('The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)')
+export const AlertTriggerId = z.enum(['trap', 'intrusion', 'access', 'bad_address', 'log_anomaly', 'unknown_device', 'system']).describe('The incident triggers; the vulnerability trigger is its own type (VulnerabilityTrigger)')
 export const AlertTrigger = z.object({ id: AlertTriggerId, on: z.boolean().describe('Off: the event is still recorded (Incidents, the finding), but no message is sent'), min: RouteSeverity.describe('The lowest severity of this kind that sends a message') })
 export const AlertTriggerView = AlertTrigger.extend({ default_on: z.boolean(), default_min: RouteSeverity })
 export const VulnerabilityTrigger = z.object({ on: z.boolean().describe('Off: the finding is still recorded, but no message is sent') }).describe('The vulnerability trigger: on or off, no lowest severity (a finding alerts only when it is exploited in the wild, and that is always Critical)')
@@ -73,7 +73,7 @@ export const AlertTriggersResponse = z.object({ triggers: z.array(AlertTriggerVi
 export const SystemProblem = z.object({ level: RouteSeverity, title: z.string(), when: z.string().optional().describe('Which case has this level, for a condition with several') }).describe('One condition of Vedette itself that alerts, at one of its levels')
 export const ChannelsResponse = z.object({ system_problems: z.array(SystemProblem).describe('What the trigger "system" holds, from the catalogue of the box, most serious first'), channels: z.array(Channel), quiet: Quiet, triggers: z.array(AlertTriggerView).describe('Which kinds of incident send an alert, and from which severity'), vulnerability_trigger: VulnerabilityTriggerView, email_code_users: z.number().int().describe('Users who sign in with two-step email codes: they cannot sign in while the email channel is off or removed') })
 
-export const IncidentKind = z.string().regex(/^[a-z0-9_]{1,40}$/).describe('What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label')
+export const IncidentKind = z.string().regex(/^[a-z0-9_]{1,40}$/).describe('What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label')
 export const IncidentStatus = z.enum(['new', 'acknowledged', 'resolved'])
 export const SendRecord = z.object({ id: z.string(), channel: ChannelType, to: z.string(), at: iso, ok: z.boolean(), error: z.string().optional(),
   delayed: z.boolean().describe('The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend'),
@@ -87,6 +87,25 @@ export const NotSent = z.object({
 })
 /** Most incidents one bulk change may name (INV-25): the page shows at most 500. */
 export const MAX_BULK_INCIDENTS = 500
+export const AnswerValue = z.enum(['yes', 'no', 'unsure'])
+/** The one question of an incident of kind access. */
+export const IncidentQuestion = z.object({
+  kind: z.enum(['signin', 'scan', 'learned']).describe('signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?'),
+  account: z.string().nullable(), address: z.string().nullable(), source_id: z.string().nullable(), source: z.string().nullable().describe('The name of the log source that saw it'),
+  class: z.enum(['admin', 'vpn', 'server', 'other']).nullable().describe('What the account signed in to'),
+  answer: AnswerValue.nullable().describe('unsure is a mark for the others who read the page: the question stays open'), answered_by: z.string().nullable(), answered_at: iso.nullable(),
+  keeps_open: z.enum(['steps', 'severity']).nullable().describe('Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it'),
+  can_remember: z.boolean().describe('Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source'),
+})
+/** One step of an incident: a sentence the box wrote from what it read, never a raw line. */
+export const IncidentStep = z.object({
+  key: z.string(), at: iso, until: iso.nullable().describe('The latest line, when it stands for several'), count: z.number().int().min(1),
+  type: z.string().regex(/^[a-z_]{1,40}$/), level: Severity.describe('How serious the step is by itself; info = it only says how the rest came about'),
+  text: z.string(), detail: z.string().nullable().describe('What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known'),
+  account: z.string().nullable(), address: z.string().nullable(),
+  source_id: z.string().nullable(), source: z.string().nullable(), line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when it was not saved'),
+  activity: z.string().nullable().describe('In the list of a learned source: the activity row to say "This was not us" about (POST /logs/activity/{id}/not-us); null elsewhere'),
+})
 export const Incident = z.object({
   id: z.string(),
   kind: IncidentKind,
@@ -108,9 +127,17 @@ export const Incident = z.object({
   first_run_summary: z.boolean().describe('Opened in the first 36 hours as a low or medium bad-connection or log incident, so it was told in the hourly first-run summary message instead of its own'),
   sends: z.array(SendRecord),
   not_sent: NotSent.nullable().describe('Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo that)'),
+  question: IncidentQuestion.nullable().describe('kind access: the question it asks, with its answer; null when it asks none'),
+  account: z.string().nullable().describe('kind access: the account of the step that made it as serious as it is'),
+  address: z.string().nullable().describe('kind access: where that person came from'),
+  rev: z.number().int().min(0).describe('kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev'),
+  more_devices: z.number().int().min(0).describe('kind access: devices past those listed'),
+  steps_total: z.number().int().min(0).describe('kind access: how many steps there are'),
 })
 export const Preview = z.object({ channel: ChannelType, subject: z.string().optional(), text: z.string() })
-export const IncidentDetail = z.object({ incident: Incident, previews: z.array(Preview) })
+export const IncidentDetail = z.object({ incident: Incident, previews: z.array(Preview),
+  steps: z.array(IncidentStep).describe('kind access: what happened, in order (at most 200, those of medium or higher always among them); empty for the other kinds'),
+  steps_left_out: z.number().int().min(0).describe('Steps past the 200') })
 export const IncidentsResponse = z.object({ incidents: z.array(Incident) })
 export const HistoryItem = z.object({
   id: z.string(), at: iso, channel: ChannelType, to: z.string(), ok: z.boolean(), error: z.string().optional(),
@@ -164,7 +191,9 @@ const type = z.object({ type: ChannelType })
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/notify/incidents', summary: 'List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities', stories: ['S-ALERT-3'], role: 'viewer', response: IncidentsResponse },
-  { method: 'get', path: '/notify/incidents/{id}', summary: 'Incident details: what happened, content sent per channel, delivery log', stories: ['S-ALERT-3'], role: 'viewer', params: id, response: IncidentDetail, example: { params: { id: 'al-4' } } },
+  { method: 'post', path: '/notify/incidents/{id}/answer', summary: 'Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)', stories: ['S-ALERT-3'], role: 'operator', params: id,
+    body: z.object({ answer: AnswerValue, remember: z.enum(['address', 'account']).optional().describe('With yes: do not ask again about this account from this address, or from any address'), seen_rev: z.number().int().min(0).describe('Incident.rev as the person saw it') }), response: IncidentDetail },
+  { method: 'get', path: '/notify/incidents/{id}', summary: 'Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…) finds its incident', stories: ['S-ALERT-3'], role: 'viewer', params: id, response: IncidentDetail, example: { params: { id: 'al-4' } } },
   { method: 'patch', path: '/notify/incidents/{id}', summary: 'Acknowledge, resolve or reopen an incident, with a note', stories: ['S-ALERT-3'], role: 'operator', params: id, body: z.object({ status: IncidentStatus, note: z.string().max(500).optional() }), response: IncidentDetail },
   { method: 'post', path: '/notify/incidents/status', summary: 'Acknowledge or resolve up to 500 incidents with one note; one audit row per changed incident, all or nothing; resolved incidents keep their state, acknowledging an acknowledged one changes nothing', stories: ['S-ALERT-3'], role: 'operator',
     body: z.object({ ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_BULK_INCIDENTS), status: z.enum(['acknowledged', 'resolved']), note: z.string().max(500).optional() }),

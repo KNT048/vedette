@@ -25,6 +25,17 @@ const kept = {
   oldest_line_at: iso.nullable().describe('Receive time of the oldest stored line of this source; null when none is stored'),
 }
 
+/** What Vedette reads from the lines of a source besides connections: sign-ins, changes, or nothing it knows by name. */
+export const SourceReads = z.enum(['changes', 'signins', 'none'])
+export const SourceCoverage = z.object({
+  reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event'),
+  signin_at: iso.nullable().describe('The latest accepted sign-in read from this source; null when none was seen'),
+  refused_at: iso.nullable().describe('The latest refused sign-in read from this source'),
+  change_at: iso.nullable().describe('The latest change of settings, accounts or logging read from this source'),
+  events_24h: z.number().int().min(0).describe('Lines read as an event in the last 24 hours'),
+  over_24h: z.number().int().min(0).describe('Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold'),
+})
+
 export const LogSource = z.object({
   id: z.string(),
   kind: SourceKind,
@@ -41,6 +52,7 @@ export const LogSource = z.object({
   state: SourceState,
   created_at: iso,
   client_cert_sha256: z.string().nullable().describe('TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex characters); null = the sender is known by its IP address alone'),
+  coverage: SourceCoverage,
   ...SourceStorage.shape,
   ...kept,
 })
@@ -163,6 +175,36 @@ export const EventsResponse = z.object({
   next_cursor: z.string().max(64).nullable().describe('Opaque cursor (API_CONVENTIONS section 4): send it as cursor to search the older lines of the window. null = the whole window was searched'),
 })
 
+// The diary (S-LOG-1): what people and devices did, as Vedette read it from the lines. A row is one act, or many alike in a short time.
+export const ACTIVITY_GROUPS = ['signins', 'refused', 'changes', 'connections'] as const
+export const ActivityItem = z.object({
+  id: z.string(),
+  at: iso.describe('Receive time of its latest line'), first_at: iso.describe('Receive time of its first line'),
+  type: z.string().regex(/^[a-z_]{1,40}$/).describe('What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, snapshot_removed, backup_deleted, listed, scan. An open vocabulary'),
+  ok: z.boolean().nullable().describe('signin: accepted (true) or refused; null for the others'),
+  text: z.string().describe('One plain sentence, written by the box from the fields; never a raw line'),
+  detail: z.string().nullable().describe('What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known'),
+  account: z.string().nullable(), address: z.string().nullable().describe('Where the person came from, never the device that sent the log'),
+  device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
+  source_id: z.string(), source_name: z.string(),
+  count: z.number().int().min(1).describe('How many lines it stands for'),
+  line: z.string().nullable().describe('What GET /logs/lines takes to show the line; null when the source does not save its lines'),
+  story: z.string().nullable().describe('The story it is a step of, when that story is an incident: /incidents/<story> opens it'),
+  weighty: z.boolean().describe('It matters by itself: a new administrator, logging switched off, settings downloaded'),
+  reported: z.boolean().describe('A person said that this was not them'),
+})
+export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0),
+  held_today: z.number().int().min(0).describe('Less serious stories of today that are only in this list: past 100 in a day they are not made incidents. Serious ones always are') })
+export const LinesResponse = z.object({ items: z.array(LogEvent).describe('The stored lines whose id, source and time all match; a line that is no longer kept is left out') })
+/** What a person said is theirs: it is not asked about again until it runs out. */
+export const KnownItem = z.object({
+  id: z.string(), kind: z.enum(['signin', 'scan']).describe('signin: this account signs in from there; scan: this computer is meant to look at the others'),
+  source_id: z.string(), source_name: z.string(), account: z.string().nullable(),
+  address: z.string().nullable().describe('null = from any address'), device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
+  until: iso, created_at: iso, created_by: z.string(),
+})
+export const KnownResponse = z.object({ items: z.array(KnownItem) })
+
 export const SiemFormat = z.enum(['syslog', 'cef', 'json'])
 export const SiemEvent = z.enum(['findings', 'alerts', 'honeypot', 'bad_conn'])
 export const SiemConfig = z.object({
@@ -205,6 +247,14 @@ export const endpoints = defineEndpoints([
     response: IocPairs, example: { query: { window: '7d', q: '', sort: 'last', offset: '0', limit: '25' } } },
   { method: 'get', path: '/logs/events', summary: 'Search stored log events by time range, source and keyword', stories: ['S-LOG-1'], role: 'viewer',
     query: z.object({ window: EventWindow, source: z.string().optional(), q: z.string().max(200).optional(), cursor: z.string().max(64).optional().describe('The next_cursor of a previous answer: search the lines older than it. Only with q (else 400 bad_cursor)') }), response: EventsResponse, example: { query: { window: '24h', source: '', q: '' } } },
+  { method: 'get', path: '/logs/activity', summary: 'What people and devices did, newest first, as read from the lines: sign-ins, refused sign-ins, changes, connections. Paged by offset and limit (at most 200). 400 bad_window', stories: ['S-LOG-1'], role: 'viewer',
+    query: z.object({ window: z.enum(['24h', '7d', '30d']), type: z.enum(ACTIVITY_GROUPS).optional(), source: z.string().max(64).optional(), story: z.string().max(96).optional().describe('Only the steps of this story, whatever the window'), q: z.string().max(200).optional().describe('In the account, the address, the object and the device name'),
+      offset: z.string().regex(/^[0-9]{1,6}$/).optional(), limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('1 to 200 (default 50)') }),
+    response: ActivityResponse, example: { query: { window: '24h', q: '', offset: '0', limit: '50' } } },
+  { method: 'post', path: '/logs/activity/{id}/not-us', summary: 'A person says that this was not them or their company: it becomes a critical incident with what the same person did around it. 409 already_reported', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'operator', params: id, response: null },
+  { method: 'get', path: '/logs/lines', summary: 'The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400 bad_ref', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'viewer', query: z.object({ refs: z.string().min(1).max(8000) }), response: LinesResponse, example: { query: { refs: '1.ls-1.1766650000000' } } },
+  { method: 'get', path: '/logs/known', summary: 'What people said is theirs, which Vedette does not ask about again: sign-ins, and computers meant to look at the others', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'viewer', response: KnownResponse },
+  { method: 'delete', path: '/logs/known/{id}', summary: 'Forget what a person said is theirs: the next one is asked about again', stories: ['S-LOG-1', 'S-ALERT-3'], role: 'operator', params: id, response: null },
   { method: 'put', path: '/logs/sources/{id}/storage', summary: 'Change how a source keeps its lines (id "span" is the mirror port): saved or only read, for how long, in how much space. A shorter time or a lower limit deletes the oldest lines now; turning saving off keeps the stored ones until their time is up. 400 bad_storage_limit, 404 not_found', stories: ['S-LOG-1', 'S-LOG-4'], role: 'admin', params: id, body: SourceStorage, response: SourceStorage },
   { method: 'put', path: '/logs/storage-limit', summary: 'Change the shared limit of the kept logs (every source together): 1 GB to 100,000 GB in bytes, or null for automatic (70% of the space there is for logs). It lowers the automatic limit and never raises it. A limit under what the logs use deletes the oldest lines of the source that keeps the most, down to 90% of it. 400 bad_storage_limit', stories: ['S-LOG-1'], role: 'admin', body: StorageLimit, response: StorageLimit },
   { method: 'get', path: '/logs/siem', summary: 'SIEM forwarding configuration (without the signing key)', stories: ['S-LOG-3'], role: 'admin', response: SiemConfig },

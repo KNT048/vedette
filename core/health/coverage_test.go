@@ -64,6 +64,7 @@ var coveredBy = map[string]string{
 	"job logs/anomaly":                    "job",
 	"job logs/purge":                      "job, lasting",
 	"job logs/siem":                       "job, lasting",
+	"job logs/stories":                    "job, lasting",
 	"job logs/syslog":                     "job, lasting",
 	"job mitigation/load-packs":           "job",
 	"job notify/autoclose":                "job",

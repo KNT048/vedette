@@ -71322,6 +71322,7 @@ type DetectionGetDetectionOverviewOKKindsItemKind string
 
 const (
 	DetectionGetDetectionOverviewOKKindsItemKindTrap          DetectionGetDetectionOverviewOKKindsItemKind = "trap"
+	DetectionGetDetectionOverviewOKKindsItemKindAccess        DetectionGetDetectionOverviewOKKindsItemKind = "access"
 	DetectionGetDetectionOverviewOKKindsItemKindBadAddress    DetectionGetDetectionOverviewOKKindsItemKind = "bad_address"
 	DetectionGetDetectionOverviewOKKindsItemKindLogAnomaly    DetectionGetDetectionOverviewOKKindsItemKind = "log_anomaly"
 	DetectionGetDetectionOverviewOKKindsItemKindUnknownDevice DetectionGetDetectionOverviewOKKindsItemKind = "unknown_device"
@@ -71332,6 +71333,7 @@ const (
 func (DetectionGetDetectionOverviewOKKindsItemKind) AllValues() []DetectionGetDetectionOverviewOKKindsItemKind {
 	return []DetectionGetDetectionOverviewOKKindsItemKind{
 		DetectionGetDetectionOverviewOKKindsItemKindTrap,
+		DetectionGetDetectionOverviewOKKindsItemKindAccess,
 		DetectionGetDetectionOverviewOKKindsItemKindBadAddress,
 		DetectionGetDetectionOverviewOKKindsItemKindLogAnomaly,
 		DetectionGetDetectionOverviewOKKindsItemKindUnknownDevice,
@@ -71343,6 +71345,8 @@ func (DetectionGetDetectionOverviewOKKindsItemKind) AllValues() []DetectionGetDe
 func (s DetectionGetDetectionOverviewOKKindsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case DetectionGetDetectionOverviewOKKindsItemKindTrap:
+		return []byte(s), nil
+	case DetectionGetDetectionOverviewOKKindsItemKindAccess:
 		return []byte(s), nil
 	case DetectionGetDetectionOverviewOKKindsItemKindBadAddress:
 		return []byte(s), nil
@@ -71362,6 +71366,9 @@ func (s *DetectionGetDetectionOverviewOKKindsItemKind) UnmarshalText(data []byte
 	switch DetectionGetDetectionOverviewOKKindsItemKind(data) {
 	case DetectionGetDetectionOverviewOKKindsItemKindTrap:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindTrap
+		return nil
+	case DetectionGetDetectionOverviewOKKindsItemKindAccess:
+		*s = DetectionGetDetectionOverviewOKKindsItemKindAccess
 		return nil
 	case DetectionGetDetectionOverviewOKKindsItemKindBadAddress:
 		*s = DetectionGetDetectionOverviewOKKindsItemKindBadAddress
@@ -221416,8 +221423,383 @@ func (s *InventoryPutInventorySnmpDevicesIDReqVersion) UnmarshalText(data []byte
 	}
 }
 
+// LogsDeleteLogsKnownIDNoContent is response for LogsDeleteLogsKnownID operation.
+type LogsDeleteLogsKnownIDNoContent struct{}
+
 // LogsDeleteLogsSourcesIDNoContent is response for LogsDeleteLogsSourcesID operation.
 type LogsDeleteLogsSourcesIDNoContent struct{}
+
+type LogsGetLogsActivityOK struct {
+	// Less serious stories of today that are only in this list: past 100 in a day they are not made
+	// incidents. Serious ones always are.
+	HeldToday int                              `json:"held_today"`
+	Items     []LogsGetLogsActivityOKItemsItem `json:"items"`
+	Total     int                              `json:"total"`
+}
+
+// GetHeldToday returns the value of HeldToday.
+func (s *LogsGetLogsActivityOK) GetHeldToday() int {
+	return s.HeldToday
+}
+
+// GetItems returns the value of Items.
+func (s *LogsGetLogsActivityOK) GetItems() []LogsGetLogsActivityOKItemsItem {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *LogsGetLogsActivityOK) GetTotal() int {
+	return s.Total
+}
+
+// SetHeldToday sets the value of HeldToday.
+func (s *LogsGetLogsActivityOK) SetHeldToday(val int) {
+	s.HeldToday = val
+}
+
+// SetItems sets the value of Items.
+func (s *LogsGetLogsActivityOK) SetItems(val []LogsGetLogsActivityOKItemsItem) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *LogsGetLogsActivityOK) SetTotal(val int) {
+	s.Total = val
+}
+
+type LogsGetLogsActivityOKItemsItem struct {
+	Account NilString `json:"account"`
+	// Where the person came from, never the device that sent the log.
+	Address NilString `json:"address"`
+	// Receive time of its latest line.
+	At time.Time `json:"at"`
+	// How many lines it stands for.
+	Count int `json:"count"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of the line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	// The one inventory device with that address.
+	Device NilLogsGetLogsActivityOKItemsItemDevice `json:"device"`
+	// Receive time of its first line.
+	FirstAt time.Time `json:"first_at"`
+	ID      string    `json:"id"`
+	// What GET /logs/lines takes to show the line; null when the source does not save its lines.
+	Line NilString `json:"line"`
+	// Signin: accepted (true) or refused; null for the others.
+	Ok NilBool `json:"ok"`
+	// A person said that this was not them.
+	Reported   bool   `json:"reported"`
+	SourceID   string `json:"source_id"`
+	SourceName string `json:"source_name"`
+	// The story it is a step of, when that story is an incident: /incidents/ opens it.
+	Story NilString `json:"story"`
+	// One plain sentence, written by the box from the fields; never a raw line.
+	Text string `json:"text"`
+	// What it is: signin, signout, session, account_added, account_rights, settings_changed,
+	// access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off,
+	// snapshot_removed, backup_deleted, listed, scan. An open vocabulary.
+	Type string `json:"type"`
+	// It matters by itself: a new administrator, logging switched off, settings downloaded.
+	Weighty bool `json:"weighty"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsGetLogsActivityOKItemsItem) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *LogsGetLogsActivityOKItemsItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsActivityOKItemsItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetCount returns the value of Count.
+func (s *LogsGetLogsActivityOKItemsItem) GetCount() int {
+	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *LogsGetLogsActivityOKItemsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetDevice returns the value of Device.
+func (s *LogsGetLogsActivityOKItemsItem) GetDevice() NilLogsGetLogsActivityOKItemsItemDevice {
+	return s.Device
+}
+
+// GetFirstAt returns the value of FirstAt.
+func (s *LogsGetLogsActivityOKItemsItem) GetFirstAt() time.Time {
+	return s.FirstAt
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsActivityOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetLine returns the value of Line.
+func (s *LogsGetLogsActivityOKItemsItem) GetLine() NilString {
+	return s.Line
+}
+
+// GetOk returns the value of Ok.
+func (s *LogsGetLogsActivityOKItemsItem) GetOk() NilBool {
+	return s.Ok
+}
+
+// GetReported returns the value of Reported.
+func (s *LogsGetLogsActivityOKItemsItem) GetReported() bool {
+	return s.Reported
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *LogsGetLogsActivityOKItemsItem) GetSourceID() string {
+	return s.SourceID
+}
+
+// GetSourceName returns the value of SourceName.
+func (s *LogsGetLogsActivityOKItemsItem) GetSourceName() string {
+	return s.SourceName
+}
+
+// GetStory returns the value of Story.
+func (s *LogsGetLogsActivityOKItemsItem) GetStory() NilString {
+	return s.Story
+}
+
+// GetText returns the value of Text.
+func (s *LogsGetLogsActivityOKItemsItem) GetText() string {
+	return s.Text
+}
+
+// GetType returns the value of Type.
+func (s *LogsGetLogsActivityOKItemsItem) GetType() string {
+	return s.Type
+}
+
+// GetWeighty returns the value of Weighty.
+func (s *LogsGetLogsActivityOKItemsItem) GetWeighty() bool {
+	return s.Weighty
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsGetLogsActivityOKItemsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *LogsGetLogsActivityOKItemsItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsActivityOKItemsItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCount sets the value of Count.
+func (s *LogsGetLogsActivityOKItemsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *LogsGetLogsActivityOKItemsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetDevice sets the value of Device.
+func (s *LogsGetLogsActivityOKItemsItem) SetDevice(val NilLogsGetLogsActivityOKItemsItemDevice) {
+	s.Device = val
+}
+
+// SetFirstAt sets the value of FirstAt.
+func (s *LogsGetLogsActivityOKItemsItem) SetFirstAt(val time.Time) {
+	s.FirstAt = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsActivityOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLine sets the value of Line.
+func (s *LogsGetLogsActivityOKItemsItem) SetLine(val NilString) {
+	s.Line = val
+}
+
+// SetOk sets the value of Ok.
+func (s *LogsGetLogsActivityOKItemsItem) SetOk(val NilBool) {
+	s.Ok = val
+}
+
+// SetReported sets the value of Reported.
+func (s *LogsGetLogsActivityOKItemsItem) SetReported(val bool) {
+	s.Reported = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *LogsGetLogsActivityOKItemsItem) SetSourceID(val string) {
+	s.SourceID = val
+}
+
+// SetSourceName sets the value of SourceName.
+func (s *LogsGetLogsActivityOKItemsItem) SetSourceName(val string) {
+	s.SourceName = val
+}
+
+// SetStory sets the value of Story.
+func (s *LogsGetLogsActivityOKItemsItem) SetStory(val NilString) {
+	s.Story = val
+}
+
+// SetText sets the value of Text.
+func (s *LogsGetLogsActivityOKItemsItem) SetText(val string) {
+	s.Text = val
+}
+
+// SetType sets the value of Type.
+func (s *LogsGetLogsActivityOKItemsItem) SetType(val string) {
+	s.Type = val
+}
+
+// SetWeighty sets the value of Weighty.
+func (s *LogsGetLogsActivityOKItemsItem) SetWeighty(val bool) {
+	s.Weighty = val
+}
+
+type LogsGetLogsActivityOKItemsItemDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsActivityOKItemsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *LogsGetLogsActivityOKItemsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsActivityOKItemsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *LogsGetLogsActivityOKItemsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type LogsGetLogsActivityType string
+
+const (
+	LogsGetLogsActivityTypeSignins     LogsGetLogsActivityType = "signins"
+	LogsGetLogsActivityTypeRefused     LogsGetLogsActivityType = "refused"
+	LogsGetLogsActivityTypeChanges     LogsGetLogsActivityType = "changes"
+	LogsGetLogsActivityTypeConnections LogsGetLogsActivityType = "connections"
+)
+
+// AllValues returns all LogsGetLogsActivityType values.
+func (LogsGetLogsActivityType) AllValues() []LogsGetLogsActivityType {
+	return []LogsGetLogsActivityType{
+		LogsGetLogsActivityTypeSignins,
+		LogsGetLogsActivityTypeRefused,
+		LogsGetLogsActivityTypeChanges,
+		LogsGetLogsActivityTypeConnections,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsActivityType) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsActivityTypeSignins:
+		return []byte(s), nil
+	case LogsGetLogsActivityTypeRefused:
+		return []byte(s), nil
+	case LogsGetLogsActivityTypeChanges:
+		return []byte(s), nil
+	case LogsGetLogsActivityTypeConnections:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsActivityType) UnmarshalText(data []byte) error {
+	switch LogsGetLogsActivityType(data) {
+	case LogsGetLogsActivityTypeSignins:
+		*s = LogsGetLogsActivityTypeSignins
+		return nil
+	case LogsGetLogsActivityTypeRefused:
+		*s = LogsGetLogsActivityTypeRefused
+		return nil
+	case LogsGetLogsActivityTypeChanges:
+		*s = LogsGetLogsActivityTypeChanges
+		return nil
+	case LogsGetLogsActivityTypeConnections:
+		*s = LogsGetLogsActivityTypeConnections
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsActivityWindow string
+
+const (
+	LogsGetLogsActivityWindow24h LogsGetLogsActivityWindow = "24h"
+	LogsGetLogsActivityWindow7d  LogsGetLogsActivityWindow = "7d"
+	LogsGetLogsActivityWindow30d LogsGetLogsActivityWindow = "30d"
+)
+
+// AllValues returns all LogsGetLogsActivityWindow values.
+func (LogsGetLogsActivityWindow) AllValues() []LogsGetLogsActivityWindow {
+	return []LogsGetLogsActivityWindow{
+		LogsGetLogsActivityWindow24h,
+		LogsGetLogsActivityWindow7d,
+		LogsGetLogsActivityWindow30d,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsActivityWindow) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsActivityWindow24h:
+		return []byte(s), nil
+	case LogsGetLogsActivityWindow7d:
+		return []byte(s), nil
+	case LogsGetLogsActivityWindow30d:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsActivityWindow) UnmarshalText(data []byte) error {
+	switch LogsGetLogsActivityWindow(data) {
+	case LogsGetLogsActivityWindow24h:
+		*s = LogsGetLogsActivityWindow24h
+		return nil
+	case LogsGetLogsActivityWindow7d:
+		*s = LogsGetLogsActivityWindow7d
+		return nil
+	case LogsGetLogsActivityWindow30d:
+		*s = LogsGetLogsActivityWindow30d
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type LogsGetLogsBadConnectionsOK struct {
 	// Hits in the range, whatever the search.
@@ -222394,6 +222776,313 @@ func (s *LogsGetLogsEventsWindow) UnmarshalText(data []byte) error {
 	}
 }
 
+type LogsGetLogsKnownOK struct {
+	Items []LogsGetLogsKnownOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *LogsGetLogsKnownOK) GetItems() []LogsGetLogsKnownOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *LogsGetLogsKnownOK) SetItems(val []LogsGetLogsKnownOKItemsItem) {
+	s.Items = val
+}
+
+type LogsGetLogsKnownOKItemsItem struct {
+	Account NilString `json:"account"`
+	// Null = from any address.
+	Address   NilString `json:"address"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by"`
+	// The one inventory device with that address.
+	Device NilLogsGetLogsKnownOKItemsItemDevice `json:"device"`
+	ID     string                               `json:"id"`
+	// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+	Kind       LogsGetLogsKnownOKItemsItemKind `json:"kind"`
+	SourceID   string                          `json:"source_id"`
+	SourceName string                          `json:"source_name"`
+	Until      time.Time                       `json:"until"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsGetLogsKnownOKItemsItem) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *LogsGetLogsKnownOKItemsItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *LogsGetLogsKnownOKItemsItem) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *LogsGetLogsKnownOKItemsItem) GetCreatedBy() string {
+	return s.CreatedBy
+}
+
+// GetDevice returns the value of Device.
+func (s *LogsGetLogsKnownOKItemsItem) GetDevice() NilLogsGetLogsKnownOKItemsItemDevice {
+	return s.Device
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsKnownOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *LogsGetLogsKnownOKItemsItem) GetKind() LogsGetLogsKnownOKItemsItemKind {
+	return s.Kind
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *LogsGetLogsKnownOKItemsItem) GetSourceID() string {
+	return s.SourceID
+}
+
+// GetSourceName returns the value of SourceName.
+func (s *LogsGetLogsKnownOKItemsItem) GetSourceName() string {
+	return s.SourceName
+}
+
+// GetUntil returns the value of Until.
+func (s *LogsGetLogsKnownOKItemsItem) GetUntil() time.Time {
+	return s.Until
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsGetLogsKnownOKItemsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *LogsGetLogsKnownOKItemsItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *LogsGetLogsKnownOKItemsItem) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *LogsGetLogsKnownOKItemsItem) SetCreatedBy(val string) {
+	s.CreatedBy = val
+}
+
+// SetDevice sets the value of Device.
+func (s *LogsGetLogsKnownOKItemsItem) SetDevice(val NilLogsGetLogsKnownOKItemsItemDevice) {
+	s.Device = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsKnownOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *LogsGetLogsKnownOKItemsItem) SetKind(val LogsGetLogsKnownOKItemsItemKind) {
+	s.Kind = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *LogsGetLogsKnownOKItemsItem) SetSourceID(val string) {
+	s.SourceID = val
+}
+
+// SetSourceName sets the value of SourceName.
+func (s *LogsGetLogsKnownOKItemsItem) SetSourceName(val string) {
+	s.SourceName = val
+}
+
+// SetUntil sets the value of Until.
+func (s *LogsGetLogsKnownOKItemsItem) SetUntil(val time.Time) {
+	s.Until = val
+}
+
+type LogsGetLogsKnownOKItemsItemDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsKnownOKItemsItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *LogsGetLogsKnownOKItemsItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsKnownOKItemsItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *LogsGetLogsKnownOKItemsItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+type LogsGetLogsKnownOKItemsItemKind string
+
+const (
+	LogsGetLogsKnownOKItemsItemKindSignin LogsGetLogsKnownOKItemsItemKind = "signin"
+	LogsGetLogsKnownOKItemsItemKindScan   LogsGetLogsKnownOKItemsItemKind = "scan"
+)
+
+// AllValues returns all LogsGetLogsKnownOKItemsItemKind values.
+func (LogsGetLogsKnownOKItemsItemKind) AllValues() []LogsGetLogsKnownOKItemsItemKind {
+	return []LogsGetLogsKnownOKItemsItemKind{
+		LogsGetLogsKnownOKItemsItemKindSignin,
+		LogsGetLogsKnownOKItemsItemKindScan,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsKnownOKItemsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsKnownOKItemsItemKindSignin:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindScan:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsKnownOKItemsItemKind) UnmarshalText(data []byte) error {
+	switch LogsGetLogsKnownOKItemsItemKind(data) {
+	case LogsGetLogsKnownOKItemsItemKindSignin:
+		*s = LogsGetLogsKnownOKItemsItemKindSignin
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindScan:
+		*s = LogsGetLogsKnownOKItemsItemKindScan
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsLinesOK struct {
+	// The stored lines whose id, source and time all match; a line that is no longer kept is left out.
+	Items []LogsGetLogsLinesOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *LogsGetLogsLinesOK) GetItems() []LogsGetLogsLinesOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *LogsGetLogsLinesOK) SetItems(val []LogsGetLogsLinesOKItemsItem) {
+	s.Items = val
+}
+
+type LogsGetLogsLinesOKItemsItem struct {
+	// The program the header names (sshd, CRON, …); null when it does not say.
+	App NilString `json:"app"`
+	// The sending host the syslog header names (RFC 5424 or 3164); null when it does not say.
+	Host NilString `json:"host"`
+	ID   string    `json:"id"`
+	// The line as stored: what search and evidence use.
+	Line string `json:"line"`
+	// The line without its syslog header (no "<38>Nov 13 …"); the whole line when it has none.
+	Message    string    `json:"message"`
+	SourceID   string    `json:"source_id"`
+	SourceName string    `json:"source_name"`
+	Ts         time.Time `json:"ts"`
+}
+
+// GetApp returns the value of App.
+func (s *LogsGetLogsLinesOKItemsItem) GetApp() NilString {
+	return s.App
+}
+
+// GetHost returns the value of Host.
+func (s *LogsGetLogsLinesOKItemsItem) GetHost() NilString {
+	return s.Host
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsLinesOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetLine returns the value of Line.
+func (s *LogsGetLogsLinesOKItemsItem) GetLine() string {
+	return s.Line
+}
+
+// GetMessage returns the value of Message.
+func (s *LogsGetLogsLinesOKItemsItem) GetMessage() string {
+	return s.Message
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *LogsGetLogsLinesOKItemsItem) GetSourceID() string {
+	return s.SourceID
+}
+
+// GetSourceName returns the value of SourceName.
+func (s *LogsGetLogsLinesOKItemsItem) GetSourceName() string {
+	return s.SourceName
+}
+
+// GetTs returns the value of Ts.
+func (s *LogsGetLogsLinesOKItemsItem) GetTs() time.Time {
+	return s.Ts
+}
+
+// SetApp sets the value of App.
+func (s *LogsGetLogsLinesOKItemsItem) SetApp(val NilString) {
+	s.App = val
+}
+
+// SetHost sets the value of Host.
+func (s *LogsGetLogsLinesOKItemsItem) SetHost(val NilString) {
+	s.Host = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsLinesOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLine sets the value of Line.
+func (s *LogsGetLogsLinesOKItemsItem) SetLine(val string) {
+	s.Line = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LogsGetLogsLinesOKItemsItem) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *LogsGetLogsLinesOKItemsItem) SetSourceID(val string) {
+	s.SourceID = val
+}
+
+// SetSourceName sets the value of SourceName.
+func (s *LogsGetLogsLinesOKItemsItem) SetSourceName(val string) {
+	s.SourceName = val
+}
+
+// SetTs sets the value of Ts.
+func (s *LogsGetLogsLinesOKItemsItem) SetTs(val time.Time) {
+	s.Ts = val
+}
+
 type LogsGetLogsSiemOK struct {
 	Enabled  bool                          `json:"enabled"`
 	Events   []LogsGetLogsSiemOKEventsItem `json:"events"`
@@ -223331,9 +224020,10 @@ type LogsGetLogsSourcesOKSourcesItem struct {
 	AssetVia NilLogsGetLogsSourcesOKSourcesItemAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString `json:"client_cert_sha256"`
-	CreatedAt        time.Time `json:"created_at"`
-	ID               string    `json:"id"`
+	ClientCertSHA256 NilString                               `json:"client_cert_sha256"`
+	Coverage         LogsGetLogsSourcesOKSourcesItemCoverage `json:"coverage"`
+	CreatedAt        time.Time                               `json:"created_at"`
+	ID               string                                  `json:"id"`
 	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
 	KeepHours LogsGetLogsSourcesOKSourcesItemKeepHours `json:"keep_hours"`
 	// About how much disk space the stored lines of this source take now.
@@ -223379,6 +224069,11 @@ func (s *LogsGetLogsSourcesOKSourcesItem) GetAssetVia() NilLogsGetLogsSourcesOKS
 // GetClientCertSHA256 returns the value of ClientCertSHA256.
 func (s *LogsGetLogsSourcesOKSourcesItem) GetClientCertSHA256() NilString {
 	return s.ClientCertSHA256
+}
+
+// GetCoverage returns the value of Coverage.
+func (s *LogsGetLogsSourcesOKSourcesItem) GetCoverage() LogsGetLogsSourcesOKSourcesItemCoverage {
+	return s.Coverage
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -223479,6 +224174,11 @@ func (s *LogsGetLogsSourcesOKSourcesItem) SetAssetVia(val NilLogsGetLogsSourcesO
 // SetClientCertSHA256 sets the value of ClientCertSHA256.
 func (s *LogsGetLogsSourcesOKSourcesItem) SetClientCertSHA256(val NilString) {
 	s.ClientCertSHA256 = val
+}
+
+// SetCoverage sets the value of Coverage.
+func (s *LogsGetLogsSourcesOKSourcesItem) SetCoverage(val LogsGetLogsSourcesOKSourcesItemCoverage) {
+	s.Coverage = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -223654,6 +224354,133 @@ func (s *LogsGetLogsSourcesOKSourcesItemAssetVia) UnmarshalText(data []byte) err
 	switch LogsGetLogsSourcesOKSourcesItemAssetVia(data) {
 	case LogsGetLogsSourcesOKSourcesItemAssetViaSnmpRead:
 		*s = LogsGetLogsSourcesOKSourcesItemAssetViaSnmpRead
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesOKSourcesItemCoverage struct {
+	// The latest change of settings, accounts or logging read from this source.
+	ChangeAt NilDateTime `json:"change_at"`
+	// Lines read as an event in the last 24 hours.
+	Events24h int `json:"events_24h"`
+	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
+	// day may hold.
+	Over24h int `json:"over_24h"`
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
+	Reads LogsGetLogsSourcesOKSourcesItemCoverageReads `json:"reads"`
+	// The latest refused sign-in read from this source.
+	RefusedAt NilDateTime `json:"refused_at"`
+	// The latest accepted sign-in read from this source; null when none was seen.
+	SigninAt NilDateTime `json:"signin_at"`
+}
+
+// GetChangeAt returns the value of ChangeAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetChangeAt() NilDateTime {
+	return s.ChangeAt
+}
+
+// GetEvents24h returns the value of Events24h.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetEvents24h() int {
+	return s.Events24h
+}
+
+// GetOver24h returns the value of Over24h.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetOver24h() int {
+	return s.Over24h
+}
+
+// GetReads returns the value of Reads.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetReads() LogsGetLogsSourcesOKSourcesItemCoverageReads {
+	return s.Reads
+}
+
+// GetRefusedAt returns the value of RefusedAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetRefusedAt() NilDateTime {
+	return s.RefusedAt
+}
+
+// GetSigninAt returns the value of SigninAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetSigninAt() NilDateTime {
+	return s.SigninAt
+}
+
+// SetChangeAt sets the value of ChangeAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetChangeAt(val NilDateTime) {
+	s.ChangeAt = val
+}
+
+// SetEvents24h sets the value of Events24h.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetEvents24h(val int) {
+	s.Events24h = val
+}
+
+// SetOver24h sets the value of Over24h.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetOver24h(val int) {
+	s.Over24h = val
+}
+
+// SetReads sets the value of Reads.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetReads(val LogsGetLogsSourcesOKSourcesItemCoverageReads) {
+	s.Reads = val
+}
+
+// SetRefusedAt sets the value of RefusedAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetRefusedAt(val NilDateTime) {
+	s.RefusedAt = val
+}
+
+// SetSigninAt sets the value of SigninAt.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetSigninAt(val NilDateTime) {
+	s.SigninAt = val
+}
+
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
+type LogsGetLogsSourcesOKSourcesItemCoverageReads string
+
+const (
+	LogsGetLogsSourcesOKSourcesItemCoverageReadsChanges LogsGetLogsSourcesOKSourcesItemCoverageReads = "changes"
+	LogsGetLogsSourcesOKSourcesItemCoverageReadsSignins LogsGetLogsSourcesOKSourcesItemCoverageReads = "signins"
+	LogsGetLogsSourcesOKSourcesItemCoverageReadsNone    LogsGetLogsSourcesOKSourcesItemCoverageReads = "none"
+)
+
+// AllValues returns all LogsGetLogsSourcesOKSourcesItemCoverageReads values.
+func (LogsGetLogsSourcesOKSourcesItemCoverageReads) AllValues() []LogsGetLogsSourcesOKSourcesItemCoverageReads {
+	return []LogsGetLogsSourcesOKSourcesItemCoverageReads{
+		LogsGetLogsSourcesOKSourcesItemCoverageReadsChanges,
+		LogsGetLogsSourcesOKSourcesItemCoverageReadsSignins,
+		LogsGetLogsSourcesOKSourcesItemCoverageReadsNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesOKSourcesItemCoverageReads) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsChanges:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsSignins:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverageReads) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesOKSourcesItemCoverageReads(data) {
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsChanges:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageReadsChanges
+		return nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsSignins:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageReadsSignins
+		return nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageReadsNone:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageReadsNone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -224362,6 +225189,9 @@ func (s *LogsGetLogsUnknownSendersOKItemsItemProto) UnmarshalText(data []byte) e
 	}
 }
 
+// LogsPostLogsActivityIDNotUsNoContent is response for LogsPostLogsActivityIDNotUs operation.
+type LogsPostLogsActivityIDNotUsNoContent struct{}
+
 type LogsPostLogsSiemTestOK struct {
 	At     time.Time `json:"at"`
 	Detail string    `json:"detail"`
@@ -224410,9 +225240,10 @@ type LogsPostLogsSourcesCreated struct {
 	AssetVia NilLogsPostLogsSourcesCreatedAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString `json:"client_cert_sha256"`
-	CreatedAt        time.Time `json:"created_at"`
-	ID               string    `json:"id"`
+	ClientCertSHA256 NilString                          `json:"client_cert_sha256"`
+	Coverage         LogsPostLogsSourcesCreatedCoverage `json:"coverage"`
+	CreatedAt        time.Time                          `json:"created_at"`
+	ID               string                             `json:"id"`
 	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
 	KeepHours LogsPostLogsSourcesCreatedKeepHours `json:"keep_hours"`
 	// About how much disk space the stored lines of this source take now.
@@ -224458,6 +225289,11 @@ func (s *LogsPostLogsSourcesCreated) GetAssetVia() NilLogsPostLogsSourcesCreated
 // GetClientCertSHA256 returns the value of ClientCertSHA256.
 func (s *LogsPostLogsSourcesCreated) GetClientCertSHA256() NilString {
 	return s.ClientCertSHA256
+}
+
+// GetCoverage returns the value of Coverage.
+func (s *LogsPostLogsSourcesCreated) GetCoverage() LogsPostLogsSourcesCreatedCoverage {
+	return s.Coverage
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -224558,6 +225394,11 @@ func (s *LogsPostLogsSourcesCreated) SetAssetVia(val NilLogsPostLogsSourcesCreat
 // SetClientCertSHA256 sets the value of ClientCertSHA256.
 func (s *LogsPostLogsSourcesCreated) SetClientCertSHA256(val NilString) {
 	s.ClientCertSHA256 = val
+}
+
+// SetCoverage sets the value of Coverage.
+func (s *LogsPostLogsSourcesCreated) SetCoverage(val LogsPostLogsSourcesCreatedCoverage) {
+	s.Coverage = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -224733,6 +225574,133 @@ func (s *LogsPostLogsSourcesCreatedAssetVia) UnmarshalText(data []byte) error {
 	switch LogsPostLogsSourcesCreatedAssetVia(data) {
 	case LogsPostLogsSourcesCreatedAssetViaSnmpRead:
 		*s = LogsPostLogsSourcesCreatedAssetViaSnmpRead
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesCreatedCoverage struct {
+	// The latest change of settings, accounts or logging read from this source.
+	ChangeAt NilDateTime `json:"change_at"`
+	// Lines read as an event in the last 24 hours.
+	Events24h int `json:"events_24h"`
+	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
+	// day may hold.
+	Over24h int `json:"over_24h"`
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
+	Reads LogsPostLogsSourcesCreatedCoverageReads `json:"reads"`
+	// The latest refused sign-in read from this source.
+	RefusedAt NilDateTime `json:"refused_at"`
+	// The latest accepted sign-in read from this source; null when none was seen.
+	SigninAt NilDateTime `json:"signin_at"`
+}
+
+// GetChangeAt returns the value of ChangeAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetChangeAt() NilDateTime {
+	return s.ChangeAt
+}
+
+// GetEvents24h returns the value of Events24h.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetEvents24h() int {
+	return s.Events24h
+}
+
+// GetOver24h returns the value of Over24h.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetOver24h() int {
+	return s.Over24h
+}
+
+// GetReads returns the value of Reads.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetReads() LogsPostLogsSourcesCreatedCoverageReads {
+	return s.Reads
+}
+
+// GetRefusedAt returns the value of RefusedAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetRefusedAt() NilDateTime {
+	return s.RefusedAt
+}
+
+// GetSigninAt returns the value of SigninAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetSigninAt() NilDateTime {
+	return s.SigninAt
+}
+
+// SetChangeAt sets the value of ChangeAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetChangeAt(val NilDateTime) {
+	s.ChangeAt = val
+}
+
+// SetEvents24h sets the value of Events24h.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetEvents24h(val int) {
+	s.Events24h = val
+}
+
+// SetOver24h sets the value of Over24h.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetOver24h(val int) {
+	s.Over24h = val
+}
+
+// SetReads sets the value of Reads.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetReads(val LogsPostLogsSourcesCreatedCoverageReads) {
+	s.Reads = val
+}
+
+// SetRefusedAt sets the value of RefusedAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetRefusedAt(val NilDateTime) {
+	s.RefusedAt = val
+}
+
+// SetSigninAt sets the value of SigninAt.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetSigninAt(val NilDateTime) {
+	s.SigninAt = val
+}
+
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
+type LogsPostLogsSourcesCreatedCoverageReads string
+
+const (
+	LogsPostLogsSourcesCreatedCoverageReadsChanges LogsPostLogsSourcesCreatedCoverageReads = "changes"
+	LogsPostLogsSourcesCreatedCoverageReadsSignins LogsPostLogsSourcesCreatedCoverageReads = "signins"
+	LogsPostLogsSourcesCreatedCoverageReadsNone    LogsPostLogsSourcesCreatedCoverageReads = "none"
+)
+
+// AllValues returns all LogsPostLogsSourcesCreatedCoverageReads values.
+func (LogsPostLogsSourcesCreatedCoverageReads) AllValues() []LogsPostLogsSourcesCreatedCoverageReads {
+	return []LogsPostLogsSourcesCreatedCoverageReads{
+		LogsPostLogsSourcesCreatedCoverageReadsChanges,
+		LogsPostLogsSourcesCreatedCoverageReadsSignins,
+		LogsPostLogsSourcesCreatedCoverageReadsNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesCreatedCoverageReads) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesCreatedCoverageReadsChanges:
+		return []byte(s), nil
+	case LogsPostLogsSourcesCreatedCoverageReadsSignins:
+		return []byte(s), nil
+	case LogsPostLogsSourcesCreatedCoverageReadsNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesCreatedCoverageReads) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesCreatedCoverageReads(data) {
+	case LogsPostLogsSourcesCreatedCoverageReadsChanges:
+		*s = LogsPostLogsSourcesCreatedCoverageReadsChanges
+		return nil
+	case LogsPostLogsSourcesCreatedCoverageReadsSignins:
+		*s = LogsPostLogsSourcesCreatedCoverageReadsSignins
+		return nil
+	case LogsPostLogsSourcesCreatedCoverageReadsNone:
+		*s = LogsPostLogsSourcesCreatedCoverageReadsNone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -226439,9 +227407,10 @@ type LogsPutLogsSourcesIDOK struct {
 	AssetVia NilLogsPutLogsSourcesIDOKAssetVia `json:"asset_via"`
 	// TLS sources only: the SHA-256 of the client certificate the device must present (64 lowercase hex
 	// characters); null = the sender is known by its IP address alone.
-	ClientCertSHA256 NilString `json:"client_cert_sha256"`
-	CreatedAt        time.Time `json:"created_at"`
-	ID               string    `json:"id"`
+	ClientCertSHA256 NilString                      `json:"client_cert_sha256"`
+	Coverage         LogsPutLogsSourcesIDOKCoverage `json:"coverage"`
+	CreatedAt        time.Time                      `json:"created_at"`
+	ID               string                         `json:"id"`
 	// How long a stored line is kept: 24 hours, 7, 30, 90 or 180 days.
 	KeepHours LogsPutLogsSourcesIDOKKeepHours `json:"keep_hours"`
 	// About how much disk space the stored lines of this source take now.
@@ -226487,6 +227456,11 @@ func (s *LogsPutLogsSourcesIDOK) GetAssetVia() NilLogsPutLogsSourcesIDOKAssetVia
 // GetClientCertSHA256 returns the value of ClientCertSHA256.
 func (s *LogsPutLogsSourcesIDOK) GetClientCertSHA256() NilString {
 	return s.ClientCertSHA256
+}
+
+// GetCoverage returns the value of Coverage.
+func (s *LogsPutLogsSourcesIDOK) GetCoverage() LogsPutLogsSourcesIDOKCoverage {
+	return s.Coverage
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -226587,6 +227561,11 @@ func (s *LogsPutLogsSourcesIDOK) SetAssetVia(val NilLogsPutLogsSourcesIDOKAssetV
 // SetClientCertSHA256 sets the value of ClientCertSHA256.
 func (s *LogsPutLogsSourcesIDOK) SetClientCertSHA256(val NilString) {
 	s.ClientCertSHA256 = val
+}
+
+// SetCoverage sets the value of Coverage.
+func (s *LogsPutLogsSourcesIDOK) SetCoverage(val LogsPutLogsSourcesIDOKCoverage) {
+	s.Coverage = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -226762,6 +227741,133 @@ func (s *LogsPutLogsSourcesIDOKAssetVia) UnmarshalText(data []byte) error {
 	switch LogsPutLogsSourcesIDOKAssetVia(data) {
 	case LogsPutLogsSourcesIDOKAssetViaSnmpRead:
 		*s = LogsPutLogsSourcesIDOKAssetViaSnmpRead
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPutLogsSourcesIDOKCoverage struct {
+	// The latest change of settings, accounts or logging read from this source.
+	ChangeAt NilDateTime `json:"change_at"`
+	// Lines read as an event in the last 24 hours.
+	Events24h int `json:"events_24h"`
+	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
+	// day may hold.
+	Over24h int `json:"over_24h"`
+	// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+	// are stored and searched, nothing in them is read as an event.
+	Reads LogsPutLogsSourcesIDOKCoverageReads `json:"reads"`
+	// The latest refused sign-in read from this source.
+	RefusedAt NilDateTime `json:"refused_at"`
+	// The latest accepted sign-in read from this source; null when none was seen.
+	SigninAt NilDateTime `json:"signin_at"`
+}
+
+// GetChangeAt returns the value of ChangeAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetChangeAt() NilDateTime {
+	return s.ChangeAt
+}
+
+// GetEvents24h returns the value of Events24h.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetEvents24h() int {
+	return s.Events24h
+}
+
+// GetOver24h returns the value of Over24h.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetOver24h() int {
+	return s.Over24h
+}
+
+// GetReads returns the value of Reads.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetReads() LogsPutLogsSourcesIDOKCoverageReads {
+	return s.Reads
+}
+
+// GetRefusedAt returns the value of RefusedAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetRefusedAt() NilDateTime {
+	return s.RefusedAt
+}
+
+// GetSigninAt returns the value of SigninAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetSigninAt() NilDateTime {
+	return s.SigninAt
+}
+
+// SetChangeAt sets the value of ChangeAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetChangeAt(val NilDateTime) {
+	s.ChangeAt = val
+}
+
+// SetEvents24h sets the value of Events24h.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetEvents24h(val int) {
+	s.Events24h = val
+}
+
+// SetOver24h sets the value of Over24h.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetOver24h(val int) {
+	s.Over24h = val
+}
+
+// SetReads sets the value of Reads.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetReads(val LogsPutLogsSourcesIDOKCoverageReads) {
+	s.Reads = val
+}
+
+// SetRefusedAt sets the value of RefusedAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetRefusedAt(val NilDateTime) {
+	s.RefusedAt = val
+}
+
+// SetSigninAt sets the value of SigninAt.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetSigninAt(val NilDateTime) {
+	s.SigninAt = val
+}
+
+// Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
+// are stored and searched, nothing in them is read as an event.
+type LogsPutLogsSourcesIDOKCoverageReads string
+
+const (
+	LogsPutLogsSourcesIDOKCoverageReadsChanges LogsPutLogsSourcesIDOKCoverageReads = "changes"
+	LogsPutLogsSourcesIDOKCoverageReadsSignins LogsPutLogsSourcesIDOKCoverageReads = "signins"
+	LogsPutLogsSourcesIDOKCoverageReadsNone    LogsPutLogsSourcesIDOKCoverageReads = "none"
+)
+
+// AllValues returns all LogsPutLogsSourcesIDOKCoverageReads values.
+func (LogsPutLogsSourcesIDOKCoverageReads) AllValues() []LogsPutLogsSourcesIDOKCoverageReads {
+	return []LogsPutLogsSourcesIDOKCoverageReads{
+		LogsPutLogsSourcesIDOKCoverageReadsChanges,
+		LogsPutLogsSourcesIDOKCoverageReadsSignins,
+		LogsPutLogsSourcesIDOKCoverageReadsNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPutLogsSourcesIDOKCoverageReads) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPutLogsSourcesIDOKCoverageReadsChanges:
+		return []byte(s), nil
+	case LogsPutLogsSourcesIDOKCoverageReadsSignins:
+		return []byte(s), nil
+	case LogsPutLogsSourcesIDOKCoverageReadsNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPutLogsSourcesIDOKCoverageReads) UnmarshalText(data []byte) error {
+	switch LogsPutLogsSourcesIDOKCoverageReads(data) {
+	case LogsPutLogsSourcesIDOKCoverageReadsChanges:
+		*s = LogsPutLogsSourcesIDOKCoverageReadsChanges
+		return nil
+	case LogsPutLogsSourcesIDOKCoverageReadsSignins:
+		*s = LogsPutLogsSourcesIDOKCoverageReadsSignins
+		return nil
+	case LogsPutLogsSourcesIDOKCoverageReadsNone:
+		*s = LogsPutLogsSourcesIDOKCoverageReadsNone
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -258338,6 +259444,96 @@ func (o NilInventoryPutInventorySnmpDevicesIDOKVersion) Or(d InventoryPutInvento
 	return d
 }
 
+// NewNilLogsGetLogsActivityOKItemsItemDevice returns new NilLogsGetLogsActivityOKItemsItemDevice with value set to v.
+func NewNilLogsGetLogsActivityOKItemsItemDevice(v LogsGetLogsActivityOKItemsItemDevice) NilLogsGetLogsActivityOKItemsItemDevice {
+	return NilLogsGetLogsActivityOKItemsItemDevice{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsActivityOKItemsItemDevice is nullable LogsGetLogsActivityOKItemsItemDevice.
+type NilLogsGetLogsActivityOKItemsItemDevice struct {
+	Value LogsGetLogsActivityOKItemsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsActivityOKItemsItemDevice) SetTo(v LogsGetLogsActivityOKItemsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsActivityOKItemsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsActivityOKItemsItemDevice) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsActivityOKItemsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsActivityOKItemsItemDevice) Get() (v LogsGetLogsActivityOKItemsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsActivityOKItemsItemDevice) Or(d LogsGetLogsActivityOKItemsItemDevice) LogsGetLogsActivityOKItemsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsKnownOKItemsItemDevice returns new NilLogsGetLogsKnownOKItemsItemDevice with value set to v.
+func NewNilLogsGetLogsKnownOKItemsItemDevice(v LogsGetLogsKnownOKItemsItemDevice) NilLogsGetLogsKnownOKItemsItemDevice {
+	return NilLogsGetLogsKnownOKItemsItemDevice{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsKnownOKItemsItemDevice is nullable LogsGetLogsKnownOKItemsItemDevice.
+type NilLogsGetLogsKnownOKItemsItemDevice struct {
+	Value LogsGetLogsKnownOKItemsItemDevice
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsKnownOKItemsItemDevice) SetTo(v LogsGetLogsKnownOKItemsItemDevice) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsKnownOKItemsItemDevice) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsKnownOKItemsItemDevice) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsKnownOKItemsItemDevice
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsKnownOKItemsItemDevice) Get() (v LogsGetLogsKnownOKItemsItemDevice, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsKnownOKItemsItemDevice) Or(d LogsGetLogsKnownOKItemsItemDevice) LogsGetLogsKnownOKItemsItemDevice {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilLogsGetLogsSiemOKLastTest returns new NilLogsGetLogsSiemOKLastTest with value set to v.
 func NewNilLogsGetLogsSiemOKLastTest(v LogsGetLogsSiemOKLastTest) NilLogsGetLogsSiemOKLastTest {
 	return NilLogsGetLogsSiemOKLastTest{
@@ -259103,6 +260299,186 @@ func (o NilNotifyGetNotifyIncidentsIDOKIncidentNotSent) Or(d NotifyGetNotifyInci
 	return d
 }
 
+// NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestion returns new NilNotifyGetNotifyIncidentsIDOKIncidentQuestion with value set to v.
+func NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestion(v NotifyGetNotifyIncidentsIDOKIncidentQuestion) NilNotifyGetNotifyIncidentsIDOKIncidentQuestion {
+	return NilNotifyGetNotifyIncidentsIDOKIncidentQuestion{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsIDOKIncidentQuestion is nullable NotifyGetNotifyIncidentsIDOKIncidentQuestion.
+type NilNotifyGetNotifyIncidentsIDOKIncidentQuestion struct {
+	Value NotifyGetNotifyIncidentsIDOKIncidentQuestion
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) SetTo(v NotifyGetNotifyIncidentsIDOKIncidentQuestion) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsIDOKIncidentQuestion
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) Get() (v NotifyGetNotifyIncidentsIDOKIncidentQuestion, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) Or(d NotifyGetNotifyIncidentsIDOKIncidentQuestion) NotifyGetNotifyIncidentsIDOKIncidentQuestion {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer returns new NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer with value set to v.
+func NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer(v NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer is nullable NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer.
+type NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer struct {
+	Value NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) SetTo(v NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) Get() (v NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) Or(d NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass returns new NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass with value set to v.
+func NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass(v NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass {
+	return NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass is nullable NotifyGetNotifyIncidentsIDOKIncidentQuestionClass.
+type NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass struct {
+	Value NotifyGetNotifyIncidentsIDOKIncidentQuestionClass
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) SetTo(v NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsIDOKIncidentQuestionClass
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) Get() (v NotifyGetNotifyIncidentsIDOKIncidentQuestionClass, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) Or(d NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) NotifyGetNotifyIncidentsIDOKIncidentQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen returns new NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen(v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen is nullable NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen.
+type NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen struct {
+	Value NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetTo(v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Get() (v NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Or(d NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilNotifyGetNotifyIncidentsOKIncidentsItemNotSent returns new NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent with value set to v.
 func NewNilNotifyGetNotifyIncidentsOKIncidentsItemNotSent(v NotifyGetNotifyIncidentsOKIncidentsItemNotSent) NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent {
 	return NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent{
@@ -259142,6 +260518,186 @@ func (o NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent) Get() (v NotifyGetNot
 
 // Or returns value if set, or given parameter if does not.
 func (o NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent) Or(d NotifyGetNotifyIncidentsOKIncidentsItemNotSent) NotifyGetNotifyIncidentsOKIncidentsItemNotSent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestion returns new NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion with value set to v.
+func NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestion(v NotifyGetNotifyIncidentsOKIncidentsItemQuestion) NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion {
+	return NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion is nullable NotifyGetNotifyIncidentsOKIncidentsItemQuestion.
+type NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion struct {
+	Value NotifyGetNotifyIncidentsOKIncidentsItemQuestion
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetTo(v NotifyGetNotifyIncidentsOKIncidentsItemQuestion) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsOKIncidentsItemQuestion
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) Get() (v NotifyGetNotifyIncidentsOKIncidentsItemQuestion, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestion) NotifyGetNotifyIncidentsOKIncidentsItemQuestion {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer returns new NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer with value set to v.
+func NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer {
+	return NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer is nullable NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer.
+type NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer struct {
+	Value NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) SetTo(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) Get() (v NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass returns new NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass with value set to v.
+func NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
+	return NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass is nullable NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass.
+type NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass struct {
+	Value NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) SetTo(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) Get() (v NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen returns new NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen with value set to v.
+func NewNilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen is nullable NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen.
+type NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen struct {
+	Value NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) SetTo(v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) Get() (v NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) Or(d NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -259232,6 +260788,411 @@ func (o NilNotifyPatchNotifyIncidentsIDOKIncidentNotSent) Get() (v NotifyPatchNo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilNotifyPatchNotifyIncidentsIDOKIncidentNotSent) Or(d NotifyPatchNotifyIncidentsIDOKIncidentNotSent) NotifyPatchNotifyIncidentsIDOKIncidentNotSent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestion returns new NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion with value set to v.
+func NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestion(v NotifyPatchNotifyIncidentsIDOKIncidentQuestion) NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion {
+	return NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion{
+		Value: v,
+	}
+}
+
+// NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion is nullable NotifyPatchNotifyIncidentsIDOKIncidentQuestion.
+type NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion struct {
+	Value NotifyPatchNotifyIncidentsIDOKIncidentQuestion
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetTo(v NotifyPatchNotifyIncidentsIDOKIncidentQuestion) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetToNull() {
+	o.Null = true
+	var v NotifyPatchNotifyIncidentsIDOKIncidentQuestion
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) Get() (v NotifyPatchNotifyIncidentsIDOKIncidentQuestion, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) Or(d NotifyPatchNotifyIncidentsIDOKIncidentQuestion) NotifyPatchNotifyIncidentsIDOKIncidentQuestion {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer returns new NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer with value set to v.
+func NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer{
+		Value: v,
+	}
+}
+
+// NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer is nullable NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer.
+type NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer struct {
+	Value NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) SetTo(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) SetToNull() {
+	o.Null = true
+	var v NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) Get() (v NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) Or(d NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass returns new NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass with value set to v.
+func NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass {
+	return NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass{
+		Value: v,
+	}
+}
+
+// NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass is nullable NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass.
+type NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass struct {
+	Value NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) SetTo(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) SetToNull() {
+	o.Null = true
+	var v NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) Get() (v NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) Or(d NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen returns new NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen is nullable NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen.
+type NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen struct {
+	Value NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetTo(v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Get() (v NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) Or(d NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent(v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen returns new NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen with value set to v.
+func NewNilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen{
+		Value: v,
+	}
+}
+
+// NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen is nullable NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen.
+type NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) SetToNull() {
+	o.Null = true
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -266912,6 +268873,7 @@ type NotifyGetNotifyChannelsOKTriggersItemID string
 const (
 	NotifyGetNotifyChannelsOKTriggersItemIDTrap          NotifyGetNotifyChannelsOKTriggersItemID = "trap"
 	NotifyGetNotifyChannelsOKTriggersItemIDIntrusion     NotifyGetNotifyChannelsOKTriggersItemID = "intrusion"
+	NotifyGetNotifyChannelsOKTriggersItemIDAccess        NotifyGetNotifyChannelsOKTriggersItemID = "access"
 	NotifyGetNotifyChannelsOKTriggersItemIDBadAddress    NotifyGetNotifyChannelsOKTriggersItemID = "bad_address"
 	NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly    NotifyGetNotifyChannelsOKTriggersItemID = "log_anomaly"
 	NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice NotifyGetNotifyChannelsOKTriggersItemID = "unknown_device"
@@ -266923,6 +268885,7 @@ func (NotifyGetNotifyChannelsOKTriggersItemID) AllValues() []NotifyGetNotifyChan
 	return []NotifyGetNotifyChannelsOKTriggersItemID{
 		NotifyGetNotifyChannelsOKTriggersItemIDTrap,
 		NotifyGetNotifyChannelsOKTriggersItemIDIntrusion,
+		NotifyGetNotifyChannelsOKTriggersItemIDAccess,
 		NotifyGetNotifyChannelsOKTriggersItemIDBadAddress,
 		NotifyGetNotifyChannelsOKTriggersItemIDLogAnomaly,
 		NotifyGetNotifyChannelsOKTriggersItemIDUnknownDevice,
@@ -266936,6 +268899,8 @@ func (s NotifyGetNotifyChannelsOKTriggersItemID) MarshalText() ([]byte, error) {
 	case NotifyGetNotifyChannelsOKTriggersItemIDTrap:
 		return []byte(s), nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDIntrusion:
+		return []byte(s), nil
+	case NotifyGetNotifyChannelsOKTriggersItemIDAccess:
 		return []byte(s), nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDBadAddress:
 		return []byte(s), nil
@@ -266958,6 +268923,9 @@ func (s *NotifyGetNotifyChannelsOKTriggersItemID) UnmarshalText(data []byte) err
 		return nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDIntrusion:
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDIntrusion
+		return nil
+	case NotifyGetNotifyChannelsOKTriggersItemIDAccess:
+		*s = NotifyGetNotifyChannelsOKTriggersItemIDAccess
 		return nil
 	case NotifyGetNotifyChannelsOKTriggersItemIDBadAddress:
 		*s = NotifyGetNotifyChannelsOKTriggersItemIDBadAddress
@@ -267892,6 +269860,11 @@ func (s *NotifyGetNotifyHistoryOKSuppressed) SetDays(val int) {
 type NotifyGetNotifyIncidentsIDOK struct {
 	Incident NotifyGetNotifyIncidentsIDOKIncident       `json:"incident"`
 	Previews []NotifyGetNotifyIncidentsIDOKPreviewsItem `json:"previews"`
+	// Kind access: what happened, in order (at most 200, those of medium or higher always among them);
+	// empty for the other kinds.
+	Steps []NotifyGetNotifyIncidentsIDOKStepsItem `json:"steps"`
+	// Steps past the 200.
+	StepsLeftOut int `json:"steps_left_out"`
 }
 
 // GetIncident returns the value of Incident.
@@ -267904,6 +269877,16 @@ func (s *NotifyGetNotifyIncidentsIDOK) GetPreviews() []NotifyGetNotifyIncidentsI
 	return s.Previews
 }
 
+// GetSteps returns the value of Steps.
+func (s *NotifyGetNotifyIncidentsIDOK) GetSteps() []NotifyGetNotifyIncidentsIDOKStepsItem {
+	return s.Steps
+}
+
+// GetStepsLeftOut returns the value of StepsLeftOut.
+func (s *NotifyGetNotifyIncidentsIDOK) GetStepsLeftOut() int {
+	return s.StepsLeftOut
+}
+
 // SetIncident sets the value of Incident.
 func (s *NotifyGetNotifyIncidentsIDOK) SetIncident(val NotifyGetNotifyIncidentsIDOKIncident) {
 	s.Incident = val
@@ -267914,8 +269897,22 @@ func (s *NotifyGetNotifyIncidentsIDOK) SetPreviews(val []NotifyGetNotifyIncident
 	s.Previews = val
 }
 
+// SetSteps sets the value of Steps.
+func (s *NotifyGetNotifyIncidentsIDOK) SetSteps(val []NotifyGetNotifyIncidentsIDOKStepsItem) {
+	s.Steps = val
+}
+
+// SetStepsLeftOut sets the value of StepsLeftOut.
+func (s *NotifyGetNotifyIncidentsIDOK) SetStepsLeftOut(val int) {
+	s.StepsLeftOut = val
+}
+
 type NotifyGetNotifyIncidentsIDOKIncident struct {
-	Action string `json:"action"`
+	// Kind access: the account of the step that made it as serious as it is.
+	Account NilString `json:"account"`
+	Action  string    `json:"action"`
+	// Kind access: where that person came from.
+	Address NilString `json:"address"`
 	// Bad_address only: the device that logged the connection blocked it, so it was an attempt, not a
 	// connection; false for the other kinds.
 	Attempt bool `json:"attempt"`
@@ -267930,33 +269927,51 @@ type NotifyGetNotifyIncidentsIDOKIncident struct {
 	// Who acknowledged or resolved it.
 	HandledBy NilString `json:"handled_by"`
 	ID        string    `json:"id"`
-	// What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device,
-	// intrusion are the ones with their own labels); a kind the app does not know is shown with a generic
-	// label.
+	// What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly,
+	// unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown
+	// with a generic label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Kind access: devices past those listed.
+	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).
 	NotSent NilNotifyGetNotifyIncidentsIDOKIncidentNotSent `json:"not_sent"`
 	Note    NilString                                      `json:"note"`
+	// Kind access: the question it asks, with its answer; null when it asks none.
+	Question NilNotifyGetNotifyIncidentsIDOKIncidentQuestion `json:"question"`
 	// Why Vedette closed it by itself, plain English shown as is ("Closed by Vedette: the device was
 	// approved by an@example.com.", "Closed by Vedette: no new activity for 7 days."); null when a person
 	// handled it last or it is open.
-	ResolvedReason NilString                                       `json:"resolved_reason"`
-	Sends          []NotifyGetNotifyIncidentsIDOKIncidentSendsItem `json:"sends"`
-	Severity       NotifyGetNotifyIncidentsIDOKIncidentSeverity    `json:"severity"`
-	Status         NotifyGetNotifyIncidentsIDOKIncidentStatus      `json:"status"`
+	ResolvedReason NilString `json:"resolved_reason"`
+	// Kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev.
+	Rev      int                                             `json:"rev"`
+	Sends    []NotifyGetNotifyIncidentsIDOKIncidentSendsItem `json:"sends"`
+	Severity NotifyGetNotifyIncidentsIDOKIncidentSeverity    `json:"severity"`
+	Status   NotifyGetNotifyIncidentsIDOKIncidentStatus      `json:"status"`
+	// Kind access: how many steps there are.
+	StepsTotal int `json:"steps_total"`
 	// One plain-words sentence: who did what.
 	Title string `json:"title"`
 	What  string `json:"what"`
 }
 
+// GetAccount returns the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetAccount() NilString {
+	return s.Account
+}
+
 // GetAction returns the value of Action.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) GetAction() string {
 	return s.Action
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetAddress() NilString {
+	return s.Address
 }
 
 // GetAttempt returns the value of Attempt.
@@ -268014,6 +270029,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) GetLink() string {
 	return s.Link
 }
 
+// GetMoreDevices returns the value of MoreDevices.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetMoreDevices() int {
+	return s.MoreDevices
+}
+
 // GetNotSent returns the value of NotSent.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) GetNotSent() NilNotifyGetNotifyIncidentsIDOKIncidentNotSent {
 	return s.NotSent
@@ -268024,9 +270044,19 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) GetNote() NilString {
 	return s.Note
 }
 
+// GetQuestion returns the value of Question.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetQuestion() NilNotifyGetNotifyIncidentsIDOKIncidentQuestion {
+	return s.Question
+}
+
 // GetResolvedReason returns the value of ResolvedReason.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) GetResolvedReason() NilString {
 	return s.ResolvedReason
+}
+
+// GetRev returns the value of Rev.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetRev() int {
+	return s.Rev
 }
 
 // GetSends returns the value of Sends.
@@ -268044,6 +270074,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) GetStatus() NotifyGetNotifyIncide
 	return s.Status
 }
 
+// GetStepsTotal returns the value of StepsTotal.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetStepsTotal() int {
+	return s.StepsTotal
+}
+
 // GetTitle returns the value of Title.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) GetTitle() string {
 	return s.Title
@@ -268054,9 +270089,19 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) GetWhat() string {
 	return s.What
 }
 
+// SetAccount sets the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetAccount(val NilString) {
+	s.Account = val
+}
+
 // SetAction sets the value of Action.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) SetAction(val string) {
 	s.Action = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetAddress(val NilString) {
+	s.Address = val
 }
 
 // SetAttempt sets the value of Attempt.
@@ -268114,6 +270159,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) SetLink(val string) {
 	s.Link = val
 }
 
+// SetMoreDevices sets the value of MoreDevices.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetMoreDevices(val int) {
+	s.MoreDevices = val
+}
+
 // SetNotSent sets the value of NotSent.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) SetNotSent(val NilNotifyGetNotifyIncidentsIDOKIncidentNotSent) {
 	s.NotSent = val
@@ -268124,9 +270174,19 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) SetNote(val NilString) {
 	s.Note = val
 }
 
+// SetQuestion sets the value of Question.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetQuestion(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestion) {
+	s.Question = val
+}
+
 // SetResolvedReason sets the value of ResolvedReason.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) SetResolvedReason(val NilString) {
 	s.ResolvedReason = val
+}
+
+// SetRev sets the value of Rev.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetRev(val int) {
+	s.Rev = val
 }
 
 // SetSends sets the value of Sends.
@@ -268142,6 +270202,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) SetSeverity(val NotifyGetNotifyIn
 // SetStatus sets the value of Status.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) SetStatus(val NotifyGetNotifyIncidentsIDOKIncidentStatus) {
 	s.Status = val
+}
+
+// SetStepsTotal sets the value of StepsTotal.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetStepsTotal(val int) {
+	s.StepsTotal = val
 }
 
 // SetTitle sets the value of Title.
@@ -268435,6 +270500,333 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentNotSentReason) UnmarshalText(data [
 		return nil
 	case NotifyGetNotifyIncidentsIDOKIncidentNotSentReasonNotExploited:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentNotSentReasonNotExploited
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsIDOKIncidentQuestion struct {
+	Account NilString `json:"account"`
+	Address NilString `json:"address"`
+	// Unsure is a mark for the others who read the page: the question stays open.
+	Answer     NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer `json:"answer"`
+	AnsweredAt NilDateTime                                           `json:"answered_at"`
+	AnsweredBy NilString                                             `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
+	// What the account signed in to.
+	Class NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
+	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+	// others? learned: do you know all of these?.
+	Kind NotifyGetNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
+	// The name of the log source that saw it.
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAnswer returns the value of Answer.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAnswer() NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return s.Answer
+}
+
+// GetAnsweredAt returns the value of AnsweredAt.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAnsweredAt() NilDateTime {
+	return s.AnsweredAt
+}
+
+// GetAnsweredBy returns the value of AnsweredBy.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetAnsweredBy() NilString {
+	return s.AnsweredBy
+}
+
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
+// GetClass returns the value of Class.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetClass() NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass {
+	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetKeepsOpen() NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
+}
+
+// GetKind returns the value of Kind.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetKind() NotifyGetNotifyIncidentsIDOKIncidentQuestionKind {
+	return s.Kind
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAnswer(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) {
+	s.Answer = val
+}
+
+// SetAnsweredAt sets the value of AnsweredAt.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAnsweredAt(val NilDateTime) {
+	s.AnsweredAt = val
+}
+
+// SetAnsweredBy sets the value of AnsweredBy.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetAnsweredBy(val NilString) {
+	s.AnsweredBy = val
+}
+
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
+// SetClass sets the value of Class.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetClass(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestionClass) {
+	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetKeepsOpen(val NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
+}
+
+// SetKind sets the value of Kind.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetKind(val NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) {
+	s.Kind = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestion) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+type NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer string
+
+const (
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerYes    NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer = "yes"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerNo     NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer = "no"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerUnsure NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer = "unsure"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer values.
+func (NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) AllValues() []NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return []NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer{
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerYes,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerNo,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerUnsure,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerYes:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerNo:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerUnsure:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswer(data) {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerYes:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerYes
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerNo:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerNo
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerUnsure:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionAnswerUnsure
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsIDOKIncidentQuestionClass string
+
+const (
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionClassAdmin  NotifyGetNotifyIncidentsIDOKIncidentQuestionClass = "admin"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionClassVpn    NotifyGetNotifyIncidentsIDOKIncidentQuestionClass = "vpn"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionClassServer NotifyGetNotifyIncidentsIDOKIncidentQuestionClass = "server"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther  NotifyGetNotifyIncidentsIDOKIncidentQuestionClass = "other"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionClass values.
+func (NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) AllValues() []NotifyGetNotifyIncidentsIDOKIncidentQuestionClass {
+	return []NotifyGetNotifyIncidentsIDOKIncidentQuestionClass{
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionClassAdmin,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionClassVpn,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionClassServer,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassAdmin:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassVpn:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassServer:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKIncidentQuestionClass(data) {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassAdmin:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionClassAdmin
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassVpn:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionClassVpn
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassServer:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionClassServer
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps    NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "steps"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen values.
+func (NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) AllValues() []NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return []NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen(data) {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+// others? learned: do you know all of these?.
+type NotifyGetNotifyIncidentsIDOKIncidentQuestionKind string
+
+const (
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "signin"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "scan"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionKind values.
+func (NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyGetNotifyIncidentsIDOKIncidentQuestionKind {
+	return []NotifyGetNotifyIncidentsIDOKIncidentQuestionKind{
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKIncidentQuestionKind(data) {
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -268819,6 +271211,233 @@ func (s *NotifyGetNotifyIncidentsIDOKPreviewsItemChannel) UnmarshalText(data []b
 	}
 }
 
+type NotifyGetNotifyIncidentsIDOKStepsItem struct {
+	Account NilString `json:"account"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
+	// How serious the step is by itself; info = it only says how the rest came about.
+	Level NotifyGetNotifyIncidentsIDOKStepsItemLevel `json:"level"`
+	// What GET /logs/lines takes to show the line; null when it was not saved.
+	Line     NilString `json:"line"`
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+	Text     string    `json:"text"`
+	Type     string    `json:"type"`
+	// The latest line, when it stands for several.
+	Until NilDateTime `json:"until"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetAccount() NilString {
+	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetActivity() NilString {
+	return s.Activity
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAt returns the value of At.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetCount returns the value of Count.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetCount() int {
+	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetKey returns the value of Key.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetKey() string {
+	return s.Key
+}
+
+// GetLevel returns the value of Level.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetLevel() NotifyGetNotifyIncidentsIDOKStepsItemLevel {
+	return s.Level
+}
+
+// GetLine returns the value of Line.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetLine() NilString {
+	return s.Line
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// GetText returns the value of Text.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetText() string {
+	return s.Text
+}
+
+// GetType returns the value of Type.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetType() string {
+	return s.Type
+}
+
+// GetUntil returns the value of Until.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) GetUntil() NilDateTime {
+	return s.Until
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAt sets the value of At.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCount sets the value of Count.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetKey sets the value of Key.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLevel sets the value of Level.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetLevel(val NotifyGetNotifyIncidentsIDOKStepsItemLevel) {
+	s.Level = val
+}
+
+// SetLine sets the value of Line.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetLine(val NilString) {
+	s.Line = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+// SetText sets the value of Text.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetText(val string) {
+	s.Text = val
+}
+
+// SetType sets the value of Type.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetType(val string) {
+	s.Type = val
+}
+
+// SetUntil sets the value of Until.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItem) SetUntil(val NilDateTime) {
+	s.Until = val
+}
+
+// How serious the step is by itself; info = it only says how the rest came about.
+type NotifyGetNotifyIncidentsIDOKStepsItemLevel string
+
+const (
+	NotifyGetNotifyIncidentsIDOKStepsItemLevelCritical NotifyGetNotifyIncidentsIDOKStepsItemLevel = "critical"
+	NotifyGetNotifyIncidentsIDOKStepsItemLevelHigh     NotifyGetNotifyIncidentsIDOKStepsItemLevel = "high"
+	NotifyGetNotifyIncidentsIDOKStepsItemLevelMedium   NotifyGetNotifyIncidentsIDOKStepsItemLevel = "medium"
+	NotifyGetNotifyIncidentsIDOKStepsItemLevelLow      NotifyGetNotifyIncidentsIDOKStepsItemLevel = "low"
+	NotifyGetNotifyIncidentsIDOKStepsItemLevelInfo     NotifyGetNotifyIncidentsIDOKStepsItemLevel = "info"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsIDOKStepsItemLevel values.
+func (NotifyGetNotifyIncidentsIDOKStepsItemLevel) AllValues() []NotifyGetNotifyIncidentsIDOKStepsItemLevel {
+	return []NotifyGetNotifyIncidentsIDOKStepsItemLevel{
+		NotifyGetNotifyIncidentsIDOKStepsItemLevelCritical,
+		NotifyGetNotifyIncidentsIDOKStepsItemLevelHigh,
+		NotifyGetNotifyIncidentsIDOKStepsItemLevelMedium,
+		NotifyGetNotifyIncidentsIDOKStepsItemLevelLow,
+		NotifyGetNotifyIncidentsIDOKStepsItemLevelInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsIDOKStepsItemLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelCritical:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelHigh:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelMedium:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelLow:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsIDOKStepsItemLevel) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsIDOKStepsItemLevel(data) {
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelCritical:
+		*s = NotifyGetNotifyIncidentsIDOKStepsItemLevelCritical
+		return nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelHigh:
+		*s = NotifyGetNotifyIncidentsIDOKStepsItemLevelHigh
+		return nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelMedium:
+		*s = NotifyGetNotifyIncidentsIDOKStepsItemLevelMedium
+		return nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelLow:
+		*s = NotifyGetNotifyIncidentsIDOKStepsItemLevelLow
+		return nil
+	case NotifyGetNotifyIncidentsIDOKStepsItemLevelInfo:
+		*s = NotifyGetNotifyIncidentsIDOKStepsItemLevelInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type NotifyGetNotifyIncidentsOK struct {
 	Incidents []NotifyGetNotifyIncidentsOKIncidentsItem `json:"incidents"`
 }
@@ -268834,7 +271453,11 @@ func (s *NotifyGetNotifyIncidentsOK) SetIncidents(val []NotifyGetNotifyIncidents
 }
 
 type NotifyGetNotifyIncidentsOKIncidentsItem struct {
-	Action string `json:"action"`
+	// Kind access: the account of the step that made it as serious as it is.
+	Account NilString `json:"account"`
+	Action  string    `json:"action"`
+	// Kind access: where that person came from.
+	Address NilString `json:"address"`
 	// Bad_address only: the device that logged the connection blocked it, so it was an attempt, not a
 	// connection; false for the other kinds.
 	Attempt bool `json:"attempt"`
@@ -268849,33 +271472,51 @@ type NotifyGetNotifyIncidentsOKIncidentsItem struct {
 	// Who acknowledged or resolved it.
 	HandledBy NilString `json:"handled_by"`
 	ID        string    `json:"id"`
-	// What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device,
-	// intrusion are the ones with their own labels); a kind the app does not know is shown with a generic
-	// label.
+	// What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly,
+	// unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown
+	// with a generic label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Kind access: devices past those listed.
+	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).
 	NotSent NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent `json:"not_sent"`
 	Note    NilString                                         `json:"note"`
+	// Kind access: the question it asks, with its answer; null when it asks none.
+	Question NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion `json:"question"`
 	// Why Vedette closed it by itself, plain English shown as is ("Closed by Vedette: the device was
 	// approved by an@example.com.", "Closed by Vedette: no new activity for 7 days."); null when a person
 	// handled it last or it is open.
-	ResolvedReason NilString                                          `json:"resolved_reason"`
-	Sends          []NotifyGetNotifyIncidentsOKIncidentsItemSendsItem `json:"sends"`
-	Severity       NotifyGetNotifyIncidentsOKIncidentsItemSeverity    `json:"severity"`
-	Status         NotifyGetNotifyIncidentsOKIncidentsItemStatus      `json:"status"`
+	ResolvedReason NilString `json:"resolved_reason"`
+	// Kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev.
+	Rev      int                                                `json:"rev"`
+	Sends    []NotifyGetNotifyIncidentsOKIncidentsItemSendsItem `json:"sends"`
+	Severity NotifyGetNotifyIncidentsOKIncidentsItemSeverity    `json:"severity"`
+	Status   NotifyGetNotifyIncidentsOKIncidentsItemStatus      `json:"status"`
+	// Kind access: how many steps there are.
+	StepsTotal int `json:"steps_total"`
 	// One plain-words sentence: who did what.
 	Title string `json:"title"`
 	What  string `json:"what"`
 }
 
+// GetAccount returns the value of Account.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetAccount() NilString {
+	return s.Account
+}
+
 // GetAction returns the value of Action.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetAction() string {
 	return s.Action
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetAddress() NilString {
+	return s.Address
 }
 
 // GetAttempt returns the value of Attempt.
@@ -268933,6 +271574,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetLink() string {
 	return s.Link
 }
 
+// GetMoreDevices returns the value of MoreDevices.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetMoreDevices() int {
+	return s.MoreDevices
+}
+
 // GetNotSent returns the value of NotSent.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetNotSent() NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent {
 	return s.NotSent
@@ -268943,9 +271589,19 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetNote() NilString {
 	return s.Note
 }
 
+// GetQuestion returns the value of Question.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetQuestion() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion {
+	return s.Question
+}
+
 // GetResolvedReason returns the value of ResolvedReason.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetResolvedReason() NilString {
 	return s.ResolvedReason
+}
+
+// GetRev returns the value of Rev.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetRev() int {
+	return s.Rev
 }
 
 // GetSends returns the value of Sends.
@@ -268963,6 +271619,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetStatus() NotifyGetNotifyInc
 	return s.Status
 }
 
+// GetStepsTotal returns the value of StepsTotal.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetStepsTotal() int {
+	return s.StepsTotal
+}
+
 // GetTitle returns the value of Title.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetTitle() string {
 	return s.Title
@@ -268973,9 +271634,19 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetWhat() string {
 	return s.What
 }
 
+// SetAccount sets the value of Account.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
 // SetAction sets the value of Action.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetAction(val string) {
 	s.Action = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetAddress(val NilString) {
+	s.Address = val
 }
 
 // SetAttempt sets the value of Attempt.
@@ -269033,6 +271704,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetLink(val string) {
 	s.Link = val
 }
 
+// SetMoreDevices sets the value of MoreDevices.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetMoreDevices(val int) {
+	s.MoreDevices = val
+}
+
 // SetNotSent sets the value of NotSent.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetNotSent(val NilNotifyGetNotifyIncidentsOKIncidentsItemNotSent) {
 	s.NotSent = val
@@ -269043,9 +271719,19 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetNote(val NilString) {
 	s.Note = val
 }
 
+// SetQuestion sets the value of Question.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetQuestion(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestion) {
+	s.Question = val
+}
+
 // SetResolvedReason sets the value of ResolvedReason.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetResolvedReason(val NilString) {
 	s.ResolvedReason = val
+}
+
+// SetRev sets the value of Rev.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetRev(val int) {
+	s.Rev = val
 }
 
 // SetSends sets the value of Sends.
@@ -269061,6 +271747,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetSeverity(val NotifyGetNotif
 // SetStatus sets the value of Status.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetStatus(val NotifyGetNotifyIncidentsOKIncidentsItemStatus) {
 	s.Status = val
+}
+
+// SetStepsTotal sets the value of StepsTotal.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetStepsTotal(val int) {
+	s.StepsTotal = val
 }
 
 // SetTitle sets the value of Title.
@@ -269354,6 +272045,333 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemNotSentReason) UnmarshalText(dat
 		return nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemNotSentReasonNotExploited:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemNotSentReasonNotExploited
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestion struct {
+	Account NilString `json:"account"`
+	Address NilString `json:"address"`
+	// Unsure is a mark for the others who read the page: the question stays open.
+	Answer     NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer `json:"answer"`
+	AnsweredAt NilDateTime                                              `json:"answered_at"`
+	AnsweredBy NilString                                                `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
+	// What the account signed in to.
+	Class NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen `json:"keeps_open"`
+	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+	// others? learned: do you know all of these?.
+	Kind NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind `json:"kind"`
+	// The name of the log source that saw it.
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAnswer returns the value of Answer.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAnswer() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer {
+	return s.Answer
+}
+
+// GetAnsweredAt returns the value of AnsweredAt.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAnsweredAt() NilDateTime {
+	return s.AnsweredAt
+}
+
+// GetAnsweredBy returns the value of AnsweredBy.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetAnsweredBy() NilString {
+	return s.AnsweredBy
+}
+
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
+// GetClass returns the value of Class.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetClass() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
+	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetKeepsOpen() NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return s.KeepsOpen
+}
+
+// GetKind returns the value of Kind.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetKind() NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind {
+	return s.Kind
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAnswer(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) {
+	s.Answer = val
+}
+
+// SetAnsweredAt sets the value of AnsweredAt.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAnsweredAt(val NilDateTime) {
+	s.AnsweredAt = val
+}
+
+// SetAnsweredBy sets the value of AnsweredBy.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetAnsweredBy(val NilString) {
+	s.AnsweredBy = val
+}
+
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
+// SetClass sets the value of Class.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetClass(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) {
+	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetKeepsOpen(val NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) {
+	s.KeepsOpen = val
+}
+
+// SetKind sets the value of Kind.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetKind(val NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) {
+	s.Kind = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestion) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer string
+
+const (
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerYes    NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer = "yes"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerNo     NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer = "no"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerUnsure NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer = "unsure"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer values.
+func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) AllValues() []NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer {
+	return []NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer{
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerYes,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerNo,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerUnsure,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerYes:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerNo:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerUnsure:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswer(data) {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerYes:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerYes
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerNo:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerNo
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerUnsure:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionAnswerUnsure
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass string
+
+const (
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassAdmin  NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass = "admin"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassVpn    NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass = "vpn"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassServer NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass = "server"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther  NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass = "other"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass values.
+func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) AllValues() []NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass {
+	return []NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass{
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassAdmin,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassVpn,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassServer,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassAdmin:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassVpn:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassServer:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsOKIncidentsItemQuestionClass(data) {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassAdmin:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassAdmin
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassVpn:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassVpn
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassServer:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassServer
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen string
+
+const (
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps    NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen = "steps"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen values.
+func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) AllValues() []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen {
+	return []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen{
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen(data) {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSteps
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpenSeverity
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+// others? learned: do you know all of these?.
+type NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind string
+
+const (
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin  NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "signin"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan    NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "scan"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "learned"
+)
+
+// AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind values.
+func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) AllValues() []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind {
+	return []NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind{
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) UnmarshalText(data []byte) error {
+	switch NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind(data) {
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -270277,6 +273295,11 @@ func (s *NotifyGetNotifyZaloLoginOKState) UnmarshalText(data []byte) error {
 type NotifyPatchNotifyIncidentsIDOK struct {
 	Incident NotifyPatchNotifyIncidentsIDOKIncident       `json:"incident"`
 	Previews []NotifyPatchNotifyIncidentsIDOKPreviewsItem `json:"previews"`
+	// Kind access: what happened, in order (at most 200, those of medium or higher always among them);
+	// empty for the other kinds.
+	Steps []NotifyPatchNotifyIncidentsIDOKStepsItem `json:"steps"`
+	// Steps past the 200.
+	StepsLeftOut int `json:"steps_left_out"`
 }
 
 // GetIncident returns the value of Incident.
@@ -270289,6 +273312,16 @@ func (s *NotifyPatchNotifyIncidentsIDOK) GetPreviews() []NotifyPatchNotifyIncide
 	return s.Previews
 }
 
+// GetSteps returns the value of Steps.
+func (s *NotifyPatchNotifyIncidentsIDOK) GetSteps() []NotifyPatchNotifyIncidentsIDOKStepsItem {
+	return s.Steps
+}
+
+// GetStepsLeftOut returns the value of StepsLeftOut.
+func (s *NotifyPatchNotifyIncidentsIDOK) GetStepsLeftOut() int {
+	return s.StepsLeftOut
+}
+
 // SetIncident sets the value of Incident.
 func (s *NotifyPatchNotifyIncidentsIDOK) SetIncident(val NotifyPatchNotifyIncidentsIDOKIncident) {
 	s.Incident = val
@@ -270299,8 +273332,22 @@ func (s *NotifyPatchNotifyIncidentsIDOK) SetPreviews(val []NotifyPatchNotifyInci
 	s.Previews = val
 }
 
+// SetSteps sets the value of Steps.
+func (s *NotifyPatchNotifyIncidentsIDOK) SetSteps(val []NotifyPatchNotifyIncidentsIDOKStepsItem) {
+	s.Steps = val
+}
+
+// SetStepsLeftOut sets the value of StepsLeftOut.
+func (s *NotifyPatchNotifyIncidentsIDOK) SetStepsLeftOut(val int) {
+	s.StepsLeftOut = val
+}
+
 type NotifyPatchNotifyIncidentsIDOKIncident struct {
-	Action string `json:"action"`
+	// Kind access: the account of the step that made it as serious as it is.
+	Account NilString `json:"account"`
+	Action  string    `json:"action"`
+	// Kind access: where that person came from.
+	Address NilString `json:"address"`
 	// Bad_address only: the device that logged the connection blocked it, so it was an attempt, not a
 	// connection; false for the other kinds.
 	Attempt bool `json:"attempt"`
@@ -270315,33 +273362,51 @@ type NotifyPatchNotifyIncidentsIDOKIncident struct {
 	// Who acknowledged or resolved it.
 	HandledBy NilString `json:"handled_by"`
 	ID        string    `json:"id"`
-	// What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device,
-	// intrusion are the ones with their own labels); a kind the app does not know is shown with a generic
-	// label.
+	// What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly,
+	// unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown
+	// with a generic label.
 	Kind     string    `json:"kind"`
 	LastSeen time.Time `json:"last_seen"`
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Kind access: devices past those listed.
+	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
 	// that).
 	NotSent NilNotifyPatchNotifyIncidentsIDOKIncidentNotSent `json:"not_sent"`
 	Note    NilString                                        `json:"note"`
+	// Kind access: the question it asks, with its answer; null when it asks none.
+	Question NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion `json:"question"`
 	// Why Vedette closed it by itself, plain English shown as is ("Closed by Vedette: the device was
 	// approved by an@example.com.", "Closed by Vedette: no new activity for 7 days."); null when a person
 	// handled it last or it is open.
-	ResolvedReason NilString                                         `json:"resolved_reason"`
-	Sends          []NotifyPatchNotifyIncidentsIDOKIncidentSendsItem `json:"sends"`
-	Severity       NotifyPatchNotifyIncidentsIDOKIncidentSeverity    `json:"severity"`
-	Status         NotifyPatchNotifyIncidentsIDOKIncidentStatus      `json:"status"`
+	ResolvedReason NilString `json:"resolved_reason"`
+	// Kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev.
+	Rev      int                                               `json:"rev"`
+	Sends    []NotifyPatchNotifyIncidentsIDOKIncidentSendsItem `json:"sends"`
+	Severity NotifyPatchNotifyIncidentsIDOKIncidentSeverity    `json:"severity"`
+	Status   NotifyPatchNotifyIncidentsIDOKIncidentStatus      `json:"status"`
+	// Kind access: how many steps there are.
+	StepsTotal int `json:"steps_total"`
 	// One plain-words sentence: who did what.
 	Title string `json:"title"`
 	What  string `json:"what"`
 }
 
+// GetAccount returns the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetAccount() NilString {
+	return s.Account
+}
+
 // GetAction returns the value of Action.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetAction() string {
 	return s.Action
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetAddress() NilString {
+	return s.Address
 }
 
 // GetAttempt returns the value of Attempt.
@@ -270399,6 +273464,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetLink() string {
 	return s.Link
 }
 
+// GetMoreDevices returns the value of MoreDevices.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetMoreDevices() int {
+	return s.MoreDevices
+}
+
 // GetNotSent returns the value of NotSent.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetNotSent() NilNotifyPatchNotifyIncidentsIDOKIncidentNotSent {
 	return s.NotSent
@@ -270409,9 +273479,19 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetNote() NilString {
 	return s.Note
 }
 
+// GetQuestion returns the value of Question.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetQuestion() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion {
+	return s.Question
+}
+
 // GetResolvedReason returns the value of ResolvedReason.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetResolvedReason() NilString {
 	return s.ResolvedReason
+}
+
+// GetRev returns the value of Rev.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetRev() int {
+	return s.Rev
 }
 
 // GetSends returns the value of Sends.
@@ -270429,6 +273509,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetStatus() NotifyPatchNotifyIn
 	return s.Status
 }
 
+// GetStepsTotal returns the value of StepsTotal.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetStepsTotal() int {
+	return s.StepsTotal
+}
+
 // GetTitle returns the value of Title.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetTitle() string {
 	return s.Title
@@ -270439,9 +273524,19 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetWhat() string {
 	return s.What
 }
 
+// SetAccount sets the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetAccount(val NilString) {
+	s.Account = val
+}
+
 // SetAction sets the value of Action.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetAction(val string) {
 	s.Action = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetAddress(val NilString) {
+	s.Address = val
 }
 
 // SetAttempt sets the value of Attempt.
@@ -270499,6 +273594,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetLink(val string) {
 	s.Link = val
 }
 
+// SetMoreDevices sets the value of MoreDevices.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetMoreDevices(val int) {
+	s.MoreDevices = val
+}
+
 // SetNotSent sets the value of NotSent.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetNotSent(val NilNotifyPatchNotifyIncidentsIDOKIncidentNotSent) {
 	s.NotSent = val
@@ -270509,9 +273609,19 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetNote(val NilString) {
 	s.Note = val
 }
 
+// SetQuestion sets the value of Question.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetQuestion(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestion) {
+	s.Question = val
+}
+
 // SetResolvedReason sets the value of ResolvedReason.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetResolvedReason(val NilString) {
 	s.ResolvedReason = val
+}
+
+// SetRev sets the value of Rev.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetRev(val int) {
+	s.Rev = val
 }
 
 // SetSends sets the value of Sends.
@@ -270527,6 +273637,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetSeverity(val NotifyPatchNoti
 // SetStatus sets the value of Status.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetStatus(val NotifyPatchNotifyIncidentsIDOKIncidentStatus) {
 	s.Status = val
+}
+
+// SetStepsTotal sets the value of StepsTotal.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetStepsTotal(val int) {
+	s.StepsTotal = val
 }
 
 // SetTitle sets the value of Title.
@@ -270820,6 +273935,333 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentNotSentReason) UnmarshalText(data
 		return nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentNotSentReasonNotExploited:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentNotSentReasonNotExploited
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestion struct {
+	Account NilString `json:"account"`
+	Address NilString `json:"address"`
+	// Unsure is a mark for the others who read the page: the question stays open.
+	Answer     NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer `json:"answer"`
+	AnsweredAt NilDateTime                                             `json:"answered_at"`
+	AnsweredBy NilString                                               `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
+	// What the account signed in to.
+	Class NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
+	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+	// others? learned: do you know all of these?.
+	Kind NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
+	// The name of the log source that saw it.
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAnswer returns the value of Answer.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAnswer() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return s.Answer
+}
+
+// GetAnsweredAt returns the value of AnsweredAt.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAnsweredAt() NilDateTime {
+	return s.AnsweredAt
+}
+
+// GetAnsweredBy returns the value of AnsweredBy.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetAnsweredBy() NilString {
+	return s.AnsweredBy
+}
+
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
+// GetClass returns the value of Class.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetClass() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass {
+	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetKeepsOpen() NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
+}
+
+// GetKind returns the value of Kind.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetKind() NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind {
+	return s.Kind
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAnswer(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) {
+	s.Answer = val
+}
+
+// SetAnsweredAt sets the value of AnsweredAt.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAnsweredAt(val NilDateTime) {
+	s.AnsweredAt = val
+}
+
+// SetAnsweredBy sets the value of AnsweredBy.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetAnsweredBy(val NilString) {
+	s.AnsweredBy = val
+}
+
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
+// SetClass sets the value of Class.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetClass(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) {
+	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetKeepsOpen(val NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
+}
+
+// SetKind sets the value of Kind.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetKind(val NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) {
+	s.Kind = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestion) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerYes    NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer = "yes"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerNo     NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer = "no"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerUnsure NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer = "unsure"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer values.
+func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) AllValues() []NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer {
+	return []NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer{
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerYes,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerNo,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerUnsure,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerYes:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerNo:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerUnsure:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswer(data) {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerYes:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerYes
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerNo:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerNo
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerUnsure:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionAnswerUnsure
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassAdmin  NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass = "admin"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassVpn    NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass = "vpn"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassServer NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass = "server"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther  NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass = "other"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass values.
+func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) AllValues() []NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass {
+	return []NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass{
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassAdmin,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassVpn,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassServer,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassAdmin:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassVpn:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassServer:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKIncidentQuestionClass(data) {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassAdmin:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassAdmin
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassVpn:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassVpn
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassServer:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassServer
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps    NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "steps"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen values.
+func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) AllValues() []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen {
+	return []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen{
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen(data) {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpenSeverity
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+// others? learned: do you know all of these?.
+type NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "signin"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "scan"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind values.
+func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind {
+	return []NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind{
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind(data) {
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -271198,6 +274640,233 @@ func (s *NotifyPatchNotifyIncidentsIDOKPreviewsItemChannel) UnmarshalText(data [
 		return nil
 	case NotifyPatchNotifyIncidentsIDOKPreviewsItemChannelWebhook:
 		*s = NotifyPatchNotifyIncidentsIDOKPreviewsItemChannelWebhook
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPatchNotifyIncidentsIDOKStepsItem struct {
+	Account NilString `json:"account"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
+	// How serious the step is by itself; info = it only says how the rest came about.
+	Level NotifyPatchNotifyIncidentsIDOKStepsItemLevel `json:"level"`
+	// What GET /logs/lines takes to show the line; null when it was not saved.
+	Line     NilString `json:"line"`
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+	Text     string    `json:"text"`
+	Type     string    `json:"type"`
+	// The latest line, when it stands for several.
+	Until NilDateTime `json:"until"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetAccount() NilString {
+	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetActivity() NilString {
+	return s.Activity
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAt returns the value of At.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetCount returns the value of Count.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetCount() int {
+	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetKey returns the value of Key.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetKey() string {
+	return s.Key
+}
+
+// GetLevel returns the value of Level.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetLevel() NotifyPatchNotifyIncidentsIDOKStepsItemLevel {
+	return s.Level
+}
+
+// GetLine returns the value of Line.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetLine() NilString {
+	return s.Line
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// GetText returns the value of Text.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetText() string {
+	return s.Text
+}
+
+// GetType returns the value of Type.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetType() string {
+	return s.Type
+}
+
+// GetUntil returns the value of Until.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) GetUntil() NilDateTime {
+	return s.Until
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAt sets the value of At.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCount sets the value of Count.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetKey sets the value of Key.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLevel sets the value of Level.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetLevel(val NotifyPatchNotifyIncidentsIDOKStepsItemLevel) {
+	s.Level = val
+}
+
+// SetLine sets the value of Line.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetLine(val NilString) {
+	s.Line = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+// SetText sets the value of Text.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetText(val string) {
+	s.Text = val
+}
+
+// SetType sets the value of Type.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetType(val string) {
+	s.Type = val
+}
+
+// SetUntil sets the value of Until.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItem) SetUntil(val NilDateTime) {
+	s.Until = val
+}
+
+// How serious the step is by itself; info = it only says how the rest came about.
+type NotifyPatchNotifyIncidentsIDOKStepsItemLevel string
+
+const (
+	NotifyPatchNotifyIncidentsIDOKStepsItemLevelCritical NotifyPatchNotifyIncidentsIDOKStepsItemLevel = "critical"
+	NotifyPatchNotifyIncidentsIDOKStepsItemLevelHigh     NotifyPatchNotifyIncidentsIDOKStepsItemLevel = "high"
+	NotifyPatchNotifyIncidentsIDOKStepsItemLevelMedium   NotifyPatchNotifyIncidentsIDOKStepsItemLevel = "medium"
+	NotifyPatchNotifyIncidentsIDOKStepsItemLevelLow      NotifyPatchNotifyIncidentsIDOKStepsItemLevel = "low"
+	NotifyPatchNotifyIncidentsIDOKStepsItemLevelInfo     NotifyPatchNotifyIncidentsIDOKStepsItemLevel = "info"
+)
+
+// AllValues returns all NotifyPatchNotifyIncidentsIDOKStepsItemLevel values.
+func (NotifyPatchNotifyIncidentsIDOKStepsItemLevel) AllValues() []NotifyPatchNotifyIncidentsIDOKStepsItemLevel {
+	return []NotifyPatchNotifyIncidentsIDOKStepsItemLevel{
+		NotifyPatchNotifyIncidentsIDOKStepsItemLevelCritical,
+		NotifyPatchNotifyIncidentsIDOKStepsItemLevelHigh,
+		NotifyPatchNotifyIncidentsIDOKStepsItemLevelMedium,
+		NotifyPatchNotifyIncidentsIDOKStepsItemLevelLow,
+		NotifyPatchNotifyIncidentsIDOKStepsItemLevelInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPatchNotifyIncidentsIDOKStepsItemLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelCritical:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelHigh:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelMedium:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelLow:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPatchNotifyIncidentsIDOKStepsItemLevel) UnmarshalText(data []byte) error {
+	switch NotifyPatchNotifyIncidentsIDOKStepsItemLevel(data) {
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelCritical:
+		*s = NotifyPatchNotifyIncidentsIDOKStepsItemLevelCritical
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelHigh:
+		*s = NotifyPatchNotifyIncidentsIDOKStepsItemLevelHigh
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelMedium:
+		*s = NotifyPatchNotifyIncidentsIDOKStepsItemLevelMedium
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelLow:
+		*s = NotifyPatchNotifyIncidentsIDOKStepsItemLevelLow
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKStepsItemLevelInfo:
+		*s = NotifyPatchNotifyIncidentsIDOKStepsItemLevelInfo
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -272341,6 +276010,1715 @@ func (s *NotifyPostNotifyHistorySeenReq) SetSeen(val bool) {
 // SetUntil sets the value of Until.
 func (s *NotifyPostNotifyHistorySeenReq) SetUntil(val OptDateTime) {
 	s.Until = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOK struct {
+	Incident NotifyPostNotifyIncidentsIDAnswerOKIncident       `json:"incident"`
+	Previews []NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem `json:"previews"`
+	// Kind access: what happened, in order (at most 200, those of medium or higher always among them);
+	// empty for the other kinds.
+	Steps []NotifyPostNotifyIncidentsIDAnswerOKStepsItem `json:"steps"`
+	// Steps past the 200.
+	StepsLeftOut int `json:"steps_left_out"`
+}
+
+// GetIncident returns the value of Incident.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) GetIncident() NotifyPostNotifyIncidentsIDAnswerOKIncident {
+	return s.Incident
+}
+
+// GetPreviews returns the value of Previews.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) GetPreviews() []NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem {
+	return s.Previews
+}
+
+// GetSteps returns the value of Steps.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) GetSteps() []NotifyPostNotifyIncidentsIDAnswerOKStepsItem {
+	return s.Steps
+}
+
+// GetStepsLeftOut returns the value of StepsLeftOut.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) GetStepsLeftOut() int {
+	return s.StepsLeftOut
+}
+
+// SetIncident sets the value of Incident.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) SetIncident(val NotifyPostNotifyIncidentsIDAnswerOKIncident) {
+	s.Incident = val
+}
+
+// SetPreviews sets the value of Previews.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) SetPreviews(val []NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) {
+	s.Previews = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) SetSteps(val []NotifyPostNotifyIncidentsIDAnswerOKStepsItem) {
+	s.Steps = val
+}
+
+// SetStepsLeftOut sets the value of StepsLeftOut.
+func (s *NotifyPostNotifyIncidentsIDAnswerOK) SetStepsLeftOut(val int) {
+	s.StepsLeftOut = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncident struct {
+	// Kind access: the account of the step that made it as serious as it is.
+	Account NilString `json:"account"`
+	Action  string    `json:"action"`
+	// Kind access: where that person came from.
+	Address NilString `json:"address"`
+	// Bad_address only: the device that logged the connection blocked it, so it was an attempt, not a
+	// connection; false for the other kinds.
+	Attempt bool `json:"attempt"`
+	// Repeats of the same thing are grouped into one incident.
+	Count   int                                                      `json:"count"`
+	Devices []NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem `json:"devices"`
+	// Opened in the first 36 hours as a low or medium bad-connection or log incident, so it was told in
+	// the hourly first-run summary message instead of its own.
+	FirstRunSummary bool        `json:"first_run_summary"`
+	FirstSeen       time.Time   `json:"first_seen"`
+	HandledAt       NilDateTime `json:"handled_at"`
+	// Who acknowledged or resolved it.
+	HandledBy NilString `json:"handled_by"`
+	ID        string    `json:"id"`
+	// What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly,
+	// unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown
+	// with a generic label.
+	Kind     string    `json:"kind"`
+	LastSeen time.Time `json:"last_seen"`
+	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
+	// (bad address, log anomaly), /devices/ (unknown device).
+	Link string `json:"link"`
+	// Kind access: devices past those listed.
+	MoreDevices int `json:"more_devices"`
+	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
+	// that).
+	NotSent NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent `json:"not_sent"`
+	Note    NilString                                             `json:"note"`
+	// Kind access: the question it asks, with its answer; null when it asks none.
+	Question NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion `json:"question"`
+	// Why Vedette closed it by itself, plain English shown as is ("Closed by Vedette: the device was
+	// approved by an@example.com.", "Closed by Vedette: no new activity for 7 days."); null when a person
+	// handled it last or it is open.
+	ResolvedReason NilString `json:"resolved_reason"`
+	// Kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev.
+	Rev      int                                                    `json:"rev"`
+	Sends    []NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem `json:"sends"`
+	Severity NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity    `json:"severity"`
+	Status   NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus      `json:"status"`
+	// Kind access: how many steps there are.
+	StepsTotal int `json:"steps_total"`
+	// One plain-words sentence: who did what.
+	Title string `json:"title"`
+	What  string `json:"what"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAction returns the value of Action.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetAction() string {
+	return s.Action
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAttempt returns the value of Attempt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetAttempt() bool {
+	return s.Attempt
+}
+
+// GetCount returns the value of Count.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetCount() int {
+	return s.Count
+}
+
+// GetDevices returns the value of Devices.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetDevices() []NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem {
+	return s.Devices
+}
+
+// GetFirstRunSummary returns the value of FirstRunSummary.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetFirstRunSummary() bool {
+	return s.FirstRunSummary
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetHandledAt returns the value of HandledAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetHandledAt() NilDateTime {
+	return s.HandledAt
+}
+
+// GetHandledBy returns the value of HandledBy.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetHandledBy() NilString {
+	return s.HandledBy
+}
+
+// GetID returns the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetKind() string {
+	return s.Kind
+}
+
+// GetLastSeen returns the value of LastSeen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetLastSeen() time.Time {
+	return s.LastSeen
+}
+
+// GetLink returns the value of Link.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetLink() string {
+	return s.Link
+}
+
+// GetMoreDevices returns the value of MoreDevices.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetMoreDevices() int {
+	return s.MoreDevices
+}
+
+// GetNotSent returns the value of NotSent.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetNotSent() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent {
+	return s.NotSent
+}
+
+// GetNote returns the value of Note.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetNote() NilString {
+	return s.Note
+}
+
+// GetQuestion returns the value of Question.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetQuestion() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion {
+	return s.Question
+}
+
+// GetResolvedReason returns the value of ResolvedReason.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetResolvedReason() NilString {
+	return s.ResolvedReason
+}
+
+// GetRev returns the value of Rev.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetRev() int {
+	return s.Rev
+}
+
+// GetSends returns the value of Sends.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetSends() []NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem {
+	return s.Sends
+}
+
+// GetSeverity returns the value of Severity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetSeverity() NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity {
+	return s.Severity
+}
+
+// GetStatus returns the value of Status.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetStatus() NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus {
+	return s.Status
+}
+
+// GetStepsTotal returns the value of StepsTotal.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetStepsTotal() int {
+	return s.StepsTotal
+}
+
+// GetTitle returns the value of Title.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetTitle() string {
+	return s.Title
+}
+
+// GetWhat returns the value of What.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetWhat() string {
+	return s.What
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAction sets the value of Action.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetAction(val string) {
+	s.Action = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAttempt sets the value of Attempt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetAttempt(val bool) {
+	s.Attempt = val
+}
+
+// SetCount sets the value of Count.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetDevices(val []NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem) {
+	s.Devices = val
+}
+
+// SetFirstRunSummary sets the value of FirstRunSummary.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetFirstRunSummary(val bool) {
+	s.FirstRunSummary = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetHandledAt sets the value of HandledAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetHandledAt(val NilDateTime) {
+	s.HandledAt = val
+}
+
+// SetHandledBy sets the value of HandledBy.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetHandledBy(val NilString) {
+	s.HandledBy = val
+}
+
+// SetID sets the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetLastSeen sets the value of LastSeen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetLastSeen(val time.Time) {
+	s.LastSeen = val
+}
+
+// SetLink sets the value of Link.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetLink(val string) {
+	s.Link = val
+}
+
+// SetMoreDevices sets the value of MoreDevices.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetMoreDevices(val int) {
+	s.MoreDevices = val
+}
+
+// SetNotSent sets the value of NotSent.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetNotSent(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) {
+	s.NotSent = val
+}
+
+// SetNote sets the value of Note.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetQuestion sets the value of Question.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetQuestion(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) {
+	s.Question = val
+}
+
+// SetResolvedReason sets the value of ResolvedReason.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetResolvedReason(val NilString) {
+	s.ResolvedReason = val
+}
+
+// SetRev sets the value of Rev.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetRev(val int) {
+	s.Rev = val
+}
+
+// SetSends sets the value of Sends.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetSends(val []NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) {
+	s.Sends = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetSeverity(val NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity) {
+	s.Severity = val
+}
+
+// SetStatus sets the value of Status.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetStatus(val NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus) {
+	s.Status = val
+}
+
+// SetStepsTotal sets the value of StepsTotal.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetStepsTotal(val int) {
+	s.StepsTotal = val
+}
+
+// SetTitle sets the value of Title.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetWhat sets the value of What.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetWhat(val string) {
+	s.What = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent struct {
+	// The channel to fix: the one whose last attempt failed (failed), the one turned off or removed while
+	// the message waited (channel_off, channel_removed), or the one with the lowest minimum
+	// (below_min_severity).
+	Channel OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel `json:"channel"`
+	// Why no channel has it (INV-24): the decision kept when it was opened; queued and quiet_hours still
+	// go out by themselves; line_left_out = a vulnerability notice that was queued and sent, but its line
+	// was past what the message could hold; unknown = opened before the reason was kept and today's
+	// channels would take it; trigger_off = its kind of event is turned off in the alert settings, or
+	// below the lowest severity set there; not_exploited = a finding whose CVE is not exploited in the
+	// wild: it sends no alert and is told in the daily summary (schedule notify.summary).
+	Reason NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason `json:"reason"`
+	// One plain sentence for the customer, e.g. "Not sent: this incident is medium, and your channels only
+	// send high and above.".
+	Text string `json:"text"`
+	// Quiet_hours: when the held message goes out.
+	Until OptDateTime `json:"until"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) GetChannel() OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel {
+	return s.Channel
+}
+
+// GetReason returns the value of Reason.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) GetReason() NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason {
+	return s.Reason
+}
+
+// GetText returns the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) GetText() string {
+	return s.Text
+}
+
+// GetUntil returns the value of Until.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) GetUntil() OptDateTime {
+	return s.Until
+}
+
+// SetChannel sets the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetChannel(val OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) {
+	s.Channel = val
+}
+
+// SetReason sets the value of Reason.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetReason(val NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason) {
+	s.Reason = val
+}
+
+// SetText sets the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetText(val string) {
+	s.Text = val
+}
+
+// SetUntil sets the value of Until.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSent) SetUntil(val OptDateTime) {
+	s.Until = val
+}
+
+// The channel to fix: the one whose last attempt failed (failed), the one turned off or removed while
+// the message waited (channel_off, channel_removed), or the one with the lowest minimum
+// (below_min_severity).
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelTelegram     NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "telegram"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelSlack        NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "slack"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZalo         NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "zalo"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZaloPersonal NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "zalo-personal"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelEmail        NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "email"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelWebhook      NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel = "webhook"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelTelegram,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelSlack,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZalo,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZaloPersonal,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelEmail,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelWebhook,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelTelegram:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelSlack:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZalo:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZaloPersonal:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelEmail:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelWebhook:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelTelegram:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelTelegram
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelSlack:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelSlack
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZalo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZalo
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZaloPersonal:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelZaloPersonal
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelEmail:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelEmail
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelWebhook:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannelWebhook
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Why no channel has it (INV-24): the decision kept when it was opened; queued and quiet_hours still
+// go out by themselves; line_left_out = a vulnerability notice that was queued and sent, but its line
+// was past what the message could hold; unknown = opened before the reason was kept and today's
+// channels would take it; trigger_off = its kind of event is turned off in the alert settings, or
+// below the lowest severity set there; not_exploited = a finding whose CVE is not exploited in the
+// wild: it sends no alert and is told in the daily summary (schedule notify.summary).
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQueued           NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "queued"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQuietHours       NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "quiet_hours"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNoChannel        NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "no_channel"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelsOff      NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "channels_off"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelOff       NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "channel_off"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelRemoved   NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "channel_removed"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonBelowMinSeverity NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "below_min_severity"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFailed           NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "failed"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonDroppedStale     NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "dropped_stale"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFirstRunSummary  NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "first_run_summary"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonLineLeftOut      NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "line_left_out"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonUnknown          NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "unknown"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonTriggerOff       NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "trigger_off"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNotExploited     NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason = "not_exploited"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQueued,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQuietHours,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNoChannel,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelsOff,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelOff,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelRemoved,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonBelowMinSeverity,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFailed,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonDroppedStale,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFirstRunSummary,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonLineLeftOut,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonUnknown,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonTriggerOff,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNotExploited,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQueued:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQuietHours:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNoChannel:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelsOff:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelOff:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelRemoved:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonBelowMinSeverity:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFailed:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonDroppedStale:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFirstRunSummary:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonLineLeftOut:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonUnknown:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonTriggerOff:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNotExploited:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReason(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQueued:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQueued
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQuietHours:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonQuietHours
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNoChannel:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNoChannel
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelsOff:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelsOff
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelOff:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelOff
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelRemoved:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonChannelRemoved
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonBelowMinSeverity:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonBelowMinSeverity
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFailed:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFailed
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonDroppedStale:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonDroppedStale
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFirstRunSummary:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonFirstRunSummary
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonLineLeftOut:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonLineLeftOut
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonUnknown:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonUnknown
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonTriggerOff:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonTriggerOff
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNotExploited:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentReasonNotExploited
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion struct {
+	Account NilString `json:"account"`
+	Address NilString `json:"address"`
+	// Unsure is a mark for the others who read the page: the question stays open.
+	Answer     NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer `json:"answer"`
+	AnsweredAt NilDateTime                                                  `json:"answered_at"`
+	AnsweredBy NilString                                                    `json:"answered_by"`
+	// Whether a yes can be remembered (remember in the answer); false for a serious incident and for the
+	// list of a learned source.
+	CanRemember bool `json:"can_remember"`
+	// What the account signed in to.
+	Class NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass `json:"class"`
+	// Why a yes does not close the incident: other steps of medium or higher happened in it, or it is
+	// serious enough that a person closes it after a look; null when a yes closes it.
+	KeepsOpen NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen `json:"keeps_open"`
+	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+	// others? learned: do you know all of these?.
+	Kind NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind `json:"kind"`
+	// The name of the log source that saw it.
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAccount() NilString {
+	return s.Account
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAnswer returns the value of Answer.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAnswer() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer {
+	return s.Answer
+}
+
+// GetAnsweredAt returns the value of AnsweredAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAnsweredAt() NilDateTime {
+	return s.AnsweredAt
+}
+
+// GetAnsweredBy returns the value of AnsweredBy.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetAnsweredBy() NilString {
+	return s.AnsweredBy
+}
+
+// GetCanRemember returns the value of CanRemember.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetCanRemember() bool {
+	return s.CanRemember
+}
+
+// GetClass returns the value of Class.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetClass() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
+	return s.Class
+}
+
+// GetKeepsOpen returns the value of KeepsOpen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetKeepsOpen() NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return s.KeepsOpen
+}
+
+// GetKind returns the value of Kind.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetKind() NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind {
+	return s.Kind
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAnswer sets the value of Answer.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAnswer(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) {
+	s.Answer = val
+}
+
+// SetAnsweredAt sets the value of AnsweredAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAnsweredAt(val NilDateTime) {
+	s.AnsweredAt = val
+}
+
+// SetAnsweredBy sets the value of AnsweredBy.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetAnsweredBy(val NilString) {
+	s.AnsweredBy = val
+}
+
+// SetCanRemember sets the value of CanRemember.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetCanRemember(val bool) {
+	s.CanRemember = val
+}
+
+// SetClass sets the value of Class.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetClass(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) {
+	s.Class = val
+}
+
+// SetKeepsOpen sets the value of KeepsOpen.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetKeepsOpen(val NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) {
+	s.KeepsOpen = val
+}
+
+// SetKind sets the value of Kind.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetKind(val NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) {
+	s.Kind = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerYes    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer = "yes"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerNo     NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer = "no"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerUnsure NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer = "unsure"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerYes,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerNo,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerUnsure,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerYes:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerNo:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerUnsure:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswer(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerYes:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerYes
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerNo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerNo
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerUnsure:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionAnswerUnsure
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassAdmin  NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass = "admin"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassVpn    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass = "vpn"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassServer NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass = "server"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther  NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass = "other"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassAdmin,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassVpn,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassServer,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassAdmin:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassVpn:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassServer:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClass(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassAdmin:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassAdmin
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassVpn:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassVpn
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassServer:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassServer
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionClassOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen = "steps"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen = "severity"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSteps
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpenSeverity
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
+// others? learned: do you know all of these?.
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin  NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "signin"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "scan"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "learned"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem struct {
+	At      time.Time                                                   `json:"at"`
+	Channel NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel `json:"channel"`
+	// The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent
+	// again by itself; not a failure, no Resend.
+	Delayed bool      `json:"delayed"`
+	Error   OptString `json:"error"`
+	ID      string    `json:"id"`
+	Ok      bool      `json:"ok"`
+	// When a person marked this message, which did not arrive, as seen; null: nobody did.
+	SeenAt NilDateTime `json:"seen_at"`
+	To     string      `json:"to"`
+}
+
+// GetAt returns the value of At.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetChannel returns the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetChannel() NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel {
+	return s.Channel
+}
+
+// GetDelayed returns the value of Delayed.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetDelayed() bool {
+	return s.Delayed
+}
+
+// GetError returns the value of Error.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetError() OptString {
+	return s.Error
+}
+
+// GetID returns the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetID() string {
+	return s.ID
+}
+
+// GetOk returns the value of Ok.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetSeenAt() NilDateTime {
+	return s.SeenAt
+}
+
+// GetTo returns the value of To.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) GetTo() string {
+	return s.To
+}
+
+// SetAt sets the value of At.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetChannel(val NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel) {
+	s.Channel = val
+}
+
+// SetDelayed sets the value of Delayed.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetDelayed(val bool) {
+	s.Delayed = val
+}
+
+// SetError sets the value of Error.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetID sets the value of ID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetOk sets the value of Ok.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetSeenAt(val NilDateTime) {
+	s.SeenAt = val
+}
+
+// SetTo sets the value of To.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItem) SetTo(val string) {
+	s.To = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelTelegram     NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "telegram"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelSlack        NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "slack"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZalo         NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "zalo"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZaloPersonal NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "zalo-personal"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelEmail        NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "email"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelWebhook      NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel = "webhook"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelTelegram,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelSlack,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZalo,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZaloPersonal,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelEmail,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelWebhook,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelTelegram:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelSlack:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZalo:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZaloPersonal:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelEmail:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelWebhook:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannel(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelTelegram:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelTelegram
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelSlack:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelSlack
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZalo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZalo
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZaloPersonal:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelZaloPersonal
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelEmail:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelEmail
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelWebhook:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSendsItemChannelWebhook
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityCritical NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity = "critical"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityHigh     NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity = "high"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityMedium   NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity = "medium"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityLow      NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity = "low"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityInfo     NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity = "info"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityCritical,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityHigh,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityMedium,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityLow,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityCritical:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityHigh:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityMedium:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityLow:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverity(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityCritical:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityCritical
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityHigh:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityHigh
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityMedium:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityMedium
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityLow:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityLow
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityInfo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentSeverityInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusNew          NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus = "new"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusAcknowledged NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus = "acknowledged"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusResolved     NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus = "resolved"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus values.
+func (NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus {
+	return []NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus{
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusNew,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusAcknowledged,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusResolved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusNew:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusAcknowledged:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusResolved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKIncidentStatus(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusNew:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusNew
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusAcknowledged:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusAcknowledged
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusResolved:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentStatusResolved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem struct {
+	Channel NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel `json:"channel"`
+	Subject OptString                                              `json:"subject"`
+	Text    string                                                 `json:"text"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) GetChannel() NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel {
+	return s.Channel
+}
+
+// GetSubject returns the value of Subject.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) GetSubject() OptString {
+	return s.Subject
+}
+
+// GetText returns the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) GetText() string {
+	return s.Text
+}
+
+// SetChannel sets the value of Channel.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) SetChannel(val NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel) {
+	s.Channel = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) SetSubject(val OptString) {
+	s.Subject = val
+}
+
+// SetText sets the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItem) SetText(val string) {
+	s.Text = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelTelegram     NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "telegram"
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelSlack        NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "slack"
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZalo         NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "zalo"
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZaloPersonal NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "zalo-personal"
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelEmail        NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "email"
+	NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelWebhook      NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel = "webhook"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel values.
+func (NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel {
+	return []NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel{
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelTelegram,
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelSlack,
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZalo,
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZaloPersonal,
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelEmail,
+		NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelWebhook,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelTelegram:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelSlack:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZalo:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZaloPersonal:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelEmail:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelWebhook:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannel(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelTelegram:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelTelegram
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelSlack:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelSlack
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZalo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZalo
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZaloPersonal:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelZaloPersonal
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelEmail:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelEmail
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelWebhook:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKPreviewsItemChannelWebhook
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerOKStepsItem struct {
+	Account NilString `json:"account"`
+	// In the list of a learned source: the activity row to say "This was not us" about (POST
+	// /logs/activity/{id}/not-us); null elsewhere.
+	Activity NilString `json:"activity"`
+	Address  NilString `json:"address"`
+	At       time.Time `json:"at"`
+	Count    int       `json:"count"`
+	// What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line,
+	// plain and on one line. null when the sentence says it already, or nothing more is known.
+	Detail NilString `json:"detail"`
+	Key    string    `json:"key"`
+	// How serious the step is by itself; info = it only says how the rest came about.
+	Level NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel `json:"level"`
+	// What GET /logs/lines takes to show the line; null when it was not saved.
+	Line     NilString `json:"line"`
+	Source   NilString `json:"source"`
+	SourceID NilString `json:"source_id"`
+	Text     string    `json:"text"`
+	Type     string    `json:"type"`
+	// The latest line, when it stands for several.
+	Until NilDateTime `json:"until"`
+}
+
+// GetAccount returns the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetAccount() NilString {
+	return s.Account
+}
+
+// GetActivity returns the value of Activity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetActivity() NilString {
+	return s.Activity
+}
+
+// GetAddress returns the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetAt returns the value of At.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetCount returns the value of Count.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetCount() int {
+	return s.Count
+}
+
+// GetDetail returns the value of Detail.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetKey returns the value of Key.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetKey() string {
+	return s.Key
+}
+
+// GetLevel returns the value of Level.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetLevel() NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel {
+	return s.Level
+}
+
+// GetLine returns the value of Line.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetLine() NilString {
+	return s.Line
+}
+
+// GetSource returns the value of Source.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetSource() NilString {
+	return s.Source
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetSourceID() NilString {
+	return s.SourceID
+}
+
+// GetText returns the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetText() string {
+	return s.Text
+}
+
+// GetType returns the value of Type.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetType() string {
+	return s.Type
+}
+
+// GetUntil returns the value of Until.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) GetUntil() NilDateTime {
+	return s.Until
+}
+
+// SetAccount sets the value of Account.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetAccount(val NilString) {
+	s.Account = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetActivity(val NilString) {
+	s.Activity = val
+}
+
+// SetAddress sets the value of Address.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetAt sets the value of At.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCount sets the value of Count.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetKey sets the value of Key.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLevel sets the value of Level.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetLevel(val NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel) {
+	s.Level = val
+}
+
+// SetLine sets the value of Line.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetLine(val NilString) {
+	s.Line = val
+}
+
+// SetSource sets the value of Source.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetSource(val NilString) {
+	s.Source = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetSourceID(val NilString) {
+	s.SourceID = val
+}
+
+// SetText sets the value of Text.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetText(val string) {
+	s.Text = val
+}
+
+// SetType sets the value of Type.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetType(val string) {
+	s.Type = val
+}
+
+// SetUntil sets the value of Until.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItem) SetUntil(val NilDateTime) {
+	s.Until = val
+}
+
+// How serious the step is by itself; info = it only says how the rest came about.
+type NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelCritical NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel = "critical"
+	NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelHigh     NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel = "high"
+	NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelMedium   NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel = "medium"
+	NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelLow      NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel = "low"
+	NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelInfo     NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel = "info"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel values.
+func (NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel) AllValues() []NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel {
+	return []NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel{
+		NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelCritical,
+		NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelHigh,
+		NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelMedium,
+		NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelLow,
+		NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelCritical:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelHigh:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelMedium:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelLow:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevel(data) {
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelCritical:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelCritical
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelHigh:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelHigh
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelMedium:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelMedium
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelLow:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelLow
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelInfo:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKStepsItemLevelInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NotifyPostNotifyIncidentsIDAnswerReq struct {
+	Answer NotifyPostNotifyIncidentsIDAnswerReqAnswer `json:"answer"`
+	// With yes: do not ask again about this account from this address, or from any address.
+	Remember OptNotifyPostNotifyIncidentsIDAnswerReqRemember `json:"remember"`
+	// Incident.rev as the person saw it.
+	SeenRev int `json:"seen_rev"`
+}
+
+// GetAnswer returns the value of Answer.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) GetAnswer() NotifyPostNotifyIncidentsIDAnswerReqAnswer {
+	return s.Answer
+}
+
+// GetRemember returns the value of Remember.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) GetRemember() OptNotifyPostNotifyIncidentsIDAnswerReqRemember {
+	return s.Remember
+}
+
+// GetSeenRev returns the value of SeenRev.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) GetSeenRev() int {
+	return s.SeenRev
+}
+
+// SetAnswer sets the value of Answer.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) SetAnswer(val NotifyPostNotifyIncidentsIDAnswerReqAnswer) {
+	s.Answer = val
+}
+
+// SetRemember sets the value of Remember.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) SetRemember(val OptNotifyPostNotifyIncidentsIDAnswerReqRemember) {
+	s.Remember = val
+}
+
+// SetSeenRev sets the value of SeenRev.
+func (s *NotifyPostNotifyIncidentsIDAnswerReq) SetSeenRev(val int) {
+	s.SeenRev = val
+}
+
+type NotifyPostNotifyIncidentsIDAnswerReqAnswer string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerReqAnswerYes    NotifyPostNotifyIncidentsIDAnswerReqAnswer = "yes"
+	NotifyPostNotifyIncidentsIDAnswerReqAnswerNo     NotifyPostNotifyIncidentsIDAnswerReqAnswer = "no"
+	NotifyPostNotifyIncidentsIDAnswerReqAnswerUnsure NotifyPostNotifyIncidentsIDAnswerReqAnswer = "unsure"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerReqAnswer values.
+func (NotifyPostNotifyIncidentsIDAnswerReqAnswer) AllValues() []NotifyPostNotifyIncidentsIDAnswerReqAnswer {
+	return []NotifyPostNotifyIncidentsIDAnswerReqAnswer{
+		NotifyPostNotifyIncidentsIDAnswerReqAnswerYes,
+		NotifyPostNotifyIncidentsIDAnswerReqAnswerNo,
+		NotifyPostNotifyIncidentsIDAnswerReqAnswerUnsure,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerReqAnswer) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerYes:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerNo:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerUnsure:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerReqAnswer) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerReqAnswer(data) {
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerYes:
+		*s = NotifyPostNotifyIncidentsIDAnswerReqAnswerYes
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerNo:
+		*s = NotifyPostNotifyIncidentsIDAnswerReqAnswerNo
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerReqAnswerUnsure:
+		*s = NotifyPostNotifyIncidentsIDAnswerReqAnswerUnsure
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// With yes: do not ask again about this account from this address, or from any address.
+type NotifyPostNotifyIncidentsIDAnswerReqRemember string
+
+const (
+	NotifyPostNotifyIncidentsIDAnswerReqRememberAddress NotifyPostNotifyIncidentsIDAnswerReqRemember = "address"
+	NotifyPostNotifyIncidentsIDAnswerReqRememberAccount NotifyPostNotifyIncidentsIDAnswerReqRemember = "account"
+)
+
+// AllValues returns all NotifyPostNotifyIncidentsIDAnswerReqRemember values.
+func (NotifyPostNotifyIncidentsIDAnswerReqRemember) AllValues() []NotifyPostNotifyIncidentsIDAnswerReqRemember {
+	return []NotifyPostNotifyIncidentsIDAnswerReqRemember{
+		NotifyPostNotifyIncidentsIDAnswerReqRememberAddress,
+		NotifyPostNotifyIncidentsIDAnswerReqRememberAccount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NotifyPostNotifyIncidentsIDAnswerReqRemember) MarshalText() ([]byte, error) {
+	switch s {
+	case NotifyPostNotifyIncidentsIDAnswerReqRememberAddress:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerReqRememberAccount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NotifyPostNotifyIncidentsIDAnswerReqRemember) UnmarshalText(data []byte) error {
+	switch NotifyPostNotifyIncidentsIDAnswerReqRemember(data) {
+	case NotifyPostNotifyIncidentsIDAnswerReqRememberAddress:
+		*s = NotifyPostNotifyIncidentsIDAnswerReqRememberAddress
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerReqRememberAccount:
+		*s = NotifyPostNotifyIncidentsIDAnswerReqRememberAccount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type NotifyPostNotifyIncidentsStatusOK struct {
@@ -274537,6 +279915,7 @@ type NotifyPutNotifyTriggersOKTriggersItemID string
 const (
 	NotifyPutNotifyTriggersOKTriggersItemIDTrap          NotifyPutNotifyTriggersOKTriggersItemID = "trap"
 	NotifyPutNotifyTriggersOKTriggersItemIDIntrusion     NotifyPutNotifyTriggersOKTriggersItemID = "intrusion"
+	NotifyPutNotifyTriggersOKTriggersItemIDAccess        NotifyPutNotifyTriggersOKTriggersItemID = "access"
 	NotifyPutNotifyTriggersOKTriggersItemIDBadAddress    NotifyPutNotifyTriggersOKTriggersItemID = "bad_address"
 	NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly    NotifyPutNotifyTriggersOKTriggersItemID = "log_anomaly"
 	NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice NotifyPutNotifyTriggersOKTriggersItemID = "unknown_device"
@@ -274548,6 +279927,7 @@ func (NotifyPutNotifyTriggersOKTriggersItemID) AllValues() []NotifyPutNotifyTrig
 	return []NotifyPutNotifyTriggersOKTriggersItemID{
 		NotifyPutNotifyTriggersOKTriggersItemIDTrap,
 		NotifyPutNotifyTriggersOKTriggersItemIDIntrusion,
+		NotifyPutNotifyTriggersOKTriggersItemIDAccess,
 		NotifyPutNotifyTriggersOKTriggersItemIDBadAddress,
 		NotifyPutNotifyTriggersOKTriggersItemIDLogAnomaly,
 		NotifyPutNotifyTriggersOKTriggersItemIDUnknownDevice,
@@ -274561,6 +279941,8 @@ func (s NotifyPutNotifyTriggersOKTriggersItemID) MarshalText() ([]byte, error) {
 	case NotifyPutNotifyTriggersOKTriggersItemIDTrap:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDIntrusion:
+		return []byte(s), nil
+	case NotifyPutNotifyTriggersOKTriggersItemIDAccess:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDBadAddress:
 		return []byte(s), nil
@@ -274583,6 +279965,9 @@ func (s *NotifyPutNotifyTriggersOKTriggersItemID) UnmarshalText(data []byte) err
 		return nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDIntrusion:
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDIntrusion
+		return nil
+	case NotifyPutNotifyTriggersOKTriggersItemIDAccess:
+		*s = NotifyPutNotifyTriggersOKTriggersItemIDAccess
 		return nil
 	case NotifyPutNotifyTriggersOKTriggersItemIDBadAddress:
 		*s = NotifyPutNotifyTriggersOKTriggersItemIDBadAddress
@@ -274754,6 +280139,7 @@ type NotifyPutNotifyTriggersReqTriggersItemID string
 const (
 	NotifyPutNotifyTriggersReqTriggersItemIDTrap          NotifyPutNotifyTriggersReqTriggersItemID = "trap"
 	NotifyPutNotifyTriggersReqTriggersItemIDIntrusion     NotifyPutNotifyTriggersReqTriggersItemID = "intrusion"
+	NotifyPutNotifyTriggersReqTriggersItemIDAccess        NotifyPutNotifyTriggersReqTriggersItemID = "access"
 	NotifyPutNotifyTriggersReqTriggersItemIDBadAddress    NotifyPutNotifyTriggersReqTriggersItemID = "bad_address"
 	NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly    NotifyPutNotifyTriggersReqTriggersItemID = "log_anomaly"
 	NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice NotifyPutNotifyTriggersReqTriggersItemID = "unknown_device"
@@ -274765,6 +280151,7 @@ func (NotifyPutNotifyTriggersReqTriggersItemID) AllValues() []NotifyPutNotifyTri
 	return []NotifyPutNotifyTriggersReqTriggersItemID{
 		NotifyPutNotifyTriggersReqTriggersItemIDTrap,
 		NotifyPutNotifyTriggersReqTriggersItemIDIntrusion,
+		NotifyPutNotifyTriggersReqTriggersItemIDAccess,
 		NotifyPutNotifyTriggersReqTriggersItemIDBadAddress,
 		NotifyPutNotifyTriggersReqTriggersItemIDLogAnomaly,
 		NotifyPutNotifyTriggersReqTriggersItemIDUnknownDevice,
@@ -274778,6 +280165,8 @@ func (s NotifyPutNotifyTriggersReqTriggersItemID) MarshalText() ([]byte, error) 
 	case NotifyPutNotifyTriggersReqTriggersItemIDTrap:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDIntrusion:
+		return []byte(s), nil
+	case NotifyPutNotifyTriggersReqTriggersItemIDAccess:
 		return []byte(s), nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDBadAddress:
 		return []byte(s), nil
@@ -274800,6 +280189,9 @@ func (s *NotifyPutNotifyTriggersReqTriggersItemID) UnmarshalText(data []byte) er
 		return nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDIntrusion:
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDIntrusion
+		return nil
+	case NotifyPutNotifyTriggersReqTriggersItemIDAccess:
+		*s = NotifyPutNotifyTriggersReqTriggersItemIDAccess
 		return nil
 	case NotifyPutNotifyTriggersReqTriggersItemIDBadAddress:
 		*s = NotifyPutNotifyTriggersReqTriggersItemIDBadAddress
@@ -282250,6 +287642,52 @@ func (o OptInventoryPutInventorySnmpDevicesIDReqVersion) Or(d InventoryPutInvent
 	return d
 }
 
+// NewOptLogsGetLogsActivityType returns new OptLogsGetLogsActivityType with value set to v.
+func NewOptLogsGetLogsActivityType(v LogsGetLogsActivityType) OptLogsGetLogsActivityType {
+	return OptLogsGetLogsActivityType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLogsGetLogsActivityType is optional LogsGetLogsActivityType.
+type OptLogsGetLogsActivityType struct {
+	Value LogsGetLogsActivityType
+	Set   bool
+}
+
+// IsSet returns true if OptLogsGetLogsActivityType was set.
+func (o OptLogsGetLogsActivityType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLogsGetLogsActivityType) Reset() {
+	var v LogsGetLogsActivityType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLogsGetLogsActivityType) SetTo(v LogsGetLogsActivityType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLogsGetLogsActivityType) Get() (v LogsGetLogsActivityType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLogsGetLogsActivityType) Or(d LogsGetLogsActivityType) LogsGetLogsActivityType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptLogsGetLogsBadConnectionsSort returns new OptLogsGetLogsBadConnectionsSort with value set to v.
 func NewOptLogsGetLogsBadConnectionsSort(v LogsGetLogsBadConnectionsSort) OptLogsGetLogsBadConnectionsSort {
 	return OptLogsGetLogsBadConnectionsSort{
@@ -283290,6 +288728,98 @@ func (o OptNotifyPatchNotifyIncidentsIDOKIncidentNotSentChannel) Get() (v Notify
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNotifyPatchNotifyIncidentsIDOKIncidentNotSentChannel) Or(d NotifyPatchNotifyIncidentsIDOKIncidentNotSentChannel) NotifyPatchNotifyIncidentsIDOKIncidentNotSentChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel returns new OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel with value set to v.
+func NewOptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel(v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel {
+	return OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel is optional NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel.
+type OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel struct {
+	Value NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel
+	Set   bool
+}
+
+// IsSet returns true if OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel was set.
+func (o OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) Reset() {
+	var v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) SetTo(v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) Get() (v NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) Or(d NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel) NotifyPostNotifyIncidentsIDAnswerOKIncidentNotSentChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNotifyPostNotifyIncidentsIDAnswerReqRemember returns new OptNotifyPostNotifyIncidentsIDAnswerReqRemember with value set to v.
+func NewOptNotifyPostNotifyIncidentsIDAnswerReqRemember(v NotifyPostNotifyIncidentsIDAnswerReqRemember) OptNotifyPostNotifyIncidentsIDAnswerReqRemember {
+	return OptNotifyPostNotifyIncidentsIDAnswerReqRemember{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNotifyPostNotifyIncidentsIDAnswerReqRemember is optional NotifyPostNotifyIncidentsIDAnswerReqRemember.
+type OptNotifyPostNotifyIncidentsIDAnswerReqRemember struct {
+	Value NotifyPostNotifyIncidentsIDAnswerReqRemember
+	Set   bool
+}
+
+// IsSet returns true if OptNotifyPostNotifyIncidentsIDAnswerReqRemember was set.
+func (o OptNotifyPostNotifyIncidentsIDAnswerReqRemember) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNotifyPostNotifyIncidentsIDAnswerReqRemember) Reset() {
+	var v NotifyPostNotifyIncidentsIDAnswerReqRemember
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptNotifyPostNotifyIncidentsIDAnswerReqRemember) SetTo(v NotifyPostNotifyIncidentsIDAnswerReqRemember) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNotifyPostNotifyIncidentsIDAnswerReqRemember) Get() (v NotifyPostNotifyIncidentsIDAnswerReqRemember, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNotifyPostNotifyIncidentsIDAnswerReqRemember) Or(d NotifyPostNotifyIncidentsIDAnswerReqRemember) NotifyPostNotifyIncidentsIDAnswerReqRemember {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -288113,6 +293643,7 @@ type ReportsGetReportsDocumentOKBriefUnexplainedItemKind string
 
 const (
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap          ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess        ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "access"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "bad_address"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice ReportsGetReportsDocumentOKBriefUnexplainedItemKind = "unknown_device"
@@ -288124,6 +293655,7 @@ const (
 func (ReportsGetReportsDocumentOKBriefUnexplainedItemKind) AllValues() []ReportsGetReportsDocumentOKBriefUnexplainedItemKind {
 	return []ReportsGetReportsDocumentOKBriefUnexplainedItemKind{
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap,
+		ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKBriefUnexplainedItemKindUnknownDevice,
@@ -288136,6 +293668,8 @@ func (ReportsGetReportsDocumentOKBriefUnexplainedItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
 		return []byte(s), nil
@@ -288157,6 +293691,9 @@ func (s *ReportsGetReportsDocumentOKBriefUnexplainedItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKBriefUnexplainedItemKind(data) {
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKBriefUnexplainedItemKindBadAddress
@@ -288580,6 +294117,7 @@ type ReportsGetReportsDocumentOKDetectionsByKindItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap          ReportsGetReportsDocumentOKDetectionsByKindItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess        ReportsGetReportsDocumentOKDetectionsByKindItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsByKindItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsByKindItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsByKindItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsByKindItemKind = "unknown_device"
@@ -288590,6 +294128,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsByKindItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsByKindItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsByKindItemKind{
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsByKindItemKindUnknownDevice,
@@ -288601,6 +294140,8 @@ func (ReportsGetReportsDocumentOKDetectionsByKindItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKDetectionsByKindItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress:
 		return []byte(s), nil
@@ -288620,6 +294161,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsByKindItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKDetectionsByKindItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsByKindItemKindBadAddress
@@ -288785,6 +294329,7 @@ type ReportsGetReportsDocumentOKDetectionsGroupsItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap          ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess        ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsGroupsItemKind = "unknown_device"
@@ -288795,6 +294340,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsGroupsItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsGroupsItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsGroupsItemKind{
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsGroupsItemKindUnknownDevice,
@@ -288806,6 +294352,8 @@ func (ReportsGetReportsDocumentOKDetectionsGroupsItemKind) AllValues() []Reports
 func (s ReportsGetReportsDocumentOKDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
 		return []byte(s), nil
@@ -288825,6 +294373,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsGroupsItemKind) UnmarshalText(data
 	switch ReportsGetReportsDocumentOKDetectionsGroupsItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsGroupsItemKindBadAddress
@@ -289018,6 +294569,7 @@ type ReportsGetReportsDocumentOKDetectionsTopItemKind string
 
 const (
 	ReportsGetReportsDocumentOKDetectionsTopItemKindTrap          ReportsGetReportsDocumentOKDetectionsTopItemKind = "trap"
+	ReportsGetReportsDocumentOKDetectionsTopItemKindAccess        ReportsGetReportsDocumentOKDetectionsTopItemKind = "access"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress    ReportsGetReportsDocumentOKDetectionsTopItemKind = "bad_address"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindLogAnomaly    ReportsGetReportsDocumentOKDetectionsTopItemKind = "log_anomaly"
 	ReportsGetReportsDocumentOKDetectionsTopItemKindUnknownDevice ReportsGetReportsDocumentOKDetectionsTopItemKind = "unknown_device"
@@ -289028,6 +294580,7 @@ const (
 func (ReportsGetReportsDocumentOKDetectionsTopItemKind) AllValues() []ReportsGetReportsDocumentOKDetectionsTopItemKind {
 	return []ReportsGetReportsDocumentOKDetectionsTopItemKind{
 		ReportsGetReportsDocumentOKDetectionsTopItemKindTrap,
+		ReportsGetReportsDocumentOKDetectionsTopItemKindAccess,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindLogAnomaly,
 		ReportsGetReportsDocumentOKDetectionsTopItemKindUnknownDevice,
@@ -289039,6 +294592,8 @@ func (ReportsGetReportsDocumentOKDetectionsTopItemKind) AllValues() []ReportsGet
 func (s ReportsGetReportsDocumentOKDetectionsTopItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKDetectionsTopItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress:
 		return []byte(s), nil
@@ -289058,6 +294613,9 @@ func (s *ReportsGetReportsDocumentOKDetectionsTopItemKind) UnmarshalText(data []
 	switch ReportsGetReportsDocumentOKDetectionsTopItemKind(data) {
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindTrap
+		return nil
+	case ReportsGetReportsDocumentOKDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindAccess
 		return nil
 	case ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsDocumentOKDetectionsTopItemKindBadAddress
@@ -298228,6 +303786,7 @@ type ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap          ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess        ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind = "unknown_device"
@@ -298239,6 +303798,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind{
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindUnknownDevice,
@@ -298251,6 +303811,8 @@ func (ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
 		return []byte(s), nil
@@ -298272,6 +303834,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentBriefUnexplainedItemKindBadAddress
@@ -298695,6 +304260,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind = "unknown_device"
@@ -298705,6 +304271,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindUnknownDevice,
@@ -298716,6 +304283,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress:
 		return []byte(s), nil
@@ -298735,6 +304304,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsByKindItemKindBadAddress
@@ -298900,6 +304472,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind = "unknown_device"
@@ -298910,6 +304483,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindUnknownDevice,
@@ -298921,6 +304495,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) AllValues() 
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
 		return []byte(s), nil
@@ -298940,6 +304516,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind) Unmarshal
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsGroupsItemKindBadAddress
@@ -299133,6 +304712,7 @@ type ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind string
 
 const (
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap          ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "trap"
+	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess        ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "access"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress    ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "bad_address"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindLogAnomaly    ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "log_anomaly"
 	ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindUnknownDevice ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind = "unknown_device"
@@ -299143,6 +304723,7 @@ const (
 func (ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind {
 	return []ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind{
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap,
+		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindLogAnomaly,
 		ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindUnknownDevice,
@@ -299154,6 +304735,8 @@ func (ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) AllValues() []R
 func (s ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress:
 		return []byte(s), nil
@@ -299173,6 +304756,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind) UnmarshalTex
 	switch ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKind(data) {
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindTrap
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess:
+		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindAccess
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress:
 		*s = ReportsGetReportsHistoryIDOKDocumentDetectionsTopItemKindBadAddress

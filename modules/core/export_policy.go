@@ -183,8 +183,9 @@ var exportPolicy = map[string]tablePolicy{
 	"mit_pack_state":         {export: "id version installed_at"},
 	"notify_approver":        {export: "channel_type user_id address name"},
 	"notify_channel":         {export: "type configured enabled secret_last4 app_token_last4 bot_token_last4 url_last4 min_severity approvals rev updated_at", jsonURL: "fields", json: "last_test", skip: "secret_id app_token_secret_id bot_token_secret_id url_secret_id"},
-	"notify_incident":        {export: "id kind attempt title link severity what action first_seen last_seen count status handled_by handled_at note dedupe_key unsent unsent_floor unsent_channel resolved_reason active_at first_run summary_id daily_summary_id"},
+	"notify_incident":        {export: "id kind attempt title link severity what action first_seen last_seen count status handled_by handled_at note dedupe_key unsent unsent_floor unsent_channel resolved_reason active_at first_run summary_id daily_summary_id story story_rev question answer answered_by answered_at account address more_devices more_steps"},
 	"notify_incident_device": {export: "incident_id asset_id name told_at"},
+	"notify_incident_step":   {export: "incident_id key at until count type level text detail account address source_id source line line_at activity told_at sent_at"},
 	"oidc_config":            {export: "id client_id secret_last4 scopes groups_claim default_role updated_at ca_pem", json: "role_map", url: "issuer redirect_uri", skip: "secret_id"},
 	"oidc_flow":              {skipAll: true, skip: "state_hash binding_hash nonce verifier issuer client_id redirect_uri created_at expires_at"},
 	"notify_notice":          {export: "id event created_at product title severity unsent unsent_floor unsent_channel", json: "cves"},
@@ -212,6 +213,7 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_sources":           {export: "id kind name sender_ip proto port created_at signatures_since client_cert_sha256 save_lines keep_hours max_bytes"},
 	"logs_ignored_senders":   {export: "ip ignored_at ignored_by"},
 	"logs_other_sources":     {export: "id name save_lines keep_hours max_bytes"},
+	"logs_known":             {export: "id kind source_id who account address until_at created_at created_by"},
 	"rep_definition":         {export: "id name kind updated_at updated_by send_due_at send_by draft_note draft_at", json: "options recipients brief_recipients draft_hidden"},
 	"rep_history":            {export: "id definition_id ts title period_from period_to trigger status error sent_by", json: "recipients document"},
 	"rep_pdpl":               {export: "id", json: "org report"},
@@ -248,7 +250,7 @@ var exportPolicy = map[string]tablePolicy{
 	// lines and bad-address hits leave through GET /core/logs/export (its device_logs and known_bad sources), with their own caps,
 	// and the counters below are rebuilt from new lines. Listed so that every table of the schema has a policy.
 	"logs_events":            {skipAll: true, skip: "id ts source_id line"},
-	"logs_ioc_hits":          {skipAll: true, skip: "id ts src_ip dest dest_kind seen_via feeds confidence source_id blocked listed_as"},
+	"logs_ioc_hits":          {skipAll: true, skip: "id ts src_ip dest dest_kind seen_via feeds confidence source_id blocked listed_as unannounced"},
 	"logs_volume":            {skipAll: true, skip: "id line_bytes space_cut_by space_cut_at disk_alerted_at disk_paused_at disk_pause_alerted_at"},
 	"logs_source_buckets":    {skipAll: true, skip: "source_id bucket lines"},
 	"logs_source_size":       {skipAll: true, skip: "source_id bytes lines"},
@@ -257,6 +259,13 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_signature_buckets": {skipAll: true, skip: "source_id bucket sig_hash count mined"},
 	"logs_signature_addrs":   {skipAll: true, skip: "source_id bucket sig_hash addr count"},
 	"logs_anomaly_sent":      {skipAll: true, skip: "source_id kind signature ref target bounded sent_at"},
+	"logs_sec_events":        {skipAll: true, skip: "id seq first_at at source_id type ok class action admin account who from_ip object detail count line_first line_last line_at fold actor story"},
+	"logs_sec_state":         {skipAll: true, skip: "id epoch seq cursor medium_day medium_count"},
+	"logs_sec_quota":         {skipAll: true, skip: "hour source_id class kept over"},
+	"logs_story":             {skipAll: true, skip: "id kind key opened_at last_at level rev state"},
+	"logs_link":              {skipAll: true, skip: "kind key value who source_id at"},
+	"logs_habit":             {skipAll: true, skip: "kind who value first_at last_at days flags"},
+	"logs_hold":              {skipAll: true, skip: "event_id due_at why key row"},
 }
 
 // exportClasses is exportPolicy read once: table -> column -> class.

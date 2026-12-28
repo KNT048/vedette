@@ -26,7 +26,7 @@ import { ALERT_SEVERITIES, ALERT_WINDOWS, type Alert, type AlertSort, type Alert
 /** A watcher's state as a dot: working, stopped (a person should look), broken, or nothing to watch with. */
 export const STATE_TONE: Record<WatcherState | 'watching' | 'quiet' | 'not_set_up', StateTone> = { watching: 'ok', quiet: 'warn', failed: 'danger', not_set_up: 'off', off: 'off', unavailable: 'off' }
 /** The incidents each watcher raises (Incidents › that kind); the mirror port's are the bad addresses', counted on that tile. */
-const KINDS_OF: Record<Watcher['id'] | 'bad_addresses', DetectionKind[]> = { traps: ['trap'], logs: ['bad_address', 'log_anomaly'], mirror_port: [], ips_events: ['intrusion'], bad_addresses: ['bad_address'] }
+const KINDS_OF: Record<Watcher['id'] | 'bad_addresses', DetectionKind[]> = { traps: ['trap'], logs: ['access', 'bad_address', 'log_anomaly'], mirror_port: [], ips_events: ['intrusion'], bad_addresses: ['bad_address'] }
 
 /**
  * Coverage is the health of what watches the network: one tile per sensor with its state, what it raised by day, its last input and

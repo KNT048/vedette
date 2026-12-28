@@ -13,7 +13,9 @@ import { EmptyState, QueryState, RequireModule } from '@/components/common/State
 import { Tag } from '@/components/common/Tag'
 import { StateDot } from '@/components/common/StateDot'
 import { Fresh, keepRows } from '@/components/common/Fresh'
+import { ActivityView } from './Activity'
 import { LineDrawer, Narrow, OpenTime } from './LogLine'
+import { ReadsDrawer, ReadsLine } from './SourceReads'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
@@ -132,6 +134,7 @@ function SourcesSection() {
   const [deleting, setDeleting] = useState<LogSource | null>(null)
   const [guide, setGuide] = useState<LogSource | null>(null)
   const [storing, setStoring] = useState<SourceRow | null>(null)
+  const [reading, setReading] = useState<string | null>(null)
   const mirrorPlace = actionTarget({ id: 'mirror_port', action: 'fix' }, useInstallKind() === 'container')!
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const addButton = <Button variant="primary" disabled={!isAdmin} title={need} onClick={() => setAdding(true)}><Plus />{t('sources.add')}</Button>
@@ -174,6 +177,7 @@ function SourcesSection() {
               <div className="grid">
                 <RowTitle to={r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.name}</RowTitle>
                 <span className="text-caption text-muted">{CATALOG[r.kind].name}{r.asset_id || r.asset_matches.length ? '' : `, ${t('sources.notInInventory')}`}{r.asset_via === 'snmp_read' ? `, ${t('sources.viaSnmp')}` : ''}</span>
+                <ReadsLine s={r} onOpen={() => setReading(r.id)} />
                 {r.asset_matches.length > 0 && (
                   <span className="text-caption text-muted">
                     {t('sources.matchesSeveral')}{' '}
@@ -216,6 +220,7 @@ function SourcesSection() {
                         <StateDot tone={STATE_TONE[r.state]}>{t(`sources.state.${r.state}`)}</StateDot>
                       </div>
                       <p className="text-meta text-muted">{isMirror(r) ? r.iface : `${r.sender_ip}, ${protoLabel(r)} ${r.port}`}, {lastOf(r) ? fmtRelative(lastOf(r)!) : t('sources.never')}</p>
+                      {isMirror(r) ? null : <ReadsLine s={r} onOpen={() => setReading(r.id)} />}
                       {keptCell(r)}
                       {actions(r)}
                     </div>
@@ -229,6 +234,8 @@ function SourcesSection() {
               {d.box.tls ? <BoxCertificate tls={d.box.tls} /> : null}
               {adding ? <SourceFormDialog open sender={addFrom ?? undefined} onOpenChange={(o) => { if (!o) { setAdding(false); setAddFrom(null) } }} onAdded={setGuide} /> : null}
               {editing ? <SourceFormDialog key={editing.id} open source={editing} onOpenChange={(o) => { if (!o) setEditing(null) }} /> : null}
+              {/* the source as it is now: its details follow a refresh */}
+              <ReadsDrawer source={d.sources.find((x) => x.id === reading) ?? null} onClose={() => setReading(null)} />
               <SourceStorageDialog source={storing} onClose={() => setStoring(null)} />
               <DeleteDialog source={deleting} onClose={() => setDeleting(null)} />
               <ConfigDialog source={guide} boxIp={d.box.ip} lan={d.box.lan} onClose={() => setGuide(null)} />
@@ -346,11 +353,11 @@ export function feedParts(f: string): { name: string; credit: string | null } {
 }
 const credits = (rows: IocPair[]) => [...new Set(rows.flatMap((r) => r.feeds.map((f) => feedParts(f).credit).filter((c): c is string => !!c)))]
 
-export type LogView = 'bad' | 'new' | 'spikes' | 'events' | 'ai'
-export const LOG_VIEWS: LogView[] = ['bad', 'new', 'spikes', 'events', 'ai']
+export type LogView = 'bad' | 'activity' | 'new' | 'spikes' | 'events' | 'ai'
+export const LOG_VIEWS: LogView[] = ['bad', 'activity', 'new', 'spikes', 'events', 'ai']
 
 /** One of the digest's lists: bad connections, new log types or spikes (the saved filters of the explorer). */
-function DigestView({ view }: { view: Exclude<LogView, 'events' | 'ai'> }) {
+function DigestView({ view }: { view: Exclude<LogView, 'activity' | 'events' | 'ai'> }) {
   const { t } = useTranslation('logs')
   const q = useDigest()
   const feedsOn = useModuleEnabled('feeds')
@@ -589,22 +596,24 @@ function Content() {
         summary={status}
         actions={<Button asChild><Link to={keep('?tab=sources')} title={buttonTitle}><Settings2 />{t('settings.button')} <Counter count={notSending} label={t('settings.notSending')} /></Link></Button>} />
       {sources.data && !noSources ? <PausedNotice s={sources.data} /> : null}
-      {noSources ? (
+      {/* the diary and the steps of an incident are kept when no line came today: a link to them still opens */}
+      {noSources && view !== 'activity' ? (
         // the first step is right here: the sources list with its Add, and any sender the box already drops
         <SourcesSection />
-      ) : noLogs ? (
+      ) : noLogs && view !== 'activity' ? (
         <EmptyState title={t('digest.none.title')} info={t('digest.none.bodyInfo')} action={<Button asChild><Link to={keep('?tab=sources')}>{t('sources.check')}</Link></Button>}>{t('digest.none.body')}</EmptyState>
       ) : (
         <>
           <FilterChips required label={t('views.label')} value={view} onChange={setView} className="mb-4" options={[
             { value: 'bad', label: t('views.bad'), exploited: matchable && bad.length > 0, title: t('views.badTitle') },
+            { value: 'activity', label: t('views.activity'), title: t('views.activityTitle') },
             { value: 'new', label: t('views.new'), count: d?.new.length, title: t('views.newTitle') },
             { value: 'spikes', label: t('views.spikes'), count: d?.spikes.length, title: t('views.spikesTitle') },
             { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
             ...(aiOn ? [{ value: 'ai' as const, label: t('views.ai'), title: t('views.aiTitle') }] : []),
           ]} />
           {aiOn && aiOpened ? <div hidden={view !== 'ai'}><Slot name="logs.panels" props={{}} /></div> : null}
-          {view === 'ai' ? null : view === 'events' ? <EventsSection sources={all} /> : <DigestView view={view} />}
+          {view === 'ai' ? null : view === 'events' ? <EventsSection sources={all} /> : view === 'activity' ? <ActivityView sources={all} /> : <DigestView view={view} />}
         </>
       )}
     </>

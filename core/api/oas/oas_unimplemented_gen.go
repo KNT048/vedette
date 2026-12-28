@@ -3312,6 +3312,15 @@ func (UnimplementedHandler) InventoryPutInventorySnmpDevicesID(ctx context.Conte
 	return r, ht.ErrNotImplemented
 }
 
+// LogsDeleteLogsKnownID implements logs_delete_logs_known_id operation.
+//
+// Forget what a person said is theirs: the next one is asked about again.
+//
+// DELETE /logs/known/{id}
+func (UnimplementedHandler) LogsDeleteLogsKnownID(ctx context.Context, params LogsDeleteLogsKnownIDParams) error {
+	return ht.ErrNotImplemented
+}
+
 // LogsDeleteLogsSourcesID implements logs_delete_logs_sources_id operation.
 //
 // Delete a log source; already received logs are kept as long as the source kept them.
@@ -3319,6 +3328,16 @@ func (UnimplementedHandler) InventoryPutInventorySnmpDevicesID(ctx context.Conte
 // DELETE /logs/sources/{id}
 func (UnimplementedHandler) LogsDeleteLogsSourcesID(ctx context.Context, params LogsDeleteLogsSourcesIDParams) error {
 	return ht.ErrNotImplemented
+}
+
+// LogsGetLogsActivity implements logs_get_logs_activity operation.
+//
+// What people and devices did, newest first, as read from the lines: sign-ins, refused sign-ins,
+// changes, connections. Paged by offset and limit (at most 200). 400 bad_window.
+//
+// GET /logs/activity
+func (UnimplementedHandler) LogsGetLogsActivity(ctx context.Context, params LogsGetLogsActivityParams) (r *LogsGetLogsActivityOK, _ error) {
+	return r, ht.ErrNotImplemented
 }
 
 // LogsGetLogsBadConnections implements logs_get_logs_bad_connections operation.
@@ -3352,6 +3371,26 @@ func (UnimplementedHandler) LogsGetLogsEvents(ctx context.Context, params LogsGe
 	return r, ht.ErrNotImplemented
 }
 
+// LogsGetLogsKnown implements logs_get_logs_known operation.
+//
+// What people said is theirs, which Vedette does not ask about again: sign-ins, and computers meant to
+// look at the others.
+//
+// GET /logs/known
+func (UnimplementedHandler) LogsGetLogsKnown(ctx context.Context) (r *LogsGetLogsKnownOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LogsGetLogsLines implements logs_get_logs_lines operation.
+//
+// The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400
+// bad_ref.
+//
+// GET /logs/lines
+func (UnimplementedHandler) LogsGetLogsLines(ctx context.Context, params LogsGetLogsLinesParams) (r *LogsGetLogsLinesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LogsGetLogsSiem implements logs_get_logs_siem operation.
 //
 // SIEM forwarding configuration (without the signing key).
@@ -3379,6 +3418,16 @@ func (UnimplementedHandler) LogsGetLogsSources(ctx context.Context) (r *LogsGetL
 // GET /logs/unknown-senders
 func (UnimplementedHandler) LogsGetLogsUnknownSenders(ctx context.Context) (r *LogsGetLogsUnknownSendersOK, _ error) {
 	return r, ht.ErrNotImplemented
+}
+
+// LogsPostLogsActivityIDNotUs implements logs_post_logs_activity_id_not_us operation.
+//
+// A person says that this was not them or their company: it becomes a critical incident with what the
+// same person did around it. 409 already_reported.
+//
+// POST /logs/activity/{id}/not-us
+func (UnimplementedHandler) LogsPostLogsActivityIDNotUs(ctx context.Context, params LogsPostLogsActivityIDNotUsParams) error {
+	return ht.ErrNotImplemented
 }
 
 // LogsPostLogsSiemTest implements logs_post_logs_siem_test operation.
@@ -3518,7 +3567,8 @@ func (UnimplementedHandler) NotifyGetNotifyIncidents(ctx context.Context) (r *No
 
 // NotifyGetNotifyIncidentsID implements notify_get_notify_incidents_id operation.
 //
-// Incident details: what happened, content sent per channel, delivery log.
+// Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…)
+// finds its incident.
 //
 // GET /notify/incidents/{id}
 func (UnimplementedHandler) NotifyGetNotifyIncidentsID(ctx context.Context, params NotifyGetNotifyIncidentsIDParams) (r *NotifyGetNotifyIncidentsIDOK, _ error) {
@@ -3617,6 +3667,18 @@ func (UnimplementedHandler) NotifyPostNotifyHistoryIDResend(ctx context.Context,
 //
 // POST /notify/history/seen
 func (UnimplementedHandler) NotifyPostNotifyHistorySeen(ctx context.Context, req *NotifyPostNotifyHistorySeenReq) (r *NotifyPostNotifyHistorySeenOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// NotifyPostNotifyIncidentsIDAnswer implements notify_post_notify_incidents_id_answer operation.
+//
+// Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why
+// not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it
+// critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened
+// since the person opened it: the incident of now comes with it).
+//
+// POST /notify/incidents/{id}/answer
+func (UnimplementedHandler) NotifyPostNotifyIncidentsIDAnswer(ctx context.Context, req *NotifyPostNotifyIncidentsIDAnswerReq, params NotifyPostNotifyIncidentsIDAnswerParams) (r *NotifyPostNotifyIncidentsIDAnswerOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

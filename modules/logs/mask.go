@@ -27,6 +27,7 @@ type maskRule struct {
 	re     *regexp.Regexp // anchored (^); every group is a secret
 	cased  bool           // matched against the line as written, not its lower-cased form
 	gate   []string       // one of these must be in the line (lower case); nil: none needed
+	tools  []string       // one of these must be named before the anchor in its command (lower case); nil: none needed
 	leave  func(line string, start, end int) bool
 }
 
@@ -42,6 +43,10 @@ func rule(anchor, pattern string) maskRule {
 
 // with runs a rule only in a line that holds one of the words.
 func (r maskRule) with(gate ...string) maskRule { r.gate = gate; return r }
+
+// after runs a rule only where one of the tools is named before in the same command: an intruder's line cannot switch it on for
+// another command by naming the tool.
+func (r maskRule) after(tools ...string) maskRule { r.gate, r.tools = tools, tools; return r }
 
 // inWord lets the anchor stand inside a longer word.
 func (r maskRule) inWord() maskRule { r.word = false; return r }
@@ -114,7 +119,7 @@ func buildMaskRules() []maskRule {
 		rule("$", `(\$(?:[15-9]|2[abxy]|y|gy|apr1|md5(?:,rounds=[0-9]+)?|sha1|sha256|sha512|argon2(?:id|i|d)|scrypt|pbkdf2[a-z0-9\-]*)\$[A-Za-z0-9./$+=,\-]{4,})`).asWritten().inWord(),
 		rule("enc ", `ENC[ \t]+([A-Za-z0-9+/=]{16,})`).asWritten(),
 		rule("-hashes", `-hashes[ \t]+([a-f0-9:]{32,})`),
-		rule("-e", `-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedcommand)[ \t]+([a-z0-9+/=]{32,})`).with("powershell", "pwsh"),
+		rule("-e", `-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedcommand)[ \t]+([a-z0-9+/=]{32,})`).after("powershell", "pwsh"),
 		// SQL.
 		rule("identified", `identified[ \t]+(?:with[ \t]+[^\s'"]+[ \t]+)?(?:by|as)[ \t]+(?:password[ \t]+)?`+val),
 		rule("password", `password[ \t]*=?[ \t]*\(?[ \t]*n?'((?:[^'\\]|\\.)+)`).inWord(),
@@ -122,18 +127,18 @@ func buildMaskRules() []maskRule {
 		rule("sp_addlogin", `sp_addlogin[ \t]+[^,]+,[ \t]*`+val),
 		rule("sp_password", `sp_password[ \t]+[^,]+,[ \t]*`+val),
 		// Command lines.
-		rule("-", `--?(?:[a-z0-9_\-]*(?:password|passwd|passphrase|secret|token|apikey|api-key|api_key|psk)|pass|passin|passout|pwd|pw|access-key|secret-key|private-key)(?:[ \t]*[=:][ \t]*|[ \t]+)`+val).
+		rule("-", `--?(?:[a-z0-9_\-]*(?:password|passwd|passphrase|secret|token|apikey|api-key|api_key|psk|account-key|accountkey|access-key|secret-key|private-key|storage-key|auth-key|authkey)|pass|passin|passout|pwd|pw)(?:[ \t]*[=:][ \t]*|[ \t]+)`+val).
 			with("pass", "pw", "secret", "token", "key", "psk").unless(notAFlagValue),
 		rule("/", `/(?:(?:p|pw):|(?:pwd|pass|password|passwd|rp|secret)(?::|[ \t]+))`+val).with("/p:", "/pw:", "/pwd", "/pass", "/rp", "/secret").unless(notAValue),
 		rule("net", `net1?(?:\.exe)?"?`+sp+`user`+sp+`(?:/\S+`+sp+`)*(?:"[^"]*"|[^\s/"]\S*)`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(netUserProse),
 		rule("net", `net1?(?:\.exe)?"?`+sp+`use`+sp+`(?:(?:[a-z]:|\*|lpt[0-9]:?)`+sp+`)?(?:"\\\\[^"]*"|\\\\\S+)(?:`+sp+`/[a-z]+(?::(?:"[^"]*"|[^\s"]+))?)*`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(proseWord),
-		rule("-p", `-p[ \t]*`+val).asWritten().with(commandPrograms...).unless(notAValue),
-		rule("-p", `-P[ \t]*`+val).asWritten().with("sqlcmd", "bcp", "osql", "zip ", "mosquitto", "ipmitool").unless(notAValue),
-		rule("-a", `-a[ \t]+`+val).asWritten().with("redis-cli").unless(notAValue),
-		rule("-w", `-w[ \t]*`+val).asWritten().with("ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldappasswd", "ldapwhoami", "ldapcompare").unless(notAValue),
-		rule("-s", `-s[ \t]*`+val).asWritten().with("ldappasswd").unless(notAValue),
-		rule("-u", `-[uU](?:[ \t]*|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).asWritten().with(userPrograms...),
-		rule("--user", `--user(?:[ \t]+|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).with(userPrograms...),
+		rule("-p", `-p[ \t]*`+val).asWritten().after(commandPrograms...).unless(notAValue),
+		rule("-p", `-P[ \t]*`+val).asWritten().after("sqlcmd", "bcp", "osql", "zip ", "mosquitto", "ipmitool").unless(notAValue),
+		rule("-a", `-a[ \t]+`+val).asWritten().after("redis-cli").unless(notAValue),
+		rule("-w", `-w[ \t]*`+val).asWritten().after("ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldappasswd", "ldapwhoami", "ldapcompare").unless(notAValue),
+		rule("-s", `-s[ \t]*`+val).asWritten().after("ldappasswd").unless(notAValue),
+		rule("-u", `-[uU](?:[ \t]*|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).asWritten().after(userPrograms...),
+		rule("--user", `--user(?:[ \t]+|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).after(userPrograms...),
 		rule("--proxy-user", `--proxy-user(?:[ \t]+|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`),
 		rule("htpasswd", `htpasswd(?:\.exe)?`+sp+`(?:-[a-z]+`+sp+`)*-[a-z]*b[a-z]*`+sp+`(?:-[a-z]+`+sp+`)*\S+`+sp+`\S+`+sp+val),
 		rule("useradd", `useradd\b[^|;&]*?[ \t]-p[ \t]*`+val),
@@ -186,7 +191,7 @@ func buildMaskRules() []maskRule {
 	}
 	// A configuration command that a device logged: the word after password or secret is the value.
 	for _, k := range []string{"password", "secret"} {
-		out = append(out, rule(k, k+sp+`(?:[0-9]`+sp+`)?`+val).with("logged command", "executed the", "cmdline", "configuration command"))
+		out = append(out, rule(k, k+sp+`(?:[0-9]`+sp+`)?`+val).after("logged command", "executed the", "cmdline", "configuration command"))
 	}
 	// Fields written as name[value] (FortiGate cfgattr).
 	for _, k := range []string{"password", "passwd", "psksecret", "secret", "private-key", "passphrase"} {
@@ -213,6 +218,8 @@ func MaskLine(line string) string {
 func secretSpans(line, low string) []maskSpan {
 	var spans []maskSpan
 	pairs := pairsOf(low)
+	var seps []separator
+	split := false
 	for _, a := range maskRules {
 		if !pairs.mayHold(a.anchor) {
 			continue
@@ -222,7 +229,10 @@ func secretSpans(line, low string) []maskSpan {
 			continue
 		}
 		for i := range a.rules {
-			spans = a.rules[i].find(line, low, first, spans)
+			if a.rules[i].tools != nil && !split {
+				seps, split = separators(low), true
+			}
+			spans = a.rules[i].find(line, low, first, seps, spans)
 		}
 	}
 	spans = keyBlocks(line, spans)
@@ -276,7 +286,7 @@ func lowerBytes(s string) string {
 const maxTries = 64
 
 // find runs one rule at every place of its anchor where it can match; first is where the anchor stands first.
-func (r *maskRule) find(line, low string, first int, out []maskSpan) []maskSpan {
+func (r *maskRule) find(line, low string, first int, seps []separator, out []maskSpan) []maskSpan {
 	if r.gate != nil && !slices.ContainsFunc(r.gate, func(w string) bool { return strings.Contains(low, w) }) {
 		return out
 	}
@@ -285,6 +295,10 @@ func (r *maskRule) find(line, low string, first int, out []maskSpan) []maskSpan 
 		text = line
 	}
 	whole, ahead := wholeWords[r.anchor], aheadOf[r.anchor]
+	var sc scope
+	if r.tools != nil {
+		sc = scopeOf(low, seps, r.tools)
+	}
 	for from, tries := first, 0; ; {
 		i := strings.Index(low[from:], r.anchor)
 		if i < 0 {
@@ -294,6 +308,9 @@ func (r *maskRule) find(line, low string, first int, out []maskSpan) []maskSpan 
 		from = i + 1
 		end := i + len(r.anchor)
 		if r.word && i > 0 && isWordByte(low[i-1]) || whole && end < len(low) && isLetter(low[end]) || ahead != nil && !ahead(low, i) {
+			continue
+		}
+		if r.tools != nil && !sc.toolBefore(i) {
 			continue
 		}
 		if tries == maxTries {
@@ -346,7 +363,7 @@ func hideSpans(line string, spans []maskSpan) string {
 
 // secretWords are what the name of a field holds when its value is a secret.
 var secretWords = []string{"keymaterial", "password", "passwd", "passphrase", "passcode", "secret", "token", "apikey", "api_key", "api-key", "accesskey", "access_key",
-	"access-key", "privatekey", "private_key", "private-key", "presharedkey", "preshared_key", "preshared-key", "pre_shared_key", "pre-shared-key",
+	"access-key", "accountkey", "account_key", "account-key", "storagekey", "storage_key", "storage-key", "authkey", "auth_key", "auth-key", "privatekey", "private_key", "private-key", "presharedkey", "preshared_key", "preshared-key", "pre_shared_key", "pre-shared-key",
 	"psk", "pwd", "credential", "community", "sshpass", "cookie"}
 
 // secretStems are what every one of secretWords holds.

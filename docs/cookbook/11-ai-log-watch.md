@@ -51,7 +51,7 @@ A model that did not pass neither watches nor checks. The rules go on as before.
 
 3. **Read a note.** Each says when it looked, at which devices, and one of **Needs you now**, **Look today** or **Nobody needed**, with a sentence, the harmless explanation the AI sees and what it did not check. Open its lines and judge them yourself.
 
-The watch looks when something new shows up, at least once on a day when people signed in or changed something, and at most 8 times a day. With a small budget it looks less often, never not at all. **Look now** looks at once.
+The watch looks when something new shows up, at least once on a day when people signed in or changed something, and at most 8 times a day. With a small budget it looks less often; once the watch has used its share of the month it stops until the budget renews, and the state line says so. **Look now** looks at once.
 
 ## Part C: an incident and its AI check
 
@@ -67,7 +67,7 @@ The watch looks when something new shows up, at least once on a day when people 
 
 4. **Answer an incident the AI opened.** Its title says **(noticed by the AI)**: no fixed rule confirms it. **Yes, it is expected** closes it, and the AI does not bring it up again for 90 days; you can take that back under **Logs → Activity → Remembered answers**. **No, it is not** makes it critical and shows what to do now. **Not sure** gives you a text for your IT provider and leaves the question open.
 
-A call of **now** is read a second time before it is raised, and then sent to your alert channels unless that second look could not tell. **Look today** puts an incident in the list without sending it. The watch opens at most 3 incidents a day.
+A call of **now** is read a second time before it is raised. It is sent to your alert channels when that second look agrees, when it cannot be made, or when a line tried to tell the AI what to say. **Look today** puts an incident in the list without sending it. The watch opens at most 3 incidents a day.
 
 ## Part D: ask about your logs
 

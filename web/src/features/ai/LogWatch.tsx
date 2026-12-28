@@ -80,11 +80,22 @@ function State({ w }: { w: Watch }) {
   )
 }
 
+/** A look that called nobody is one line, its words behind it: what needs a person stands out in a day of looks. */
 function Note({ n }: { n: LogNote }) {
   const { t } = useTranslation('ai')
+  const [open, setOpen] = useState(false)
   const time = when(n.at)
+  const quiet = n.state !== 'failed' && n.call === 'no'
   const call = n.call ? t(`logAi.note.call.${n.call}`) : ''
   const what = n.call && n.call !== 'no' && n.what && n.what !== 'nothing' ? t(`logAi.note.what.${n.what}`) : ''
+  const words = (
+    <AiBlock model={n.model}>
+      {call && !quiet ? <p className="font-semibold">{what ? t('logAi.note.callWhat', { call, what }) : call}</p> : null}
+      {n.says ? <p className="[overflow-wrap:anywhere]">{n.says}</p> : null}
+      {n.innocent ? <p className="text-muted [overflow-wrap:anywhere]">{t('logAi.note.innocent', { text: n.innocent })}</p> : null}
+      {n.not_checked.length ? <NotChecked items={n.not_checked} id={n.id} time={time} /> : null}
+    </AiBlock>
+  )
   return (
     <article aria-label={t('logAi.note.label', { time })} className="grid gap-2 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -93,15 +104,10 @@ function Note({ n }: { n: LogNote }) {
           {[n.sources.join(', '), n.by ? t('logAi.note.by', { user: n.by }) : ''].filter(Boolean).join(', ')}
         </p>
         {n.story ? <Link to={`/incidents/${encodeURIComponent(n.story)}`} className="link text-meta font-medium">{t('logAi.note.partOf')}</Link> : null}
+        {quiet ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls={`${n.id}-words`} label={t('logAi.note.quietOf', { call, time })}>{call}</ExpandToggle> : null}
       </div>
-      {n.state === 'failed' ? <p className="text-warn">{t('logAi.note.failed', { reason: n.reason })}</p> : (
-        <AiBlock model={n.model}>
-          {call ? <p className="font-semibold">{what ? t('logAi.note.callWhat', { call, what }) : call}</p> : null}
-          {n.says ? <p className="[overflow-wrap:anywhere]">{n.says}</p> : null}
-          {n.innocent ? <p className="text-muted [overflow-wrap:anywhere]">{t('logAi.note.innocent', { text: n.innocent })}</p> : null}
-          {n.not_checked.length ? <NotChecked items={n.not_checked} id={n.id} time={time} /> : null}
-        </AiBlock>
-      )}
+      {n.state === 'failed' ? <p className="text-warn">{t('logAi.note.failed', { reason: n.reason })}</p>
+        : quiet ? <Collapse id={`${n.id}-words`} open={open}>{words}</Collapse> : words}
       {/* each fact once: a note that is part of an incident says so by its link alone */}
       {[n.who ? t('logAi.note.about', { who: n.who }) : '', n.story ? '' : n.outcome_text].filter(Boolean).map((x) => <p key={x} className="[overflow-wrap:anywhere]">{x}</p>)}
       {n.tried_to_instruct ? <p className="font-medium text-warn">{t('logAi.note.instruct')}</p> : null}

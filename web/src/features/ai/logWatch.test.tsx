@@ -46,6 +46,20 @@ describe('logs: AI watch', () => {
     expect(within(second!).getByRole('link', { name: 'Part of an incident' })).toHaveAttribute('href', expect.stringMatching(/^\/incidents\/st-/))
   })
 
+  it('a look that called nobody is one line, and says what the AI said when it is opened', async () => {
+    await open()
+    const first = notes()[0]!
+    const line = within(first).getByRole('button', { name: /^Nobody needed: what the AI said at / })
+    expect(line).toHaveAttribute('aria-expanded', 'false')
+    expect(within(first).queryByText(/addresses each account used before/)).toBeNull()
+    await userEvent.click(line)
+    expect(await within(first).findByText(/addresses each account used before/)).toBeVisible()
+    expect(within(first).getByText('AI-generated · review before use')).toBeInTheDocument()
+    // what the box says about a quiet look stays in sight
+    expect(notes().find((n) => n.textContent!.includes('tried to instruct the AI'))).toBeVisible()
+    await expectNoA11yViolations()
+  })
+
   it('opens the lines a note rests on', async () => {
     await open()
     const jonas = notes().find((n) => n.textContent!.includes('jonas read'))!

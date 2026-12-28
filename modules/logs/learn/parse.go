@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/modules/logs/listen"
+	"github.com/knt048/vedette/modules/logs/signature"
 )
 
 // The forms a line can have. A rule reads only lines of the form it was learned from.
@@ -40,6 +41,8 @@ type parsed struct {
 	fields         []field
 	columns        int // of a list
 	stray          int // words of a message with named fields that belong to none
+	// long: the line is so long that its device may have cut it.
+	long bool
 }
 
 // get returns the value of a key the line writes once, or several times the same. An empty, masked or unsure value is none.
@@ -83,7 +86,7 @@ func parse(line string) (*parsed, bool) {
 		return nil, false
 	}
 	env := listen.ParseSyslog(line)
-	p := &parsed{app: strings.ToLower(env.App), form: formText, msg: env.Msg}
+	p := &parsed{app: strings.ToLower(env.App), form: formText, msg: env.Msg, long: len(line) >= signature.DeviceCut}
 	if p.msg == "" {
 		p.msg = line
 	}
@@ -105,6 +108,9 @@ func parse(line string) (*parsed, bool) {
 	if strings.HasPrefix(trimmed, "{") {
 		p.form = formJSON
 		return p, p.object(trimmed)
+	}
+	if endsQuoted(p.msg) {
+		return nil, false
 	}
 	if d := delimiter(p.msg); d != 0 {
 		return p, p.list(d)
@@ -320,6 +326,20 @@ func (p *parsed) list(d byte) bool {
 		}
 	}
 	return true
+}
+
+// endsQuoted says whether a text ends inside a quoted value, as a line that was cut does: what is left of the value is not what the
+// device wrote. A single quote opens one only where a value begins, else it is an apostrophe.
+func endsQuoted(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] != '"' && (s[i] != '\'' || i > 0 && strings.IndexByte(" \t=:([,;|", s[i-1]) < 0) {
+			continue
+		}
+		if i = closing(s, i); i >= len(s) {
+			return true
+		}
+	}
+	return false
 }
 
 // ends says whether a quote at s[i] can close a quoted text: it is there, and a separator or nothing follows.

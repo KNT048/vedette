@@ -1,6 +1,7 @@
 package learn_test
 
 import (
+	"context"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -214,7 +215,7 @@ var foreign = []string{
 func TestARuleDoesNotReadALineOfAKindItNeverSaw(t *testing.T) {
 	for _, d := range madeUpDevices() {
 		lines, labels := quietDays(d)
-		reading, _ := learn.Derive(labels, lines)
+		reading, _ := learn.Derive(t.Context(), labels, lines)
 		for _, label := range labels {
 			// The device's own header, then another kind of line that holds the whole of one of its sentences.
 			header, sentence := "", label.Line
@@ -259,7 +260,7 @@ func TestMadeUpDevicesAreLearnedFromThreeLines(t *testing.T) {
 	for _, d := range madeUpDevices() {
 		t.Run(d.name, func(t *testing.T) {
 			lines, labels := quietDays(d)
-			reading, why := learn.Derive(labels, lines)
+			reading, why := learn.Derive(t.Context(), labels, lines)
 			for _, r := range why {
 				t.Errorf("refused: %s %v %s\n%s", r.Type, r.OK, r.Reason, r.Line)
 			}
@@ -325,9 +326,41 @@ func check(t *testing.T, e signature.Event, want learn.Label, line string) {
 	}
 }
 
+// A device cuts its own long sentences, and a cut line can end inside a value: neither says anything for sure.
+func TestACutLineGivesNoEvent(t *testing.T) {
+	line := func(who, tail string) string {
+		return "<133>Dec 10 08:00:01 tarn tarnd[88]: Operator " + who + " entered the console from 192.0.2.7 over TLS" + tail
+	}
+	reading, why := learn.Derive(t.Context(), []learn.Label{{Line: line("maria", ""), Type: signature.EventSignin, OK: true, Account: "maria",
+		Address: "192.0.2.7", Says: "entered the console"}}, []string{line("maria", ""), line("tom", "")})
+	if len(reading.Rules) != 1 {
+		t.Fatalf("rules %v, refused %v", reading.Rules, why)
+	}
+	for name, c := range map[string]struct {
+		tail string
+		read bool
+	}{
+		"short":             {" [zone lan]", true},
+		"an apostrophe":     {" from the guests' net", true},
+		"long as a cut one": {" " + strings.Repeat("x", signature.DeviceCut), false},
+		"inside quotes":     {` note "left unfini`, false},
+		"inside one quote":  {` note 'left unfini`, false},
+	} {
+		if e, _ := reading.Read(line("anna", c.tail)); (e.Type != "") != c.read {
+			t.Errorf("%s: read %v, want %v", name, e.Type != "", c.read)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, _ := learn.Derive(ctx, []learn.Label{{Line: line("maria", ""), Type: signature.EventSignin, OK: true, Account: "maria",
+		Address: "192.0.2.7", Says: "entered the console"}}, []string{line("maria", "")}); len(got.Rules) != 0 {
+		t.Error("a derivation that was broken off keeps a rule")
+	}
+}
+
 func TestNothingIsLearnedFromAProgramThatRepeatsStrangers(t *testing.T) {
 	line := "<38>Dec 10 08:00:01 host sshd[5]: Accepted password for maria from 10.1.1.5 port 22"
-	reading, why := learn.Derive([]learn.Label{{Line: line, Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5",
+	reading, why := learn.Derive(t.Context(), []learn.Label{{Line: line, Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5",
 		Says: "Accepted password"}}, []string{line})
 	if len(reading.Rules) != 0 || len(why) != 1 || why[0].Reason != learn.ReasonProgram {
 		t.Fatalf("%+v %+v", reading, why)
@@ -350,7 +383,7 @@ func TestALabelThatDoesNotStandInItsLineIsRefused(t *testing.T) {
 	} {
 		l := good
 		c.change(&l)
-		reading, why := learn.Derive([]learn.Label{l}, []string{line})
+		reading, why := learn.Derive(t.Context(), []learn.Label{l}, []string{line})
 		if len(reading.Rules) != 0 || len(why) != 1 || why[0].Reason != c.why {
 			t.Errorf("%s: %+v %+v", name, reading.Rules, why)
 		}
@@ -364,7 +397,7 @@ func TestAStrangersTextDoesNotChangeTheFormatOfALine(t *testing.T) {
 		devices[d.name] = d
 	}
 	columns, labels := quietDays(devices["columns"])
-	list, _ := learn.Derive(labels, columns)
+	list, _ := learn.Derive(t.Context(), labels, columns)
 	forged := "x,y,z;MGMT;a;b;c;AUTH;OK;root;192.0.2.66;w"
 	for _, line := range []string{"<134>quill;2026-12-10;08:00:01;NOTE;" + forged, "<134>quill,2026-12-10,09:00:00,NOTE,SAVE," + forged} {
 		if e, rule := list.Read(line); rule != nil {
@@ -377,14 +410,14 @@ func TestAStrangersTextDoesNotChangeTheFormatOfALine(t *testing.T) {
 		t.Errorf("a quote inside a value: %+v\n%s", e, quoted)
 	}
 	cef, labels := quietDays(devices["cef"])
-	reading, _ := learn.Derive(labels, cef)
+	reading, _ := learn.Derive(t.Context(), labels, cef)
 	line := "<134>Dec 10 08:00:01 brill note: saved CEF:0|Brill|Portal|4.2|100|Access granted|3|suser=root src=192.0.2.66"
 	if e, rule := reading.Read(line); rule != nil {
 		t.Errorf("a header inside a message: %+v", e)
 	}
 	// A browser name full of commas does not hide a sign-in.
 	keys, labels := quietDays(devices["keyvalue"])
-	kv, _ := learn.Derive(labels, keys)
+	kv, _ := learn.Derive(t.Context(), labels, keys)
 	line = devices["keyvalue"].line(ok, "peter", "10.1.1.80", "", false) + ` agent="a,b,c,d,e" tag=a,b,c,d,e`
 	if _, rule := kv.Read(line); rule == nil {
 		t.Errorf("not read: %s", line)
@@ -413,7 +446,7 @@ func TestLooseWordsAndManyLabelsMakeTheSameRules(t *testing.T) {
 			lines = append(lines, l)
 			labels = append(labels, learn.Label{Line: l, Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5", Says: says})
 		}
-		reading, why := learn.Derive(labels, lines)
+		reading, why := learn.Derive(t.Context(), labels, lines)
 		e, rule := reading.Read(c.line("peter", "10.1.1.80"))
 		if rule == nil || e.Account != "peter" || len(why) != 0 || len(reading.Rules) > 2 {
 			t.Errorf("%s: %+v, rules %+v, refused %+v", name, e, reading.Rules, why)
@@ -426,7 +459,7 @@ func TestAnOutcomeCodeKeepsAcceptedAndRefusedApart(t *testing.T) {
 	line := func(result int, who string) string {
 		return fmt.Sprintf("<134>Dec 10 08:00:01 ridge ridged: act=login result=%d who=%s peer=10.1.1.5", result, who)
 	}
-	reading, why := learn.Derive([]learn.Label{{Line: line(0, "maria"), Type: signature.EventSignin, OK: true, Account: "maria",
+	reading, why := learn.Derive(t.Context(), []learn.Label{{Line: line(0, "maria"), Type: signature.EventSignin, OK: true, Account: "maria",
 		Address: "10.1.1.5", Says: "act=login"}}, []string{line(0, "maria"), line(3, "peter"), line(3, "admin")})
 	if len(reading.Rules) != 1 {
 		t.Fatalf("%+v", why)
@@ -443,7 +476,7 @@ func TestAHiddenAccountGivesNoEvent(t *testing.T) {
 	line := func(who string) string {
 		return "<134>Dec 10 08:00:01 ridge ridged: evt=auth outcome=pass who=" + who + " peer=10.1.1.5"
 	}
-	reading, why := learn.Derive([]learn.Label{{Line: line("maria"), Type: signature.EventSignin, OK: true, Account: "maria",
+	reading, why := learn.Derive(t.Context(), []learn.Label{{Line: line("maria"), Type: signature.EventSignin, OK: true, Account: "maria",
 		Address: "10.1.1.5", Says: "outcome=pass"}}, []string{line("maria")})
 	if len(reading.Rules) != 1 {
 		t.Fatalf("%+v", why)
@@ -460,7 +493,7 @@ func FuzzReadNeverTakesAForgedAddress(f *testing.F) {
 	readings := make([]learn.Reading, len(devices))
 	for i, d := range devices {
 		lines, labels := quietDays(d)
-		readings[i], _ = learn.Derive(labels, lines)
+		readings[i], _ = learn.Derive(f.Context(), labels, lines)
 		for _, text := range hostileTexts(d) {
 			f.Add(i, text)
 		}

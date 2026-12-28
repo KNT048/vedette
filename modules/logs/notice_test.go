@@ -304,3 +304,15 @@ func TestAFindingBecomesOneStepForEachOfAtMostThreeSources(t *testing.T) {
 		t.Errorf("story %+v", v)
 	}
 }
+
+// A browser's name, a message and a comment are written by whoever talks to the device: an account or an address among their words is
+// never whom a finding is about.
+func TestWhomAFindingIsAboutIsNeverTakenFromTheWordsOfALine(t *testing.T) {
+	e, src, p := storyEnv(t)
+	ref := e.sent(src, fortiSignin("jonas", outsider, true)+` agent="Mozilla/5.0 (admin from 10.0.0.5) user=admin srcip=10.0.0.5"`)
+	got := e.notice(finding("run-1", "takeover", "high", ref))
+	e.storyStep()
+	if v := p.last(t); got.Who != "jonas" || v.Account != "jonas" || v.Address != outsider {
+		t.Fatalf("told %+v; the story is of %q at %q", got, v.Account, v.Address)
+	}
+}

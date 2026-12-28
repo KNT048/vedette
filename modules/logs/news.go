@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
@@ -18,7 +20,8 @@ import (
 
 // News is what makes a look of the AI due (logs_news): a kind of message never seen before, one that comes far more often than usual,
 // and what the diary shows somebody doing for the first time. Each is written once by its key and waits until a finished look had it.
-// A flood stays bounded: what waited is never pushed out by what came later.
+// A flood stays bounded and is never silent: what is new is never refused, something older makes room for it, and what was pushed out or
+// only counted is one piece of news of its own (NewsMore).
 
 // Kinds of news.
 const (
@@ -27,21 +30,36 @@ const (
 	NewsSignin = "signin" // a sign-in from outside or to administration by a pair of account and address never seen
 	NewsBack   = "back"   // an account that comes back after a long time, or was never seen
 	NewsChange = "change" // a change, export, stop or deletion by somebody who never did one
+	NewsMore   = "more"   // how much of one source and half is not listed, of one day
+)
+
+// The two halves of the news, which have rooms of their own.
+const (
+	halfMessages = "messages" // kinds of message
+	halfDiary    = "diary"    // what somebody did
 )
 
 const (
-	// maxNewsRows bounds logs_news; maxWaitingNews is how much of each half (messages, diary) may wait, maxNewsPerSourceDay how much
-	// one source may add to each half in a day.
-	maxNewsRows         = 2000
-	maxWaitingNews      = 500
-	maxNewsPerSourceDay = 50
-	newsKeep            = 30 * 24 * time.Hour
+	// maxWaitingNews is how much of each half may wait, maxWaitingSource how much of it one source may have. Past a source's room a new
+	// item takes the place of the oldest waiting one after the first keptFirst: a flood after an attack does not push out what came
+	// first, and a flood before it does not keep the attack out.
+	maxWaitingNews   = 500
+	maxWaitingSource = 50
+	keptFirst        = 25
+	// maxNewsPerSourceDay is how many items of one source and half are written a day; past it they are only counted.
+	maxNewsPerSourceDay = 200
+	// maxNewsRows bounds logs_news. What was read is kept newsKeep, what nobody looked at waitKeep, the keys taken in hadKeep.
+	maxNewsRows = 2000
+	newsKeep    = 30 * 24 * time.Hour
+	waitKeep    = 7 * 24 * time.Hour
+	hadKeep     = 2 * 24 * time.Hour
 	// An account that was not seen this long comes back.
 	backAfter = 14 * 24 * time.Hour
-	// spikeAgain: a kind that was news today is news again once it grew this many times.
+	// spikeAgain: a kind that was news today, and the count of what is not listed, is news again once it grew this many times.
 	spikeAgain  = 5
 	sampleRunes = 600
-	// lineSearch is how many of a source's latest lines are looked at for the line of a kind that spikes.
+	shapeRunes  = 200
+	// lineSearch is how many lines are looked at for the line of a kind: of one moment, or a source's latest.
 	lineSearch = 2000
 )
 
@@ -65,72 +83,114 @@ type News struct {
 	Who      Who
 }
 
-// newsItem is one row to write.
+// newsItem is one piece of news to take in.
 type newsItem struct {
 	key, kind, source, signature string
-	at                           time.Time
+	at, firstAt                  time.Time
 	count                        int
 	event, line                  int64
 	lineAt                       time.Time
 	sample                       string
-	seenBy                       string // "skipped": not news, kept so that it is not looked at again
+	skip                         bool // not news: only its key is kept, so that it is not looked at again
 }
 
-// newsRoom is what may still be written of one half of the news: the messages, or the diary.
-type newsRoom struct {
-	waiting int
-	source  map[string]int // written today
-}
-
-func (r *newsRoom) take(source string) bool {
-	if r.waiting >= maxWaitingNews || r.source[source] >= maxNewsPerSourceDay {
-		return false
-	}
-	r.waiting++
-	r.source[source]++
-	return true
-}
-
-func isMessageNews(kind string) string {
+func halfOf(kind string) string {
 	if kind == NewsKind || kind == NewsSpike {
-		return `kind IN ('` + NewsKind + `', '` + NewsSpike + `')`
+		return halfMessages
 	}
-	return `kind NOT IN ('` + NewsKind + `', '` + NewsSpike + `')`
+	return halfDiary
 }
 
-func readNewsRoom(ctx context.Context, db querier, kind string, now time.Time) (*newsRoom, error) {
-	room := &newsRoom{source: map[string]int{}}
-	rows, err := db.QueryContext(ctx, `SELECT source_id, seen_by = '', at >= ?, count(*) FROM logs_news WHERE `+isMessageNews(kind)+` GROUP BY 1, 2, 3`,
-		store.FormatTS(now.Truncate(24*time.Hour))) //nolint:gosec // isMessageNews returns constants
-	if err != nil {
-		return nil, fmt.Errorf("logs: reading the news: %w", err)
+// waitingOf is the condition of the items of a half that wait and take room.
+func waitingOf(half string) string {
+	if half == halfMessages {
+		return `seen_by = '' AND kind IN ('` + NewsKind + `', '` + NewsSpike + `')`
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var source string
-		var waiting, today bool
-		var n int
-		if err := rows.Scan(&source, &waiting, &today, &n); err != nil {
-			return nil, fmt.Errorf("logs: reading the news: %w", err)
-		}
-		if waiting {
-			room.waiting += n
-		}
-		if today {
-			room.source[source] += n
-		}
-	}
-	return room, rows.Err()
+	return `seen_by = '' AND kind NOT IN ('` + NewsKind + `', '` + NewsSpike + `', '` + NewsMore + `')`
 }
 
-func insertNews(ctx context.Context, tx *sql.Tx, n newsItem) error {
-	lineAt := ""
-	if !n.lineAt.IsZero() {
-		lineAt = store.FormatTS(n.lineAt)
+func optionalTS(t time.Time) string {
+	if t.IsZero() {
+		return ""
 	}
-	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO logs_news (key, kind, source_id, at, signature, count, event_id, line, line_at, sample, seen_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		clip(n.key, 400), n.kind, n.source, store.FormatTS(n.at), clip(n.signature, 400), max(n.count, 1), n.event, n.line, lineAt, clip(n.sample, sampleRunes), n.seenBy)
-	if err != nil {
+	return store.FormatTS(t)
+}
+
+// addNews takes in one piece of news, unless its key is known: it is written and something older makes room for it, or past what its
+// source may write in a day it is counted as not listed.
+func addNews(ctx context.Context, tx *sql.Tx, n newsItem, now time.Time) error {
+	key, half, day := clip(n.key, 400), halfOf(n.kind), now.UTC().Format(time.DateOnly)
+	var known bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE key = ?1) OR EXISTS (SELECT 1 FROM logs_news_had WHERE key = ?1)`, key).Scan(&known); err != nil {
+		return fmt.Errorf("logs: reading the news: %w", err)
+	}
+	if known {
+		return nil
+	}
+	listed := false
+	if !n.skip {
+		var written int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM logs_news_had WHERE listed = 1 AND day = ? AND source_id = ? AND half = ?`, day, n.source, half).Scan(&written); err != nil {
+			return fmt.Errorf("logs: reading the news: %w", err)
+		}
+		listed = written < maxNewsPerSourceDay
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news_had (key, half, source_id, day, listed) VALUES (?, ?, ?, ?, ?)`, key, half, n.source, day, flag(listed)); err != nil {
+		return fmt.Errorf("logs: writing the news: %w", err)
+	}
+	switch {
+	case n.skip:
+		return nil
+	case !listed:
+		return countNotListed(ctx, tx, n.source, half, now)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, first_at, signature, count, event_id, line, line_at, sample) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		key, n.kind, n.source, store.FormatTS(n.at), optionalTS(n.firstAt), clip(n.signature, 400), max(n.count, 1), n.event, n.line, optionalTS(n.lineAt), clip(n.sample, sampleRunes)); err != nil {
+		return fmt.Errorf("logs: writing the news: %w", err)
+	}
+	return makeRoom(ctx, tx, n.source, half, now)
+}
+
+// makeRoom keeps the waiting items within the room of their source and of their half, after one of source came to wait.
+func makeRoom(ctx context.Context, tx *sql.Tx, source, half string, now time.Time) error {
+	waiting := waitingOf(half)
+	var ofSource, all int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE source_id = ?), count(*) FROM logs_news WHERE `+waiting, source).Scan(&ofSource, &all); err != nil { //nolint:gosec // constants
+		return fmt.Errorf("logs: reading the news: %w", err)
+	}
+	if ofSource > maxWaitingSource {
+		if err := pushOut(ctx, tx, half, source, keptFirst, now); err != nil {
+			return err
+		}
+		all--
+	}
+	if all <= maxWaitingNews {
+		return nil
+	}
+	var most string
+	if err := tx.QueryRowContext(ctx, `SELECT source_id FROM logs_news WHERE `+waiting+` GROUP BY source_id ORDER BY count(*) DESC, source_id LIMIT 1`).Scan(&most); err != nil { //nolint:gosec // constants
+		return fmt.Errorf("logs: reading the news: %w", err)
+	}
+	return pushOut(ctx, tx, half, most, 0, now)
+}
+
+// pushOut removes the waiting item of a source that has skip older ones before it, and counts it as not listed.
+func pushOut(ctx context.Context, tx *sql.Tx, half, source string, skip int, now time.Time) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id = (SELECT id FROM logs_news WHERE `+waitingOf(half)+` AND source_id = ? ORDER BY id LIMIT 1 OFFSET ?)`, source, skip); err != nil { //nolint:gosec // constants
+		return fmt.Errorf("logs: writing the news: %w", err)
+	}
+	return countNotListed(ctx, tx, source, half, now)
+}
+
+// countNotListed counts one more item of a source and half that today's news does not list. The count takes no room; once read it waits
+// again when it grew spikeAgain times.
+func countNotListed(ctx context.Context, tx *sql.Tx, source, half string, now time.Time) error {
+	key := clip(NewsMore+"|"+half+"|"+source+"|"+now.UTC().Format(time.DateOnly), 400)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, signature) VALUES (?1, ?2, ?3, ?4, ?5)
+		ON CONFLICT (key) DO UPDATE SET count = count + 1,
+		    at = CASE WHEN seen_by <> '' AND count + 1 >= ?6 * told THEN excluded.at ELSE at END,
+		    seen_by = CASE WHEN seen_by <> '' AND count + 1 >= ?6 * told THEN '' ELSE seen_by END`,
+		key, NewsMore, source, store.FormatTS(now), half, spikeAgain); err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
 	return nil
@@ -143,135 +203,146 @@ func (s *Service) messageNews(ctx context.Context, now time.Time, found []anomal
 		return nil
 	}
 	db := s.cfg.Volume.Reader()
-	type had struct {
-		count  int
-		seenBy string
-	}
-	old := map[string]had{}
-	rows, err := db.QueryContext(ctx, `SELECT key, count, seen_by FROM logs_news WHERE `+isMessageNews(NewsKind)) //nolint:gosec // constants
+	written := map[string]int{} // by key: the count an item was written with
+	rows, err := db.QueryContext(ctx, `SELECT key, count FROM logs_news WHERE kind IN (?, ?)`, NewsKind, NewsSpike)
 	if err != nil {
 		return fmt.Errorf("logs: reading the news: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var key string
-		var h had
-		if err := rows.Scan(&key, &h.count, &h.seenBy); err != nil {
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
 			return fmt.Errorf("logs: reading the news: %w", err)
 		}
-		old[key] = h
+		written[key] = n
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return fmt.Errorf("logs: reading the news: %w", err)
 	}
-	room, err := readNewsRoom(ctx, db, NewsKind, now)
+	keys, err := texts(ctx, db, `SELECT key FROM logs_news_had WHERE half = 'messages'`)
 	if err != nil {
 		return err
+	}
+	had := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		had[k] = true
 	}
 	r, err := s.newReader(ctx)
 	if err != nil {
 		return err
 	}
-	var add []newsItem
-	var grown []newsItem
-	for _, a := range append(roundRobin(found, "new", maxWaitingNews), roundRobin(found, "spike", maxWaitingNews)...) {
+	// In the order of the time they appeared: what is first is what the room keeps.
+	found = slices.Clone(found) // found is the shared snapshot
+	appeared := func(a anomaly) time.Time {
+		if a.Kind == "new" {
+			return a.First
+		}
+		return now
+	}
+	slices.SortFunc(found, func(a, b anomaly) int { return cmp.Or(appeared(a).Compare(appeared(b)), rank(a, b)) })
+	lines := kindLines{s: s, now: now, read: map[string]map[string]keptLine{}}
+	var add, grown []newsItem
+	for _, a := range found {
 		kind, day := NewsKind, a.First
 		if a.Kind == "spike" {
 			kind, day = NewsSpike, now
 		}
-		key := kind + "|" + a.SourceID + "|" + day.UTC().Format(time.DateOnly) + "|" + a.Signature
-		key = clip(key, 400)
-		if h, ok := old[key]; ok {
-			if h.seenBy != "skipped" && a.Count >= spikeAgain*h.count {
-				grown = append(grown, newsItem{key: key, count: a.Count, at: now})
-			}
+		key := clip(kind+"|"+a.SourceID+"|"+day.UTC().Format(time.DateOnly)+"|"+a.Signature, 400)
+		count, there := written[key]
+		if there && a.Count < spikeAgain*count || !there && had[key] {
 			continue
 		}
-		if !room.take(a.SourceID) {
-			continue
-		}
-		n := newsItem{key: key, kind: kind, source: a.SourceID, signature: a.Signature, at: now, count: a.Count}
 		src := sources[a.SourceID]
-		id, at, raw, err := s.lineOfKind(ctx, a, src.Kind, now)
+		// A new item shows the first line of a new kind; one that keeps coming, and a spike, the latest.
+		line, err := lines.of(ctx, a, src.Kind, there || a.Kind == "spike")
 		if err != nil {
 			return err
 		}
-		if raw == "" {
+		if line.text == "" {
 			d, err := s.detailOf(ctx, a.SourceID, a.Signature, now)
 			if err != nil {
 				return err
 			}
-			raw = d.sample
+			line.text = d.sample
 		}
-		if raw != "" {
-			if res := s.read(src.Kind, raw); res.Read && res.Event.Type == "" || res.Event.Type == signature.EventSignin && !res.Event.OK {
-				n.seenBy = "skipped"
-				room.waiting--
-			}
-			n.sample = r.masked(a.SourceID, raw)
+		n := newsItem{key: key, kind: kind, source: a.SourceID, signature: a.Signature, at: now, count: a.Count, line: line.id, lineAt: line.at}
+		if a.Kind == "new" {
+			n.firstAt = a.First
 		}
-		n.line, n.lineAt = id, at
-		add = append(add, n)
+		if line.text != "" {
+			res := s.read(src.Kind, line.text)
+			n.skip = res.Read && res.Event.Type == "" || res.Event.Type == signature.EventSignin && !res.Event.OK
+			n.sample = r.masked(a.SourceID, line.text)
+		}
+		if there {
+			grown = append(grown, n)
+		} else {
+			add = append(add, n)
+		}
 	}
 	if len(add)+len(grown) == 0 {
 		return nil
 	}
 	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-		for _, n := range add {
-			if err := insertNews(ctx, tx, n); err != nil {
+		for _, n := range grown {
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_news SET count = ?, at = ?, seen_by = '', seen_at = '', line = ?, line_at = ?, sample = ? WHERE key = ?`,
+				n.count, store.FormatTS(n.at), n.line, optionalTS(n.lineAt), clip(n.sample, sampleRunes), n.key); err != nil {
+				return fmt.Errorf("logs: writing the news: %w", err)
+			}
+			if err := makeRoom(ctx, tx, n.source, halfMessages, now); err != nil {
 				return err
 			}
 		}
-		for _, n := range grown {
-			if _, err := tx.ExecContext(ctx, `UPDATE logs_news SET count = ?, at = ?, seen_by = '', seen_at = '' WHERE key = ?`, n.count, store.FormatTS(n.at), n.key); err != nil {
-				return fmt.Errorf("logs: writing the news: %w", err)
+		for _, n := range add {
+			if err := addNews(ctx, tx, n, now); err != nil {
+				return err
 			}
 		}
 		return nil
 	})
 }
 
-// lineOfKind looks up a stored line of a kind: of a new one by its source and first time, of a spike among the latest lines of the
-// source. raw is "" when none is kept.
-func (s *Service) lineOfKind(ctx context.Context, a anomaly, kind string, now time.Time) (id int64, at time.Time, raw string, err error) {
-	q, args := `SELECT id, ts, line FROM logs_events WHERE source_id = ? AND ts = ? ORDER BY id LIMIT 100`, []any{a.SourceID, store.FormatTS(a.First)}
-	if a.Kind == "spike" {
-		q, args = `SELECT id, ts, line FROM logs_events WHERE source_id = ? AND ts >= ? ORDER BY ts DESC, id DESC LIMIT `+strconv.Itoa(lineSearch),
-			[]any{a.SourceID, store.FormatTS(now.Add(-day))}
+// keptLine is a stored line that shows a kind.
+type keptLine struct {
+	id   int64
+	at   time.Time
+	text string
+}
+
+// kindLines finds the stored lines of kinds, reading each set of lines once.
+type kindLines struct {
+	s    *Service
+	now  time.Time
+	read map[string]map[string]keptLine // by the set of lines, then by signature
+}
+
+// of is a stored line of the kind of a: the one of the moment it was first seen, or with latest the newest among the last lines of its
+// source. The zero value when none is kept: a line of another kind never stands for it. All lines of the moment are read, as a batch is
+// received at one time and many kinds share it.
+func (k *kindLines) of(ctx context.Context, a anomaly, kind string, latest bool) (keptLine, error) {
+	set, q, args := a.SourceID+"|"+store.FormatTS(a.First), `source_id = ? AND ts = ?`, []any{a.SourceID, store.FormatTS(a.First)}
+	order := ` ORDER BY id LIMIT `
+	if latest {
+		set, q, args = a.SourceID, `source_id = ? AND ts >= ?`, []any{a.SourceID, store.FormatTS(k.now.Add(-day))}
+		order = ` ORDER BY ts DESC, id DESC LIMIT `
 	}
-	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, q, args...)
+	if m, ok := k.read[set]; ok {
+		return m[a.Signature], nil
+	}
+	lines, err := rawLines(ctx, k.s.cfg.Volume.Reader(), q, args, order+strconv.Itoa(lineSearch))
 	if err != nil {
-		return 0, time.Time{}, "", fmt.Errorf("logs: reading lines: %w", err)
+		return keptLine{}, err
 	}
-	defer func() { _ = rows.Close() }()
-	var first struct {
-		id       int64
-		ts, line string
-	}
-	for rows.Next() {
-		var i int64
-		var ts, line string
-		if err := rows.Scan(&i, &ts, &line); err != nil {
-			return 0, time.Time{}, "", fmt.Errorf("logs: reading lines: %w", err)
-		}
-		if s.read(kind, line).Signature == a.Signature {
-			first.id, first.ts, first.line = i, ts, line
-			break
-		}
-		if first.id == 0 && a.Kind == "new" {
-			first.id, first.ts, first.line = i, ts, line
+	m := map[string]keptLine{}
+	for _, l := range lines {
+		sig := k.s.read(kind, l.text).Signature
+		if _, ok := m[sig]; !ok {
+			m[sig] = keptLine{id: l.id, at: l.at, text: l.text}
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return 0, time.Time{}, "", fmt.Errorf("logs: reading lines: %w", err)
-	}
-	if first.id == 0 {
-		return 0, time.Time{}, "", nil
-	}
-	if at, err = time.Parse(time.RFC3339Nano, first.ts); err != nil {
-		return 0, time.Time{}, "", fmt.Errorf("logs: reading lines: %w", err)
-	}
-	return first.id, at, first.line, nil
+	k.read[set] = m
+	return m[a.Signature], nil
 }
 
 // diary collects what a pass of the stories shows somebody doing for the first time. What it remembers goes with the pass's habits, so
@@ -354,7 +425,8 @@ func (d *diary) read(r story.Row) {
 	d.sight(habitAccount, who, "", r.At)
 }
 
-// keep picks what of the diary is news: what is in no story of high or more, within the room there is.
+// keep picks what of the diary is news: what is in no story of high or more. The room there is for it is decided when it is written
+// (addNews), so nothing the habits remember is left out uncounted.
 func (d *diary) keep(ctx context.Context, c story.Changes) ([]newsItem, error) {
 	if len(d.wanted) == 0 {
 		return nil, nil
@@ -367,10 +439,6 @@ func (d *diary) keep(ctx context.Context, c story.Changes) ([]newsItem, error) {
 	levels := map[string]story.Level{}
 	for _, s := range c.Stories {
 		levels[s.ID] = s.Level
-	}
-	room, err := readNewsRoom(ctx, db, NewsSignin, d.w.now)
-	if err != nil {
-		return nil, err
 	}
 	var out []newsItem
 	for _, n := range d.wanted {
@@ -386,17 +454,9 @@ func (d *diary) keep(ctx context.Context, c story.Changes) ([]newsItem, error) {
 				return nil, fmt.Errorf("logs: reading stories: %w", err)
 			}
 		}
-		if lv >= story.LevelHigh {
-			continue
+		if lv < story.LevelHigh {
+			out = append(out, n.newsItem)
 		}
-		var there bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE key = ?)`, clip(n.key, 400)).Scan(&there); err != nil {
-			return nil, fmt.Errorf("logs: reading the news: %w", err)
-		}
-		if there || slices.ContainsFunc(out, func(x newsItem) bool { return x.key == n.key }) || !room.take(n.source) {
-			continue
-		}
-		out = append(out, n.newsItem)
 	}
 	return out, nil
 }
@@ -410,21 +470,22 @@ func (s *Service) News(ctx context.Context, limit int) (items []News, waiting in
 	if waiting == 0 || limit <= 0 {
 		return nil, waiting, nil
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id, kind, source_id, at, count, event_id, line, line_at, sample FROM logs_news WHERE seen_by = '' ORDER BY id LIMIT ?`, limit)
+	rows, err := db.QueryContext(ctx, `SELECT id, kind, source_id, at, count, event_id, line, line_at, sample, signature, first_at, told FROM logs_news WHERE seen_by = '' ORDER BY id LIMIT ?`, limit)
 	if err != nil {
 		return nil, 0, fmt.Errorf("logs: reading the news: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	type row struct {
 		n            News
-		event, line  int64
+		about        newsAbout
+		line         int64
 		lineAt, text string
 	}
 	var got []row
 	for rows.Next() {
 		var x row
 		var at string
-		if err := rows.Scan(&x.n.ID, &x.n.Kind, &x.n.SourceID, &at, &x.n.Count, &x.event, &x.line, &x.lineAt, &x.text); err != nil {
+		if err := rows.Scan(&x.n.ID, &x.n.Kind, &x.n.SourceID, &at, &x.n.Count, &x.about.event, &x.line, &x.lineAt, &x.text, &x.about.signature, &x.about.firstAt, &x.about.told); err != nil {
 			return nil, 0, fmt.Errorf("logs: reading the news: %w", err)
 		}
 		if x.n.At, err = time.Parse(time.RFC3339Nano, at); err != nil {
@@ -460,7 +521,7 @@ func (s *Service) News(ctx context.Context, limit int) (items []News, waiting in
 			n.Line = ReadLine{At: n.At, SourceID: n.SourceID, Source: n.Source, Text: x.text, ToAI: toAI(x.text)}
 			raw = x.text
 		}
-		if err := r.newsWords(ctx, &n, x.event, raw); err != nil {
+		if err := r.newsWords(ctx, &n, x.about, raw); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, n)
@@ -468,29 +529,49 @@ func (s *Service) News(ctx context.Context, limit int) (items []News, waiting in
 	return items, waiting, nil
 }
 
+// newsAbout is what the words of a piece of news are written from, besides its line.
+type newsAbout struct {
+	event              int64
+	signature, firstAt string // of a kind of message; signature is the half of a count of what is not listed
+	told               int    // the count when a look last had it
+}
+
 // newsWords writes what a piece of news is and whom it is about.
-func (r *reader) newsWords(ctx context.Context, n *News, event int64, raw string) error {
+func (r *reader) newsWords(ctx context.Context, n *News, about newsAbout, raw string) error {
 	switch n.Kind {
+	case NewsMore:
+		n.Text = r.notListedWords(ctx, n, about.signature)
+		return nil
 	case NewsKind, NewsSpike:
-		if n.Kind == NewsKind {
-			n.Text = "A kind of message never seen before from " + n.Source + " (" + plural(n.Count, "line") + " so far)"
-		} else {
+		switch {
+		case n.Kind == NewsSpike:
 			n.Text = "A kind of message from " + n.Source + " comes far more often than usual (" + plural(n.Count, "line") + " in a day)"
+		case about.told > 0 && about.firstAt != "":
+			first, err := time.Parse(time.RFC3339Nano, about.firstAt)
+			if err != nil {
+				return fmt.Errorf("logs: reading the news: %w", err)
+			}
+			n.Text = "A kind of message first seen " + first.In(orgtime.At(ctx, r.s.cfg.Zone)).Format("2 Jan 15:04") + " from " + n.Source +
+				" keeps coming: " + plural(n.Count, "line") + " so far"
+		default:
+			n.Text = "A kind of message never seen before from " + n.Source + " (" + plural(n.Count, "line") + " so far)"
 		}
-		if raw != "" {
-			account, address := r.s.whoOf(ctx, []storedLine{{source: n.SourceID, text: raw}}, map[string]sourceRow{n.SourceID: {Kind: r.kinds[n.SourceID]}})
-			if account != "" {
-				n.Who.Accounts = []string{account}
-			}
-			if address.IsValid() {
-				n.Who.Addresses = []netip.Addr{address}
-			}
+		if raw == "" { // no line of it is kept: its shape is all there is to show
+			n.Text += `: "` + clipRunes(r.masked(n.SourceID, about.signature), shapeRunes) + `"`
+			return nil
+		}
+		account, address := r.s.whoOf(ctx, []storedLine{{source: n.SourceID, text: raw}}, map[string]sourceRow{n.SourceID: {Kind: r.kinds[n.SourceID]}})
+		if account != "" {
+			n.Who.Accounts = []string{account}
+		}
+		if address.IsValid() {
+			n.Who.Addresses = []netip.Addr{address}
 		}
 		return nil
 	}
 	what := map[string]string{NewsSignin: "a sign-in by a pair of account and address not seen before",
 		NewsBack: "this account had not signed in for two weeks, or ever", NewsChange: "the first change by this account from this address"}[n.Kind]
-	rows, err := secRows(ctx, r.s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE id = ?`, event)
+	rows, err := secRows(ctx, r.s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE id = ?`, about.event)
 	if err != nil {
 		return err
 	}
@@ -513,6 +594,25 @@ func (r *reader) newsWords(ctx context.Context, n *News, event int64, raw string
 	return nil
 }
 
+// notListedWords say how much of a source and half is not listed, and of which day.
+func (r *reader) notListedWords(ctx context.Context, n *News, half string) string {
+	loc := orgtime.At(ctx, r.s.cfg.Zone)
+	when := "today"
+	if orgtime.Day(n.At, loc) != orgtime.Day(r.s.now(), loc) {
+		when = "on " + orgtime.Short(n.At, loc)
+	}
+	what, are := "more kinds of message, new or far more frequent than usual,", "are"
+	switch {
+	case half == halfDiary && n.Count == 1:
+		what, are = "more sign-in or change seen for the first time", "is"
+	case half == halfDiary:
+		what = "more sign-ins and changes seen for the first time"
+	case n.Count == 1:
+		what, are = "more kind of message, new or far more frequent than usual,", "is"
+	}
+	return strconv.Itoa(n.Count) + " " + what + " came from " + n.Source + " " + when + " and " + are + " not listed here."
+}
+
 func plural(n int, what string) string {
 	if n == 1 {
 		return "1 " + what
@@ -529,25 +629,28 @@ func (s *Service) NewsRead(ctx context.Context, ids []int64, run string) error {
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	return s.volumeExec(ctx, `UPDATE logs_news SET seen_by = ?, seen_at = ? WHERE seen_by = '' AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, args...)
+	return s.volumeExec(ctx, `UPDATE logs_news SET seen_by = ?, seen_at = ?, told = count WHERE seen_by = '' AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, args...)
 }
 
-// purgeNews drops news past its time or of a deleted source, and past the row limit what was read, the oldest first, then what waits,
-// the newest first.
+// purgeNews drops what nobody looked at for a week, what is older than a month, what is of a deleted source, and past the row limit what
+// was read, the oldest first, then what waits, the newest first (never a count of what is not listed). The keys taken in go after three
+// days: by then their kind is not new any more.
 func (s *Service) purgeNews(ctx context.Context, now time.Time, declared map[string]bool) error {
-	sources, err := texts(ctx, s.cfg.Volume.Reader(), `SELECT DISTINCT source_id FROM logs_news`)
+	sources, err := texts(ctx, s.cfg.Volume.Reader(), `SELECT source_id FROM logs_news UNION SELECT source_id FROM logs_news_had`)
 	if err != nil {
 		return err
 	}
-	where, args := `at < ?`, []any{store.FormatTS(now.Add(-newsKeep))}
+	where, args := `at < ? OR seen_by = '' AND at < ?`, []any{store.FormatTS(now.Add(-newsKeep)), store.FormatTS(now.Add(-waitKeep))}
+	hadWhere, hadArgs := `day < ?`, []any{now.Add(-hadKeep).UTC().Format(time.DateOnly)}
 	for _, id := range sources {
 		if id != MirrorSourceID && !declared[id] {
 			where, args = where+` OR source_id = ?`, append(args, id)
+			hadWhere, hadArgs = hadWhere+` OR source_id = ?`, append(hadArgs, id)
 		}
 	}
 	var some bool
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE `+where+`) OR (SELECT count(*) FROM logs_news) > ?`, //nolint:gosec // generated placeholders only
-		append(slices.Clone(args), maxNewsRows)...).Scan(&some); err != nil {
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE `+where+`) OR (SELECT count(*) FROM logs_news) > ? OR EXISTS (SELECT 1 FROM logs_news_had WHERE `+hadWhere+`)`, //nolint:gosec // generated placeholders only
+		slices.Concat(args, []any{maxNewsRows}, hadArgs)...).Scan(&some); err != nil {
 		return fmt.Errorf("logs: purging the news: %w", err)
 	}
 	if !some {
@@ -557,8 +660,11 @@ func (s *Service) purgeNews(ctx context.Context, now time.Time, declared map[str
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE `+where, args...); err != nil { //nolint:gosec // as above
 			return fmt.Errorf("logs: purging the news: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_news_had WHERE `+hadWhere, hadArgs...); err != nil { //nolint:gosec // as above
+			return fmt.Errorf("logs: purging the news: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM logs_news
-			ORDER BY seen_by = '' DESC, CASE WHEN seen_by = '' THEN id ELSE -id END LIMIT -1 OFFSET ?)`, maxNewsRows); err != nil {
+			ORDER BY seen_by = '' AND kind = ? DESC, seen_by = '' DESC, CASE WHEN seen_by = '' THEN id ELSE -id END LIMIT -1 OFFSET ?)`, NewsMore, maxNewsRows); err != nil {
 			return fmt.Errorf("logs: purging the news: %w", err)
 		}
 		return nil

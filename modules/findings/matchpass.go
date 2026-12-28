@@ -138,7 +138,7 @@ func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 		return true
 	}
 	for _, k := range l.Keys() {
-		if slices.ContainsFunc(sc.further[k], func(n *productid.Names) bool { return n.Reaches(&l) }) {
+		if slices.ContainsFunc(sc.further[k], func(n *productid.Names) bool { return n.Reaches(&l) || n.Shares(&l) }) { // a shared name's row may be about it
 			return true
 		}
 	}

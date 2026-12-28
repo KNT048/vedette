@@ -315,3 +315,32 @@ func TestDeviceSystem(t *testing.T) {
 		}
 	}
 }
+
+// A maker that files several products under one name: an entry is about the one its own words name first, and a program reads the name only
+// there.
+func TestSharedName(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"Mattermost Desktop App versions <=6.3 6.0.3 6.3.2.0 fail to bound the widget's size, which lets a server end the app.":     "mattermostdesktop",
+		"Mattermost Desktop fails to validate a mattermost server redirection.":                                                     "mattermostdesktop",
+		"Mattermost versions 11.2.x <= 11.2.4 fail to validate the landing page that asks people to open links in the desktop app.": "",
+		"Mattermost versions 10.5.x <= 10.5.1 fail to check a message, which lets an attacker crash the Mattermost Desktop App.":    "",
+		"Mattermost Mobile Apps versions <=2.37 fail to verify a server.":                                                           "",
+		"The product sold by Mattermost. Desktop users are not affected.":                                                           "",
+		"": "",
+	} {
+		if v, p, ok := SharedName("mattermost", "mattermost", text); p != want || ok != (want != "") || ok && v != "mattermost" {
+			t.Errorf("%q is about %q %q (%v), want %q", text, v, p, ok, want)
+		}
+	}
+	if _, _, ok := SharedName("acme", "mattermost", "Mattermost Desktop App versions before 6.3"); ok || Shared("acme", "mattermost") || Shared("mattermost", "mattermostdesktop") {
+		t.Error("a name no product shares is read as a shared one")
+	}
+	n := LineNames("Mattermost, Inc.", "Mattermost", "Mattermost", "6.3.2.0")
+	if reaches(n, "mattermost", "mattermost") || !reaches(n, "mattermost", "mattermostdesktop") || !reaches(n, "mattermost", "mattermost_desktop") {
+		t.Error("the desktop app is not known by its own list names alone")
+	}
+	if l := ListedNameOf("mattermost", "mattermost"); !n.Shares(&l) || !n.Another(&l) || !n.InOwnEntry().Reaches(&l) {
+		t.Error("the shared name is not the app's in an entry about it alone")
+	}
+}

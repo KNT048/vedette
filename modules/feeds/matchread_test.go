@@ -80,6 +80,64 @@ type matchReadCounts struct {
 	cves, ranges, unlisted, lists, schemed, stamps int
 }
 
+// A maker files its desktop app under the name of its server (content/programs "~"): the match reads the record's rows under the app's own name
+// where the CVE's words name the app first, with their versions and the vendor's word as they are; any other record of the name, and a row that
+// states its CPE, stay under the name they have.
+func TestMatchReads_ASharedNameIsReadAsTheProductTheWordsName(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	const app, server, mobile = "CVE-2026-31001", "CVE-2026-31002", "CVE-2026-31003"
+	rec := func(cve, text string, rows ...Range) CVERecord {
+		for i := range rows {
+			rows[i].CVE, rows[i].DefaultStatus = cve, DefaultUnaffected
+		}
+		return CVERecord{CVE: cve, State: RecordPublished, Assigner: "Mattermost", Published: epoch0.AddDate(0, -1, 0), Description: text, Ranges: rows}
+	}
+	recs := []CVERecord{
+		rec(app, "Mattermost Desktop App versions <=6.3 6.3.2.0 fail to bound the widget's size, which lets a server end the app.",
+			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", EndIncl: "6.3.2", VersionType: "semver"},
+			Range{Origin: OriginADP, Part: "a", Vendor: "mattermost", Product: "mattermost", CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", EndIncl: "6.3.2"}),
+		rec(server, "Mattermost versions 10.5.x <= 10.5.1 fail to check a message, which lets an attacker crash the Mattermost Desktop App.",
+			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", StartIncl: "10.5.0", EndIncl: "10.5.1", VersionType: "semver"}),
+		rec(mobile, "Mattermost Mobile Apps versions <=2.37 fail to verify a server.",
+			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", EndIncl: "2.37", VersionType: "semver"}),
+	}
+	write(t, db, func(tx *sql.Tx) error {
+		k, err := recordKeepOf(t.Context(), tx, epoch0, nil)
+		if err != nil {
+			return err
+		}
+		_, err = writeRecords(t.Context(), tx, recs, k, epoch0)
+		return err
+	})
+	got, err := s.MatchReads(t.Context(), []string{app, server, mobile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(cve string) (out []string) {
+		for _, r := range got[cve].Ranges {
+			out = append(out, r.Origin+" "+r.Vendor+":"+r.Product+" "+r.EndIncl)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for cve, want := range map[string]string{app: "cna mattermost:mattermostdesktop 6.3.2", server: "cna mattermost:mattermost 10.5.1", mobile: "cna mattermost:mattermost 2.37"} {
+		if n := names(cve); !slices.Contains(n, want) {
+			t.Errorf("%s is read as %q, want %q", cve, n, want)
+		}
+	}
+	if slices.ContainsFunc(got[app].Ranges, func(r Range) bool { return r.CPE != "" && r.Product != "mattermost" }) {
+		t.Errorf("a row that states its CPE is read under another name: %+v", got[app].Ranges)
+	}
+	if n := got[app].Unlisted; !slices.ContainsFunc(n, func(c string) bool { return strings.Contains(c, ":mattermost:mattermostdesktop:") }) {
+		t.Errorf("the vendor's word on the versions it does not list is not the app's: %q", n)
+	}
+	var stored string
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT product FROM feeds_cve_range WHERE cve = ? AND origin = 'cna'`, app).Scan(&stored); err != nil || stored != "mattermost" {
+		t.Errorf("the stored row is %q (%v), want the record's own name", stored, err)
+	}
+}
+
 // compareMatchReads compares, for cves (each once), MatchReads and RecordStamps with the readers they replaced, value by value and in
 // order; a CVE MatchReads leaves out has nothing in any of them.
 func compareMatchReads(t testing.TB, s *Store, cves []string) matchReadCounts {

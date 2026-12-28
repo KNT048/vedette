@@ -1669,8 +1669,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   not so for a program its maker built with a version it states, which has one numbering however a list writes its name. A list name the
   reviewed table below calls another product is none of a program's loose names (`TestMatch_ANameReviewedAsAnotherProductIsNot`), and none
   of its own when its installer registered it: a desktop app may have the very name of the server it opens (`otherProductsName`; what a
-  person picked stays what they picked), unless its maker files the app's own CVEs under that name too: then the table has no "!" and the app
-  reads them all (`TestMatch_ADesktopAppIsNotTheServerOfItsName`).
+  person picked stays what they picked; `TestMatch_ADesktopAppIsNotTheServerOfItsName`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
   range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
   `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,
@@ -1699,9 +1698,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   word for a part ("Acme SSH Server" is no "SSH Client"; `TestLineNames_RulesForAnyMaker`). A row about an extension of another program
   (`target_sw` "wordpress", "chrome"), or about a package of a language's collection that no company makes (NVD's "x_project" "x" for
   "node.js"), is reached by the maker itself or the table's word alone, never by a maker's shorter name or a project's own (`CPE.addon`,
-  `ListedName.Addon`; `TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName`, `TestNames_AnAddonIsNoProgramOfALikeName`). A name the reviewed table ties to one entry
-  ("~": NVD files one flaw of Docker Desktop under "docker" "docker", which is Docker Engine) counts only where an exploited list names the
-  program itself (`InOwnEntry`, `TestMatch_ANameOfOneEntryOnly`). What no name reaches stays silent. A picked line the catalogue lists as
+  `ListedName.Addon`; `TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName`, `TestNames_AnAddonIsNoProgramOfALikeName`). A name several products share
+  by the reviewed table ("~": NVD files one flaw of Docker Desktop under "docker" "docker", which is Docker Engine; Mattermost files its
+  desktop app's under the server's name) is the program's only in an entry about it: one an exploited list names the program itself in
+  (`InOwnEntry`, `TestMatch_ANameOfOneEntryOnly`), or one whose own words name the program first, whose record rows feeds reads under the
+  program's own name (feeds INV-35, `productid.SharedName`, `TestSharedName`). The match asks the catalogue for a shared name too
+  (`MatchScope.keep`). What no name reaches stays silent. A picked line the catalogue lists as
   what a device itself runs (`productid.DeviceSystem`: its firmware or operating system) is no program: it is known by its product's name
   under its maker's names, and by what the table gives that very name (`SystemNames`), not by the words the catalogue shows it by, which may
   be the name of the program that manages it on a computer ("Ubiquiti UniFi"), and not by a list's word for a desktop or a phone build

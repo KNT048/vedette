@@ -532,10 +532,17 @@ func TestMatch_ADesktopAppIsNotTheServerOfItsName(t *testing.T) {
 			t.Errorf("a picked server: findings %v, want %s too", picked, v.CVE)
 		}
 	}
-	// a maker that files its desktop app's flaws under the server's name too: the app reads them all
-	both := formsVuln("CVE-2026-121591", "", "", Affected{CPE: "cpe:2.3:*:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: VersionRange{EndIncl: "6.3.2"}, CNARow: true})
-	if got := newCVEs(MatchAsset(formsAsset(formsLine("agent", "Mattermost, Inc.", "Mattermost", "6.3.2.0")), []Vuln{both}, nil, formsNow)); len(got) != 1 {
-		t.Errorf("the app of a maker with one name for both: findings %v, want %s", got, both.CVE)
+	// a maker that files both under the server's name: the app reads the entries feeds filed under its own name by their words
+	// (productid.SharedName), and the catalogue is asked for the shared name too
+	chat := formsAsset(formsLine("agent", "Mattermost, Inc.", "Mattermost", "6.3.2.0"))
+	for product, found := range map[string]int{"mattermost": 0, "mattermostdesktop": 1, "mattermost_desktop": 1} {
+		v := formsVuln("CVE-2026-121591", "", "", Affected{CPE: "cpe:2.3:*:mattermost:" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{EndIncl: "6.3.2"}, CNARow: true})
+		if res := MatchAsset(chat, []Vuln{v}, nil, formsNow); len(res.New) != found || len(res.Unchecked) != 0 {
+			t.Errorf("mattermost:%s: findings %v, questions %+v, want %d", product, newCVEs(res), res.Unchecked, found)
+		}
+		if sc := NewMatchScope([]Asset{chat}, nil); !sc.Keep("mattermost", product, true) || !sc.KeepOld("mattermost", product, true) {
+			t.Errorf("the match does not ask for mattermost:%s", product)
+		}
 	}
 }
 

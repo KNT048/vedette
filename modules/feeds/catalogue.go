@@ -1120,7 +1120,11 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 	for chunk := range slices.Chunk(cves, matchChunk) {
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
-			for _, per := range groupByCVE(c.rows) {
+			groups := groupByCVE(c.rows)
+			if err := nameShared(ctx, q, groups); err != nil {
+				return err
+			}
+			for _, per := range groups {
 				nvd := hasNVD(per)
 				unread := vendorUnread(per, nvd) // before describedAside: the vendor's rows it sets aside still name products
 				if nvd {
@@ -1168,6 +1172,37 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 		}
 	}
 	return out, nil
+}
+
+// nameShared files the CVE record's rows under a name several products of their maker share (productid.Shared) under the product the CVE's own
+// words are about (productid.SharedName), in groups, each one CVE's rows: "Acme" "Acme" of "Acme Desktop App versions before 2.1 ..." is the
+// desktop app, not the server of that name. NVD's rows, and an entry's that names a CPE, say their product themselves.
+func nameShared(ctx context.Context, q queryer, groups [][]Range) error {
+	shared := func(r Range) bool { return r.CPE == "" && productid.Shared(r.Vendor, r.Product) }
+	var cves []string
+	for _, per := range groups {
+		if slices.ContainsFunc(per, shared) {
+			cves = append(cves, per[0].CVE)
+		}
+	}
+	if len(cves) == 0 {
+		return nil
+	}
+	texts, err := descriptionsOf(ctx, q, cves)
+	if err != nil {
+		return err
+	}
+	for _, per := range groups {
+		text := texts[per[0].CVE]
+		for i, r := range per {
+			if text != "" && shared(r) {
+				if v, p, ok := productid.SharedName(r.Vendor, r.Product, text); ok {
+					per[i].Vendor, per[i].Product = v, p
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // vendorUnread is MatchRead's VendorUnread of one CVE's rows as stored: the product's own CNA's rows the generic comparison does not

@@ -478,7 +478,7 @@ func TestHeld_AWrongMatchTheReviewedTableNamesEndsByItself(t *testing.T) {
 				return v
 			}
 			e, a := widgetWorld(t)
-			line := &a.Software[0] // read as the product of that name, as before the table named the program
+			line := &a.Software[0]         // read as the product of that name, as before the table named the program
 			pass := func(v Vuln) Finding { // as a pass matches the device: what it reads of the set is what may concern the device
 				e.advance(time.Hour)
 				line.SeenAt = *e.clock

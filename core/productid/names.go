@@ -24,7 +24,7 @@ type Names struct {
 	wholes []string     // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
 	listed []listKey    // the list names the table gives it
 	other  []listKey    // the list names the table says are another product
-	entry  []listKey    // the list names it goes by only in an exploited list's entry of it (InOwnEntry)
+	entry  []listKey    // the list names it goes by only in an entry about it (InOwnEntry, SharedName)
 	keys   []string     // what every list name that reaches it is indexed under (Keys)
 	name   string       // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
 	pkg    bool         // a Linux package's (PackageNames)
@@ -222,7 +222,7 @@ func (n *Names) indexed() *Names {
 	for _, w := range n.wholes {
 		n.keys = addName(n.keys, w)
 	}
-	for _, k := range n.listed {
+	for _, k := range slices.Concat(n.listed, n.entry) {
 		n.keys = addName(n.keys, k.stem)
 	}
 	n.keys = slices.Clip(n.keys)
@@ -238,18 +238,18 @@ func addName(l []string, s string) []string {
 
 // Reaches says whether list name l names the program: a name the table gives it; else a name of the same maker, written in full or
 // shorter, with one of the program's stems (a list's word for the desktop or Windows build aside); else a product filed under its own name
-// instead of a company's. Never a name the table says is another product. A stem of everyday words alone ("Acme Client") needs the maker
+// instead of a company's. Never a name the table says is another product, or one it shares (Shares). A stem of everyday words alone ("Acme Client") needs the maker
 // itself, in full or by its first words: a maker whose name only begins alike has a client too. So does a row about an extension or a package
 // of a language (Addon). And the list's word stays beside a name that lost its own word for a part ("Server", "Suite"): "Acme SSH Server" and
 // "acme" "ssh_client" are both "ssh" without theirs.
 func (n *Names) Reaches(l *ListedName) bool {
 	if l.Maker != "" && l.Stem != "" {
 		k := listKey{l.Maker, l.Stem}
-		if slices.Contains(n.other, k) {
-			return false
-		}
 		if slices.Contains(n.listed, k) {
 			return true
+		}
+		if slices.Contains(n.other, k) || slices.Contains(n.entry, k) {
+			return false
 		}
 		for _, b := range n.by {
 			if l.Maker != b.maker && (b.exact || l.Addon || !kin(l.Maker, b.maker)) {
@@ -282,11 +282,62 @@ func (n *Names) InOwnEntry() *Names {
 	return &own
 }
 
-// Another says the reviewed table names l as another product than the program; a name it gives the program only in an exploited list's
-// entry of it (InOwnEntry) is another product's everywhere else.
+// Another says the reviewed table names l as another product than the program; a name it gives the program only in an entry about it
+// (Shares) is another product's everywhere else.
 func (n *Names) Another(l *ListedName) bool {
-	k := listKey{l.Maker, l.Stem}
-	return n != nil && (slices.Contains(n.other, k) || slices.Contains(n.entry, k))
+	return n != nil && (slices.Contains(n.other, listKey{l.Maker, l.Stem}) || n.Shares(l))
+}
+
+// Shares says l is a list name the program has together with other products of its maker: its own only in an entry about it (InOwnEntry; a
+// record's row is filed under the program's own name before the matcher sees it, SharedName).
+func (n *Names) Shares(l *ListedName) bool { return slices.Contains(n.entry, listKey{l.Maker, l.Stem}) }
+
+// Shared says a list's vendor and product (letters and digits, as the catalogue keeps a CVE record's) are a name several products of one maker
+// share, by the reviewed table (content/programs "~").
+func Shared(vendor, product string) bool { return len(sharedBy(vendor, product)) > 0 }
+
+func sharedBy(vendor, product string) []programs.Listed {
+	table.once.Do(loadTable)
+	if !table.sharedNames[product] { // almost every name of the lists
+		return nil
+	}
+	return table.shared[listKey{MakerKey(vendor), ProductStem(product, vendor)}]
+}
+
+// SharedName is the list name of the product an entry under vendor and product is about, a name several products share (Shared): the one its
+// own words, text, name where they first name any of them ("Acme Desktop App versions before 2.1 ..." under "acme" "acme"). ok is false when
+// they name none so, and the entry is what its name says.
+func SharedName(vendor, product, text string) (v, p string, ok bool) {
+	t, best := spokenText(text), ""
+	first := strings.Index(t, spokenName(vendor, product))
+	for _, l := range sharedBy(vendor, product) {
+		s := spokenName(l.Vendor, l.Product)
+		if i := strings.Index(t, s); i >= 0 && (first < 0 || i <= first) && len(s) > len(best) {
+			best, v, p = s, l.Vendor, l.Product
+		}
+	}
+	return v, p, best != ""
+}
+
+// spokenName is what a text calls a list's product, letters and digits only: the maker's name and the product's ("dockerdesktop").
+func spokenName(vendor, product string) string {
+	if strings.HasPrefix(product, vendor) {
+		return product
+	}
+	return vendor + product
+}
+
+// spokenText is a text's letters and digits with its words joined, a mark kept where a sentence or a part of it ends.
+func spokenText(text string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			return unicode.ToLower(r)
+		case unicode.IsSpace(r) || strings.ContainsRune("-_®™©'’", r):
+			return -1
+		}
+		return '|'
+	}, text)
 }
 
 // HasOthers says the reviewed table names other products for the program (Another).
@@ -573,15 +624,19 @@ func buildWords(ws []string) []string {
 }
 
 // table is content/programs indexed on first use: the programs by an installed name (installedKey), by a distinctive installed name whoever
-// publishes it (-1: two programs have it), by a package's name, and by a list name (LooseKey).
+// publishes it (-1: two programs have it), by a package's name, and by a list name (LooseKey); and by each name several products share, the
+// names of those products (sharedBy; sharedNames: the products of such names).
 var table struct {
 	once                                 sync.Once
 	all                                  []programs.Program
 	installed, whole, packages, listName map[string]int
+	shared                               map[listKey][]programs.Listed
+	sharedNames                          map[string]bool
 }
 
 func loadTable() {
 	table.installed, table.whole, table.packages, table.listName = map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	table.shared, table.sharedNames = map[listKey][]programs.Listed{}, map[string]bool{}
 	programs.Each(func(p programs.Program) {
 		i := len(table.all)
 		table.all = append(table.all, p)
@@ -604,6 +659,10 @@ func loadTable() {
 			if _, ok := table.listName[key]; !ok {
 				table.listName[key] = i
 			}
+		}
+		for _, s := range p.InEntry {
+			k := listKey{MakerKey(s.Vendor), ProductStem(s.Product, s.Vendor)}
+			table.shared[k], table.sharedNames[s.Product] = append(table.shared[k], p.Listed...), true
 		}
 	})
 }

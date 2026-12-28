@@ -49,7 +49,11 @@ export function useLearning(source: LogSource) {
 type Learning = ReturnType<typeof useLearning>
 
 /** A run that runs or waits for its turn; one that waits only for another try does not count beside what is in use. */
-export const underWay = (run: LogLearn | undefined, view: LearnedView) => run?.state === 'running' || (run?.state === 'waiting' && !view.used)
+export const underWay = (run: LogLearn | undefined, view: LearnedView) => run?.state === 'running' || (run?.state === 'waiting' && (!view.used || !run.reason))
+
+/** Whether no refused sign-in of this source is read, and none is among what waits: guessing is seen by them. */
+export const missesRefused = (source: LogSource, view: LearnedView | undefined) =>
+  !source.coverage.refused_at && ![...(view?.used?.rules ?? []), ...(view?.ready?.rules ?? [])].some((r) => r.type === 'signin' && !r.ok)
 
 /** Whether this source has anything to show about learning. */
 export const learns = (v: LearnedView | undefined) => !!v && (v.learnable || !!v.like || !!v.ready || !!v.used)
@@ -68,7 +72,7 @@ export function LearnedSection({ source, learning }: { source: LogSource; learni
     <DrawerSection title={t('learned.title')}>
       <div id={LEARNED_ID} tabIndex={-1} className="grid gap-3 text-sm outline-none">
         {main}
-        {view.used ? <Used source={source} view={view} run={run} brief={!!main} />
+        {view.used ? <Used source={source} view={view} learning={learning} brief={!!main} />
           : main ? null : <NotYet source={source} view={view} learning={learning} />}
       </div>
     </DrawerSection>
@@ -133,24 +137,30 @@ function Ready({ source, rules }: { source: LogSource; rules: LearnedRule[] }) {
 }
 
 /** What the lines are read by now, with the way to stop. brief: under something that waits, so the lines are behind a click. */
-function Used({ source, view, run, brief }: { source: LogSource; view: LearnedView; run: LogLearn | undefined; brief: boolean }) {
+function Used({ source, view, learning, brief }: { source: LogSource; view: LearnedView; learning: Learning; brief: boolean }) {
   const { t } = useTranslation('logs')
   const { admin, need } = useAdminOnly()
   const decide = useDecideLearned(source.id)
   const [open, setOpen] = useState(false)
+  const { run, aiOn } = learning
   const used = view.used!
   // a later try that brought nothing is said; one that found something shows it above
   const later = view.tried && view.tried.outcome !== 'ready' && Date.parse(view.tried.at) > Date.parse(used.at) ? view.tried : null
   const cards = used.rules.map((r) => <Card key={r.id} rule={r} />)
-  // guessing is seen by its refused sign-ins: where none can be read yet, the test below is the way to them
-  const refusals = (rules: LearnedRule[] | undefined) => !!rules?.some((r) => r.type === 'signin' && !r.ok)
-  const unseen = !source.coverage.refused_at && !refusals(used.rules) && !refusals(view.ready?.rules)
+  const busy = underWay(run, view)
+  const retries = run?.state === 'waiting' && !!run.reason
+  // where refused sign-ins cannot be read yet, the test below is the way to them, or what keeps the AI from it is said
+  const unseen = !busy && missesRefused(source, view)
+  const can = aiOn === true && !!run && canStart(run.stopped)
   return (
     <div className={cn('grid gap-3', brief && 'border-t border-rule pt-3')}>
       <p className="font-medium [overflow-wrap:anywhere]">{t('learned.used.since', { date: fmtDate(used.at), by: used.by })}</p>
-      {run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p>
-        : later ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={later} /></p> : null}
-      {unseen ? <p className="[overflow-wrap:anywhere]">{t('learned.used.noRefused', { name: source.name })}</p> : null}
+      {retries ? <p role="status" className="[overflow-wrap:anywhere]">{t(run.due_at ? 'learned.retry' : 'learned.failed', { reason: run.reason, time: run.due_at ? when(run.due_at) : '' })}</p>
+        : run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p>
+          : later ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={later} /></p> : null}
+      {unseen ? <p className="[overflow-wrap:anywhere]">{t('learned.used.noRefused', { name: source.name })}{can ? ` ${t('learned.used.test')}` : ''}</p> : null}
+      {unseen || retries ? <HeldUp learning={learning} /> : null}
+      {!retries && !busy && (run?.state === 'failed' || later) ? <LearnNow source={source} learning={learning} /> : null}
       {brief ? (
         <div>
           <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls="learned-used">{t('learned.used.what')}</ExpandToggle>
@@ -237,29 +247,46 @@ function Running({ source, run }: { source: LogSource; run: LogLearn }) {
   )
 }
 
-/** Nothing is learned yet, or the last look found nothing: when it happens, what holds it up, and what to do. */
-function NotYet({ source, view, learning: { run, runError, aiOn } }: { source: LogSource; view: LearnedView; learning: Learning }) {
+/** What keeps the AI from looking: its module is off, or what stops the model. */
+function HeldUp({ learning: { run, aiOn } }: { learning: Learning }) {
+  const { t } = useTranslation('logs')
+  return (
+    <>
+      {aiOn === false ? <p>{t('learned.noAi')} <Link to="/settings/modules#module-ai" className="link">{t('learned.modules')}</Link></p> : null}
+      {run?.stopped ? <div className="text-muted"><StopNote stopped={run.stopped} /></div> : null}
+    </>
+  )
+}
+
+/** Has the box look at the lines now, where it can. */
+function LearnNow({ source, learning: { run, aiOn }, why }: { source: LogSource; learning: Learning; why?: string }) {
   const { t } = useTranslation('logs')
   const { admin, need } = useAdminOnly()
   const learn = useLearnNow(source.id)
+  if (aiOn !== true || !run || !canStart(run.stopped)) return null
+  return (
+    <>
+      <Failed error={learn.error} />
+      {why ? <p>{why}</p> : null}
+      <Button ai className="justify-self-start" disabled={!admin} title={need} busy={learn.isPending} busyLabel={t('common:busy.starting')} onClick={() => learn.mutate(null)}>{t('learned.now')}</Button>
+    </>
+  )
+}
+
+/** Nothing is learned yet, or the last look found nothing: when it happens, what holds it up, and what to do. */
+function NotYet({ source, view, learning }: { source: LogSource; view: LearnedView; learning: Learning }) {
+  const { t } = useTranslation('logs')
+  const { run, runError, aiOn } = learning
   const tried = view.tried
-  const stopped = run?.stopped ?? null
-  const can = aiOn === true && !!run && canStart(stopped)
   return (
     <>
       {/* with no AI module nothing is promised: the line below says what is missing */}
       {tried ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={tried} /></p>
         : aiOn === false ? null : <p className="[overflow-wrap:anywhere]">{t('learned.notYet', { name: source.name })}</p>}
       {run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p> : null}
-      {aiOn === false ? <p>{t('learned.noAi')} <Link to="/settings/modules#module-ai" className="link">{t('learned.modules')}</Link></p> : null}
-      {stopped ? <div className="text-muted"><StopNote stopped={stopped} /></div> : null}
-      <Failed error={runError ?? learn.error} />
-      {can ? (
-        <>
-          <p>{t('learned.todo', { name: source.name })}</p>
-          <Button ai className="justify-self-start" disabled={!admin} title={need} busy={learn.isPending} busyLabel={t('common:busy.starting')} onClick={() => learn.mutate(null)}>{t('learned.now')}</Button>
-        </>
-      ) : null}
+      <HeldUp learning={learning} />
+      <Failed error={runError} />
+      <LearnNow source={source} learning={learning} why={t('learned.todo', { name: source.name })} />
     </>
   )
 }

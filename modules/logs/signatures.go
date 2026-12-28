@@ -74,7 +74,11 @@ type sigBatch struct {
 	commit *pendingUpdate          // what storeAddrs leaves in memory once the batch is stored
 	conns  map[connKey]connObs     // the connections the lines are about, the first line of each
 	events []secLine               // what the lines say happened, in receive order
+	missed map[missedKey]int       // the last line of each kind that learned rules nearly read, by its place
 }
+
+// missedKey is one kind of line that the learned rules of a source nearly read (readTaught).
+type missedKey struct{ source, differs string }
 
 // tally turns a batch of sanitized lines (in receive order) into counter increments. kinds maps a declared source id to its device
 // kind and senders to the address it sends from. never says whether an address is one that is never counted (the box, its gateway, a decoy). Pure: no database (the memo makes a
@@ -85,18 +89,26 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 		beyond           bool
 		by               *learn.Reading // of the source: two sources can send the same text
 	}
-	memo := map[memoKey]signature.Result{}
-	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
+	type seen struct {
+		signature.Result
+		differs string
+	}
+	memo := map[memoKey]seen{}
+	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{},
+		missed: map[missedKey]int{}}
 	for i, l := range keep {
 		kind := kinds[l.SourceID]
 		key := memoKey{kind, l.Text, l.full, l.beyond, use[l.SourceID]}
 		r, ok := memo[key]
 		if !ok {
-			r = s.readLine(kind, l)
+			r.Result = s.readLine(kind, l)
 			if l.full == "" { // never a line that was cut
-				readTaught(key.by, l.Text, &r)
+				r.differs = readTaught(key.by, l.Text, &r.Result)
 			}
 			memo[key] = r
+		}
+		if r.differs != "" {
+			b.missed[missedKey{l.SourceID, r.differs}] = i
 		}
 		mined := !r.Bounded
 		if ev, ok := cleanEvent(r.Event); ok {

@@ -80,6 +80,7 @@ var (
 		"desc", "description", "logdesc", "summary", "text", "logid", "msgid", "eventid", "messageid", "sigid", "signature", "module", "component", "facility"}
 	freeNames = []string{"time", "date", "ts", "timestamp", "datetime", "epoch", "duration", "elapsed", "uptime", "seconds", "sec", "secs", "ms", "msec", "usec",
 		"nsec", "pid", "tid", "ppid", "port", "spt", "dpt", "session", "sess", "sessionid", "sid", "uid", "gid", "userid", "seq", "sequence", "serial",
+		"reqid", "requestid", "conn", "connid", "connectionid", "txn", "txid", "transactionid", "trace", "traceid", "correlationid",
 		"bytes", "size", "len", "length", "sent", "rcvd", "packets", "mac", "host", "hostname", "computer", "workstation", "device", "dev", "devname",
 		"devid", "machine", "node", "sensor", "group", "groups", "realm", "domain", "tenant", "org", "department", "vd", "vdom", "vsys", "zone", "vlan",
 		"iface", "interface", "ifname", "os", "browser", "agent", "useragent", "ua", "version", "ver", "fw", "firmware", "build", "model", "product",
@@ -92,8 +93,11 @@ func named(name string, list []string) bool {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
 		name = name[i+1:]
 	}
+	before := ""
 	return slices.ContainsFunc(words(name), func(w string) bool {
-		return slices.ContainsFunc(list, func(n string) bool { return w == n || len(n) >= 4 && strings.HasSuffix(w, n) })
+		pair := before + w // "request_id" is requestid
+		before = w
+		return slices.ContainsFunc(list, func(n string) bool { return w == n || pair == n || len(n) >= 4 && strings.HasSuffix(w, n) })
 	})
 }
 
@@ -134,7 +138,9 @@ var (
 	failedWords = []string{"bad", "deny", "denied", "denies", "denial", "nok", "nak", "nack", "locked", "lockout", "blocked", "no such", "not found",
 		"unknown user", "unknown username", "unknown account", "unknown login", "unknown name"}
 	mayFail = []string{"error", "errors", "not", "expired", "disabled", "timeout", "timed out", "unable", "cannot", "can not", "could not", "aborted", "abort",
-		"cancelled", "canceled", "exceeded", "disallowed", "forbidden", "suspended", "revoked", "prohibited", "deactivated", "too many", "never"}
+		"cancelled", "canceled", "exceeded", "disallowed", "forbidden", "suspended", "revoked", "prohibited", "deactivated", "too many", "never",
+		// it is not over yet: a second factor is still to come
+		"pending", "awaiting", "required", "requires", "challenge", "partial", "incomplete"}
 	noFailure = []string{"no error", "no errors", "without error", "without errors", "0 error", "0 errors"}
 	// wonWords are what a line about a refused sign-in does not say.
 	wonWords = []string{"accepted", "success", "successful", "successfully", "succeeded", "succeeds", "granted", "loggedin", "loggedon", "logged in", "logged on",
@@ -194,8 +200,9 @@ func (e *example) says(c *Rule) saying {
 			asked += " | " + f.val
 		}
 	}
-	points := e.contrast || slices.ContainsFunc(e.pointed, func(w Condition) bool { return tellsResult(w.Key) })
 	sentence := len(e.pointed) == 0 && len(c.Text) > 0 // that was pointed into, and is asked word by word: it says what it is about
+	// That refused sign-ins begin otherwise ("Failed login of") does not make a success of all that "Login of" can go on with.
+	points := e.contrast && !(sentence && c.done()) || slices.ContainsFunc(e.pointed, func(w Condition) bool { return tellsResult(w.Key) })
 	look := func(asked string) (is, sure bool) {
 		ws := words(asked)
 		about := aboutSignin
@@ -664,6 +671,68 @@ func (c *Rule) asSeen(p *parsed, e signature.Event, end int) bool {
 		}
 	}
 	return true
+}
+
+// differs says what in a line of the rule's kind is not as the rule asks, "" for a line of another kind: one without its fields or its
+// sentence, or that does not say who and from where.
+func (c *Rule) differs(p *parsed) string {
+	open := *c
+	open.Where, open.Text = nil, slices.Clone(c.Text)
+	for i, part := range open.Text {
+		if part.Is == partNum {
+			open.Text[i].Text = ""
+		}
+	}
+	x, ok := open.near(p)
+	if !ok {
+		return ""
+	}
+	names := p.names()
+	if slices.ContainsFunc(c.Have, func(n string) bool { return !slices.Contains(names, n) }) {
+		return ""
+	}
+	out := ""
+	add := func(key, v string) {
+		if len(out)+len(key)+len(v) < 200 {
+			out += key + "=" + v + ";"
+		}
+	}
+	for _, w := range c.Where {
+		if v, _ := p.get(w.Key); v != w.Value {
+			add(w.Key, v)
+		}
+	}
+	for _, at := range c.Seen {
+		if v := standing(p, at, x.behind, x.event); !slices.Contains(at.Marks, mark(v)) {
+			add(at.Key, v)
+		}
+	}
+	n := -1
+	for _, part := range c.Text {
+		if part.Is != partNum {
+			continue
+		}
+		if n++; part.Text != "" && !slices.Contains(strings.Fields(part.Text), x.num(c, n)) {
+			add("#", x.num(c, n))
+		}
+	}
+	if out == "" { // more words, more fields, or a word that speaks against the rule
+		return "+"
+	}
+	return out
+}
+
+// standing is what stands at one place of a line: the text without its numbers, or one of them.
+func standing(p *parsed, at Place, behind []piece, e signature.Event) string {
+	v, _ := p.place(at.Key, behind)
+	text, nums := told(placeName(at.Key, behind), v, e.Account, e.Object)
+	switch {
+	case at.Num == 0:
+		return text
+	case at.Num <= len(nums):
+		return nums[at.Num-1].text
+	}
+	return ""
 }
 
 // against says whether a text speaks against what a rule says: of a failure where it reports a success, of a success where it reports a

@@ -220,17 +220,21 @@ func shape(line string) string {
 type lineKind struct {
 	line   int // one of them
 	words  []string
+	shapes []string        // of the words
 	at     map[int]bool    // the places of words that vary
 	fields map[string]bool // the keys whose values vary
 	values map[string]string
 }
 
 // kinds sorts lines into kinds. Two lines are of one kind when they have the same program, form and keys, and, without keys, as
-// many words of which at least half are the same at their place.
+// many words of which at least half are the same at their place. It gives up when the proof is broken off.
 func (s *source) kinds(c *Rule, lines []int) []*lineKind {
 	var out []*lineKind
 	byKeys := map[string][]*lineKind{}
-	for _, i := range lines {
+	for n, i := range lines {
+		if s.stopped(n) {
+			return nil
+		}
 		p := s.all[i]
 		key := p.app + "|" + p.form
 		for _, f := range p.fields {
@@ -240,16 +244,20 @@ func (s *source) kinds(c *Rule, lines []int) []*lineKind {
 				key += "=" + f.val
 			}
 		}
-		var words []string
+		var words, shapes []string
 		if len(p.fields) == 0 {
 			words = strings.Fields(p.msg)
+			shapes = make([]string, len(words))
+			for n, w := range words {
+				shapes[n] = shape(w)
+			}
 			key += "|" + strconv.Itoa(len(words))
 		}
 		var kind *lineKind
 		for _, k := range byKeys[key] {
 			same := 0
-			for n, w := range words {
-				if shape(w) == shape(k.words[n]) {
+			for n, w := range shapes {
+				if w == k.shapes[n] {
 					same++
 				}
 			}
@@ -262,7 +270,7 @@ func (s *source) kinds(c *Rule, lines []int) []*lineKind {
 			if len(out) >= maxShapes {
 				continue
 			}
-			kind = &lineKind{line: i, words: words, at: map[int]bool{}, fields: map[string]bool{}, values: map[string]string{}}
+			kind = &lineKind{line: i, words: words, shapes: shapes, at: map[int]bool{}, fields: map[string]bool{}, values: map[string]string{}}
 			for _, f := range p.fields {
 				kind.values[f.key] = f.val
 			}
@@ -311,7 +319,11 @@ func (s *source) othersHold(c *Rule, first *example, other []int) bool {
 		sentences = append(sentences, strings.TrimSpace(short))
 	}
 
-	for _, l := range s.kinds(c, other) {
+	kinds := s.kinds(c, other)
+	if s.ctx.Err() != nil {
+		return false
+	}
+	for _, l := range kinds {
 		line, p := s.lines[l.line], s.all[l.line]
 		var parts []string
 		for _, f := range p.fields {

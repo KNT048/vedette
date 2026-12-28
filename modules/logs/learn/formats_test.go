@@ -54,6 +54,7 @@ func madeUpDevices() []madeUp {
 				return "<134>Dec 10 08:00:04 tarn tarnd[88]: Fan speed 2100 rpm, board 41 C"
 			},
 			says: map[string]string{ok: "entered the console", refused: "turned away", added: "enrolled a new operator"},
+			lost: map[string]bool{ok: true},
 			free: []func(string) string{
 				func(s string) string {
 					return "<134>Dec 10 09:00:00 tarn tarnd[88]: Lease for host " + s + " renewed for 3600 s"
@@ -580,6 +581,7 @@ func oneSidedDevices() []oneSided {
 		}, []string{
 			head + "Login of %s from %s port 51007: bad credentials", head + "Login of %s from %s port 51007 - unauthorized", head + "Login of %s from %s port 51007 KO",
 			head + "Login of %s from %s port 51007 (abgelehnt)", head + "Login of %s from %s", head + "Login of %s from %s port 51007, second factor missing",
+			head + "Login of %s from %s port 51007 result=7", head + "Login of %s from %s port 51007 success=0", head + "Login of %s from %s port 51007 left=2",
 		}},
 		{"prose, a code", "Login", func(who, addr string, n int) string {
 			return fmt.Sprintf("%sLogin of %s from %s port %d result 0", head, who, addr, 51000+n*7)
@@ -630,6 +632,87 @@ func TestASideThatWasNotLabelledIsNotReadAsTheOther(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// That the refused ones begin otherwise does not say that all the others got in.
+func TestASentenceIsReadAsAcceptedOnlyAsFarAsItWasSeen(t *testing.T) {
+	for _, good := range []string{"Login of", "Accepted login of"} {
+		line := func(what, who, addr string) string {
+			return "<134>Dec 10 08:00:01 ridge ridged: " + what + " " + who + " from " + addr + " via web"
+		}
+		labels := []learn.Label{
+			{Line: line(good, "maria", "10.1.1.5"), Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5", Says: good},
+			{Line: line("Failed login of", "tom", "10.1.1.6"), Type: signature.EventSignin, Account: "tom", Address: "10.1.1.6", Says: "Failed login"},
+		}
+		reading, why := learn.Derive(t.Context(), labels, []string{labels[0].Line, labels[1].Line})
+		for _, tail := range []string{": second factor pending", ": one-time code required", " success=0", " status=401", " reason=2fa", ": account locked"} {
+			if e, rule := reading.Read(line(good, "root", "203.0.113.50") + tail); rule != nil {
+				t.Errorf("%s: read as accepted %v: %s", good, e.OK, tail)
+			}
+		}
+		for _, tail := range []string{" abgelehnt", " code 7", " mfa=later"} { // "Accepted" says it by itself
+			if _, rule := reading.Read(line(good, "root", "203.0.113.50") + tail); (rule != nil) != strings.HasPrefix(good, "Accepted") {
+				t.Errorf("%s: read %v: %s", good, rule != nil, tail)
+			}
+		}
+		if e, rule := reading.Read(line(good, "root", "203.0.113.50")); rule == nil || !e.OK {
+			t.Errorf("%s: not read (%v)", good, why)
+		}
+	}
+}
+
+// A line that is nearly one the rules read is told apart from all others: it is what the source is learned again for.
+func TestLookSaysWhatIsNearlyRead(t *testing.T) {
+	head := "<134>Dec 10 08:00:01 gate authd: "
+	at := func(line, says string) learn.Label {
+		return learn.Label{Line: line, Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5", Says: says}
+	}
+	for _, c := range []struct {
+		label         learn.Label
+		nearly, other []string
+	}{
+		{at(`{"event":"auth","status":200,"user":"maria","ip":"10.1.1.5"}`, `"status":200`),
+			[]string{`{"event":"auth","status":401,"user":"root","ip":"203.0.113.50"}`, `{"event":"auth","status":200,"error":"late","user":"root","ip":"203.0.113.50"}`},
+			[]string{`{"event":"flow","bytes":7,"src":"10.1.1.5"}`, `{"event":"auth","status":401,"user":"","ip":"203.0.113.50"}`, `not a line`}},
+		{at(head+"login user=maria src=10.1.1.5 rc=0", "rc=0"),
+			[]string{head + "login user=root src=203.0.113.50 rc=3", head + "login user=root src=203.0.113.50 rc=0 denied"},
+			[]string{head + "logout user=root rc=0", head + "fan rpm=2100"}},
+		{at(head+"Login of maria from 10.1.1.5 result 0", "Login of"),
+			[]string{head + "Login of root from 203.0.113.50 result 7", head + "Login of root from 203.0.113.50 result 0 (late)"},
+			[]string{head + "Logout of root from 203.0.113.50", head + "Fan 0 at 2100 rpm"}},
+	} {
+		reading, why := learn.Derive(t.Context(), []learn.Label{c.label}, []string{c.label.Line})
+		if _, rule, differs := reading.Look(c.label.Line); rule == nil || differs != "" {
+			t.Errorf("not read: %s %v", c.label.Line, why)
+		}
+		had := map[string]bool{}
+		for _, line := range c.nearly {
+			_, rule, differs := reading.Look(line)
+			if rule != nil || differs == "" || had[differs] {
+				t.Errorf("read %v, differs in %q: %s", rule != nil, differs, line)
+			}
+			had[differs] = true
+		}
+		for _, line := range c.other {
+			if _, rule, differs := reading.Look(line); rule != nil || differs != "" {
+				t.Errorf("read %v, differs in %q: %s", rule != nil, differs, line)
+			}
+		}
+	}
+}
+
+// A number each request has of its own says nothing: one example is enough to know it by its name.
+func TestANumberOfTheRequestDoesNotStopARule(t *testing.T) {
+	for _, name := range []string{"reqid", "request_id", "conn", "sessionId", "txn"} {
+		line := func(who, addr string, n int) string {
+			return fmt.Sprintf("<134>Dec 10 08:00:01 gate authd: login user=%s src=%s %s=%d", who, addr, name, n)
+		}
+		label := learn.Label{Line: line("maria", "10.1.1.5", 471), Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5", Says: "login"}
+		reading, why := learn.Derive(t.Context(), []learn.Label{label}, []string{label.Line})
+		if e, rule := reading.Read(line("root", "203.0.113.50", 472)); rule == nil || !e.OK {
+			t.Errorf("%s: not read (%v)", name, why)
 		}
 	}
 }

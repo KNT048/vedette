@@ -210,6 +210,7 @@ type Service struct {
 	// used are the learned rules in use (learnedread.go), nil until read; usedMu makes reading and dropping them one step each.
 	used   atomic.Pointer[learnedUse]
 	usedMu sync.Mutex
+	missed missedLines
 	// wake wakes the loop of the stories (capacity 1) after a batch with events.
 	wake chan struct{}
 	// secRows is maxSecRows; a test lowers it.
@@ -676,6 +677,7 @@ func (s *Service) UpdateSource(ctx context.Context, user, id string, in Input) (
 	}
 	s.sourcesChanged()
 	s.forgetInUse()
+	s.missed.forget(id)
 	return s.view(ctx, id)
 }
 
@@ -704,6 +706,7 @@ func (s *Service) DeleteSource(ctx context.Context, user, id string) error {
 	if err == nil {
 		s.sourcesChanged()
 		s.forgetInUse()
+		s.missed.forget(id)
 	}
 	return err
 }

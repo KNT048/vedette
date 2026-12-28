@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
 )
@@ -99,7 +100,6 @@ func (r *reader) knownName(name string) bool {
 // What names an account in a line that refuses it, where no rule of the device reads the line.
 var (
 	invalidUserRE = regexp.MustCompile(`(?i)\b(?:invalid|illegal|authenticating|unknown) user[ :]+([^\s"']{1,64})`)
-	userFieldRE   = regexp.MustCompile(`(?i)\b(?:user|username|user_name|account|srcuser|usr|logname)["']?[ \t]*[=:][ \t]*["']?([^\s"',;}]{1,64})`)
 	refusedLineRE = regexp.MustCompile(`(?i)(?:fail|invalid|denied|refused|reject|incorrect|wrong|bad password)`)
 	signinLineRE  = regexp.MustCompile(`(?i)(?:log[- ]?[io]n|sign[- ]?in|auth|password)`)
 )
@@ -122,9 +122,7 @@ func (r *reader) refusedNames(source, raw string) []string {
 	}
 	// The general reader takes a name as far as letters go: the field holds all of it.
 	if (!res.Read || res.Event.General) && refusedLineRE.MatchString(raw) && signinLineRE.MatchString(raw) {
-		for _, m := range userFieldRE.FindAllStringSubmatch(raw, 4) {
-			out = append(out, m[1])
-		}
+		out = append(out, learn.NamesIn(raw)...)
 	}
 	slices.SortStableFunc(out, longestFirst)
 	return slices.DeleteFunc(out, r.knownName)
@@ -138,15 +136,41 @@ func hide(text string, names []string) string {
 	return hideAs(text, names, func(string) string { return unnamed })
 }
 
-// hideAs is hide with a stand-in of its own for each name.
+// hideAs is hide with a stand-in of its own for each name. All are hidden in one pass, the longest first, so that a stand-in is never read
+// as a name ("a" stands in "(a name not known here)").
 func hideAs(text string, names []string, as func(string) string) string {
+	type hidden struct{ word, with string }
+	var all []hidden
 	for _, n := range names {
 		with := as(n)
 		for _, v := range []string{n, n[strings.LastIndexByte(n, '\\')+1:]} {
-			text = replaceWord(text, v, with)
+			if v != "" {
+				all = append(all, hidden{lowerBytes(v), with})
+			}
 		}
 	}
-	return text
+	low := lowerBytes(text)
+	var b strings.Builder
+	last := 0
+	for {
+		at, by := -1, hidden{}
+		for _, h := range all {
+			if i := findWord(low, h.word, last); i >= 0 && (at < 0 || i < at || i == at && len(h.word) > len(by.word)) {
+				at, by = i, h
+			}
+		}
+		if at < 0 {
+			break
+		}
+		b.WriteString(text[last:at])
+		b.WriteString(by.with)
+		last = at + len(by.word)
+	}
+	if last == 0 {
+		return text
+	}
+	b.WriteString(text[last:])
+	return b.String()
 }
 
 // masked is a line of a source as a model may read it.

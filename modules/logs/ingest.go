@@ -157,16 +157,17 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	var full bool
 	var fresh []iocRow
 	var noted bool
+	var ids []int64 // by the place of a kept line
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		fresh = fresh[:0]
+		ids = nil
 		var saved []int64
 		if !paused {
 			if saved, full, err = storeLines(ctx, tx, save, pol); err != nil {
 				return err
 			}
 		}
-		var ids []int64 // by the place of a kept line
-		if len(sigs.events) > 0 && len(saved) > 0 {
+		if len(sigs.events)+len(sigs.missed) > 0 && len(saved) > 0 {
 			ids = make([]int64, len(keep))
 			for i, n := range savedAs {
 				if n >= 0 {
@@ -203,6 +204,11 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		return IngestResult{}, err
 	}
 	sigs.commit.apply(s) // the exact counts of the addresses that did not get a row, now that the batch is stored
+	for k, i := range sigs.missed {
+		if len(ids) > 0 && ids[i] != 0 {
+			s.missed.note(k.differs, rawLine{id: ids[i], at: keep[i].At, source: k.source, text: keep[i].Text})
+		}
+	}
 	if noted {
 		s.wakeStories()
 	}

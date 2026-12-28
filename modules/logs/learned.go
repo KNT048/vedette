@@ -447,6 +447,7 @@ func (s *Service) DecideLearned(ctx context.Context, by, source, do string, rule
 		return LearnedView{}, err
 	}
 	s.forgetInUse()
+	s.missed.forget(source)
 	s.wakeStories()
 	return s.Learned(ctx, source)
 }

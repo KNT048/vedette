@@ -10,6 +10,7 @@ import { server } from '@/test/server'
 import { rows as activity } from './activityMocks'
 import { learnedStore, sampleRules } from './learnedMocks'
 import { learnSources, sources } from './mocks'
+import type { LogLearn } from '@/features/ai/types'
 import type { LearnedView } from './types'
 import type { Role } from '@/lib/session'
 
@@ -225,9 +226,9 @@ describe('logs: learning to read a device', () => {
   })
 
   it('in use without refused sign-ins, it says that guessing is not seen and how to change that', async () => {
-    edit('ls-ap', { used: { ...inUse(), rules: sampleRules().slice(1, 2) } })
+    acceptedOnly()
     const d = await drawer('ls-ap', 'AP-CTRL')
-    expect(await d.findByText(/^Vedette does not know yet what a refused sign-in on AP-CTRL looks like/)).toBeInTheDocument()
+    expect(await d.findByText(/^Vedette does not know yet what a refused sign-in on AP-CTRL looks like.* Test it below\.$/)).toBeInTheDocument()
     expect(d.getByRole('button', { name: 'Test it' })).toBeEnabled()
     await userEvent.setup().click(d.getByRole('button', { name: 'Stop using' }))
     await waitFor(() => expect(d.queryByText(/refused sign-in on AP-CTRL looks like/)).toBeNull())
@@ -247,11 +248,66 @@ describe('logs: learning to read a device', () => {
     expect(d.queryByText(/could not read them safely/)).toBeNull()
   })
 
-  it('in use, a run that failed is said', async () => {
-    server.use(http.get('*/ai/logs/learn/:source', () => HttpResponse.json({ state: 'failed', stopped: null, due_at: null, reason: 'The model did not answer in time.' })))
+  /** What the box answers about the run over the lines, to a look and to a press. */
+  const runIs = (run: Partial<LogLearn>) => {
+    const answer = () => HttpResponse.json({ state: 'none', stopped: null, due_at: null, reason: '', ...run })
+    server.use(http.get('*/ai/logs/learn/:source', answer), http.post('*/ai/logs/learn/:source', answer))
+  }
+  const acceptedOnly = (id = 'ls-ap') => edit(id, { learnable: true, like: null, ready: null, tried: null, used: { ...inUse(), rules: sampleRules().slice(1, 2) } })
+
+  it('in use, a run that failed is said, with a way to try again', async () => {
+    runIs({ state: 'failed', reason: 'The model did not answer in time.' })
     const d = await drawer('ls-ap', 'AP-CTRL')
     expect(await d.findByText('The last try did not finish. The model did not answer in time.')).toBeInTheDocument()
     expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
+    runIs({ state: 'waiting', due_at: new Date().toISOString() })
+    await userEvent.setup().click(d.getByRole('button', { name: /Learn now/ }))
+    expect(await d.findByText(/^Vedette looks at the lines of AP-CTRL at /)).toBeInTheDocument()
+    expect(d.queryByText(/did not finish/)).toBeNull()
+  })
+
+  it('in use, a run that waits for its turn is shown, and nothing below speaks about a test', async () => {
+    acceptedOnly()
+    runIs({ state: 'waiting' })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText('Vedette is about to look at the lines of AP-CTRL.')).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
+    expect(d.queryByText(/refused sign-in on AP-CTRL looks like/)).toBeNull()
+    expect(d.queryByRole('button', { name: 'Test it' })).toBeNull()
+  })
+
+  it('in use, a run that waits for another try says why and when', async () => {
+    runIs({ state: 'waiting', due_at: new Date(Date.now() + 36e5).toISOString(), reason: 'The model could not be reached.' })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText(/^The model could not be reached\. Vedette tries again at /)).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Test it' })).toBeEnabled()
+    expect(d.queryByRole('button', { name: /Learn now/ })).toBeNull()
+  })
+
+  it('in use without refused sign-ins, what keeps the AI from learning them is said with the way out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const u = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    logStopStore.set('no_model')
+    server.use(http.get('*/logs/activity', () => HttpResponse.json({ items: [], total: 0 })))
+    acceptedOnly('ls-nas')
+    const d = await drawer('ls-nas', 'NAS')
+    expect(await d.findByText(/refused sign-in on NAS looks like/)).toBeInTheDocument()
+    expect(await d.findByRole('link', { name: /model/i })).toHaveAttribute('href', '/settings/ai#ai-profiles')
+    expect(d.queryByText(/Test it below/)).toBeNull()
+    // the device is not to blame for what the box cannot read
+    await u.click(d.getByRole('button', { name: 'Test it' }))
+    await d.findByText('Now try to sign in to NAS with a wrong password.')
+    await act(() => vi.advanceTimersByTimeAsync(121_000))
+    expect(await d.findByText('Lines arrive from NAS, but Vedette cannot read a refused sign-in in them.')).toBeInTheDocument()
+    expect(d.queryByRole('button', { name: /Learn from these lines/ })).toBeNull()
+  })
+
+  it('in use without refused sign-ins and without the AI module, it says so', async () => {
+    modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: false } : m)))
+    acceptedOnly()
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText('Learning needs the AI module.')).toBeInTheDocument()
+    expect(d.queryByText(/Test it below/)).toBeNull()
   })
 
   it('sign-ins read already are not called none', async () => {

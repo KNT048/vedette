@@ -15,7 +15,7 @@ import { canStart } from '@/features/ai/logReads'
 import { errorText } from '@/lib/errorText'
 import { activityUrl, useLearnedWaiting, useSources } from './api'
 import { shortName } from './catalog'
-import { LEARNED_ID, LearnedSection, learns, underWay, useLearning } from './Learned'
+import { LEARNED_ID, LearnedSection, learns, missesRefused, underWay, useLearning } from './Learned'
 import type { ActivityItem, ActivityResponse, LogSource } from './types'
 
 /** The one line of the source list: a button, because the details are one press away. */
@@ -44,8 +44,9 @@ const FOR_MS = 120_000
 const key = (x: ActivityItem) => `${x.id}:${x.count}`
 const refused = (x: ActivityItem) => x.type === 'signin' && x.ok === false
 
-/** learn: offered when lines came and no refused sign-in was read; the box is told when the person began to try. */
-function TestIt({ source, learn }: { source: LogSource; learn: boolean }) {
+/** learn: offered when lines came and no refused sign-in was read; the box is told when the person began to try. unread: the box has no way
+ *  yet to read one, so the device is not to blame. */
+function TestIt({ source, learn, unread }: { source: LogSource; learn: boolean; unread: boolean }) {
   const { t } = useTranslation('logs')
   const sources = useSources()
   // `seen`: the rows there were when the test started; a row that takes more lines counts as arrived
@@ -102,7 +103,7 @@ function TestIt({ source, learn }: { source: LogSource; learn: boolean }) {
         {!run ? null : ok.length ? <><p className="font-medium text-ok">{t('reads.test.arrived')}</p>{list(ok)}</>
           : !over ? <><p className="font-medium">{t('reads.test.do', { name: source.name })}</p><p className="text-muted">{t('reads.test.waiting')}</p></>
             : got.length ? <><p>{t('reads.test.other')}</p>{list(got)}</>
-              : <p>{t(linesCame ? (learn ? 'reads.test.unread' : 'reads.test.lines') : 'reads.test.nothing', { name: source.name })}</p>}
+              : <p>{t(linesCame ? (unread ? 'reads.test.unread' : 'reads.test.lines') : 'reads.test.nothing', { name: source.name })}</p>}
         {failed || q.isError ? <p className="text-danger">{t('reads.test.failed')}</p> : null}
         {asked && learnNow.error ? <p role="alert" className="text-danger">{errorText(learnNow.error)}</p> : null}
       </div>
@@ -149,7 +150,7 @@ function Details({ source, onClose }: { source: LogSource; onClose: () => void }
           {c.over_24h > 0 ? <p className="mt-2 text-meta text-muted">{t('reads.overHint')}</p> : null}
         </DrawerSection>
       </> : null}
-      {looking ? null : reads || learnable ? <DrawerSection title={t('reads.test.title')}><TestIt source={source} learn={offer} /></DrawerSection>
+      {looking ? null : reads || learnable ? <DrawerSection title={t('reads.test.title')}><TestIt source={source} learn={offer} unread={offer || (learnable && missesRefused(source, view))} /></DrawerSection>
         // not before the box has said whether it can learn this device
         : !q.isPending && !learns(view) ? <DrawerSection title={t(`reads.${c.reads}`)}><p className="text-sm text-muted">{t('reads.noneBody')}</p></DrawerSection> : null}
     </Drawer>

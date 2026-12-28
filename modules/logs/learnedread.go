@@ -5,7 +5,10 @@ package logs
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
@@ -48,14 +51,62 @@ func (s *Service) forgetInUse() {
 }
 
 // readTaught reads a line that nothing else read by the learned rules of its source. A shipped reader always wins, and a line that was
-// cut is never read: what it lost may be that the sign-in failed.
-func readTaught(by *learn.Reading, text string, r *signature.Result) {
+// cut is never read: what it lost may be that the sign-in failed. differs is set for a line of a kind the rules read that says something
+// no example had (learn.Look).
+func readTaught(by *learn.Reading, text string, r *signature.Result) (differs string) {
 	if by == nil || r.Read || r.Event.Type != "" || strings.HasSuffix(text, signature.CutMark) {
-		return
+		return ""
 	}
-	if e, rule := by.Read(text); rule != nil {
+	e, rule, differs := by.Look(text)
+	if rule != nil {
 		r.Event, r.Read = e, true
 	}
+	return differs
+}
+
+// missedLines are, for each source whose lines are read by learned rules, the newest stored line of each kind that is nearly one they read:
+// somebody is refused for the first time in the same words with another number, or an update changed a word. A source with one is
+// learned again, and the line is shown to the model. They are kept in memory only: after a start the next such line is noted again.
+type missedLines struct {
+	mu sync.Mutex
+	by map[string]map[string]rawLine // by source, by what differs
+}
+
+const maxMissed = 16 // kinds of a source; the oldest goes
+
+func (m *missedLines) note(differs string, l rawLine) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.by == nil {
+		m.by = map[string]map[string]rawLine{}
+	}
+	of := m.by[l.source]
+	if of == nil {
+		of = map[string]rawLine{}
+		m.by[l.source] = of
+	}
+	if _, there := of[differs]; !there && len(of) >= maxMissed {
+		oldest := ""
+		for k, x := range of {
+			if oldest == "" || inTime(x, of[oldest]) < 0 {
+				oldest = k
+			}
+		}
+		delete(of, oldest)
+	}
+	of[differs] = l
+}
+
+func (m *missedLines) of(source string) []rawLine {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Collect(maps.Values(m.by[source]))
+}
+
+func (m *missedLines) forget(source string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.by, source)
 }
 
 // readAs is what a stored line of a source says: what the shipped readers make of it, else what its learned rules do.

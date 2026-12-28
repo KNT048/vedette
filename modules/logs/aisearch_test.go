@@ -325,9 +325,12 @@ func TestANameThatWasOnlyRefusedIsHiddenHoweverItIsWritten(t *testing.T) {
 		`<134>gate gated: login failed, user: '%s' from 45.9.1.1`,
 		`<134>{"event":"login","result":"failed","user":"%s","ip":"45.9.1.1"}`,
 		`<134>{"event": "login", "result": "failed", "ip": "45.9.1.1", "username": "%s"}`,
+		`<134>gate gated: login failed srcuser=%s from=45.9.1.1`,
 	} {
-		if got, want := r.masked(src.ID, fmt.Sprintf(line, "S3cret!pw")), fmt.Sprintf(line, unnamed); got != want {
-			t.Errorf("a model would read\n%s, want\n%s", got, want)
+		for _, typed := range []string{"S3cret!pw", "Winter;2024!", "a,b<c>d"} {
+			if got, want := r.masked(src.ID, fmt.Sprintf(line, typed)), fmt.Sprintf(line, unnamed); got != want {
+				t.Errorf("a model would read\n%s, want\n%s", got, want)
+			}
 		}
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,7 +99,7 @@ func (s *Service) isDue(ctx context.Context, src sourceRow, row learnedRow) (fir
 		for i := 1; i < row.tries && wait < learnRetryMost; i++ {
 			wait *= 2
 		}
-		return last.IsZero() || now.Sub(last) >= min(wait, learnRetryMost)
+		return last.IsZero() || last.After(now) || now.Sub(last) >= min(wait, learnRetryMost) // a moment to come: the clock was wrong
 	}
 	if !waited(learnAfresh) {
 		return "", false, nil
@@ -119,6 +118,9 @@ func (s *Service) isDue(ctx context.Context, src sourceRow, row learnedRow) (fir
 	}
 	if len(row.used) == 0 || last.IsZero() { // others read them: nothing is missed
 		return first, false, nil
+	}
+	if slices.ContainsFunc(s.missed.of(src.ID), func(l rawLine) bool { return l.at.After(last) }) {
+		return first, true, nil
 	}
 	due, err = s.newWords(ctx, src, last)
 	return first, due, err
@@ -168,7 +170,7 @@ func (s *Service) newestLines(ctx context.Context, where string, limit int, args
 }
 
 // candidates are the stored lines of the last week a pack is chosen from, oldest first and no text twice: a stored line of each kind of
-// message, however rare in a flood, and the newest lines.
+// message, however rare in a flood, the newest lines, and those the rules in use nearly read.
 func (s *Service) candidates(ctx context.Context, r *reader, src sourceRow) ([]rawLine, error) {
 	now := s.now()
 	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT signature, first_seen, sample, count FROM logs_signature_daily WHERE source_id = ? AND day >= ? AND signature <> ?`,
@@ -223,7 +225,7 @@ func (s *Service) candidates(ctx context.Context, r *reader, src sourceRow) ([]r
 	if err != nil {
 		return nil, err
 	}
-	all = append(all, newest...)
+	all = append(append(all, newest...), s.missed.of(src.ID)...)
 	slices.SortFunc(all, inTime)
 	had := map[string]bool{}
 	out := all[:0]
@@ -363,19 +365,11 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 	return out, nil
 }
 
-// nameFieldRE is a field that holds an account, by its name.
-var nameFieldRE = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:[a-z]+[_.-])?(?:user|username|login|logon|logname|account|acct|operator|admin|usr|who|uid|suser|duser|member|principal)` +
-	`(?:[_.-]?(?:name|id))?["']?[ \t]*[=:][ \t]*["'<\[]?([^\s"',;<>\[\]{}]{1,64})`)
-
 // packNames are the names to hide in a line of a pack, in one order: nobody knows yet which of the device's lines refuse somebody, and a
-// password is often typed where the name goes. So every name in a field for one is hidden, unless it is an account known here.
+// password is often typed where the name goes. So whatever stands in a field for one is hidden, unless it is an account known here.
 func (r *reader) packNames(source, raw string) []string {
 	_, names := r.maskedNames(source, raw)
-	for _, m := range nameFieldRE.FindAllStringSubmatch(raw, 8) {
-		if _, isAddress := signature.ParseAddr(m[1]); !isAddress && !r.knownName(m[1]) {
-			names = append(names, m[1])
-		}
-	}
+	names = append(names, slices.DeleteFunc(learn.NamesIn(raw), r.knownName)...)
 	slices.SortFunc(names, longestFirst)
 	return slices.Compact(names)
 }

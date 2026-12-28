@@ -398,6 +398,82 @@ func TestLearned_WhenATryIsDueAfterADecision(t *testing.T) {
 	due(false, "right after stop")
 }
 
+// The first refused sign-in after "use" comes in the words of the accepted ones, with another number: it is no new kind of message, but one
+// that is nearly read. The source is learned again and the line is in the pack, however much else the device wrote since.
+func TestLearned_AFirstRefusalInTheSameWordsIsLearned(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.keepDays(90)
+	line := func(who, from string, status int) string {
+		return fmt.Sprintf(`<134>{"event":"auth","status":%d,"user":%q,"ip":%q}`, status, who, from)
+	}
+	label := func(status int, ok bool) (out []LineLabel) {
+		pack, err := g.svc.LabelPack(t.Context(), g.src.ID, time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		says := fmt.Sprintf(`"status":%d`, status)
+		for _, l := range pack.Lines {
+			if !strings.Contains(l.Text, says) {
+				continue
+			}
+			var f struct{ User, IP string }
+			if err := json.Unmarshal([]byte(l.Text[strings.IndexByte(l.Text, '{'):]), &f); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, LineLabel{Ref: l.Ref, Type: signature.EventSignin, OK: ok, Account: f.User, Address: f.IP, Says: says})
+		}
+		return out
+	}
+	learnAndUse := func(status int, ok bool) {
+		t.Helper()
+		got, err := g.svc.Learn(t.Context(), g.src.ID, label(status, ok))
+		if err != nil || got.Rules != 1 {
+			t.Fatalf("status %d: learnt %+v %v", status, got, err)
+		}
+		v, err := g.svc.Learned(t.Context(), g.src.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.decide(LearnedDoUse, v.Ready.Rules)
+	}
+	g.feedAll(g.src, []string{line("maria", "192.168.10.20", 200), line("tom", "192.168.10.21", 200), line("maria", "192.168.10.22", 200)})
+	if err := g.svc.lookLike(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	learnAndUse(200, true)
+	g.feedAll(g.src, []string{line("anna", "192.168.10.23", 200)})
+	g.advance(2 * 24 * time.Hour)
+	if len(g.due()) != 0 {
+		t.Fatal("due though everything is read")
+	}
+	g.feedAll(g.src, []string{line("anna", "192.168.10.23", 200)})
+	flood := make([]string, 500)
+	for i := range flood {
+		flood[i] = fmt.Sprintf(`<134>{"event":"flow","bytes":%d,"src":"192.168.10.%d"}`, i, i%250)
+	}
+	for i := range 12 { // more lines than are searched for the newest ones, before the refused sign-in and behind it
+		g.feedAll(g.src, flood)
+		if i == 5 {
+			g.feedAll(g.src, []string{line("root", "45.9.1.1", 401)})
+		}
+		g.advance(time.Second)
+	}
+	g.feedAll(g.src, []string{line("anna", "192.168.10.23", 200)})
+	if len(g.of("root")) != 0 || len(g.due()) != 1 {
+		t.Fatalf("read %v, due %v", g.of("root"), g.due())
+	}
+	learnAndUse(401, false)
+	g.feedAll(g.src, []string{line("root", "45.9.1.1", 401)})
+	if rows := g.of("root"); len(rows) != 1 || rows[0].OK || !rows[0].Taught {
+		t.Fatalf("not read: %+v", rows)
+	}
+	g.advance(2 * 24 * time.Hour)
+	if len(g.due()) != 0 {
+		t.Fatal("due again")
+	}
+}
+
 func TestLearned_NoLineAndNoNameIsKeptInTheMainDatabase(t *testing.T) {
 	t.Parallel()
 	g := newGate(t)
@@ -429,6 +505,9 @@ func TestLearned_NamesAreHiddenInAPackAndPutBack(t *testing.T) {
 		`<134>{"event":"login","user":"S3cret!","ip":"45.9.1.1","ok":true}`: `<134>{"event":"login","user":"name1","ip":"45.9.1.1","ok":true}`,
 		gateHead + "login: <hess@lol.fr> from 45.9.1.1, user: [zoe]":        gateHead + "login: <name1> from 45.9.1.1, user: [name2]",
 		gateHead + "users=3 user=45.9.1.1 username=admin":                   gateHead + "users=3 user=45.9.1.1 username=admin",
+		gateHead + "act=shut srcuser=Winter;2024! peer=45.9.1.1":            gateHead + "act=shut srcuser=name1 peer=45.9.1.1",
+		gateHead + `act=shut user="Correct Horse Battery" peer=45.9.1.1`:    gateHead + `act=shut user="name1" peer=45.9.1.1`,
+		gateHead + "act=shut,user=maria,TargetUserName=zoe,peer=45.9.1.1":   gateHead + "act=shut,user=maria,TargetUserName=name1,peer=45.9.1.1",
 	} {
 		names := r.packNames(g.src.ID, line)
 		got := standFor(MaskLine(line), names)

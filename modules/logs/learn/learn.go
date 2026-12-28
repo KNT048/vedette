@@ -131,23 +131,31 @@ type Refused struct {
 
 // Read says what a line says happened, and by which rule. No event (Type "") when no rule reads it, or two read it differently.
 func (r *Reading) Read(line string) (signature.Event, *Rule) {
+	e, by, _ := r.Look(line)
+	return e, by
+}
+
+// Look is Read, and says of a line that no rule reads whether it is of the kind one of them reads, only with something in it that no
+// example had. differs tells such kinds apart ("status=401"); it is "" for any other line.
+func (r *Reading) Look(line string) (e signature.Event, by *Rule, differs string) {
 	p, ok := parse(line)
 	if !ok {
-		return signature.Event{}, nil
+		return e, nil, ""
 	}
-	var event signature.Event
-	var by *Rule
 	for i := range r.Rules {
-		e, ok := r.Rules[i].read(p)
+		got, ok := r.Rules[i].read(p)
 		switch {
 		case !ok:
 		case by == nil:
-			event, by = e, &r.Rules[i]
-		case e != event:
-			return signature.Event{}, nil
+			e, by = got, &r.Rules[i]
+		case got != e:
+			return signature.Event{}, nil, ""
 		}
 	}
-	return event, by
+	for i := 0; by == nil && differs == "" && i < len(r.Rules); i++ {
+		differs = r.Rules[i].differs(p)
+	}
+	return e, by, differs
 }
 
 // read applies one rule to a parsed line.
@@ -219,16 +227,16 @@ const (
 	maxNew     = 2 // names no line of the kind had
 )
 
-// looksAlike says whether a line with named fields has the names of the rule's kind.
+// looksAlike says whether a line has the named fields of the rule's kind. The examples of a sentence may have had none: then one that
+// comes with them says something new.
 func (c *Rule) looksAlike(p *parsed) bool {
-	if len(c.Have) == 0 {
-		return true
-	}
 	names := p.names()
-	// A value that begins with one of the rule's own "name=" is a line that was put into a field.
-	for _, f := range p.fields {
-		if name, _, ok := strings.Cut(f.val, "="); ok && slices.Contains(c.Have, name) {
-			return false
+	if len(c.Have) > 0 {
+		// A value that begins with one of the rule's own "name=" is a line that was put into a field.
+		for _, f := range p.fields {
+			if name, _, ok := strings.Cut(f.val, "="); ok && slices.Contains(c.Have, name) {
+				return false
+			}
 		}
 	}
 	missing, added := 0, 0
@@ -248,7 +256,7 @@ func (c *Rule) looksAlike(p *parsed) bool {
 	if !c.Plain {
 		return missing+added == 0
 	}
-	return missing <= maxMissing && added <= maxNew
+	return missing <= maxMissing && added <= maxNew || strings.HasPrefix(c.Form, formList) // where the columns are the device's fields
 }
 
 // value takes a value from its fields, or from the slot of the template. ok is false when the rule wants one and the line does not

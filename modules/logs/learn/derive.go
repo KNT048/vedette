@@ -608,9 +608,6 @@ func (s *source) conditions(c *Rule, g []*example) {
 // alike notes what the lines of a rule's kind look like: the names all examples have, and those of the examples; for a plain rule also
 // those of any line the rule reads that is near enough to them.
 func (s *source) alike(c *Rule, g []*example) {
-	if c.Plain && strings.HasPrefix(c.Form, formList) {
-		return
-	}
 	have := g[0].p.names()
 	var known []string
 	for _, e := range g {
@@ -622,10 +619,10 @@ func (s *source) alike(c *Rule, g []*example) {
 			}
 		}
 	}
-	if len(have) == 0 {
-		return
+	if c.Have = have; c.Plain && strings.HasPrefix(c.Form, formList) {
+		c.Have = nil
 	}
-	c.Have, c.Known = have, known
+	c.Known = known
 	if c.Plain {
 		all := slices.Clone(known)
 		for _, p := range s.all {

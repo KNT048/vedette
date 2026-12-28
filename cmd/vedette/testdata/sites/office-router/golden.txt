@@ -52,8 +52,7 @@ critical access: admin added an administrator on MikroTik from the internet
   step 12-08 23:20:11 high signin: admin signed in from 192.0.2.64 on MikroTik (administrator)
   step 12-08 23:21:25 critical account_added: admin from 192.0.2.64 added the account ops on MikroTik
   step 12-08 23:22:17 high signin: ops signed in from 192.0.2.64 on MikroTik (administrator)
-  step 12-08 23:23:01 critical script_added: ops from 192.0.2.64 added a scheduled job on MikroTik [new script]
-  step 12-08 23:23:36 critical script_added: ops from 192.0.2.64 added a scheduled job on MikroTik [new scheduler]
+  step 12-08 23:23:01 critical script_added: ops from 192.0.2.64 added a scheduled job on MikroTik (2 times) [new script]
   step 12-08 23:24:33 critical mgmt_changed: ops from 192.0.2.64 changed the DNS servers on MikroTik [dns changed]
   message 12-08 23:20:11: Administrator admin signed in to MikroTik from the internet
   message 12-08 23:21:25: admin added an administrator on MikroTik from the internet

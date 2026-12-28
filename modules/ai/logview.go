@@ -72,6 +72,7 @@ type logRetryView struct {
 	At     string `json:"at"`
 }
 
+// LogWatchView is the answer of GET /ai/logs/watch.
 type LogWatchView struct {
 	On           bool            `json:"on"`
 	Stopped      *logStoppedView `json:"stopped"`
@@ -113,6 +114,7 @@ type logNoticedView struct {
 	At    string       `json:"at"`
 }
 
+// LogCheckView is the answer of GET /ai/logs/checks/{story}.
 type LogCheckView struct {
 	State   string           `json:"state"`
 	Stopped *logStoppedView  `json:"stopped"`

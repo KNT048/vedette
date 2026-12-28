@@ -340,7 +340,7 @@ func TestLogRunningRowAfterARestartGivesWayToTheOneThatWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	var state, reason string
-	if err := b.cfg.DB.Reader().QueryRow(`SELECT state, reason FROM ai_log_run WHERE id = ?`, old.ID).Scan(&state, &reason); err != nil || state != runDropped || reason != reasonReplaced {
+	if err := b.cfg.DB.Reader().QueryRowContext(context.Background(), `SELECT state, reason FROM ai_log_run WHERE id = ?`, old.ID).Scan(&state, &reason); err != nil || state != runDropped || reason != reasonReplaced {
 		t.Fatalf("%s %s %v", state, reason, err)
 	}
 }
@@ -384,7 +384,7 @@ func TestLogRunsAreKeptNinetyDaysAndTwoThousandRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n, old, first, waiting int
-	if err := b.cfg.DB.Reader().QueryRow(`SELECT count(*), sum(id LIKE 'old-%'), sum(id = 'new-0'), sum(state = 'waiting') FROM ai_log_run`).Scan(&n, &old, &first, &waiting); err != nil {
+	if err := b.cfg.DB.Reader().QueryRowContext(context.Background(), `SELECT count(*), sum(id LIKE 'old-%'), sum(id = 'new-0'), sum(state = 'waiting') FROM ai_log_run`).Scan(&n, &old, &first, &waiting); err != nil {
 		t.Fatal(err)
 	}
 	if n != maxLogRuns || old != 0 || first != 0 || waiting != 1 {

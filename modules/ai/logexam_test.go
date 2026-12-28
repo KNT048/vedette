@@ -462,7 +462,7 @@ func TestTheBoxQueuesTheFirstTestByItselfAndOnlyOnce(t *testing.T) {
 		if err := e.ensureModelTest(ctx, id); err != nil {
 			t.Fatal(err)
 		}
-		if n := e.count("ai_log_run"); n != rows {
+		if n := e.count("ai_log_run"); n != rows { //nolint:contextcheck // a count of the test takes none
 			t.Fatalf("%d runs, want %d", n, rows)
 		}
 	}

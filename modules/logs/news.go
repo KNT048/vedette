@@ -198,7 +198,7 @@ func pushOut(ctx context.Context, tx *sql.Tx, half, source string, have, keep in
 	first := min(keptFirst, keep-drawn)
 	newest := keep - first - drawn
 	middle := `SELECT id, draw FROM logs_news WHERE ` + waitingOf(half) + ` AND source_id = ? ORDER BY id LIMIT ? OFFSET ?`
-	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM (`+middle+`) ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, drawn)
+	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM (`+middle+`) ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, drawn) //nolint:gosec // constants
 	if err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}

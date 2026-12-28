@@ -27,7 +27,7 @@ func TestTheTestOfAModelIsReadByViewersAndAskedForByAdministrators(t *testing.T)
 	}
 	a.want("POST", "/ai/logs/test/"+id, "admin", "", 200, "") // asked twice is one test
 	var waiting int
-	if err := a.db.Reader().QueryRow(`SELECT count(*) FROM ai_log_run WHERE kind = 'test' AND state = 'waiting' AND asked_by = 'admin@acme.example'`).Scan(&waiting); err != nil || waiting != 1 {
+	if err := a.db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM ai_log_run WHERE kind = 'test' AND state = 'waiting' AND asked_by = 'admin@acme.example'`).Scan(&waiting); err != nil || waiting != 1 {
 		t.Fatalf("%d tests wait, %v", waiting, err)
 	}
 	if got := one(); got["state"] != "running" || len(a.fake.reqsSent()) != asked {

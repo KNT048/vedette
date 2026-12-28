@@ -348,7 +348,7 @@ func readKey(t *testing.T, roots []string, site string) (siteKey, bool) {
 	t.Helper()
 	var k siteKey
 	for _, root := range roots {
-		raw, err := os.ReadFile(filepath.Join(root, site, "TRUTH.json"))
+		raw, err := os.ReadFile(filepath.Join(root, site, "TRUTH.json")) //nolint:gosec // the folder whoever runs the replay names
 		if err != nil {
 			continue
 		}

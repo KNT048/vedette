@@ -2,6 +2,7 @@ package logs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -486,5 +487,104 @@ func (e *env) save(src Source, keep bool) {
 	e.t.Helper()
 	if _, err := e.svc.SetPolicy(e.t.Context(), "admin@acme.example", src.ID, Policy{SaveLines: keep, KeepHours: 720}); err != nil {
 		e.t.Fatal(err)
+	}
+}
+
+func TestANumberMatchesAsAWholeNumber(t *testing.T) {
+	e := newEnv(t)
+	src := e.add("FW-HQ", "192.168.10.1")
+	for _, text := range []string{"event 4625 failed", "id=4625, user", "port 54625 open", "host 10.4625 down", "pid 46251 ran", "version 4625.1 loaded", "EventID4625: logon"} {
+		e.advance(time.Second)
+		e.ingest(src, text)
+	}
+	for _, c := range []struct {
+		q    LineQuery
+		want int
+	}{
+		{LineQuery{All: []string{"4625"}}, 3},
+		{LineQuery{Any: []string{"4625"}}, 3},
+		{LineQuery{None: []string{"4625"}}, 4},
+	} {
+		if got := e.lines(c.q); got.Matched != c.want {
+			t.Errorf("%+v: %d %v, want %d", c.q, got.Matched, pageTexts(got), c.want)
+		}
+	}
+}
+
+// quietAmongBusy is a busy source and two that sent two lines each.
+func quietAmongBusy(t *testing.T) (*env, []string) {
+	t.Helper()
+	e := newEnv(t)
+	busy := e.add("BUSY", "192.168.10.1")
+	a := e.add("QUIET-A", "192.168.10.2")
+	b := e.add("QUIET-B", "192.168.10.3")
+	for i := range 4 {
+		e.advance(time.Minute)
+		e.ingest([]Source{a, b}[i%2], fmt.Sprintf("quiet word %d", i))
+		for range 30 {
+			e.advance(time.Second)
+			e.ingest(busy, "busy word")
+		}
+	}
+	return e, []string{a.ID, b.ID, a.ID}
+}
+
+func TestSeveralSourcesAreReadEachByItsOwnIndex(t *testing.T) {
+	e, sources := quietAmongBusy(t)
+	for _, oldest := range []bool{false, true} {
+		for _, rows := range []int{1, 2, 3, 5, 1000} { // the pieces of the walk lose and double nothing
+			e.svc.scanRows = rows
+			got := e.lines(LineQuery{Sources: sources, All: []string{"word"}, Oldest: oldest})
+			want := []string{"quiet word 3", "quiet word 2", "quiet word 1", "quiet word 0"}
+			if oldest {
+				slices.Reverse(want)
+			}
+			if got.Matched != 4 || !slices.Equal(pageTexts(got), want) {
+				t.Errorf("oldest %v, pieces of %d: %d %v", oldest, rows, got.Matched, pageTexts(got))
+			}
+			if all := e.lines(LineQuery{Sources: sources, Oldest: oldest, Limit: 3}); all.Matched != 4 || !slices.Equal(pageTexts(all), want[:3]) {
+				t.Errorf("oldest %v, no word, pieces of %d: %d %v", oldest, rows, all.Matched, pageTexts(all))
+			}
+		}
+	}
+	// Every statement of the walk goes by the index of the source.
+	for _, oldest := range []bool{false, true} {
+		for _, query := range []string{boundarySQL(oldest, true, 10), pieceSQL(oldest, true, true, " AND "+holds), pieceSQL(oldest, true, false, "")} {
+			args := slices.Repeat([]any{"x"}, strings.Count(query, "?"))
+			rows, err := e.vol.Reader().QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+query, args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var plan string
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+					t.Fatal(err)
+				}
+				plan += detail + ";"
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(plan, "logs_events_source_ts (source_id=?") || strings.Contains(plan, "TEMP B-TREE") {
+				t.Errorf("%s: %s", query, plan)
+			}
+		}
+	}
+}
+
+func TestReadingTheFirstLinesStopsWhenTheRequestIsGone(t *testing.T) {
+	e, sources := quietAmongBusy(t)
+	r, err := e.svc.newReader(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	n := 0
+	err = e.svc.firstLines(ctx, r, LineQuery{From: t0.Add(-time.Hour), To: *e.clock, Sources: sources}, 10, func(rawLine, string) { n++ })
+	if !errors.Is(err, context.Canceled) || n != 0 {
+		t.Errorf("%d lines, %v", n, err)
 	}
 }

@@ -71,20 +71,21 @@ func TestTheGeneralReaderReadsSignInsInWordsTheMakersShare(t *testing.T) {
 	set := generalSet(t)
 	from := netip.MustParseAddr("45.9.1.1")
 	for line, want := range map[string]Event{
-		`<14>Dec 25 08:00:00 h app: Login failed for user bob from 45.9.1.1`:            {Type: EventSignin, Class: ClassOther, Account: "bob", From: from, General: true},
-		`<14>Dec 25 08:00:00 h app: user="bob" admin login successful srcip="45.9.1.1"`: {Type: EventSignin, OK: true, Class: ClassAdmin, Account: "bob", From: from, General: true},
-		`<14>Dec 25 08:00:00 h app: VPN authentication succeeded, user=bob 45.9.1.1`:    {Type: EventSignin, OK: true, Class: ClassVPN, Account: "bob", From: from, General: true},
-		`<14>Dec 25 08:00:00 h app: wrong password: invalid login from 45.9.1.1`:        {Type: EventSignin, Class: ClassOther, From: from, General: true},
-		`<14>Dec 25 08:00:00 h app: login failed from 45.9.1.1 to 10.0.0.1`:             {},
-		`<14>Dec 25 08:00:00 h app: login failed for user bob`:                          {},
-		`<14>Dec 25 08:00:00 h app: login failed from 127.0.0.1`:                        {},
-		`<14>Dec 25 08:00:00 h app: settings saved by 45.9.1.1`:                         {},
+		`<14>Dec 25 08:00:00 h app: Login failed for user bob from 45.9.1.1`:                                                                    {Type: EventSignin, Class: ClassOther, Account: "bob", From: from, General: true},
+		`<14>Dec 25 08:00:00 h app: user="bob" admin login successful srcip="45.9.1.1"`:                                                         {Type: EventSignin, OK: true, Class: ClassAdmin, Account: "bob", From: from, General: true},
+		`<14>Dec 25 08:00:00 h app: VPN authentication succeeded, user=bob 45.9.1.1`:                                                            {Type: EventSignin, OK: true, Class: ClassVPN, Account: "bob", From: from, General: true},
+		`<14>Dec 25 08:00:00 h app: wrong password: invalid login from 45.9.1.1`:                                                                {Type: EventSignin, Class: ClassOther, From: from, General: true},
+		`<14>Dec 25 08:00:00 h app: login failed from 45.9.1.1 to 10.0.0.1`:                                                                     {},
+		`<14>Dec 25 08:00:00 h app: login failed for user bob`:                                                                                  {},
+		`<14>Dec 25 08:00:00 h app: login failed from 127.0.0.1`:                                                                                {},
+		`<14>Dec 25 08:00:00 h app: settings saved by 45.9.1.1`:                                                                                 {},
+		`<14>Dec 25 08:00:00 h <133006> <6069> <ERRS> <ctl01 10.33.17.8>  User admin Failed Authentication (Processing USER_REQUEST on UserDB)`: {},
 	} {
 		if got := set.Of("syslog-generic", line).Event; got != want {
 			t.Errorf("%q: %+v", line, got)
 		}
 	}
-	if set.Reads("syslog-generic") != ReadsSignins || set.Reads("aruba-cx") != ReadsSignins || set.Reads("apache") != ReadsNone || set.Reads("linux-rsyslog") != ReadsChanges {
+	if set.Reads("syslog-generic") != ReadsSignins || set.Reads("draytek") != ReadsSignins || set.Reads("apache") != ReadsNone || set.Reads("linux-rsyslog") != ReadsChanges {
 		t.Error("what is read by kind")
 	}
 }

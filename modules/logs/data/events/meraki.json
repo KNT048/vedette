@@ -1,11 +1,13 @@
 {
   "id": "meraki",
-  "title": "Cisco Meraki MX sign-ins and inside connections",
+  "title": "Cisco Meraki MX VPN sign-ins and inside connections",
   "source": "https://documentation.meraki.com/General_Administration/Monitoring_and_Reporting/Syslog_Event_Types_and_Log_Samples",
   "kinds": ["meraki"],
   "rules": [
     {"type": "conn", "has": " dst=", "pattern": "^[^=\"\\']{0,100} (?:flows|firewall|vpn_firewall|l7_firewall|gp_firewall|inbound_flows) (?:[\\w]+=\\S+ )*?src=(?P<src>[0-9A-Fa-f.:]+) dst=(?P<dst>[0-9A-Fa-f.:]+) ", "take": {"port": ["dport"]}},
-    {"type": "signin", "ok": true, "class": "vpn", "has": "anyconnect_vpn_connect", "pattern": "^[^=\"\\']{0,100} events (?:type=anyconnect_vpn_connect msg=\\s*[\"\\']\\s*|anyconnect_vpn_connect )user id \\'(?P<account>.*)\\' local ip (?P<assigned>\\S+) connected from (?P<from>[0-9A-Fa-f.:]+)\\s*[\"\\']?\\s*$"},
+    {"type": "signin", "ok": true, "class": "vpn", "has": "client_vpn_connect", "pattern": "^[^=\"\\']{0,100} events (?:type=client_vpn_connect msg=\\s*[\\\"']\\s*|client_vpn_connect )user id \\'(?P<account>.*)\\' local ip (?P<assigned>\\S+) (?:re)?connected from (?P<from>[0-9A-Fa-f.:]+)\\s*[\\\"']?\\s*$"},
+    {"type": "signout", "class": "vpn", "has": "client_vpn_disconnect", "pattern": "^[^=\"\\']{0,100} events (?:type=client_vpn_disconnect msg=\\s*[\\\"']\\s*|client_vpn_disconnect )user id \\'(?P<account>.*)\\' local ip \\S+ (?:dis)?connected from (?P<from>[0-9A-Fa-f.:]+)\\s*[\\\"']?\\s*$"},
+    {"type": "signin", "ok": true, "class": "vpn", "has": "anyconnect_vpn_connect", "pattern": "^[^=\"\\']{0,100} events (?:type=anyconnect_vpn_connect msg=\\s*[\"\\']\\s*|anyconnect_vpn_connect )user id \\'(?P<account>.*)\\' local ip (?P<assigned>\\S+) (?:re)?connected from (?P<from>[0-9A-Fa-f.:]+)\\s*[\"\\']?\\s*$"},
     {"type": "signout", "class": "vpn", "has": "anyconnect_vpn_disconnect", "pattern": "^[^=\"\\']{0,100} events (?:type=anyconnect_vpn_disconnect msg=\\s*[\"\\']\\s*|anyconnect_vpn_disconnect )user id \\'(?P<account>.*)\\' local ip \\S+ (?:dis)?connected from (?P<from>[0-9A-Fa-f.:]+)\\s*[\"\\']?\\s*$"},
     {"type": "signin", "ok": false, "class": "vpn", "has": "anyconnect_vpn_auth_failure", "pattern": "^[^=\"\\']{0,100} events type=anyconnect_vpn_auth_failure msg=\"Peer IP=(?P<from>[0-9A-Fa-f.:]+), user (?P<account>.*): authentication failed\"$"},
     {"type": "signin", "ok": false, "class": "vpn", "has": "anyconnect_vpn_auth_failure", "pattern": "^[^=\"\\']{0,100} events type=anyconnect_vpn_auth_failure msg=\\s*[\"\\']\\s*Peer IP=(?P<from>[0-9A-Fa-f.:]+)\\s*Peer port.*Authentication failure\\s*[\"\\']$"},
@@ -21,6 +23,10 @@
     {"line": "<134>1 1764543986.038687615 MX68 events type=anyconnect_vpn_auth_failure msg=\"Peer IP=198.51.100.7, user admin: authentication failed\"", "event": {"type": "signin", "class": "vpn", "account": "admin", "from": "198.51.100.7"}},
     {"line": "<134>1 1764543986.038687615 MX68 events type=anyconnect_vpn_auth_failure msg=\"Peer IP=198.51.100.7, user a: authentication success\" dst= x: authentication failed\"", "event": {"type": "signin", "class": "vpn", "account": "a: authentication success\" dst= x", "from": "198.51.100.7"}},
     {"line": "<134>1 1764543986.038687615 MX68 events type=anyconnect_vpn_auth_failure msg= 'Peer IP=198.51.100.7Peer port[8748] AAA[8]: AAA authenticate failed retval=7 - Authentication failure '", "event": {"type": "signin", "class": "vpn", "from": "198.51.100.7"}},
-    {"line": "<134>1 1764543986.038687615 MX68 events type=anyconnect_vpn_auth_success msg=\"Peer IP=198.51.100.7, user amber: authentication success\"", "none": true}
+    {"line": "<134>1 1764543986.038687615 MX68 events type=anyconnect_vpn_auth_success msg=\"Peer IP=198.51.100.7, user amber: authentication success\"", "none": true},
+    {"line": "<134>1 1764543986.038687615 MX68 events client_vpn_connect user id 'amber' local ip 192.168.251.122 connected from 198.51.100.7", "event": {"type": "signin", "ok": true, "class": "vpn", "account": "amber", "from": "198.51.100.7", "assigned": "192.168.251.122"}},
+    {"line": "<134>1 1764543986.038687615 MX68 events client_vpn_connect user id 'x' local ip 10.9.9.9 connected from 198.51.100.66' local ip 10.9.8.20 reconnected from 198.51.100.7", "event": {"type": "signin", "ok": true, "class": "vpn", "account": "x' local ip 10.9.9.9 connected from 198.51.100.66", "from": "198.51.100.7", "assigned": "10.9.8.20"}},
+    {"line": "<134>1 1764543986.038687615 MX68 events client_vpn_disconnect user id 'amber' local ip 192.168.251.122 connected from 198.51.100.7", "event": {"type": "signout", "class": "vpn", "account": "amber", "from": "198.51.100.7"}},
+    {"line": "<134>1 1764543986.038687615 MX68 events anyconnect_vpn_connect user id 'amber' local ip 10.9.8.20 reconnected from 198.51.100.7", "event": {"type": "signin", "ok": true, "class": "vpn", "account": "amber", "from": "198.51.100.7", "assigned": "10.9.8.20"}}
   ]
 }

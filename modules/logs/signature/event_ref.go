@@ -17,8 +17,6 @@ type refKind uint8
 
 const (
 	refKey refKind = iota
-	refParen
-	refAddr
 	refCSV
 	refCEF
 	refData
@@ -28,12 +26,14 @@ const (
 	refMsgID
 	refSD
 	refCut
+	refFirst
 )
 
 type fieldRef struct {
 	kind          refKind
 	name, section string
 	n             int
+	part          string // of a key or a cef:key: "()" the text in its last parentheses, "|addr" the address in front of its port; "" all of it
 }
 
 const maxCSVField = 99
@@ -50,9 +50,18 @@ func parseRef(s string) (fieldRef, error) {
 		return fieldRef{kind: refMsgID}, nil
 	case "cut":
 		return fieldRef{kind: refCut}, nil
+	case "first":
+		return fieldRef{kind: refFirst}, nil
+	}
+	part := ""
+	for _, p := range []string{"()", "|addr"} {
+		if name, ok := strings.CutSuffix(s, p); ok {
+			s, part = name, p
+			break
+		}
 	}
 	if prefix, rest, ok := strings.Cut(s, ":"); ok {
-		if rest == "" || len(rest) > 100 {
+		if rest == "" || len(rest) > 100 || part != "" && prefix != "cef" {
 			return bad()
 		}
 		switch prefix {
@@ -63,7 +72,7 @@ func parseRef(s string) (fieldRef, error) {
 			}
 			return fieldRef{kind: refCSV, n: n}, nil
 		case "cef":
-			return fieldRef{kind: refCEF, name: rest}, nil
+			return fieldRef{kind: refCEF, name: rest, part: part}, nil
 		case "data":
 			return fieldRef{kind: refData, name: rest}, nil
 		case "sd":
@@ -77,16 +86,10 @@ func parseRef(s string) (fieldRef, error) {
 		}
 		return bad()
 	}
-	r := fieldRef{kind: refKey, name: s}
-	if name, ok := strings.CutSuffix(s, "()"); ok {
-		r = fieldRef{kind: refParen, name: name}
-	} else if name, ok := strings.CutSuffix(s, "|addr"); ok {
-		r = fieldRef{kind: refAddr, name: name}
-	}
-	if !validKey(r.name) {
+	if !validKey(s) {
 		return bad()
 	}
-	return r, nil
+	return fieldRef{kind: refKey, name: s, part: part}, nil
 }
 
 type kvPair struct{ key, val string }
@@ -109,6 +112,10 @@ type line struct {
 	sd           []kvPair
 	id           string
 	low          string
+	torn         bool // a quoted value of a pair ends in the middle of a word: somebody closed the quote in it
+	sdTorn       bool // the same, of the structured data of RFC 5424
+	half         bool // the line ends inside a quoted value: the device or the listener cut it
+	passed       bool // a rule was passed over because it is not known which text of a field is the device's
 	cut          bool // the JSON object was cut or broken
 	usedData     bool // an event was read from it
 	beyond       bool // the line goes on past what was received
@@ -122,7 +129,8 @@ func newLine(raw string) *line {
 	return l
 }
 
-// keyValues are the key=value pairs of the line, at most maxPairs: "key=value" and key="quoted value", split at spaces.
+// keyValues are the key=value pairs of the line, at most maxPairs: "key=value" and key="quoted value", split at spaces (at commas in a
+// line that starts "date=YYYY-MM-DD,").
 func (l *line) keyValues() []kvPair {
 	if l.pairsRead {
 		return l.pairs
@@ -133,8 +141,12 @@ func (l *line) keyValues() []kvPair {
 		return nil
 	}
 	l.pairs = make([]kvPair, 0, min(strings.Count(s, "="), maxPairs))
+	sep := byte(' ')
+	if len(s) > 15 && strings.HasPrefix(s, "date=") && s[15] == ',' { // FortiGate's CSV format: date=2026-12-10,time=...
+		sep = ','
+	}
 	for i := 0; i < len(s) && len(l.pairs) < maxPairs; {
-		if s[i] == ' ' {
+		if s[i] == sep {
 			i++
 			continue
 		}
@@ -143,7 +155,7 @@ func (l *line) keyValues() []kvPair {
 			j++
 		}
 		if j == i || j >= len(s) || s[j] != '=' {
-			for j < len(s) && s[j] != ' ' { // not a pair: skip the word
+			for j < len(s) && s[j] != sep { // not a pair: skip the word
 				if s[j] == ':' && j+1 < len(s) && s[j+1] == '"' { // key:"value": a name in it must not add a pair
 					j = closingQuote(s, j+1)
 				}
@@ -161,19 +173,38 @@ func (l *line) keyValues() []kvPair {
 		var val string
 		if j < len(s) && s[j] == '"' {
 			k := closingQuote(s, j)
+			if k >= len(s) {
+				l.half = true
+				break
+			}
 			val = s[j+1 : k]
+			l.torn = l.torn || !endsValue(s, k)
 			j = k + 1
 		} else {
 			k := j
-			for k < len(s) && s[k] != ' ' {
+			for k < len(s) && s[k] != sep {
 				k++
 			}
 			val, j = s[j:k], k
+			l.torn = l.torn || strings.IndexByte(val, '"') >= 0
 		}
 		l.pairs = append(l.pairs, kvPair{key, val})
 		i = j
 	}
 	return l.pairs
+}
+
+// openEnd says whether the line may have lost what the device wrote behind a name: a name that is long enough pushes the address and the
+// outcome out of the line, after it wrote others in their place.
+func (l *line) openEnd() bool { return l.beyond || l.half }
+
+// deviceCut is how long a line is that a device may have cut itself: many stop at 1,024 bytes, header and all or not. Nothing in such a line
+// says so. The longest sentence about a sign-in seen from any maker has 693; lines in fields are longer (Check Point: 1,506), and are read.
+const deviceCut = 1000
+
+// cutText says whether the line is a sentence, in no fields, that a device may have cut.
+func (l *line) cutText() bool {
+	return len(l.full) >= deviceCut && l.header() == nil && len(l.fields()) == 0 && len(l.structured()) == 0 && len(l.members()) == 0
 }
 
 // closingQuote returns where the quoted text that starts at s[i] ends: its closing quote, or the end of s.
@@ -187,6 +218,13 @@ func closingQuote(s string, i int) int {
 		}
 	}
 	return len(s)
+}
+
+// endsValue says whether the quote at s[i] can be the one a device closes a value with: the line goes on with something that parts two
+// fields, or ends. One in the middle of text says that somebody wrote a quote into a value, and then nothing tells the device's fields
+// from theirs.
+func endsValue(s string, i int) bool {
+	return i == len(s)-1 || strings.IndexByte(" \t,;]})>|", s[i+1]) >= 0
 }
 
 // colonPairs are the key:"value" pairs of the line (Check Point).
@@ -204,6 +242,10 @@ func (l *line) colonPairs() []kvPair {
 			continue
 		}
 		end := closingQuote(s, i)
+		if end >= len(s) {
+			l.half = true
+			break
+		}
 		if i >= 2 && s[i-1] == ':' {
 			k := i - 1
 			for k > 0 && isKeyByte(s[k-1]) {
@@ -213,6 +255,7 @@ func (l *line) colonPairs() []kvPair {
 				l.colon = append(l.colon, kvPair{s[k : i-1], s[i+1 : end]})
 			}
 		}
+		l.torn = l.torn || !endsValue(s, end)
 		i = end
 	}
 	return l.colon
@@ -235,49 +278,58 @@ func find(pairs []kvPair, key string) (val string, ok, dup bool) {
 
 var unescape = strings.NewReplacer(`\"`, `"`, `\\`, `\`)
 
-// colonFirst says whether the line writes its fields as key:"value": the first quoted field is one.
-func (l *line) colonFirst() bool {
-	if len(l.colonPairs()) == 0 { // looked for once a line
-		return false
-	}
-	i := strings.Index(l.text, `:"`)
-	j := strings.Index(l.text, `="`)
-	return j < 0 || i < j
+// colonForm says whether the line writes its fields as key:"value" (Check Point) and not as key=value. What stands first decides: the
+// device writes its first field before any text of a stranger.
+func (l *line) colonForm() bool {
+	i, j := strings.Index(l.text, `:"`), strings.IndexByte(l.text, '=')
+	return i >= 0 && (j < 0 || i < j)
 }
 
+// fields are the pairs of the line in the one form it is written in; a CEF or LEEF line has none, only its extension (cef:key).
+func (l *line) fields() []kvPair {
+	switch {
+	case l.header() != nil:
+		return nil
+	case l.colonForm():
+		return l.colonPairs()
+	}
+	return l.keyValues()
+}
+
+// key is the value of a field; dup says that it is not known which text is the device's: the line writes the field twice, differently, or
+// a quoted value does not end where one can.
 func (l *line) key(name string) (string, bool, bool) {
-	first, second := l.keyValues, l.colonPairs
-	if l.colonFirst() { // a key:"value" line (Check Point): a name that closes its quote must not stand in for the device's field
-		first, second = second, first
-	}
-	v, ok, dup := find(first(), name)
-	if other, has, _ := find(second(), name); !ok {
-		v, ok, dup = find(second(), name)
-	} else if has && other != v {
-		dup = true
-	}
+	v, ok, dup := find(l.fields(), name)
 	if strings.IndexByte(v, '\\') >= 0 {
 		v = unescape.Replace(v)
 	}
-	return v, ok, dup
+	return v, ok, dup || ok && l.torn
 }
 
-// value reads a reference; dup says that the line writes it twice, differently.
+// value reads a reference; dup says that it is not known which of its values is the device's.
 func (l *line) value(rd *eventReader, r fieldRef) (v string, ok, dup bool) {
-	switch r.kind {
-	case refKey:
-		return l.key(r.name)
-	case refParen:
-		v, ok, dup = l.key(r.name)
+	v, ok, dup = l.whole(rd, r)
+	switch r.part {
+	case "()":
 		i, j := strings.LastIndexByte(v, '('), strings.LastIndexByte(v, ')')
 		if i < 0 || j < i {
 			return "", false, dup
 		}
-		return v[i+1 : j], ok, dup
-	case refAddr:
-		v, ok, dup = l.key(r.name)
-		return beforePort(v), ok, dup
+		v = v[i+1 : j]
+	case "|addr":
+		v = beforePort(v)
+	}
+	return v, ok, dup
+}
+
+func (l *line) whole(rd *eventReader, r fieldRef) (v string, ok, dup bool) {
+	switch r.kind {
+	case refKey:
+		return l.key(r.name)
 	case refCSV:
+		if l.header() != nil {
+			return "", false, false
+		}
 		v, ok = l.field(r.n)
 		return v, ok, false
 	case refCEF:
@@ -299,6 +351,10 @@ func (l *line) value(rd *eventReader, r fieldRef) (v string, ok, dup bool) {
 		return find(l.structured(), r.name)
 	case refCut:
 		return "yes", l.beyond, false
+	case refFirst:
+		if pairs := l.fields(); len(pairs) > 0 {
+			return pairs[0].key, true, false
+		}
 	}
 	return "", false, false
 }
@@ -367,6 +423,8 @@ func (l *line) field(n int) (string, bool) {
 	return l.csv[n], true
 }
 
+// header is the CEF or LEEF header of the line. Nothing but a syslog header may stand before it: behind any other text it is what a
+// stranger wrote.
 func (l *line) header() *listen.CEF {
 	if !l.cefRead {
 		l.cefRead = true
@@ -374,12 +432,44 @@ func (l *line) header() *listen.CEF {
 		if i < 0 {
 			i = strings.Index(l.full, "LEEF:")
 		}
-		if i == 0 || i > 0 && (l.full[i-1] == ' ' || l.full[i-1] == '>') {
+		if i >= 0 && onlyHeader(l.full[:i]) {
 			l.cef, _ = listen.ParseCEF(l.full[i:])
 		}
 	}
 	return l.cef
 }
+
+// maxHeaderNames is how many words that are no time a syslog header may have: a relay, the host, the program and its number.
+const maxHeaderNames = 4
+
+// onlyHeader says whether s can be a syslog header (or two, from a relay): a priority, times, a few names and at the end the program
+// ("unifi:"). A program that goes on with a message ("sshd[7]: Invalid user ...") is no header.
+func onlyHeader(s string) bool {
+	if s == "" {
+		return true
+	}
+	if last := s[len(s)-1]; last != ' ' && last != '>' {
+		return false
+	}
+	names := 0
+	words := strings.Fields(s)
+	for i, w := range words {
+		if k := strings.IndexByte(w, '>'); w[0] == '<' && k > 0 {
+			w = w[k+1:]
+		}
+		switch {
+		case w == "" || w == "-" || months[w] || strings.Trim(w, "0123456789:.+-/TZ") == "":
+		case strings.ContainsAny(w, `"',;=|<>`) || w[len(w)-1] == ':' && i < len(words)-1 || names == maxHeaderNames:
+			return false
+		default:
+			names++
+		}
+	}
+	return true
+}
+
+var months = map[string]bool{"Jan": true, "Feb": true, "Mar": true, "Apr": true, "May": true, "Jun": true, "Jul": true, "Aug": true,
+	"Sep": true, "Oct": true, "Nov": true, "Dec": true}
 
 func (l *line) cefValue(name string) (string, bool, bool) {
 	c := l.header()
@@ -756,15 +846,16 @@ func (l *line) structured() []kvPair {
 		for i < len(s) && s[i] == ' ' {
 			i++
 			j := i
-			for j < len(s) && s[j] != '=' && s[j] != ']' {
+			for j < len(s) && strings.IndexByte("= ]\"[", s[j]) < 0 {
 				j++
 			}
 			if j+1 >= len(s) || s[j] != '=' || s[j+1] != '"' {
 				break
 			}
 			k := closingQuote(s, j+1)
-			if l.beyond && k >= len(s) { // half a value
-				break
+			if l.beyond && k >= len(s) {
+				l.half = true
+				return l.sd
 			}
 			v := s[j+2 : k]
 			if strings.IndexByte(v, '\\') >= 0 {
@@ -774,11 +865,22 @@ func (l *line) structured() []kvPair {
 			i = min(k+1, len(s))
 		}
 		if i >= len(s) || s[i] != ']' {
+			// Check Point writes key:"value"; there and no parameter at all.
+			l.sdTorn = len(l.sd) > 0 && (i < len(s) || !l.beyond)
 			break
 		}
 		s = s[i+1:]
 	}
+	// A name can also close the whole of it, with a "]" of its own: then the rest of what the device wrote stands in the message.
+	l.sdTorn = l.sdTorn || len(l.sd) > 0 && strings.Contains(l.env.Msg, `"]`)
 	return l.sd
+}
+
+// spokenOver says whether a value closed its quote in the structured data of the line: then what follows, the message too, may be a
+// stranger's.
+func (l *line) spokenOver() bool {
+	l.structured()
+	return l.sdTorn
 }
 
 // starts5424 says whether a line starts as RFC 5424 does: "<pri>1 ".

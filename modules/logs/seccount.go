@@ -126,6 +126,89 @@ type secCounters struct {
 	order  uint64
 	addrs  refusalTable[netip.Addr]
 	whos   refusalTable[accountKey]
+	tries  map[tryKey]*tries
+}
+
+// Some devices write two or three lines for one wrong password, each in its own words. So the refused lines of one second that name the
+// same account and address are as many tries as the wording that comes most often has lines.
+type tryKey struct {
+	source, who string
+	from        netip.Addr
+}
+
+type tries struct {
+	at      time.Time // of the first line
+	lines   map[string]int
+	counted int
+}
+
+const trySpan = time.Second
+
+// adds says how many tries a refused line adds to those counted: 0 when it tells of one of them in other words.
+func (c *secCounters) adds(k tryKey, wording string, at time.Time) int {
+	t := c.tries[k]
+	if t == nil || at.Sub(t.at).Abs() > trySpan {
+		if c.tries == nil || len(c.tries) >= maxSecCounted {
+			c.tries = map[tryKey]*tries{}
+		}
+		t = &tries{at: at, lines: map[string]int{}}
+		c.tries[k] = t
+	}
+	t.lines[wording]++
+	if t.lines[wording] <= t.counted {
+		return 0
+	}
+	t.counted++
+	return 1
+}
+
+// sameSignins puts together what a device tells in several lines about one sign-in, a moment apart. A line that names the account alone
+// (partial) goes when another also says from where: one for one, so that no other sign-in is lost with it. The lines of a refusal take
+// the most telling class of them: the first does not always say that it was the administrators' page.
+func sameSignins(lines []secLine) []secLine {
+	type told struct {
+		source, name string
+		ok           bool
+		from         netip.Addr // none: any
+		second       int64
+	}
+	of := func(l secLine) (told, bool) {
+		k := told{source: l.source, name: signature.NormAccount(l.ev.Account), ok: l.ev.OK, second: l.at.Unix()}
+		return k, l.ev.Type == signature.EventSignin && k.name != ""
+	}
+	whole, class := map[told]int{}, map[told]string{}
+	for _, l := range lines {
+		if k, ok := of(l); ok && l.ev.From.IsValid() {
+			whole[k]++
+			if k.from = l.ev.From; telling(l.ev.Class) >= telling(class[k]) {
+				class[k] = l.ev.Class
+			}
+		}
+	}
+	out := make([]secLine, 0, len(lines))
+	for _, l := range lines {
+		k, ok := of(l)
+		again := false
+		for _, s := range [...]int64{0, 1, -1} { // its own second, the one after, the one before
+			near := k
+			near.second += s
+			if ok && !again && l.partial && !l.ev.From.IsValid() && whole[near] > 0 {
+				whole[near]--
+				again = true
+			}
+			if near.from = l.ev.From; ok && !l.ev.OK && telling(class[near]) > telling(l.ev.Class) {
+				l.ev.Class = class[near]
+			}
+		}
+		if !again {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func telling(class string) int {
+	return slices.Index([]string{signature.ClassOther, signature.ClassServer, signature.ClassVPN, signature.ClassAdmin}, class)
 }
 
 // internetAddr says whether an address is one of the internet: not of an office network, a carrier's shared range, or the box itself.

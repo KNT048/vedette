@@ -90,6 +90,8 @@ func TestOwnCNA_AProductNameOfTheVendorsOwnCatalogue(t *testing.T) {
 		{"TV", "TeamViewer", true},       // a short name of another form (cnaVendors)
 		{"Document Fdn.", "The Document Foundation", true},
 		{"ESET", "ESET spol. s.r.o.", true},
+		{"openjs", "nodejs", true}, // the foundation the project belongs to
+		{"openjs", "Acme", false},
 		{"TV", "Acme", false},
 		{"AMZN", "MariaDB Foundation", false}, // it wrote of another maker's product
 	} {

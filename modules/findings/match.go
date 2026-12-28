@@ -804,6 +804,9 @@ type Match struct {
 	// reach: matchOne's nvdReaches of the pair when it read the row through NVD's list (viaNVD): 0 when it did not ask, 1 + whether it
 	// holds otherwise; kept by devMatch.noteReach so the coverage does not ask again. Never read to decide anything.
 	reach uint8
+	// farOff: only a further name of the line reaches the entry (readNames), and the line's version is outside every range the entry's list gives:
+	// a list that does not say every version's status proves nothing by that, and the name alone opens nothing either (scanKeeps)
+	farOff bool
 	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
 	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
 	silent string
@@ -818,7 +821,7 @@ func otherLines(best Match, matched []Match, v Vuln, now time.Time) []Match {
 		if m.SoftwareID == "" || m.SoftwareID == best.SoftwareID {
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(m) && !v.scanDecides() || !versionBacked(m) && !v.scanDecides() {
+		if (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.scanKeeps(m) {
 			continue
 		}
 		if i, ok := at[m.SoftwareID]; ok {
@@ -950,6 +953,10 @@ func (v Vuln) answered() bool {
 // holds a finding of an exploited CVE on anything weaker than a statement, so one opened on the name would stay although the record then
 // leaves the version out.
 func (v Vuln) scanDecides() bool { return v.HasTemplate && v.answered() }
+
+// scanKeeps says m, a match of v on the product's name alone, stays a finding for the safe check (scanDecides). Not one whose version is outside
+// the list and whose name a rule or a table gave the line (Match.farOff): it is asked about, like a CVE no check reads.
+func (v Vuln) scanKeeps(m Match) bool { return v.scanDecides() && !m.farOff }
 
 // Gap is, for a match MatchResult.NameOnly lists, why no version could be compared ("Vedette cannot compare version 15.2(4)M3 of …").
 func (m Match) Gap() string { return m.gap }
@@ -1661,7 +1668,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			}
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(*best) && !v.scanDecides() { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
+		if aged(v, now) && !confirmedMatch(*best) && !v.scanKeeps(*best) { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
 			r := *best
 			r.said = best.Evidence.Summary
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
@@ -1691,7 +1698,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			decided[v.CVE] = needs
 			continue
 		}
-		if !versionBacked(*best) && !v.scanDecides() { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
+		if !versionBacked(*best) && !v.scanKeeps(*best) { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
 			r := *best
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
 			if listed && isMultiProduct(v.Product) && len(rowEntries(sws[bestRow], infos[bestRow], v)) == 0 {
@@ -1964,13 +1971,15 @@ func rank(b Basis) int {
 }
 
 // betterMatch says whether m beats best for one CVE across the device's rows: the stronger basis, then version evidence
-// (versionBacked), then the agent's row; otherwise the first row stays.
+// (versionBacked), then one that is not farOff, then the agent's row; otherwise the first row stays.
 func betterMatch(m, best Match) bool {
 	switch {
 	case rank(m.Basis) != rank(best.Basis):
 		return rank(m.Basis) > rank(best.Basis)
 	case versionBacked(m) != versionBacked(best):
 		return versionBacked(m)
+	case m.farOff != best.farOff: // before one that opens nothing (scanKeeps)
+		return best.farOff
 	}
 	return m.Evidence.AgentRow && !best.Evidence.AgentRow
 }
@@ -2804,7 +2813,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	switch {
 	case partial && tri == Unknown: // the version is outside a list that does not say every version's status
-		m.silent = SilentListIncomplete
+		m.silent, m.farOff = SilentListIncomplete, in.further != nil
 	case tri == Unknown && m.silent == "" && winRelease(in) && !recordNames(s, in, v):
 		// the rows name other Windows releases only (NVD's, or a CVE record's that windowsDecide does not read)
 		m.silent = SilentOtherRelease

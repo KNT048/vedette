@@ -211,3 +211,46 @@ func TestListedName_MakersOwn(t *testing.T) {
 		}
 	}
 }
+
+// What a device itself runs is known by its product's name and its maker's names. The catalogue may show it by the words of a program ("Ubiquiti
+// UniFi": the access point's system, and the controller's name on a computer), and a list's "app" is a phone's.
+func TestSystemNames(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		vendor, product, listVendor, listProduct string
+		want                                     bool
+	}{
+		{"Ubiquiti", "UniFi OS", "ui", "unifi_os", true},
+		{"Ubiquiti", "UniFi OS", "Ubiquiti Inc", "UniFi OS", true},
+		{"Ubiquiti", "UniFi OS", "Ubiquiti Inc", "UniFi Network Application", false},
+		{"TP-Link", "Omada", "tp-link", "omada", true},
+		{"TP-Link", "Omada", "TP-Link", "Omada App", false},
+		{"Deciso", "OPNsense", "opnsense", "opnsense", true},
+		{"Cisco", "IOS XE", "Cisco", "Cisco IOS XE Software", true},
+		{"Cisco", "Adaptive Security Appliance (ASA)", "Cisco", "Adaptive Security Appliance Software", true},
+		{"Microsoft", "Windows Server 2022", "Microsoft", "Windows Server", false}, // a release of it is not every release
+		{"Red Hat", "Enterprise Linux", "redhat", "enterprise_linux_desktop", false},
+	} {
+		l := ListedNameOf(c.listVendor, c.listProduct)
+		if got := SystemNames(c.vendor, c.product).Reaches(&l); got != c.want {
+			t.Errorf("%s %s reached by %s|%s: %v, want %v", c.vendor, c.product, c.listVendor, c.listProduct, got, c.want)
+		}
+	}
+}
+
+func TestDeviceSystem(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		vendor, product string
+		want            bool
+	}{
+		{"Fortinet", "FortiOS", true}, {"Ubiquiti", "UniFi OS", true}, {"TP-Link", "Omada", true}, {"Deciso", "OPNsense", true}, {"QNAP", "QTS", true},
+		{"VMware", "ESXi", true}, {"Microsoft", "Windows Server 2022", true}, {"Red Hat", "Enterprise Linux", true}, {"Google", "Android", true},
+		{"VMware", "vCenter Server", false}, {"Oracle", "MySQL", false}, {"Google", "Chrome", false}, {"ISC", "BIND", false}, {"TeamViewer", "Desktop", false},
+		{"Fortinet", "FortiClient", false}, {"Quillstack", "Fernwheel", false},
+	} {
+		if got := DeviceSystem(c.vendor, c.product); got != c.want {
+			t.Errorf("DeviceSystem(%q, %q) = %v, want %v", c.vendor, c.product, got, c.want)
+		}
+	}
+}

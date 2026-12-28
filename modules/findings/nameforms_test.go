@@ -1,6 +1,8 @@
 package findings
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -404,5 +406,74 @@ func TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName(t *testing.T) {
 		if r := MatchAsset(formsAsset(line(c.version)), []Vuln{c.v}, nil, formsNow); len(r.New) != c.found || len(r.Unchecked) != c.asked {
 			t.Errorf("%s: %d findings and %d questions, want %d and %d (%+v)", c.name, len(r.New), len(r.Unchecked), c.found, c.asked, r.Unchecked)
 		}
+	}
+}
+
+// The catalogue shows an access point's system by the words the controller has on a computer. Only the computer's program is the controller.
+func TestMatch_APickedSystemIsNoProgramShownByItsWords(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2026-77535", "", "", Affected{CPE: "cpe:2.3:*:ubiquiti:unifi_network_application:*:*:*:*:*:*:*:*", CNARow: true, Range: VersionRange{EndExcl: "10.5.67"}})
+	picked := Software{ID: "s-1", Display: "Ubiquiti UniFi", Vendor: "Ubiquiti", Product: "UniFi OS", Version: "6.7.57.15670", Source: "manual"}
+	res := MatchAsset(formsAsset(picked), []Vuln{v}, nil, formsNow)
+	if got := newCVEs(res); len(got) != 0 || len(res.Unchecked) != 0 {
+		t.Errorf("the access point: findings %v, questions %v, want none", got, res.Unchecked)
+	}
+	program := Software{ID: "s-1", Display: "Ubiquiti UniFi", Vendor: "Ubiquiti Inc.", Product: "Ubiquiti UniFi", Version: "9.3.45", Source: "agent"}
+	if got := newCVEs(MatchAsset(formsAsset(program), []Vuln{v}, nil, formsNow)); !slices.Equal(got, []string{v.CVE}) {
+		t.Errorf("the controller on a computer: findings %v, want %s", got, v.CVE)
+	}
+}
+
+// Every entry of the catalogue a person can pick for what a device itself runs: no list's word for a program's build makes a program of it.
+func TestFurtherNames_EveryPickedSystem(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../content/catalog/curated.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct{ Display, Vendor, Product string }
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	systems := 0
+	for _, r := range rows {
+		if !productid.DeviceSystem(r.Vendor, r.Product) {
+			continue
+		}
+		systems++
+		n := furtherNames(Software{Display: r.Display, Vendor: r.Vendor, Product: r.Product, Version: "1.2.3", Source: "manual"}, false)
+		for _, tail := range []string{" App", " Desktop", " for Windows", " Client", " Network Application"} {
+			if l := productid.ListedNameOf(r.Vendor, r.Product+tail); n.reaches(&l) {
+				t.Errorf("%s is known as %q", r.Display, r.Product+tail)
+			}
+		}
+	}
+	if systems < 50 {
+		t.Errorf("%d systems of %d entries: the catalogue's marks are not read", systems, len(rows))
+	}
+}
+
+// An exploited CVE a safe check reads stays a finding on the line's own name without a comparable version. A further name alone, which a rule or a
+// table gave the line, opens one only where the version decides: here the list stops above it, and says nothing of what it leaves out.
+func TestMatch_AFurtherNameAloneIsAskedAbout(t *testing.T) {
+	t.Parallel()
+	partial := func(vendor, product string) Vuln {
+		v := formsVuln("CVE-2026-143945", vendor, product, Affected{CPE: "cpe:2.3:*:" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", CNARow: true,
+			Range: VersionRange{StartIncl: "26.0.0", EndExcl: "26.15.1"}})
+		v.RangesFrom, v.Origin = RangesCVEOrgPartial, RangeCNA
+		return v
+	}
+	line := func(version string) Asset {
+		return formsAsset(formsLine("agent", "Quillstack Web Services", "Fernwheel", version))
+	}
+	res := MatchAsset(line("22.19.0"), []Vuln{partial("quillstack", "fernwheel")}, nil, formsNow)
+	if got := newCVEs(res); len(got) != 0 || len(res.Unchecked) != 1 {
+		t.Errorf("by a further name: findings %v, %d questions, want one question", got, len(res.Unchecked))
+	}
+	if got := newCVEs(MatchAsset(line("26.3.0"), []Vuln{partial("quillstack", "fernwheel")}, nil, formsNow)); len(got) != 1 {
+		t.Errorf("a version inside the list: findings %v, want one", got)
+	}
+	if got := newCVEs(MatchAsset(line("22.19.0"), []Vuln{partial("quillstack web services", "fernwheel")}, nil, formsNow)); len(got) != 1 {
+		t.Errorf("by its own name: findings %v, want the one the safe check confirms or clears", got)
 	}
 }

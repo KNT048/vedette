@@ -27,6 +27,7 @@ type Names struct {
 	keys   []string     // what every list name that reaches it is indexed under (Keys)
 	name   string       // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
 	pkg    bool         // a Linux package's (PackageNames)
+	system bool         // what a device itself runs (SystemNames)
 }
 
 // makerNames are a program's names as one maker's.
@@ -107,6 +108,20 @@ func (l ListedName) Keys() [3]string { return [3]string{l.Stem, WithoutKind(l.Pr
 func LineNames(vendor, product, display, version string, known ...[2]string) *Names {
 	key := vendor + "\x00" + product + "\x00" + display + "\x00" + firstNumber.FindString(version)
 	return keptNames(key, known, func() *Names { return newNames(vendor, product, display, version, known) })
+}
+
+// SystemNames are the names of what a device itself runs (DeviceSystem), as a person picked it: its product's name, of its maker under a longer or a
+// shorter name or filed under its own. Nothing that speaks of programs: not the words the catalogue shows it by, which may be the name of the
+// program that manages the device ("Acme AirLink" beside the program "AirLink Controller"), so not the installers' table; no shorter form of
+// the name; and no list's word for a desktop or a phone build ("Acme Omni App" is no access point's "Omni").
+func SystemNames(vendor, product string) *Names {
+	return keptNames("system\x00"+vendor+"\x00"+product, nil, func() *Names {
+		full := strings.Join(strings.Fields(parenNote.ReplaceAllString(marks.Replace(product), " ")), " ")
+		n := &Names{name: plainName(product), system: true}
+		n.addMaker(vendor, false, []string{full})
+		n.addWholes([]string{full})
+		return n.indexed()
+	})
 }
 
 // keptNames is read(), kept under key and known (lineNames).
@@ -210,7 +225,7 @@ func (n *Names) Reaches(l *ListedName) bool {
 			return true
 		}
 		for _, b := range n.by {
-			if (l.Maker == b.maker || !b.exact && kin(l.Maker, b.maker)) && (slices.Contains(b.stems, l.Stem) || !n.pkg && slices.Contains(b.stems, l.short)) {
+			if (l.Maker == b.maker || !b.exact && kin(l.Maker, b.maker)) && (slices.Contains(b.stems, l.Stem) || !n.pkg && !n.system && slices.Contains(b.stems, l.short)) {
 				return true
 			}
 		}

@@ -177,39 +177,6 @@ func TestTakeRememberKeepsWholeSentencesOnly(t *testing.T) {
 	}
 }
 
-// linkDevices and hasWord: a name or an address counts as a whole word, and an item with two devices has no link.
-func TestLinkDevicesNamesWholeWordsAndOneDevice(t *testing.T) {
-	t.Parallel()
-	s := func(v string) *string { return &v }
-	conns := []LogDigestBadConn{
-		{AssetName: s("PC-03"), SrcIP: "10.0.0.3", AssetID: s("a3")},
-		{AssetName: s("PC-03"), SrcIP: "10.0.0.3", AssetID: s("a3")}, // the same device twice
-		{AssetName: s("SRV"), SrcIP: "10.0.0.30", AssetID: s("a30")},
-		{AssetName: nil, SrcIP: "10.0.0.9", AssetID: nil}, // not in the inventory: no id to give
-	}
-	for _, c := range []struct{ title, ev, want string }{
-		{"pc-03 talks to a listed address", "", "a3"},
-		{"Device (PC-03).", "", "a3"},
-		{"x", "from 10.0.0.3 to 1.2.3.4", "a3"},
-		{"x", "from 10.0.0.30:443", "a30"},
-		{"PC-03 and SRV", "", ""},
-		{"PC-03X is not it", "", ""},
-		{"SRV-2 is not it", "", ""},
-		{"x", "10.0.0.9", ""},
-		{"x", "from 10.0.0.3.", "a3"},
-		{"on pc-03.", "", "a3"},
-		{"pc-03.example.com", "", ""},
-		{"nothing named", "", ""},
-	} {
-		items := []LogDigestItem{{Title: c.title, Evidence: []string{c.ev}}}
-		linkDevices(items, conns)
-		if items[0].AssetID != c.want {
-			t.Errorf("%q %q: asset_id %q, want %q", c.title, c.ev, items[0].AssetID, c.want)
-		}
-	}
-}
-
-// Each document name is quoted, so a name with a comma still reads as one.
 func TestDocNamesAreQuoted(t *testing.T) {
 	if got := docNames([]string{"a, b.md", `say "hi".txt`}); got != `"a, b.md", "say \"hi\".txt"` {
 		t.Fatalf("docNames = %s", got)

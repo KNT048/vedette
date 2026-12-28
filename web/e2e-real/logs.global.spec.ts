@@ -92,7 +92,7 @@ const sockets = (c: 'udp' | 'tcp', want: 'open' | 'closed') =>
   expect.poll(() => (c === 'udp' ? udpState() : tcpState()), { message: `the ${c} socket of the syslog listener is ${want}`, timeout: 40_000 }).toBe(want)
 
 
-/** Every 5xx the page saw: the AI digest panel (GET /ai/logs/digest) answers now, so nothing on this page is allowed to be 501. */
+/** Every 5xx the page saw: nothing on this page is allowed to answer one. */
 function watch5xx(page: Page): string[] {
   const seen: string[] = []
   page.on('response', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') && r.status() >= 500) seen.push(`${r.request().method()} ${u.pathname} ${r.status()}`) })

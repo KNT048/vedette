@@ -64,19 +64,19 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 - When the data on the box cannot decide whether your version is affected, one click reads the vendor's advisory and asks your AI only for what is left; a "not affected" answer waits for a person to confirm it. (S-MIT-1)
 - When a device's first check finds no CVE for the firmware or software it states, your AI is asked once per product and version (shared by every identical device) which NVD name the product goes by and which CVEs it knows of; Vedette keeps the name only if NVD's product dictionary has it and lets its normal check decide every CVE, so the AI never opens a finding by itself. (S-MIT-1, S-INV-1)
 - Answers questions about your own devices and findings in conversations, with read-only tools. (S-AI-5)
-- Reads logs for you at 3 cost levels, within a monthly token budget you set. (S-AI-4)
+- Watches your logs for what fixed rules cannot see: reads what is new, says when something needs you, checks what the evidence of an incident is and answers questions from the lines, within its share of the monthly token budget you set. It never acts, closes, lowers or silences anything, and never says that something is fine. Log lines go to the model you chose: switch it off, or keep them on a model inside your network. (S-AI-4)
 - A one-page weekly report; a safety assessment report under the Personal Data Protection Law. (S-REP-1, S-REP-2)
 
 **Model**
 - Open source, free forever (Apache-2.0). Install it yourself or hire someone to deploy/operate it.
-- Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them, and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; apart from plain downloads of the project's signed data files from GitHub releases (the daily CVE pack among them), the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, and which public product a program's name stands for; never the devices or installed versions), which goes to the project's relay built into Vedette (or another relay an administrator sets; with neither, nothing is sent), is shown with its address under Settings → Privacy and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
+- Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them (an AI model you add is one: it reads log lines while you let it), and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; apart from plain downloads of the project's signed data files from GitHub releases (the daily CVE pack among them), the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, and which public product a program's name stands for; never the devices or installed versions), which goes to the project's relay built into Vedette (or another relay an administrator sets; with neither, nothing is sent), is shown with its address under Settings → Privacy and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
 - Any amd64 or arm64 machine running Ubuntu 24.04, Ubuntu 26.04 or Debian 13, with 4 GB of memory (8 GB recommended). It is not in the network path: it listens to a mirror port and never blocks traffic, and it can be taken out at any time. From the install until it is uninstalled, Vedette manages the machine's network, but installing and updating change nothing in it: it records the network files and says when they change, changes the management address from Box network (with a confirmation window) where its own network file sets the card (address changes for the other setups, such as a person's netplan file, ifupdown or NetworkManager, come in later versions), sets up the SPAN card you choose and puts its settings back if something removes them (Box network > Stop managing undoes that), and an uninstall gives back every network file it changed. The SPAN card is silent once the system has started (on Ubuntu 26.04 the boot stage before that sends about 6 DHCP frames that no file under /etc can stop; taking the card over from an active NetworkManager profile sends one frame at that moment, then none).
 
 ## 5. What we do not do (said plainly to customers)
 
 - Does not replace the firewall, **does not block traffic by itself** (the inline IPS/WAF idea was dropped on 2026-11-06).
 - Not an antivirus/EDR; does not back up your data (it backs up only its own).
-- No actions taken by the AI on its own: the AI is an adviser, a person clicks.
+- No actions taken by the AI on its own: the AI is an adviser, a person clicks. What it notices in the logs can open an incident and ask you; only a person answers or closes it.
 - Does not sell a feed, does not sell AI, does not charge for the software.
 - Does not defend against Zalo/email phishing (the market already has that).
 
@@ -95,7 +95,7 @@ offered in the interface. Several sites or customers in one place (P3) are not s
 
 1. Connects the LAN inventory with the 7-day hot board, so it alerts only on what you have. Nobody has done that for free.
 2. Copy-paste mitigation packs by firewall vendor. Nobody has them, commercial products included.
-3. BYOK AI with token levels and a budget, and a data protection report. No OSS has this yet.
+3. BYOK AI that reads your logs within a token budget, and a data protection report. No OSS has this yet.
 4. Rescans on a KEV event (not on a schedule).
 5. Honeypot + syslog + inventory in the same box.
 

@@ -56,6 +56,7 @@ var exportPolicy = map[string]tablePolicy{
 	"ai_setting":             {export: "key updated_at updated_by", json: "value"},
 	"ai_run_key":             {export: "day job key runs"},
 	"ai_asked":               {export: "kind item print state fail tries lost resume next_at mark profile asked_by answered_at first_at last_at activity_id"},
+	"ai_log_run":             {export: "id kind subject story_rev steps asked_by urgent state due_at tries reason profile model tokens created_at started_at finished_at", skip: "result"}, // what a model said about lines stays on the box
 	"core_audit":             {export: "seq id prev_hash hash ts user action target detail ip via session"},
 	"core_chain_anchor":      {export: "chain last_pruned_id last_pruned_hash pruned_at"},
 	"core_chain_head":        {export: "chain last_hash count updated_at"},
@@ -213,7 +214,7 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_sources":           {export: "id kind name sender_ip proto port created_at signatures_since client_cert_sha256 save_lines keep_hours max_bytes"},
 	"logs_ignored_senders":   {export: "ip ignored_at ignored_by"},
 	"logs_other_sources":     {export: "id name save_lines keep_hours max_bytes"},
-	"logs_known":             {export: "id kind source_id who account address until_at created_at created_by"},
+	"logs_known":             {export: "id kind source_id who account address level until_at created_at created_by"},
 	"rep_definition":         {export: "id name kind updated_at updated_by send_due_at send_by draft_note draft_at", json: "options recipients brief_recipients draft_hidden"},
 	"rep_history":            {export: "id definition_id ts title period_from period_to trigger status error sent_by", json: "recipients document"},
 	"rep_pdpl":               {export: "id", json: "org report"},
@@ -263,9 +264,11 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_sec_state":         {skipAll: true, skip: "id epoch seq cursor medium_day medium_count"},
 	"logs_sec_quota":         {skipAll: true, skip: "hour source_id class kept over"},
 	"logs_story":             {skipAll: true, skip: "id kind key opened_at last_at level rev state"},
-	"logs_link":              {skipAll: true, skip: "kind key value who source_id at"},
+	"logs_link":              {skipAll: true, skip: "kind key value who source_id at since"},
 	"logs_habit":             {skipAll: true, skip: "kind who value first_at last_at days flags"},
 	"logs_hold":              {skipAll: true, skip: "event_id due_at why key row"},
+	"logs_news":              {skipAll: true, skip: "id key kind source_id at signature count event_id line line_at sample draw seen_by seen_at first_at told"},
+	"logs_news_had":          {skipAll: true, skip: "key half source_id day"},
 }
 
 // exportClasses is exportPolicy read once: table -> column -> class.

@@ -28,6 +28,7 @@ import (
 	"github.com/knt048/vedette/internal/release"
 	agentintake "github.com/knt048/vedette/modules/agent-intake"
 	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/modules/ai/provider"
 	authoidc "github.com/knt048/vedette/modules/auth-oidc"
 	"github.com/knt048/vedette/modules/core"
 	"github.com/knt048/vedette/modules/exposure"
@@ -64,6 +65,9 @@ type deps struct {
 	// Argon2 is the password hashing of core/auth (auth.Config.Argon2): zero, the production parameters, in serve. The wiring tests set
 	// authtest.Cheap, a real argon2id that is fast: at 64 MiB and three passes under -race, the build of each stack alone hashed for a while.
 	Argon2 auth.Params
+	// AIModel, when set, answers for every AI profile in place of its provider: the tests and the replay of recorded lines put a model
+	// of their own there. nil in serve.
+	AIModel func(ai.Profile) (provider.Provider, error)
 	// Lifecycle are the modules' parts of a device merge or delete, run inside the inventory's write (core/lifecycle). newInventory
 	// creates it when nil; registerLifecycle and sensorActiveService add the participants.
 	Lifecycle *lifecycle.Hooks

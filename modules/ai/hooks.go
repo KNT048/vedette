@@ -345,6 +345,13 @@ func (r *HookRunner) runPublic(ctx context.Context, text string) (HookResult, er
 	return r.run(ctx, text, func(d hookDef) bool { return d.when == BeforeAI && d.kind == KindCustom })
 }
 
+// runQuestion is Run at the moment before_ai for what a person asks. While the AI may read the log lines (logs), an e-mail address and the
+// name of an account stay in it: they are what the lines are searched for, and the lines go to the same model with them. An ID number, a
+// phone number, a secret and the company's own rules are treated as always.
+func (r *HookRunner) runQuestion(ctx context.Context, text string, logs bool) (HookResult, error) {
+	return r.run(ctx, text, func(d hookDef) bool { return d.when == BeforeAI && (!logs || !d.who) })
+}
+
 func (r *HookRunner) run(ctx context.Context, text string, use func(hookDef) bool) (HookResult, error) {
 	if len(text) > MaxHookInputBytes {
 		return HookResult{}, ErrHookInputTooLarge
@@ -411,6 +418,7 @@ type hookDef struct {
 	kind              HookKind
 	when              HookWhen
 	action            HookAction
+	who               bool // finds whom a question is about: runAbout leaves it out
 	find              func(context.Context, *scanText) ([]span, error)
 }
 
@@ -418,13 +426,23 @@ func piiDef(action HookAction, what, message string, find func(context.Context, 
 	return hookDef{id: HookBlockPII, name: builtinInfo[0].Name, kind: KindBuiltin, when: BeforeAI, action: action, what: what, message: message, find: find}
 }
 
+// secretDef masks device secrets. It also reads the lines of the logs, whatever the switches say (checkLines).
+var secretDef = piiDef(ActionMask, "a device secret", "A device secret (a password, hash, SNMP community or key) was masked before the text went to the AI.", plainCtx(scanDeviceSecrets))
+
+// whoDef is a check that a question about the logs passes without: it finds a name somebody signs in with.
+func whoDef(what, message string, find func(context.Context, *scanText) ([]span, error)) hookDef {
+	d := piiDef(ActionMask, what, message, find)
+	d.who = true
+	return d
+}
+
 // Blocking first, then masking: an ID number stops the text at once instead of being masked piecemeal.
 var piiDefs = []hookDef{
 	piiDef(ActionBlock, "an ID number", "The text contains an ID number. It was not sent to the AI. Remove the number and ask again.", plain(findIDNumbers)),
-	piiDef(ActionMask, "a device secret", "A device secret (a password, hash, SNMP community or key) was masked before the text went to the AI.", plainCtx(scanDeviceSecrets)),
-	piiDef(ActionMask, "an email address", "An email address was masked before the text went to the AI.", plain(findEmails)),
+	secretDef,
+	whoDef("an email address", "An email address was masked before the text went to the AI.", plain(findEmails)),
 	piiDef(ActionMask, "a phone number", "A phone number was masked before the text went to the AI.", plain(findPhones)),
-	piiDef(ActionMask, "a person's name next to an account", "A person name next to an account was masked before the text went to the AI.", plain(findAccountNames)),
+	whoDef("a person's name next to an account", "A person name next to an account was masked before the text went to the AI.", plain(findAccountNames)),
 }
 
 var offTopicDef = hookDef{id: HookSecurityOnly, name: builtinInfo[1].Name, kind: KindBuiltin, when: BeforeAI, action: ActionBlock, what: "a request that is not about network security",

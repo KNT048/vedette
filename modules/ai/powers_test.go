@@ -9,7 +9,8 @@ import (
 // tool that sends its arguments out of the box (a connection) to one job only: Ask, where a person asks and an administrator allows
 // each connection outside the network. Every tool of the box a row names exists.
 func TestJobPowersCoverEveryJobAndGiveSendingToolsToAskOnly(t *testing.T) {
-	known := []string{commandsTool, readBoxTool, "device_updates", "events_around", "fetch_page", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", "search_assets"}
+	known := []string{commandsTool, readBoxTool, "device_updates", "fetch_page", "get_finding", "list_findings", "log_activity", "log_count", "log_lines", "log_sources",
+		"log_story", "lookup_cve", "lookup_ioc", "search_assets"}
 	for _, j := range Jobs() {
 		p, ok := jobPowers[j]
 		if !ok || p.writes == "" || p.egress == "" {

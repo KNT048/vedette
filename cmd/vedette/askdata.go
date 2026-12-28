@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -204,13 +205,62 @@ func askHoneypot(ctx context.Context, s *honeypot.Service) (ai.AreaData, error) 
 	return out, nil
 }
 
+// askLogDigest is what read_box takes of GET /logs/digest: kinds of line, counts and connections. The answer of logs goes through JSON
+// into it, and the sample line of an item has no field here, so it cannot reach the AI.
+type askLogDigest struct {
+	Lines24h int `json:"lines_24h"`
+	New      []struct {
+		Signature  string `json:"signature"`
+		SourceName string `json:"source_name"`
+		Count      int    `json:"count"`
+		FirstSeen  string `json:"first_seen"`
+	} `json:"new"`
+	Spikes []struct {
+		Signature      string  `json:"signature"`
+		SourceName     string  `json:"source_name"`
+		Count          int     `json:"count"`
+		BaselinePerDay float64 `json:"baseline_per_day"`
+	} `json:"spikes"`
+	BadConnections []struct {
+		TS        string  `json:"ts"`
+		AssetName *string `json:"asset_name"`
+		SrcIP     string  `json:"src_ip"`
+		Dest      string  `json:"dest"`
+		Blocked   bool    `json:"blocked"`
+	} `json:"bad_connections"`
+}
+
+// readLogDigest reads the digest of the logs; false while the logs module is off or the box has no logs.db.
+func readLogDigest(ctx context.Context, d *deps) (askLogDigest, bool, error) {
+	var out askLogDigest
+	if d.Reg != nil && !d.Reg.Enabled("logs") {
+		return out, false, nil
+	}
+	svc := logsService(*d)
+	if svc == nil {
+		return out, false, nil
+	}
+	dg, err := svc.Digest(ctx)
+	if err != nil {
+		return out, false, fmt.Errorf("logs digest: %w", err)
+	}
+	raw, err := json.Marshal(dg)
+	if err != nil {
+		return out, false, fmt.Errorf("logs digest: %w", err)
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return out, false, fmt.Errorf("logs digest: %w", err)
+	}
+	return out, true, nil
+}
+
 func askLogs(ctx context.Context, d *deps) (ai.AreaData, bool, error) {
-	dg, on, err := aiLogDigest(d)(ctx)
+	dg, on, err := readLogDigest(ctx, d)
 	if err != nil || !on {
 		return ai.AreaData{}, on, err
 	}
 	out := ai.AreaData{What: "things to look at", Columns: []string{"What", "Kind of line or address", "Source", "Count", "Usual a day", "First seen"},
-		Note: fmt.Sprintf("The last 24 hours: %s lines in all. Kinds of line and counts only, never a line.", groupDigits(dg.Lines24h))}
+		Note: fmt.Sprintf("The last 24 hours: %s lines in all. These rows are kinds of line and counts: no line is among them.", groupDigits(dg.Lines24h))}
 	for _, c := range dg.BadConnections {
 		what := "connection to a listed address"
 		if c.Blocked {

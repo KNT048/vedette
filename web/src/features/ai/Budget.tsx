@@ -7,6 +7,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useMe } from '@/lib/session'
 import { SkipButton, useSkips } from '@/features/core/skips'
 import { useAiConfig, useProfiles } from './api'
+import { LogsNotice } from './LogsNotice'
 import { PausedNotice } from './SafetyLimits'
 
 /** The share of a monthly budget used, rounded down, as the box counts it (80 % warns, 100 % stops). */
@@ -69,10 +70,13 @@ export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'
   const lines = all?.filter((l) => !skips.pending && !skips.has(skipKey(l)))
   // Background jobs paused by the hourly safety limit: said on Home, with the button that resumes them (Settings says it in its section)
   const paused = !only && cfg.data?.paused ? <PausedNotice cfg={cfg.data} className={lines?.length ? 'mb-2' : className} /> : null
-  if (!lines || lines.length === 0) return paused
+  // the one-time notice that the AI now reads log lines, on the same pages (Settings, AI draws its own)
+  const logs = !only && on ? <LogsNotice className={className} /> : null
+  if (!lines || lines.length === 0) return <>{logs}{paused}</>
   const admin = me?.role === 'admin'
   return (
     <>
+    {logs}
     {paused}
     <div role={lines.some((l) => l.stop) ? 'alert' : 'status'} className={`grid gap-2 ${className}`}>
       {lines.map((l) => (

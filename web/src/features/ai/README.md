@@ -1,14 +1,17 @@
 # features/ai
 
 Stories: S-AI-1 (several AI profiles, connection test, data-flow disclosure), S-AI-3 (new CVE news, sources fetched by the box), S-AI-4 (level, shared cap and per-profile caps, downgrade, gauge, log, primary/fallback job assignment, the rule "internal data goes only to an internal profile"), S-AI-5 (ask the data with read-only tools), S-AI-6 (every output inside `AiBlock`, no action button).
-Slots provided: `cve.panels` (props `{ cve }`), `logs.panels`. Settings: `ai` (order 40, admin). The UI and all text produced by the mock are English only.
+Slots provided: `cve.panels` (props `{ cve }`), `logs.panels` (the AI watch).
+
+## The AI on the logs (S-AI-4, S-ALERT-3)
+`LogWatch.tsx` (Logs, "AI watch"), `LogsSettings.tsx` (Settings, AI: the switch, the test of each model that reads lines, what watching costs; the notice after an update), `logParts.tsx` (why it does not look and the way out). The check of an incident is `notify/AiCheck.tsx`. The AI's words are drawn as plain text inside `AiBlock`; nothing on these pages says that something is safe. Sample data of every state: `logMocks.ts`; `logStopStore` forces any reason for not looking, `logTestStore` any result of the test. Settings: `ai` (order 40, admin). The UI and all text produced by the mock are English only.
 
 - **AI profile** (`AiProfile`): Anthropic, OpenAI, Gemini, OpenAI-compatible (Ollama, vLLM) or custom (name, address, API style OpenAI/Anthropic/Gemini, model, a key that is optional for an internal server, internal or cloud, its own token cap). The key is not stored and not returned; only the last 4 characters (SYS-4).
-- **Job assignment**: 9 jobs (explain finding, write mitigation config, ask the data, summarise logs, investigate logs, weekly report commentary, assessment report commentary, CVE news, translate advisory), each with a primary profile and a fallback. `runJob` (mocks.ts) switches to the fallback when the primary does not answer, runs out of its own cap or is excluded by the privacy rule; it records the profile name in the run log and in `AiBlock` (model + profile name).
+- **Job assignment**: jobs (explain finding, write mitigation config, ask the data, AI watch, AI check, weekly report commentary, assessment report commentary, CVE news, translate advisory), each with a primary profile and a fallback. `runJob` (mocks.ts) switches to the fallback when the primary does not answer, runs out of its own cap or is excluded by the privacy rule; it records the profile name in the run log and in `AiBlock` (model + profile name).
 - **One-click suggestion**: a fast model for bulk jobs, a strong model for jobs that need reasoning; internal-data jobs prefer an internal profile, public-data jobs prefer the cloud (`suggest` in mocks.ts).
 - The default address/model of each provider was checked against the official documentation on 2026-11-06 (sources in `AiSettings.tsx`).
 - Shared (mocks/stores.ts, added at the end): `aiProfilesStore`, `aiAssignStore`, `aiCandidates(job)`, `aiAvailable(job?)`, `recordAiRun(skill, in, out, target, profile?, fallback?)`; `aiConfigStore.configured` = at least one usable profile (the ai module updates it).
-- Own tables: `ai_sample_runs`, `ai_downgrades`, `ai_explains`, `ai_news`, `ai_asks`, `ai_log_digests`. A clean install: no sample runs, no sample digest.
+- Own tables: `ai_sample_runs`, `ai_downgrades`, `ai_explains`, `ai_news`, `ai_asks`, `ai_logs`, `ai_log_stop`, `ai_log_tests`, `ai_log_checks`, `ai_log_watch`. A clean install: no sample runs, no notes of the watch.
 - No money is shown. The "Ask your data" answers are pre-written, but the tables/numbers are computed from `assetsStore`/`findingsStore`.
 
 ## Harness (S-AI-7)

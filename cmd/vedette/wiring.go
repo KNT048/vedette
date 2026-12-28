@@ -34,6 +34,7 @@ import (
 	"github.com/knt048/vedette/modules/honeypot"
 	idsmodule "github.com/knt048/vedette/modules/ids"
 	"github.com/knt048/vedette/modules/inventory"
+	"github.com/knt048/vedette/modules/logs"
 	"github.com/knt048/vedette/modules/mitigation"
 	"github.com/knt048/vedette/modules/notify"
 	"github.com/knt048/vedette/modules/scan"
@@ -2175,6 +2176,12 @@ func subscribe(d deps) {
 	// check: until it is loaded that device's Alpine-only CVEs stay questions.
 	d.Bus.Subscribe(events.Subscriber{Name: "feeds.distro-wake", Events: []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated},
 		ReconciledBy: "feeds/pull", Handle: func(ctx context.Context, e events.Event) error { return on("feeds", alpineWake(d))(ctx, e.Data) }})
+	// A story of the logs that turns serious, or asks a question, is checked by the AI (modules/ai logcheck.go); a missed one would
+	// leave its incident unchecked. Queuing the same state twice queues it once.
+	d.Bus.Subscribe(events.Subscriber{Name: "ai.log-check", Events: []string{logs.EventStoryChanged}, Durable: true,
+		Handle: func(ctx context.Context, e events.Event) error {
+			return on("ai", func(ctx context.Context, data any) error { return d.AI.StoryChanged(ctx, data) })(ctx, e.Data)
+		}})
 	// new_port, the one reader of a new port: response records it as a trigger keyed by the port and the scan's day, so one handed
 	// again is recorded once.
 	d.Bus.Subscribe(events.Subscriber{Name: "response.ports", Events: []string{exposure.EventScanWritten}, Durable: true,

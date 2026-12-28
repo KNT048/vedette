@@ -13,11 +13,13 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { copyText, Field, Textarea } from '@/components/ui/input'
 import { dayOf, fmtDate, fmtDateTime, fmtTime } from '@/lib/format'
 import { ApiError } from '@/lib/api'
-import { errorText } from '@/lib/errorText'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { NotUs } from '@/features/logs/NotUs'
-import { useAnswerIncident, useLogLine } from './api'
+import { StoredLines } from '@/features/logs/StoredLines'
+import { AiCheck, AiCheckLine } from './AiCheck'
+import { useAnswerIncident } from './api'
+import { useAiCheck } from './useAiCheck'
 import { mainSteps, newSince, providerText, serious } from './access'
 import type { Part } from './incidentParts'
 import type { AnswerValue, IncidentDetail, IncidentStep } from './types'
@@ -25,6 +27,7 @@ import type { AnswerValue, IncidentDetail, IncidentStep } from './types'
 export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   const { t } = useTranslation('notify')
   const a = d.incident
+  const check = useAiCheck(d)
   const denied = a.question?.answer === 'no' && a.status !== 'resolved'
   const todo = a.action.split('\n').filter(Boolean)
   // the open question of a learned source is what to do: the card says it
@@ -34,6 +37,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
     : <p>{a.action}</p>
   return (
     <>
+      <AiCheckLine check={check} />
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
       {a.status !== 'resolved' && !asked ? (
         <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
@@ -42,12 +46,13 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
       ) : null}
       <Part id="why" title={t('access.why')}><p className="whitespace-pre-line text-sm text-ink">{a.what}</p></Part>
       <Part id="steps" title={t('access.steps')}><Steps key={a.id} d={d} /></Part>
+      <AiCheck key={`check-${a.id}`} d={d} check={check} Part={Part} />
     </>
   )
 }
 
 /** Which question was answered, in words. */
-const suffix = { signin: '', scan: 'Scan', learned: 'Learned' } as const
+const suffix = { signin: '', scan: 'Scan', learned: 'Learned', noticed: 'Noticed' } as const
 
 /** Why a yes leaves the incident open, in words; null when it closes it. The box decides (question.keeps_open). */
 function useStays(q: NonNullable<IncidentDetail['incident']['question']>) {
@@ -248,34 +253,12 @@ function Step({ s, plain, day, gap, showSource, onNotUs }: { s: IncidentStep; pl
         </div>
         {s.line || onNotUs ? (
           <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:-my-1 sm:self-start">
-            {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
+            {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('logs:lines.label')}</ExpandToggle> : null}
             {onNotUs ? <Button size="sm" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
           </div>
         ) : null}
-        {s.line && open ? <div className="col-start-2 mt-1 sm:col-span-2"><Line line={s.line} /></div> : null}
+        {s.line && open ? <div className="col-start-2 mt-1 sm:col-span-2"><StoredLines refs={[s.line]} /></div> : null}
       </div>
     </li>
-  )
-}
-
-function Line({ line }: { line: string }) {
-  const { t } = useTranslation(['notify', 'logs'])
-  const q = useLogLine(line, true)
-  if (q.isError) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 text-meta text-danger">
-        <span>{errorText(q.error)}</span>
-        <Button size="sm" variant="link" onClick={() => void q.refetch()}>{t('common:retry')}</Button>
-      </div>
-    )
-  }
-  if (!q.data) return <p role="status" className="text-meta text-faint">{t('access.line.loading')}</p>
-  if (!q.data.items.length) return <p role="status" className="text-meta text-muted">{t('access.line.gone')}</p>
-  return (
-    <>
-      {q.data.items.map((x) => (
-        <pre key={x.id} aria-label={t('access.line.label')} tabIndex={0} className="w-full whitespace-pre-wrap rounded-md border border-rule bg-sunken p-2 font-mono text-meta [overflow-wrap:anywhere]">{x.line}</pre>
-      ))}
-    </>
   )
 }

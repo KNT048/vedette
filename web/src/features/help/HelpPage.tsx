@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, Bell, BookOpen, Clock, FileText, Globe, MonitorSmartphone, Radar, RefreshCw, Rocket, SearchX, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bell, BookOpen, Clock, FileText, Globe, MonitorSmartphone, Radar, RefreshCw, Rocket, SearchX, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { ListToolbar } from '@/components/common/ListParts'
@@ -20,6 +20,7 @@ const GUIDE: Record<string, { icon: LucideIcon; group: Group }> = {
   '07-periodic-report': { icon: FileText, group: 'daily' },
   '05-external-exposure-scan': { icon: Globe, group: 'protect' },
   '06-honeypot-decoys': { icon: Radar, group: 'protect' },
+  '11-ai-log-watch': { icon: Sparkles, group: 'protect' },
   '08-updates-backup-restore': { icon: RefreshCw, group: 'maintain' },
 }
 const GROUPS: Group[] = ['start', 'daily', 'protect', 'maintain', 'more']

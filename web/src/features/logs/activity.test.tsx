@@ -121,6 +121,16 @@ describe('logs: activity', () => {
     expect(await within(await screen.findByRole('dialog')).findByText(words)).toBeInTheDocument()
   })
 
+  it('what the AI noticed is a row of the box: nothing on it can be disowned', async () => {
+    seedAccessIncidents()
+    const { table, u } = await open('/logs?view=activity&story=st-0a0b0c0d-a8')
+    const noticed = table.getByRole('row', { name: /noticed by the AI/ })
+    expect(within(noticed).queryByRole('button', { name: /^This was not us/ })).toBeNull()
+    expect(within(table.getByRole('row', { name: /jonas signed in/ })).getByRole('button', { name: /^This was not us/ })).toBeInTheDocument()
+    await u.click(within(noticed).getByRole('button', { name: /details of/ }))
+    expect(within(await screen.findByRole('dialog', { name: 'What happened' })).queryByRole('button', { name: 'This was not us' })).toBeNull()
+  })
+
   it('This was not us says what happens, then shows the new incident', async () => {
     let rows = [item()]
     box(() => rows)
@@ -195,13 +205,22 @@ describe('logs: activity', () => {
       http.delete('*/logs/known/:id', ({ params }) => { gone.push(String(params.id)); known = []; return new HttpResponse(null, { status: 204 }) }),
     )
     const { u } = await open()
-    await u.click(screen.getByRole('button', { name: 'Remembered sign-ins' }))
-    const d = within(await screen.findByRole('dialog', { name: 'Remembered sign-ins' }))
+    await u.click(screen.getByRole('button', { name: 'Remembered answers' }))
+    const d = within(await screen.findByRole('dialog', { name: 'Remembered answers' }))
     expect(await d.findByText('anna signs in from 203.0.113.24')).toBeInTheDocument()
     await expectNoA11yViolations()
     await u.click(d.getByRole('button', { name: 'Remove: anna signs in from 203.0.113.24' }))
     await waitFor(() => expect(gone).toEqual(['k-1']))
     expect(await d.findByText(/Nothing remembered yet/)).toBeInTheDocument()
+  })
+
+  it('what was said to be expected of the AI\'s findings is listed and removable with the sign-ins', async () => {
+    const { u } = await open()
+    await u.click(screen.getByRole('button', { name: 'Remembered answers' }))
+    const d = within(await screen.findByRole('dialog', { name: 'Remembered answers' }))
+    expect(await d.findByText('Expected for backup-svc: data leaving')).toBeInTheDocument()
+    await u.click(d.getByRole('button', { name: 'Remove: Expected for backup-svc: data leaving' }))
+    await waitFor(() => expect(d.queryByText('Expected for backup-svc: data leaving')).toBeNull())
   })
 
   it('the sample data has a week of a small office and the steps of the sample incidents, each with the line its step points to', async () => {

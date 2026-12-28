@@ -25,7 +25,7 @@ export const memoryStore = collection<MemoryEntry[]>('ai_memory', () => [
   { id: 'mem-3', text: 'The camera VLAN is 192.168.20.0/24 and must never reach the Internet.', source: 'user', created_at: ago(20), last_used_at: null, enabled: true },
 ], () => [])
 export const suggestionsStore = collection<MemorySuggestion[]>('ai_memory_suggestions', () => [
-  { id: 'sg-1', text: 'The accounting team works from PC-ACCOUNTS-01 to PC-ACCOUNTS-03 and uses the file server over SMB.', created_at: ago(1), evidence: 'From the log summary of the last 24 hours' },
+  { id: 'sg-1', text: 'The accounting team works from PC-ACCOUNTS-01 to PC-ACCOUNTS-03 and uses the file server over SMB.', created_at: ago(1), evidence: 'From a question in Ask AI' },
   { id: 'sg-2', text: 'Backups of the file server run every night at 01:00 to the NAS.', created_at: ago(0, 5), evidence: 'From the question "when does the NAS get busy?"; tools read: search_assets' },
 ], () => [])
 export const rejectedTexts = collection<string[]>('ai_memory_rejected', () => [], () => [])
@@ -36,8 +36,8 @@ const SK = (id: string, name: string, what: string, jobs: AiJob[]): Skill & { en
 export const SKILL_DEFS: Skill[] = [
   SK('explain-finding', 'Explain a finding', 'Says whether a vulnerability affects your devices, why, and how to patch or work around it.', ['explain-finding']),
   SK('cve-news', 'CVE news', 'Summarises advisories, public exploit code and blog posts the box fetched for a CVE.', ['cve-news']),
-  SK('log-digest', 'Log digest', 'Turns grouped log events into a short list of what to look at, most serious first.', ['log-digest']),
-  SK('log-investigate', 'Log investigation', 'Digs into one alert with read-only tools (maximum level only).', ['log-investigate']),
+  SK('log-digest', 'AI watch', 'Reads new log lines and says when something needs a person.', ['log-digest']),
+  SK('log-investigate', 'AI check', 'Reads the lines around an incident and says what the evidence is.', ['log-investigate']),
   SK('mitigation-config', 'Mitigation config', 'Drafts firewall configuration to block an attack until you can patch.', ['mitigation-config']),
   SK('fingerprint-fallback', 'Device fingerprint fallback', 'Names a device when the scanners recognise the banner but not the product.', []),
   SK('translate-advisory', 'Translate advisory', 'Translates a vendor advisory, keeping numbers and versions exact.', ['translate-advisory']),

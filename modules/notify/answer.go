@@ -21,6 +21,8 @@ import (
 
 const notMe = "You said this was not you or your IT provider."
 
+const notExpected = "You said this is not expected."
+
 // answerEvent is the data of notify.incident.answered (modules/logs AnswerEvent).
 type answerEvent struct {
 	Incident string        `json:"incident"`
@@ -44,7 +46,18 @@ func (s *Service) announceAnswer(ctx context.Context, tx *sql.Tx, id, story, que
 
 // whatToDoNow is the action of an incident a person said is not theirs.
 func whatToDoNow(q storyQuestion) string {
+	// an address of the internet is where something came from, not a computer to disconnect
+	a, err := netip.ParseAddr(q.Address)
+	inside := err == nil && a.Unmap().IsPrivate()
 	switch {
+	case q.IfNot != "":
+		return q.IfNot
+	case q.Kind == askNoticed && q.Account != "":
+		return "Change the password of " + q.Account + " now, end its sessions, and check what it did."
+	case q.Kind == askNoticed && inside:
+		return "Disconnect the computer " + q.Address + " from the network and have it checked."
+	case q.Kind == askNoticed:
+		return "Check " + q.Source + " now and ask your IT provider what happened."
 	case q.Kind == "scan":
 		return "Disconnect the computer " + q.Address + " from the network and have it checked for malware."
 	case q.Account != "":
@@ -71,13 +84,15 @@ func holdsOthers(question, serious string) (bool, error) {
 
 // asksAbout says whether the step is what the question asks about. A sign-in question asks about sign-ins of its account, from its
 // address, on its source (a field it does not have is not compared); a scan question about the scan of its computer; the question of a
-// learned source about every sign-in of its list.
+// learned source about every sign-in of its list; the question of what the AI noticed about everything it noticed.
 func (q storyQuestion) asksAbout(t storyStep) bool {
 	switch q.Kind {
 	case "scan":
 		return t.Type == "scan" && sameAddress(q.Address, t.Address)
 	case "learned":
 		return t.Type == "signin"
+	case askNoticed:
+		return t.Type == askNoticed
 	}
 	return t.Type == "signin" && (q.Account == "" || normAccount(q.Account) == normAccount(t.Account)) &&
 		(q.Address == "" || sameAddress(q.Address, t.Address)) && (q.SourceID == "" || q.SourceID == t.SourceID)
@@ -107,15 +122,17 @@ func sameAddress(a, b string) bool {
 }
 
 // yesDoes is what a yes to the question of an incident does: it closes a medium incident in which nothing but what it asks about is
-// medium or higher (others), and nothing serious is remembered (nor the list of a learned source, which the yes itself settles).
+// medium or higher (others), and nothing serious is remembered (nor the list of a learned source, which the yes itself settles). What
+// only the AI noticed closes at any level: the level is the AI's own, and it is what the person just answered. That it is expected is
+// always remembered, so there is no choice to offer.
 func yesDoes(kind string, sev Severity, others bool) (keeps string, remembers bool) {
 	switch {
 	case others:
 		keeps = KeptBySteps
-	case sev != Medium:
+	case sev != Medium && kind != askNoticed:
 		keeps = KeptBySeverity
 	}
-	return keeps, kind != "learned" && sev.rank() < High.rank()
+	return keeps, kind != "learned" && kind != askNoticed && sev.rank() < High.rank()
 }
 
 // AnswerIncident records a person's answer (POST /notify/incidents/{id}/answer). seenRev is the state of the story the person saw: when
@@ -209,7 +226,10 @@ func (s *Service) answerYes(ctx context.Context, tx *sql.Tx, actor string, r acc
 }
 
 func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q storyQuestion) error {
-	action := whatToDoNow(q)
+	action, said := whatToDoNow(q), notMe
+	if q.Kind == askNoticed {
+		said = notExpected
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = 'critical', status = 'new', handled_by = NULL, handled_at = NULL, action = ?, first_run = 0, summary_id = NULL WHERE id = ?`,
 		action, r.id); err != nil {
 		return fmt.Errorf("notify: raise an answered incident: %w", err)
@@ -221,7 +241,7 @@ func (s *Service) answerNo(ctx context.Context, tx *sql.Tx, r accessRow, q story
 	if err := dropWaiting(ctx, tx, waiting); err != nil {
 		return err
 	}
-	return s.tellAccess(ctx, tx, r.id, r.id+"-more-no", false, func(n *Notice) { n.What, n.Asks = notMe, false })
+	return s.tellAccess(ctx, tx, r.id, r.id+"-more-no", false, func(n *Notice) { n.What, n.Asks = said, false })
 }
 
 // resolved is what follows when an incident is resolved in any way: its waiting later notices go (nothing more is news), a waiting one

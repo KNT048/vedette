@@ -6,7 +6,7 @@ import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/Sett
 import { Meter, Stat, StatGroup } from '@/components/common/Stat'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Button } from '@/components/ui/button'
-import { RadioGroup, RadioItem } from '@/components/ui/checkbox'
+import { RadioItem } from '@/components/ui/checkbox'
 import { Field, Input, Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
@@ -15,13 +15,12 @@ import { useCan } from '@/lib/session'
 import { useResumeBackground, useSaveConfig } from './api'
 import { budgetPct } from './Budget'
 import { ActionError } from './parts'
-import type { AiConfigView, AiTier } from './types'
+import type { AiConfigView } from './types'
 
 const LIMITS = ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const
 type LimitKey = (typeof LIMITS)[number]
 const DEFAULTS: Record<LimitKey, number> = { run_limit: 2_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000 }
 const MAX: Record<LimitKey, number> = { run_limit: Number.MAX_SAFE_INTEGER, conversation_limit: Number.MAX_SAFE_INTEGER, repeat_limit: 1000, hourly_limit: Number.MAX_SAFE_INTEGER }
-const TIERS: AiTier[] = ['min', 'med', 'max']
 
 /** A token count as people read it: 1,234 / 97.4k / 1.8M. */
 export function fmtTokens(n: number): string {
@@ -41,16 +40,16 @@ export function UnitInput({ unit, className, ...props }: React.ComponentProps<ty
   )
 }
 
-type Draft = { tier: AiTier; limited: boolean; cap: string; on: Record<LimitKey, boolean>; val: Record<LimitKey, string> }
+type Draft = { limited: boolean; cap: string; on: Record<LimitKey, boolean>; val: Record<LimitKey, string> }
 const draftOf = (cfg: AiConfigView): Draft => ({
-  tier: cfg.tier, limited: cfg.monthly_budget != null, cap: String(cfg.monthly_budget ?? 6_000_000),
+  limited: cfg.monthly_budget != null, cap: String(cfg.monthly_budget ?? 6_000_000),
   on: Object.fromEntries(LIMITS.map((k) => [k, cfg[k] != null])) as Record<LimitKey, boolean>,
   val: Object.fromEntries(LIMITS.map((k) => [k, String(cfg[k] ?? DEFAULTS[k])])) as Record<LimitKey, string>,
 })
 
 /**
- * Settings, AI › Budgets and limits (S-AI-4): what the AI used this month and this hour, then one form: the shared monthly budget, the
- * token level and the safety limits against spending that never stops (modules/ai guards.go). The limits hold whatever the monthly
+ * Settings, AI › Budgets and limits (S-AI-4): what the AI used this month and this hour, then one form: the shared monthly budget
+ * and the safety limits against spending that never stops (modules/ai guards.go). The limits hold whatever the monthly
  * budget is, also unlimited: the most tokens one run or one conversation may use, how many times a day a background job may run on the
  * same input, and the tokens an hour past which background jobs pause until an administrator resumes them. One save bar for all.
  */
@@ -78,7 +77,7 @@ export function BudgetsAndLimits({ cfg }: { cfg: AiConfigView }) {
     }
     setErrs(next)
     if (Object.keys(next).length) return
-    save.mutate({ tier: d.tier, monthly_budget: d.limited ? c : null, redact_pii: cfg.redact_pii, ...out }, { onSuccess: () => toast.success(t('settings.saved')) })
+    save.mutate({ tier: cfg.tier, monthly_budget: d.limited ? c : null, redact_pii: cfg.redact_pii, ...out }, { onSuccess: () => toast.success(t('settings.saved')) })
   }
   const pct = cfg.monthly_budget == null ? 0 : budgetPct(cfg.month_used, cfg.monthly_budget)
   const capErr = errs.cap ?? (serverCap || undefined)
@@ -119,14 +118,6 @@ export function BudgetsAndLimits({ cfg }: { cfg: AiConfigView }) {
             ) : null}
             {pct >= 100 ? <p role="status" className="text-meta text-danger">{t('settings.budgetStop', { date: fmtDate(cfg.renews_on) })}</p>
               : pct >= 80 ? <div role="status" className="flex items-center gap-1 text-meta text-warn"><p>{t('settings.budgetWarn')}</p><InfoTip topic={t('settings.cap')}>{t('settings.budgetWarnInfo')}</InfoTip></div> : null}
-          </SettingsGroup>
-          <SettingsGroup id="ai-tier" title={t('settings.tier.title')} description={t('settings.tier.intro')} info={<><p>{t('settings.tier.introInfo')}</p><p>{t('settings.tier.maxInfo')}</p></>}>
-            <RadioGroup value={d.tier} onValueChange={(v) => set({ tier: v as AiTier })} aria-label={t('settings.tier.title')} disabled={!admin} className="grid gap-2">
-              {TIERS.map((k) => (
-                <Choice key={k} id={`ai-tier-${k}`} value={k} title={t(`settings.tier.${k}.name`)} line={t(`settings.tier.${k}.sends`)}
-                  note={cfg.tier_estimates[k] ? t('settings.tier.estimate', { n: fmtTokens(cfg.tier_estimates[k]!), month: fmtTokens(cfg.tier_estimates[k]! * 30) }) : t('settings.tier.estimateMax')} />
-              ))}
-            </RadioGroup>
           </SettingsGroup>
           <SettingsGroup id="ai-safety" title={t('limits.title')} description={t('limits.description')} info={t('limits.info')}>
             <div className="grid gap-4">

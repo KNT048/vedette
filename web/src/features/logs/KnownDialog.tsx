@@ -22,6 +22,8 @@ function Known({ onClose }: { onClose: () => void }) {
   const operator = useCan('operator')
   const what = (k: KnownItem) => {
     const from = k.device && k.address ? `${k.device.name} (${k.address})` : k.device?.name ?? k.address
+    // what the AI noticed is expected of the account, else of the computer, else of the whole source
+    if (k.kind.startsWith('ai_')) return t('known.noticed', { who: k.account ?? from ?? k.source_name, what: t(`known.what.${k.kind}`) })
     if (k.kind === 'scan') return from ? t('known.scan', { address: from }) : t('known.scanAny')
     const account = k.account ?? t('known.someone')
     return from ? t('known.signin', { account, address: from }) : t('known.signinAny', { account })

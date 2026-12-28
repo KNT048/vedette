@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -18,8 +20,9 @@ import (
 	"github.com/knt048/vedette/core/conn/read"
 )
 
-// The read tools of "Ask your data" (S-AI-5, INV-14): eight of the box (search_assets, list_findings, get_finding,
-// device_updates, lookup_cve, lookup_ioc, events_around, read_box) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
+// The read tools of "Ask your data" (S-AI-5, INV-14): seven of the box (search_assets, list_findings, get_finding,
+// device_updates, lookup_cve, lookup_ioc, read_box), the lookups of the log lines (ask_logs.go, shared with the AI watch and
+// check) and the read tools of the connections. All of them only read. Arguments are checked at the edge against a closed
 // schema (unknown fields, wrong types, out-of-range numbers and malformed ids are refused before anything is read), the answer is
 // capped in rows and bytes, and every text field is cleaned: the loop fences it and runs the hooks on it (ask_loop.go).
 
@@ -62,7 +65,10 @@ type toolImpl struct {
 	// catalog is what the connection's server wrote about a connection tool (its name, its connection, the values it allows), one
 	// line of the fenced data block of connection tools; "" for a tool of the box.
 	catalog string
-	run     func(ctx context.Context, args map[string]any) (toolOut, error)
+	// lines says that the result is lines of the logs (or tells of them): of the built-in checks only the masking of secrets runs on it,
+	// the administrator's own checks line by line, and its arguments are not masked (an e-mail address is a word to search for).
+	lines bool
+	run   func(ctx context.Context, args map[string]any) (toolOut, error)
 }
 
 // Limits of the result of one call. Every turn of a question sends the whole conversation again, so a result is paid for
@@ -78,10 +84,11 @@ const (
 
 // argSpec is one argument of a tool.
 type argSpec struct {
-	kind     string // "string", "int", "bool"
+	kind     string // "string", "int", "bool", "strings" (a list of texts)
 	re       *regexp.Regexp
 	enum     []string
-	min, max int // int bounds, or the length bound of a string (max)
+	min, max int // int bounds, or the length bound of a string (max), of each text of a list
+	items    int // most texts of a list
 }
 
 var (
@@ -93,7 +100,7 @@ var (
 )
 
 // parseArgs reads the arguments of a call strictly: one JSON object, only the declared names, each of its type and within its bounds.
-// What comes back holds string, int and bool values only.
+// What comes back holds string, int, bool and []string values only. The error says how to call the tool right.
 func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string) (map[string]any, error) {
 	if len(raw) > askMaxArgs {
 		return nil, errBadArgs{"the arguments are too long"}
@@ -111,17 +118,29 @@ func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string)
 	for k, v := range in {
 		sp, ok := spec[k]
 		if !ok {
-			return nil, errBadArgs{fmt.Sprintf("unknown argument %q", clipRunes(cleanText(k), 40))}
+			return nil, errBadArgs{fmt.Sprintf("unknown argument %q; it takes%s", clipRunes(cleanText(k), 40), argNames(spec))}
 		}
 		switch sp.kind {
+		case "strings":
+			list, err := textList(k, v, sp)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = list
 		case "bool":
 			b, ok := v.(bool)
+			if text, is := v.(string); is {
+				b, ok = text == "true", text == "true" || text == "false"
+			}
 			if !ok {
 				return nil, errBadArgs{k + " must be true or false"}
 			}
 			out[k] = b
 		case "int":
 			n, ok := v.(json.Number)
+			if text, is := v.(string); is {
+				n, ok = json.Number(strings.TrimSpace(text)), true
+			}
 			i, err := n.Int64()
 			if !ok || err != nil || i < int64(sp.min) || i > int64(sp.max) {
 				return nil, errBadArgs{fmt.Sprintf("%s must be a whole number from %d to %d", k, sp.min, sp.max)}
@@ -152,6 +171,44 @@ func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string)
 		if _, ok := out[k]; !ok {
 			return nil, errBadArgs{k + " is required"}
 		}
+	}
+	return out, nil
+}
+
+// argNames lists the arguments a tool takes, for the model that gave another.
+func argNames(spec map[string]argSpec) string {
+	if len(spec) == 0 {
+		return " none"
+	}
+	return ": " + strings.Join(slices.Sorted(maps.Keys(spec)), ", ")
+}
+
+// textList reads an argument that is a list of texts, or one text with commas: at most sp.items of them, each one line of 1 to sp.max
+// characters.
+func textList(k string, v any, sp argSpec) ([]string, error) {
+	in, ok := v.([]any)
+	if one, text := v.(string); text { // models write a list as one text: a call that is clear is not sent back
+		for part := range strings.SplitSeq(one, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				in = append(in, part)
+			}
+		}
+		ok = len(in) > 0
+	}
+	if !ok {
+		return nil, errBadArgs{k + ` must be a list, such as ["root"]`}
+	}
+	if len(in) > sp.items {
+		return nil, errBadArgs{fmt.Sprintf("%s takes at most %d", k, sp.items)}
+	}
+	out := make([]string, 0, len(in))
+	for _, x := range in {
+		s, ok := x.(string)
+		s = strings.TrimSpace(s)
+		if !ok || s == "" || len([]rune(s)) > sp.max || cleanText(s) != s {
+			return nil, errBadArgs{fmt.Sprintf("each %s is 1 to %d characters of text", k, sp.max)}
+		}
+		out = append(out, s)
 	}
 	return out, nil
 }
@@ -256,7 +313,7 @@ var (
 		"asset_id": {kind: "string", re: idArgRE, max: 96}, "limit": {kind: "int", min: 1, max: askRowsMax}}
 )
 
-// productTool is a tool of the box for "Ask your data" and the jobs named; log investigation gets its own four.
+// productTool is a tool of the box for "Ask your data" and the jobs named.
 func productTool(name, desc, schema string, spec map[string]argSpec, required []string, run func(context.Context, map[string]any) (toolOut, error), jobs ...Job) toolImpl {
 	return toolImpl{Tool: Tool{Name: name, Description: desc, Access: AccessRead, Enabled: true, Jobs: append([]Job{JobAskMyData}, jobs...), Schema: json.RawMessage(schema)},
 		parse: func(raw json.RawMessage) (map[string]any, error) { return parseArgs(raw, spec, required...) }, run: run, class: toolBox}
@@ -268,10 +325,10 @@ func (s *Service) productTools(data Data) []toolImpl {
 	var out []toolImpl
 	if d := data; d != nil {
 		out = append(out,
-			productTool("search_assets", searchAssetsDesc, searchAssetsSchema, searchAssetsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolSearchAssets(ctx, d, a) }, JobLogInvestigate),
+			productTool("search_assets", searchAssetsDesc, searchAssetsSchema, searchAssetsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolSearchAssets(ctx, d, a) }, JobLogDigest, JobLogInvestigate),
 			productTool("list_findings", listFindingsDesc, listFindingsSchema, listFindingsArgs, nil, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolListFindings(ctx, d, a) }),
 			productTool("get_finding", getFindingDesc, getFindingSchema, map[string]argSpec{"id": {kind: "string", re: idArgRE, max: 96}}, []string{"id"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolGetFinding(ctx, d, a) }),
-			productTool("lookup_ioc", lookupIOCDesc, lookupIOCSchema, map[string]argSpec{"kind": {kind: "string", enum: []string{"ip", "domain"}}, "value": {kind: "string", max: 253}}, []string{"kind", "value"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupIOC(ctx, d, a) }, JobLogInvestigate),
+			productTool("lookup_ioc", lookupIOCDesc, lookupIOCSchema, map[string]argSpec{"kind": {kind: "string", enum: []string{"ip", "domain"}}, "value": {kind: "string", max: 253}}, []string{"kind", "value"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupIOC(ctx, d, a) }, JobLogDigest, JobLogInvestigate),
 		)
 	}
 	if d, up := data, s.cfg.Updates; d != nil && up != nil {
@@ -280,12 +337,7 @@ func (s *Service) productTools(data Data) []toolImpl {
 		}))
 	}
 	if f := s.cfg.Facts; f != nil {
-		out = append(out, productTool("lookup_cve", lookupCVEDesc, lookupCVESchema, map[string]argSpec{"cve": {kind: "string", re: cveArgRE, max: 24}}, []string{"cve"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupCVE(ctx, f, a) }, JobLogInvestigate))
-	}
-	if s.cfg.LogAround != nil {
-		t := productTool("events_around", eventsAroundDesc, eventsAroundSchema, eventsAroundArgs, []string{"ip"}, s.toolEventsAround)
-		t.Jobs = []Job{JobAskMyData, JobLogInvestigate}
-		out = append(out, t)
+		out = append(out, productTool("lookup_cve", lookupCVEDesc, lookupCVESchema, map[string]argSpec{"cve": {kind: "string", re: cveArgRE, max: 24}}, []string{"cve"}, func(ctx context.Context, a map[string]any) (toolOut, error) { return toolLookupCVE(ctx, f, a) }, JobLogDigest, JobLogInvestigate))
 	}
 	if s.cfg.AskArea != nil {
 		out = append(out, s.readBoxTool(data))

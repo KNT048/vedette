@@ -35,6 +35,38 @@ func TestTheSharedReadersDoNotBelieveHostileLines(t *testing.T) {
 	}
 }
 
+// Whom a line of an unknown maker is about: the one computer of the office that the device itself names, never one in a stranger's words.
+func TestTheComputerALineOfAnUnknownDeviceIsAbout(t *testing.T) {
+	set := generalSet(t)
+	for line, want := range map[string]string{
+		`<134>Dec 15 15:12:00 gw edgewall: cat=flow act=carried way=lan>wan proto=tcp from=10.30.10.23:50211 to=34.249.201.17:443 policy="lan-out"`: "10.30.10.23",
+		`<133>Dec 16 15:22:00 gw edgewall: cat=tunnel act=raised peer="lotte-laptop" from=49.228.116.84:43649 inner=10.30.90.2 proto=wireguard`:     "10.30.90.2",
+		`<134>Dec 16 15:50:40 gw edgewall: cat=flow way=vpn>lan from=10.30.90.2:33574 to=10.30.10.5:445`:                                            "10.30.90.2",
+		`<134>Dec 16 15:50:40 gw fw: PASS outside:34.2.2.2/443 inside:10.30.10.5/51000`:                                                             "10.30.10.5",
+		`<134>Dec 16 15:50:40 gw fw: PASS 10.30.90.2 10.30.10.5`:                                                                                    "", // two, and nothing says which
+		`<134>Dec 16 15:50:40 gw fw: PASS 34.2.2.2 -> 45.9.1.1`:                                                                                     "",
+		`<134>Dec 16 15:50:40 gw fw: rule changed comment="was for 10.0.0.5 last year"`:                                                             "",
+		`<134>Dec 16 15:50:40 gw fw: "unbalanced from=10.0.0.5`:                                                                                     "",
+		`45.9.1.1 - - [25/Dec/2026:08:00:00 +0000] "GET / HTTP/1.1" 200 12 "-" "from=10.0.0.5"`:                                                     "",
+		`<134>Dec 16 15:50:40 gw nginx: from=10.0.0.5`:                                                                                              "",
+		`<134>Dec 16 15:50:40 gw fw: firmware 110.0.0.52.7`:                                                                                         "",
+	} {
+		got := ""
+		if a := set.InsideOf("syslog-generic", line); a.IsValid() {
+			got = a.String()
+		}
+		if got != want {
+			t.Errorf("%q, want %q: %s", got, want, line)
+		}
+	}
+	// Hosts and servers repeat what strangers send them.
+	for _, kind := range []string{"linux-rsyslog", "apache", "windows", "qnap"} {
+		if a := set.InsideOf(kind, `<14>Dec 25 08:00:00 h app: from=10.0.0.5`); a.IsValid() {
+			t.Errorf("%s: %v", kind, a)
+		}
+	}
+}
+
 func TestTheGeneralReaderReadsSignInsInWordsTheMakersShare(t *testing.T) {
 	set := generalSet(t)
 	from := netip.MustParseAddr("45.9.1.1")

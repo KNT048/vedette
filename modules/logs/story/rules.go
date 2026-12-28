@@ -37,6 +37,8 @@ const (
 	whyInside      = "inside"      // computers inside keep trying wrong passwords
 	whyInsideNames = "insidenames" // many names from one computer
 	whyDenied      = "denied"      // a person said it was not them
+	whyNoticed     = "noticed"     // the AI noticed it and no rule did
+	whyUnexpected  = "unexpected"  // a person said that what was noticed is not expected
 	whyLearned     = "learned"
 )
 
@@ -154,7 +156,9 @@ func (e *Engine) feed(r Row) {
 			for _, h := range removed {
 				e.unhold(h)
 				h.Row.Action = signature.ActionChanged
+				e.released = r.At // told now, with what ended its wait
 				e.apply(h.Row)
+				e.released = time.Time{}
 			}
 			r.Action = signature.ActionChanged
 		}
@@ -176,6 +180,10 @@ func (e *Engine) cannotWait(r Row) bool {
 
 // apply is what a row means, once nothing is waited for.
 func (e *Engine) apply(r Row) {
+	if r.Type == RowNoticed {
+		e.noticed(&r)
+		return
+	}
 	a := e.attribute(&r)
 	switch {
 	case r.Type == signature.EventSignin && r.OK:
@@ -211,6 +219,9 @@ func (e *Engine) find(a actor, at time.Time) (s *Story, live bool) {
 	if s == nil {
 		return nil, false
 	}
+	if s.noticedOnly() && near(s, at) {
+		return s, true
+	}
 	life := dayLife
 	if s.Level >= LevelHigh {
 		life = longLife
@@ -245,7 +256,7 @@ func (e *Engine) ask(s *Story, kind string, a actor, r *Row) {
 	}
 	for o := range e.openQuestions {
 		q := o.Question
-		if r.At.Sub(q.At) > askSpan {
+		if q.Kind == AskNoticed || r.At.Sub(q.At) > askSpan {
 			continue
 		}
 		if a.who != "" && signature.NormAccount(q.Account) == a.who || a.who == "" && q.Account == "" && q.Address == a.addr {
@@ -311,17 +322,33 @@ func addKind(s *Story, kind string, rows ...*Row) (isNew bool) {
 	return isNew
 }
 
-// raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act.
+// raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act. In a story the
+// AI noticed something in, the rules compare with what they made of it themselves, and their first step of medium or higher takes the
+// head from a finding whatever level that gave. The level never falls.
 func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
 	h.Level = lv
+	had := s.Level
+	if s.State.AI {
+		had = s.State.Ruled
+	}
+	takes := s.State.AI && s.State.Head.Why == whyNoticed && lv >= LevelMedium
+	// What a person said takes the head at its level and keeps it: a later rule of the same level does not ask whether it was them.
+	said := func(why string) bool { return why == whyDenied || why == whyUnexpected }
 	switch {
-	case lv == LevelNone || lv < s.Level:
+	case lv == LevelNone || lv < had && !takes:
 		return
-	case lv == s.Level && (kindRank(h.Kind) <= kindRank(s.State.Head.Kind) || s.State.Head.Why == whyDenied):
+	case lv == had && !takes && !said(h.Why) && (kindRank(h.Kind) <= kindRank(s.State.Head.Kind) || said(s.State.Head.Why)):
 		return
 	}
-	rose := lv > s.Level
-	s.Level, s.State.Head = lv, h
+	rose := lv > had
+	s.Level, s.State.Head = max(s.Level, lv), h
+	if s.State.AI {
+		s.State.Ruled = max(s.State.Ruled, lv)
+	}
+	if takes && s.Question != nil && s.Question.Kind == AskNoticed { // the rules ask their own
+		s.Question = nil
+		delete(e.asking, s.ID)
+	}
 	if rose && lv >= LevelHigh {
 		e.sightHigh(s, r.At)
 	}
@@ -330,6 +357,9 @@ func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
 // sightHigh marks what was part of a story that became high.
 func (e *Engine) sightHigh(s *Story, at time.Time) {
 	for _, st := range s.Steps {
+		if st.Type == RowNoticed { // what the AI thinks teaches nothing
+			continue
+		}
 		who := signature.NormAccount(st.Account)
 		if st.Type != signature.EventSignin || st.Level == LevelNone && !e.public(st.Address) {
 			who = ""
@@ -435,7 +465,7 @@ func (e *Engine) done(s *Story, a actor, r *Row) {
 	if r.At.After(s.Last) {
 		s.Last = r.At
 	}
-	if s.Level >= LevelHigh && e.public(a.addr) {
+	if s.alarms() && r.Type != RowNoticed && e.public(a.addr) {
 		who := ""
 		if r.Type == signature.EventSignin && r.OK {
 			who = a.who
@@ -1029,7 +1059,7 @@ func (e *Engine) underAlarm(a actor, r *Row, except *Story) bool {
 	// Stories of this pass are not incidents yet.
 	for other := range e.dirty {
 		s := e.stories[other]
-		if s != nil && other != id && s.Level >= LevelHigh && r.At.Sub(s.Last) <= longLife && (s.Address == from || slices.Contains(s.Inside, from)) {
+		if s != nil && other != id && s.alarms() && r.At.Sub(s.Last) <= longLife && (s.Address == from || slices.Contains(s.Inside, from)) {
 			return true
 		}
 	}
@@ -1162,6 +1192,10 @@ func (e *Engine) answer(a actor, r *Row) {
 		return
 	}
 	s := e.stories[r.Answer.Story]
+	if r.Answer.Asked == AskNoticed || s != nil && s.Question != nil && s.Question.Kind == AskNoticed {
+		e.answerNoticed(s, a, r)
+		return
+	}
 	if s != nil && s.Question == nil && value == AnswerClosed { // it asked nothing, or was answered before: only what follows is news
 		s.State.Closed = r.At
 		e.touch(s)
@@ -1232,7 +1266,14 @@ func (e *Engine) answer(a actor, r *Row) {
 		}
 		e.addStep(s, a, &row, lv)
 		if value == AnswerNo {
-			e.raise(s, lv, Head{Why: whyDenied, Account: s.Account, Address: s.Address, Source: s.Source}, r)
+			account, address, source := asked.Account, asked.Address, asked.SourceID
+			if account == "" && !address.IsValid() {
+				account, address = s.Account, s.Address
+			}
+			if source == "" {
+				source = s.Source
+			}
+			e.raise(s, lv, Head{Why: whyDenied, Account: account, Address: address, Source: source, Object: asked.Kind}, r)
 		}
 	}
 	e.describe(s)

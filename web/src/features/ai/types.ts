@@ -35,8 +35,14 @@ export type ConversationDetail = z.infer<typeof C.ConversationDetail>
 export type ExplainResult = z.infer<typeof C.ExplainResult>
 export type FetchedSource = z.infer<typeof C.FetchedSource>
 export type NewsResult = z.infer<typeof C.NewsResult>
-export type DigestItem = z.infer<typeof C.DigestItem>
-export type LogDigest = z.infer<typeof C.LogDigest>
+export type LogStop = z.infer<typeof C.LogStop>
+export type LogStopped = z.infer<typeof C.LogStopped>
+export type LogRef = z.infer<typeof C.LogRef>
+export type LogNote = z.infer<typeof C.LogNote>
+export type LogWatch = z.infer<typeof C.LogWatch>
+export type LogCheck = z.infer<typeof C.LogCheck>
+export type LogCheckResult = z.infer<typeof C.LogCheckResult>
+export type LogModelTest = z.infer<typeof C.LogModelTest>
 
 // Harness
 export type HookWhen = z.infer<typeof C.HookWhen>

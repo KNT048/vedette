@@ -370,9 +370,6 @@ const anomaliesShown = 3
 // every new kind and spike of every source.
 // It runs only as the job "anomaly", which core/jobs does not start while the module is off (SYS-5).
 func (s *Service) detect(ctx context.Context) error {
-	if s.cfg.Events == nil {
-		return nil
-	}
 	now := s.now().UTC()
 	gen := s.snapshotGen()
 	found, names, err := s.anomalies(ctx, now)
@@ -380,6 +377,12 @@ func (s *Service) detect(ctx context.Context) error {
 		return err
 	}
 	s.storeSnapshotIfCurrent(gen, now, found, names) // the digest and the events are one reading
+	if err := s.messageNews(ctx, now, found, names); err != nil {
+		return err
+	}
+	if s.cfg.Events == nil {
+		return nil
+	}
 	bySource := map[string][]anomaly{}
 	for _, a := range found {
 		if s.reads(names[a.SourceID].Kind) != signature.ReadsChanges {

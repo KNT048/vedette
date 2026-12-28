@@ -42,21 +42,32 @@ type power struct {
 	egress string
 }
 
+// logJobTools are the tools of the box of the AI watch and check.
+var logJobTools = []string{toolLogActivity, toolLogCount, toolLogLines, toolLogSources, toolLogStory, "lookup_cve", "lookup_ioc", "search_assets"}
+
 // jobPowers is the table. A job missing from it can do nothing but answer.
 var jobPowers = map[Job]power{
 	JobAskMyData: {
-		classes:  []toolClass{toolBox, toolConnLAN, toolConnOut},
-		boxTools: []string{commandsTool, "device_updates", "events_around", "get_finding", "list_findings", "lookup_cve", "lookup_ioc", readBoxTool, "search_assets"},
-		writes:   "its own answer, with commands as text a person copies and runs, never run by the box; memory suggestions, which an administrator accepts or not",
-		egress:   "the read tools of connections: inside the network, or outside it only for a connection an administrator allowed for Ask",
+		classes: []toolClass{toolBox, toolConnLAN, toolConnOut},
+		boxTools: []string{commandsTool, "device_updates", "get_finding", "list_findings", toolLogActivity, toolLogCount, toolLogLines, toolLogSources,
+			toolLogStory, "lookup_cve", "lookup_ioc", readBoxTool, "search_assets"},
+		writes: "its own answer, with commands as text a person copies and runs, never run by the box; memory suggestions, which an administrator accepts or not",
+		egress: "the read tools of connections: inside the network, or outside it only for a connection an administrator allowed for Ask",
 	},
+	// The two jobs on the log lines read what strangers wrote: they may only read this box, and nothing they answer acts, closes,
+	// lowers or silences anything.
 	JobLogInvestigate: {
 		classes:  []toolClass{toolBox},
-		boxTools: []string{"events_around", "lookup_cve", "lookup_ioc", "search_assets"},
-		writes:   "the stored log digest; memory suggestions, which an administrator accepts or not",
+		boxTools: logJobTools,
+		writes:   "the result of the check on the incident page, and lines it adds to the story without a level of their own",
 		egress:   "none",
 	},
-	JobLogDigest: {writes: "the stored log digest; memory suggestions, which an administrator accepts or not", egress: "none"},
+	JobLogDigest: {
+		classes:  []toolClass{toolBox},
+		boxTools: logJobTools,
+		writes:   "a note of the watch, and a finding the rules of the logs weigh: at most high, and it teaches them nothing",
+		egress:   "none",
+	},
 	JobExplainFinding: {
 		writes: "the stored explanation; a product for a program, only one of the candidates the box offered (it opens findings a person " +
 			"can undo, never closes one)",

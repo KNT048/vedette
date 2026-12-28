@@ -21,6 +21,7 @@ func TestInstantsAreWrittenInTheZoneCalendarDaysAsStored(t *testing.T) {
 		{Day(at, hcm), "15 Nov 2026"},
 		{Stamp(at, hcm), "15 Nov 2026, 04:11"},
 		{Clock(at, hcm), "04:11"},
+		{Exact(at.Add(7*time.Second), hcm), "04:11:07"},
 		{ISODay(at, hcm), "2026-11-15"},
 		{Short(at, hcm), "15 Nov"},
 		{Day(at, nil), "14 Nov 2026"}, // no zone known: UTC

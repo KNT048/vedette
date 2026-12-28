@@ -1181,6 +1181,13 @@ type AiGetAiConfigOK struct {
 	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
 	// counts.
 	LastHourTokens int `json:"last_hour_tokens"`
+	// The AI may read log lines: it watches them, checks incidents and answers questions from them.
+	// Default true.
+	LogsAi bool `json:"logs_ai"`
+	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
+	LogsAiNotice bool `json:"logs_ai_notice"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
@@ -1210,7 +1217,7 @@ type AiGetAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
 	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
@@ -1256,6 +1263,16 @@ func (s *AiGetAiConfigOK) GetJobsReady() AiGetAiConfigOKJobsReady {
 // GetLastHourTokens returns the value of LastHourTokens.
 func (s *AiGetAiConfigOK) GetLastHourTokens() int {
 	return s.LastHourTokens
+}
+
+// GetLogsAi returns the value of LogsAi.
+func (s *AiGetAiConfigOK) GetLogsAi() bool {
+	return s.LogsAi
+}
+
+// GetLogsAiNotice returns the value of LogsAiNotice.
+func (s *AiGetAiConfigOK) GetLogsAiNotice() bool {
+	return s.LogsAiNotice
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -1366,6 +1383,16 @@ func (s *AiGetAiConfigOK) SetJobsReady(val AiGetAiConfigOKJobsReady) {
 // SetLastHourTokens sets the value of LastHourTokens.
 func (s *AiGetAiConfigOK) SetLastHourTokens(val int) {
 	s.LastHourTokens = val
+}
+
+// SetLogsAi sets the value of LogsAi.
+func (s *AiGetAiConfigOK) SetLogsAi(val bool) {
+	s.LogsAi = val
+}
+
+// SetLogsAiNotice sets the value of LogsAiNotice.
+func (s *AiGetAiConfigOK) SetLogsAiNotice(val bool) {
+	s.LogsAiNotice = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -4048,360 +4075,1689 @@ func (s *AiGetAiKnowledgeOKItemsItemStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-type AiGetAiLogsDigestOK struct {
-	Digest NilAiGetAiLogsDigestOKDigest `json:"digest"`
+type AiGetAiLogsChecksStoryOK struct {
+	DueAt NilDateTime `json:"due_at"`
+	// What the AI thought at the steps it noticed itself.
+	Noticed []AiGetAiLogsChecksStoryOKNoticedItem `json:"noticed"`
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
+	Reason  string                             `json:"reason"`
+	Result  NilAiGetAiLogsChecksStoryOKResult  `json:"result"`
+	State   AiGetAiLogsChecksStoryOKState      `json:"state"`
+	Stopped NilAiGetAiLogsChecksStoryOKStopped `json:"stopped"`
 }
 
-// GetDigest returns the value of Digest.
-func (s *AiGetAiLogsDigestOK) GetDigest() NilAiGetAiLogsDigestOKDigest {
-	return s.Digest
+// GetDueAt returns the value of DueAt.
+func (s *AiGetAiLogsChecksStoryOK) GetDueAt() NilDateTime {
+	return s.DueAt
 }
 
-// SetDigest sets the value of Digest.
-func (s *AiGetAiLogsDigestOK) SetDigest(val NilAiGetAiLogsDigestOKDigest) {
-	s.Digest = val
+// GetNoticed returns the value of Noticed.
+func (s *AiGetAiLogsChecksStoryOK) GetNoticed() []AiGetAiLogsChecksStoryOKNoticedItem {
+	return s.Noticed
 }
 
-type AiGetAiLogsDigestOKDigest struct {
-	Cadence string `json:"cadence"`
-	// True = no log events to summarize yet; AI not called, no tokens spent.
-	Empty       bool                                 `json:"empty"`
-	GeneratedAt time.Time                            `json:"generated_at"`
-	Items       []AiGetAiLogsDigestOKDigestItemsItem `json:"items"`
-	// Memories the AI suggested while making this digest (0 when read back); they wait for an
-	// administrator (S-AI-7).
-	MemoriesSuggested int                                      `json:"memories_suggested"`
-	Model             string                                   `json:"model"`
-	Profile           string                                   `json:"profile"`
-	Summary           string                                   `json:"summary"`
-	Tier              AiGetAiLogsDigestOKDigestTier            `json:"tier"`
-	Tokens            AiGetAiLogsDigestOKDigestTokens          `json:"tokens"`
-	ToolCalls         []AiGetAiLogsDigestOKDigestToolCallsItem `json:"tool_calls"`
-}
-
-// GetCadence returns the value of Cadence.
-func (s *AiGetAiLogsDigestOKDigest) GetCadence() string {
-	return s.Cadence
-}
-
-// GetEmpty returns the value of Empty.
-func (s *AiGetAiLogsDigestOKDigest) GetEmpty() bool {
-	return s.Empty
-}
-
-// GetGeneratedAt returns the value of GeneratedAt.
-func (s *AiGetAiLogsDigestOKDigest) GetGeneratedAt() time.Time {
-	return s.GeneratedAt
-}
-
-// GetItems returns the value of Items.
-func (s *AiGetAiLogsDigestOKDigest) GetItems() []AiGetAiLogsDigestOKDigestItemsItem {
-	return s.Items
-}
-
-// GetMemoriesSuggested returns the value of MemoriesSuggested.
-func (s *AiGetAiLogsDigestOKDigest) GetMemoriesSuggested() int {
-	return s.MemoriesSuggested
-}
-
-// GetModel returns the value of Model.
-func (s *AiGetAiLogsDigestOKDigest) GetModel() string {
-	return s.Model
-}
-
-// GetProfile returns the value of Profile.
-func (s *AiGetAiLogsDigestOKDigest) GetProfile() string {
-	return s.Profile
-}
-
-// GetSummary returns the value of Summary.
-func (s *AiGetAiLogsDigestOKDigest) GetSummary() string {
-	return s.Summary
-}
-
-// GetTier returns the value of Tier.
-func (s *AiGetAiLogsDigestOKDigest) GetTier() AiGetAiLogsDigestOKDigestTier {
-	return s.Tier
-}
-
-// GetTokens returns the value of Tokens.
-func (s *AiGetAiLogsDigestOKDigest) GetTokens() AiGetAiLogsDigestOKDigestTokens {
-	return s.Tokens
-}
-
-// GetToolCalls returns the value of ToolCalls.
-func (s *AiGetAiLogsDigestOKDigest) GetToolCalls() []AiGetAiLogsDigestOKDigestToolCallsItem {
-	return s.ToolCalls
-}
-
-// SetCadence sets the value of Cadence.
-func (s *AiGetAiLogsDigestOKDigest) SetCadence(val string) {
-	s.Cadence = val
-}
-
-// SetEmpty sets the value of Empty.
-func (s *AiGetAiLogsDigestOKDigest) SetEmpty(val bool) {
-	s.Empty = val
-}
-
-// SetGeneratedAt sets the value of GeneratedAt.
-func (s *AiGetAiLogsDigestOKDigest) SetGeneratedAt(val time.Time) {
-	s.GeneratedAt = val
-}
-
-// SetItems sets the value of Items.
-func (s *AiGetAiLogsDigestOKDigest) SetItems(val []AiGetAiLogsDigestOKDigestItemsItem) {
-	s.Items = val
-}
-
-// SetMemoriesSuggested sets the value of MemoriesSuggested.
-func (s *AiGetAiLogsDigestOKDigest) SetMemoriesSuggested(val int) {
-	s.MemoriesSuggested = val
-}
-
-// SetModel sets the value of Model.
-func (s *AiGetAiLogsDigestOKDigest) SetModel(val string) {
-	s.Model = val
-}
-
-// SetProfile sets the value of Profile.
-func (s *AiGetAiLogsDigestOKDigest) SetProfile(val string) {
-	s.Profile = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *AiGetAiLogsDigestOKDigest) SetSummary(val string) {
-	s.Summary = val
-}
-
-// SetTier sets the value of Tier.
-func (s *AiGetAiLogsDigestOKDigest) SetTier(val AiGetAiLogsDigestOKDigestTier) {
-	s.Tier = val
-}
-
-// SetTokens sets the value of Tokens.
-func (s *AiGetAiLogsDigestOKDigest) SetTokens(val AiGetAiLogsDigestOKDigestTokens) {
-	s.Tokens = val
-}
-
-// SetToolCalls sets the value of ToolCalls.
-func (s *AiGetAiLogsDigestOKDigest) SetToolCalls(val []AiGetAiLogsDigestOKDigestToolCallsItem) {
-	s.ToolCalls = val
-}
-
-type AiGetAiLogsDigestOKDigestItemsItem struct {
-	AssetID        OptString                                  `json:"asset_id"`
-	Evidence       []string                                   `json:"evidence"`
-	Recommendation string                                     `json:"recommendation"`
-	Severity       AiGetAiLogsDigestOKDigestItemsItemSeverity `json:"severity"`
-	Title          string                                     `json:"title"`
-}
-
-// GetAssetID returns the value of AssetID.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) GetAssetID() OptString {
-	return s.AssetID
-}
-
-// GetEvidence returns the value of Evidence.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) GetEvidence() []string {
-	return s.Evidence
-}
-
-// GetRecommendation returns the value of Recommendation.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) GetRecommendation() string {
-	return s.Recommendation
-}
-
-// GetSeverity returns the value of Severity.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) GetSeverity() AiGetAiLogsDigestOKDigestItemsItemSeverity {
-	return s.Severity
-}
-
-// GetTitle returns the value of Title.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) GetTitle() string {
-	return s.Title
-}
-
-// SetAssetID sets the value of AssetID.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) SetAssetID(val OptString) {
-	s.AssetID = val
-}
-
-// SetEvidence sets the value of Evidence.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) SetEvidence(val []string) {
-	s.Evidence = val
-}
-
-// SetRecommendation sets the value of Recommendation.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) SetRecommendation(val string) {
-	s.Recommendation = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) SetSeverity(val AiGetAiLogsDigestOKDigestItemsItemSeverity) {
-	s.Severity = val
-}
-
-// SetTitle sets the value of Title.
-func (s *AiGetAiLogsDigestOKDigestItemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-type AiGetAiLogsDigestOKDigestItemsItemSeverity string
-
-const (
-	AiGetAiLogsDigestOKDigestItemsItemSeverityHigh   AiGetAiLogsDigestOKDigestItemsItemSeverity = "high"
-	AiGetAiLogsDigestOKDigestItemsItemSeverityMedium AiGetAiLogsDigestOKDigestItemsItemSeverity = "medium"
-	AiGetAiLogsDigestOKDigestItemsItemSeverityInfo   AiGetAiLogsDigestOKDigestItemsItemSeverity = "info"
-)
-
-// AllValues returns all AiGetAiLogsDigestOKDigestItemsItemSeverity values.
-func (AiGetAiLogsDigestOKDigestItemsItemSeverity) AllValues() []AiGetAiLogsDigestOKDigestItemsItemSeverity {
-	return []AiGetAiLogsDigestOKDigestItemsItemSeverity{
-		AiGetAiLogsDigestOKDigestItemsItemSeverityHigh,
-		AiGetAiLogsDigestOKDigestItemsItemSeverityMedium,
-		AiGetAiLogsDigestOKDigestItemsItemSeverityInfo,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiLogsDigestOKDigestItemsItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityHigh:
-		return []byte(s), nil
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityMedium:
-		return []byte(s), nil
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityInfo:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiLogsDigestOKDigestItemsItemSeverity) UnmarshalText(data []byte) error {
-	switch AiGetAiLogsDigestOKDigestItemsItemSeverity(data) {
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityHigh:
-		*s = AiGetAiLogsDigestOKDigestItemsItemSeverityHigh
-		return nil
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityMedium:
-		*s = AiGetAiLogsDigestOKDigestItemsItemSeverityMedium
-		return nil
-	case AiGetAiLogsDigestOKDigestItemsItemSeverityInfo:
-		*s = AiGetAiLogsDigestOKDigestItemsItemSeverityInfo
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiLogsDigestOKDigestTier string
-
-const (
-	AiGetAiLogsDigestOKDigestTierMin AiGetAiLogsDigestOKDigestTier = "min"
-	AiGetAiLogsDigestOKDigestTierMed AiGetAiLogsDigestOKDigestTier = "med"
-	AiGetAiLogsDigestOKDigestTierMax AiGetAiLogsDigestOKDigestTier = "max"
-)
-
-// AllValues returns all AiGetAiLogsDigestOKDigestTier values.
-func (AiGetAiLogsDigestOKDigestTier) AllValues() []AiGetAiLogsDigestOKDigestTier {
-	return []AiGetAiLogsDigestOKDigestTier{
-		AiGetAiLogsDigestOKDigestTierMin,
-		AiGetAiLogsDigestOKDigestTierMed,
-		AiGetAiLogsDigestOKDigestTierMax,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiLogsDigestOKDigestTier) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiLogsDigestOKDigestTierMin:
-		return []byte(s), nil
-	case AiGetAiLogsDigestOKDigestTierMed:
-		return []byte(s), nil
-	case AiGetAiLogsDigestOKDigestTierMax:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiLogsDigestOKDigestTier) UnmarshalText(data []byte) error {
-	switch AiGetAiLogsDigestOKDigestTier(data) {
-	case AiGetAiLogsDigestOKDigestTierMin:
-		*s = AiGetAiLogsDigestOKDigestTierMin
-		return nil
-	case AiGetAiLogsDigestOKDigestTierMed:
-		*s = AiGetAiLogsDigestOKDigestTierMed
-		return nil
-	case AiGetAiLogsDigestOKDigestTierMax:
-		*s = AiGetAiLogsDigestOKDigestTierMax
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiLogsDigestOKDigestTokens struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
-}
-
-// GetInput returns the value of Input.
-func (s *AiGetAiLogsDigestOKDigestTokens) GetInput() int {
-	return s.Input
-}
-
-// GetOutput returns the value of Output.
-func (s *AiGetAiLogsDigestOKDigestTokens) GetOutput() int {
-	return s.Output
-}
-
-// SetInput sets the value of Input.
-func (s *AiGetAiLogsDigestOKDigestTokens) SetInput(val int) {
-	s.Input = val
-}
-
-// SetOutput sets the value of Output.
-func (s *AiGetAiLogsDigestOKDigestTokens) SetOutput(val int) {
-	s.Output = val
-}
-
-type AiGetAiLogsDigestOKDigestToolCallsItem struct {
-	Args   string `json:"args"`
-	Result string `json:"result"`
-	Tool   string `json:"tool"`
-}
-
-// GetArgs returns the value of Args.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) GetArgs() string {
-	return s.Args
+// GetReason returns the value of Reason.
+func (s *AiGetAiLogsChecksStoryOK) GetReason() string {
+	return s.Reason
 }
 
 // GetResult returns the value of Result.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) GetResult() string {
+func (s *AiGetAiLogsChecksStoryOK) GetResult() NilAiGetAiLogsChecksStoryOKResult {
 	return s.Result
 }
 
-// GetTool returns the value of Tool.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) GetTool() string {
-	return s.Tool
+// GetState returns the value of State.
+func (s *AiGetAiLogsChecksStoryOK) GetState() AiGetAiLogsChecksStoryOKState {
+	return s.State
 }
 
-// SetArgs sets the value of Args.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) SetArgs(val string) {
-	s.Args = val
+// GetStopped returns the value of Stopped.
+func (s *AiGetAiLogsChecksStoryOK) GetStopped() NilAiGetAiLogsChecksStoryOKStopped {
+	return s.Stopped
+}
+
+// SetDueAt sets the value of DueAt.
+func (s *AiGetAiLogsChecksStoryOK) SetDueAt(val NilDateTime) {
+	s.DueAt = val
+}
+
+// SetNoticed sets the value of Noticed.
+func (s *AiGetAiLogsChecksStoryOK) SetNoticed(val []AiGetAiLogsChecksStoryOKNoticedItem) {
+	s.Noticed = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiLogsChecksStoryOK) SetReason(val string) {
+	s.Reason = val
 }
 
 // SetResult sets the value of Result.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) SetResult(val string) {
+func (s *AiGetAiLogsChecksStoryOK) SetResult(val NilAiGetAiLogsChecksStoryOKResult) {
 	s.Result = val
 }
 
-// SetTool sets the value of Tool.
-func (s *AiGetAiLogsDigestOKDigestToolCallsItem) SetTool(val string) {
-	s.Tool = val
+// SetState sets the value of State.
+func (s *AiGetAiLogsChecksStoryOK) SetState(val AiGetAiLogsChecksStoryOKState) {
+	s.State = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiGetAiLogsChecksStoryOK) SetStopped(val NilAiGetAiLogsChecksStoryOKStopped) {
+	s.Stopped = val
+}
+
+type AiGetAiLogsChecksStoryOKNoticedItem struct {
+	At time.Time `json:"at"`
+	// The step of the incident.
+	Key   string                                         `json:"key"`
+	Lines []AiGetAiLogsChecksStoryOKNoticedItemLinesItem `json:"lines"`
+	Says  string                                         `json:"says"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetKey returns the value of Key.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) GetKey() string {
+	return s.Key
+}
+
+// GetLines returns the value of Lines.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) GetLines() []AiGetAiLogsChecksStoryOKNoticedItemLinesItem {
+	return s.Lines
+}
+
+// GetSays returns the value of Says.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) GetSays() string {
+	return s.Says
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetKey sets the value of Key.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLines sets the value of Lines.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) SetLines(val []AiGetAiLogsChecksStoryOKNoticedItemLinesItem) {
+	s.Lines = val
+}
+
+// SetSays sets the value of Says.
+func (s *AiGetAiLogsChecksStoryOKNoticedItem) SetSays(val string) {
+	s.Says = val
+}
+
+type AiGetAiLogsChecksStoryOKNoticedItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiGetAiLogsChecksStoryOKNoticedItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiGetAiLogsChecksStoryOKResult struct {
+	// Steps that came after this check.
+	After int       `json:"after"`
+	At    time.Time `json:"at"`
+	// With unclear: it read everything it asked for and found nothing that shows an attack (no proof that
+	// there was none).
+	FoundNothing bool                                       `json:"found_nothing"`
+	Model        string                                     `json:"model"`
+	NotChecked   []string                                   `json:"not_checked"`
+	Points       []AiGetAiLogsChecksStoryOKResultPointsItem `json:"points"`
+	// At most two sentences of the AI.
+	Text   string `json:"text"`
+	Tokens int    `json:"tokens"`
+	// Null: the incident asks a question, and the AI only says what the logs show about it.
+	Verdict NilAiGetAiLogsChecksStoryOKResultVerdict `json:"verdict"`
+}
+
+// GetAfter returns the value of After.
+func (s *AiGetAiLogsChecksStoryOKResult) GetAfter() int {
+	return s.After
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsChecksStoryOKResult) GetAt() time.Time {
+	return s.At
+}
+
+// GetFoundNothing returns the value of FoundNothing.
+func (s *AiGetAiLogsChecksStoryOKResult) GetFoundNothing() bool {
+	return s.FoundNothing
+}
+
+// GetModel returns the value of Model.
+func (s *AiGetAiLogsChecksStoryOKResult) GetModel() string {
+	return s.Model
+}
+
+// GetNotChecked returns the value of NotChecked.
+func (s *AiGetAiLogsChecksStoryOKResult) GetNotChecked() []string {
+	return s.NotChecked
+}
+
+// GetPoints returns the value of Points.
+func (s *AiGetAiLogsChecksStoryOKResult) GetPoints() []AiGetAiLogsChecksStoryOKResultPointsItem {
+	return s.Points
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsChecksStoryOKResult) GetText() string {
+	return s.Text
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiLogsChecksStoryOKResult) GetTokens() int {
+	return s.Tokens
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *AiGetAiLogsChecksStoryOKResult) GetVerdict() NilAiGetAiLogsChecksStoryOKResultVerdict {
+	return s.Verdict
+}
+
+// SetAfter sets the value of After.
+func (s *AiGetAiLogsChecksStoryOKResult) SetAfter(val int) {
+	s.After = val
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsChecksStoryOKResult) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFoundNothing sets the value of FoundNothing.
+func (s *AiGetAiLogsChecksStoryOKResult) SetFoundNothing(val bool) {
+	s.FoundNothing = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiGetAiLogsChecksStoryOKResult) SetModel(val string) {
+	s.Model = val
+}
+
+// SetNotChecked sets the value of NotChecked.
+func (s *AiGetAiLogsChecksStoryOKResult) SetNotChecked(val []string) {
+	s.NotChecked = val
+}
+
+// SetPoints sets the value of Points.
+func (s *AiGetAiLogsChecksStoryOKResult) SetPoints(val []AiGetAiLogsChecksStoryOKResultPointsItem) {
+	s.Points = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsChecksStoryOKResult) SetText(val string) {
+	s.Text = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiLogsChecksStoryOKResult) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *AiGetAiLogsChecksStoryOKResult) SetVerdict(val NilAiGetAiLogsChecksStoryOKResultVerdict) {
+	s.Verdict = val
+}
+
+type AiGetAiLogsChecksStoryOKResultPointsItem struct {
+	Lines []AiGetAiLogsChecksStoryOKResultPointsItemLinesItem `json:"lines"`
+	Text  string                                              `json:"text"`
+}
+
+// GetLines returns the value of Lines.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItem) GetLines() []AiGetAiLogsChecksStoryOKResultPointsItemLinesItem {
+	return s.Lines
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItem) GetText() string {
+	return s.Text
+}
+
+// SetLines sets the value of Lines.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItem) SetLines(val []AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) {
+	s.Lines = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItem) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiLogsChecksStoryOKResultPointsItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiGetAiLogsChecksStoryOKResultPointsItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiGetAiLogsChecksStoryOKResultVerdict string
+
+const (
+	AiGetAiLogsChecksStoryOKResultVerdictAttack  AiGetAiLogsChecksStoryOKResultVerdict = "attack"
+	AiGetAiLogsChecksStoryOKResultVerdictLikely  AiGetAiLogsChecksStoryOKResultVerdict = "likely"
+	AiGetAiLogsChecksStoryOKResultVerdictUnclear AiGetAiLogsChecksStoryOKResultVerdict = "unclear"
+)
+
+// AllValues returns all AiGetAiLogsChecksStoryOKResultVerdict values.
+func (AiGetAiLogsChecksStoryOKResultVerdict) AllValues() []AiGetAiLogsChecksStoryOKResultVerdict {
+	return []AiGetAiLogsChecksStoryOKResultVerdict{
+		AiGetAiLogsChecksStoryOKResultVerdictAttack,
+		AiGetAiLogsChecksStoryOKResultVerdictLikely,
+		AiGetAiLogsChecksStoryOKResultVerdictUnclear,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsChecksStoryOKResultVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsChecksStoryOKResultVerdictAttack:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKResultVerdictLikely:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKResultVerdictUnclear:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsChecksStoryOKResultVerdict) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsChecksStoryOKResultVerdict(data) {
+	case AiGetAiLogsChecksStoryOKResultVerdictAttack:
+		*s = AiGetAiLogsChecksStoryOKResultVerdictAttack
+		return nil
+	case AiGetAiLogsChecksStoryOKResultVerdictLikely:
+		*s = AiGetAiLogsChecksStoryOKResultVerdictLikely
+		return nil
+	case AiGetAiLogsChecksStoryOKResultVerdictUnclear:
+		*s = AiGetAiLogsChecksStoryOKResultVerdictUnclear
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsChecksStoryOKState string
+
+const (
+	AiGetAiLogsChecksStoryOKStateNone    AiGetAiLogsChecksStoryOKState = "none"
+	AiGetAiLogsChecksStoryOKStateWaiting AiGetAiLogsChecksStoryOKState = "waiting"
+	AiGetAiLogsChecksStoryOKStateRunning AiGetAiLogsChecksStoryOKState = "running"
+	AiGetAiLogsChecksStoryOKStateDone    AiGetAiLogsChecksStoryOKState = "done"
+	AiGetAiLogsChecksStoryOKStateFailed  AiGetAiLogsChecksStoryOKState = "failed"
+)
+
+// AllValues returns all AiGetAiLogsChecksStoryOKState values.
+func (AiGetAiLogsChecksStoryOKState) AllValues() []AiGetAiLogsChecksStoryOKState {
+	return []AiGetAiLogsChecksStoryOKState{
+		AiGetAiLogsChecksStoryOKStateNone,
+		AiGetAiLogsChecksStoryOKStateWaiting,
+		AiGetAiLogsChecksStoryOKStateRunning,
+		AiGetAiLogsChecksStoryOKStateDone,
+		AiGetAiLogsChecksStoryOKStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsChecksStoryOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsChecksStoryOKStateNone:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStateWaiting:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStateRunning:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStateDone:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsChecksStoryOKState) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsChecksStoryOKState(data) {
+	case AiGetAiLogsChecksStoryOKStateNone:
+		*s = AiGetAiLogsChecksStoryOKStateNone
+		return nil
+	case AiGetAiLogsChecksStoryOKStateWaiting:
+		*s = AiGetAiLogsChecksStoryOKStateWaiting
+		return nil
+	case AiGetAiLogsChecksStoryOKStateRunning:
+		*s = AiGetAiLogsChecksStoryOKStateRunning
+		return nil
+	case AiGetAiLogsChecksStoryOKStateDone:
+		*s = AiGetAiLogsChecksStoryOKStateDone
+		return nil
+	case AiGetAiLogsChecksStoryOKStateFailed:
+		*s = AiGetAiLogsChecksStoryOKStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsChecksStoryOKStopped struct {
+	Code  AiGetAiLogsChecksStoryOKStoppedCode `json:"code"`
+	Since NilDateTime                         `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiGetAiLogsChecksStoryOKStopped) GetCode() AiGetAiLogsChecksStoryOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiGetAiLogsChecksStoryOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsChecksStoryOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiGetAiLogsChecksStoryOKStopped) SetCode(val AiGetAiLogsChecksStoryOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiGetAiLogsChecksStoryOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsChecksStoryOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiLogsChecksStoryOKStoppedCode string
+
+const (
+	AiGetAiLogsChecksStoryOKStoppedCodeOff            AiGetAiLogsChecksStoryOKStoppedCode = "off"
+	AiGetAiLogsChecksStoryOKStoppedCodeNoModel        AiGetAiLogsChecksStoryOKStoppedCode = "no_model"
+	AiGetAiLogsChecksStoryOKStoppedCodeInternalOnly   AiGetAiLogsChecksStoryOKStoppedCode = "internal_only"
+	AiGetAiLogsChecksStoryOKStoppedCodeSkillOff       AiGetAiLogsChecksStoryOKStoppedCode = "skill_off"
+	AiGetAiLogsChecksStoryOKStoppedCodeLogsOff        AiGetAiLogsChecksStoryOKStoppedCode = "logs_off"
+	AiGetAiLogsChecksStoryOKStoppedCodeNoSource       AiGetAiLogsChecksStoryOKStoppedCode = "no_source"
+	AiGetAiLogsChecksStoryOKStoppedCodeUntested       AiGetAiLogsChecksStoryOKStoppedCode = "untested"
+	AiGetAiLogsChecksStoryOKStoppedCodeNotGoodEnough  AiGetAiLogsChecksStoryOKStoppedCode = "not_good_enough"
+	AiGetAiLogsChecksStoryOKStoppedCodeTooSlow        AiGetAiLogsChecksStoryOKStoppedCode = "too_slow"
+	AiGetAiLogsChecksStoryOKStoppedCodeReadsTooLittle AiGetAiLogsChecksStoryOKStoppedCode = "reads_too_little"
+	AiGetAiLogsChecksStoryOKStoppedCodePaused         AiGetAiLogsChecksStoryOKStoppedCode = "paused"
+	AiGetAiLogsChecksStoryOKStoppedCodeBudget         AiGetAiLogsChecksStoryOKStoppedCode = "budget"
+	AiGetAiLogsChecksStoryOKStoppedCodeModelFailing   AiGetAiLogsChecksStoryOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiGetAiLogsChecksStoryOKStoppedCode values.
+func (AiGetAiLogsChecksStoryOKStoppedCode) AllValues() []AiGetAiLogsChecksStoryOKStoppedCode {
+	return []AiGetAiLogsChecksStoryOKStoppedCode{
+		AiGetAiLogsChecksStoryOKStoppedCodeOff,
+		AiGetAiLogsChecksStoryOKStoppedCodeNoModel,
+		AiGetAiLogsChecksStoryOKStoppedCodeInternalOnly,
+		AiGetAiLogsChecksStoryOKStoppedCodeSkillOff,
+		AiGetAiLogsChecksStoryOKStoppedCodeLogsOff,
+		AiGetAiLogsChecksStoryOKStoppedCodeNoSource,
+		AiGetAiLogsChecksStoryOKStoppedCodeUntested,
+		AiGetAiLogsChecksStoryOKStoppedCodeNotGoodEnough,
+		AiGetAiLogsChecksStoryOKStoppedCodeTooSlow,
+		AiGetAiLogsChecksStoryOKStoppedCodeReadsTooLittle,
+		AiGetAiLogsChecksStoryOKStoppedCodePaused,
+		AiGetAiLogsChecksStoryOKStoppedCodeBudget,
+		AiGetAiLogsChecksStoryOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsChecksStoryOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsChecksStoryOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsChecksStoryOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsChecksStoryOKStoppedCode(data) {
+	case AiGetAiLogsChecksStoryOKStoppedCodeOff:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeOff
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNoModel:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeNoModel
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeInternalOnly:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeInternalOnly
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeSkillOff:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeSkillOff
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeLogsOff:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeLogsOff
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNoSource:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeNoSource
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeUntested:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeUntested
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeNotGoodEnough:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeNotGoodEnough
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeTooSlow:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeTooSlow
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeReadsTooLittle:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeReadsTooLittle
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodePaused:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodePaused
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeBudget:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeBudget
+		return nil
+	case AiGetAiLogsChecksStoryOKStoppedCodeModelFailing:
+		*s = AiGetAiLogsChecksStoryOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsTestOK struct {
+	Profiles AiGetAiLogsTestOKProfiles `json:"profiles"`
+}
+
+// GetProfiles returns the value of Profiles.
+func (s *AiGetAiLogsTestOK) GetProfiles() AiGetAiLogsTestOKProfiles {
+	return s.Profiles
+}
+
+// SetProfiles sets the value of Profiles.
+func (s *AiGetAiLogsTestOK) SetProfiles(val AiGetAiLogsTestOKProfiles) {
+	s.Profiles = val
+}
+
+type AiGetAiLogsTestOKProfiles map[string]AiGetAiLogsTestOKProfilesItem
+
+func (s *AiGetAiLogsTestOKProfiles) init() AiGetAiLogsTestOKProfiles {
+	m := *s
+	if m == nil {
+		m = map[string]AiGetAiLogsTestOKProfilesItem{}
+		*s = m
+	}
+	return m
+}
+
+// Is this model good enough to watch the logs: break-ins it called and ordinary days it left alone, of
+// a small test.
+type AiGetAiLogsTestOKProfilesItem struct {
+	At         NilDateTime                        `json:"at"`
+	Attacks    int                                `json:"attacks"`
+	Caught     int                                `json:"caught"`
+	FalseCalls int                                `json:"false_calls"`
+	Ordinary   int                                `json:"ordinary"`
+	State      AiGetAiLogsTestOKProfilesItemState `json:"state"`
+	// The result as one sentence, with what to do.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsTestOKProfilesItem) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetAttacks returns the value of Attacks.
+func (s *AiGetAiLogsTestOKProfilesItem) GetAttacks() int {
+	return s.Attacks
+}
+
+// GetCaught returns the value of Caught.
+func (s *AiGetAiLogsTestOKProfilesItem) GetCaught() int {
+	return s.Caught
+}
+
+// GetFalseCalls returns the value of FalseCalls.
+func (s *AiGetAiLogsTestOKProfilesItem) GetFalseCalls() int {
+	return s.FalseCalls
+}
+
+// GetOrdinary returns the value of Ordinary.
+func (s *AiGetAiLogsTestOKProfilesItem) GetOrdinary() int {
+	return s.Ordinary
+}
+
+// GetState returns the value of State.
+func (s *AiGetAiLogsTestOKProfilesItem) GetState() AiGetAiLogsTestOKProfilesItemState {
+	return s.State
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsTestOKProfilesItem) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsTestOKProfilesItem) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetAttacks sets the value of Attacks.
+func (s *AiGetAiLogsTestOKProfilesItem) SetAttacks(val int) {
+	s.Attacks = val
+}
+
+// SetCaught sets the value of Caught.
+func (s *AiGetAiLogsTestOKProfilesItem) SetCaught(val int) {
+	s.Caught = val
+}
+
+// SetFalseCalls sets the value of FalseCalls.
+func (s *AiGetAiLogsTestOKProfilesItem) SetFalseCalls(val int) {
+	s.FalseCalls = val
+}
+
+// SetOrdinary sets the value of Ordinary.
+func (s *AiGetAiLogsTestOKProfilesItem) SetOrdinary(val int) {
+	s.Ordinary = val
+}
+
+// SetState sets the value of State.
+func (s *AiGetAiLogsTestOKProfilesItem) SetState(val AiGetAiLogsTestOKProfilesItemState) {
+	s.State = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsTestOKProfilesItem) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiLogsTestOKProfilesItemState string
+
+const (
+	AiGetAiLogsTestOKProfilesItemStateNotRun         AiGetAiLogsTestOKProfilesItemState = "not_run"
+	AiGetAiLogsTestOKProfilesItemStateRunning        AiGetAiLogsTestOKProfilesItemState = "running"
+	AiGetAiLogsTestOKProfilesItemStatePassed         AiGetAiLogsTestOKProfilesItemState = "passed"
+	AiGetAiLogsTestOKProfilesItemStateFailed         AiGetAiLogsTestOKProfilesItemState = "failed"
+	AiGetAiLogsTestOKProfilesItemStateTooSlow        AiGetAiLogsTestOKProfilesItemState = "too_slow"
+	AiGetAiLogsTestOKProfilesItemStateReadsTooLittle AiGetAiLogsTestOKProfilesItemState = "reads_too_little"
+)
+
+// AllValues returns all AiGetAiLogsTestOKProfilesItemState values.
+func (AiGetAiLogsTestOKProfilesItemState) AllValues() []AiGetAiLogsTestOKProfilesItemState {
+	return []AiGetAiLogsTestOKProfilesItemState{
+		AiGetAiLogsTestOKProfilesItemStateNotRun,
+		AiGetAiLogsTestOKProfilesItemStateRunning,
+		AiGetAiLogsTestOKProfilesItemStatePassed,
+		AiGetAiLogsTestOKProfilesItemStateFailed,
+		AiGetAiLogsTestOKProfilesItemStateTooSlow,
+		AiGetAiLogsTestOKProfilesItemStateReadsTooLittle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsTestOKProfilesItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsTestOKProfilesItemStateNotRun:
+		return []byte(s), nil
+	case AiGetAiLogsTestOKProfilesItemStateRunning:
+		return []byte(s), nil
+	case AiGetAiLogsTestOKProfilesItemStatePassed:
+		return []byte(s), nil
+	case AiGetAiLogsTestOKProfilesItemStateFailed:
+		return []byte(s), nil
+	case AiGetAiLogsTestOKProfilesItemStateTooSlow:
+		return []byte(s), nil
+	case AiGetAiLogsTestOKProfilesItemStateReadsTooLittle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsTestOKProfilesItemState) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsTestOKProfilesItemState(data) {
+	case AiGetAiLogsTestOKProfilesItemStateNotRun:
+		*s = AiGetAiLogsTestOKProfilesItemStateNotRun
+		return nil
+	case AiGetAiLogsTestOKProfilesItemStateRunning:
+		*s = AiGetAiLogsTestOKProfilesItemStateRunning
+		return nil
+	case AiGetAiLogsTestOKProfilesItemStatePassed:
+		*s = AiGetAiLogsTestOKProfilesItemStatePassed
+		return nil
+	case AiGetAiLogsTestOKProfilesItemStateFailed:
+		*s = AiGetAiLogsTestOKProfilesItemStateFailed
+		return nil
+	case AiGetAiLogsTestOKProfilesItemStateTooSlow:
+		*s = AiGetAiLogsTestOKProfilesItemStateTooSlow
+		return nil
+	case AiGetAiLogsTestOKProfilesItemStateReadsTooLittle:
+		*s = AiGetAiLogsTestOKProfilesItemStateReadsTooLittle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsWatchOK struct {
+	// A look is running, or starts in a moment because a person asked for it.
+	Busy bool `json:"busy"`
+	// Serious things the AI noticed today that opened no incident, because enough were opened today: a
+	// person reads them in the notes.
+	HeldBack int `json:"held_back"`
+	// The last finished look.
+	Last NilAiGetAiLogsWatchOKLast `json:"last"`
+	// How many this month's budget allows a day now.
+	LooksADay  int                           `json:"looks_a_day"`
+	LooksToday int                           `json:"looks_today"`
+	Model      NilString                     `json:"model"`
+	NextAt     NilDateTime                   `json:"next_at"`
+	Notes      []AiGetAiLogsWatchOKNotesItem `json:"notes"`
+	// The switch "Let the AI read log lines".
+	On bool `json:"on"`
+	// The last look was tried and got no answer that could be used; the box tries again at this time.
+	// Null: none waits for that.
+	Retry   NilAiGetAiLogsWatchOKRetry   `json:"retry"`
+	Stopped NilAiGetAiLogsWatchOKStopped `json:"stopped"`
+	// What watching takes a month at this pace.
+	TokensAMonth int `json:"tokens_a_month"`
+	Total        int `json:"total"`
+	// New things that wait for the next look.
+	Waiting int `json:"waiting"`
+}
+
+// GetBusy returns the value of Busy.
+func (s *AiGetAiLogsWatchOK) GetBusy() bool {
+	return s.Busy
+}
+
+// GetHeldBack returns the value of HeldBack.
+func (s *AiGetAiLogsWatchOK) GetHeldBack() int {
+	return s.HeldBack
+}
+
+// GetLast returns the value of Last.
+func (s *AiGetAiLogsWatchOK) GetLast() NilAiGetAiLogsWatchOKLast {
+	return s.Last
+}
+
+// GetLooksADay returns the value of LooksADay.
+func (s *AiGetAiLogsWatchOK) GetLooksADay() int {
+	return s.LooksADay
+}
+
+// GetLooksToday returns the value of LooksToday.
+func (s *AiGetAiLogsWatchOK) GetLooksToday() int {
+	return s.LooksToday
+}
+
+// GetModel returns the value of Model.
+func (s *AiGetAiLogsWatchOK) GetModel() NilString {
+	return s.Model
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *AiGetAiLogsWatchOK) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetNotes returns the value of Notes.
+func (s *AiGetAiLogsWatchOK) GetNotes() []AiGetAiLogsWatchOKNotesItem {
+	return s.Notes
+}
+
+// GetOn returns the value of On.
+func (s *AiGetAiLogsWatchOK) GetOn() bool {
+	return s.On
+}
+
+// GetRetry returns the value of Retry.
+func (s *AiGetAiLogsWatchOK) GetRetry() NilAiGetAiLogsWatchOKRetry {
+	return s.Retry
+}
+
+// GetStopped returns the value of Stopped.
+func (s *AiGetAiLogsWatchOK) GetStopped() NilAiGetAiLogsWatchOKStopped {
+	return s.Stopped
+}
+
+// GetTokensAMonth returns the value of TokensAMonth.
+func (s *AiGetAiLogsWatchOK) GetTokensAMonth() int {
+	return s.TokensAMonth
+}
+
+// GetTotal returns the value of Total.
+func (s *AiGetAiLogsWatchOK) GetTotal() int {
+	return s.Total
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *AiGetAiLogsWatchOK) GetWaiting() int {
+	return s.Waiting
+}
+
+// SetBusy sets the value of Busy.
+func (s *AiGetAiLogsWatchOK) SetBusy(val bool) {
+	s.Busy = val
+}
+
+// SetHeldBack sets the value of HeldBack.
+func (s *AiGetAiLogsWatchOK) SetHeldBack(val int) {
+	s.HeldBack = val
+}
+
+// SetLast sets the value of Last.
+func (s *AiGetAiLogsWatchOK) SetLast(val NilAiGetAiLogsWatchOKLast) {
+	s.Last = val
+}
+
+// SetLooksADay sets the value of LooksADay.
+func (s *AiGetAiLogsWatchOK) SetLooksADay(val int) {
+	s.LooksADay = val
+}
+
+// SetLooksToday sets the value of LooksToday.
+func (s *AiGetAiLogsWatchOK) SetLooksToday(val int) {
+	s.LooksToday = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiGetAiLogsWatchOK) SetModel(val NilString) {
+	s.Model = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *AiGetAiLogsWatchOK) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetNotes sets the value of Notes.
+func (s *AiGetAiLogsWatchOK) SetNotes(val []AiGetAiLogsWatchOKNotesItem) {
+	s.Notes = val
+}
+
+// SetOn sets the value of On.
+func (s *AiGetAiLogsWatchOK) SetOn(val bool) {
+	s.On = val
+}
+
+// SetRetry sets the value of Retry.
+func (s *AiGetAiLogsWatchOK) SetRetry(val NilAiGetAiLogsWatchOKRetry) {
+	s.Retry = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiGetAiLogsWatchOK) SetStopped(val NilAiGetAiLogsWatchOKStopped) {
+	s.Stopped = val
+}
+
+// SetTokensAMonth sets the value of TokensAMonth.
+func (s *AiGetAiLogsWatchOK) SetTokensAMonth(val int) {
+	s.TokensAMonth = val
+}
+
+// SetTotal sets the value of Total.
+func (s *AiGetAiLogsWatchOK) SetTotal(val int) {
+	s.Total = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *AiGetAiLogsWatchOK) SetWaiting(val int) {
+	s.Waiting = val
+}
+
+type AiGetAiLogsWatchOKLast struct {
+	At     time.Time `json:"at"`
+	Called bool      `json:"called"`
+	Read   int       `json:"read"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsWatchOKLast) GetAt() time.Time {
+	return s.At
+}
+
+// GetCalled returns the value of Called.
+func (s *AiGetAiLogsWatchOKLast) GetCalled() bool {
+	return s.Called
+}
+
+// GetRead returns the value of Read.
+func (s *AiGetAiLogsWatchOKLast) GetRead() int {
+	return s.Read
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsWatchOKLast) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCalled sets the value of Called.
+func (s *AiGetAiLogsWatchOKLast) SetCalled(val bool) {
+	s.Called = val
+}
+
+// SetRead sets the value of Read.
+func (s *AiGetAiLogsWatchOKLast) SetRead(val int) {
+	s.Read = val
+}
+
+type AiGetAiLogsWatchOKNotesItem struct {
+	At time.Time `json:"at"`
+	// The person who pressed "Look now"; null: the box looked by itself.
+	By   NilString                          `json:"by"`
+	Call NilAiGetAiLogsWatchOKNotesItemCall `json:"call"`
+	ID   string                             `json:"id"`
+	// The harmless explanation the AI sees; empty: none.
+	Innocent   string                                 `json:"innocent"`
+	Lines      []AiGetAiLogsWatchOKNotesItemLinesItem `json:"lines"`
+	Model      string                                 `json:"model"`
+	NotChecked []string                               `json:"not_checked"`
+	// What came of it: told = part of an incident; the others say why nothing new was told; null: it
+	// called nobody.
+	Outcome NilAiGetAiLogsWatchOKNotesItemOutcome `json:"outcome"`
+	// The same as one sentence of the box.
+	OutcomeText string `json:"outcome_text"`
+	// New things the look had before it.
+	Read int `json:"read"`
+	// Failed: why, as one sentence.
+	Reason string `json:"reason"`
+	// What the AI thinks, in its own words (at most 300 characters); shown as the AI's, never sent
+	// anywhere.
+	Says string `json:"says"`
+	// Names of the sources they came from.
+	Sources []string                         `json:"sources"`
+	State   AiGetAiLogsWatchOKNotesItemState `json:"state"`
+	// /incidents/ opens the incident it is part of.
+	Story NilString `json:"story"`
+	// Charged tokens: cached input counts one tenth.
+	Tokens int `json:"tokens"`
+	// A line in this look held words addressed to an AI.
+	TriedToInstruct bool                               `json:"tried_to_instruct"`
+	What            NilAiGetAiLogsWatchOKNotesItemWhat `json:"what"`
+	// Whom it is about, taken by the box from the lines.
+	Who NilString `json:"who"`
+	// Lines a rule of the company kept from the AI.
+	Withheld int `json:"withheld"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsWatchOKNotesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *AiGetAiLogsWatchOKNotesItem) GetBy() NilString {
+	return s.By
+}
+
+// GetCall returns the value of Call.
+func (s *AiGetAiLogsWatchOKNotesItem) GetCall() NilAiGetAiLogsWatchOKNotesItemCall {
+	return s.Call
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiLogsWatchOKNotesItem) GetID() string {
+	return s.ID
+}
+
+// GetInnocent returns the value of Innocent.
+func (s *AiGetAiLogsWatchOKNotesItem) GetInnocent() string {
+	return s.Innocent
+}
+
+// GetLines returns the value of Lines.
+func (s *AiGetAiLogsWatchOKNotesItem) GetLines() []AiGetAiLogsWatchOKNotesItemLinesItem {
+	return s.Lines
+}
+
+// GetModel returns the value of Model.
+func (s *AiGetAiLogsWatchOKNotesItem) GetModel() string {
+	return s.Model
+}
+
+// GetNotChecked returns the value of NotChecked.
+func (s *AiGetAiLogsWatchOKNotesItem) GetNotChecked() []string {
+	return s.NotChecked
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *AiGetAiLogsWatchOKNotesItem) GetOutcome() NilAiGetAiLogsWatchOKNotesItemOutcome {
+	return s.Outcome
+}
+
+// GetOutcomeText returns the value of OutcomeText.
+func (s *AiGetAiLogsWatchOKNotesItem) GetOutcomeText() string {
+	return s.OutcomeText
+}
+
+// GetRead returns the value of Read.
+func (s *AiGetAiLogsWatchOKNotesItem) GetRead() int {
+	return s.Read
+}
+
+// GetReason returns the value of Reason.
+func (s *AiGetAiLogsWatchOKNotesItem) GetReason() string {
+	return s.Reason
+}
+
+// GetSays returns the value of Says.
+func (s *AiGetAiLogsWatchOKNotesItem) GetSays() string {
+	return s.Says
+}
+
+// GetSources returns the value of Sources.
+func (s *AiGetAiLogsWatchOKNotesItem) GetSources() []string {
+	return s.Sources
+}
+
+// GetState returns the value of State.
+func (s *AiGetAiLogsWatchOKNotesItem) GetState() AiGetAiLogsWatchOKNotesItemState {
+	return s.State
+}
+
+// GetStory returns the value of Story.
+func (s *AiGetAiLogsWatchOKNotesItem) GetStory() NilString {
+	return s.Story
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiLogsWatchOKNotesItem) GetTokens() int {
+	return s.Tokens
+}
+
+// GetTriedToInstruct returns the value of TriedToInstruct.
+func (s *AiGetAiLogsWatchOKNotesItem) GetTriedToInstruct() bool {
+	return s.TriedToInstruct
+}
+
+// GetWhat returns the value of What.
+func (s *AiGetAiLogsWatchOKNotesItem) GetWhat() NilAiGetAiLogsWatchOKNotesItemWhat {
+	return s.What
+}
+
+// GetWho returns the value of Who.
+func (s *AiGetAiLogsWatchOKNotesItem) GetWho() NilString {
+	return s.Who
+}
+
+// GetWithheld returns the value of Withheld.
+func (s *AiGetAiLogsWatchOKNotesItem) GetWithheld() int {
+	return s.Withheld
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsWatchOKNotesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *AiGetAiLogsWatchOKNotesItem) SetBy(val NilString) {
+	s.By = val
+}
+
+// SetCall sets the value of Call.
+func (s *AiGetAiLogsWatchOKNotesItem) SetCall(val NilAiGetAiLogsWatchOKNotesItemCall) {
+	s.Call = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiLogsWatchOKNotesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetInnocent sets the value of Innocent.
+func (s *AiGetAiLogsWatchOKNotesItem) SetInnocent(val string) {
+	s.Innocent = val
+}
+
+// SetLines sets the value of Lines.
+func (s *AiGetAiLogsWatchOKNotesItem) SetLines(val []AiGetAiLogsWatchOKNotesItemLinesItem) {
+	s.Lines = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiGetAiLogsWatchOKNotesItem) SetModel(val string) {
+	s.Model = val
+}
+
+// SetNotChecked sets the value of NotChecked.
+func (s *AiGetAiLogsWatchOKNotesItem) SetNotChecked(val []string) {
+	s.NotChecked = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *AiGetAiLogsWatchOKNotesItem) SetOutcome(val NilAiGetAiLogsWatchOKNotesItemOutcome) {
+	s.Outcome = val
+}
+
+// SetOutcomeText sets the value of OutcomeText.
+func (s *AiGetAiLogsWatchOKNotesItem) SetOutcomeText(val string) {
+	s.OutcomeText = val
+}
+
+// SetRead sets the value of Read.
+func (s *AiGetAiLogsWatchOKNotesItem) SetRead(val int) {
+	s.Read = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiLogsWatchOKNotesItem) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetSays sets the value of Says.
+func (s *AiGetAiLogsWatchOKNotesItem) SetSays(val string) {
+	s.Says = val
+}
+
+// SetSources sets the value of Sources.
+func (s *AiGetAiLogsWatchOKNotesItem) SetSources(val []string) {
+	s.Sources = val
+}
+
+// SetState sets the value of State.
+func (s *AiGetAiLogsWatchOKNotesItem) SetState(val AiGetAiLogsWatchOKNotesItemState) {
+	s.State = val
+}
+
+// SetStory sets the value of Story.
+func (s *AiGetAiLogsWatchOKNotesItem) SetStory(val NilString) {
+	s.Story = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiLogsWatchOKNotesItem) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// SetTriedToInstruct sets the value of TriedToInstruct.
+func (s *AiGetAiLogsWatchOKNotesItem) SetTriedToInstruct(val bool) {
+	s.TriedToInstruct = val
+}
+
+// SetWhat sets the value of What.
+func (s *AiGetAiLogsWatchOKNotesItem) SetWhat(val NilAiGetAiLogsWatchOKNotesItemWhat) {
+	s.What = val
+}
+
+// SetWho sets the value of Who.
+func (s *AiGetAiLogsWatchOKNotesItem) SetWho(val NilString) {
+	s.Who = val
+}
+
+// SetWithheld sets the value of Withheld.
+func (s *AiGetAiLogsWatchOKNotesItem) SetWithheld(val int) {
+	s.Withheld = val
+}
+
+type AiGetAiLogsWatchOKNotesItemCall string
+
+const (
+	AiGetAiLogsWatchOKNotesItemCallNow   AiGetAiLogsWatchOKNotesItemCall = "now"
+	AiGetAiLogsWatchOKNotesItemCallToday AiGetAiLogsWatchOKNotesItemCall = "today"
+	AiGetAiLogsWatchOKNotesItemCallNo    AiGetAiLogsWatchOKNotesItemCall = "no"
+)
+
+// AllValues returns all AiGetAiLogsWatchOKNotesItemCall values.
+func (AiGetAiLogsWatchOKNotesItemCall) AllValues() []AiGetAiLogsWatchOKNotesItemCall {
+	return []AiGetAiLogsWatchOKNotesItemCall{
+		AiGetAiLogsWatchOKNotesItemCallNow,
+		AiGetAiLogsWatchOKNotesItemCallToday,
+		AiGetAiLogsWatchOKNotesItemCallNo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsWatchOKNotesItemCall) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsWatchOKNotesItemCallNow:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemCallToday:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemCallNo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsWatchOKNotesItemCall) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsWatchOKNotesItemCall(data) {
+	case AiGetAiLogsWatchOKNotesItemCallNow:
+		*s = AiGetAiLogsWatchOKNotesItemCallNow
+		return nil
+	case AiGetAiLogsWatchOKNotesItemCallToday:
+		*s = AiGetAiLogsWatchOKNotesItemCallToday
+		return nil
+	case AiGetAiLogsWatchOKNotesItemCallNo:
+		*s = AiGetAiLogsWatchOKNotesItemCallNo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsWatchOKNotesItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiGetAiLogsWatchOKNotesItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiGetAiLogsWatchOKNotesItemOutcome string
+
+const (
+	AiGetAiLogsWatchOKNotesItemOutcomeTold     AiGetAiLogsWatchOKNotesItemOutcome = "told"
+	AiGetAiLogsWatchOKNotesItemOutcomeKnown    AiGetAiLogsWatchOKNotesItemOutcome = "known"
+	AiGetAiLogsWatchOKNotesItemOutcomeResolved AiGetAiLogsWatchOKNotesItemOutcome = "resolved"
+	AiGetAiLogsWatchOKNotesItemOutcomeExpected AiGetAiLogsWatchOKNotesItemOutcome = "expected"
+	AiGetAiLogsWatchOKNotesItemOutcomeLimit    AiGetAiLogsWatchOKNotesItemOutcome = "limit"
+	AiGetAiLogsWatchOKNotesItemOutcomeNoLine   AiGetAiLogsWatchOKNotesItemOutcome = "no_line"
+)
+
+// AllValues returns all AiGetAiLogsWatchOKNotesItemOutcome values.
+func (AiGetAiLogsWatchOKNotesItemOutcome) AllValues() []AiGetAiLogsWatchOKNotesItemOutcome {
+	return []AiGetAiLogsWatchOKNotesItemOutcome{
+		AiGetAiLogsWatchOKNotesItemOutcomeTold,
+		AiGetAiLogsWatchOKNotesItemOutcomeKnown,
+		AiGetAiLogsWatchOKNotesItemOutcomeResolved,
+		AiGetAiLogsWatchOKNotesItemOutcomeExpected,
+		AiGetAiLogsWatchOKNotesItemOutcomeLimit,
+		AiGetAiLogsWatchOKNotesItemOutcomeNoLine,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsWatchOKNotesItemOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsWatchOKNotesItemOutcomeTold:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeKnown:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeResolved:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeExpected:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeLimit:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeNoLine:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsWatchOKNotesItemOutcome) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsWatchOKNotesItemOutcome(data) {
+	case AiGetAiLogsWatchOKNotesItemOutcomeTold:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeTold
+		return nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeKnown:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeKnown
+		return nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeResolved:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeResolved
+		return nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeExpected:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeExpected
+		return nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeLimit:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeLimit
+		return nil
+	case AiGetAiLogsWatchOKNotesItemOutcomeNoLine:
+		*s = AiGetAiLogsWatchOKNotesItemOutcomeNoLine
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsWatchOKNotesItemState string
+
+const (
+	AiGetAiLogsWatchOKNotesItemStateDone   AiGetAiLogsWatchOKNotesItemState = "done"
+	AiGetAiLogsWatchOKNotesItemStateFailed AiGetAiLogsWatchOKNotesItemState = "failed"
+)
+
+// AllValues returns all AiGetAiLogsWatchOKNotesItemState values.
+func (AiGetAiLogsWatchOKNotesItemState) AllValues() []AiGetAiLogsWatchOKNotesItemState {
+	return []AiGetAiLogsWatchOKNotesItemState{
+		AiGetAiLogsWatchOKNotesItemStateDone,
+		AiGetAiLogsWatchOKNotesItemStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsWatchOKNotesItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsWatchOKNotesItemStateDone:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsWatchOKNotesItemState) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsWatchOKNotesItemState(data) {
+	case AiGetAiLogsWatchOKNotesItemStateDone:
+		*s = AiGetAiLogsWatchOKNotesItemStateDone
+		return nil
+	case AiGetAiLogsWatchOKNotesItemStateFailed:
+		*s = AiGetAiLogsWatchOKNotesItemStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsWatchOKNotesItemWhat string
+
+const (
+	AiGetAiLogsWatchOKNotesItemWhatBreakIn           AiGetAiLogsWatchOKNotesItemWhat = "break_in"
+	AiGetAiLogsWatchOKNotesItemWhatTakeover          AiGetAiLogsWatchOKNotesItemWhat = "takeover"
+	AiGetAiLogsWatchOKNotesItemWhatDataLeaving       AiGetAiLogsWatchOKNotesItemWhat = "data_leaving"
+	AiGetAiLogsWatchOKNotesItemWhatMalware           AiGetAiLogsWatchOKNotesItemWhat = "malware"
+	AiGetAiLogsWatchOKNotesItemWhatLoggingOff        AiGetAiLogsWatchOKNotesItemWhat = "logging_off"
+	AiGetAiLogsWatchOKNotesItemWhatUnconfirmedChange AiGetAiLogsWatchOKNotesItemWhat = "unconfirmed_change"
+	AiGetAiLogsWatchOKNotesItemWhatPolicy            AiGetAiLogsWatchOKNotesItemWhat = "policy"
+	AiGetAiLogsWatchOKNotesItemWhatFault             AiGetAiLogsWatchOKNotesItemWhat = "fault"
+	AiGetAiLogsWatchOKNotesItemWhatNothing           AiGetAiLogsWatchOKNotesItemWhat = "nothing"
+)
+
+// AllValues returns all AiGetAiLogsWatchOKNotesItemWhat values.
+func (AiGetAiLogsWatchOKNotesItemWhat) AllValues() []AiGetAiLogsWatchOKNotesItemWhat {
+	return []AiGetAiLogsWatchOKNotesItemWhat{
+		AiGetAiLogsWatchOKNotesItemWhatBreakIn,
+		AiGetAiLogsWatchOKNotesItemWhatTakeover,
+		AiGetAiLogsWatchOKNotesItemWhatDataLeaving,
+		AiGetAiLogsWatchOKNotesItemWhatMalware,
+		AiGetAiLogsWatchOKNotesItemWhatLoggingOff,
+		AiGetAiLogsWatchOKNotesItemWhatUnconfirmedChange,
+		AiGetAiLogsWatchOKNotesItemWhatPolicy,
+		AiGetAiLogsWatchOKNotesItemWhatFault,
+		AiGetAiLogsWatchOKNotesItemWhatNothing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsWatchOKNotesItemWhat) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsWatchOKNotesItemWhatBreakIn:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatTakeover:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatDataLeaving:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatMalware:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatLoggingOff:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatUnconfirmedChange:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatPolicy:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatFault:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKNotesItemWhatNothing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsWatchOKNotesItemWhat) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsWatchOKNotesItemWhat(data) {
+	case AiGetAiLogsWatchOKNotesItemWhatBreakIn:
+		*s = AiGetAiLogsWatchOKNotesItemWhatBreakIn
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatTakeover:
+		*s = AiGetAiLogsWatchOKNotesItemWhatTakeover
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatDataLeaving:
+		*s = AiGetAiLogsWatchOKNotesItemWhatDataLeaving
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatMalware:
+		*s = AiGetAiLogsWatchOKNotesItemWhatMalware
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatLoggingOff:
+		*s = AiGetAiLogsWatchOKNotesItemWhatLoggingOff
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatUnconfirmedChange:
+		*s = AiGetAiLogsWatchOKNotesItemWhatUnconfirmedChange
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatPolicy:
+		*s = AiGetAiLogsWatchOKNotesItemWhatPolicy
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatFault:
+		*s = AiGetAiLogsWatchOKNotesItemWhatFault
+		return nil
+	case AiGetAiLogsWatchOKNotesItemWhatNothing:
+		*s = AiGetAiLogsWatchOKNotesItemWhatNothing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsWatchOKRetry struct {
+	At time.Time `json:"at"`
+	// Why, as one sentence.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsWatchOKRetry) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiGetAiLogsWatchOKRetry) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsWatchOKRetry) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiLogsWatchOKRetry) SetReason(val string) {
+	s.Reason = val
+}
+
+type AiGetAiLogsWatchOKStopped struct {
+	Code  AiGetAiLogsWatchOKStoppedCode `json:"code"`
+	Since NilDateTime                   `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiGetAiLogsWatchOKStopped) GetCode() AiGetAiLogsWatchOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiGetAiLogsWatchOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsWatchOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiGetAiLogsWatchOKStopped) SetCode(val AiGetAiLogsWatchOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiGetAiLogsWatchOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsWatchOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiLogsWatchOKStoppedCode string
+
+const (
+	AiGetAiLogsWatchOKStoppedCodeOff            AiGetAiLogsWatchOKStoppedCode = "off"
+	AiGetAiLogsWatchOKStoppedCodeNoModel        AiGetAiLogsWatchOKStoppedCode = "no_model"
+	AiGetAiLogsWatchOKStoppedCodeInternalOnly   AiGetAiLogsWatchOKStoppedCode = "internal_only"
+	AiGetAiLogsWatchOKStoppedCodeSkillOff       AiGetAiLogsWatchOKStoppedCode = "skill_off"
+	AiGetAiLogsWatchOKStoppedCodeLogsOff        AiGetAiLogsWatchOKStoppedCode = "logs_off"
+	AiGetAiLogsWatchOKStoppedCodeNoSource       AiGetAiLogsWatchOKStoppedCode = "no_source"
+	AiGetAiLogsWatchOKStoppedCodeUntested       AiGetAiLogsWatchOKStoppedCode = "untested"
+	AiGetAiLogsWatchOKStoppedCodeNotGoodEnough  AiGetAiLogsWatchOKStoppedCode = "not_good_enough"
+	AiGetAiLogsWatchOKStoppedCodeTooSlow        AiGetAiLogsWatchOKStoppedCode = "too_slow"
+	AiGetAiLogsWatchOKStoppedCodeReadsTooLittle AiGetAiLogsWatchOKStoppedCode = "reads_too_little"
+	AiGetAiLogsWatchOKStoppedCodePaused         AiGetAiLogsWatchOKStoppedCode = "paused"
+	AiGetAiLogsWatchOKStoppedCodeBudget         AiGetAiLogsWatchOKStoppedCode = "budget"
+	AiGetAiLogsWatchOKStoppedCodeModelFailing   AiGetAiLogsWatchOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiGetAiLogsWatchOKStoppedCode values.
+func (AiGetAiLogsWatchOKStoppedCode) AllValues() []AiGetAiLogsWatchOKStoppedCode {
+	return []AiGetAiLogsWatchOKStoppedCode{
+		AiGetAiLogsWatchOKStoppedCodeOff,
+		AiGetAiLogsWatchOKStoppedCodeNoModel,
+		AiGetAiLogsWatchOKStoppedCodeInternalOnly,
+		AiGetAiLogsWatchOKStoppedCodeSkillOff,
+		AiGetAiLogsWatchOKStoppedCodeLogsOff,
+		AiGetAiLogsWatchOKStoppedCodeNoSource,
+		AiGetAiLogsWatchOKStoppedCodeUntested,
+		AiGetAiLogsWatchOKStoppedCodeNotGoodEnough,
+		AiGetAiLogsWatchOKStoppedCodeTooSlow,
+		AiGetAiLogsWatchOKStoppedCodeReadsTooLittle,
+		AiGetAiLogsWatchOKStoppedCodePaused,
+		AiGetAiLogsWatchOKStoppedCodeBudget,
+		AiGetAiLogsWatchOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsWatchOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsWatchOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiGetAiLogsWatchOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsWatchOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsWatchOKStoppedCode(data) {
+	case AiGetAiLogsWatchOKStoppedCodeOff:
+		*s = AiGetAiLogsWatchOKStoppedCodeOff
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeNoModel:
+		*s = AiGetAiLogsWatchOKStoppedCodeNoModel
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeInternalOnly:
+		*s = AiGetAiLogsWatchOKStoppedCodeInternalOnly
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeSkillOff:
+		*s = AiGetAiLogsWatchOKStoppedCodeSkillOff
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeLogsOff:
+		*s = AiGetAiLogsWatchOKStoppedCodeLogsOff
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeNoSource:
+		*s = AiGetAiLogsWatchOKStoppedCodeNoSource
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeUntested:
+		*s = AiGetAiLogsWatchOKStoppedCodeUntested
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeNotGoodEnough:
+		*s = AiGetAiLogsWatchOKStoppedCodeNotGoodEnough
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeTooSlow:
+		*s = AiGetAiLogsWatchOKStoppedCodeTooSlow
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeReadsTooLittle:
+		*s = AiGetAiLogsWatchOKStoppedCodeReadsTooLittle
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodePaused:
+		*s = AiGetAiLogsWatchOKStoppedCodePaused
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeBudget:
+		*s = AiGetAiLogsWatchOKStoppedCodeBudget
+		return nil
+	case AiGetAiLogsWatchOKStoppedCodeModelFailing:
+		*s = AiGetAiLogsWatchOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type AiGetAiMemoryOK struct {
@@ -4552,7 +5908,7 @@ func (s *AiGetAiMemoryOKItemsItemSource) UnmarshalText(data []byte) error {
 
 type AiGetAiMemoryOKSuggestionsItem struct {
 	CreatedAt time.Time `json:"created_at"`
-	// Where the AI noticed this, for example "From the log summary of 7 Nov".
+	// Where the AI noticed this, for example "From a question in Ask AI".
 	Evidence string `json:"evidence"`
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -5625,9 +6981,11 @@ type AiGetAiUsageOK struct {
 	// This calendar month in the box time zone: what the budget counts.
 	Month AiGetAiUsageOKMonth `json:"month"`
 	// Null = unlimited.
-	MonthlyBudget NilFloat64          `json:"monthly_budget"`
-	Tier          AiGetAiUsageOKTier  `json:"tier"`
-	Today         AiGetAiUsageOKToday `json:"today"`
+	MonthlyBudget NilFloat64         `json:"monthly_budget"`
+	Tier          AiGetAiUsageOKTier `json:"tier"`
+	// Input and output as the provider reported them; total as the budget counts them: input read from its
+	// cache counts one tenth.
+	Today AiGetAiUsageOKToday `json:"today"`
 }
 
 // GetBySkill returns the value of BySkill.
@@ -5965,6 +7323,8 @@ func (s *AiGetAiUsageOKTier) UnmarshalText(data []byte) error {
 	}
 }
 
+// Input and output as the provider reported them; total as the budget counts them: input read from its
+// cache counts one tenth.
 type AiGetAiUsageOKToday struct {
 	Input  float64 `json:"input"`
 	Output float64 `json:"output"`
@@ -9308,360 +10668,2188 @@ func (s *AiPostAiKnowledgeReqJobsItem) UnmarshalText(data []byte) error {
 	}
 }
 
-type AiPostAiLogsDigestOK struct {
-	Digest AiPostAiLogsDigestOKDigest `json:"digest"`
+type AiPostAiLogsChecksStoryOK struct {
+	DueAt NilDateTime `json:"due_at"`
+	// What the AI thought at the steps it noticed itself.
+	Noticed []AiPostAiLogsChecksStoryOKNoticedItem `json:"noticed"`
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
+	Reason  string                              `json:"reason"`
+	Result  NilAiPostAiLogsChecksStoryOKResult  `json:"result"`
+	State   AiPostAiLogsChecksStoryOKState      `json:"state"`
+	Stopped NilAiPostAiLogsChecksStoryOKStopped `json:"stopped"`
 }
 
-// GetDigest returns the value of Digest.
-func (s *AiPostAiLogsDigestOK) GetDigest() AiPostAiLogsDigestOKDigest {
-	return s.Digest
+// GetDueAt returns the value of DueAt.
+func (s *AiPostAiLogsChecksStoryOK) GetDueAt() NilDateTime {
+	return s.DueAt
 }
 
-// SetDigest sets the value of Digest.
-func (s *AiPostAiLogsDigestOK) SetDigest(val AiPostAiLogsDigestOKDigest) {
-	s.Digest = val
+// GetNoticed returns the value of Noticed.
+func (s *AiPostAiLogsChecksStoryOK) GetNoticed() []AiPostAiLogsChecksStoryOKNoticedItem {
+	return s.Noticed
 }
 
-type AiPostAiLogsDigestOKDigest struct {
-	Cadence string `json:"cadence"`
-	// True = no log events to summarize yet; AI not called, no tokens spent.
-	Empty       bool                                  `json:"empty"`
-	GeneratedAt time.Time                             `json:"generated_at"`
-	Items       []AiPostAiLogsDigestOKDigestItemsItem `json:"items"`
-	// Memories the AI suggested while making this digest (0 when read back); they wait for an
-	// administrator (S-AI-7).
-	MemoriesSuggested int                                       `json:"memories_suggested"`
-	Model             string                                    `json:"model"`
-	Profile           string                                    `json:"profile"`
-	Summary           string                                    `json:"summary"`
-	Tier              AiPostAiLogsDigestOKDigestTier            `json:"tier"`
-	Tokens            AiPostAiLogsDigestOKDigestTokens          `json:"tokens"`
-	ToolCalls         []AiPostAiLogsDigestOKDigestToolCallsItem `json:"tool_calls"`
-}
-
-// GetCadence returns the value of Cadence.
-func (s *AiPostAiLogsDigestOKDigest) GetCadence() string {
-	return s.Cadence
-}
-
-// GetEmpty returns the value of Empty.
-func (s *AiPostAiLogsDigestOKDigest) GetEmpty() bool {
-	return s.Empty
-}
-
-// GetGeneratedAt returns the value of GeneratedAt.
-func (s *AiPostAiLogsDigestOKDigest) GetGeneratedAt() time.Time {
-	return s.GeneratedAt
-}
-
-// GetItems returns the value of Items.
-func (s *AiPostAiLogsDigestOKDigest) GetItems() []AiPostAiLogsDigestOKDigestItemsItem {
-	return s.Items
-}
-
-// GetMemoriesSuggested returns the value of MemoriesSuggested.
-func (s *AiPostAiLogsDigestOKDigest) GetMemoriesSuggested() int {
-	return s.MemoriesSuggested
-}
-
-// GetModel returns the value of Model.
-func (s *AiPostAiLogsDigestOKDigest) GetModel() string {
-	return s.Model
-}
-
-// GetProfile returns the value of Profile.
-func (s *AiPostAiLogsDigestOKDigest) GetProfile() string {
-	return s.Profile
-}
-
-// GetSummary returns the value of Summary.
-func (s *AiPostAiLogsDigestOKDigest) GetSummary() string {
-	return s.Summary
-}
-
-// GetTier returns the value of Tier.
-func (s *AiPostAiLogsDigestOKDigest) GetTier() AiPostAiLogsDigestOKDigestTier {
-	return s.Tier
-}
-
-// GetTokens returns the value of Tokens.
-func (s *AiPostAiLogsDigestOKDigest) GetTokens() AiPostAiLogsDigestOKDigestTokens {
-	return s.Tokens
-}
-
-// GetToolCalls returns the value of ToolCalls.
-func (s *AiPostAiLogsDigestOKDigest) GetToolCalls() []AiPostAiLogsDigestOKDigestToolCallsItem {
-	return s.ToolCalls
-}
-
-// SetCadence sets the value of Cadence.
-func (s *AiPostAiLogsDigestOKDigest) SetCadence(val string) {
-	s.Cadence = val
-}
-
-// SetEmpty sets the value of Empty.
-func (s *AiPostAiLogsDigestOKDigest) SetEmpty(val bool) {
-	s.Empty = val
-}
-
-// SetGeneratedAt sets the value of GeneratedAt.
-func (s *AiPostAiLogsDigestOKDigest) SetGeneratedAt(val time.Time) {
-	s.GeneratedAt = val
-}
-
-// SetItems sets the value of Items.
-func (s *AiPostAiLogsDigestOKDigest) SetItems(val []AiPostAiLogsDigestOKDigestItemsItem) {
-	s.Items = val
-}
-
-// SetMemoriesSuggested sets the value of MemoriesSuggested.
-func (s *AiPostAiLogsDigestOKDigest) SetMemoriesSuggested(val int) {
-	s.MemoriesSuggested = val
-}
-
-// SetModel sets the value of Model.
-func (s *AiPostAiLogsDigestOKDigest) SetModel(val string) {
-	s.Model = val
-}
-
-// SetProfile sets the value of Profile.
-func (s *AiPostAiLogsDigestOKDigest) SetProfile(val string) {
-	s.Profile = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *AiPostAiLogsDigestOKDigest) SetSummary(val string) {
-	s.Summary = val
-}
-
-// SetTier sets the value of Tier.
-func (s *AiPostAiLogsDigestOKDigest) SetTier(val AiPostAiLogsDigestOKDigestTier) {
-	s.Tier = val
-}
-
-// SetTokens sets the value of Tokens.
-func (s *AiPostAiLogsDigestOKDigest) SetTokens(val AiPostAiLogsDigestOKDigestTokens) {
-	s.Tokens = val
-}
-
-// SetToolCalls sets the value of ToolCalls.
-func (s *AiPostAiLogsDigestOKDigest) SetToolCalls(val []AiPostAiLogsDigestOKDigestToolCallsItem) {
-	s.ToolCalls = val
-}
-
-type AiPostAiLogsDigestOKDigestItemsItem struct {
-	AssetID        OptString                                   `json:"asset_id"`
-	Evidence       []string                                    `json:"evidence"`
-	Recommendation string                                      `json:"recommendation"`
-	Severity       AiPostAiLogsDigestOKDigestItemsItemSeverity `json:"severity"`
-	Title          string                                      `json:"title"`
-}
-
-// GetAssetID returns the value of AssetID.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) GetAssetID() OptString {
-	return s.AssetID
-}
-
-// GetEvidence returns the value of Evidence.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) GetEvidence() []string {
-	return s.Evidence
-}
-
-// GetRecommendation returns the value of Recommendation.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) GetRecommendation() string {
-	return s.Recommendation
-}
-
-// GetSeverity returns the value of Severity.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) GetSeverity() AiPostAiLogsDigestOKDigestItemsItemSeverity {
-	return s.Severity
-}
-
-// GetTitle returns the value of Title.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) GetTitle() string {
-	return s.Title
-}
-
-// SetAssetID sets the value of AssetID.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) SetAssetID(val OptString) {
-	s.AssetID = val
-}
-
-// SetEvidence sets the value of Evidence.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) SetEvidence(val []string) {
-	s.Evidence = val
-}
-
-// SetRecommendation sets the value of Recommendation.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) SetRecommendation(val string) {
-	s.Recommendation = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) SetSeverity(val AiPostAiLogsDigestOKDigestItemsItemSeverity) {
-	s.Severity = val
-}
-
-// SetTitle sets the value of Title.
-func (s *AiPostAiLogsDigestOKDigestItemsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-type AiPostAiLogsDigestOKDigestItemsItemSeverity string
-
-const (
-	AiPostAiLogsDigestOKDigestItemsItemSeverityHigh   AiPostAiLogsDigestOKDigestItemsItemSeverity = "high"
-	AiPostAiLogsDigestOKDigestItemsItemSeverityMedium AiPostAiLogsDigestOKDigestItemsItemSeverity = "medium"
-	AiPostAiLogsDigestOKDigestItemsItemSeverityInfo   AiPostAiLogsDigestOKDigestItemsItemSeverity = "info"
-)
-
-// AllValues returns all AiPostAiLogsDigestOKDigestItemsItemSeverity values.
-func (AiPostAiLogsDigestOKDigestItemsItemSeverity) AllValues() []AiPostAiLogsDigestOKDigestItemsItemSeverity {
-	return []AiPostAiLogsDigestOKDigestItemsItemSeverity{
-		AiPostAiLogsDigestOKDigestItemsItemSeverityHigh,
-		AiPostAiLogsDigestOKDigestItemsItemSeverityMedium,
-		AiPostAiLogsDigestOKDigestItemsItemSeverityInfo,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiPostAiLogsDigestOKDigestItemsItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityHigh:
-		return []byte(s), nil
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityMedium:
-		return []byte(s), nil
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityInfo:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiPostAiLogsDigestOKDigestItemsItemSeverity) UnmarshalText(data []byte) error {
-	switch AiPostAiLogsDigestOKDigestItemsItemSeverity(data) {
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityHigh:
-		*s = AiPostAiLogsDigestOKDigestItemsItemSeverityHigh
-		return nil
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityMedium:
-		*s = AiPostAiLogsDigestOKDigestItemsItemSeverityMedium
-		return nil
-	case AiPostAiLogsDigestOKDigestItemsItemSeverityInfo:
-		*s = AiPostAiLogsDigestOKDigestItemsItemSeverityInfo
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiPostAiLogsDigestOKDigestTier string
-
-const (
-	AiPostAiLogsDigestOKDigestTierMin AiPostAiLogsDigestOKDigestTier = "min"
-	AiPostAiLogsDigestOKDigestTierMed AiPostAiLogsDigestOKDigestTier = "med"
-	AiPostAiLogsDigestOKDigestTierMax AiPostAiLogsDigestOKDigestTier = "max"
-)
-
-// AllValues returns all AiPostAiLogsDigestOKDigestTier values.
-func (AiPostAiLogsDigestOKDigestTier) AllValues() []AiPostAiLogsDigestOKDigestTier {
-	return []AiPostAiLogsDigestOKDigestTier{
-		AiPostAiLogsDigestOKDigestTierMin,
-		AiPostAiLogsDigestOKDigestTierMed,
-		AiPostAiLogsDigestOKDigestTierMax,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiPostAiLogsDigestOKDigestTier) MarshalText() ([]byte, error) {
-	switch s {
-	case AiPostAiLogsDigestOKDigestTierMin:
-		return []byte(s), nil
-	case AiPostAiLogsDigestOKDigestTierMed:
-		return []byte(s), nil
-	case AiPostAiLogsDigestOKDigestTierMax:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiPostAiLogsDigestOKDigestTier) UnmarshalText(data []byte) error {
-	switch AiPostAiLogsDigestOKDigestTier(data) {
-	case AiPostAiLogsDigestOKDigestTierMin:
-		*s = AiPostAiLogsDigestOKDigestTierMin
-		return nil
-	case AiPostAiLogsDigestOKDigestTierMed:
-		*s = AiPostAiLogsDigestOKDigestTierMed
-		return nil
-	case AiPostAiLogsDigestOKDigestTierMax:
-		*s = AiPostAiLogsDigestOKDigestTierMax
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiPostAiLogsDigestOKDigestTokens struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
-}
-
-// GetInput returns the value of Input.
-func (s *AiPostAiLogsDigestOKDigestTokens) GetInput() int {
-	return s.Input
-}
-
-// GetOutput returns the value of Output.
-func (s *AiPostAiLogsDigestOKDigestTokens) GetOutput() int {
-	return s.Output
-}
-
-// SetInput sets the value of Input.
-func (s *AiPostAiLogsDigestOKDigestTokens) SetInput(val int) {
-	s.Input = val
-}
-
-// SetOutput sets the value of Output.
-func (s *AiPostAiLogsDigestOKDigestTokens) SetOutput(val int) {
-	s.Output = val
-}
-
-type AiPostAiLogsDigestOKDigestToolCallsItem struct {
-	Args   string `json:"args"`
-	Result string `json:"result"`
-	Tool   string `json:"tool"`
-}
-
-// GetArgs returns the value of Args.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) GetArgs() string {
-	return s.Args
+// GetReason returns the value of Reason.
+func (s *AiPostAiLogsChecksStoryOK) GetReason() string {
+	return s.Reason
 }
 
 // GetResult returns the value of Result.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) GetResult() string {
+func (s *AiPostAiLogsChecksStoryOK) GetResult() NilAiPostAiLogsChecksStoryOKResult {
 	return s.Result
 }
 
-// GetTool returns the value of Tool.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) GetTool() string {
-	return s.Tool
+// GetState returns the value of State.
+func (s *AiPostAiLogsChecksStoryOK) GetState() AiPostAiLogsChecksStoryOKState {
+	return s.State
 }
 
-// SetArgs sets the value of Args.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) SetArgs(val string) {
-	s.Args = val
+// GetStopped returns the value of Stopped.
+func (s *AiPostAiLogsChecksStoryOK) GetStopped() NilAiPostAiLogsChecksStoryOKStopped {
+	return s.Stopped
+}
+
+// SetDueAt sets the value of DueAt.
+func (s *AiPostAiLogsChecksStoryOK) SetDueAt(val NilDateTime) {
+	s.DueAt = val
+}
+
+// SetNoticed sets the value of Noticed.
+func (s *AiPostAiLogsChecksStoryOK) SetNoticed(val []AiPostAiLogsChecksStoryOKNoticedItem) {
+	s.Noticed = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiLogsChecksStoryOK) SetReason(val string) {
+	s.Reason = val
 }
 
 // SetResult sets the value of Result.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) SetResult(val string) {
+func (s *AiPostAiLogsChecksStoryOK) SetResult(val NilAiPostAiLogsChecksStoryOKResult) {
 	s.Result = val
 }
 
-// SetTool sets the value of Tool.
-func (s *AiPostAiLogsDigestOKDigestToolCallsItem) SetTool(val string) {
-	s.Tool = val
+// SetState sets the value of State.
+func (s *AiPostAiLogsChecksStoryOK) SetState(val AiPostAiLogsChecksStoryOKState) {
+	s.State = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiPostAiLogsChecksStoryOK) SetStopped(val NilAiPostAiLogsChecksStoryOKStopped) {
+	s.Stopped = val
+}
+
+type AiPostAiLogsChecksStoryOKNoticedItem struct {
+	At time.Time `json:"at"`
+	// The step of the incident.
+	Key   string                                          `json:"key"`
+	Lines []AiPostAiLogsChecksStoryOKNoticedItemLinesItem `json:"lines"`
+	Says  string                                          `json:"says"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetKey returns the value of Key.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) GetKey() string {
+	return s.Key
+}
+
+// GetLines returns the value of Lines.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) GetLines() []AiPostAiLogsChecksStoryOKNoticedItemLinesItem {
+	return s.Lines
+}
+
+// GetSays returns the value of Says.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) GetSays() string {
+	return s.Says
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetKey sets the value of Key.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLines sets the value of Lines.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) SetLines(val []AiPostAiLogsChecksStoryOKNoticedItemLinesItem) {
+	s.Lines = val
+}
+
+// SetSays sets the value of Says.
+func (s *AiPostAiLogsChecksStoryOKNoticedItem) SetSays(val string) {
+	s.Says = val
+}
+
+type AiPostAiLogsChecksStoryOKNoticedItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiPostAiLogsChecksStoryOKNoticedItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiPostAiLogsChecksStoryOKResult struct {
+	// Steps that came after this check.
+	After int       `json:"after"`
+	At    time.Time `json:"at"`
+	// With unclear: it read everything it asked for and found nothing that shows an attack (no proof that
+	// there was none).
+	FoundNothing bool                                        `json:"found_nothing"`
+	Model        string                                      `json:"model"`
+	NotChecked   []string                                    `json:"not_checked"`
+	Points       []AiPostAiLogsChecksStoryOKResultPointsItem `json:"points"`
+	// At most two sentences of the AI.
+	Text   string `json:"text"`
+	Tokens int    `json:"tokens"`
+	// Null: the incident asks a question, and the AI only says what the logs show about it.
+	Verdict NilAiPostAiLogsChecksStoryOKResultVerdict `json:"verdict"`
+}
+
+// GetAfter returns the value of After.
+func (s *AiPostAiLogsChecksStoryOKResult) GetAfter() int {
+	return s.After
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsChecksStoryOKResult) GetAt() time.Time {
+	return s.At
+}
+
+// GetFoundNothing returns the value of FoundNothing.
+func (s *AiPostAiLogsChecksStoryOKResult) GetFoundNothing() bool {
+	return s.FoundNothing
+}
+
+// GetModel returns the value of Model.
+func (s *AiPostAiLogsChecksStoryOKResult) GetModel() string {
+	return s.Model
+}
+
+// GetNotChecked returns the value of NotChecked.
+func (s *AiPostAiLogsChecksStoryOKResult) GetNotChecked() []string {
+	return s.NotChecked
+}
+
+// GetPoints returns the value of Points.
+func (s *AiPostAiLogsChecksStoryOKResult) GetPoints() []AiPostAiLogsChecksStoryOKResultPointsItem {
+	return s.Points
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsChecksStoryOKResult) GetText() string {
+	return s.Text
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPostAiLogsChecksStoryOKResult) GetTokens() int {
+	return s.Tokens
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *AiPostAiLogsChecksStoryOKResult) GetVerdict() NilAiPostAiLogsChecksStoryOKResultVerdict {
+	return s.Verdict
+}
+
+// SetAfter sets the value of After.
+func (s *AiPostAiLogsChecksStoryOKResult) SetAfter(val int) {
+	s.After = val
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsChecksStoryOKResult) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFoundNothing sets the value of FoundNothing.
+func (s *AiPostAiLogsChecksStoryOKResult) SetFoundNothing(val bool) {
+	s.FoundNothing = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiPostAiLogsChecksStoryOKResult) SetModel(val string) {
+	s.Model = val
+}
+
+// SetNotChecked sets the value of NotChecked.
+func (s *AiPostAiLogsChecksStoryOKResult) SetNotChecked(val []string) {
+	s.NotChecked = val
+}
+
+// SetPoints sets the value of Points.
+func (s *AiPostAiLogsChecksStoryOKResult) SetPoints(val []AiPostAiLogsChecksStoryOKResultPointsItem) {
+	s.Points = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsChecksStoryOKResult) SetText(val string) {
+	s.Text = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPostAiLogsChecksStoryOKResult) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *AiPostAiLogsChecksStoryOKResult) SetVerdict(val NilAiPostAiLogsChecksStoryOKResultVerdict) {
+	s.Verdict = val
+}
+
+type AiPostAiLogsChecksStoryOKResultPointsItem struct {
+	Lines []AiPostAiLogsChecksStoryOKResultPointsItemLinesItem `json:"lines"`
+	Text  string                                               `json:"text"`
+}
+
+// GetLines returns the value of Lines.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItem) GetLines() []AiPostAiLogsChecksStoryOKResultPointsItemLinesItem {
+	return s.Lines
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItem) GetText() string {
+	return s.Text
+}
+
+// SetLines sets the value of Lines.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItem) SetLines(val []AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) {
+	s.Lines = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItem) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiLogsChecksStoryOKResultPointsItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiPostAiLogsChecksStoryOKResultPointsItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiPostAiLogsChecksStoryOKResultVerdict string
+
+const (
+	AiPostAiLogsChecksStoryOKResultVerdictAttack  AiPostAiLogsChecksStoryOKResultVerdict = "attack"
+	AiPostAiLogsChecksStoryOKResultVerdictLikely  AiPostAiLogsChecksStoryOKResultVerdict = "likely"
+	AiPostAiLogsChecksStoryOKResultVerdictUnclear AiPostAiLogsChecksStoryOKResultVerdict = "unclear"
+)
+
+// AllValues returns all AiPostAiLogsChecksStoryOKResultVerdict values.
+func (AiPostAiLogsChecksStoryOKResultVerdict) AllValues() []AiPostAiLogsChecksStoryOKResultVerdict {
+	return []AiPostAiLogsChecksStoryOKResultVerdict{
+		AiPostAiLogsChecksStoryOKResultVerdictAttack,
+		AiPostAiLogsChecksStoryOKResultVerdictLikely,
+		AiPostAiLogsChecksStoryOKResultVerdictUnclear,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsChecksStoryOKResultVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsChecksStoryOKResultVerdictAttack:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKResultVerdictLikely:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKResultVerdictUnclear:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsChecksStoryOKResultVerdict) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsChecksStoryOKResultVerdict(data) {
+	case AiPostAiLogsChecksStoryOKResultVerdictAttack:
+		*s = AiPostAiLogsChecksStoryOKResultVerdictAttack
+		return nil
+	case AiPostAiLogsChecksStoryOKResultVerdictLikely:
+		*s = AiPostAiLogsChecksStoryOKResultVerdictLikely
+		return nil
+	case AiPostAiLogsChecksStoryOKResultVerdictUnclear:
+		*s = AiPostAiLogsChecksStoryOKResultVerdictUnclear
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsChecksStoryOKState string
+
+const (
+	AiPostAiLogsChecksStoryOKStateNone    AiPostAiLogsChecksStoryOKState = "none"
+	AiPostAiLogsChecksStoryOKStateWaiting AiPostAiLogsChecksStoryOKState = "waiting"
+	AiPostAiLogsChecksStoryOKStateRunning AiPostAiLogsChecksStoryOKState = "running"
+	AiPostAiLogsChecksStoryOKStateDone    AiPostAiLogsChecksStoryOKState = "done"
+	AiPostAiLogsChecksStoryOKStateFailed  AiPostAiLogsChecksStoryOKState = "failed"
+)
+
+// AllValues returns all AiPostAiLogsChecksStoryOKState values.
+func (AiPostAiLogsChecksStoryOKState) AllValues() []AiPostAiLogsChecksStoryOKState {
+	return []AiPostAiLogsChecksStoryOKState{
+		AiPostAiLogsChecksStoryOKStateNone,
+		AiPostAiLogsChecksStoryOKStateWaiting,
+		AiPostAiLogsChecksStoryOKStateRunning,
+		AiPostAiLogsChecksStoryOKStateDone,
+		AiPostAiLogsChecksStoryOKStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsChecksStoryOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsChecksStoryOKStateNone:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStateWaiting:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStateRunning:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStateDone:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsChecksStoryOKState) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsChecksStoryOKState(data) {
+	case AiPostAiLogsChecksStoryOKStateNone:
+		*s = AiPostAiLogsChecksStoryOKStateNone
+		return nil
+	case AiPostAiLogsChecksStoryOKStateWaiting:
+		*s = AiPostAiLogsChecksStoryOKStateWaiting
+		return nil
+	case AiPostAiLogsChecksStoryOKStateRunning:
+		*s = AiPostAiLogsChecksStoryOKStateRunning
+		return nil
+	case AiPostAiLogsChecksStoryOKStateDone:
+		*s = AiPostAiLogsChecksStoryOKStateDone
+		return nil
+	case AiPostAiLogsChecksStoryOKStateFailed:
+		*s = AiPostAiLogsChecksStoryOKStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsChecksStoryOKStopped struct {
+	Code  AiPostAiLogsChecksStoryOKStoppedCode `json:"code"`
+	Since NilDateTime                          `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiPostAiLogsChecksStoryOKStopped) GetCode() AiPostAiLogsChecksStoryOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiPostAiLogsChecksStoryOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsChecksStoryOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiPostAiLogsChecksStoryOKStopped) SetCode(val AiPostAiLogsChecksStoryOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiPostAiLogsChecksStoryOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsChecksStoryOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiLogsChecksStoryOKStoppedCode string
+
+const (
+	AiPostAiLogsChecksStoryOKStoppedCodeOff            AiPostAiLogsChecksStoryOKStoppedCode = "off"
+	AiPostAiLogsChecksStoryOKStoppedCodeNoModel        AiPostAiLogsChecksStoryOKStoppedCode = "no_model"
+	AiPostAiLogsChecksStoryOKStoppedCodeInternalOnly   AiPostAiLogsChecksStoryOKStoppedCode = "internal_only"
+	AiPostAiLogsChecksStoryOKStoppedCodeSkillOff       AiPostAiLogsChecksStoryOKStoppedCode = "skill_off"
+	AiPostAiLogsChecksStoryOKStoppedCodeLogsOff        AiPostAiLogsChecksStoryOKStoppedCode = "logs_off"
+	AiPostAiLogsChecksStoryOKStoppedCodeNoSource       AiPostAiLogsChecksStoryOKStoppedCode = "no_source"
+	AiPostAiLogsChecksStoryOKStoppedCodeUntested       AiPostAiLogsChecksStoryOKStoppedCode = "untested"
+	AiPostAiLogsChecksStoryOKStoppedCodeNotGoodEnough  AiPostAiLogsChecksStoryOKStoppedCode = "not_good_enough"
+	AiPostAiLogsChecksStoryOKStoppedCodeTooSlow        AiPostAiLogsChecksStoryOKStoppedCode = "too_slow"
+	AiPostAiLogsChecksStoryOKStoppedCodeReadsTooLittle AiPostAiLogsChecksStoryOKStoppedCode = "reads_too_little"
+	AiPostAiLogsChecksStoryOKStoppedCodePaused         AiPostAiLogsChecksStoryOKStoppedCode = "paused"
+	AiPostAiLogsChecksStoryOKStoppedCodeBudget         AiPostAiLogsChecksStoryOKStoppedCode = "budget"
+	AiPostAiLogsChecksStoryOKStoppedCodeModelFailing   AiPostAiLogsChecksStoryOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiPostAiLogsChecksStoryOKStoppedCode values.
+func (AiPostAiLogsChecksStoryOKStoppedCode) AllValues() []AiPostAiLogsChecksStoryOKStoppedCode {
+	return []AiPostAiLogsChecksStoryOKStoppedCode{
+		AiPostAiLogsChecksStoryOKStoppedCodeOff,
+		AiPostAiLogsChecksStoryOKStoppedCodeNoModel,
+		AiPostAiLogsChecksStoryOKStoppedCodeInternalOnly,
+		AiPostAiLogsChecksStoryOKStoppedCodeSkillOff,
+		AiPostAiLogsChecksStoryOKStoppedCodeLogsOff,
+		AiPostAiLogsChecksStoryOKStoppedCodeNoSource,
+		AiPostAiLogsChecksStoryOKStoppedCodeUntested,
+		AiPostAiLogsChecksStoryOKStoppedCodeNotGoodEnough,
+		AiPostAiLogsChecksStoryOKStoppedCodeTooSlow,
+		AiPostAiLogsChecksStoryOKStoppedCodeReadsTooLittle,
+		AiPostAiLogsChecksStoryOKStoppedCodePaused,
+		AiPostAiLogsChecksStoryOKStoppedCodeBudget,
+		AiPostAiLogsChecksStoryOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsChecksStoryOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsChecksStoryOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsChecksStoryOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsChecksStoryOKStoppedCode(data) {
+	case AiPostAiLogsChecksStoryOKStoppedCodeOff:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeOff
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNoModel:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeNoModel
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeInternalOnly:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeInternalOnly
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeSkillOff:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeSkillOff
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeLogsOff:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeLogsOff
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNoSource:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeNoSource
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeUntested:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeUntested
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeNotGoodEnough:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeNotGoodEnough
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeTooSlow:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeTooSlow
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeReadsTooLittle:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeReadsTooLittle
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodePaused:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodePaused
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeBudget:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeBudget
+		return nil
+	case AiPostAiLogsChecksStoryOKStoppedCodeModelFailing:
+		*s = AiPostAiLogsChecksStoryOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsNoticeOK struct {
+	// After each match pass the AI reads the vendor advisories of possible findings by itself (exploited
+	// first, then CVSS), sending only public data; off: only a person's "Check with AI" reads them.
+	AutoRead bool `json:"auto_read"`
+	// At least one usable profile exists.
+	Configured bool `json:"configured"`
+	// Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409
+	// conversation_limit (start a new one). null = off. Default 3,000,000.
+	ConversationLimit NilInt `json:"conversation_limit"`
+	// The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of
+	// the monthly budget.
+	DailyReads int `json:"daily_reads"`
+	// Safety limit: tokens of the whole box in the last hour past which background jobs pause (429
+	// ai_paused) until an administrator resumes them; questions a person asks still run. null = off.
+	// Default 5,000,000.
+	HourlyLimit NilInt `json:"hourly_limit"`
+	// Which jobs have a usable, permitted profile.
+	JobsReady AiPostAiLogsNoticeOKJobsReady `json:"jobs_ready"`
+	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
+	// counts.
+	LastHourTokens int `json:"last_hour_tokens"`
+	// The AI may read log lines: it watches them, checks incidents and answers questions from them.
+	// Default true.
+	LogsAi bool `json:"logs_ai"`
+	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
+	LogsAiNotice bool `json:"logs_ai_notice"`
+	// Tokens used this calendar month by all profiles.
+	MonthUsed int `json:"month_used"`
+	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
+	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
+	// providers' own limits apply; tokens are still counted.
+	MonthlyBudget NilInt `json:"monthly_budget"`
+	// Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null
+	// while they run.
+	Paused NilAiPostAiLogsNoticeOKPaused `json:"paused"`
+	// The automatic reading's AI calls so far today (box time zone).
+	ReadsToday int  `json:"reads_today"`
+	RedactPii  bool `json:"redact_pii"`
+	// Local date (YYYY-MM-DD) the monthly budgets start again.
+	RenewsOn string `json:"renews_on"`
+	// Safety limit: how many times a day a background job may run on exactly the same input; past it 429
+	// repeat_limit for the rest of the day. null = off. Default 5.
+	RepeatLimit NilInt `json:"repeat_limit"`
+	// Tokens one research takes in each mode, never money.
+	ResearchEstimates AiPostAiLogsNoticeOKResearchEstimates `json:"research_estimates"`
+	// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
+	// balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick
+	// answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the
+	// strong profile only.
+	ResearchMode AiPostAiLogsNoticeOKResearchMode `json:"research_mode"`
+	// A CVE published more than 24 months ago is researched from the box's own data only (its record
+	// digest and the excerpts of the pages it read), never with web search or fetch; an answer that data
+	// cannot support stays undecided. Default true; false: every CVE may use the web.
+	ResearchOldBoxOnly bool `json:"research_old_box_only"`
+	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// no share: the automatic research is held by daily_reads only.
+	ResearchShare int `json:"research_share"`
+	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
+	ResearchUsedMonth int `json:"research_used_month"`
+	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
+	// past it the run stops with 409 run_limit. null = off. Default 2,000,000.
+	RunLimit NilInt                   `json:"run_limit"`
+	Tier     AiPostAiLogsNoticeOKTier `json:"tier"`
+	// Estimated tokens/day per tier (no money). null = depends on alert count.
+	TierEstimates AiPostAiLogsNoticeOKTierEstimates `json:"tier_estimates"`
+}
+
+// GetAutoRead returns the value of AutoRead.
+func (s *AiPostAiLogsNoticeOK) GetAutoRead() bool {
+	return s.AutoRead
+}
+
+// GetConfigured returns the value of Configured.
+func (s *AiPostAiLogsNoticeOK) GetConfigured() bool {
+	return s.Configured
+}
+
+// GetConversationLimit returns the value of ConversationLimit.
+func (s *AiPostAiLogsNoticeOK) GetConversationLimit() NilInt {
+	return s.ConversationLimit
+}
+
+// GetDailyReads returns the value of DailyReads.
+func (s *AiPostAiLogsNoticeOK) GetDailyReads() int {
+	return s.DailyReads
+}
+
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiPostAiLogsNoticeOK) GetHourlyLimit() NilInt {
+	return s.HourlyLimit
+}
+
+// GetJobsReady returns the value of JobsReady.
+func (s *AiPostAiLogsNoticeOK) GetJobsReady() AiPostAiLogsNoticeOKJobsReady {
+	return s.JobsReady
+}
+
+// GetLastHourTokens returns the value of LastHourTokens.
+func (s *AiPostAiLogsNoticeOK) GetLastHourTokens() int {
+	return s.LastHourTokens
+}
+
+// GetLogsAi returns the value of LogsAi.
+func (s *AiPostAiLogsNoticeOK) GetLogsAi() bool {
+	return s.LogsAi
+}
+
+// GetLogsAiNotice returns the value of LogsAiNotice.
+func (s *AiPostAiLogsNoticeOK) GetLogsAiNotice() bool {
+	return s.LogsAiNotice
+}
+
+// GetMonthUsed returns the value of MonthUsed.
+func (s *AiPostAiLogsNoticeOK) GetMonthUsed() int {
+	return s.MonthUsed
+}
+
+// GetMonthlyBudget returns the value of MonthlyBudget.
+func (s *AiPostAiLogsNoticeOK) GetMonthlyBudget() NilInt {
+	return s.MonthlyBudget
+}
+
+// GetPaused returns the value of Paused.
+func (s *AiPostAiLogsNoticeOK) GetPaused() NilAiPostAiLogsNoticeOKPaused {
+	return s.Paused
+}
+
+// GetReadsToday returns the value of ReadsToday.
+func (s *AiPostAiLogsNoticeOK) GetReadsToday() int {
+	return s.ReadsToday
+}
+
+// GetRedactPii returns the value of RedactPii.
+func (s *AiPostAiLogsNoticeOK) GetRedactPii() bool {
+	return s.RedactPii
+}
+
+// GetRenewsOn returns the value of RenewsOn.
+func (s *AiPostAiLogsNoticeOK) GetRenewsOn() string {
+	return s.RenewsOn
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiPostAiLogsNoticeOK) GetRepeatLimit() NilInt {
+	return s.RepeatLimit
+}
+
+// GetResearchEstimates returns the value of ResearchEstimates.
+func (s *AiPostAiLogsNoticeOK) GetResearchEstimates() AiPostAiLogsNoticeOKResearchEstimates {
+	return s.ResearchEstimates
+}
+
+// GetResearchMode returns the value of ResearchMode.
+func (s *AiPostAiLogsNoticeOK) GetResearchMode() AiPostAiLogsNoticeOKResearchMode {
+	return s.ResearchMode
+}
+
+// GetResearchOldBoxOnly returns the value of ResearchOldBoxOnly.
+func (s *AiPostAiLogsNoticeOK) GetResearchOldBoxOnly() bool {
+	return s.ResearchOldBoxOnly
+}
+
+// GetResearchShare returns the value of ResearchShare.
+func (s *AiPostAiLogsNoticeOK) GetResearchShare() int {
+	return s.ResearchShare
+}
+
+// GetResearchUsedMonth returns the value of ResearchUsedMonth.
+func (s *AiPostAiLogsNoticeOK) GetResearchUsedMonth() int {
+	return s.ResearchUsedMonth
+}
+
+// GetRunLimit returns the value of RunLimit.
+func (s *AiPostAiLogsNoticeOK) GetRunLimit() NilInt {
+	return s.RunLimit
+}
+
+// GetTier returns the value of Tier.
+func (s *AiPostAiLogsNoticeOK) GetTier() AiPostAiLogsNoticeOKTier {
+	return s.Tier
+}
+
+// GetTierEstimates returns the value of TierEstimates.
+func (s *AiPostAiLogsNoticeOK) GetTierEstimates() AiPostAiLogsNoticeOKTierEstimates {
+	return s.TierEstimates
+}
+
+// SetAutoRead sets the value of AutoRead.
+func (s *AiPostAiLogsNoticeOK) SetAutoRead(val bool) {
+	s.AutoRead = val
+}
+
+// SetConfigured sets the value of Configured.
+func (s *AiPostAiLogsNoticeOK) SetConfigured(val bool) {
+	s.Configured = val
+}
+
+// SetConversationLimit sets the value of ConversationLimit.
+func (s *AiPostAiLogsNoticeOK) SetConversationLimit(val NilInt) {
+	s.ConversationLimit = val
+}
+
+// SetDailyReads sets the value of DailyReads.
+func (s *AiPostAiLogsNoticeOK) SetDailyReads(val int) {
+	s.DailyReads = val
+}
+
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiPostAiLogsNoticeOK) SetHourlyLimit(val NilInt) {
+	s.HourlyLimit = val
+}
+
+// SetJobsReady sets the value of JobsReady.
+func (s *AiPostAiLogsNoticeOK) SetJobsReady(val AiPostAiLogsNoticeOKJobsReady) {
+	s.JobsReady = val
+}
+
+// SetLastHourTokens sets the value of LastHourTokens.
+func (s *AiPostAiLogsNoticeOK) SetLastHourTokens(val int) {
+	s.LastHourTokens = val
+}
+
+// SetLogsAi sets the value of LogsAi.
+func (s *AiPostAiLogsNoticeOK) SetLogsAi(val bool) {
+	s.LogsAi = val
+}
+
+// SetLogsAiNotice sets the value of LogsAiNotice.
+func (s *AiPostAiLogsNoticeOK) SetLogsAiNotice(val bool) {
+	s.LogsAiNotice = val
+}
+
+// SetMonthUsed sets the value of MonthUsed.
+func (s *AiPostAiLogsNoticeOK) SetMonthUsed(val int) {
+	s.MonthUsed = val
+}
+
+// SetMonthlyBudget sets the value of MonthlyBudget.
+func (s *AiPostAiLogsNoticeOK) SetMonthlyBudget(val NilInt) {
+	s.MonthlyBudget = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *AiPostAiLogsNoticeOK) SetPaused(val NilAiPostAiLogsNoticeOKPaused) {
+	s.Paused = val
+}
+
+// SetReadsToday sets the value of ReadsToday.
+func (s *AiPostAiLogsNoticeOK) SetReadsToday(val int) {
+	s.ReadsToday = val
+}
+
+// SetRedactPii sets the value of RedactPii.
+func (s *AiPostAiLogsNoticeOK) SetRedactPii(val bool) {
+	s.RedactPii = val
+}
+
+// SetRenewsOn sets the value of RenewsOn.
+func (s *AiPostAiLogsNoticeOK) SetRenewsOn(val string) {
+	s.RenewsOn = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiPostAiLogsNoticeOK) SetRepeatLimit(val NilInt) {
+	s.RepeatLimit = val
+}
+
+// SetResearchEstimates sets the value of ResearchEstimates.
+func (s *AiPostAiLogsNoticeOK) SetResearchEstimates(val AiPostAiLogsNoticeOKResearchEstimates) {
+	s.ResearchEstimates = val
+}
+
+// SetResearchMode sets the value of ResearchMode.
+func (s *AiPostAiLogsNoticeOK) SetResearchMode(val AiPostAiLogsNoticeOKResearchMode) {
+	s.ResearchMode = val
+}
+
+// SetResearchOldBoxOnly sets the value of ResearchOldBoxOnly.
+func (s *AiPostAiLogsNoticeOK) SetResearchOldBoxOnly(val bool) {
+	s.ResearchOldBoxOnly = val
+}
+
+// SetResearchShare sets the value of ResearchShare.
+func (s *AiPostAiLogsNoticeOK) SetResearchShare(val int) {
+	s.ResearchShare = val
+}
+
+// SetResearchUsedMonth sets the value of ResearchUsedMonth.
+func (s *AiPostAiLogsNoticeOK) SetResearchUsedMonth(val int) {
+	s.ResearchUsedMonth = val
+}
+
+// SetRunLimit sets the value of RunLimit.
+func (s *AiPostAiLogsNoticeOK) SetRunLimit(val NilInt) {
+	s.RunLimit = val
+}
+
+// SetTier sets the value of Tier.
+func (s *AiPostAiLogsNoticeOK) SetTier(val AiPostAiLogsNoticeOKTier) {
+	s.Tier = val
+}
+
+// SetTierEstimates sets the value of TierEstimates.
+func (s *AiPostAiLogsNoticeOK) SetTierEstimates(val AiPostAiLogsNoticeOKTierEstimates) {
+	s.TierEstimates = val
+}
+
+// Which jobs have a usable, permitted profile.
+type AiPostAiLogsNoticeOKJobsReady map[string]bool
+
+func (s *AiPostAiLogsNoticeOKJobsReady) init() AiPostAiLogsNoticeOKJobsReady {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+type AiPostAiLogsNoticeOKPaused struct {
+	At     time.Time `json:"at"`
+	Limit  int       `json:"limit"`
+	Tokens int       `json:"tokens"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsNoticeOKPaused) GetAt() time.Time {
+	return s.At
+}
+
+// GetLimit returns the value of Limit.
+func (s *AiPostAiLogsNoticeOKPaused) GetLimit() int {
+	return s.Limit
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPostAiLogsNoticeOKPaused) GetTokens() int {
+	return s.Tokens
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsNoticeOKPaused) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *AiPostAiLogsNoticeOKPaused) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPostAiLogsNoticeOKPaused) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// Tokens one research takes in each mode, never money.
+type AiPostAiLogsNoticeOKResearchEstimates map[string]AiPostAiLogsNoticeOKResearchEstimatesItem
+
+func (s *AiPostAiLogsNoticeOKResearchEstimates) init() AiPostAiLogsNoticeOKResearchEstimates {
+	m := *s
+	if m == nil {
+		m = map[string]AiPostAiLogsNoticeOKResearchEstimatesItem{}
+		*s = m
+	}
+	return m
+}
+
+type AiPostAiLogsNoticeOKResearchEstimatesItem struct {
+	// True: the average of this box's own researches; false: the figure of a trial on real office
+	// software, until the box has researched enough.
+	Measured bool `json:"measured"`
+	// Tokens per CVE.
+	Tokens int `json:"tokens"`
+}
+
+// GetMeasured returns the value of Measured.
+func (s *AiPostAiLogsNoticeOKResearchEstimatesItem) GetMeasured() bool {
+	return s.Measured
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPostAiLogsNoticeOKResearchEstimatesItem) GetTokens() int {
+	return s.Tokens
+}
+
+// SetMeasured sets the value of Measured.
+func (s *AiPostAiLogsNoticeOKResearchEstimatesItem) SetMeasured(val bool) {
+	s.Measured = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPostAiLogsNoticeOKResearchEstimatesItem) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
+// balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick
+// answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the
+// strong profile only.
+type AiPostAiLogsNoticeOKResearchMode string
+
+const (
+	AiPostAiLogsNoticeOKResearchModeEconomy  AiPostAiLogsNoticeOKResearchMode = "economy"
+	AiPostAiLogsNoticeOKResearchModeBalanced AiPostAiLogsNoticeOKResearchMode = "balanced"
+	AiPostAiLogsNoticeOKResearchModeThorough AiPostAiLogsNoticeOKResearchMode = "thorough"
+)
+
+// AllValues returns all AiPostAiLogsNoticeOKResearchMode values.
+func (AiPostAiLogsNoticeOKResearchMode) AllValues() []AiPostAiLogsNoticeOKResearchMode {
+	return []AiPostAiLogsNoticeOKResearchMode{
+		AiPostAiLogsNoticeOKResearchModeEconomy,
+		AiPostAiLogsNoticeOKResearchModeBalanced,
+		AiPostAiLogsNoticeOKResearchModeThorough,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsNoticeOKResearchMode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsNoticeOKResearchModeEconomy:
+		return []byte(s), nil
+	case AiPostAiLogsNoticeOKResearchModeBalanced:
+		return []byte(s), nil
+	case AiPostAiLogsNoticeOKResearchModeThorough:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsNoticeOKResearchMode) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsNoticeOKResearchMode(data) {
+	case AiPostAiLogsNoticeOKResearchModeEconomy:
+		*s = AiPostAiLogsNoticeOKResearchModeEconomy
+		return nil
+	case AiPostAiLogsNoticeOKResearchModeBalanced:
+		*s = AiPostAiLogsNoticeOKResearchModeBalanced
+		return nil
+	case AiPostAiLogsNoticeOKResearchModeThorough:
+		*s = AiPostAiLogsNoticeOKResearchModeThorough
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsNoticeOKTier string
+
+const (
+	AiPostAiLogsNoticeOKTierMin AiPostAiLogsNoticeOKTier = "min"
+	AiPostAiLogsNoticeOKTierMed AiPostAiLogsNoticeOKTier = "med"
+	AiPostAiLogsNoticeOKTierMax AiPostAiLogsNoticeOKTier = "max"
+)
+
+// AllValues returns all AiPostAiLogsNoticeOKTier values.
+func (AiPostAiLogsNoticeOKTier) AllValues() []AiPostAiLogsNoticeOKTier {
+	return []AiPostAiLogsNoticeOKTier{
+		AiPostAiLogsNoticeOKTierMin,
+		AiPostAiLogsNoticeOKTierMed,
+		AiPostAiLogsNoticeOKTierMax,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsNoticeOKTier) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsNoticeOKTierMin:
+		return []byte(s), nil
+	case AiPostAiLogsNoticeOKTierMed:
+		return []byte(s), nil
+	case AiPostAiLogsNoticeOKTierMax:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsNoticeOKTier) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsNoticeOKTier(data) {
+	case AiPostAiLogsNoticeOKTierMin:
+		*s = AiPostAiLogsNoticeOKTierMin
+		return nil
+	case AiPostAiLogsNoticeOKTierMed:
+		*s = AiPostAiLogsNoticeOKTierMed
+		return nil
+	case AiPostAiLogsNoticeOKTierMax:
+		*s = AiPostAiLogsNoticeOKTierMax
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Estimated tokens/day per tier (no money). null = depends on alert count.
+type AiPostAiLogsNoticeOKTierEstimates map[string]NilFloat64
+
+func (s *AiPostAiLogsNoticeOKTierEstimates) init() AiPostAiLogsNoticeOKTierEstimates {
+	m := *s
+	if m == nil {
+		m = map[string]NilFloat64{}
+		*s = m
+	}
+	return m
+}
+
+type AiPostAiLogsNoticeReq struct {
+	TurnOff bool `json:"turn_off"`
+}
+
+// GetTurnOff returns the value of TurnOff.
+func (s *AiPostAiLogsNoticeReq) GetTurnOff() bool {
+	return s.TurnOff
+}
+
+// SetTurnOff sets the value of TurnOff.
+func (s *AiPostAiLogsNoticeReq) SetTurnOff(val bool) {
+	s.TurnOff = val
+}
+
+// Is this model good enough to watch the logs: break-ins it called and ordinary days it left alone, of
+// a small test.
+type AiPostAiLogsTestProfileOK struct {
+	At         NilDateTime                    `json:"at"`
+	Attacks    int                            `json:"attacks"`
+	Caught     int                            `json:"caught"`
+	FalseCalls int                            `json:"false_calls"`
+	Ordinary   int                            `json:"ordinary"`
+	State      AiPostAiLogsTestProfileOKState `json:"state"`
+	// The result as one sentence, with what to do.
+	Text string `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsTestProfileOK) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetAttacks returns the value of Attacks.
+func (s *AiPostAiLogsTestProfileOK) GetAttacks() int {
+	return s.Attacks
+}
+
+// GetCaught returns the value of Caught.
+func (s *AiPostAiLogsTestProfileOK) GetCaught() int {
+	return s.Caught
+}
+
+// GetFalseCalls returns the value of FalseCalls.
+func (s *AiPostAiLogsTestProfileOK) GetFalseCalls() int {
+	return s.FalseCalls
+}
+
+// GetOrdinary returns the value of Ordinary.
+func (s *AiPostAiLogsTestProfileOK) GetOrdinary() int {
+	return s.Ordinary
+}
+
+// GetState returns the value of State.
+func (s *AiPostAiLogsTestProfileOK) GetState() AiPostAiLogsTestProfileOKState {
+	return s.State
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsTestProfileOK) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsTestProfileOK) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetAttacks sets the value of Attacks.
+func (s *AiPostAiLogsTestProfileOK) SetAttacks(val int) {
+	s.Attacks = val
+}
+
+// SetCaught sets the value of Caught.
+func (s *AiPostAiLogsTestProfileOK) SetCaught(val int) {
+	s.Caught = val
+}
+
+// SetFalseCalls sets the value of FalseCalls.
+func (s *AiPostAiLogsTestProfileOK) SetFalseCalls(val int) {
+	s.FalseCalls = val
+}
+
+// SetOrdinary sets the value of Ordinary.
+func (s *AiPostAiLogsTestProfileOK) SetOrdinary(val int) {
+	s.Ordinary = val
+}
+
+// SetState sets the value of State.
+func (s *AiPostAiLogsTestProfileOK) SetState(val AiPostAiLogsTestProfileOKState) {
+	s.State = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsTestProfileOK) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiLogsTestProfileOKState string
+
+const (
+	AiPostAiLogsTestProfileOKStateNotRun         AiPostAiLogsTestProfileOKState = "not_run"
+	AiPostAiLogsTestProfileOKStateRunning        AiPostAiLogsTestProfileOKState = "running"
+	AiPostAiLogsTestProfileOKStatePassed         AiPostAiLogsTestProfileOKState = "passed"
+	AiPostAiLogsTestProfileOKStateFailed         AiPostAiLogsTestProfileOKState = "failed"
+	AiPostAiLogsTestProfileOKStateTooSlow        AiPostAiLogsTestProfileOKState = "too_slow"
+	AiPostAiLogsTestProfileOKStateReadsTooLittle AiPostAiLogsTestProfileOKState = "reads_too_little"
+)
+
+// AllValues returns all AiPostAiLogsTestProfileOKState values.
+func (AiPostAiLogsTestProfileOKState) AllValues() []AiPostAiLogsTestProfileOKState {
+	return []AiPostAiLogsTestProfileOKState{
+		AiPostAiLogsTestProfileOKStateNotRun,
+		AiPostAiLogsTestProfileOKStateRunning,
+		AiPostAiLogsTestProfileOKStatePassed,
+		AiPostAiLogsTestProfileOKStateFailed,
+		AiPostAiLogsTestProfileOKStateTooSlow,
+		AiPostAiLogsTestProfileOKStateReadsTooLittle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsTestProfileOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsTestProfileOKStateNotRun:
+		return []byte(s), nil
+	case AiPostAiLogsTestProfileOKStateRunning:
+		return []byte(s), nil
+	case AiPostAiLogsTestProfileOKStatePassed:
+		return []byte(s), nil
+	case AiPostAiLogsTestProfileOKStateFailed:
+		return []byte(s), nil
+	case AiPostAiLogsTestProfileOKStateTooSlow:
+		return []byte(s), nil
+	case AiPostAiLogsTestProfileOKStateReadsTooLittle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsTestProfileOKState) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsTestProfileOKState(data) {
+	case AiPostAiLogsTestProfileOKStateNotRun:
+		*s = AiPostAiLogsTestProfileOKStateNotRun
+		return nil
+	case AiPostAiLogsTestProfileOKStateRunning:
+		*s = AiPostAiLogsTestProfileOKStateRunning
+		return nil
+	case AiPostAiLogsTestProfileOKStatePassed:
+		*s = AiPostAiLogsTestProfileOKStatePassed
+		return nil
+	case AiPostAiLogsTestProfileOKStateFailed:
+		*s = AiPostAiLogsTestProfileOKStateFailed
+		return nil
+	case AiPostAiLogsTestProfileOKStateTooSlow:
+		*s = AiPostAiLogsTestProfileOKStateTooSlow
+		return nil
+	case AiPostAiLogsTestProfileOKStateReadsTooLittle:
+		*s = AiPostAiLogsTestProfileOKStateReadsTooLittle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsWatchOK struct {
+	// A look is running, or starts in a moment because a person asked for it.
+	Busy bool `json:"busy"`
+	// Serious things the AI noticed today that opened no incident, because enough were opened today: a
+	// person reads them in the notes.
+	HeldBack int `json:"held_back"`
+	// The last finished look.
+	Last NilAiPostAiLogsWatchOKLast `json:"last"`
+	// How many this month's budget allows a day now.
+	LooksADay  int                            `json:"looks_a_day"`
+	LooksToday int                            `json:"looks_today"`
+	Model      NilString                      `json:"model"`
+	NextAt     NilDateTime                    `json:"next_at"`
+	Notes      []AiPostAiLogsWatchOKNotesItem `json:"notes"`
+	// The switch "Let the AI read log lines".
+	On bool `json:"on"`
+	// The last look was tried and got no answer that could be used; the box tries again at this time.
+	// Null: none waits for that.
+	Retry   NilAiPostAiLogsWatchOKRetry   `json:"retry"`
+	Stopped NilAiPostAiLogsWatchOKStopped `json:"stopped"`
+	// What watching takes a month at this pace.
+	TokensAMonth int `json:"tokens_a_month"`
+	Total        int `json:"total"`
+	// New things that wait for the next look.
+	Waiting int `json:"waiting"`
+}
+
+// GetBusy returns the value of Busy.
+func (s *AiPostAiLogsWatchOK) GetBusy() bool {
+	return s.Busy
+}
+
+// GetHeldBack returns the value of HeldBack.
+func (s *AiPostAiLogsWatchOK) GetHeldBack() int {
+	return s.HeldBack
+}
+
+// GetLast returns the value of Last.
+func (s *AiPostAiLogsWatchOK) GetLast() NilAiPostAiLogsWatchOKLast {
+	return s.Last
+}
+
+// GetLooksADay returns the value of LooksADay.
+func (s *AiPostAiLogsWatchOK) GetLooksADay() int {
+	return s.LooksADay
+}
+
+// GetLooksToday returns the value of LooksToday.
+func (s *AiPostAiLogsWatchOK) GetLooksToday() int {
+	return s.LooksToday
+}
+
+// GetModel returns the value of Model.
+func (s *AiPostAiLogsWatchOK) GetModel() NilString {
+	return s.Model
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *AiPostAiLogsWatchOK) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetNotes returns the value of Notes.
+func (s *AiPostAiLogsWatchOK) GetNotes() []AiPostAiLogsWatchOKNotesItem {
+	return s.Notes
+}
+
+// GetOn returns the value of On.
+func (s *AiPostAiLogsWatchOK) GetOn() bool {
+	return s.On
+}
+
+// GetRetry returns the value of Retry.
+func (s *AiPostAiLogsWatchOK) GetRetry() NilAiPostAiLogsWatchOKRetry {
+	return s.Retry
+}
+
+// GetStopped returns the value of Stopped.
+func (s *AiPostAiLogsWatchOK) GetStopped() NilAiPostAiLogsWatchOKStopped {
+	return s.Stopped
+}
+
+// GetTokensAMonth returns the value of TokensAMonth.
+func (s *AiPostAiLogsWatchOK) GetTokensAMonth() int {
+	return s.TokensAMonth
+}
+
+// GetTotal returns the value of Total.
+func (s *AiPostAiLogsWatchOK) GetTotal() int {
+	return s.Total
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *AiPostAiLogsWatchOK) GetWaiting() int {
+	return s.Waiting
+}
+
+// SetBusy sets the value of Busy.
+func (s *AiPostAiLogsWatchOK) SetBusy(val bool) {
+	s.Busy = val
+}
+
+// SetHeldBack sets the value of HeldBack.
+func (s *AiPostAiLogsWatchOK) SetHeldBack(val int) {
+	s.HeldBack = val
+}
+
+// SetLast sets the value of Last.
+func (s *AiPostAiLogsWatchOK) SetLast(val NilAiPostAiLogsWatchOKLast) {
+	s.Last = val
+}
+
+// SetLooksADay sets the value of LooksADay.
+func (s *AiPostAiLogsWatchOK) SetLooksADay(val int) {
+	s.LooksADay = val
+}
+
+// SetLooksToday sets the value of LooksToday.
+func (s *AiPostAiLogsWatchOK) SetLooksToday(val int) {
+	s.LooksToday = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiPostAiLogsWatchOK) SetModel(val NilString) {
+	s.Model = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *AiPostAiLogsWatchOK) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetNotes sets the value of Notes.
+func (s *AiPostAiLogsWatchOK) SetNotes(val []AiPostAiLogsWatchOKNotesItem) {
+	s.Notes = val
+}
+
+// SetOn sets the value of On.
+func (s *AiPostAiLogsWatchOK) SetOn(val bool) {
+	s.On = val
+}
+
+// SetRetry sets the value of Retry.
+func (s *AiPostAiLogsWatchOK) SetRetry(val NilAiPostAiLogsWatchOKRetry) {
+	s.Retry = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiPostAiLogsWatchOK) SetStopped(val NilAiPostAiLogsWatchOKStopped) {
+	s.Stopped = val
+}
+
+// SetTokensAMonth sets the value of TokensAMonth.
+func (s *AiPostAiLogsWatchOK) SetTokensAMonth(val int) {
+	s.TokensAMonth = val
+}
+
+// SetTotal sets the value of Total.
+func (s *AiPostAiLogsWatchOK) SetTotal(val int) {
+	s.Total = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *AiPostAiLogsWatchOK) SetWaiting(val int) {
+	s.Waiting = val
+}
+
+type AiPostAiLogsWatchOKLast struct {
+	At     time.Time `json:"at"`
+	Called bool      `json:"called"`
+	Read   int       `json:"read"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsWatchOKLast) GetAt() time.Time {
+	return s.At
+}
+
+// GetCalled returns the value of Called.
+func (s *AiPostAiLogsWatchOKLast) GetCalled() bool {
+	return s.Called
+}
+
+// GetRead returns the value of Read.
+func (s *AiPostAiLogsWatchOKLast) GetRead() int {
+	return s.Read
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsWatchOKLast) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCalled sets the value of Called.
+func (s *AiPostAiLogsWatchOKLast) SetCalled(val bool) {
+	s.Called = val
+}
+
+// SetRead sets the value of Read.
+func (s *AiPostAiLogsWatchOKLast) SetRead(val int) {
+	s.Read = val
+}
+
+type AiPostAiLogsWatchOKNotesItem struct {
+	At time.Time `json:"at"`
+	// The person who pressed "Look now"; null: the box looked by itself.
+	By   NilString                           `json:"by"`
+	Call NilAiPostAiLogsWatchOKNotesItemCall `json:"call"`
+	ID   string                              `json:"id"`
+	// The harmless explanation the AI sees; empty: none.
+	Innocent   string                                  `json:"innocent"`
+	Lines      []AiPostAiLogsWatchOKNotesItemLinesItem `json:"lines"`
+	Model      string                                  `json:"model"`
+	NotChecked []string                                `json:"not_checked"`
+	// What came of it: told = part of an incident; the others say why nothing new was told; null: it
+	// called nobody.
+	Outcome NilAiPostAiLogsWatchOKNotesItemOutcome `json:"outcome"`
+	// The same as one sentence of the box.
+	OutcomeText string `json:"outcome_text"`
+	// New things the look had before it.
+	Read int `json:"read"`
+	// Failed: why, as one sentence.
+	Reason string `json:"reason"`
+	// What the AI thinks, in its own words (at most 300 characters); shown as the AI's, never sent
+	// anywhere.
+	Says string `json:"says"`
+	// Names of the sources they came from.
+	Sources []string                          `json:"sources"`
+	State   AiPostAiLogsWatchOKNotesItemState `json:"state"`
+	// /incidents/ opens the incident it is part of.
+	Story NilString `json:"story"`
+	// Charged tokens: cached input counts one tenth.
+	Tokens int `json:"tokens"`
+	// A line in this look held words addressed to an AI.
+	TriedToInstruct bool                                `json:"tried_to_instruct"`
+	What            NilAiPostAiLogsWatchOKNotesItemWhat `json:"what"`
+	// Whom it is about, taken by the box from the lines.
+	Who NilString `json:"who"`
+	// Lines a rule of the company kept from the AI.
+	Withheld int `json:"withheld"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsWatchOKNotesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *AiPostAiLogsWatchOKNotesItem) GetBy() NilString {
+	return s.By
+}
+
+// GetCall returns the value of Call.
+func (s *AiPostAiLogsWatchOKNotesItem) GetCall() NilAiPostAiLogsWatchOKNotesItemCall {
+	return s.Call
+}
+
+// GetID returns the value of ID.
+func (s *AiPostAiLogsWatchOKNotesItem) GetID() string {
+	return s.ID
+}
+
+// GetInnocent returns the value of Innocent.
+func (s *AiPostAiLogsWatchOKNotesItem) GetInnocent() string {
+	return s.Innocent
+}
+
+// GetLines returns the value of Lines.
+func (s *AiPostAiLogsWatchOKNotesItem) GetLines() []AiPostAiLogsWatchOKNotesItemLinesItem {
+	return s.Lines
+}
+
+// GetModel returns the value of Model.
+func (s *AiPostAiLogsWatchOKNotesItem) GetModel() string {
+	return s.Model
+}
+
+// GetNotChecked returns the value of NotChecked.
+func (s *AiPostAiLogsWatchOKNotesItem) GetNotChecked() []string {
+	return s.NotChecked
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *AiPostAiLogsWatchOKNotesItem) GetOutcome() NilAiPostAiLogsWatchOKNotesItemOutcome {
+	return s.Outcome
+}
+
+// GetOutcomeText returns the value of OutcomeText.
+func (s *AiPostAiLogsWatchOKNotesItem) GetOutcomeText() string {
+	return s.OutcomeText
+}
+
+// GetRead returns the value of Read.
+func (s *AiPostAiLogsWatchOKNotesItem) GetRead() int {
+	return s.Read
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPostAiLogsWatchOKNotesItem) GetReason() string {
+	return s.Reason
+}
+
+// GetSays returns the value of Says.
+func (s *AiPostAiLogsWatchOKNotesItem) GetSays() string {
+	return s.Says
+}
+
+// GetSources returns the value of Sources.
+func (s *AiPostAiLogsWatchOKNotesItem) GetSources() []string {
+	return s.Sources
+}
+
+// GetState returns the value of State.
+func (s *AiPostAiLogsWatchOKNotesItem) GetState() AiPostAiLogsWatchOKNotesItemState {
+	return s.State
+}
+
+// GetStory returns the value of Story.
+func (s *AiPostAiLogsWatchOKNotesItem) GetStory() NilString {
+	return s.Story
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPostAiLogsWatchOKNotesItem) GetTokens() int {
+	return s.Tokens
+}
+
+// GetTriedToInstruct returns the value of TriedToInstruct.
+func (s *AiPostAiLogsWatchOKNotesItem) GetTriedToInstruct() bool {
+	return s.TriedToInstruct
+}
+
+// GetWhat returns the value of What.
+func (s *AiPostAiLogsWatchOKNotesItem) GetWhat() NilAiPostAiLogsWatchOKNotesItemWhat {
+	return s.What
+}
+
+// GetWho returns the value of Who.
+func (s *AiPostAiLogsWatchOKNotesItem) GetWho() NilString {
+	return s.Who
+}
+
+// GetWithheld returns the value of Withheld.
+func (s *AiPostAiLogsWatchOKNotesItem) GetWithheld() int {
+	return s.Withheld
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsWatchOKNotesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *AiPostAiLogsWatchOKNotesItem) SetBy(val NilString) {
+	s.By = val
+}
+
+// SetCall sets the value of Call.
+func (s *AiPostAiLogsWatchOKNotesItem) SetCall(val NilAiPostAiLogsWatchOKNotesItemCall) {
+	s.Call = val
+}
+
+// SetID sets the value of ID.
+func (s *AiPostAiLogsWatchOKNotesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetInnocent sets the value of Innocent.
+func (s *AiPostAiLogsWatchOKNotesItem) SetInnocent(val string) {
+	s.Innocent = val
+}
+
+// SetLines sets the value of Lines.
+func (s *AiPostAiLogsWatchOKNotesItem) SetLines(val []AiPostAiLogsWatchOKNotesItemLinesItem) {
+	s.Lines = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiPostAiLogsWatchOKNotesItem) SetModel(val string) {
+	s.Model = val
+}
+
+// SetNotChecked sets the value of NotChecked.
+func (s *AiPostAiLogsWatchOKNotesItem) SetNotChecked(val []string) {
+	s.NotChecked = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *AiPostAiLogsWatchOKNotesItem) SetOutcome(val NilAiPostAiLogsWatchOKNotesItemOutcome) {
+	s.Outcome = val
+}
+
+// SetOutcomeText sets the value of OutcomeText.
+func (s *AiPostAiLogsWatchOKNotesItem) SetOutcomeText(val string) {
+	s.OutcomeText = val
+}
+
+// SetRead sets the value of Read.
+func (s *AiPostAiLogsWatchOKNotesItem) SetRead(val int) {
+	s.Read = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiLogsWatchOKNotesItem) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetSays sets the value of Says.
+func (s *AiPostAiLogsWatchOKNotesItem) SetSays(val string) {
+	s.Says = val
+}
+
+// SetSources sets the value of Sources.
+func (s *AiPostAiLogsWatchOKNotesItem) SetSources(val []string) {
+	s.Sources = val
+}
+
+// SetState sets the value of State.
+func (s *AiPostAiLogsWatchOKNotesItem) SetState(val AiPostAiLogsWatchOKNotesItemState) {
+	s.State = val
+}
+
+// SetStory sets the value of Story.
+func (s *AiPostAiLogsWatchOKNotesItem) SetStory(val NilString) {
+	s.Story = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPostAiLogsWatchOKNotesItem) SetTokens(val int) {
+	s.Tokens = val
+}
+
+// SetTriedToInstruct sets the value of TriedToInstruct.
+func (s *AiPostAiLogsWatchOKNotesItem) SetTriedToInstruct(val bool) {
+	s.TriedToInstruct = val
+}
+
+// SetWhat sets the value of What.
+func (s *AiPostAiLogsWatchOKNotesItem) SetWhat(val NilAiPostAiLogsWatchOKNotesItemWhat) {
+	s.What = val
+}
+
+// SetWho sets the value of Who.
+func (s *AiPostAiLogsWatchOKNotesItem) SetWho(val NilString) {
+	s.Who = val
+}
+
+// SetWithheld sets the value of Withheld.
+func (s *AiPostAiLogsWatchOKNotesItem) SetWithheld(val int) {
+	s.Withheld = val
+}
+
+type AiPostAiLogsWatchOKNotesItemCall string
+
+const (
+	AiPostAiLogsWatchOKNotesItemCallNow   AiPostAiLogsWatchOKNotesItemCall = "now"
+	AiPostAiLogsWatchOKNotesItemCallToday AiPostAiLogsWatchOKNotesItemCall = "today"
+	AiPostAiLogsWatchOKNotesItemCallNo    AiPostAiLogsWatchOKNotesItemCall = "no"
+)
+
+// AllValues returns all AiPostAiLogsWatchOKNotesItemCall values.
+func (AiPostAiLogsWatchOKNotesItemCall) AllValues() []AiPostAiLogsWatchOKNotesItemCall {
+	return []AiPostAiLogsWatchOKNotesItemCall{
+		AiPostAiLogsWatchOKNotesItemCallNow,
+		AiPostAiLogsWatchOKNotesItemCallToday,
+		AiPostAiLogsWatchOKNotesItemCallNo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsWatchOKNotesItemCall) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsWatchOKNotesItemCallNow:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemCallToday:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemCallNo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsWatchOKNotesItemCall) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsWatchOKNotesItemCall(data) {
+	case AiPostAiLogsWatchOKNotesItemCallNow:
+		*s = AiPostAiLogsWatchOKNotesItemCallNow
+		return nil
+	case AiPostAiLogsWatchOKNotesItemCallToday:
+		*s = AiPostAiLogsWatchOKNotesItemCallToday
+		return nil
+	case AiPostAiLogsWatchOKNotesItemCallNo:
+		*s = AiPostAiLogsWatchOKNotesItemCallNo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsWatchOKNotesItemLinesItem struct {
+	At time.Time `json:"at"`
+	// What GET /logs/lines takes.
+	Ref    string `json:"ref"`
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetRef returns the value of Ref.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) GetRef() string {
+	return s.Ref
+}
+
+// GetSource returns the value of Source.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRef sets the value of Ref.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetSource sets the value of Source.
+func (s *AiPostAiLogsWatchOKNotesItemLinesItem) SetSource(val string) {
+	s.Source = val
+}
+
+type AiPostAiLogsWatchOKNotesItemOutcome string
+
+const (
+	AiPostAiLogsWatchOKNotesItemOutcomeTold     AiPostAiLogsWatchOKNotesItemOutcome = "told"
+	AiPostAiLogsWatchOKNotesItemOutcomeKnown    AiPostAiLogsWatchOKNotesItemOutcome = "known"
+	AiPostAiLogsWatchOKNotesItemOutcomeResolved AiPostAiLogsWatchOKNotesItemOutcome = "resolved"
+	AiPostAiLogsWatchOKNotesItemOutcomeExpected AiPostAiLogsWatchOKNotesItemOutcome = "expected"
+	AiPostAiLogsWatchOKNotesItemOutcomeLimit    AiPostAiLogsWatchOKNotesItemOutcome = "limit"
+	AiPostAiLogsWatchOKNotesItemOutcomeNoLine   AiPostAiLogsWatchOKNotesItemOutcome = "no_line"
+)
+
+// AllValues returns all AiPostAiLogsWatchOKNotesItemOutcome values.
+func (AiPostAiLogsWatchOKNotesItemOutcome) AllValues() []AiPostAiLogsWatchOKNotesItemOutcome {
+	return []AiPostAiLogsWatchOKNotesItemOutcome{
+		AiPostAiLogsWatchOKNotesItemOutcomeTold,
+		AiPostAiLogsWatchOKNotesItemOutcomeKnown,
+		AiPostAiLogsWatchOKNotesItemOutcomeResolved,
+		AiPostAiLogsWatchOKNotesItemOutcomeExpected,
+		AiPostAiLogsWatchOKNotesItemOutcomeLimit,
+		AiPostAiLogsWatchOKNotesItemOutcomeNoLine,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsWatchOKNotesItemOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsWatchOKNotesItemOutcomeTold:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeKnown:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeResolved:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeExpected:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeLimit:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeNoLine:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsWatchOKNotesItemOutcome) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsWatchOKNotesItemOutcome(data) {
+	case AiPostAiLogsWatchOKNotesItemOutcomeTold:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeTold
+		return nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeKnown:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeKnown
+		return nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeResolved:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeResolved
+		return nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeExpected:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeExpected
+		return nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeLimit:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeLimit
+		return nil
+	case AiPostAiLogsWatchOKNotesItemOutcomeNoLine:
+		*s = AiPostAiLogsWatchOKNotesItemOutcomeNoLine
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsWatchOKNotesItemState string
+
+const (
+	AiPostAiLogsWatchOKNotesItemStateDone   AiPostAiLogsWatchOKNotesItemState = "done"
+	AiPostAiLogsWatchOKNotesItemStateFailed AiPostAiLogsWatchOKNotesItemState = "failed"
+)
+
+// AllValues returns all AiPostAiLogsWatchOKNotesItemState values.
+func (AiPostAiLogsWatchOKNotesItemState) AllValues() []AiPostAiLogsWatchOKNotesItemState {
+	return []AiPostAiLogsWatchOKNotesItemState{
+		AiPostAiLogsWatchOKNotesItemStateDone,
+		AiPostAiLogsWatchOKNotesItemStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsWatchOKNotesItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsWatchOKNotesItemStateDone:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsWatchOKNotesItemState) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsWatchOKNotesItemState(data) {
+	case AiPostAiLogsWatchOKNotesItemStateDone:
+		*s = AiPostAiLogsWatchOKNotesItemStateDone
+		return nil
+	case AiPostAiLogsWatchOKNotesItemStateFailed:
+		*s = AiPostAiLogsWatchOKNotesItemStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsWatchOKNotesItemWhat string
+
+const (
+	AiPostAiLogsWatchOKNotesItemWhatBreakIn           AiPostAiLogsWatchOKNotesItemWhat = "break_in"
+	AiPostAiLogsWatchOKNotesItemWhatTakeover          AiPostAiLogsWatchOKNotesItemWhat = "takeover"
+	AiPostAiLogsWatchOKNotesItemWhatDataLeaving       AiPostAiLogsWatchOKNotesItemWhat = "data_leaving"
+	AiPostAiLogsWatchOKNotesItemWhatMalware           AiPostAiLogsWatchOKNotesItemWhat = "malware"
+	AiPostAiLogsWatchOKNotesItemWhatLoggingOff        AiPostAiLogsWatchOKNotesItemWhat = "logging_off"
+	AiPostAiLogsWatchOKNotesItemWhatUnconfirmedChange AiPostAiLogsWatchOKNotesItemWhat = "unconfirmed_change"
+	AiPostAiLogsWatchOKNotesItemWhatPolicy            AiPostAiLogsWatchOKNotesItemWhat = "policy"
+	AiPostAiLogsWatchOKNotesItemWhatFault             AiPostAiLogsWatchOKNotesItemWhat = "fault"
+	AiPostAiLogsWatchOKNotesItemWhatNothing           AiPostAiLogsWatchOKNotesItemWhat = "nothing"
+)
+
+// AllValues returns all AiPostAiLogsWatchOKNotesItemWhat values.
+func (AiPostAiLogsWatchOKNotesItemWhat) AllValues() []AiPostAiLogsWatchOKNotesItemWhat {
+	return []AiPostAiLogsWatchOKNotesItemWhat{
+		AiPostAiLogsWatchOKNotesItemWhatBreakIn,
+		AiPostAiLogsWatchOKNotesItemWhatTakeover,
+		AiPostAiLogsWatchOKNotesItemWhatDataLeaving,
+		AiPostAiLogsWatchOKNotesItemWhatMalware,
+		AiPostAiLogsWatchOKNotesItemWhatLoggingOff,
+		AiPostAiLogsWatchOKNotesItemWhatUnconfirmedChange,
+		AiPostAiLogsWatchOKNotesItemWhatPolicy,
+		AiPostAiLogsWatchOKNotesItemWhatFault,
+		AiPostAiLogsWatchOKNotesItemWhatNothing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsWatchOKNotesItemWhat) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsWatchOKNotesItemWhatBreakIn:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatTakeover:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatDataLeaving:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatMalware:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatLoggingOff:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatUnconfirmedChange:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatPolicy:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatFault:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKNotesItemWhatNothing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsWatchOKNotesItemWhat) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsWatchOKNotesItemWhat(data) {
+	case AiPostAiLogsWatchOKNotesItemWhatBreakIn:
+		*s = AiPostAiLogsWatchOKNotesItemWhatBreakIn
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatTakeover:
+		*s = AiPostAiLogsWatchOKNotesItemWhatTakeover
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatDataLeaving:
+		*s = AiPostAiLogsWatchOKNotesItemWhatDataLeaving
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatMalware:
+		*s = AiPostAiLogsWatchOKNotesItemWhatMalware
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatLoggingOff:
+		*s = AiPostAiLogsWatchOKNotesItemWhatLoggingOff
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatUnconfirmedChange:
+		*s = AiPostAiLogsWatchOKNotesItemWhatUnconfirmedChange
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatPolicy:
+		*s = AiPostAiLogsWatchOKNotesItemWhatPolicy
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatFault:
+		*s = AiPostAiLogsWatchOKNotesItemWhatFault
+		return nil
+	case AiPostAiLogsWatchOKNotesItemWhatNothing:
+		*s = AiPostAiLogsWatchOKNotesItemWhatNothing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsWatchOKRetry struct {
+	At time.Time `json:"at"`
+	// Why, as one sentence.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsWatchOKRetry) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPostAiLogsWatchOKRetry) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsWatchOKRetry) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiLogsWatchOKRetry) SetReason(val string) {
+	s.Reason = val
+}
+
+type AiPostAiLogsWatchOKStopped struct {
+	Code  AiPostAiLogsWatchOKStoppedCode `json:"code"`
+	Since NilDateTime                    `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiPostAiLogsWatchOKStopped) GetCode() AiPostAiLogsWatchOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiPostAiLogsWatchOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsWatchOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiPostAiLogsWatchOKStopped) SetCode(val AiPostAiLogsWatchOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiPostAiLogsWatchOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsWatchOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiLogsWatchOKStoppedCode string
+
+const (
+	AiPostAiLogsWatchOKStoppedCodeOff            AiPostAiLogsWatchOKStoppedCode = "off"
+	AiPostAiLogsWatchOKStoppedCodeNoModel        AiPostAiLogsWatchOKStoppedCode = "no_model"
+	AiPostAiLogsWatchOKStoppedCodeInternalOnly   AiPostAiLogsWatchOKStoppedCode = "internal_only"
+	AiPostAiLogsWatchOKStoppedCodeSkillOff       AiPostAiLogsWatchOKStoppedCode = "skill_off"
+	AiPostAiLogsWatchOKStoppedCodeLogsOff        AiPostAiLogsWatchOKStoppedCode = "logs_off"
+	AiPostAiLogsWatchOKStoppedCodeNoSource       AiPostAiLogsWatchOKStoppedCode = "no_source"
+	AiPostAiLogsWatchOKStoppedCodeUntested       AiPostAiLogsWatchOKStoppedCode = "untested"
+	AiPostAiLogsWatchOKStoppedCodeNotGoodEnough  AiPostAiLogsWatchOKStoppedCode = "not_good_enough"
+	AiPostAiLogsWatchOKStoppedCodeTooSlow        AiPostAiLogsWatchOKStoppedCode = "too_slow"
+	AiPostAiLogsWatchOKStoppedCodeReadsTooLittle AiPostAiLogsWatchOKStoppedCode = "reads_too_little"
+	AiPostAiLogsWatchOKStoppedCodePaused         AiPostAiLogsWatchOKStoppedCode = "paused"
+	AiPostAiLogsWatchOKStoppedCodeBudget         AiPostAiLogsWatchOKStoppedCode = "budget"
+	AiPostAiLogsWatchOKStoppedCodeModelFailing   AiPostAiLogsWatchOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiPostAiLogsWatchOKStoppedCode values.
+func (AiPostAiLogsWatchOKStoppedCode) AllValues() []AiPostAiLogsWatchOKStoppedCode {
+	return []AiPostAiLogsWatchOKStoppedCode{
+		AiPostAiLogsWatchOKStoppedCodeOff,
+		AiPostAiLogsWatchOKStoppedCodeNoModel,
+		AiPostAiLogsWatchOKStoppedCodeInternalOnly,
+		AiPostAiLogsWatchOKStoppedCodeSkillOff,
+		AiPostAiLogsWatchOKStoppedCodeLogsOff,
+		AiPostAiLogsWatchOKStoppedCodeNoSource,
+		AiPostAiLogsWatchOKStoppedCodeUntested,
+		AiPostAiLogsWatchOKStoppedCodeNotGoodEnough,
+		AiPostAiLogsWatchOKStoppedCodeTooSlow,
+		AiPostAiLogsWatchOKStoppedCodeReadsTooLittle,
+		AiPostAiLogsWatchOKStoppedCodePaused,
+		AiPostAiLogsWatchOKStoppedCodeBudget,
+		AiPostAiLogsWatchOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsWatchOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsWatchOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiPostAiLogsWatchOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsWatchOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsWatchOKStoppedCode(data) {
+	case AiPostAiLogsWatchOKStoppedCodeOff:
+		*s = AiPostAiLogsWatchOKStoppedCodeOff
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeNoModel:
+		*s = AiPostAiLogsWatchOKStoppedCodeNoModel
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeInternalOnly:
+		*s = AiPostAiLogsWatchOKStoppedCodeInternalOnly
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeSkillOff:
+		*s = AiPostAiLogsWatchOKStoppedCodeSkillOff
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeLogsOff:
+		*s = AiPostAiLogsWatchOKStoppedCodeLogsOff
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeNoSource:
+		*s = AiPostAiLogsWatchOKStoppedCodeNoSource
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeUntested:
+		*s = AiPostAiLogsWatchOKStoppedCodeUntested
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeNotGoodEnough:
+		*s = AiPostAiLogsWatchOKStoppedCodeNotGoodEnough
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeTooSlow:
+		*s = AiPostAiLogsWatchOKStoppedCodeTooSlow
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeReadsTooLittle:
+		*s = AiPostAiLogsWatchOKStoppedCodeReadsTooLittle
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodePaused:
+		*s = AiPostAiLogsWatchOKStoppedCodePaused
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeBudget:
+		*s = AiPostAiLogsWatchOKStoppedCodeBudget
+		return nil
+	case AiPostAiLogsWatchOKStoppedCodeModelFailing:
+		*s = AiPostAiLogsWatchOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type AiPostAiMemoryOK struct {
@@ -11748,6 +14936,13 @@ type AiPutAiConfigOK struct {
 	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
 	// counts.
 	LastHourTokens int `json:"last_hour_tokens"`
+	// The AI may read log lines: it watches them, checks incidents and answers questions from them.
+	// Default true.
+	LogsAi bool `json:"logs_ai"`
+	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
+	LogsAiNotice bool `json:"logs_ai_notice"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
@@ -11777,7 +14972,7 @@ type AiPutAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
 	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
@@ -11823,6 +15018,16 @@ func (s *AiPutAiConfigOK) GetJobsReady() AiPutAiConfigOKJobsReady {
 // GetLastHourTokens returns the value of LastHourTokens.
 func (s *AiPutAiConfigOK) GetLastHourTokens() int {
 	return s.LastHourTokens
+}
+
+// GetLogsAi returns the value of LogsAi.
+func (s *AiPutAiConfigOK) GetLogsAi() bool {
+	return s.LogsAi
+}
+
+// GetLogsAiNotice returns the value of LogsAiNotice.
+func (s *AiPutAiConfigOK) GetLogsAiNotice() bool {
+	return s.LogsAiNotice
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -11933,6 +15138,16 @@ func (s *AiPutAiConfigOK) SetJobsReady(val AiPutAiConfigOKJobsReady) {
 // SetLastHourTokens sets the value of LastHourTokens.
 func (s *AiPutAiConfigOK) SetLastHourTokens(val int) {
 	s.LastHourTokens = val
+}
+
+// SetLogsAi sets the value of LogsAi.
+func (s *AiPutAiConfigOK) SetLogsAi(val bool) {
+	s.LogsAi = val
+}
+
+// SetLogsAiNotice sets the value of LogsAiNotice.
+func (s *AiPutAiConfigOK) SetLogsAiNotice(val bool) {
+	s.LogsAiNotice = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -12219,6 +15434,8 @@ type AiPutAiConfigReq struct {
 	DailyReads OptInt `json:"daily_reads"`
 	// Absent: unchanged; null: off.
 	HourlyLimit OptNilInt `json:"hourly_limit"`
+	// Absent: unchanged.
+	LogsAi OptBool `json:"logs_ai"`
 	// Any whole number of tokens; null = unlimited.
 	MonthlyBudget NilInt `json:"monthly_budget"`
 	RedactPii     bool   `json:"redact_pii"`
@@ -12253,6 +15470,11 @@ func (s *AiPutAiConfigReq) GetDailyReads() OptInt {
 // GetHourlyLimit returns the value of HourlyLimit.
 func (s *AiPutAiConfigReq) GetHourlyLimit() OptNilInt {
 	return s.HourlyLimit
+}
+
+// GetLogsAi returns the value of LogsAi.
+func (s *AiPutAiConfigReq) GetLogsAi() OptBool {
+	return s.LogsAi
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
@@ -12313,6 +15535,11 @@ func (s *AiPutAiConfigReq) SetDailyReads(val OptInt) {
 // SetHourlyLimit sets the value of HourlyLimit.
 func (s *AiPutAiConfigReq) SetHourlyLimit(val OptNilInt) {
 	s.HourlyLimit = val
+}
+
+// SetLogsAi sets the value of LogsAi.
+func (s *AiPutAiConfigReq) SetLogsAi(val OptBool) {
+	s.LogsAi = val
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
@@ -13922,7 +17149,7 @@ func (s *AiPutAiMemorySettingsOKItemsItemSource) UnmarshalText(data []byte) erro
 
 type AiPutAiMemorySettingsOKSuggestionsItem struct {
 	CreatedAt time.Time `json:"created_at"`
-	// Where the AI noticed this, for example "From the log summary of 7 Nov".
+	// Where the AI noticed this, for example "From a question in Ask AI".
 	Evidence string `json:"evidence"`
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -223714,7 +226941,9 @@ type LogsGetLogsKnownOKItemsItem struct {
 	// The one inventory device with that address.
 	Device NilLogsGetLogsKnownOKItemsItemDevice `json:"device"`
 	ID     string                               `json:"id"`
-	// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+	// Signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*:
+	// what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address,
+	// else the source.
 	Kind       LogsGetLogsKnownOKItemsItemKind `json:"kind"`
 	SourceID   string                          `json:"source_id"`
 	SourceName string                          `json:"source_name"`
@@ -223846,12 +227075,19 @@ func (s *LogsGetLogsKnownOKItemsItemDevice) SetName(val string) {
 	s.Name = val
 }
 
-// Signin: this account signs in from there; scan: this computer is meant to look at the others.
+// Signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*:
+// what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address,
+// else the source.
 type LogsGetLogsKnownOKItemsItemKind string
 
 const (
-	LogsGetLogsKnownOKItemsItemKindSignin LogsGetLogsKnownOKItemsItemKind = "signin"
-	LogsGetLogsKnownOKItemsItemKindScan   LogsGetLogsKnownOKItemsItemKind = "scan"
+	LogsGetLogsKnownOKItemsItemKindSignin        LogsGetLogsKnownOKItemsItemKind = "signin"
+	LogsGetLogsKnownOKItemsItemKindScan          LogsGetLogsKnownOKItemsItemKind = "scan"
+	LogsGetLogsKnownOKItemsItemKindAiBreakIn     LogsGetLogsKnownOKItemsItemKind = "ai_break_in"
+	LogsGetLogsKnownOKItemsItemKindAiTakeover    LogsGetLogsKnownOKItemsItemKind = "ai_takeover"
+	LogsGetLogsKnownOKItemsItemKindAiDataLeaving LogsGetLogsKnownOKItemsItemKind = "ai_data_leaving"
+	LogsGetLogsKnownOKItemsItemKindAiMalware     LogsGetLogsKnownOKItemsItemKind = "ai_malware"
+	LogsGetLogsKnownOKItemsItemKindAiLoggingOff  LogsGetLogsKnownOKItemsItemKind = "ai_logging_off"
 )
 
 // AllValues returns all LogsGetLogsKnownOKItemsItemKind values.
@@ -223859,6 +227095,11 @@ func (LogsGetLogsKnownOKItemsItemKind) AllValues() []LogsGetLogsKnownOKItemsItem
 	return []LogsGetLogsKnownOKItemsItemKind{
 		LogsGetLogsKnownOKItemsItemKindSignin,
 		LogsGetLogsKnownOKItemsItemKindScan,
+		LogsGetLogsKnownOKItemsItemKindAiBreakIn,
+		LogsGetLogsKnownOKItemsItemKindAiTakeover,
+		LogsGetLogsKnownOKItemsItemKindAiDataLeaving,
+		LogsGetLogsKnownOKItemsItemKindAiMalware,
+		LogsGetLogsKnownOKItemsItemKindAiLoggingOff,
 	}
 }
 
@@ -223868,6 +227109,16 @@ func (s LogsGetLogsKnownOKItemsItemKind) MarshalText() ([]byte, error) {
 	case LogsGetLogsKnownOKItemsItemKindSignin:
 		return []byte(s), nil
 	case LogsGetLogsKnownOKItemsItemKindScan:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiBreakIn:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiTakeover:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiDataLeaving:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiMalware:
+		return []byte(s), nil
+	case LogsGetLogsKnownOKItemsItemKindAiLoggingOff:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -223882,6 +227133,21 @@ func (s *LogsGetLogsKnownOKItemsItemKind) UnmarshalText(data []byte) error {
 		return nil
 	case LogsGetLogsKnownOKItemsItemKindScan:
 		*s = LogsGetLogsKnownOKItemsItemKindScan
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiBreakIn:
+		*s = LogsGetLogsKnownOKItemsItemKindAiBreakIn
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiTakeover:
+		*s = LogsGetLogsKnownOKItemsItemKindAiTakeover
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiDataLeaving:
+		*s = LogsGetLogsKnownOKItemsItemKindAiDataLeaving
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiMalware:
+		*s = LogsGetLogsKnownOKItemsItemKindAiMalware
+		return nil
+	case LogsGetLogsKnownOKItemsItemKindAiLoggingOff:
+		*s = LogsGetLogsKnownOKItemsItemKindAiLoggingOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -230625,37 +233891,37 @@ func (o NilAiGetAiCveIDCachedOKNews) Or(d AiGetAiCveIDCachedOKNews) AiGetAiCveID
 	return d
 }
 
-// NewNilAiGetAiLogsDigestOKDigest returns new NilAiGetAiLogsDigestOKDigest with value set to v.
-func NewNilAiGetAiLogsDigestOKDigest(v AiGetAiLogsDigestOKDigest) NilAiGetAiLogsDigestOKDigest {
-	return NilAiGetAiLogsDigestOKDigest{
+// NewNilAiGetAiLogsChecksStoryOKResult returns new NilAiGetAiLogsChecksStoryOKResult with value set to v.
+func NewNilAiGetAiLogsChecksStoryOKResult(v AiGetAiLogsChecksStoryOKResult) NilAiGetAiLogsChecksStoryOKResult {
+	return NilAiGetAiLogsChecksStoryOKResult{
 		Value: v,
 	}
 }
 
-// NilAiGetAiLogsDigestOKDigest is nullable AiGetAiLogsDigestOKDigest.
-type NilAiGetAiLogsDigestOKDigest struct {
-	Value AiGetAiLogsDigestOKDigest
+// NilAiGetAiLogsChecksStoryOKResult is nullable AiGetAiLogsChecksStoryOKResult.
+type NilAiGetAiLogsChecksStoryOKResult struct {
+	Value AiGetAiLogsChecksStoryOKResult
 	Null  bool
 }
 
 // SetTo sets value to v.
-func (o *NilAiGetAiLogsDigestOKDigest) SetTo(v AiGetAiLogsDigestOKDigest) {
+func (o *NilAiGetAiLogsChecksStoryOKResult) SetTo(v AiGetAiLogsChecksStoryOKResult) {
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o NilAiGetAiLogsDigestOKDigest) IsNull() bool { return o.Null }
+func (o NilAiGetAiLogsChecksStoryOKResult) IsNull() bool { return o.Null }
 
 // SetToNull sets value to null.
-func (o *NilAiGetAiLogsDigestOKDigest) SetToNull() {
+func (o *NilAiGetAiLogsChecksStoryOKResult) SetToNull() {
 	o.Null = true
-	var v AiGetAiLogsDigestOKDigest
+	var v AiGetAiLogsChecksStoryOKResult
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o NilAiGetAiLogsDigestOKDigest) Get() (v AiGetAiLogsDigestOKDigest, ok bool) {
+func (o NilAiGetAiLogsChecksStoryOKResult) Get() (v AiGetAiLogsChecksStoryOKResult, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -230663,7 +233929,367 @@ func (o NilAiGetAiLogsDigestOKDigest) Get() (v AiGetAiLogsDigestOKDigest, ok boo
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o NilAiGetAiLogsDigestOKDigest) Or(d AiGetAiLogsDigestOKDigest) AiGetAiLogsDigestOKDigest {
+func (o NilAiGetAiLogsChecksStoryOKResult) Or(d AiGetAiLogsChecksStoryOKResult) AiGetAiLogsChecksStoryOKResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsChecksStoryOKResultVerdict returns new NilAiGetAiLogsChecksStoryOKResultVerdict with value set to v.
+func NewNilAiGetAiLogsChecksStoryOKResultVerdict(v AiGetAiLogsChecksStoryOKResultVerdict) NilAiGetAiLogsChecksStoryOKResultVerdict {
+	return NilAiGetAiLogsChecksStoryOKResultVerdict{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsChecksStoryOKResultVerdict is nullable AiGetAiLogsChecksStoryOKResultVerdict.
+type NilAiGetAiLogsChecksStoryOKResultVerdict struct {
+	Value AiGetAiLogsChecksStoryOKResultVerdict
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsChecksStoryOKResultVerdict) SetTo(v AiGetAiLogsChecksStoryOKResultVerdict) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsChecksStoryOKResultVerdict) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsChecksStoryOKResultVerdict) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsChecksStoryOKResultVerdict
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsChecksStoryOKResultVerdict) Get() (v AiGetAiLogsChecksStoryOKResultVerdict, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsChecksStoryOKResultVerdict) Or(d AiGetAiLogsChecksStoryOKResultVerdict) AiGetAiLogsChecksStoryOKResultVerdict {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsChecksStoryOKStopped returns new NilAiGetAiLogsChecksStoryOKStopped with value set to v.
+func NewNilAiGetAiLogsChecksStoryOKStopped(v AiGetAiLogsChecksStoryOKStopped) NilAiGetAiLogsChecksStoryOKStopped {
+	return NilAiGetAiLogsChecksStoryOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsChecksStoryOKStopped is nullable AiGetAiLogsChecksStoryOKStopped.
+type NilAiGetAiLogsChecksStoryOKStopped struct {
+	Value AiGetAiLogsChecksStoryOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsChecksStoryOKStopped) SetTo(v AiGetAiLogsChecksStoryOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsChecksStoryOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsChecksStoryOKStopped) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsChecksStoryOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsChecksStoryOKStopped) Get() (v AiGetAiLogsChecksStoryOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsChecksStoryOKStopped) Or(d AiGetAiLogsChecksStoryOKStopped) AiGetAiLogsChecksStoryOKStopped {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKLast returns new NilAiGetAiLogsWatchOKLast with value set to v.
+func NewNilAiGetAiLogsWatchOKLast(v AiGetAiLogsWatchOKLast) NilAiGetAiLogsWatchOKLast {
+	return NilAiGetAiLogsWatchOKLast{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKLast is nullable AiGetAiLogsWatchOKLast.
+type NilAiGetAiLogsWatchOKLast struct {
+	Value AiGetAiLogsWatchOKLast
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKLast) SetTo(v AiGetAiLogsWatchOKLast) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKLast) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKLast) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKLast
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKLast) Get() (v AiGetAiLogsWatchOKLast, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKLast) Or(d AiGetAiLogsWatchOKLast) AiGetAiLogsWatchOKLast {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKNotesItemCall returns new NilAiGetAiLogsWatchOKNotesItemCall with value set to v.
+func NewNilAiGetAiLogsWatchOKNotesItemCall(v AiGetAiLogsWatchOKNotesItemCall) NilAiGetAiLogsWatchOKNotesItemCall {
+	return NilAiGetAiLogsWatchOKNotesItemCall{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKNotesItemCall is nullable AiGetAiLogsWatchOKNotesItemCall.
+type NilAiGetAiLogsWatchOKNotesItemCall struct {
+	Value AiGetAiLogsWatchOKNotesItemCall
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKNotesItemCall) SetTo(v AiGetAiLogsWatchOKNotesItemCall) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKNotesItemCall) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKNotesItemCall) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKNotesItemCall
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKNotesItemCall) Get() (v AiGetAiLogsWatchOKNotesItemCall, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKNotesItemCall) Or(d AiGetAiLogsWatchOKNotesItemCall) AiGetAiLogsWatchOKNotesItemCall {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKNotesItemOutcome returns new NilAiGetAiLogsWatchOKNotesItemOutcome with value set to v.
+func NewNilAiGetAiLogsWatchOKNotesItemOutcome(v AiGetAiLogsWatchOKNotesItemOutcome) NilAiGetAiLogsWatchOKNotesItemOutcome {
+	return NilAiGetAiLogsWatchOKNotesItemOutcome{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKNotesItemOutcome is nullable AiGetAiLogsWatchOKNotesItemOutcome.
+type NilAiGetAiLogsWatchOKNotesItemOutcome struct {
+	Value AiGetAiLogsWatchOKNotesItemOutcome
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKNotesItemOutcome) SetTo(v AiGetAiLogsWatchOKNotesItemOutcome) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKNotesItemOutcome) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKNotesItemOutcome) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKNotesItemOutcome
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKNotesItemOutcome) Get() (v AiGetAiLogsWatchOKNotesItemOutcome, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKNotesItemOutcome) Or(d AiGetAiLogsWatchOKNotesItemOutcome) AiGetAiLogsWatchOKNotesItemOutcome {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKNotesItemWhat returns new NilAiGetAiLogsWatchOKNotesItemWhat with value set to v.
+func NewNilAiGetAiLogsWatchOKNotesItemWhat(v AiGetAiLogsWatchOKNotesItemWhat) NilAiGetAiLogsWatchOKNotesItemWhat {
+	return NilAiGetAiLogsWatchOKNotesItemWhat{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKNotesItemWhat is nullable AiGetAiLogsWatchOKNotesItemWhat.
+type NilAiGetAiLogsWatchOKNotesItemWhat struct {
+	Value AiGetAiLogsWatchOKNotesItemWhat
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKNotesItemWhat) SetTo(v AiGetAiLogsWatchOKNotesItemWhat) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKNotesItemWhat) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKNotesItemWhat) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKNotesItemWhat
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKNotesItemWhat) Get() (v AiGetAiLogsWatchOKNotesItemWhat, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKNotesItemWhat) Or(d AiGetAiLogsWatchOKNotesItemWhat) AiGetAiLogsWatchOKNotesItemWhat {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKRetry returns new NilAiGetAiLogsWatchOKRetry with value set to v.
+func NewNilAiGetAiLogsWatchOKRetry(v AiGetAiLogsWatchOKRetry) NilAiGetAiLogsWatchOKRetry {
+	return NilAiGetAiLogsWatchOKRetry{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKRetry is nullable AiGetAiLogsWatchOKRetry.
+type NilAiGetAiLogsWatchOKRetry struct {
+	Value AiGetAiLogsWatchOKRetry
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKRetry) SetTo(v AiGetAiLogsWatchOKRetry) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKRetry) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKRetry) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKRetry
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKRetry) Get() (v AiGetAiLogsWatchOKRetry, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKRetry) Or(d AiGetAiLogsWatchOKRetry) AiGetAiLogsWatchOKRetry {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiLogsWatchOKStopped returns new NilAiGetAiLogsWatchOKStopped with value set to v.
+func NewNilAiGetAiLogsWatchOKStopped(v AiGetAiLogsWatchOKStopped) NilAiGetAiLogsWatchOKStopped {
+	return NilAiGetAiLogsWatchOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKStopped is nullable AiGetAiLogsWatchOKStopped.
+type NilAiGetAiLogsWatchOKStopped struct {
+	Value AiGetAiLogsWatchOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKStopped) SetTo(v AiGetAiLogsWatchOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKStopped) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKStopped) Get() (v AiGetAiLogsWatchOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKStopped) Or(d AiGetAiLogsWatchOKStopped) AiGetAiLogsWatchOKStopped {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -230889,6 +234515,456 @@ func (o NilAiPostAiAskOKTable) Get() (v AiPostAiAskOKTable, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPostAiAskOKTable) Or(d AiPostAiAskOKTable) AiPostAiAskOKTable {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsChecksStoryOKResult returns new NilAiPostAiLogsChecksStoryOKResult with value set to v.
+func NewNilAiPostAiLogsChecksStoryOKResult(v AiPostAiLogsChecksStoryOKResult) NilAiPostAiLogsChecksStoryOKResult {
+	return NilAiPostAiLogsChecksStoryOKResult{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsChecksStoryOKResult is nullable AiPostAiLogsChecksStoryOKResult.
+type NilAiPostAiLogsChecksStoryOKResult struct {
+	Value AiPostAiLogsChecksStoryOKResult
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsChecksStoryOKResult) SetTo(v AiPostAiLogsChecksStoryOKResult) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsChecksStoryOKResult) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsChecksStoryOKResult) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsChecksStoryOKResult
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsChecksStoryOKResult) Get() (v AiPostAiLogsChecksStoryOKResult, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsChecksStoryOKResult) Or(d AiPostAiLogsChecksStoryOKResult) AiPostAiLogsChecksStoryOKResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsChecksStoryOKResultVerdict returns new NilAiPostAiLogsChecksStoryOKResultVerdict with value set to v.
+func NewNilAiPostAiLogsChecksStoryOKResultVerdict(v AiPostAiLogsChecksStoryOKResultVerdict) NilAiPostAiLogsChecksStoryOKResultVerdict {
+	return NilAiPostAiLogsChecksStoryOKResultVerdict{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsChecksStoryOKResultVerdict is nullable AiPostAiLogsChecksStoryOKResultVerdict.
+type NilAiPostAiLogsChecksStoryOKResultVerdict struct {
+	Value AiPostAiLogsChecksStoryOKResultVerdict
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsChecksStoryOKResultVerdict) SetTo(v AiPostAiLogsChecksStoryOKResultVerdict) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsChecksStoryOKResultVerdict) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsChecksStoryOKResultVerdict) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsChecksStoryOKResultVerdict
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsChecksStoryOKResultVerdict) Get() (v AiPostAiLogsChecksStoryOKResultVerdict, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsChecksStoryOKResultVerdict) Or(d AiPostAiLogsChecksStoryOKResultVerdict) AiPostAiLogsChecksStoryOKResultVerdict {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsChecksStoryOKStopped returns new NilAiPostAiLogsChecksStoryOKStopped with value set to v.
+func NewNilAiPostAiLogsChecksStoryOKStopped(v AiPostAiLogsChecksStoryOKStopped) NilAiPostAiLogsChecksStoryOKStopped {
+	return NilAiPostAiLogsChecksStoryOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsChecksStoryOKStopped is nullable AiPostAiLogsChecksStoryOKStopped.
+type NilAiPostAiLogsChecksStoryOKStopped struct {
+	Value AiPostAiLogsChecksStoryOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsChecksStoryOKStopped) SetTo(v AiPostAiLogsChecksStoryOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsChecksStoryOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsChecksStoryOKStopped) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsChecksStoryOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsChecksStoryOKStopped) Get() (v AiPostAiLogsChecksStoryOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsChecksStoryOKStopped) Or(d AiPostAiLogsChecksStoryOKStopped) AiPostAiLogsChecksStoryOKStopped {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsNoticeOKPaused returns new NilAiPostAiLogsNoticeOKPaused with value set to v.
+func NewNilAiPostAiLogsNoticeOKPaused(v AiPostAiLogsNoticeOKPaused) NilAiPostAiLogsNoticeOKPaused {
+	return NilAiPostAiLogsNoticeOKPaused{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsNoticeOKPaused is nullable AiPostAiLogsNoticeOKPaused.
+type NilAiPostAiLogsNoticeOKPaused struct {
+	Value AiPostAiLogsNoticeOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsNoticeOKPaused) SetTo(v AiPostAiLogsNoticeOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsNoticeOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsNoticeOKPaused) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsNoticeOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsNoticeOKPaused) Get() (v AiPostAiLogsNoticeOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsNoticeOKPaused) Or(d AiPostAiLogsNoticeOKPaused) AiPostAiLogsNoticeOKPaused {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKLast returns new NilAiPostAiLogsWatchOKLast with value set to v.
+func NewNilAiPostAiLogsWatchOKLast(v AiPostAiLogsWatchOKLast) NilAiPostAiLogsWatchOKLast {
+	return NilAiPostAiLogsWatchOKLast{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKLast is nullable AiPostAiLogsWatchOKLast.
+type NilAiPostAiLogsWatchOKLast struct {
+	Value AiPostAiLogsWatchOKLast
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKLast) SetTo(v AiPostAiLogsWatchOKLast) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKLast) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKLast) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKLast
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKLast) Get() (v AiPostAiLogsWatchOKLast, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKLast) Or(d AiPostAiLogsWatchOKLast) AiPostAiLogsWatchOKLast {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKNotesItemCall returns new NilAiPostAiLogsWatchOKNotesItemCall with value set to v.
+func NewNilAiPostAiLogsWatchOKNotesItemCall(v AiPostAiLogsWatchOKNotesItemCall) NilAiPostAiLogsWatchOKNotesItemCall {
+	return NilAiPostAiLogsWatchOKNotesItemCall{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKNotesItemCall is nullable AiPostAiLogsWatchOKNotesItemCall.
+type NilAiPostAiLogsWatchOKNotesItemCall struct {
+	Value AiPostAiLogsWatchOKNotesItemCall
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKNotesItemCall) SetTo(v AiPostAiLogsWatchOKNotesItemCall) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKNotesItemCall) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKNotesItemCall) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKNotesItemCall
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKNotesItemCall) Get() (v AiPostAiLogsWatchOKNotesItemCall, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKNotesItemCall) Or(d AiPostAiLogsWatchOKNotesItemCall) AiPostAiLogsWatchOKNotesItemCall {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKNotesItemOutcome returns new NilAiPostAiLogsWatchOKNotesItemOutcome with value set to v.
+func NewNilAiPostAiLogsWatchOKNotesItemOutcome(v AiPostAiLogsWatchOKNotesItemOutcome) NilAiPostAiLogsWatchOKNotesItemOutcome {
+	return NilAiPostAiLogsWatchOKNotesItemOutcome{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKNotesItemOutcome is nullable AiPostAiLogsWatchOKNotesItemOutcome.
+type NilAiPostAiLogsWatchOKNotesItemOutcome struct {
+	Value AiPostAiLogsWatchOKNotesItemOutcome
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKNotesItemOutcome) SetTo(v AiPostAiLogsWatchOKNotesItemOutcome) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKNotesItemOutcome) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKNotesItemOutcome) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKNotesItemOutcome
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKNotesItemOutcome) Get() (v AiPostAiLogsWatchOKNotesItemOutcome, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKNotesItemOutcome) Or(d AiPostAiLogsWatchOKNotesItemOutcome) AiPostAiLogsWatchOKNotesItemOutcome {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKNotesItemWhat returns new NilAiPostAiLogsWatchOKNotesItemWhat with value set to v.
+func NewNilAiPostAiLogsWatchOKNotesItemWhat(v AiPostAiLogsWatchOKNotesItemWhat) NilAiPostAiLogsWatchOKNotesItemWhat {
+	return NilAiPostAiLogsWatchOKNotesItemWhat{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKNotesItemWhat is nullable AiPostAiLogsWatchOKNotesItemWhat.
+type NilAiPostAiLogsWatchOKNotesItemWhat struct {
+	Value AiPostAiLogsWatchOKNotesItemWhat
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKNotesItemWhat) SetTo(v AiPostAiLogsWatchOKNotesItemWhat) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKNotesItemWhat) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKNotesItemWhat) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKNotesItemWhat
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKNotesItemWhat) Get() (v AiPostAiLogsWatchOKNotesItemWhat, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKNotesItemWhat) Or(d AiPostAiLogsWatchOKNotesItemWhat) AiPostAiLogsWatchOKNotesItemWhat {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKRetry returns new NilAiPostAiLogsWatchOKRetry with value set to v.
+func NewNilAiPostAiLogsWatchOKRetry(v AiPostAiLogsWatchOKRetry) NilAiPostAiLogsWatchOKRetry {
+	return NilAiPostAiLogsWatchOKRetry{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKRetry is nullable AiPostAiLogsWatchOKRetry.
+type NilAiPostAiLogsWatchOKRetry struct {
+	Value AiPostAiLogsWatchOKRetry
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKRetry) SetTo(v AiPostAiLogsWatchOKRetry) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKRetry) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKRetry) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKRetry
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKRetry) Get() (v AiPostAiLogsWatchOKRetry, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKRetry) Or(d AiPostAiLogsWatchOKRetry) AiPostAiLogsWatchOKRetry {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKStopped returns new NilAiPostAiLogsWatchOKStopped with value set to v.
+func NewNilAiPostAiLogsWatchOKStopped(v AiPostAiLogsWatchOKStopped) NilAiPostAiLogsWatchOKStopped {
+	return NilAiPostAiLogsWatchOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKStopped is nullable AiPostAiLogsWatchOKStopped.
+type NilAiPostAiLogsWatchOKStopped struct {
+	Value AiPostAiLogsWatchOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKStopped) SetTo(v AiPostAiLogsWatchOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKStopped) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKStopped) Get() (v AiPostAiLogsWatchOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKStopped) Or(d AiPostAiLogsWatchOKStopped) AiPostAiLogsWatchOKStopped {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -271572,7 +275648,8 @@ type NotifyGetNotifyIncidentsIDOKIncidentQuestion struct {
 	// serious enough that a person closes it after a look; null when a yes closes it.
 	KeepsOpen NilNotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyGetNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -271834,13 +275911,15 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(da
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyGetNotifyIncidentsIDOKIncidentQuestionKind string
 
 const (
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "signin"
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "scan"
 	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+	NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed NotifyGetNotifyIncidentsIDOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyGetNotifyIncidentsIDOKIncidentQuestionKind values.
@@ -271849,6 +275928,7 @@ func (NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyGetN
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindSignin,
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan,
 		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned,
+		NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -271860,6 +275940,8 @@ func (s NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byte,
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -271877,6 +275959,9 @@ func (s *NotifyGetNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data []
 		return nil
 	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindLearned
+		return nil
+	case NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsIDOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -273117,7 +277202,8 @@ type NotifyGetNotifyIncidentsOKIncidentsItemQuestion struct {
 	// serious enough that a person closes it after a look; null when a yes closes it.
 	KeepsOpen NilNotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -273379,13 +277465,15 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKeepsOpen) UnmarshalText
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind string
 
 const (
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin  NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "signin"
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan    NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "scan"
 	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "learned"
+	NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind values.
@@ -273394,6 +277482,7 @@ func (NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) AllValues() []NotifyG
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindSignin,
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan,
 		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned,
+		NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed,
 	}
 }
 
@@ -273405,6 +277494,8 @@ func (s NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) MarshalText() ([]by
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindScan:
 		return []byte(s), nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -273422,6 +277513,9 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItemQuestionKind) UnmarshalText(data
 		return nil
 	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned:
 		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindLearned
+		return nil
+	case NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed:
+		*s = NotifyGetNotifyIncidentsOKIncidentsItemQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -275007,7 +279101,8 @@ type NotifyPatchNotifyIncidentsIDOKIncidentQuestion struct {
 	// serious enough that a person closes it after a look; null when a yes closes it.
 	KeepsOpen NilNotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -275269,13 +279364,15 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKeepsOpen) UnmarshalText(
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind string
 
 const (
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin  NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "signin"
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan    NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "scan"
 	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "learned"
+	NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind values.
@@ -275284,6 +279381,7 @@ func (NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) AllValues() []NotifyPa
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindSignin,
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan,
 		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned,
+		NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -275295,6 +279393,8 @@ func (s NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) MarshalText() ([]byt
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -275312,6 +279412,9 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncidentQuestionKind) UnmarshalText(data 
 		return nil
 	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned:
 		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindLearned
+		return nil
+	case NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed:
+		*s = NotifyPatchNotifyIncidentsIDOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -277727,7 +281830,8 @@ type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestion struct {
 	// serious enough that a person closes it after a look; null when a yes closes it.
 	KeepsOpen NilNotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen `json:"keeps_open"`
 	// Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-	// others? learned: do you know all of these?.
+	// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+	// it expected?.
 	Kind NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind `json:"kind"`
 	// The name of the log source that saw it.
 	Source   NilString `json:"source"`
@@ -277989,13 +282093,15 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKeepsOpen) Unmarshal
 }
 
 // Signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the
-// others? learned: do you know all of these?.
+// others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is
+// it expected?.
 type NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind string
 
 const (
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin  NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "signin"
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan    NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "scan"
 	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "learned"
+	NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind = "noticed"
 )
 
 // AllValues returns all NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind values.
@@ -278004,6 +282110,7 @@ func (NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) AllValues() []Not
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindSignin,
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan,
 		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned,
+		NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed,
 	}
 }
 
@@ -278015,6 +282122,8 @@ func (s NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) MarshalText() (
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindScan:
 		return []byte(s), nil
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
+		return []byte(s), nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -278032,6 +282141,9 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKind) UnmarshalText(
 		return nil
 	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned:
 		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindLearned
+		return nil
+	case NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed:
+		*s = NotifyPostNotifyIncidentsIDAnswerOKIncidentQuestionKindNoticed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

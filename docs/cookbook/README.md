@@ -16,5 +16,6 @@ The same recipes are in the Vedette interface under **Help** in the menu, and ea
 | [Keep Vedette up to date, back it up, restore it](08-updates-backup-restore.md) | update, roll back, back up and restore the box, and keep its disk from filling |
 | [Get a free VulnCheck key](09-vulncheck-key.md) | be warned of more exploited vulnerabilities, often before CISA lists them |
 | [See what stopped working in Vedette, and who changed what](10-system-log.md) | know when a backup, a sensor or a log source stops, and find who changed a setting |
+| [Let your AI watch the logs, and read what it says](11-ai-log-watch.md) | have your own AI model read what your devices log and say when something needs you |
 
 The screenshots come from the sample data (setup wizard → **Use sample data**), never from a real network. To regenerate them after a change to the interface, run `make cookbook-shots` (or `make cookbook-shots ONLY=03` for one recipe).

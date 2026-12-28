@@ -47,7 +47,7 @@ func (j Job) CarriesInternalData() bool {
 	return j != JobCVENews && j != JobTranslateAdvisory
 }
 
-// Name is the phrase used in error messages ("... for log summaries").
+// Name is the phrase used in error messages ("... for explaining findings").
 func (j Job) Name() string {
 	switch j {
 	case JobExplainFinding:
@@ -57,9 +57,9 @@ func (j Job) Name() string {
 	case JobCVENews:
 		return "CVE news"
 	case JobLogDigest:
-		return "log summaries"
+		return "AI watch"
 	case JobLogInvestigate:
-		return "log investigation"
+		return "AI check"
 	case JobAskMyData:
 		return "asking your data"
 	case JobWeeklyReport:
@@ -108,7 +108,9 @@ const (
 	MinMonthlyBudget = 1
 	MaxMonthlyBudget = 1<<53 - 1
 	// DefaultMonthlyBudget is the shared budget of a fresh box and the limit a profile form offers when one is switched on.
-	DefaultMonthlyBudget = 6_000_000
+	DefaultMonthlyBudget = 12_000_000
+	// earlierMonthlyBudget was that default before the AI read log lines: a box that had a model then keeps it (settleBudget).
+	earlierMonthlyBudget = 6_000_000
 	// legacyMaxBudget is the highest budget a release before unlimited budgets reads; what this release stores for those releases
 	// (legacyBudget) stays within it, so a rollback reads a valid value.
 	legacyMinBudget = 1_000

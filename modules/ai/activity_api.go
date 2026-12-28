@@ -84,7 +84,7 @@ const verifyEvery = 24 * time.Hour
 
 // Jobs are the scheduled jobs of the module. "activity-prune" is offered only when core's ChainPruner is wired; it only deletes rows
 // past the retention, so it is housekeeping and keeps its timer while the module is off. "activity-verify" runs while the
-// module is on.
+// module is on, and so do the two jobs of the AI watch and check (logwatch.go), which a box without logs does not have.
 func (s *Service) Jobs() []jobs.Job {
 	var out []jobs.Job
 	if s.cfg.ChainPruner != nil {
@@ -92,6 +92,9 @@ func (s *Service) Jobs() []jobs.Job {
 			_, err := s.PruneActivity(ctx)
 			return err
 		}})
+	}
+	if s.cfg.Logs != nil {
+		out = append(out, s.logJobs()...)
 	}
 	return append(out, jobs.Job{Module: "ai", Name: "activity-verify", Every: verifyEvery, Run: s.verify})
 }

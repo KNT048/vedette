@@ -563,6 +563,41 @@ func TestTheIncidentOfAStoryIsFoundByTheStorysID(t *testing.T) {
 	}
 }
 
+// The AI is told what the box called that is no story of the logs, resolved or not: never a story, a low incident, one about the box
+// itself or one of long ago.
+func TestTheOtherIncidentsAreNoStoriesAndNothingAboutTheBox(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	e.story(10, "high", e.step("k1", "account_added", "high", "admin added support2")).publish()
+	var last string
+	for _, in := range []notify.IncidentInput{
+		{Kind: notify.IncidentUnknownDevice, Source: "nd", Target: "z", Severity: notify.Low, Title: "Quiet device"},
+		{Kind: notify.IncidentBadAddress, Source: "pc", Target: "x", Severity: notify.High, Title: "PC connected to 198.51.100.9"},
+		{Kind: notify.IncidentUnknownDevice, Source: "nd", Target: "y", Severity: notify.Medium, Title: "New device"},
+	} {
+		in.Link = "/x"
+		id, _, err := e.svc.OpenIncident(e.ctx(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = id
+		e.clock.Add(time.Minute)
+	}
+	since := e.clock.Now().Add(-time.Hour)
+	got, err := e.svc.OtherIncidents(e.ctx(), since, 10)
+	if err != nil || len(got) != 2 || got[0].Title != "New device" || got[0].Severity != notify.Medium || got[1].Title != "PC connected to 198.51.100.9" ||
+		!got[1].Open || got[1].First.IsZero() || got[1].Last.Before(got[1].First) {
+		t.Fatalf("other incidents = %+v, %v", got, err)
+	}
+	e.handle(last, notify.StatusResolved)
+	if got, err = e.svc.OtherIncidents(e.ctx(), since, 1); err != nil || len(got) != 1 || got[0].Title != "New device" || got[0].Open {
+		t.Fatalf("a resolved incident is told as resolved: %+v, %v", got, err)
+	}
+	if got, err = e.svc.OtherIncidents(e.ctx(), e.clock.Now(), 10); err != nil || len(got) != 0 {
+		t.Fatalf("older than asked: %+v, %v", got, err)
+	}
+}
+
 func TestOpenAboutSaysWhetherADeviceOrAnAddressIsUnderAnOpenAlarm(t *testing.T) {
 	e := newEnv(t)
 	e.svc.Subscribe(e.bus)

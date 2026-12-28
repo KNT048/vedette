@@ -67,7 +67,7 @@ type ActivityView struct {
 }
 
 // boxRows are the rows that are not something a person or a device did.
-const boxRows = `'` + story.RowReport + `', '` + story.RowAnswer + `', '` + story.RowLearned + `'`
+const boxRows = `'` + story.RowReport + `', '` + story.RowAnswer + `', '` + story.RowLearned + `', '` + story.RowNoticed + `'`
 
 // activityNames gives story.StepText the names it uses.
 type activityNames struct {

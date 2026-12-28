@@ -30,7 +30,7 @@ var answersFrom = map[string][]health.Code{
 		"scan.templates_unusable", "scan.worker_down", "sensor.offline", "siem.not_delivering", "sso.failing",
 	},
 	"stored": {
-		"ai.budget", "ai.paused", "channel.failing", "logs.deleted_early", "logs.storage_paused", "backup.failed", "cert.owner_expiring", "disk.low", "events.dropped", "events.stuck", "exposure.blocked",
+		"ai.budget", "ai.paused", "ai.watch_held", "ai.watch_off", "channel.failing", "logs.deleted_early", "logs.storage_paused", "backup.failed", "cert.owner_expiring", "disk.low", "events.dropped", "events.stuck", "exposure.blocked",
 		"exposure.failed", "exposure.partial", "feed.failing", "feed.key_refused", "host.unreachable", "net.revert_failed",
 		"os.check_stale", "os.security_updates", "os.support_ended", "release.advisory", "release.withdrawn",
 		"report.not_sent", "response.breaker", "response.failed", "restore.incomplete", "scan.empty", "scan.failed", "scan.kev_missed",

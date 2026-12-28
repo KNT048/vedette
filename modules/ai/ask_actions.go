@@ -48,6 +48,12 @@ func takeActions(text string) (string, []AskAction) {
 	return strings.TrimSpace(actionLine.ReplaceAllString(text, "")), out
 }
 
+// withoutDecisions drops the actions that decide something (approve a device, handle a finding, close an incident): after log lines
+// were read, words a stranger wrote must not put such a button in front of a person. Checking a device again decides nothing.
+func withoutDecisions(want []AskAction) []AskAction {
+	return slices.DeleteFunc(want, func(a AskAction) bool { return a.Kind != actCheckDevice })
+}
+
 // possibleActions keeps the actions that can be done now, with the box's own name for each thing. A read that fails suggests nothing.
 func (s *Service) possibleActions(ctx context.Context, data Data, want []AskAction) []AskAction {
 	out := []AskAction{}

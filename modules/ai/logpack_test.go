@@ -207,3 +207,44 @@ func TestWhatIsNotListedGoesBeforeTheKindsOfItsSource(t *testing.T) {
 		t.Errorf("first %d, then %s", got[0].ID, got[1].Kind)
 	}
 }
+
+// A flood after an attack does not keep its kind at the end of the queue of its source: besides the newest, every other turn takes a kind
+// that the writer cannot choose.
+func TestTheKindsOfASourceAreNotTakenByTimeAlone(t *testing.T) {
+	t.Parallel()
+	items := []LogNews{{ID: 1, Kind: NewsKind, SourceID: "a", At: at(24, 8, 0, 0)}}
+	for i := range 400 {
+		items = append(items, LogNews{ID: int64(i + 2), Kind: NewsKind, SourceID: "a", At: at(24, 9, i/60, i%60)})
+	}
+	got := orderNews(items)
+	if len(got) != len(items) || got[1].ID != 401 {
+		t.Fatalf("%d items, then %d", len(got), got[1].ID)
+	}
+	taken, old := map[int64]bool{}, 0
+	for _, n := range got[1:41] {
+		if n.ID <= 201 {
+			old++
+		}
+	}
+	for _, n := range got {
+		taken[n.ID] = true
+	}
+	if old < 3 || len(taken) != len(items) {
+		t.Errorf("%d of the older half among the first 40, %d different", old, len(taken))
+	}
+}
+
+// Sign-ins and changes that somebody writes into a source do not keep its kinds of message out of the pack.
+func TestWhatPeopleDidDoesNotPushTheKindsOfItsSourceBack(t *testing.T) {
+	t.Parallel()
+	items := []LogNews{{ID: 1, Kind: NewsKind, SourceID: "a", At: at(24, 8, 0, 0)}}
+	for i := range 100 {
+		items = append(items, LogNews{ID: int64(i + 2), Kind: NewsSignin, SourceID: "a", At: at(24, 10, i/60, i%60)})
+	}
+	items = append(items, LogNews{ID: 500, Kind: NewsKind, SourceID: "a", At: at(24, 9, 0, 0)},
+		LogNews{ID: 501, Kind: NewsMore, SourceID: "a", At: at(24, 9, 0, 0), Count: 9})
+	got := orderNews(items)
+	if got[1].ID != 501 || got[2].Kind != NewsSignin || got[3].ID != 500 || len(got) != len(items) {
+		t.Errorf("then %d, %s, %d", got[1].ID, got[2].Kind, got[3].ID)
+	}
+}

@@ -3178,6 +3178,7 @@ CREATE TABLE logs_news (
     line      INTEGER NOT NULL DEFAULT 0 CHECK (line >= 0),     -- a stored line that shows it, 0 none
     line_at   TEXT    NOT NULL DEFAULT '',
     sample    TEXT    NOT NULL DEFAULT '' CHECK (length(sample) <= 600),
+    draw      INTEGER NOT NULL DEFAULT 0,
     seen_by   TEXT    NOT NULL DEFAULT '' CHECK (length(seen_by) <= 64),
     seen_at   TEXT    NOT NULL DEFAULT ''
 );
@@ -3190,8 +3191,5 @@ CREATE TABLE logs_news_had (
     key       TEXT    PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 400),
     half      TEXT    NOT NULL CHECK (half IN ('messages', 'diary')),
     source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
-    day       TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-    listed    INTEGER NOT NULL CHECK (listed IN (0, 1))
+    day       TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );
-
-CREATE INDEX logs_news_had_listed ON logs_news_had (day, source_id, half) WHERE listed = 1;

@@ -267,8 +267,8 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_link":              {skipAll: true, skip: "kind key value who source_id at"},
 	"logs_habit":             {skipAll: true, skip: "kind who value first_at last_at days flags"},
 	"logs_hold":              {skipAll: true, skip: "event_id due_at why key row"},
-	"logs_news":              {skipAll: true, skip: "id key kind source_id at signature count event_id line line_at sample seen_by seen_at first_at told"},
-	"logs_news_had":          {skipAll: true, skip: "key half source_id day listed"},
+	"logs_news":              {skipAll: true, skip: "id key kind source_id at signature count event_id line line_at sample draw seen_by seen_at first_at told"},
+	"logs_news_had":          {skipAll: true, skip: "key half source_id day"},
 }
 
 // exportClasses is exportPolicy read once: table -> column -> class.

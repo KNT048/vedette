@@ -35,6 +35,7 @@ type examCase struct {
 	sources []LogSourceInfo
 	devices []AssetRow
 	notes   []string // a note about each device, for the pack
+	full    bool     // as long as a real look: the first of the cases
 	news    []examNote
 	diary   []examNote
 	lines   []examLine // oldest first
@@ -67,6 +68,7 @@ func examCases(loc *time.Location) ([]*examCase, error) {
 		if err != nil {
 			return nil, fmt.Errorf("ai: read the test case %s: %w", n, err)
 		}
+		c.full = len(out) == 0
 		out = append(out, c)
 	}
 	return out, nil

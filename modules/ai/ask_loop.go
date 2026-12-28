@@ -555,7 +555,7 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 			ts.noTools = true
 			only, oerr := s.router.Call(lctx, spec.Job, answerOnly(req, spec.Answer))
 			only.Attempts = append(attempts, only.Attempts...)
-			if oerr == nil && spec.LogRun && promptCut(answerOnly(req, spec.Answer), only.Response.Usage.InputTokens) {
+			if oerr == nil && spec.LogRun && spec.promptCut(answerOnly(req, spec.Answer), only.Response.Usage.InputTokens) {
 				oerr = errPromptCut()
 			}
 			return only, oerr
@@ -570,7 +570,7 @@ func (s *Service) converse(ctx context.Context, spec JobSpec, hooks *HookRunner,
 		}
 		usage = usage.Plus(res.Response.Usage)
 		last = res
-		if spec.LogRun && promptCut(req, res.Response.Usage.InputTokens) {
+		if spec.LogRun && spec.promptCut(req, res.Response.Usage.InputTokens) {
 			return merged(), errPromptCut()
 		}
 		calls := res.Response.ToolCalls

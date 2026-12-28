@@ -99,9 +99,13 @@ func errPromptCut() error {
 const promptCutSize = 6 * 1000
 
 // promptCut says the provider read far less than was sent: fewer tokens than one per six characters of the instructions, the messages
-// and the lookup results (a token is three or four characters of log text; the definitions of the tools are not counted). A provider
-// that reports no input is not judged.
-func promptCut(req provider.Request, inputTokens int) bool {
+// and the lookup results (a token is three or four characters of log text; the definitions of the tools are not counted). The case of
+// full size of a model's test is the box's own text, so its first request, the case alone, is judged by one per four. A provider that reports no input is not judged.
+func (spec JobSpec) promptCut(req provider.Request, inputTokens int) bool {
+	per := 6
+	if spec.fullRead && len(req.Messages) == 1 {
+		per = 4
+	}
 	n := utf8.RuneCountInString(req.System)
 	for _, m := range req.Messages {
 		n += utf8.RuneCountInString(m.Text)
@@ -112,5 +116,31 @@ func promptCut(req provider.Request, inputTokens int) bool {
 			n += utf8.RuneCountInString(t.Content)
 		}
 	}
-	return inputTokens > 0 && n > promptCutSize && inputTokens < n/6
+	return inputTokens > 0 && n > promptCutSize && inputTokens < n/per
+}
+
+// sentError names the model a run of the logs that failed was asked of.
+type sentError struct {
+	to  modelRef
+	err error
+}
+
+func (e *sentError) Error() string { return e.err.Error() }
+func (e *sentError) Unwrap() error { return e.err }
+
+// sentTo adds to the error of a log job's run the model it was asked of: for a prompt that was cut the one that answered, else the
+// first a request went to. An error before anything was sent names none.
+func (spec JobSpec) sentTo(res CallResult, answered bool, err error) error {
+	if !spec.LogRun || err == nil {
+		return err
+	}
+	if answered {
+		return &sentError{modelRef{res.ProfileID, res.Model}, err}
+	}
+	for _, a := range res.Attempts {
+		if !a.Skipped {
+			return &sentError{modelRef{a.ProfileID, a.Model}, err}
+		}
+	}
+	return err
 }

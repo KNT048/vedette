@@ -65,7 +65,7 @@ func TestAPromptIsCutWhenFarLessWasReadThanSent(t *testing.T) {
 		{48_000, 0, false}, // a provider that reports nothing
 		{4_000, 14, false}, // too small for any server to cut
 	} {
-		if got := promptCut(sent(tc.chars), tc.in); got != tc.cut {
+		if got := (JobSpec{}).promptCut(sent(tc.chars), tc.in); got != tc.cut {
 			t.Errorf("%d characters, %d tokens read: cut = %v", tc.chars, tc.in, got)
 		}
 	}

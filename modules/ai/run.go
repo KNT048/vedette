@@ -74,6 +74,9 @@ type JobSpec struct {
 	// names no question (Ask); it stops at its share of the month, not where other scheduled work does; it carries no knowledge document
 	// and little memory; and a model that did not read the whole prompt fails it (ErrPromptCut).
 	LogRun bool
+	// noRepeat: the test of a model sends the same input on purpose. fullRead: the case of full size, judged strictly on what the
+	// model reports to have read.
+	noRepeat, fullRead bool
 }
 
 // AnswerTool is the tool a job answers with.
@@ -386,7 +389,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 		outcome = o
 	}
-	if spec.Actor == "system" {
+	if spec.Actor == "system" && !spec.noRepeat {
 		if err := s.checkRepeat(ctx, spec); err != nil {
 			report(askOutcome{v: askRepeat, fail: failRepeat}, false)
 			// the same input again past the day's limit: nothing attempted, the first refusal is in the audit log; a question is held
@@ -490,7 +493,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			req = answerOnly(req, spec.Answer)
 		}
 		res, err = s.router.Call(ctx, spec.Job, req)
-		if err == nil && spec.LogRun && promptCut(req, res.Response.Usage.InputTokens) {
+		if err == nil && spec.LogRun && spec.promptCut(req, res.Response.Usage.InputTokens) {
 			err = errPromptCut()
 		}
 	}
@@ -511,7 +514,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			o.fail = cmpStr(o.fail, failTimeout)
 		}
 		report(o, false)
-		return JobResult{}, s.capNote(s.failed(ctx, spec, entry, res, err), res)
+		return JobResult{}, spec.sentTo(res, false, s.capNote(s.failed(ctx, spec, entry, res, err), res))
 	}
 	if spec.Answer != nil || spec.tools != nil && spec.Schema != nil {
 		// the tool loop asks for the JSON without structured output: out of a code block before the hooks walk its strings, so a
@@ -626,9 +629,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 		report(o, false)
 		if cutPrompt {
-			return JobResult{}, bad // told apart by errors.Is (ErrPromptCut), which the note on the budget would lose
+			return JobResult{}, spec.sentTo(res, true, bad) // told apart by errors.Is (ErrPromptCut), which the note on the budget would lose
 		}
-		return JobResult{}, s.capNote(bad, res)
+		return JobResult{}, spec.sentTo(res, false, s.capNote(bad, res))
 	}
 	report(askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}, true)
 	return result(id), nil

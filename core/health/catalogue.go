@@ -464,6 +464,12 @@ var catalogue = []Entry{
 		Action:   "Open Logs, AI watch, and do what it says.",
 		EndsWhen: "The AI watches the logs again."},
 
+	{Code: "ai.watch_held", Area: AreaAI, Levels: one(Medium), SelfEnds: true,
+		Title:    "Serious things the AI noticed opened no incident",
+		Meaning:  "Enough incidents were opened on what the AI noticed today, so nobody was told of these.",
+		Action:   "Open Logs, AI watch, and read the notes of today.",
+		EndsWhen: "The day is over."},
+
 	// Response.
 	{Code: "response.failed", Area: AreaResponse, Levels: one(High), Alert: true, SelfEnds: true,
 		Title:    "A block was not applied",

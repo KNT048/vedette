@@ -117,7 +117,12 @@ func (w *world) learnSources() error {
 		return fmt.Errorf("logs: reading since when sources are read: %w", err)
 	}
 	defer func() { _ = q.Close() }()
-	var learned, refresh []string
+	// Since a person said to read a source by learned rules, what is usual of it is learned again.
+	again, err := w.s.usedSince(w.ctx)
+	if err != nil {
+		return err
+	}
+	var learned, refresh, anew []string
 	learn := story.DefaultSettings("").Learn
 	if s.learn > 0 {
 		learn = s.learn
@@ -135,6 +140,10 @@ func (w *world) learnSources() error {
 		src, declared := w.sources[id]
 		if !declared {
 			continue
+		}
+		if at, ok := again[id]; ok && since.Before(at) {
+			since, flags = at, flags&^flagAsked
+			anew = append(anew, id)
 		}
 		w.sinceOf[id] = since
 		// The purge forgets what was not seen for long: the start of a source that is still declared is kept.
@@ -158,10 +167,16 @@ func (w *world) learnSources() error {
 			w.sinceOf[id], w.since[id] = w.now, w.now
 		}
 	}
-	if len(learned)+len(refresh) == 0 {
+	if len(learned)+len(refresh)+len(anew) == 0 {
 		return nil
 	}
 	if err := s.cfg.Volume.Write(w.ctx, func(tx *sql.Tx) error {
+		for _, id := range anew {
+			if _, err := tx.ExecContext(w.ctx, `UPDATE logs_habit SET first_at = ?1, last_at = max(last_at, ?1), flags = flags & ~?2 WHERE kind = ?3 AND who = ?4`,
+				store.FormatTS(again[id]), flagAsked, habitSince, id); err != nil {
+				return err
+			}
+		}
 		for _, id := range refresh {
 			if _, err := tx.ExecContext(w.ctx, `UPDATE logs_habit SET last_at = ? WHERE kind = ? AND who = ?`, store.FormatTS(w.now), habitSince, id); err != nil {
 				return err
@@ -386,4 +401,24 @@ func (w *world) Pairs(source string) []story.Pair {
 		return cmp.Or(cmp.Compare(a.Days, b.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
 	})
 	return out
+}
+
+// usedSince is when the learned rules in use of each source were last chosen.
+func (s *Service) usedSince(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := s.learnedByID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]time.Time{}
+	for id, r := range rows {
+		if len(r.used) == 0 {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339Nano, r.usedAt)
+		if err != nil {
+			return nil, fmt.Errorf("logs: reading what was learned: %w", err)
+		}
+		out[id] = at
+	}
+	return out, nil
 }

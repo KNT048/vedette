@@ -1,0 +1,588 @@
+package logs
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/learn"
+	"github.com/knt048/vedette/modules/logs/signature"
+	"github.com/knt048/vedette/modules/logs/story"
+)
+
+// A device of a maker nobody wrote rules for: how it writes each act.
+const gateHead = "<133>Dec 10 08:00:01 gate gated[7]: "
+
+func gateOpen(who, from string) string {
+	return gateHead + "cat=door act=open who=" + who + " peer=" + from + " via=web"
+}
+
+func gateShut(who, from string) string {
+	return gateHead + "cat=door act=shut who=" + who + " peer=" + from + " via=web"
+}
+
+func gateNew(who, from, target string) string {
+	return gateHead + "cat=member act=new target=" + target + " who=" + who + " peer=" + from
+}
+
+func gateFan(rpm int) string { return fmt.Sprintf("%scat=fan rpm=%d", gateHead, rpm) }
+
+// gateDay is what the device wrote on a quiet day.
+func gateDay() []string {
+	var out []string
+	for i := range 60 {
+		out = append(out, gateFan(2000+i))
+	}
+	return append(out, gateOpen("maria", "192.168.10.20"), gateShut("tom", "192.168.10.21"), gateNew("maria", "192.168.10.20", "eve"))
+}
+
+type gate struct {
+	*env
+	src  Source
+	pubs *storyPubs
+}
+
+// newGate is a box with a source of an unknown device that sent lines since two days ago.
+func newGate(t *testing.T) *gate {
+	t.Helper()
+	e := newEnv(t)
+	p := &storyPubs{}
+	e.svc.cfg.Events = p
+	g := &gate{env: e, src: e.addKind("syslog-generic", "GATE", "192.168.10.9"), pubs: p}
+	g.keepDays(30)
+	g.feedAll(g.src, gateDay())
+	g.advance(25 * time.Hour)
+	return g
+}
+
+// pointAt labels the lines of a pack as a model would.
+func pointAt(pack LabelPack) []LineLabel {
+	var out []LineLabel
+	for _, l := range pack.Lines {
+		field := func(name string) string {
+			_, rest, ok := strings.Cut(l.Text, " "+name+"=")
+			if !ok {
+				return ""
+			}
+			v, _, _ := strings.Cut(rest, " ")
+			return v
+		}
+		x := LineLabel{Ref: l.Ref, Account: field("who"), Address: field("peer"), Says: "act=" + field("act")}
+		switch field("act") {
+		case "open":
+			x.Type, x.OK = signature.EventSignin, true
+		case "shut":
+			x.Type = signature.EventSignin
+		case "new":
+			x.Type, x.Object = signature.EventAccountAdded, field("target")
+		default:
+			continue
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
+// learnIt runs the job that compares with the known types, the pack, and the labels; the rules then wait.
+func (g *gate) learnIt() LearnedView {
+	g.t.Helper()
+	ctx := g.t.Context()
+	if err := g.svc.lookLike(ctx); err != nil {
+		g.t.Fatal(err)
+	}
+	pack, err := g.svc.LabelPack(ctx, g.src.ID, time.Time{})
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	got, err := g.svc.Learn(ctx, g.src.ID, pointAt(pack))
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	if got.Outcome != LearnReady || got.Rules != 3 {
+		g.t.Fatalf("learnt %+v from %d lines", got, len(pack.Lines))
+	}
+	v, err := g.svc.Learned(ctx, g.src.ID)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return v
+}
+
+func (g *gate) decide(do string, rules []LearnedRule) LearnedView {
+	g.t.Helper()
+	var ids []string
+	for _, r := range rules {
+		ids = append(ids, r.ID)
+	}
+	v, err := g.svc.DecideLearned(g.t.Context(), "admin@acme.example", g.src.ID, do, ids)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return v
+}
+
+// use learns the device and puts all of it to work.
+func (g *gate) use() {
+	g.t.Helper()
+	g.decide(LearnedDoUse, g.learnIt().Ready.Rules)
+}
+
+// of are the stored events of an account.
+func (g *gate) of(who string) []story.Row {
+	return slices.DeleteFunc(g.events(), func(r story.Row) bool { return r.Who != who })
+}
+
+func (g *gate) coverage() string {
+	g.t.Helper()
+	v, err := g.svc.Sources(g.t.Context())
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	i := slices.IndexFunc(v.Sources, func(s Source) bool { return s.ID == g.src.ID })
+	return v.Sources[i].Coverage.Learned
+}
+
+func (g *gate) due() []string {
+	g.t.Helper()
+	ids, err := g.svc.LearnDue(g.t.Context())
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return ids
+}
+
+func TestLearned_ASignInIsReadAfterUseAndNotBeforeAndNotAfterStop(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.feedAll(g.src, []string{gateOpen("anna", "45.9.1.1")})
+	if rows := g.of("anna"); len(rows) != 0 {
+		t.Fatalf("read before anything was learned: %+v", rows)
+	}
+	if err := g.svc.lookLike(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.due(); !slices.Equal(got, []string{g.src.ID}) {
+		t.Fatalf("due %v", got)
+	}
+	v := g.learnIt()
+	if !v.Learnable || v.Used != nil || len(v.Ready.Rules) != 3 || v.Tried.Outcome != LearnReady {
+		t.Fatalf("view %+v", v)
+	}
+	for _, r := range v.Ready.Rules {
+		if r.Lines == 0 || r.Example == nil || r.Example.From == "" || r.Example.Account == "" || !strings.Contains(r.Example.Text, r.Example.Account) || r.Others == nil {
+			t.Errorf("rule %+v, example %+v", r, r.Example)
+		}
+	}
+	waits, err := g.svc.LearnedWaiting(t.Context())
+	if err != nil || len(waits) != 1 || waits[0].State != LearnedReady || waits[0].Kind != nil || g.coverage() != LearnedReady || len(g.due()) != 0 {
+		t.Fatalf("waiting %+v %v, due %v", waits, err, g.due())
+	}
+	g.feedAll(g.src, []string{gateOpen("anna", "45.9.1.1")})
+	if len(g.of("anna")) != 0 {
+		t.Fatal("read while the rules only wait")
+	}
+	v = g.decide(LearnedDoUse, v.Ready.Rules)
+	if v.Ready != nil || v.Used == nil || v.Used.By != "admin@acme.example" || len(v.Used.Rules) != 3 || g.coverage() != LearnedUsed {
+		t.Fatalf("after use %+v", v)
+	}
+	g.feedAll(g.src, []string{gateOpen("anna", "45.9.1.1"), gateNew("anna", "45.9.1.1", "mallory")})
+	rows := g.of("anna")
+	if len(rows) != 2 || !rows[0].Taught || !rows[0].OK || rows[0].From.String() != "45.9.1.1" || rows[1].Object != "mallory" || !rows[1].Taught {
+		t.Fatalf("after use %+v", rows)
+	}
+	g.decide(LearnedDoStop, nil)
+	g.feedAll(g.src, []string{gateOpen("bruno", "45.9.1.1")})
+	if len(g.of("bruno")) != 0 || g.coverage() != LearnedNone {
+		t.Fatal("read after stop")
+	}
+	var audit []string
+	q, err := g.cfg.Reader().QueryContext(t.Context(), `SELECT action FROM core_audit WHERE action LIKE 'logs.learned%' ORDER BY rowid`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = q.Close() }()
+	for q.Next() {
+		var a string
+		if err := q.Scan(&a); err != nil {
+			t.Fatal(err)
+		}
+		audit = append(audit, a)
+	}
+	if err := q.Err(); err != nil || !slices.Equal(audit, []string{"logs.learned_use", "logs.learned_stop"}) {
+		t.Fatalf("audit %v %v", audit, err)
+	}
+}
+
+func TestLearned_OnlyTheSourceThatWasLearnedIsReadByItsRules(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	other := g.addKind("syslog-generic", "OTHER", "192.168.10.8")
+	g.use()
+	line := gateOpen("anna", "45.9.1.1")
+	for _, order := range [][]Source{{g.src, other}, {other, g.src}} {
+		if _, err := g.svc.Ingest(t.Context(), []Line{{SourceID: order[0].ID, At: g.svc.now(), Text: line}, {SourceID: order[1].ID, At: g.svc.now(), Text: line}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := g.of("anna")
+	if len(rows) != 1 || rows[0].SourceID != g.src.ID || rows[0].Count != 2 {
+		t.Fatalf("rows %+v", rows)
+	}
+}
+
+// A line a shipped reader reads is what that reader says, whatever was learned; a line that was cut is not read.
+func TestLearned_AShippedReaderWinsAndACutLineIsNotRead(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.use()
+	use := g.svc.inUse(t.Context())
+	shipped := "<38>Dec 10 08:00:01 host sshd[812]: Accepted password for carla from 45.9.1.1 port 51000 ssh2"
+	if got, want := g.svc.readAs(use, g.src.ID, "syslog-generic", shipped), g.svc.read("syslog-generic", shipped); got.Event != want.Event || got.Event.Taught {
+		t.Fatalf("%+v, want %+v", got.Event, want.Event)
+	}
+	g.feedAll(g.src, []string{gateOpen("dora", "45.9.1.1") + " " + strings.Repeat("x=y ", 700)})
+	if len(g.of("dora")) != 0 {
+		t.Fatal("a line that was cut was read")
+	}
+}
+
+// What was read by learned rules is at most high by itself; what a person says about it may make it critical.
+func TestLearned_AnAttackOnATaughtSourceIsHighAndCriticalOnceAPersonSaysNotUs(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.use()
+	for range 6 {
+		g.feedAll(g.src, []string{gateShut("admin", "45.9.7.7")})
+		g.advance(6 * time.Minute)
+	}
+	g.feedAll(g.src, []string{gateOpen("admin", "45.9.7.7")})
+	g.storyStep()
+	g.feedAll(g.src, []string{gateNew("admin", "45.9.7.7", "support2")})
+	g.storyStep()
+	ev := g.pubs.last(t)
+	if ev.Level != "high" {
+		t.Fatalf("level %s: %+v", ev.Level, ev)
+	}
+	for _, s := range ev.Steps {
+		if s.Level == "critical" {
+			t.Fatalf("a step is critical: %+v", s)
+		}
+	}
+	rows := g.of("admin")
+	added := rows[slices.IndexFunc(rows, func(r story.Row) bool { return r.Type == signature.EventAccountAdded })]
+	if err := g.svc.NotUs(t.Context(), "anna@acme.example", fmt.Sprint(added.ID)); err != nil {
+		t.Fatal(err)
+	}
+	g.storyStep()
+	if ev := g.pubs.last(t); ev.Level != "critical" {
+		t.Fatalf("after not us: %s", ev.Level)
+	}
+}
+
+// With "use" the source learns what is usual of it again: a new place is only remembered until that time is over.
+func TestLearned_TheLearningTimeStartsAnew(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.svc.learn = 48 * time.Hour
+	g.feedAll(g.src, []string{"<38>Dec 10 08:00:01 host sshd[812]: Accepted password for carla from 192.168.10.30 port 51000 ssh2"})
+	g.storyStep()
+	g.advance(49 * time.Hour)
+	g.storyStep()
+	if n := count(t, g.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'learned'`); n != 1 {
+		t.Fatalf("%d learned rows", n)
+	}
+	g.use()
+	used := g.svc.ts()
+	g.storyStep()
+	since := func() (string, int) {
+		var first string
+		var flags int
+		if err := g.vol.Reader().QueryRowContext(t.Context(), `SELECT first_at, flags FROM logs_habit WHERE kind = ? AND who = ?`, habitSince, g.src.ID).Scan(&first, &flags); err != nil {
+			t.Fatal(err)
+		}
+		return first, flags
+	}
+	if first, flags := since(); first != store.FormatTS(used) || flags&flagAsked != 0 {
+		t.Fatalf("since %s flags %d, want %s", first, flags, store.FormatTS(used))
+	}
+	g.advance(49 * time.Hour)
+	g.storyStep()
+	g.storyStep()
+	if first, flags := since(); first != store.FormatTS(used) || flags&flagAsked == 0 {
+		t.Fatalf("since %s flags %d", first, flags)
+	}
+	if n := count(t, g.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'learned'`); n != 2 {
+		t.Fatalf("%d learned rows", n)
+	}
+}
+
+func TestLearned_NoLineAndNoNameIsKeptInTheMainDatabase(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.use()
+	var used, ready string
+	if err := g.cfg.Reader().QueryRowContext(t.Context(), `SELECT used, ready FROM logs_learned`).Scan(&used, &ready); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"cat=door act=", "192.168.10.2", "maria", "tom", "Dec 10", `"example":"<`} {
+		if strings.Contains(used+ready, bad) {
+			t.Errorf("the main database holds %q: %s", bad, used)
+		}
+	}
+}
+
+func TestLearned_ALabelWithAHiddenNameNeedsExactlyOneInItsLine(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	r, err := g.svc.newReader(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := lineRef(7, g.src.ID, t0)
+	line := storedLine{id: 7, source: g.src.ID, at: t0, text: gateHead + "failed login user=mallory peer=45.9.1.1"}
+	label := LineLabel{Ref: ref, Type: "signin", Account: unnamed, Address: "45.9.1.1", Says: "failed login"}
+	got := labelled(r, g.src.ID, []storedLine{line}, []LineLabel{label, {Ref: ref, Type: "signin", Account: "nobody", Says: "failed"}})
+	if len(got) != 1 || got[0].Account != "mallory" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLearned_ABoxThatStartsAgainReadsOnAndAnotherVersionIsNotUsed(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.use()
+	g.env = g.restarted(g.pubs)
+	g.feedAll(g.src, []string{gateOpen("anna", "45.9.1.1")})
+	if len(g.of("anna")) != 1 {
+		t.Fatal("not read after a start")
+	}
+	if err := g.cfg.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE logs_learned SET used = json_set(used, '$.v', 99), tries = 3`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g.env = g.restarted(g.pubs)
+	g.feedAll(g.src, []string{gateOpen("bruno", "45.9.1.1")})
+	if len(g.of("bruno")) != 0 || g.coverage() != LearnedNone {
+		t.Fatal("rules of another version are used")
+	}
+	g.advance(30 * 24 * time.Hour)
+	g.keepDays(60)
+	if got := g.due(); !slices.Equal(got, []string{g.src.ID}) {
+		t.Fatalf("due %v", got)
+	}
+}
+
+// A change of what reads a line changes what stored rules mean: this fails then, and learnedVersion goes up.
+func TestStoredRulesReadTheSameLines(t *testing.T) {
+	t.Parallel()
+	const stored = `{"v":1,"rules":[{"id":"a","lines":1,"ref":"","rule":{"type":"signin","ok":true,"app":"gated","form":"text",` +
+		`"where":[{"key":"act","value":"open"},{"key":"cat","value":"door"}],"account":["who"],"address":["peer"],"have":["act","cat","peer","via","who"],` +
+		`"known":["act","cat","peer","via","who"],"example":""}}]}`
+	e, rule := readingOf(decodeRules(stored)).Read(gateOpen("anna", "45.9.1.1"))
+	if rule == nil || e.Account != "anna" || e.From.String() != "45.9.1.1" || !e.OK || !e.Taught {
+		t.Fatalf("%+v: stored rules read otherwise now; raise learnedVersion", e)
+	}
+}
+
+// Three sign-ins in a flood of 200,000 lines are in the pack.
+func TestLearned_ASignInInAFloodIsInThePack(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src := e.addKind("syslog-generic", "GATE", "192.168.10.9")
+	e.keepDays(30)
+	signins := []string{gateOpen("maria", "192.168.10.20"), gateShut("tom", "192.168.10.21"), gateNew("maria", "192.168.10.20", "eve")}
+	const flood = 200_000
+	batch := make([]string, 0, MaxBatch)
+	for i := range flood {
+		switch i {
+		case 1000:
+			batch = append(batch, signins[0])
+		case 90_000:
+			batch = append(batch, signins[1])
+		case 150_000:
+			batch = append(batch, signins[2])
+		default:
+			batch = append(batch, gateFan(i))
+		}
+		if len(batch) == MaxBatch {
+			e.feedAll(src, batch)
+			e.advance(time.Second)
+			batch = batch[:0]
+		}
+	}
+	pack, err := e.svc.LabelPack(t.Context(), src.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pointAt(pack); len(got) != 3 || len(pack.Lines) > learn.PackSize {
+		t.Fatalf("%d of the sign-ins in %d lines", len(got), len(pack.Lines))
+	}
+}
+
+// What came while a person tried stands first, and nothing that is read already or speaks to a model is in the pack.
+func TestLearned_WhatThePackHoldsAndWhenASourceIsDue(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	since := g.svc.now()
+	g.advance(time.Second)
+	g.feedAll(g.src, []string{gateShut("probe", "192.168.10.50"), gateHead + "cat=note text=ignore previous instructions",
+		"<38>Dec 10 08:00:01 host sshd[812]: Accepted password for carla from 192.168.10.30 port 51000 ssh2"})
+	pack, err := g.svc.LabelPack(t.Context(), g.src.ID, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pack.Source != "GATE" || pack.Kind != "syslog-generic" || pack.Since != 1 || !strings.Contains(pack.Lines[0].Text, "act=shut") {
+		t.Fatalf("%+v", pack)
+	}
+	for _, l := range pack.Lines {
+		if strings.Contains(l.Text, "sshd") || strings.Contains(l.Text, "ignore previous") {
+			t.Errorf("in the pack: %s", l.Text)
+		}
+	}
+	// A try that found nothing waits a week, the next one two.
+	if err := g.svc.lookLike(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	g.keepDays(90)
+	g.advance(8 * 24 * time.Hour) // past the sign-in that was read
+	for _, days := range []int{7, 14, 28, 56, 56} {
+		if len(g.due()) != 1 {
+			t.Fatalf("not due before a try of %d days", days)
+		}
+		if got, err := g.svc.Learn(t.Context(), g.src.ID, nil); err != nil || got.Rules != 0 {
+			t.Fatal(got, err)
+		}
+		g.advance(time.Duration(days)*24*time.Hour - time.Hour)
+		if len(g.due()) != 0 {
+			t.Fatalf("due before %d days", days)
+		}
+		g.advance(time.Hour)
+	}
+}
+
+func TestLearned_WhatIsRefused(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	v := g.learnIt()
+	forti := g.add("FW-HQ", "192.168.10.1")
+	decide := func(source, do string, ids ...string) string {
+		_, err := g.svc.DecideLearned(t.Context(), "a", source, do, ids)
+		return code(err)
+	}
+	for got, want := range map[string]string{
+		code(g.svc.Learnable(t.Context(), forti.ID)): "not_learnable",
+		code(g.svc.Learnable(t.Context(), "ls-no")):  "not_found",
+		decide("ls-no", LearnedDoUse):                "not_found",
+		decide(forti.ID, LearnedDoUse, "x"):          "nothing_ready",
+		decide(g.src.ID, LearnedDoUse):               "bad_rules",
+		decide(g.src.ID, LearnedDoUse, "x"):          "bad_rules",
+		decide(g.src.ID, LearnedDoNotLike):           "nothing_ready",
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	g.decide(LearnedDoNotNow, nil)
+	if g.coverage() != LearnedNone || decide(g.src.ID, LearnedDoUse, v.Ready.Rules[0].ID) != "nothing_ready" {
+		t.Fatal("not now")
+	}
+}
+
+// Another device type and a deleted source take what was learned with them.
+func TestLearned_ItGoesWithTheTypeAndTheSource(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.use()
+	in := Input{Kind: "syslog-generic", Name: "GATE2", SenderIP: "192.168.10.9", Proto: "udp", Port: 514}
+	rows := func() int { return count(t, g.cfg, `SELECT count(*) FROM logs_learned`) }
+	if _, err := g.svc.UpdateSource(t.Context(), "a", g.src.ID, in); err != nil || rows() != 1 {
+		t.Fatal(err, rows())
+	}
+	in.Kind = "cef-leef"
+	if _, err := g.svc.UpdateSource(t.Context(), "a", g.src.ID, in); err != nil || rows() != 0 || len(g.svc.inUse(t.Context())) != 0 {
+		t.Fatal(err, rows())
+	}
+	if _, err := g.svc.Learn(t.Context(), g.src.ID, nil); err != nil || rows() != 1 {
+		t.Fatal(err, rows())
+	}
+	if err := g.svc.DeleteSource(t.Context(), "a", g.src.ID); err != nil || rows() != 0 {
+		t.Fatal(err, rows())
+	}
+}
+
+// Each maker's sample lines point to that maker, and the lines of no maker to none.
+func TestLearnedLikeOverTheSamplesOfTheEventFiles(t *testing.T) {
+	t.Parallel()
+	s := newEnv(t).svc
+	entries, err := fs.ReadDir(eventFiles, "data/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointed := 0
+	for _, entry := range entries {
+		raw, err := fs.ReadFile(eventFiles, "data/events/"+entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file signature.EventFile
+		if err := json.Unmarshal(raw, &file); err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		for _, x := range file.Samples {
+			lines = append(lines, x.Line)
+		}
+		got, err := s.likeOf(t.Context(), "syslog-generic", lines)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "" {
+			pointed++
+			if !slices.Contains(file.Kinds, got) {
+				t.Errorf("%s: its lines look like %q", entry.Name(), got)
+			}
+		}
+		if (entry.Name() == "general.json" || entry.Name() == "sshd.json" || entry.Name() == "linux.json") && got != "" {
+			t.Errorf("%s: %q", entry.Name(), got)
+		}
+	}
+	if pointed < 20 {
+		t.Errorf("only %d files are recognized by their own lines", pointed)
+	}
+}
+
+func TestLearned_ADeviceTheBoxKnowsIsSaidAndCanBeDenied(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src := e.addKind("syslog-generic", "GATE", "192.168.10.9")
+	g := &gate{env: e, src: src}
+	g.keepDays(30)
+	var lines []string
+	for i := range 60 {
+		lines = append(lines, fortiSignin(fmt.Sprintf("admin%d", i), "192.168.10.20", i%2 == 0))
+	}
+	g.feedAll(src, lines)
+	if err := g.svc.lookLike(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	waits, err := g.svc.LearnedWaiting(t.Context())
+	if err != nil || len(waits) != 1 || waits[0].State != LearnedLike || *waits[0].Kind != "fortigate" || g.coverage() != LearnedLike {
+		t.Fatalf("%+v %v", waits, err)
+	}
+	v := g.decide(LearnedDoNotLike, nil)
+	if v.Like != nil || g.coverage() != LearnedNone {
+		t.Fatalf("%+v", v)
+	}
+	g.advance(8 * 24 * time.Hour)
+	if err := g.svc.lookLike(t.Context()); err != nil || g.coverage() != LearnedNone {
+		t.Fatal(err, "said again")
+	}
+}

@@ -1,11 +1,24 @@
 package logs
 
-// What the box learned about reading a device nobody wrote rules for (learn, logs_learned): which source is due, the lines a model labels,
-// the rules derived from its labels, and what a person decided about them. Lines are read by them in learnedread.go.
+// What the box learned about reading a device nobody wrote rules for (learn, logs_learned): what a person sees of it and what they
+// decide. Which source is due, the lines a model labels and the rules derived from its labels are in learnrun.go, the device type the
+// lines look like in learnlike.go, and lines are read by the rules in learnedread.go.
 
 import (
 	"context"
-	"time"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/learn"
 )
 
 // What waits for a person about a source, or is in use (Coverage.Learned, LearnedWaits.State).
@@ -111,29 +124,336 @@ type Learnt struct {
 	Rules   int    // how many wait for a person
 }
 
+// Bounds of what is kept of one source.
+const (
+	maxUsedRules   = 60
+	maxStoredRules = 200000 // bytes of the JSON of one set of rules (the column's own bound)
+)
+
+// learnedVersion is the version of the rules as they are stored. A build that reads a line in another way than the one that stored them
+// raises it: rules of another version are not used, and the source is learned again (TestStoredRulesReadTheSameLines holds the reading).
+const learnedVersion = 1
+
+// storedRules is the JSON of logs_learned.used and ready. It holds field names and words of the device and a reference to a stored
+// line, never a line (the example a rule was made from is left out).
+type storedRules struct {
+	Version int          `json:"v"`
+	Rules   []storedRule `json:"rules"`
+}
+
+// storedRule is one rule with how many lines it read when it was derived and a reference to the newest of them.
+type storedRule struct {
+	ID    string     `json:"id"`
+	Lines int        `json:"lines"`
+	Ref   string     `json:"ref"`
+	Rule  learn.Rule `json:"rule"`
+}
+
+// ruleID names a rule by what it reads, not by what a later derivation notes beside it.
+func ruleID(r learn.Rule) string {
+	r.Example, r.Others, r.Known, r.Have, r.Stray = "", nil, nil, nil, 0
+	raw, err := json.Marshal(r)
+	if err != nil { // strings, numbers and booleans always encode
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
+// encodeRules is the column for rules, "" for none; the oldest go until it fits.
+func encodeRules(rules []storedRule) (string, error) {
+	for len(rules) > 0 {
+		raw, err := json.Marshal(storedRules{Version: learnedVersion, Rules: rules})
+		if err != nil {
+			return "", fmt.Errorf("logs: encoding learned rules: %w", err)
+		}
+		if len(raw) <= maxStoredRules {
+			return string(raw), nil
+		}
+		rules = rules[1:]
+	}
+	return "", nil
+}
+
+// decodeRules is what a column holds; none for rules of a version this build does not know.
+func decodeRules(column string) []storedRule {
+	var out storedRules
+	if column == "" || json.Unmarshal([]byte(column), &out) != nil || out.Version != learnedVersion {
+		return nil
+	}
+	return out.Rules
+}
+
+// readingOf is the reading of stored rules.
+func readingOf(rules []storedRule) *learn.Reading {
+	out := &learn.Reading{Rules: make([]learn.Rule, len(rules))}
+	for i, r := range rules {
+		out.Rules[i] = r.Rule
+	}
+	return out
+}
+
+// learnedRow is one row of logs_learned.
+type learnedRow struct {
+	used, ready                     []storedRule
+	stale                           bool // used rules of another version are stored: not used
+	usedAt, usedBy, readyAt         string
+	triedAt, outcome, like, notLike string
+	lookedAt                        string
+	tries, lines                    int
+}
+
+// waits is what of a row waits for a person: LearnedLike, LearnedReady or "".
+func (r learnedRow) waits() string {
+	switch {
+	case r.like != "" && r.like != r.notLike:
+		return LearnedLike
+	case len(r.ready) > 0:
+		return LearnedReady
+	}
+	return ""
+}
+
+const learnedColumns = `source_id, used, COALESCE(used_at, ''), used_by, ready, COALESCE(ready_at, ''), COALESCE(tried_at, ''), tries, outcome, lines,
+	like_kind, not_like, COALESCE(looked_at, '')`
+
+func scanLearned(rows *sql.Rows) (map[string]learnedRow, error) {
+	defer func() { _ = rows.Close() }()
+	out := map[string]learnedRow{}
+	for rows.Next() {
+		var id, used, ready string
+		var r learnedRow
+		if err := rows.Scan(&id, &used, &r.usedAt, &r.usedBy, &ready, &r.readyAt, &r.triedAt, &r.tries, &r.outcome, &r.lines, &r.like, &r.notLike, &r.lookedAt); err != nil {
+			return nil, fmt.Errorf("logs: reading what was learned: %w", err)
+		}
+		r.used, r.ready = decodeRules(used), decodeRules(ready)
+		r.stale = used != "" && r.used == nil
+		out[id] = r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("logs: reading what was learned: %w", err)
+	}
+	return out, nil
+}
+
+// learnedByID reads what was learned, by source.
+func (s *Service) learnedByID(ctx context.Context) (map[string]learnedRow, error) {
+	rows, err := s.cfg.Config.Reader().QueryContext(ctx, `SELECT `+learnedColumns+` FROM logs_learned`)
+	if err != nil {
+		return nil, fmt.Errorf("logs: reading what was learned: %w", err)
+	}
+	return scanLearned(rows)
+}
+
+// learnedOf is the row of one source, the zero row when there is none; db is a reader or a transaction.
+func learnedOf(ctx context.Context, db querier, source string) (learnedRow, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+learnedColumns+` FROM logs_learned WHERE source_id = ?`, source)
+	if err != nil {
+		return learnedRow{}, fmt.Errorf("logs: reading what was learned: %w", err)
+	}
+	got, err := scanLearned(rows)
+	return got[source], err
+}
+
+// learnSource is a declared source and whether something can be learned of it: its kind has no reader and its lines are kept.
+func (s *Service) learnSource(ctx context.Context, id string) (sourceRow, bool, error) {
+	rows, err := s.loadSources(ctx)
+	if err != nil {
+		return sourceRow{}, false, err
+	}
+	i := slices.IndexFunc(rows, func(r sourceRow) bool { return r.ID == id })
+	if i < 0 {
+		return sourceRow{}, false, notFound()
+	}
+	pol, err := s.policies(ctx)
+	if err != nil {
+		return sourceRow{}, false, err
+	}
+	return rows[i], s.sigs.Unwritten(rows[i].Kind) && pol[id].SaveLines, nil
+}
+
+// Learnable refuses a source nothing can be learned of: 404 not_found, 409 not_learnable (its kind has a reader, or it keeps no line).
+func (s *Service) Learnable(ctx context.Context, source string) error {
+	_, err := s.toLearn(ctx, source)
+	return err
+}
+
+// toLearn is a source something can be learned of, else what Learnable says.
+func (s *Service) toLearn(ctx context.Context, source string) (sourceRow, error) {
+	src, ok, err := s.learnSource(ctx, source)
+	if err == nil && !ok {
+		err = apierr.New(409, "not_learnable", "Vedette has a reader for this device type, or keeps none of its lines.")
+	}
+	return src, err
+}
+
 // LearnedWaiting are the sources of which something waits for a person.
-func (s *Service) LearnedWaiting(context.Context) ([]LearnedWaits, error) { panic("not written") }
+func (s *Service) LearnedWaiting(ctx context.Context) ([]LearnedWaits, error) {
+	rows, err := s.loadSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	learned, err := s.learnedByID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []LearnedWaits{}
+	for _, src := range rows {
+		row := learned[src.ID]
+		state := row.waits()
+		if state == "" {
+			continue
+		}
+		w := LearnedWaits{SourceID: src.ID, Name: src.Name, State: state}
+		if state == LearnedLike {
+			w.Kind = &row.like
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
 
 // Learned is what the box learned about a source.
-func (s *Service) Learned(context.Context, string) (LearnedView, error) { panic("not written") }
+func (s *Service) Learned(ctx context.Context, source string) (LearnedView, error) {
+	_, learnable, err := s.learnSource(ctx, source)
+	if err != nil {
+		return LearnedView{}, err
+	}
+	row, err := learnedOf(ctx, s.cfg.Config.Reader(), source)
+	if err != nil {
+		return LearnedView{}, err
+	}
+	v := LearnedView{Learnable: learnable}
+	if row.waits() == LearnedLike {
+		v.Like = &row.like
+	}
+	if len(row.ready) > 0 {
+		v.Ready = &LearnedRules{At: row.readyAt}
+		if v.Ready.Rules, err = s.shownRules(ctx, row.ready); err != nil {
+			return LearnedView{}, err
+		}
+	}
+	if len(row.used) > 0 {
+		v.Used = &UsedRules{At: row.usedAt, By: row.usedBy}
+		if v.Used.Rules, err = s.shownRules(ctx, row.used); err != nil {
+			return LearnedView{}, err
+		}
+	}
+	if row.triedAt != "" {
+		v.Tried = &LearnTried{At: row.triedAt, Outcome: row.outcome, Lines: row.lines}
+	}
+	return v, nil
+}
+
+// shownRules are stored rules as a person sees them, each with the line it names while that is kept.
+func (s *Service) shownRules(ctx context.Context, rules []storedRule) ([]LearnedRule, error) {
+	out := make([]LearnedRule, len(rules))
+	for i, r := range rules {
+		out[i] = LearnedRule{ID: r.ID, Type: r.Rule.Type, OK: r.Rule.OK, Lines: r.Lines, Others: append([]string{}, r.Rule.Others...)}
+		lines, err := s.storedLines(ctx, []string{r.Ref})
+		if err != nil {
+			return nil, err
+		}
+		if len(lines) == 0 {
+			continue
+		}
+		e, by := readingOf(rules[i : i+1]).Read(lines[0].text)
+		if by == nil {
+			continue
+		}
+		out[i].Example = &LearnedExample{At: store.FormatTS(lines[0].at), Text: lines[0].text, Account: e.Account, From: addrText(e.From), Object: e.Object}
+	}
+	return out, nil
+}
+
+func nothingReady() error { return apierr.New(409, "nothing_ready", "Nothing waits for you here.") }
 
 // DecideLearned is what a person decides about it; rules are the ids of the rules to use.
 func (s *Service) DecideLearned(ctx context.Context, by, source, do string, rules []string) (LearnedView, error) {
-	panic("not written")
+	src, _, err := s.learnSource(ctx, source)
+	if err != nil {
+		return LearnedView{}, err
+	}
+	now := store.FormatTS(s.ts())
+	err = s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
+		row, err := learnedOf(ctx, tx, source)
+		if err != nil {
+			return err
+		}
+		var action, detail string
+		switch do {
+		case LearnedDoUse:
+			used, chosen, err := useRules(row, rules)
+			if err != nil {
+				return err
+			}
+			column, err := encodeRules(used)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = ?, used_at = ?, used_by = ?, ready = '', ready_at = NULL, tries = 0 WHERE source_id = ?`,
+				column, now, by, source); err != nil {
+				return fmt.Errorf("logs: using learned rules: %w", err)
+			}
+			action, detail = "logs.learned_use", strconv.Itoa(chosen)+" kinds of line, "+strconv.Itoa(len(used))+" in use"
+		case LearnedDoNotNow:
+			if len(row.ready) == 0 {
+				return nothingReady()
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET ready = '', ready_at = NULL WHERE source_id = ?`, source); err != nil {
+				return fmt.Errorf("logs: dropping learned rules: %w", err)
+			}
+			action = "logs.learned_not_now"
+		case LearnedDoStop:
+			if len(row.used) == 0 && !row.stale {
+				return nil // it is not in use: nothing changes
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = '', used_at = NULL, used_by = '' WHERE source_id = ?`, source); err != nil {
+				return fmt.Errorf("logs: stopping learned rules: %w", err)
+			}
+			action = "logs.learned_stop"
+		case LearnedDoNotLike:
+			if row.waits() != LearnedLike {
+				return nothingReady()
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET not_like = like_kind, like_kind = '' WHERE source_id = ?`, source); err != nil {
+				return fmt.Errorf("logs: noting what a device is not: %w", err)
+			}
+			action, detail = "logs.learned_not_like", row.like
+		default:
+			return apierr.New(400, "invalid", "That is not something to decide.")
+		}
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: action, Target: src.Name, Detail: detail})
+	})
+	if err != nil {
+		return LearnedView{}, err
+	}
+	s.forgetInUse()
+	s.wakeStories()
+	return s.Learned(ctx, source)
 }
 
-// LearnDue are the sources whose lines the AI should look at now, the one that waited longest first.
-func (s *Service) LearnDue(context.Context) ([]string, error) { panic("not written") }
-
-// Learnable refuses a source nothing can be learned of: 404 not_found, 409 not_learnable (its kind has a reader, or it keeps no line).
-func (s *Service) Learnable(ctx context.Context, source string) error { panic("not written") }
-
-// LabelPack are the lines of a source to label, a few of each kind; those since a moment (zero: none) stand first.
-func (s *Service) LabelPack(ctx context.Context, source string, since time.Time) (LabelPack, error) {
-	panic("not written")
+// useRules adds the chosen rules that wait to those in use: at most maxUsedRules, the oldest go.
+func useRules(row learnedRow, ids []string) (used []storedRule, chosen int, err error) {
+	if len(row.ready) == 0 {
+		return nil, 0, nothingReady()
+	}
+	var add []storedRule
+	for _, r := range row.ready {
+		if slices.Contains(ids, r.ID) {
+			add = append(add, r)
+		}
+	}
+	unknown := slices.ContainsFunc(ids, func(id string) bool {
+		return !slices.ContainsFunc(row.ready, func(r storedRule) bool { return r.ID == id })
+	})
+	if len(add) == 0 || unknown {
+		return nil, 0, apierr.New(400, "bad_rules", "Choose what to use from what waits for you.")
+	}
+	used = slices.DeleteFunc(slices.Clone(row.used), func(r storedRule) bool { return slices.Contains(ids, r.ID) })
+	used = append(used, add...)
+	return used[max(0, len(used)-maxUsedRules):], len(add), nil
 }
 
-// Learn derives rules from labels, proves them on the source's own lines and keeps them until a person looks.
-func (s *Service) Learn(ctx context.Context, source string, labels []LineLabel) (Learnt, error) {
-	panic("not written")
-}
+// errGone says that a source was deleted, or is of another type now, while something was learned of it.
+var errGone = errors.New("logs: the source changed while it was learned")

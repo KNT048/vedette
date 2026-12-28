@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
 )
@@ -78,19 +79,23 @@ type sigBatch struct {
 // tally turns a batch of sanitized lines (in receive order) into counter increments. kinds maps a declared source id to its device
 // kind and senders to the address it sends from. never says whether an address is one that is never counted (the box, its gateway, a decoy). Pure: no database (the memo makes a
 // flood of identical lines cost one signature, not one per line).
-func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, keep []Line, never func(netip.Addr) bool) sigBatch {
+func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, use learnedUse, keep []Line, never func(netip.Addr) bool) sigBatch {
 	type memoKey struct {
 		kind, text, full string
 		beyond           bool
+		by               *learn.Reading // of the source: two sources can send the same text
 	}
 	memo := map[memoKey]signature.Result{}
 	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
 	for i, l := range keep {
 		kind := kinds[l.SourceID]
-		key := memoKey{kind, l.Text, l.full, l.beyond}
+		key := memoKey{kind, l.Text, l.full, l.beyond, use[l.SourceID]}
 		r, ok := memo[key]
 		if !ok {
 			r = s.readLine(kind, l)
+			if l.full == "" { // never a line that was cut
+				readTaught(key.by, l.Text, &r)
+			}
 			memo[key] = r
 		}
 		mined := !r.Bounded

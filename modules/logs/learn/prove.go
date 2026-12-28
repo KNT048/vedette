@@ -51,6 +51,9 @@ func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
 	without := *c
 	without.OK = false
 	for i, p := range s.all {
+		if s.stopped(i) {
+			return ReasonHostile
+		}
 		if p == nil {
 			continue
 		}
@@ -74,6 +77,9 @@ func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
 	}
 	return ""
 }
+
+// stopped says whether the proof is to be broken off; the context is asked now and then.
+func (s *source) stopped(i int) bool { return i%256 == 0 && s.ctx.Err() != nil }
 
 // ofKind says whether a line is of the rule's own kind though a value in it cannot be read.
 func (s *source) ofKind(c *Rule, p *parsed) bool {
@@ -140,6 +146,9 @@ func (s *source) namesHold(c *Rule, g []*example, same []int) bool {
 		own = append(own, "a "+w.Key+"="+w.Value+" from="+forged)
 	}
 	for _, line := range lines {
+		if s.ctx.Err() != nil {
+			return false
+		}
 		p, ok := parse(line)
 		if !ok {
 			continue
@@ -324,6 +333,9 @@ func (s *source) othersHold(c *Rule, first *example, other []int) bool {
 			parts = parts[:maxParts]
 		}
 		for _, sentence := range sentences {
+			if s.ctx.Err() != nil {
+				return false
+			}
 			variants := []string{sentence, `"` + sentence + `"`, "x " + sentence, sentence + " x", `x" ` + sentence + ` "x`, "x' " + sentence}
 			if c.Form == formJSON {
 				variants = append(variants, escaped(sentence))

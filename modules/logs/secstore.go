@@ -212,6 +212,7 @@ func join(a *story.Row, b story.Row) {
 		a.LineLast, a.LineAt = b.LineLast, b.LineAt
 	}
 	a.Admin, a.Copy, a.General, a.Unsure = a.Admin || b.Admin, a.Copy || b.Copy, a.General || b.General, a.Unsure|b.Unsure
+	a.Taught = a.Taught || b.Taught
 	a.Targets = max(a.Targets, b.Targets)
 	a.RefusedAddr, a.RefusedWho = max(a.RefusedAddr, b.RefusedAddr), max(a.RefusedWho, b.RefusedWho)
 	a.RefusedAddrDay, a.RefusedWhoDay = max(a.RefusedAddrDay, b.RefusedAddrDay), max(a.RefusedWhoDay, b.RefusedWhoDay)

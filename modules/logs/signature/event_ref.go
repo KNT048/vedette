@@ -198,13 +198,13 @@ func (l *line) keyValues() []kvPair {
 // outcome out of the line, after it wrote others in their place.
 func (l *line) openEnd() bool { return l.beyond || l.half }
 
-// deviceCut is how long a line is that a device may have cut itself: many stop at 1,024 bytes, header and all or not. Nothing in such a line
+// DeviceCut is how long a line is that a device may have cut itself: many stop at 1,024 bytes, header and all or not. Nothing in such a line
 // says so. The longest sentence about a sign-in seen from any maker has 693; lines in fields are longer (Check Point: 1,506), and are read.
-const deviceCut = 1000
+const DeviceCut = 1000
 
 // cutText says whether the line is a sentence, in no fields, that a device may have cut.
 func (l *line) cutText() bool {
-	return len(l.full) >= deviceCut && l.header() == nil && len(l.fields()) == 0 && len(l.structured()) == 0 && len(l.members()) == 0
+	return len(l.full) >= DeviceCut && l.header() == nil && len(l.fields()) == 0 && len(l.structured()) == 0 && len(l.members()) == 0
 }
 
 // closingQuote returns where the quoted text that starts at s[i] ends: its closing quote, or the end of s.

@@ -146,6 +146,10 @@ func (c *Rule) read(p *parsed) (signature.Event, bool) {
 			return none, false
 		}
 	}
+	// A sentence that a device may have cut says nothing for sure: what it lost may be that it failed (signature.DeviceCut).
+	if p.long && p.form == formText && (len(p.fields) == 0 || len(c.Text) > 0) {
+		return none, false
+	}
 	if !c.looksAlike(p) {
 		return none, false
 	}

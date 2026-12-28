@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -18,12 +19,14 @@ type example struct {
 	spans []span // the pieces pointed at in the text of the template
 }
 
-// Derive makes rules from labels and proves them on lines, the newest lines of the same source.
-func Derive(labels []Label, lines []string) (Reading, []Refused) {
+// Derive makes rules from labels and proves them on lines, the newest lines of the same source. It takes a while on many lines: when
+// ctx ends it gives up and returns no rule, and the caller asks ctx why.
+func Derive(ctx context.Context, labels []Label, lines []string) (Reading, []Refused) {
 	if len(lines) > maxLines {
 		lines = lines[len(lines)-maxLines:]
 	}
 	source := newSource(lines)
+	source.ctx = ctx
 	var refused []Refused
 	refuse := func(l Label, why Reason) {
 		refused = append(refused, Refused{Line: l.Line, Type: l.Type, OK: l.OK, Reason: why})
@@ -46,6 +49,9 @@ func Derive(labels []Label, lines []string) (Reading, []Refused) {
 
 	var out Reading
 	for _, g := range groups {
+		if ctx.Err() != nil {
+			return Reading{}, nil
+		}
 		rule := g[0].rule
 		source.conditions(&rule, g)
 		source.alike(&rule, g)
@@ -60,6 +66,9 @@ func Derive(labels []Label, lines []string) (Reading, []Refused) {
 		if !slices.ContainsFunc(out.Rules, func(r Rule) bool { return same(r, rule) }) {
 			out.Rules = append(out.Rules, rule)
 		}
+	}
+	if ctx.Err() != nil { // a proof that was broken off proves nothing
+		return Reading{}, nil
 	}
 	return out, refused
 }
@@ -410,6 +419,7 @@ func both(a, b []string) []string {
 
 // source is what the newest lines of a source show about its fields.
 type source struct {
+	ctx   context.Context // of the Derive: nil for Pack
 	lines []string
 	all   []*parsed // nil for a line that is never read
 }

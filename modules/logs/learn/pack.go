@@ -21,6 +21,12 @@ type Seen struct{ Line, Day string }
 var signinWords = []string{"login", "log in", "log-in", "logon", "logged", "sign", "auth", "password", "passwd", "session", "user",
 	"account", "operator", "created", "added", "enrol"}
 
+// SpeaksOfSignin says whether a line uses a word of signing in or of accounts.
+func SpeaksOfSignin(line string) bool {
+	low := strings.ToLower(line)
+	return slices.ContainsFunc(signinWords, func(w string) bool { return strings.Contains(low, w) })
+}
+
 type kind struct {
 	lines         []int
 	days, senders map[string]bool
@@ -69,9 +75,7 @@ func Pack(lines []Seen) []string {
 		}
 		k := byShape[b.String()]
 		if k == nil {
-			low := strings.ToLower(p.msg)
-			k = &kind{days: map[string]bool{}, senders: map[string]bool{},
-				words: slices.ContainsFunc(signinWords, func(w string) bool { return strings.Contains(low, w) })}
+			k = &kind{days: map[string]bool{}, senders: map[string]bool{}, words: SpeaksOfSignin(p.msg)}
 			byShape[b.String()] = k
 			kinds = append(kinds, k)
 		}

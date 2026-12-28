@@ -35,6 +35,7 @@ func stepKey(a actor, r *Row) string {
 
 // addStep puts a row into the steps of a story, joined to the step it repeats, and returns the step.
 func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
+	lv = atMost(r, lv)
 	key := stepKey(a, r)
 	told := e.toldAt(r)
 	if (isChange(r.Type) && r.At.After(s.State.Closed) || r.Type == RowNoticed && told.After(s.State.Closed)) && !s.State.Closed.IsZero() {

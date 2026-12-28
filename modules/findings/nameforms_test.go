@@ -470,10 +470,29 @@ func TestMatch_AFurtherNameAloneIsAskedAbout(t *testing.T) {
 	if got := newCVEs(res); len(got) != 0 || len(res.Unchecked) != 1 {
 		t.Errorf("by a further name: findings %v, %d questions, want one question", got, len(res.Unchecked))
 	}
+	beside := partial("quillstack", "fernwheel") // the record's rows read beside NVD's list, which names another product only
+	beside.RangesFrom, beside.Origin, beside.Affected[0].AffectedOnly = "", "", true
+	beside.Affected = append(beside.Affected, Affected{CPE: "cpe:2.3:a:othermaker:otherthing:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "3"}})
+	vs := []Vuln{beside}
+	ParseCPEs(vs)
+	res = MatchAsset(line("22.19.0"), vs, nil, formsNow)
+	if got := newCVEs(res); len(got) != 0 || len(res.Unchecked) != 1 {
+		t.Errorf("by a further name, beside NVD's list: findings %v, %d questions, want one question", got, len(res.Unchecked))
+	}
 	if got := newCVEs(MatchAsset(line("26.3.0"), []Vuln{partial("quillstack", "fernwheel")}, nil, formsNow)); len(got) != 1 {
 		t.Errorf("a version inside the list: findings %v, want one", got)
 	}
 	if got := newCVEs(MatchAsset(line("22.19.0"), []Vuln{partial("quillstack web services", "fernwheel")}, nil, formsNow)); len(got) != 1 {
 		t.Errorf("by its own name: findings %v, want the one the safe check confirms or clears", got)
+	}
+}
+
+// A picked Linux kernel is known by the name its own CVE records give it.
+func TestMatch_APickedKernelIsTheRecordsLinux(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2026-145930", "Linux", "Linux", Affected{CPE: "cpe:2.3:*:linux:linux:*:*:*:*:*:*:*:*", CNARow: true, Range: VersionRange{StartIncl: "6.1", EndExcl: "6.1.170"}})
+	picked := Software{ID: "s-1", Display: "Linux kernel", Vendor: "Linux", Product: "Kernel", Version: "6.1.100", Source: "manual", KevKeys: []string{"linux|kernel"}}
+	if got := newCVEs(MatchAsset(formsAsset(picked), []Vuln{v}, nil, formsNow)); !slices.Equal(got, []string{v.CVE}) {
+		t.Errorf("findings %v, want %s", got, v.CVE)
 	}
 }

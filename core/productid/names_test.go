@@ -230,6 +230,8 @@ func TestSystemNames(t *testing.T) {
 		{"Cisco", "Adaptive Security Appliance (ASA)", "Cisco", "Adaptive Security Appliance Software", true},
 		{"Microsoft", "Windows Server 2022", "Microsoft", "Windows Server", false}, // a release of it is not every release
 		{"Red Hat", "Enterprise Linux", "redhat", "enterprise_linux_desktop", false},
+		{"Linux", "Kernel", "Linux", "Linux", true}, // the reviewed table's names of that very name
+		{"Linux", "Kernel", "Google", "Linux Kernel", true},
 	} {
 		l := ListedNameOf(c.listVendor, c.listProduct)
 		if got := SystemNames(c.vendor, c.product).Reaches(&l); got != c.want {

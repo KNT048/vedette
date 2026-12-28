@@ -804,8 +804,8 @@ type Match struct {
 	// reach: matchOne's nvdReaches of the pair when it read the row through NVD's list (viaNVD): 0 when it did not ask, 1 + whether it
 	// holds otherwise; kept by devMatch.noteReach so the coverage does not ask again. Never read to decide anything.
 	reach uint8
-	// farOff: only a further name of the line reaches the entry (readNames), and the line's version is outside every range the entry's list gives:
-	// a list that does not say every version's status proves nothing by that, and the name alone opens nothing either (scanKeeps)
+	// farOff: only a further name of the line reaches the entry (readNames), and the line's version is outside every row about it (outsideRows):
+	// rows that do not say every version's status prove nothing by that, and the name alone opens nothing either (scanKeeps)
 	farOff bool
 	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
 	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
@@ -2813,11 +2813,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	switch {
 	case partial && tri == Unknown: // the version is outside a list that does not say every version's status
-		m.silent, m.farOff = SilentListIncomplete, in.further != nil
+		m.silent = SilentListIncomplete
 	case tri == Unknown && m.silent == "" && winRelease(in) && !recordNames(s, in, v):
 		// the rows name other Windows releases only (NVD's, or a CVE record's that windowsDecide does not read)
 		m.silent = SilentOtherRelease
 	}
+	m.farOff = tri == Unknown && in.further != nil && in.given && outsideRows(in, v)
 	switch {
 	case ps.ask != askNone: // Only a person's answer decides; the CVE goes to "Could not be checked" with the question
 		l, fix := platformLimits[v.CVE], distroFixes(v.CVE, v.Distro)
@@ -3717,6 +3718,25 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		return No, VersionRange{}, every, proofRange // a pre-release ("2.0.0-rc1") near a bound proves nothing (clearOfBounds)
 	}
 	return result, VersionRange{}, every, proofNone
+}
+
+// outsideRows says rows of v name the line, and its version compares with each and is outside it.
+func outsideRows(in swInfo, v Vuln) bool {
+	sib, rows := siblingsOf(&v), 0
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil {
+			continue
+		}
+		if own, _ := in.owns(c, af); !own {
+			continue
+		}
+		if t, _ := in.eval(c, af, in.ver, sib); t != No || !versionEvidence(af) {
+			return false
+		}
+		rows++
+	}
+	return rows > 0
 }
 
 // lostRow says a row of v that names the line (its own, or the exploited list's key) is a CVE record row of a product an entry of which

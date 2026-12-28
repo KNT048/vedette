@@ -111,15 +111,16 @@ func LineNames(vendor, product, display, version string, known ...[2]string) *Na
 }
 
 // SystemNames are the names of what a device itself runs (DeviceSystem), as a person picked it: its product's name, of its maker under a longer or a
-// shorter name or filed under its own. Nothing that speaks of programs: not the words the catalogue shows it by, which may be the name of the
-// program that manages the device ("Acme AirLink" beside the program "AirLink Controller"), so not the installers' table; no shorter form of
-// the name; and no list's word for a desktop or a phone build ("Acme Omni App" is no access point's "Omni").
+// shorter name or filed under its own, and what the reviewed table gives that very name ("Linux" "Kernel"). Nothing that speaks of programs: not
+// the words the catalogue shows it by, which may be the name of the program that manages the device ("Acme AirLink" beside the program "AirLink
+// Controller"), no shorter form of the name, and no list's word for a desktop or a phone build ("Acme Omni App" is no access point's "Omni").
 func SystemNames(vendor, product string) *Names {
 	return keptNames("system\x00"+vendor+"\x00"+product, nil, func() *Names {
 		full := strings.Join(strings.Fields(parenNote.ReplaceAllString(marks.Replace(product), " ")), " ")
 		n := &Names{name: plainName(product), system: true}
 		n.addMaker(vendor, false, []string{full})
 		n.addWholes([]string{full})
+		n.read([]string{full}, []string{vendor}, nil, nil)
 		return n.indexed()
 	})
 }

@@ -1688,12 +1688,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   at one version, or a product's packages, only the program's own line speaks of the product (`setBeside`, `PartOf`). An entry whose
   name goes on with a part's word (`partWords`: documentation, a driver, an extension, an SDK) is a part of the program, not the program.
   What no name reaches stays silent. A picked line the catalogue lists as what a device itself runs (`productid.DeviceSystem`: its firmware or
-  operating system) is a program of no name: it is known by its product's name under its maker's names alone (`SystemNames`), not by the words the
-  catalogue shows it by, which may be the name of the program that manages it on a computer ("Ubiquiti UniFi"), not by the table, and not by a
-  list's word for a desktop or a phone build (`TestMatch_APickedSystemIsNoProgramShownByItsWords`, `TestFurtherNames_EveryPickedSystem`,
-  `TestSystemNames`, `TestDeviceSystem`). A line that only a further name leads to an exploited entry, whose version is outside the ranges of a
-  list that does not say every version's status, is asked about and opens no finding, also where a safe check reads the CVE (`Match.farOff`,
-  `scanKeeps`; `TestMatch_AFurtherNameAloneIsAskedAbout`).
+  operating system) is no program: it is known by its product's name under its maker's names, and by what the table gives that very name
+  (`SystemNames`), not by the words the catalogue shows it by, which may be the name of the program that manages it on a computer ("Ubiquiti
+  UniFi"), and not by a list's word for a desktop or a phone build (`TestMatch_APickedSystemIsNoProgramShownByItsWords`,
+  `TestMatch_APickedKernelIsTheRecordsLinux`, `TestFurtherNames_EveryPickedSystem`, `TestSystemNames`, `TestDeviceSystem`). A line that only a
+  further name leads to an exploited entry, whose version is outside every row about it while those rows do not say every version's status, is
+  asked about and opens no finding, also where a safe check reads the CVE (`Match.farOff`, `scanKeeps`;
+  `TestMatch_AFurtherNameAloneIsAskedAbout`).
   `TestMatch_AFurtherNameOfTheLineOpensTheFinding`, `TestMatch_AFurtherNameClosesWhatItOpened`, `TestMatch_AnExactNamesAnswerIsNeverChanged`,
   `TestMatch_AFurtherNamesReadingIsRuledOutAsAnyOther`, `TestMatch_AnEntryNamesTheLinesEditionApart`,
   `TestMatch_AnUnreadableVersionIsNotAskedAboutByAFurtherName`, `TestMatch_APartLeavesTheProductToTheProgramsLine`,

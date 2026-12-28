@@ -137,6 +137,7 @@ func TestMigrations_AnOldVolumeGetsTheEvents(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the migration
 	if err := store.Migrate(t.Context(), db, "logs", VolumeMigrations); err != nil {
 		t.Fatal(err)
 	}

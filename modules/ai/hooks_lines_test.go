@@ -261,3 +261,28 @@ func TestTheRecordOfASearchOfLinesHoldsNoPersonalData(t *testing.T) {
 		}
 	}
 }
+
+// A line that opens a key block hides what follows it on its own line, never the lines after it: anybody who reaches the network can
+// write such a line.
+func TestNothingOneLineOfTheLogsHoldsReachesPastItsEnd(t *testing.T) {
+	t.Parallel()
+	for name, decoy := range map[string]string{
+		"key header": "-----BEGIN " + "PRIVATE KEY-----",
+		"nbsp":       "-----BEGIN PRIVATE\u00a0" + "KEY-----",
+		"ppk":        "Private-Lines: 3",
+		"block":      "password: |",
+	} {
+		r, err := NewHookRunner(nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := "L1 ua=" + decoy + "\n  ATTACKLINE one\n  ATTACKLINE two\n-----END " + "PRIVATE KEY-----"
+		got, err := r.checkLines(context.Background(), text, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(got.Text, "ATTACKLINE") != 2 {
+			t.Errorf("%s: %q", name, got.Text)
+		}
+	}
+}

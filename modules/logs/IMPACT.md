@@ -112,7 +112,7 @@
 
 ## Modifying: what an AI model reads and says (`mask.go`, `airead.go`, `aisearch.go`, `news.go`, `notice.go`)
 - **cmd/vedette** (`ailogs.go`) is the only caller outside the module: it converts `LineQuery`, `ReadLine`, `ReadSource`, `CountRow`, `Who`, `Deed`, `Finding` and `Told` directly into the types of `ai.LogBox`, so a field added or renamed on one side stops the build until both have it; `News`, `LinePage`, `LineCounts`, `Moment` and `StoryRead` are copied field by field, so a new field there is silently left out until it is added.
-- **A new way of writing a secret in a log** goes into `maskRules` (or `secretName`) with a line of it in the corpus of `mask_test.go`, saying what must go and what must stay. A rule must not be anchored on a word that ordinary lines hold without a secret.
+- **A new way of writing a secret in a log** goes into `maskRules` or `formRules` (or `secretName`) with a line of it in the corpus of `mask_test.go` or `mask_forms_test.go`, and a line that looks alike and must stay. An anchor that ordinary lines repeat gets an entry in `wholeWords` or `aheadOf`: otherwise a long line spends the 64 tries of the rule and loses its end.
 - **A new kind of what may be noticed** needs its words in `noticedKinds` (`story/noticed.go`), else it makes no story; `notify` shows the story's words as they are.
 - **The anomaly job and the loop of the stories** write `logs_news`: a change to what they read changes what a look is told.
 

@@ -1380,7 +1380,9 @@ func (r *reader) story(ctx context.Context, state string) (StoryRead, error) {
 		return StoryRead{}, err
 	}
 	out.Handled = handledWords(h, out.Noticed, orgtime.At(ctx, r.s.cfg.Zone))
-	if out.Known, err = r.knownSentences(ctx, who); err != nil {
+	// A scan is remembered by the computer it came from, which through a VPN is not the address of the story.
+	about := Who{Accounts: who.Accounts, Addresses: slices.Concat(who.Addresses, v.Inside)}
+	if out.Known, err = r.knownSentences(ctx, about); err != nil {
 		return StoryRead{}, err
 	}
 	if len(v.Sources) > 0 {

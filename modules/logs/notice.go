@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -177,6 +178,21 @@ func (s *Service) whoWord(ctx context.Context, account string, address netip.Add
 	return orID(names[source], source), nil
 }
 
+// whomOf is whom an earlier finding was about: what was kept with its row, else what its line says.
+func whomOf(r story.Row) (who string, address netip.Addr) {
+	who, address = r.Who, r.From
+	if n := r.Noticed; n.Account != "" {
+		who = clip(signature.NormAccount(n.Account), 64)
+	}
+	if n := r.Noticed; n.Addr.IsValid() {
+		address = n.Addr
+	}
+	if address.IsValid() {
+		address = signature.ActorAddr(address)
+	}
+	return who, address
+}
+
 // sameWho says whether an earlier finding was about the same: the same account, or, where one has no account, the same address; with
 // neither, the same source.
 func sameWho(account string, address netip.Addr, about string, r story.Row) bool {
@@ -184,17 +200,14 @@ func sameWho(account string, address netip.Addr, about string, r story.Row) bool
 	if address.IsValid() {
 		addr = signature.ActorAddr(address)
 	}
-	other := netip.Addr{}
-	if r.From.IsValid() {
-		other = signature.ActorAddr(r.From)
-	}
+	who, other := whomOf(r)
 	switch {
-	case account != "" && r.Who != "":
-		return r.Who == clip(signature.NormAccount(account), 64)
+	case account != "" && who != "":
+		return who == clip(signature.NormAccount(account), 64)
 	case addr.IsValid() || other.IsValid():
 		return addr == other
 	}
-	return account == "" && r.Who == "" && r.Noticed.About == about
+	return account == "" && who == "" && r.Noticed.About == about
 }
 
 type earlierFinding struct {
@@ -246,7 +259,8 @@ func (s *Service) toldBefore(ctx context.Context, what string, level story.Level
 			return "", "", err
 		}
 		// A yes was said about where it came from then: from elsewhere it is news.
-		if h.Answer == story.AnswerYes && address.IsValid() && e.row.From.IsValid() && signature.ActorAddr(address) != signature.ActorAddr(e.row.From) {
+		_, then := whomOf(e.row)
+		if h.Answer == story.AnswerYes && address.IsValid() && then.IsValid() && signature.ActorAddr(address) != then {
 			continue
 		}
 		switch {
@@ -292,10 +306,6 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		}
 	}
 	about := newest[0].source
-	who, err := s.whoWord(ctx, account, address, about)
-	if err != nil {
-		return Told{}, err
-	}
 	what, run := f.What, clip(f.Run, 64)
 	now := s.ts()
 	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now}
@@ -305,6 +315,23 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		ev, _ := cleanEvent(signature.Event{Type: story.RowNoticed, Account: account, From: address})
 		add[i] = story.Row{Event: ev, SourceID: l.source, FirstAt: l.at, At: l.at, Count: 1, Who: clip(signature.NormAccount(ev.Account), 64),
 			LineFirst: l.id, LineLast: l.id, LineAt: l.at, Noticed: &n}
+	}
+	// Whom it is about is whom the rules say: an address a VPN handed out is another one in the next session, so what a person said, what
+	// was said before and the story all compare where the VPN user came from. A line that nothing is known about keeps its own.
+	rules, err := s.rulesNow(ctx, now)
+	if err != nil {
+		return Told{}, err
+	}
+	mapped, from := rules.engine.Whom(rules.world, add[0])
+	if from.IsValid() && address.IsValid() && from != signature.ActorAddr(address) {
+		account, address = cmp.Or(account, mapped), from
+	}
+	for i := range add {
+		add[i].Noticed.Account, add[i].Noticed.Addr = clip(account, 64), address
+	}
+	who, err := s.whoWord(ctx, account, address, about)
+	if err != nil {
+		return Told{}, err
 	}
 	// The same run that says the same again (a run tried twice) writes nothing.
 	fold := func(r story.Row) string {
@@ -342,7 +369,7 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 			return Told{Outcome: outcome, Story: id, Who: who}, nil
 		}
 	}
-	id, opens, err := s.foresee(ctx, add)
+	id, opens, err := s.foresee(ctx, rules, add)
 	if err != nil {
 		return Told{}, err
 	}
@@ -392,39 +419,52 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 // foreseen is the id a story would get from the row that opens it, before the row has one.
 const foreseen = int64(1) << 60
 
-// foresee runs the rows on a copy of the rules, which is thrown away: the story the first of them becomes a step of, and whether it
-// is a new one. id gives the story's id once the first row is stored with the id it is given.
-func (s *Service) foresee(ctx context.Context, add []story.Row) (id func(first int64) string, opens bool, err error) {
-	now := s.ts()
+// rules are the rules as they are after all that is stored, in a copy that is thrown away: what they say changes nothing.
+type rulesCopy struct {
+	engine *story.Engine
+	world  *world
+	seq    int64 // the last change counter they have seen
+}
+
+func (s *Service) rulesNow(ctx context.Context, now time.Time) (rulesCopy, error) {
+	var none rulesCopy
 	var st secState
 	db := s.cfg.Volume.Reader()
 	if err := db.QueryRowContext(ctx, `SELECT epoch, cursor FROM logs_sec_state WHERE id = 1`).Scan(&st.epoch, &st.cursor); err != nil {
-		return nil, false, fmt.Errorf("logs: reading the state of the stories: %w", err)
+		return none, fmt.Errorf("logs: reading the state of the stories: %w", err)
 	}
 	engine, _, _, err := s.engineAt(ctx, st, now)
 	if err != nil {
-		return nil, false, err
-	}
-	stored, err := texts(ctx, db, `SELECT id FROM logs_story`)
-	if err != nil {
-		return nil, false, err
+		return none, err
 	}
 	pending, err := secAfter(ctx, db, st.cursor, storyBatch)
 	if err != nil {
-		return nil, false, err
+		return none, err
 	}
 	w := s.newWorld(ctx, now)
 	if err := w.readSources(); err != nil {
-		return nil, false, err
+		return none, err
 	}
 	seq := st.cursor
 	for _, r := range pending {
 		seq = max(seq, r.Seq)
 		if err := engine.Step(w, r, now); err != nil {
-			return nil, false, fmt.Errorf("logs: the rules of the stories: %w", err)
+			return none, fmt.Errorf("logs: the rules of the stories: %w", err)
 		}
 	}
 	engine.Take() // the pending ones are the loop's to tell
+	return rulesCopy{engine: engine, world: w, seq: seq}, w.err
+}
+
+// foresee runs the rows on a copy of the rules: the story the first of them becomes a step of, and whether it is a new one. id gives
+// the story's id once the first row is stored with the id it is given.
+func (s *Service) foresee(ctx context.Context, rules rulesCopy, add []story.Row) (id func(first int64) string, opens bool, err error) {
+	now := s.ts()
+	engine, w, seq := rules.engine, rules.world, rules.seq
+	stored, err := texts(ctx, s.cfg.Volume.Reader(), `SELECT id FROM logs_story`)
+	if err != nil {
+		return nil, false, err
+	}
 	for i, r := range add {
 		r.ID, r.Seq = foreseen+int64(i), seq+1+int64(i)
 		n := *r.Noticed

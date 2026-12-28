@@ -145,7 +145,16 @@ func near(s *Story, at time.Time) bool {
 func (e *Engine) noticedActor(r *Row) actor {
 	r.From = r.From.Unmap().WithZone("")
 	a := actor{who: r.Who, account: r.Account}
-	if r.From.IsValid() {
+	switch n := r.Noticed; {
+	case n != nil && n.Addr.IsValid(): // said when the box took the finding
+		a.addr = signature.ActorAddr(n.Addr)
+		if r.From.IsValid() && a.addr != signature.ActorAddr(r.From) {
+			a.computer = r.From
+		}
+		if a.who == "" && n.Account != "" {
+			a.who, a.account = signature.NormAccount(n.Account), n.Account
+		}
+	case r.From.IsValid():
 		a.addr = signature.ActorAddr(r.From)
 		if v := e.link(LinkVPN, linkAddr(r.From), r.At, signedLife); v != nil {
 			a.computer, a.addr = r.From, v.Value
@@ -168,6 +177,14 @@ func (e *Engine) noticedActor(r *Row) actor {
 		a.key = accountKey(a.who, about)
 	}
 	return a
+}
+
+// Whom is whom the finding of a row is about, as its story names them: through a VPN, the address they came from and, for a line that
+// names nobody, the account the session is of. It changes nothing.
+func (e *Engine) Whom(w World, r Row) (account string, address netip.Addr) {
+	e.w = w
+	a := e.noticedActor(&r)
+	return a.account, a.addr
 }
 
 // noticedStory is the live story of a person that a finding joins, or nil.

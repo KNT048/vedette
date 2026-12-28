@@ -68,6 +68,10 @@ type Noticed struct {
 	Run   string `json:"run"`             // the run of the AI that says so (ai_log_run)
 	Lines int    `json:"lines,omitempty"` // how many lines it rests on, in all sources
 	About string `json:"about,omitempty"` // the source a finding with no person is about: its rows of other sources join there
+	// Account and Addr are whom it is about (Engine.Whom), kept with the row: its line can say another address than its story, the one a
+	// VPN handed out for the session.
+	Account string     `json:"account,omitempty"`
+	Addr    netip.Addr `json:"addr,omitzero"`
 	// Told is when the box took the finding and Opens that no story of the person was live then: what bounds how many it opens a day.
 	Told  time.Time `json:"told,omitzero"`
 	Opens bool      `json:"opens,omitempty"`

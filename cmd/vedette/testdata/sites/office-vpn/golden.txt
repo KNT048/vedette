@@ -10,8 +10,8 @@ critical access: Someone got into clinic-fw from the internet and deleted the lo
   step 12-09 00:32:20 critical account_rights: s.lambert gave administrator rights to svc_sqlbackup on DC01 (2 times) (address not in the line) (VPN session from 192.0.2.20)
   step 12-09 00:36:02 low signin: svc_sqlbackup signed in from 10.10.50.14 on FS01 (server) (VPN session from 192.0.2.20)
   step 12-09 00:40:37 low signin: 1 wrong password from 10.10.50.14 on CLINIC-NAS for admin (VPN session from 192.0.2.20)
-  step 12-09 00:41:15 high signin: admin signed in from 10.10.50.14 on CLINIC-NAS (administrator) (VPN session from 192.0.2.20)
-  step 12-09 01:36:17 high signin: svc_sqlbackup signed in from 10.10.50.14 on DC01 (server) (VPN session from 192.0.2.20)
+  step 12-09 00:41:15 medium signin: admin signed in from 10.10.50.14 on CLINIC-NAS (administrator) (VPN session from 192.0.2.20)
+  step 12-09 01:36:17 low signin: svc_sqlbackup signed in from 10.10.50.14 on DC01 (server) (VPN session from 192.0.2.20)
   step 12-09 01:37:52 critical logging_off: svc_sqlbackup deleted the logs on DC01 (address not in the line) (VPN session from 192.0.2.20)
   message 12-09 00:31:40: Someone got into clinic-fw from the internet and added an account on DC01
   message 12-09 00:47:15: Someone got into clinic-fw from the internet and added an account on DC01

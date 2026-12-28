@@ -287,6 +287,12 @@ func (e *Engine) absorb(s *Story, a actor, r *Row) {
 		e.mark(q.row.ID, a.key, s)
 	}
 	w.quiet = nil
+	for _, f := range w.refused { // also the few wrong passwords that were typing until now
+		if r.At.Sub(f.At) <= gap {
+			e.addStep(s, a, f, LevelNone)
+			e.mark(f.ID, a.key, s)
+		}
+	}
 }
 
 // addKind notes that a sensitive step of a kind was done, and what exactly it was.

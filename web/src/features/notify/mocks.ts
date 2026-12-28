@@ -176,7 +176,7 @@ export function accessIncidents(): StoredIncident[] {
         step(at(h), 'signin', 'info', `${count} wrong passwords from ${from} on FW-HQ for ${who}`, { count, until: at(h, 4), address: from })) }),
     make({ id: 'in-acc-yes', severity: 'medium', asset_ids: ['a-fw01'], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
       title: 'marta signed in to FW-HQ from a new place',
-      what: 'This account has not signed in from this part of the internet before. A stolen password is used like this.', action: `If this was not you: change the password of marta now.\n${fix}`,
+      what: 'Nobody here has signed in from this part of the internet before. A stolen password is used like this.', action: `If this was not you: change the password of marta now.\n${fix}`,
       question: { ...ask('signin', 'marta', '198.51.100.9', 'vpn'), answer: 'yes' as const, answered_by: 'it@acme.example', answered_at: at(30) },
       steps: [step(at(31), 'signin', 'medium', 'marta signed in from 198.51.100.9 on FW-HQ (VPN)', { account: 'marta', address: '198.51.100.9' })] }),
     make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-fw01'], account: 'backup-admin', address: '203.0.113.90',

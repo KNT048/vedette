@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// word is a different word of letters for every i, so that each makes its own kind of message.
-func word(i int) string {
+// spelled is a different word of letters for every i, so that each makes its own kind of message.
+func spelled(i int) string {
 	return string([]byte{'q', byte('a' + i/676%26), byte('a' + i/26%26), byte('a' + i%26), 'z'})
 }
 
@@ -18,7 +18,7 @@ func (e *env) junk(src Source, from, n int) {
 	e.t.Helper()
 	for i := from; i < from+n; i++ {
 		e.advance(time.Second)
-		e.feed(src, word(i)+": "+word(i)+" said hello", 1)
+		e.feed(src, spelled(i)+": "+spelled(i)+" said hello", 1)
 	}
 }
 
@@ -149,8 +149,8 @@ func TestPastFiveHundredWaitingTheSourceWithTheMostGivesWay(t *testing.T) {
 	e.detectNews()
 	items := e.allNews()
 	rows, more, _ := moreOf(items)
-	if len(items)-rows != 500 || more != 1 || !newsHolding(items, word(2000)) {
-		t.Errorf("%d listed, %d not, the last one listed: %v", len(items)-rows, more, newsHolding(items, word(2000)))
+	if len(items)-rows != 500 || more != 1 || !newsHolding(items, spelled(2000)) {
+		t.Errorf("%d listed, %d not, the last one listed: %v", len(items)-rows, more, newsHolding(items, spelled(2000)))
 	}
 }
 

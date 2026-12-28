@@ -196,7 +196,8 @@ type schemaSite struct {
 
 // schemaSites finds every provider.Schema literal of the repository (Schema inside this package) and resolves its JSON to the
 // constant strings it can be: a literal, a constant, a local variable only ever set to constants, or a call of a function of the
-// package that only returns constants. A JSON built at run time fails the test: it could not be checked here.
+// package that only returns constants. A JSON built at run time fails the test: it could not be checked here. The form of an answer tool
+// (ai.AnswerTool) goes to a model that takes no tools as an output schema: it is checked where the tool is written.
 func schemaSites(t *testing.T) []schemaSite {
 	t.Helper()
 	root := repoRoot(t)
@@ -217,7 +218,7 @@ func schemaSites(t *testing.T) []schemaSite {
 			return nil
 		}
 		src, err := os.ReadFile(path) //nolint:gosec // a Go source file of this repository, found by walking its tree
-		if err != nil || !bytes.Contains(src, []byte("Schema{")) {
+		if err != nil || !bytes.Contains(src, []byte("Schema{")) && !bytes.Contains(src, []byte("AnswerTool{")) {
 			return err
 		}
 		dir := filepath.Dir(path)
@@ -312,19 +313,24 @@ func loadPkg(t *testing.T, dir string) *pkgSrc {
 	return p
 }
 
-// site resolves n when it is a Schema literal: one site per constant its JSON can be.
+// site resolves n when it is a Schema literal, or that of an answer tool: one site per constant its JSON can be.
 func (p *pkgSrc) site(t *testing.T, n ast.Node, fn *ast.FuncDecl, inProvider bool) []schemaSite {
 	cl, ok := n.(*ast.CompositeLit)
 	if !ok {
 		return nil
 	}
+	field := "JSON"
 	switch ty := cl.Type.(type) {
 	case *ast.SelectorExpr:
 		if x, ok := ty.X.(*ast.Ident); !ok || x.Name != "provider" || ty.Sel.Name != "Schema" {
 			return nil
 		}
 	case *ast.Ident:
-		if !inProvider || ty.Name != "Schema" {
+		switch {
+		case inProvider && ty.Name == "Schema":
+		case !inProvider && ty.Name == "AnswerTool":
+			field = "Schema"
+		default:
 			return nil
 		}
 	default:
@@ -333,10 +339,13 @@ func (p *pkgSrc) site(t *testing.T, n ast.Node, fn *ast.FuncDecl, inProvider boo
 	where := p.fset.Position(cl.Pos()).String()
 	for _, el := range cl.Elts {
 		kv, ok := el.(*ast.KeyValueExpr)
-		if k, isID := kv.Key.(*ast.Ident); !ok || !isID || k.Name != "JSON" {
+		if k, isID := kv.Key.(*ast.Ident); !ok || !isID || k.Name != field {
 			continue
 		}
 		v := kv.Value
+		if x, ok := v.(*ast.SelectorExpr); ok && field == "JSON" && x.Sel.Name == "Schema" { // of an answer tool
+			return nil
+		}
 		if c, ok := v.(*ast.CallExpr); ok && len(c.Args) == 1 { // json.RawMessage(x)
 			v = c.Args[0]
 		}
@@ -351,7 +360,7 @@ func (p *pkgSrc) site(t *testing.T, n ast.Node, fn *ast.FuncDecl, inProvider boo
 		}
 		return out
 	}
-	t.Errorf("%s: a Schema without JSON", where)
+	t.Errorf("%s: a schema without its %s", where, field)
 	return nil
 }
 

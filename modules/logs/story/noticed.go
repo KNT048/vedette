@@ -219,6 +219,26 @@ func (e *Engine) accountStory(a actor, r *Row) *Story {
 	return found
 }
 
+// AllInStories says whether each of these accounts has a live story of medium or more already, and gives the latest of them. It changes
+// nothing.
+func (e *Engine) AllInStories(w World, accounts []string, r Row) (id string, all bool) {
+	e.w = w
+	var latest *Story
+	for _, who := range accounts {
+		s := e.accountStory(actor{who: who}, &r)
+		if s == nil || s.Level < LevelMedium {
+			return "", false
+		}
+		if latest == nil || s.Last.After(latest.Last) {
+			latest = s
+		}
+	}
+	if latest == nil {
+		return "", false
+	}
+	return latest.ID, true
+}
+
 // aboutSource is the source a finding is about: the same for its rows of every source.
 func aboutSource(r *Row) string {
 	if r.Noticed != nil && r.Noticed.About != "" {

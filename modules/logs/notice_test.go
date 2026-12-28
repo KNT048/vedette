@@ -409,6 +409,39 @@ func TestAFindingAboutTheAddressOfASourceIsAboutThatSource(t *testing.T) {
 	}
 }
 
+// Two people who came from new places are two incidents of the rules. A finding that is not sure and only sees them together is no third
+// one; one that is sure, or shows somebody else as well, is.
+func TestPeopleWhoAreInIncidentsAlreadyAreNoNewOne(t *testing.T) {
+	from := map[string]string{"anna": "198.51.100.7", "bob": "203.0.113.9", "carol": "10.0.0.7"}
+	for _, tt := range []struct {
+		level, names, want string
+	}{
+		{"medium", "anna bob", OutcomeKnown},
+		{"high", "anna bob", OutcomeTold},
+		{"medium", "anna bob carol", OutcomeTold},
+	} {
+		t.Run(tt.level+" "+tt.names, func(t *testing.T) {
+			e, src, p := storyEnv(t)
+			var refs []string
+			for _, n := range strings.Fields(tt.names) {
+				refs = append(refs, e.sent(src, fortiSignin(n, from[n], true)))
+			}
+			e.storyStep()
+			rules := map[string]bool{}
+			for _, v := range p.got {
+				rules[v.Story] = true
+			}
+			if len(rules) != 2 {
+				t.Fatalf("%d incidents of the rules: %+v", len(rules), p.got)
+			}
+			got := e.notice(finding("run-1", "takeover", tt.level, refs...))
+			if got.Outcome != tt.want || rules[got.Story] != (tt.want == OutcomeKnown) {
+				t.Errorf("told %+v, the rules' are %v", got, rules)
+			}
+		})
+	}
+}
+
 // Several people at one device are nobody, but the box still tells them apart: what was done about one finding covers no later one that
 // shows somebody else, and a yes is about that incident alone.
 func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {

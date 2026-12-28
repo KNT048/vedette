@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strings"
@@ -118,7 +119,8 @@ func (s *Service) storedLines(ctx context.Context, refs []string) ([]storedLine,
 
 // whom is whom a finding is about, as the box reads its lines.
 type whom struct {
-	named, account string // the account a line names; that, or whose VPN session the address was
+	named, account string   // the account a line names; that, or whose VPN session the address was
+	accounts       []string // all of them, as the rules compare them
 	// says is the address as a line says it, address the one that stands for it: through a VPN, the address its user came from.
 	says, address netip.Addr
 	// shows is everybody who got in or changed something in the lines, and the addresses of the internet they did it from: the same finding
@@ -198,6 +200,7 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 	}
 	slices.Sort(out.shows)
 	out.shows = slices.Compact(out.shows)
+	out.accounts = slices.Sorted(maps.Keys(accounts))
 	if len(accounts) > 1 {
 		return out
 	}
@@ -469,6 +472,12 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		}
 		if outcome != "" {
 			return Told{Outcome: outcome, Story: id, Who: who}, nil
+		}
+		// Several people who are each in an incident already, seen together by a finding that is not sure: nothing new.
+		if len(is.accounts) > 1 && lv <= story.LevelMedium {
+			if id, all := rules.engine.AllInStories(rules.world, is.accounts, add[0]); all {
+				return Told{Outcome: OutcomeKnown, Story: id, Who: who}, nil
+			}
 		}
 	}
 	id, opens, err := s.foresee(ctx, rules, add)

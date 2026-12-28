@@ -37,6 +37,12 @@ func (s *Set) readEvent(kind string, l *line, r *Result) []*eventRule {
 			sessionRead(l, &r.Event)
 		}
 	}
+	if l.beyond && r.Event.Type != "" {
+		if r.Event.General { // read by no format: which address is the device's is not known
+			r.Event.From = netip.Addr{}
+		}
+		r.Event.Unsure |= UnsureCut
+	}
 	return used
 }
 

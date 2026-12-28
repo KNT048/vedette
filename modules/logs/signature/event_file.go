@@ -75,6 +75,7 @@ type EventFile struct {
 //	                  win:/Label when the label stands only once
 //	id, app, msgid    the event number (see ids), the syslog program, the RFC 5424 message id
 //	sd:name           a parameter of the RFC 5424 structured data
+//	cut               "yes" when the line goes on past what the box received
 type EventRule struct {
 	// Type is an event type, "skip" or "conn"; a rule that only says copy has none and marks the event of the rule that wins after it.
 	Type   string `json:"type,omitempty"`

@@ -381,6 +381,7 @@ const E: CatalogEntry[] = [
     notes: [
       'NXLog is third-party software. You download and install it yourself; Vedette does not bundle it.',
       'Windows records only what the audit policy asks for: check that Audit Logon and Audit Credential Validation record success and failure, and that Audit Security System Extension and Audit Other Object Access Events record success (new services and tasks).',
+      'On a domain controller, also check that Audit Kerberos Authentication Service records success and failure. Windows records only success there unless you change it, and a wrong password over Kerberos (event 4771) is a failure.',
       'A machine set up with an earlier block keeps sending what it sent then. Replace that block with this one.',
       'The deletion of shadow copies and backups is read only when Windows records command lines: turn on "Audit Process Creation" and "Include command line in process creation events" in the audit policy.',
       'If the file already has an Extension block using Module xm_syslog or xm_json, drop that block from the pasted text to avoid a duplicate.',

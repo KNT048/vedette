@@ -68,7 +68,8 @@ func plainForm(line string) (string, []origin) {
 }
 
 // keyRow hides the end of a line that is one full row of a key block: a program that logs a key over several lines writes its header on
-// one line only. A full row is 64 or 76 characters of base64 with capitals, small letters and digits.
+// one line only. A full row is 64 (PEM, PuTTY, PGP), 70 (OpenSSH) or 76 (MIME) characters of base64 with capitals, small letters and
+// digits.
 func keyRow(line string, out []maskSpan) []maskSpan {
 	end := len(strings.TrimRight(line, " \t\r\"',;)]}"))
 	a := end
@@ -86,18 +87,20 @@ func keyRow(line string, out []maskSpan) []maskSpan {
 		case c >= '0' && c <= '9':
 			digit = true
 		case c != '+' && c != '/':
-			if (end-a == 64 || end-a == 76) && upper && lower && digit && strings.IndexByte(" \t\"'=:>", c) >= 0 {
+			if fullRow(end-a) && upper && lower && digit && strings.IndexByte(" \t\"'=:>", c) >= 0 {
 				out = append(out, maskSpan{a, end})
 			}
 			return out
 		}
 		a--
 	}
-	if (end-a == 64 || end-a == 76) && upper && lower && digit {
+	if fullRow(end-a) && upper && lower && digit {
 		out = append(out, maskSpan{a, end})
 	}
 	return out
 }
+
+func fullRow(n int) bool { return n == 64 || n == 70 || n == 76 }
 
 // pipedSecureString finds the quoted text piped into ConvertTo-SecureString, which stands before the command's name.
 func pipedSecureString(line, low string, out []maskSpan) []maskSpan {

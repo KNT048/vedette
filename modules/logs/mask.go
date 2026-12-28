@@ -53,13 +53,14 @@ func (r maskRule) asWritten() maskRule { r.cased = true; return r }
 func (r maskRule) unless(f func(line string, start, end int) bool) maskRule { r.leave = f; return r }
 
 // commandPrograms take a password after -p, attached or not.
-var commandPrograms = []string{"mysql", "mariadb", "sshpass", "psexec", "paexec", "winexe", "mongo", "7z", "winrs", "rar a", "unrar"}
+var commandPrograms = []string{"mysql", "mariadb", "sshpass", "psexec", "paexec", "winexe", "mongo", "7z", "winrs", "rar a", "unrar",
+	"netexec", "nxc ", "crackmapexec", "evil-winrm", "smbmap", "hydra ", "bloodhound", "doveadm"}
 
 // userPrograms take user:password after -u, --user or -U.
 var userPrograms = []string{"curl", "wget", "smbclient", "rpcclient", "winexe", "smbmap", "crackmapexec", "netexec", "nxc ", "http "}
 
 // maskRules are the rules by their anchor, so that each word is searched for once.
-var maskRules = byAnchor(buildMaskRules())
+var maskRules = byAnchor(append(buildMaskRules(), formRules()...))
 
 type anchoredRules struct {
 	anchor string
@@ -110,7 +111,6 @@ func buildMaskRules() []maskRule {
 		rule("sk-", `(sk-[A-Za-z0-9_\-]{20,})`).asWritten(),
 		rule("aiza", `(AIza[0-9A-Za-z_\-]{30,})`).asWritten(),
 		rule("eyj", `(eyJ[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]*)`).asWritten().inWord(),
-		rule("-----begin", `(-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$))`).asWritten().inWord(),
 		rule("$", `(\$(?:[15-9]|2[abxy]|y|gy|apr1|md5(?:,rounds=[0-9]+)?|sha1|sha256|sha512|argon2(?:id|i|d)|scrypt|pbkdf2[a-z0-9\-]*)\$[A-Za-z0-9./$+=,\-]{4,})`).asWritten().inWord(),
 		rule("enc ", `ENC[ \t]+([A-Za-z0-9+/=]{16,})`).asWritten(),
 		rule("-hashes", `-hashes[ \t]+([a-f0-9:]{32,})`),
@@ -123,25 +123,25 @@ func buildMaskRules() []maskRule {
 		rule("sp_password", `sp_password[ \t]+[^,]+,[ \t]*`+val),
 		// Command lines.
 		rule("-", `--?(?:[a-z0-9_\-]*(?:password|passwd|passphrase|secret|token|apikey|api-key|api_key|psk)|pass|passin|passout|pwd|pw|access-key|secret-key|private-key)(?:[ \t]*[=:][ \t]*|[ \t]+)`+val).
-			with("pass", "pw", "secret", "token", "key", "psk").unless(notAValue),
+			with("pass", "pw", "secret", "token", "key", "psk").unless(notAFlagValue),
 		rule("/", `/(?:(?:p|pw):|(?:pwd|pass|password|passwd|rp|secret)(?::|[ \t]+))`+val).with("/p:", "/pw:", "/pwd", "/pass", "/rp", "/secret").unless(notAValue),
 		rule("net", `net1?(?:\.exe)?"?`+sp+`user`+sp+`(?:/\S+`+sp+`)*(?:"[^"]*"|[^\s/"]\S*)`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(netUserProse),
-		rule("net", `net1?(?:\.exe)?"?`+sp+`use`+sp+`(?:(?:[a-z]:|\*|lpt[0-9]:?)`+sp+`)?\\\\\S+`+sp+`("[^"]*"?|[^\s/*"]\S*)`),
+		rule("net", `net1?(?:\.exe)?"?`+sp+`use`+sp+`(?:(?:[a-z]:|\*|lpt[0-9]:?)`+sp+`)?(?:"\\\\[^"]*"|\\\\\S+)(?:`+sp+`/[a-z]+(?::(?:"[^"]*"|[^\s"]+))?)*`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(proseWord),
 		rule("-p", `-p[ \t]*`+val).asWritten().with(commandPrograms...).unless(notAValue),
-		rule("-p", `-P[ \t]*`+val).asWritten().with("sqlcmd", "bcp", "osql", "zip ", "mosquitto").unless(notAValue),
+		rule("-p", `-P[ \t]*`+val).asWritten().with("sqlcmd", "bcp", "osql", "zip ", "mosquitto", "ipmitool").unless(notAValue),
 		rule("-a", `-a[ \t]+`+val).asWritten().with("redis-cli").unless(notAValue),
 		rule("-w", `-w[ \t]*`+val).asWritten().with("ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldappasswd", "ldapwhoami", "ldapcompare").unless(notAValue),
 		rule("-s", `-s[ \t]*`+val).asWritten().with("ldappasswd").unless(notAValue),
-		rule("-u", `-[uU](?:[ \t]*|=)["']?[\w.\\$@\-]{1,64}[:%]([^\s"']+)`).asWritten().with(userPrograms...),
-		rule("--user", `--user(?:[ \t]+|=)["']?[\w.\\$@\-]{1,64}[:%]([^\s"']+)`).with(userPrograms...),
-		rule("--proxy-user", `--proxy-user(?:[ \t]+|=)["']?[\w.\\$@\-]{1,64}[:%]([^\s"']+)`),
+		rule("-u", `-[uU](?:[ \t]*|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).asWritten().with(userPrograms...),
+		rule("--user", `--user(?:[ \t]+|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`).with(userPrograms...),
+		rule("--proxy-user", `--proxy-user(?:[ \t]+|=)["']?[\w.\\$@/\-]{1,64}[:%]([^\s"']+)`),
 		rule("htpasswd", `htpasswd(?:\.exe)?`+sp+`(?:-[a-z]+`+sp+`)*-[a-z]*b[a-z]*`+sp+`(?:-[a-z]+`+sp+`)*\S+`+sp+`\S+`+sp+val),
-		rule("echo", `echo`+sp+`(?:-[ne]+`+sp+`)?["']?(?:[^\s"':|]+:)?([^"'|]+?)["']?[ \t]*\|[ \t]*(?:sudo`+sp+`(?:-s\b|chpasswd|passwd)|chpasswd|passwd`+sp+`--stdin)`),
 		rule("useradd", `useradd\b[^|;&]*?[ \t]-p[ \t]*`+val),
 		rule("usermod", `usermod\b[^|;&]*?[ \t]-p[ \t]*`+val),
 		rule("pass", `PASS[ \t]+([^\s"']+)`).asWritten().unless(notAfterQuote),
 		rule("auth", `auth[ \t]+(?:plain|login)[ \t]+([a-z0-9+/=]{8,})`),
-		rule("convertto-securestring", `convertto-securestring[ \t]+(?:-string[ \t]+)?`+val).unless(notAValue),
+		// The switches may stand before the value.
+		rule("convertto-securestring", `convertto-securestring(?:`+sp+`-[a-z]+)*`+sp+word).unless(notACommandValue),
 		// Configuration commands of network devices, also in the middle of a line that says who ran them.
 		rule("username", `username`+sp+`\S+(?:`+sp+`(?:privilege|role|group)`+sp+`\S+)*`+sp+`(?:password|secret)(?:`+sp+`level`+sp+`[0-9]+)?`+sp+`(?:[0-9]`+sp+`)?`+val),
 		rule("enable", `enable`+sp+`(?:password|secret)(?:`+sp+`level`+sp+`[0-9]+)?`+sp+`(?:[0-9]`+sp+`)?`+val),
@@ -193,7 +193,7 @@ func buildMaskRules() []maskRule {
 		out = append(out, rule(k, k+`\[(?:enc[ \t]+)?([^\]]*)\]`).inWord().unless(processTag))
 	}
 	// XML elements.
-	out = append(out, rule("<", `<[a-z:_\-]*(?:password|passwd|secret|token|apikey|psk|passphrase)[a-z:_\-]*>([^<]+)<`).inWord())
+	out = append(out, rule("<", `<[a-z:_\-]*(?:password|passwd|secret|token|apikey|psk|passphrase|keymaterial)[a-z:_\-]*>([^<]+)<`).inWord())
 	return out
 }
 
@@ -203,8 +203,20 @@ func MaskLine(line string) string {
 		return line
 	}
 	low := lowerBytes(line)
+	spans := secretSpans(line, low)
+	spans = auditFields(line, low, spans)
+	spans = keyRow(line, spans)
+	return hideSpans(line, spans)
+}
+
+// secretSpans are the secrets that the rules, the names of fields and the key blocks find in a line.
+func secretSpans(line, low string) []maskSpan {
 	var spans []maskSpan
+	pairs := pairsOf(low)
 	for _, a := range maskRules {
+		if !pairs.mayHold(a.anchor) {
+			continue
+		}
 		first := strings.Index(low, a.anchor)
 		if first < 0 {
 			continue
@@ -213,8 +225,32 @@ func MaskLine(line string) string {
 			spans = a.rules[i].find(line, low, first, spans)
 		}
 	}
-	spans = assignments(line, low, spans)
-	return hideSpans(line, spans)
+	spans = keyBlocks(line, spans)
+	spans = pipedSecureString(line, low, spans)
+	return assignments(line, low, spans)
+}
+
+// pairSet says which pairs of neighbouring bytes a line holds: most anchors are not in a line, and one that has a pair the line lacks
+// need not be searched for.
+type pairSet [64]uint64
+
+func pairOf(a, b byte) uint { return (uint(a)<<5 ^ uint(b)) & 4095 }
+
+func pairsOf(s string) (p pairSet) {
+	for i := 1; i < len(s); i++ {
+		h := pairOf(s[i-1], s[i])
+		p[h>>6] |= 1 << (h & 63)
+	}
+	return p
+}
+
+func (p *pairSet) mayHold(anchor string) bool {
+	for i := 1; i < len(anchor); i++ {
+		if h := pairOf(anchor[i-1], anchor[i]); p[h>>6]&(1<<(h&63)) == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // lowerBytes folds A-Z only and keeps every other byte, so that a position in the result is the same position in s.
@@ -235,10 +271,11 @@ func lowerBytes(s string) string {
 	return string(b)
 }
 
-// maxAnchors is how often one rule looks in one line: a line that repeats a word a thousand times costs no more.
-const maxAnchors = 16
+// maxTries is how often the pattern of one rule runs in one line: a line that repeats a word a thousand times costs no more. What
+// stands behind the last try is hidden, because nothing has looked at it.
+const maxTries = 64
 
-// find runs one rule at every place of its anchor; first is where the anchor stands first.
+// find runs one rule at every place of its anchor where it can match; first is where the anchor stands first.
 func (r *maskRule) find(line, low string, first int, out []maskSpan) []maskSpan {
 	if r.gate != nil && !slices.ContainsFunc(r.gate, func(w string) bool { return strings.Contains(low, w) }) {
 		return out
@@ -247,16 +284,22 @@ func (r *maskRule) find(line, low string, first int, out []maskSpan) []maskSpan 
 	if r.cased {
 		text = line
 	}
-	for from, n := first, 0; n < maxAnchors; n++ {
+	whole, ahead := wholeWords[r.anchor], aheadOf[r.anchor]
+	for from, tries := first, 0; ; {
 		i := strings.Index(low[from:], r.anchor)
 		if i < 0 {
 			break
 		}
 		i += from
 		from = i + 1
-		if r.word && i > 0 && isWordByte(low[i-1]) {
+		end := i + len(r.anchor)
+		if r.word && i > 0 && isWordByte(low[i-1]) || whole && end < len(low) && isLetter(low[end]) || ahead != nil && !ahead(low, i) {
 			continue
 		}
+		if tries == maxTries {
+			return append(out, maskSpan{i, len(line)})
+		}
+		tries++
 		m := r.re.FindStringSubmatchIndex(text[i:])
 		if m == nil {
 			continue
@@ -302,7 +345,7 @@ func hideSpans(line string, spans []maskSpan) string {
 }
 
 // secretWords are what the name of a field holds when its value is a secret.
-var secretWords = []string{"password", "passwd", "passphrase", "passcode", "secret", "token", "apikey", "api_key", "api-key", "accesskey", "access_key",
+var secretWords = []string{"keymaterial", "password", "passwd", "passphrase", "passcode", "secret", "token", "apikey", "api_key", "api-key", "accesskey", "access_key",
 	"access-key", "privatekey", "private_key", "private-key", "presharedkey", "preshared_key", "preshared-key", "pre_shared_key", "pre-shared-key",
 	"psk", "pwd", "credential", "community", "sshpass", "cookie"}
 
@@ -513,12 +556,26 @@ func notAToken(line string, a, b int) bool {
 	return len(v) < 12 || !strings.ContainsAny(v, "0123456789")
 }
 
+// nextArgument is what a value read from a quote that closes an argument of auditd looks like ("-p" a2="x"): auditFields reads those.
+var nextArgument = regexp.MustCompile(`^["'] a[0-9]`)
+
 var variableRE = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*\)?$`)
 
 // notAValue leaves what follows a flag when it is another flag, a variable, a protocol or nothing.
 func notAValue(line string, a, b int) bool {
 	v := line[a:b]
-	return strings.HasPrefix(v, "--") || strings.HasPrefix(v, "HTTP/") || variableRE.MatchString(v) || noSecret(strings.ToLower(v))
+	return strings.HasPrefix(v, "--") || strings.HasPrefix(v, "HTTP/") || nextArgument.MatchString(v) || len(v) == 2 && v[0] == '-' && isLetter(v[1]) || variableRE.MatchString(v) || noSecret(strings.ToLower(v))
+}
+
+// notAFlagValue is notAValue that also leaves the command in brackets which makes the value: it has rules of its own.
+func notAFlagValue(line string, a, b int) bool {
+	v := strings.ToLower(line[a:b])
+	return strings.HasPrefix(v, "(convertto-") || strings.HasPrefix(v, "(read-host") || strings.HasPrefix(v, "(get-") || notAValue(line, a, b)
+}
+
+// notACommandValue is notAFlagValue for ConvertTo-SecureString, which a sentence may name too.
+func notACommandValue(line string, a, b int) bool {
+	return proseWord(line, a, b) || notAFlagValue(line, a, b)
 }
 
 // netUserProse leaves a sentence that only looks like "net user name password": a plain word that more words follow.

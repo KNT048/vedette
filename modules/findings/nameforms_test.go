@@ -69,6 +69,7 @@ func TestMatch_AFurtherNameOfTheLineOpensTheFinding(t *testing.T) {
 		{"the maker's longer name", formsLine("agent", "Quillstack Web Services", "Fernwheel", "2.1.0"), row("quillstack", "fernwheel", "2.1.4")},
 		{"a project under its own name", formsLine("agent", "Jo Doe", "Fernwheel Studio", "2.1.0"), row("fernwheelstudio", "fernwheel_studio", "2.1.4")},
 		{"the list's word for the desktop build", formsLine("agent", "Quillstack Inc.", "Fernwheel", "2.1.0"), row("quillstack", "fernwheel_desktop", "2.1.4")},
+		{"the maker's desktop app by the maker's name", formsLine("agent", "Quillstack Messenger, LLC", "Quillstack", "2.1.0"), row("quillstack", "quillstack-desktop", "2.1.4")},
 	} {
 		res := MatchAsset(formsAsset(c.s), []Vuln{c.v}, nil, formsNow)
 		if got := newCVEs(res); !slices.Equal(got, []string{c.v.CVE}) {
@@ -86,6 +87,10 @@ func TestMatch_AFurtherNameOfTheLineOpensTheFinding(t *testing.T) {
 		if got := newMatchSet([]Vuln{unlisted}).forDevice(a); len(got) != 1 {
 			t.Errorf("%s: the pass does not compare the entry with the device", c.name)
 		}
+	}
+	// a person who picks a product by its maker's name may mean the server
+	if res := MatchAsset(formsAsset(formsLine("manual", "Quillstack", "Quillstack", "2.1.0")), []Vuln{row("quillstack", "quillstack-desktop", "2.1.4")}, nil, formsNow); len(res.New) != 0 {
+		t.Errorf("a picked product: findings %v, want none", newCVEs(res))
 	}
 	// a finding whose version was compared under the longer name says how NVD writes the product
 	res := MatchAsset(formsAsset(zimbraLine("10.0.8")), []Vuln{zimbraVuln()}, nil, formsNow)
@@ -307,6 +312,9 @@ func TestMatch_AVendorsPackageIsItsMakersProduct(t *testing.T) {
 	t.Parallel()
 	v := formsVuln("CVE-2026-0006", "", "", Affected{CPE: "cpe:2.3:a:quillstack:fernwheel:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "2.0.0", EndExcl: "2.1.4"}})
 	kev := formsVuln("CVE-2026-0006", "Quillstack", "Fernwheel", v.Affected...)
+	record := func(vendor, product, start, end string) Vuln {
+		return formsVuln("CVE-2025-61667", "", "", Affected{CPE: "cpe:2.3:*:" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: start, EndExcl: end}, CNARow: true})
+	}
 	distribution := vendorPackageLine("s", "fernwheel-server", "2.1.0")
 	distribution.PkgOrigin, distribution.Meta.Origin = PkgOriginDistribution, observe.OriginDistribution
 	for _, c := range []struct {
@@ -323,6 +331,10 @@ func TestMatch_AVendorsPackageIsItsMakersProduct(t *testing.T) {
 		{"at the fixed release", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-server", "2.1.4"), kev, 0},
 		{"the maker's other program", "Debian GNU/Linux 12 (bookworm)", vendorPackageLine("s", "fernwheel-client", "2.1.0"), kev, 0},
 		{"the distribution's package", "Debian GNU/Linux 12 (bookworm)", distribution, v, 0},
+		// packages the reviewed table once called another product than their own
+		{"the Datadog Agent", "Ubuntu 24.04.1 LTS", vendorPackageLine("s", "datadog-agent", "7.66.1"), record("datadog", "agent", "7.65.0", "7.71.0"), 1},
+		{"a release line in the package's name", "Ubuntu 24.04.1 LTS", vendorPackageLine("s", "prosody-13.0", "13.0.2"), record("prosody", "prosody", "1.0.0", "13.0.5"), 1},
+		{"its nightly builds, numbered another way", "Ubuntu 24.04.1 LTS", vendorPackageLine("s", "prosody-trunk", "1.0"), record("prosody", "prosody", "1.0.0", "13.0.5"), 0},
 	} {
 		a := Asset{ID: "a-1", Name: "box", OS: c.os, Software: []Software{c.s}}
 		r := MatchAsset(a, []Vuln{c.v}, nil, formsNow)

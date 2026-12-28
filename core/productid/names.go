@@ -39,6 +39,7 @@ type makerNames struct {
 	stems []string // ProductStem of the program's name and of each shorter form of it
 	bare  []string // those of stems that are everyday words alone (bareName)
 	tiers []string // the stems of its name without a word for an edition or a part of the product (LineForms)
+	brand []string // its forms that are the maker's name alone: a list's maker of that name calls it the desktop app (desktopNames)
 }
 
 // listKey is a list name's MakerKey and ProductStem.
@@ -114,7 +115,15 @@ func (l ListedName) Keys() [3]string { return [3]string{l.Stem, WithoutKind(l.Pr
 // table is asked for them too. nil when nothing names it.
 func LineNames(vendor, product, display, version string, known ...[2]string) *Names {
 	key := vendor + "\x00" + product + "\x00" + display + "\x00" + firstNumber.FindString(version)
-	return keptNames(key, known, func() *Names { return newNames(vendor, product, display, version, known) })
+	return keptNames(key, known, func() *Names { return newNames(vendor, product, display, version, known, false) })
+}
+
+// InstalledNames are the LineNames of a program an agent found on a computer. One that goes by its maker's name alone ("Signal" of "Signal
+// Messenger, LLC") is also what a list calls the maker's desktop app ("signal" "signal-desktop"). A person who picks a product of that name may
+// mean the maker's server.
+func InstalledNames(vendor, product, display, version string, known ...[2]string) *Names {
+	key := "installed\x00" + vendor + "\x00" + product + "\x00" + display + "\x00" + firstNumber.FindString(version)
+	return keptNames(key, known, func() *Names { return newNames(vendor, product, display, version, known, true) })
 }
 
 // SystemNames are the names of what a device itself runs (DeviceSystem), as a person picked it: its product's name, of its maker under a longer or a
@@ -156,13 +165,16 @@ var (
 	lineNamesKept atomic.Int64
 )
 
-func newNames(vendor, product, display, version string, known [][2]string) *Names {
+func newNames(vendor, product, display, version string, known [][2]string, installed bool) *Names {
 	n := &Names{name: plainName(cmp.Or(display, product))}
 	forms := nameForms(product, version)
 	if display != "" && display != product { // the installer's own name of a program the catalogue calls otherwise
 		forms = append(nameForms(display, version), forms...)
 	}
 	n.addMaker(vendor, false, forms, LineForms(vendor, product)...)
+	if installed {
+		n.addDesktop(vendor, forms)
+	}
 	n.addWholes(forms)
 	n.read(forms, []string{vendor}, known, forms[:1]) // a shorter form of it may be another publisher's program
 	return n.indexed()
@@ -199,6 +211,21 @@ func (n *Names) addMaker(maker string, exact bool, forms []string, more ...strin
 	}
 }
 
+// desktopNames are what a list calls a maker's desktop app beside the maker's name, as stems.
+var desktopNames = []string{"desktop", "desktopapp", "desktopapplication", "desktopclient", "fordesktop", "forwindows", "windowsapp", "windowsclient", "windowsdesktop"}
+
+// addDesktop finds the forms of a program's name that are its maker's name alone, in full or by its first words (makerNames.brand).
+func (n *Names) addDesktop(maker string, forms []string) {
+	makers := append(firstWords(maker), MakerKey(maker))
+	for i := range n.by { // the one maker of a program
+		for _, f := range forms {
+			if w := wholeName(f); len(w) >= 3 && slices.Contains(makers, w) && normalised(letters(f)) { // no word in another script beside it
+				n.by[i].brand = addName(n.by[i].brand, w)
+			}
+		}
+	}
+}
+
 // addWholes adds the names forms give the program with the maker's own kept. Everyday words alone name no one project: two are called
 // "Download Manager".
 func (n *Names) addWholes(forms []string) {
@@ -217,6 +244,9 @@ func (n *Names) indexed() *Names {
 	for _, b := range n.by {
 		for _, s := range slices.Concat(b.stems, b.tiers) {
 			n.keys = addName(n.keys, s)
+		}
+		if len(b.brand) > 0 {
+			n.keys = append(n.keys, desktopNames...)
 		}
 	}
 	for _, w := range n.wholes {
@@ -241,7 +271,8 @@ func addName(l []string, s string) []string {
 // instead of a company's. Never a name the table says is another product, or one it shares (Shares). A stem of everyday words alone ("Acme Client") needs the maker
 // itself, in full or by its first words: a maker whose name only begins alike has a client too. So does a row about an extension or a package
 // of a language (Addon). And the list's word stays beside a name that lost its own word for a part ("Server", "Suite"): "Acme SSH Server" and
-// "acme" "ssh_client" are both "ssh" without theirs.
+// "acme" "ssh_client" are both "ssh" without theirs. An installed program that goes by its maker's name alone is that maker's desktop app
+// (InstalledNames).
 func (n *Names) Reaches(l *ListedName) bool {
 	if l.Maker != "" && l.Stem != "" {
 		k := listKey{l.Maker, l.Stem}
@@ -254,6 +285,9 @@ func (n *Names) Reaches(l *ListedName) bool {
 		for _, b := range n.by {
 			if l.Maker != b.maker && (b.exact || l.Addon || !kin(l.Maker, b.maker)) {
 				continue
+			}
+			if slices.Contains(b.brand, l.Maker) && slices.Contains(desktopNames, l.Stem) {
+				return true
 			}
 			ofMaker := func(stem string) bool {
 				return l.Maker == b.maker || !slices.Contains(b.bare, stem) || slices.Contains(b.short, l.Maker)

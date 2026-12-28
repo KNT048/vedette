@@ -1695,7 +1695,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   name goes on with a part's word (`partWords`: documentation, a driver, an extension, an SDK) is a part of the program, not the program.
   A name of everyday words alone ("Acme Client", "Acme Remote Desktop") speaks of the product only beside the maker itself, in full, by
   its first words or by the name the program's own begins with ("AcmeSoft" "Acme Viewer"), never beside a maker whose name begins alike, and a list's word for a desktop build stays beside a name that lost its own
-  word for a part ("Acme SSH Server" is no "SSH Client"; `TestLineNames_RulesForAnyMaker`). A row about an extension of another program
+  word for a part ("Acme SSH Server" is no "SSH Client"; `TestLineNames_RulesForAnyMaker`). A program an agent found under its maker's name
+  alone is that maker's desktop app as the lists write it ("Signal" of "Signal Messenger, LLC", `signal` `signal-desktop`), a product a person
+  picked by that name is not (`InstalledNames`, `TestInstalledNames_AMakersNameAloneIsItsDesktopApp`). A row about an extension of another program
   (`target_sw` "wordpress", "chrome"), or about a package of a language's collection that no company makes (NVD's "x_project" "x" for
   "node.js"), is reached by the maker itself or the table's word alone, never by a maker's shorter name or a project's own (`CPE.addon`,
   `ListedName.Addon`; `TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName`, `TestNames_AnAddonIsNoProgramOfALikeName`). A name several products share

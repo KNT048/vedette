@@ -344,3 +344,31 @@ func TestSharedName(t *testing.T) {
 		t.Error("the shared name is not the app's in an entry about it alone")
 	}
 }
+
+// A program an agent found under its maker's name alone is what a list calls the maker's desktop app; a product a person picked by that name, and
+// a program with a name of its own, are not.
+func TestInstalledNames_AMakersNameAloneIsItsDesktopApp(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][3]string{{"Quillforge Messenger, LLC", "Quillforge", ""}, {"Quillforge, Inc.", "Quillforge Beta", ""}, {"Quillforge Support", "Quillforge", "x"}} {
+		n := InstalledNames(c[0], c[1], c[1], "8.1")
+		for _, p := range []string{"quillforge-desktop", "desktop", "Quillforge Desktop App", "quillforge_desktop_client", "Quillforge for Windows"} {
+			if !reaches(n, "quillforge", p) {
+				t.Errorf("%s | %s is not read as quillforge:%s", c[0], c[1], p)
+			}
+		}
+		for _, x := range [][2]string{{"quillforge", "server"}, {"quillforge", "android"}, {"quillforge", "client"}, {"quill", "desktop"}, {"quillforgebras", "desktop"}} {
+			if reaches(n, x[0], x[1]) {
+				t.Errorf("%s | %s is read as %s:%s", c[0], c[1], x[0], x[1])
+			}
+		}
+	}
+	if reaches(LineNames("Quillforge, Inc.", "Quillforge", "Quillforge", "8.1"), "quillforge", "desktop") {
+		t.Error("a product a person picked by its maker's name is read as the maker's desktop app")
+	}
+	// another program of the maker, by a name in another script too, and another app whose publisher is named like it
+	for _, c := range [][2]string{{"Quillforge, Inc.", "Quillforge Server"}, {"Quillforge, Inc.", "Quillforge 日本語入力"}, {"Quillforge Chat", "Quillforge Chat"}} {
+		if reaches(InstalledNames(c[0], c[1], c[1], "8.1"), "quillforge", "desktop") {
+			t.Errorf("%s | %s is read as the desktop app of quillforge", c[0], c[1])
+		}
+	}
+}

@@ -160,10 +160,13 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 		known = append(known, [2]string{s.Vendor, s.Product})
 	}
 	var n *productid.Names
-	if vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product) { // no catalogue names it: the line is the package's name
+	switch {
+	case vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product): // no catalogue names it: the line is the package's name
 		n = productid.PackageNames(s.Product, s.Meta, known...)
-	} else {
+	case s.Source == "manual" || s.Packaged:
 		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	default:
+		n = productid.InstalledNames(s.Vendor, s.Product, s.Display, s.Version, known...)
 	}
 	if n == nil {
 		return nil

@@ -896,7 +896,10 @@ func furtherNames(vendor, product, display, version, source, cpe string, package
 	if packaged && productid.Norm(vendor) == productid.Norm(product) { // no catalogue names it: the line is the package's name
 		return productid.PackageNames(product, meta, known...)
 	}
-	return productid.LineNames(vendor, product, display, version, known...)
+	if source == sourceManual || packaged {
+		return productid.LineNames(vendor, product, display, version, known...)
+	}
+	return productid.InstalledNames(vendor, product, display, version, known...)
 }
 
 // deviceMaker is a device and the maker it states (its vendor), for a list entry that names only a maker.

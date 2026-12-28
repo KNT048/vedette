@@ -179,10 +179,10 @@ type place struct {
 	who      string // whose VPN session it was
 }
 
-// whoOf says whom the lines, the newest first, are about. Several accounts are nobody. An account that came from the internet is about
-// that address, the newest of several; one that did not, about an address only when it is the only one. Without an account it is the
-// address more than half of the lines that say one say. An address a VPN handed out is another one in the next session: it counts as the
-// one its user came from.
+// whoOf says whom the lines, the newest first, are about. An account that came from the internet is about that address, the newest of
+// several; one that did not, about an address only when it is the only one. Several accounts are nobody by name, but all of them from one
+// address are that address: one person who uses them all. Without an account it is the address more than half of the lines that say one
+// say. An address a VPN handed out is another one in the next session: it counts as the one its user came from.
 func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[string]sourceRow, rules rulesCopy) whom {
 	never := s.neverCounted(ctx)
 	var out whom
@@ -217,13 +217,15 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 	slices.Sort(out.shows)
 	out.shows = slices.Compact(out.shows)
 	out.accounts = slices.Sorted(maps.Keys(accounts))
+	var is netip.Addr
 	if len(accounts) > 1 {
-		return out
+		is = onlyPlace(theirs)
+	} else {
+		for _, a := range accounts {
+			out.named, out.account = a, a
+		}
+		is = mainPlace(all, theirs, out.named != "", rules.world.Public)
 	}
-	for _, a := range accounts {
-		out.named, out.account = a, a
-	}
-	is := mainPlace(all, theirs, out.named != "", rules.world.Public)
 	for _, p := range all {
 		if !is.IsValid() || p.is != is {
 			continue
@@ -239,6 +241,14 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 	return out
 }
 
+// onlyPlace is the one address that all places are; none when there are none or two.
+func onlyPlace(places []place) netip.Addr {
+	if len(places) == 0 || slices.ContainsFunc(places, func(p place) bool { return p.is != places[0].is }) {
+		return netip.Addr{}
+	}
+	return places[0].is
+}
+
 // mainPlace is the address a finding is about, of the places of all its lines and of those that name its account (whoOf); none when no
 // one stands out.
 func mainPlace(all, theirs []place, named bool, public func(netip.Addr) bool) netip.Addr {
@@ -249,10 +259,7 @@ func mainPlace(all, theirs []place, named bool, public func(netip.Addr) bool) ne
 		if len(theirs) == 0 {
 			theirs = all
 		}
-		if len(theirs) == 0 || slices.ContainsFunc(theirs, func(p place) bool { return p.is != theirs[0].is }) {
-			return netip.Addr{}
-		}
-		return theirs[0].is
+		return onlyPlace(theirs)
 	}
 	lines := map[netip.Addr]int{}
 	for _, p := range all {
@@ -351,8 +358,8 @@ func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
 
 // toldBefore says why a finding is not told: a person expects it, resolved the same lately, or it was said before at this level.
 func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, w whom, about string, earlier []earlierFinding) (outcome, id string, err error) {
-	// What is expected of a device says nothing about several people on it.
-	if w.account != "" || w.address.IsValid() || len(w.shows) == 0 {
+	// What is expected of a device, an address or a person says nothing about several accounts used there.
+	if len(w.accounts) <= 1 {
 		expected, err := s.isExpected(ctx, what, level, w.account, w.address, about)
 		if err != nil {
 			return "", "", err
@@ -430,18 +437,23 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 	}
 	is := s.whoOf(ctx, lines, sources, rules)
 	// A device that sends its log is one thing, whether a line comes from it or another device names its address.
-	if is.account == "" && is.address.IsValid() {
+	via := ""
+	if is.address.IsValid() {
 		var theirs []string
 		for _, r := range rows {
 			if r.SenderIP == is.address.String() {
 				theirs = append(theirs, r.ID)
 			}
 		}
-		if len(theirs) == 1 { // several behind one address are nobody
+		switch {
+		case len(theirs) != 1: // several behind one address are nobody
+		case is.account == "":
 			about, is.says, is.address = theirs[0], netip.Addr{}, netip.Addr{}
+		default:
+			via = theirs[0]
 		}
 	}
-	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now,
+	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Via: via, Told: now,
 		Account: clip(is.account, 64), Addr: is.address, Shows: is.shows}
 	add := make([]story.Row, len(newest))
 	for i, l := range newest {

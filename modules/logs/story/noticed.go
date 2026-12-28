@@ -197,7 +197,16 @@ func (e *Engine) noticedStory(a actor, r *Row) *Story {
 	if s := e.story(KindActor, a.key); s != nil && near(s, r.At) {
 		return s
 	}
-	return e.accountStory(a, r)
+	if s := e.accountStory(a, r); s != nil {
+		return s
+	}
+	// Somebody broke into a device, and then the device signs in to another one: one incident.
+	if r.Noticed != nil && r.Noticed.Via != "" {
+		if s := e.story(KindActor, accountKey("", r.Noticed.Via)); s != nil && near(s, r.At) {
+			return s
+		}
+	}
+	return nil
 }
 
 // accountStory is the latest live story about the account of a finding: its lines often show the person on another device or at another

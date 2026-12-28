@@ -428,6 +428,56 @@ func TestAFindingAboutTheAddressOfASourceIsAboutThatSource(t *testing.T) {
 	}
 }
 
+// Somebody broke into a server, and then the server signs in to another device: one incident, which names the account.
+func TestWhatComesFromADeviceThatWasBrokenIntoIsThatIncident(t *testing.T) {
+	e, _, p := storyEnv(t)
+	web := e.addKind("linux-rsyslog", "web01", "192.168.10.20")
+	nas := e.addKind("synology", "NAS", "192.168.10.30")
+	signin := func(account, from string) string {
+		return e.sent(nas, `<14>Dec 25 08:00:00 NAS sshd[1]: Accepted password for `+account+` from `+from+` port 51000 ssh2`)
+	}
+	first := e.notice(finding("run-1", "break_in", "high", e.sent(web, "<14>x: a strange thing happened")))
+	e.storyStep()
+	got := e.notice(finding("run-2", "data_leaving", "high", signin("svc", "192.168.10.20")))
+	if got.Outcome != OutcomeTold || got.Who != "svc" || got.Story != first.Story {
+		t.Fatalf("told %+v, the first is %s", got, first.Story)
+	}
+	e.storyStep()
+	if v := p.last(t); v.Story != first.Story || len(v.Steps) != 2 {
+		t.Errorf("story %+v", v)
+	}
+	if got := e.notice(finding("run-3", "malware", "high", signin("carol", "192.168.10.77"))); got.Story == first.Story {
+		t.Errorf("from another computer: %+v", got)
+	}
+}
+
+// Somebody who uses several accounts from one address is one matter: that address, or whose VPN session it was. The rules' incident of
+// the sign-in takes it.
+func TestSeveralAccountsFromOneAddressAreThatAddress(t *testing.T) {
+	t.Run("a computer inside", func(t *testing.T) {
+		e, src, p := storyEnv(t)
+		got := e.notice(finding("run-1", "takeover", "high", e.sent(src, fortiSignin("anna", "10.0.0.5", true)), e.sent(src, fortiSignin("bob", "10.0.0.5", true))))
+		if got.Outcome != OutcomeTold || got.Who != "10.0.0.5" {
+			t.Fatalf("told %+v", got)
+		}
+		e.storyStep()
+		if v := p.last(t); v.Account != "" || v.Address != "10.0.0.5" {
+			t.Errorf("story of %q at %q", v.Account, v.Address)
+		}
+	})
+	t.Run("a VPN session", func(t *testing.T) {
+		e, src, gate, p := vpnEnv(t)
+		e.sent(src, fortiNewAdmin("bob", outsider, "helper"))
+		e.tunnel(gate, "bob", outsider, vpnPool)
+		e.storyStep()
+		rules := p.last(t).Story
+		got := e.notice(finding("run-1", "data_leaving", "high", e.sent(src, fortiSignin("administrator", vpnPool, true)), e.sent(src, fortiSignin("svc", vpnPool, true))))
+		if got.Outcome != OutcomeTold || got.Who != "bob" || got.Story != rules {
+			t.Errorf("told %+v, the incident of the sign-in is %s", got, rules)
+		}
+	})
+}
+
 // Two people who came from new places are two incidents of the rules. A finding that is not sure and only sees them together is no third
 // one; one that is sure, or shows somebody else as well, is.
 func TestPeopleWhoAreInIncidentsAlreadyAreNoNewOne(t *testing.T) {
@@ -495,7 +545,7 @@ func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {
 		e, src, _ := storyEnv(t)
 		var done Handled
 		e.svc.cfg.Handled = func(context.Context, string) (Handled, error) { return done, nil }
-		if got := e.notice(finding("run-1", "takeover", "high", people(e, src, "anna", "bob")...)); got.Who != "FW-HQ" {
+		if got := e.notice(finding("run-1", "takeover", "high", people(e, src, "anna", "bob")...)); got.Who != "10.0.0.5" {
 			t.Fatalf("told %+v", got)
 		}
 		e.storyStep()
@@ -515,6 +565,19 @@ func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {
 		e.yes(p)
 		if items, err := e.svc.Known(t.Context()); err != nil || len(items) != 0 {
 			t.Errorf("remembered %+v %v", items, err)
+		}
+	})
+	t.Run("a yes about the computer", func(t *testing.T) {
+		e, src, p := storyEnv(t)
+		e.notice(finding("run-1", "takeover", "high", e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))))
+		e.storyStep()
+		e.yes(p)
+		e.advance(10 * 24 * time.Hour)
+		if got := e.notice(finding("run-2", "takeover", "high", e.sent(src, fortiUpload("10.0.0.5", "8.8.8.8")))); got.Outcome != OutcomeExpected {
+			t.Errorf("the computer: %+v", got)
+		}
+		if got := e.notice(finding("run-3", "takeover", "high", people(e, src, "anna", "bob")...)); got.Outcome != OutcomeTold {
+			t.Errorf("several people at it: %+v", got)
 		}
 	})
 	t.Run("a yes about the device", func(t *testing.T) {

@@ -68,6 +68,7 @@ type Noticed struct {
 	Run   string `json:"run"`             // the run of the AI that says so (ai_log_run)
 	Lines int    `json:"lines,omitempty"` // how many lines it rests on, in all sources
 	About string `json:"about,omitempty"` // the source a finding with no person is about: its rows of other sources join there
+	Via   string `json:"via,omitempty"`   // the source at the address its person came from: a device that sends its log
 	// Account and Addr are whom it is about (Engine.Whom), kept with the row: its line can say another address than its story, the one a
 	// VPN handed out for the session.
 	Account string     `json:"account,omitempty"`

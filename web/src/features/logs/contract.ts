@@ -27,6 +27,8 @@ const kept = {
 
 /** What Vedette reads from the lines of a source besides connections: sign-ins, changes, or nothing it knows by name. */
 export const SourceReads = z.enum(['changes', 'signins', 'none'])
+/** Of a device nobody wrote a reader for: what the box learned about its lines. like and ready wait for a person. */
+export const LearnedState = z.enum(['none', 'used', 'ready', 'like'])
 export const SourceCoverage = z.object({
   reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event'),
   signin_at: iso.nullable().describe('The latest accepted sign-in read from this source; null when none was seen'),
@@ -34,6 +36,25 @@ export const SourceCoverage = z.object({
   change_at: iso.nullable().describe('The latest change of settings, accounts or logging read from this source'),
   events_24h: z.number().int().min(0).describe('Lines read as an event in the last 24 hours'),
   over_24h: z.number().int().min(0).describe('Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold'),
+  learned: LearnedState.describe('used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person has to look at; like = its lines look like those of another device type (GET /logs/sources/{id}/learned); none = nothing of it'),
+})
+
+/** One kind of line the box learned to read. */
+export const LearnedRule = z.object({
+  id: z.string(),
+  type: z.enum(['signin', 'signout', 'account_added']),
+  ok: z.boolean().describe('Of a sign-in: it was accepted'),
+  lines: z.number().int().min(0).describe('How many of the lines looked at it reads'),
+  example: z.object({ at: iso, text: z.string(), account: z.string(), from: z.string(), object: z.string() }).nullable().describe('One of these lines and what is read from it ("" when it says none); null once the line is no longer stored'),
+  others: z.array(z.string()).describe('Other values the device wrote where this one says how it ended: lines with them are not read'),
+})
+export const LearnedView = z.object({
+  learnable: z.boolean().describe('false: Vedette has a reader for this device type, or keeps no line of the source, so nothing is learned'),
+  like: SourceKind.nullable().describe('The device type its lines look like; it waits for a person (change the type of the source, or not_like)'),
+  ready: z.object({ at: iso, rules: z.array(LearnedRule) }).nullable().describe('Rules that wait for a person'),
+  used: z.object({ at: iso, by: z.string(), rules: z.array(LearnedRule) }).nullable().describe('Rules the lines are read by, since when, and who said so'),
+  tried: z.object({ at: iso, outcome: z.enum(['ready', 'same', 'nothing', 'unproven', 'no_lines']), lines: z.number().int().min(0).describe('How many lines were looked at') }).nullable()
+    .describe('The last time the AI looked: ready = it found rules; same = only what is read already; nothing = no line about a sign-in; unproven = there are some, but no rule was safe enough; no_lines = too few lines are stored'),
 })
 
 export const LogSource = z.object({
@@ -239,6 +260,11 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/logs/sources', status: 201, summary: 'Create a log source (device type, sender IP, protocol, port)', stories: ['S-LOG-1'], role: 'admin', body: SourceInput, response: LogSource },
   { method: 'put', path: '/logs/sources/{id}', summary: 'Update a log source', stories: ['S-LOG-1'], role: 'admin', params: id, body: SourceInput, response: LogSource },
   { method: 'delete', path: '/logs/sources/{id}', summary: 'Delete a log source; already received logs are kept as long as the source kept them', stories: ['S-LOG-1'], role: 'admin', params: id, response: null },
+  { method: 'get', path: '/logs/learned', summary: 'The sources about which the box learned something that waits for a person: rules to look at, or a device type its lines look like', stories: ['S-LOG-1'], role: 'viewer',
+    response: z.object({ items: z.array(z.object({ source_id: z.string(), name: z.string(), state: z.enum(['ready', 'like']), kind: SourceKind.nullable().describe('With like: the device type') })) }) },
+  { method: 'get', path: '/logs/sources/{id}/learned', summary: 'What the box learned about reading the lines of a source whose device type it has no reader for. 404 not_found', stories: ['S-LOG-1'], role: 'viewer', params: id, response: LearnedView },
+  { method: 'post', path: '/logs/sources/{id}/learned', summary: 'Decide about it: use = read the lines by these rules of ready, beside those used already; not_now = drop ready; stop = drop what is used, the lines are read as before; not_like = it is no such device. 400 bad_rules, 404 not_found, 409 nothing_ready', stories: ['S-LOG-1'], role: 'admin', params: id,
+    body: z.object({ do: z.enum(['use', 'not_now', 'stop', 'not_like']), rules: z.array(z.string().max(64)).max(60).optional().describe('With use: the ids of the rules') }), response: LearnedView },
   { method: 'get', path: '/logs/unknown-senders', summary: 'Senders whose syslog was dropped because no source declares them (the 10 seen most recently since the listener started)', stories: ['S-LOG-1'], role: 'operator', response: UnknownSendersResponse },
   { method: 'post', path: '/logs/unknown-senders/ignore', summary: 'Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are dropped either way', stories: ['S-LOG-1'], role: 'admin', body: z.object({ ip: z.string().max(45), ignore: z.boolean() }), response: UnknownSendersResponse },
   { method: 'get', path: '/logs/digest', summary: 'Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes', stories: ['S-LOG-1', 'S-LOG-2', 'S-LOG-4'], role: 'viewer', response: Digest },

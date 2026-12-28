@@ -197,4 +197,5 @@ type Coverage struct {
 	ChangeAt  *time.Time      `json:"change_at"`
 	Events24h int             `json:"events_24h"`
 	Over24h   int             `json:"over_24h"`
+	Learned   string          `json:"learned"` // Learned…: what the box learned about its lines
 }

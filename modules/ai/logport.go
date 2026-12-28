@@ -40,6 +40,48 @@ type LogBox interface {
 	NewsRead(ctx context.Context, ids []int64, run string) error
 	// Notice hands a finding to the rules of the logs. Who it is about comes from the stored lines it names, never from the model.
 	Notice(ctx context.Context, f LogFinding) (LogNoticed, error)
+
+	// LearnDue are the sources of devices the box has no reader for whose lines should be looked at now, the one that waited longest
+	// first. LabelPack are the lines of one to label, a few of each kind; those since a moment (zero: none) stand first. Learn makes
+	// rules of what a model said about them, proves them on the source's own lines and keeps them until a person has looked: the model
+	// only points, no pattern of its own reaches the box. Its texts are taken as they stood in the line it was given.
+	// Learnable refuses a source nothing can be learned of: 404 not_found, 409 not_learnable (it has a reader, or keeps no line).
+	LearnDue(ctx context.Context) ([]string, error)
+	Learnable(ctx context.Context, source string) error
+	LabelPack(ctx context.Context, source string, since time.Time) (LogPack, error)
+	Learn(ctx context.Context, source string, labels []LogLabel) (LogLearnt, error)
+}
+
+// LogPack are the lines of a source a model is to label.
+type LogPack struct {
+	Source string // its name
+	Kind   string
+	Lines  []LogLine
+	Since  int // how many of the first lines came since the moment asked
+}
+
+// LogLabel is what a model says about one line: who signed in, was refused or signed out, or which account was added, and where the line
+// says so.
+type LogLabel struct {
+	Ref                            string
+	Type                           string // signin | signout | account_added
+	OK                             bool   // of a sign-in: accepted
+	Account, Address, Object, Says string
+}
+
+// Outcomes of Learn.
+const (
+	LearnReady    = "ready"    // rules wait for a person
+	LearnSame     = "same"     // only lines that are read already
+	LearnNothing  = "nothing"  // no line about a sign-in
+	LearnUnproven = "unproven" // there are some, but no rule was safe enough
+	LearnNoLines  = "no_lines" // too few lines are stored
+)
+
+// LogLearnt is what came of labels.
+type LogLearnt struct {
+	Outcome string
+	Rules   int // how many wait for a person
 }
 
 // LogSourceInfo is a log source as the AI sees it.

@@ -37,6 +37,12 @@ type FakeLogBox struct {
 	NoticeErr error
 	Moments   [][]LogMoment // by Around
 	Abouts    []LogWho
+	// What LearnDue and LabelPack (by source) answer, what Learn was handed, by source, and what it answers.
+	Due    []string
+	Packs  map[string]LogPack
+	Labels map[string][]LogLabel
+	Learnt LogLearnt
+	NotFor map[string]error // by source: what Learnable refuses it with
 	// OnActivity and OnNotice run inside those calls: a test cuts a run, or waits for one.
 	OnActivity, OnNotice func()
 }
@@ -195,4 +201,29 @@ func (f *FakeLogBox) LastQuery() (LogQuery, string) {
 	}
 	q := f.Queries[len(f.Queries)-1]
 	return q, strings.Join(q.All, " ") + "|" + strings.Join(q.Any, " ") + "|" + strings.Join(q.None, " ")
+}
+
+func (f *FakeLogBox) LearnDue(context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.Due), f.Err
+}
+
+func (f *FakeLogBox) Learnable(_ context.Context, source string) error { return f.NotFor[source] }
+
+func (f *FakeLogBox) LabelPack(_ context.Context, source string, since time.Time) (LogPack, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Since = append(f.Since, since)
+	return f.Packs[source], f.Err
+}
+
+func (f *FakeLogBox) Learn(_ context.Context, source string, labels []LogLabel) (LogLearnt, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Labels == nil {
+		f.Labels = map[string][]LogLabel{}
+	}
+	f.Labels[source] = labels
+	return f.Learnt, f.Err
 }

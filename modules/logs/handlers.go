@@ -267,3 +267,36 @@ func (h *LogsHandlers) LogsDeleteLogsKnownID(ctx context.Context, params oas.Log
 	}
 	return h.svc.ForgetKnown(ctx, user, params.ID)
 }
+
+// LogsGetLogsLearned implements logs_get_logs_learned (viewer).
+func (h *LogsHandlers) LogsGetLogsLearned(ctx context.Context) (*oas.LogsGetLogsLearnedOK, error) {
+	v, err := h.svc.LearnedWaiting(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsGetLogsLearnedOK](struct {
+		Items []LearnedWaits `json:"items"`
+	}{v})
+}
+
+// LogsGetLogsSourcesIDLearned implements logs_get_logs_sources_id_learned (viewer).
+func (h *LogsHandlers) LogsGetLogsSourcesIDLearned(ctx context.Context, params oas.LogsGetLogsSourcesIDLearnedParams) (*oas.LogsGetLogsSourcesIDLearnedOK, error) {
+	v, err := h.svc.Learned(ctx, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsGetLogsSourcesIDLearnedOK](v)
+}
+
+// LogsPostLogsSourcesIDLearned implements logs_post_logs_sources_id_learned (admin).
+func (h *LogsHandlers) LogsPostLogsSourcesIDLearned(ctx context.Context, req *oas.LogsPostLogsSourcesIDLearnedReq, params oas.LogsPostLogsSourcesIDLearnedParams) (*oas.LogsPostLogsSourcesIDLearnedOK, error) {
+	user, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.DecideLearned(ctx, user, params.ID, string(req.Do), req.Rules)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsPostLogsSourcesIDLearnedOK](v)
+}

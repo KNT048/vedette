@@ -205,6 +205,15 @@ func (UnimplementedHandler) AiGetAiLogsChecksStory(ctx context.Context, params A
 	return r, ht.ErrNotImplemented
 }
 
+// AiGetAiLogsLearnSource implements ai_get_ai_logs_learn_source operation.
+//
+// Whether the AI is learning to read a log source.
+//
+// GET /ai/logs/learn/{source}
+func (UnimplementedHandler) AiGetAiLogsLearnSource(ctx context.Context, params AiGetAiLogsLearnSourceParams) (r *AiGetAiLogsLearnSourceOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiGetAiLogsTest implements ai_get_ai_logs_test operation.
 //
 // The test of the models that would watch the logs, by profile.
@@ -342,6 +351,17 @@ func (UnimplementedHandler) AiPostAiKnowledge(ctx context.Context, req *AiPostAi
 //
 // POST /ai/logs/checks/{story}
 func (UnimplementedHandler) AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (r *AiPostAiLogsChecksStoryOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiPostAiLogsLearnSource implements ai_post_ai_logs_learn_source operation.
+//
+// Let the AI look at the lines of this source now and learn how to read them. since: the moment a
+// person began to try a wrong password on the device, null when nobody did. 404 when it is no source
+// with stored lines; 409 log_ai_stopped, busy or not_learnable; 429 rate_limited past 6 an hour.
+//
+// POST /ai/logs/learn/{source}
+func (UnimplementedHandler) AiPostAiLogsLearnSource(ctx context.Context, req *AiPostAiLogsLearnSourceReq, params AiPostAiLogsLearnSourceParams) (r *AiPostAiLogsLearnSourceOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3457,6 +3477,16 @@ func (UnimplementedHandler) LogsGetLogsKnown(ctx context.Context) (r *LogsGetLog
 	return r, ht.ErrNotImplemented
 }
 
+// LogsGetLogsLearned implements logs_get_logs_learned operation.
+//
+// The sources about which the box learned something that waits for a person: rules to look at, or a
+// device type its lines look like.
+//
+// GET /logs/learned
+func (UnimplementedHandler) LogsGetLogsLearned(ctx context.Context) (r *LogsGetLogsLearnedOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LogsGetLogsLines implements logs_get_logs_lines operation.
 //
 // The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400
@@ -3483,6 +3513,16 @@ func (UnimplementedHandler) LogsGetLogsSiem(ctx context.Context) (r *LogsGetLogs
 //
 // GET /logs/sources
 func (UnimplementedHandler) LogsGetLogsSources(ctx context.Context) (r *LogsGetLogsSourcesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LogsGetLogsSourcesIDLearned implements logs_get_logs_sources_id_learned operation.
+//
+// What the box learned about reading the lines of a source whose device type it has no reader for. 404
+// not_found.
+//
+// GET /logs/sources/{id}/learned
+func (UnimplementedHandler) LogsGetLogsSourcesIDLearned(ctx context.Context, params LogsGetLogsSourcesIDLearnedParams) (r *LogsGetLogsSourcesIDLearnedOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3521,6 +3561,17 @@ func (UnimplementedHandler) LogsPostLogsSiemTest(ctx context.Context) (r *LogsPo
 //
 // POST /logs/sources
 func (UnimplementedHandler) LogsPostLogsSources(ctx context.Context, req *LogsPostLogsSourcesReq) (r *LogsPostLogsSourcesCreated, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LogsPostLogsSourcesIDLearned implements logs_post_logs_sources_id_learned operation.
+//
+// Decide about it: use = read the lines by these rules of ready, beside those used already; not_now =
+// drop ready; stop = drop what is used, the lines are read as before; not_like = it is no such device.
+// 400 bad_rules, 404 not_found, 409 nothing_ready.
+//
+// POST /logs/sources/{id}/learned
+func (UnimplementedHandler) LogsPostLogsSourcesIDLearned(ctx context.Context, req *LogsPostLogsSourcesIDLearnedReq, params LogsPostLogsSourcesIDLearnedParams) (r *LogsPostLogsSourcesIDLearnedOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

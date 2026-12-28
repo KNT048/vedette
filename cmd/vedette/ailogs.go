@@ -109,6 +109,22 @@ func (b aiLogBox) Notice(ctx context.Context, f ai.LogFinding) (ai.LogNoticed, e
 	return ai.LogNoticed(told), err
 }
 
+func (b aiLogBox) LearnDue(ctx context.Context) ([]string, error) { return b.svc().LearnDue(ctx) }
+
+func (b aiLogBox) Learnable(ctx context.Context, source string) error {
+	return b.svc().Learnable(ctx, source)
+}
+
+func (b aiLogBox) LabelPack(ctx context.Context, source string, since time.Time) (ai.LogPack, error) {
+	p, err := b.svc().LabelPack(ctx, source, since)
+	return ai.LogPack{Source: p.Source, Kind: p.Kind, Since: p.Since, Lines: translated(p.Lines, func(l logs.ReadLine) ai.LogLine { return ai.LogLine(l) })}, err
+}
+
+func (b aiLogBox) Learn(ctx context.Context, source string, labels []ai.LogLabel) (ai.LogLearnt, error) {
+	got, err := b.svc().Learn(ctx, source, translated(labels, func(l ai.LogLabel) logs.LineLabel { return logs.LineLabel(l) }))
+	return ai.LogLearnt(got), err
+}
+
 func aiLogPage(p logs.LinePage) ai.LogLines {
 	return ai.LogLines{Lines: translated(p.Lines, func(l logs.ReadLine) ai.LogLine { return ai.LogLine(l) }),
 		Matched: p.Matched, From: p.From, To: p.To, Cut: p.Cut, NotSaved: p.NotSaved}

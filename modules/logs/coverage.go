@@ -22,7 +22,7 @@ var changeTypes = []string{
 func (s *Service) coverage(ctx context.Context, sources []sourceRow) (map[string]Coverage, error) {
 	out := make(map[string]Coverage, len(sources))
 	for _, r := range sources {
-		out[r.ID] = Coverage{Reads: s.reads(r.Kind)}
+		out[r.ID] = Coverage{Reads: s.reads(r.Kind), Learned: LearnedNone}
 	}
 	vol := s.cfg.Volume.Reader()
 	rows, err := vol.QueryContext(ctx, `SELECT source_id, class, sum(kept), sum(over) FROM logs_sec_quota WHERE hour > ? GROUP BY source_id, class`, s.now().Unix()/3600-24)

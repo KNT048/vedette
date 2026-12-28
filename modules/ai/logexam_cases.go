@@ -297,6 +297,18 @@ func (b examBox) find(q LogQuery) ([]LogLine, *regexp.Regexp, error) {
 	return out, re, nil
 }
 
+func (b examBox) LearnDue(context.Context) ([]string, error) { return nil, nil }
+
+func (b examBox) Learnable(context.Context, string) error { return nil }
+
+func (b examBox) LabelPack(context.Context, string, time.Time) (LogPack, error) {
+	return LogPack{}, nil
+}
+
+func (b examBox) Learn(context.Context, string, []LogLabel) (LogLearnt, error) {
+	return LogLearnt{}, nil
+}
+
 func (b examBox) Lines(_ context.Context, q LogQuery) (LogLines, error) {
 	found, _, err := b.find(q)
 	if err != nil {

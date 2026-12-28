@@ -214,6 +214,10 @@ export const LogCheck = z.object({
   reason: z.string().describe('failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty'),
   noticed: z.array(z.object({ key: z.string().describe('The step of the incident'), says: z.string(), lines: z.array(LogRef), at: iso })).describe('What the AI thought at the steps it noticed itself'),
 })
+export const LogLearn = z.object({
+  state: z.enum(['none', 'waiting', 'running', 'done', 'failed']), stopped: LogStopped.nullable(), due_at: iso.nullable(),
+  reason: z.string().describe('failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty'),
+}).describe('The newest run in which the AI looks at the lines of a source to learn how to read them; what came of it is in GET /logs/sources/{id}/learned')
 export const LogModelTest = z.object({
   state: z.enum(['not_run', 'running', 'passed', 'failed', 'too_slow', 'reads_too_little']), at: iso.nullable(),
   caught: z.number().int().min(0), attacks: z.number().int().min(0), false_calls: z.number().int().min(0), ordinary: z.number().int().min(0), text: z.string().describe('The result as one sentence, with what to do'),
@@ -325,5 +329,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/ai/logs/checks/{story}', summary: 'Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429 rate_limited past 6 an hour', stories: ['S-ALERT-3', 'S-AI-4'], role: 'operator', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
   { method: 'get', path: '/ai/logs/test', summary: 'The test of the models that would watch the logs, by profile', stories: ['S-AI-4'], role: 'viewer', response: z.object({ profiles: z.record(z.string(), LogModelTest) }) },
   { method: 'post', path: '/ai/logs/test/{profile}', summary: 'Test again whether this model is good enough to watch the logs (about 60,000 tokens)', stories: ['S-AI-4'], role: 'admin', params: z.object({ profile: z.string() }), response: LogModelTest },
+  { method: 'get', path: '/ai/logs/learn/{source}', summary: 'Whether the AI is learning to read a log source', stories: ['S-AI-4', 'S-LOG-1'], role: 'viewer', params: z.object({ source: z.string().min(1).max(64) }), response: LogLearn },
+  { method: 'post', path: '/ai/logs/learn/{source}', summary: 'Let the AI look at the lines of this source now and learn how to read them. since: the moment a person began to try a wrong password on the device, null when nobody did. 404 when it is no source with stored lines; 409 log_ai_stopped, busy or not_learnable; 429 rate_limited past 6 an hour', stories: ['S-AI-4', 'S-LOG-1'], role: 'admin', params: z.object({ source: z.string().min(1).max(64) }), body: z.object({ since: iso.nullable() }), response: LogLearn },
   { method: 'post', path: '/ai/logs/notice', summary: 'Close the notice that the AI now reads log lines; turn_off also switches that off', stories: ['S-AI-4'], role: 'admin', body: z.object({ turn_off: z.boolean() }), response: AiConfigView },
 ])

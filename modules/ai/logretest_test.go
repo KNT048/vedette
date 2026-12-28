@@ -403,3 +403,62 @@ func TestAModelThatWasTooSlowIsTestedAgainByTheBox(t *testing.T) {
 		t.Fatalf("a model that answered in time is still stopped: %s %s", code, text)
 	}
 }
+
+// A model that passes the made-up cases and is too slow for real runs is not tested for ever: every test costs tokens and says nothing.
+func TestAModelTooSlowOnlyForRealRunsIsNotTestedForEver(t *testing.T) {
+	t.Parallel()
+	b := newWatchBox(t)
+	b.play(reply{err: &provider.Error{Kind: provider.ErrTimeout}})
+	tests := 0
+	for range 10 * 24 { // ten days, an hour at a time
+		b.news(20 * time.Minute)
+		b.pass()
+		if _, waits, err := getLogRun(t.Context(), b.cfg.DB.Reader(), `kind = 'test' AND state = 'waiting'`); err != nil {
+			t.Fatal(err)
+		} else if waits {
+			tests++
+			b.endTest(runDone, "", goodScore)
+		}
+		b.step()
+		b.advance(3 * time.Minute)
+		b.step()
+		b.advance(57 * time.Minute)
+	}
+	if tests != slowMost-1 {
+		t.Errorf("tested %d times, want %d", tests, slowMost-1)
+	}
+	if code, text := b.stopCode(JobLogDigest); code != stopTooSlow || !strings.Contains(text, "passes its test") {
+		t.Errorf("%s %s", code, text)
+	}
+}
+
+// The watch doing well says nothing about the check: its model is tested again all the same.
+func TestACheckThatWasTooSlowIsTestedAgainWhileTheWatchRuns(t *testing.T) {
+	t.Parallel()
+	b := newWatchBox(t)
+	p := b.snap.Load().profiles[0]
+	slow := func(kind, state, reason string) {
+		t.Helper()
+		if _, err := b.queueLogRun(t.Context(), logRun{Kind: kind, Subject: "st-" + kind}); err != nil {
+			t.Fatal(err)
+		}
+		r, ok, err := b.claimLogRun(t.Context(), nil)
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		r.State, r.Reason, r.Profile, r.Model = state, reason, p.ID, p.Model
+		if err := b.cfg.DB.Write(t.Context(), func(tx *sql.Tx) error { return b.finishLogRun(t.Context(), tx, r) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	slow(runCheck, runFailed, reasonTooSlow)
+	b.advance(time.Minute)
+	slow(runWatch, runDone, "")
+	if again, err := b.slowAgain(t.Context(), p.Profile); err != nil || again {
+		t.Fatalf("at once: %v %v", again, err)
+	}
+	b.advance(time.Hour)
+	if again, err := b.slowAgain(t.Context(), p.Profile); err != nil || !again {
+		t.Fatalf("after an hour: %v %v", again, err)
+	}
+}

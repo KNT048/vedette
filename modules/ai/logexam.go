@@ -447,11 +447,11 @@ func (s *Service) ensureModelTest(ctx context.Context, profile string) error {
 			return err
 		}
 		score.Again = true
-	} else {
-		last, failed, err := s.testRows(ctx, subject, testFailed)
-		if err != nil || failed && s.cfg.Clock().Sub(last.Finished) < testAgainAfter {
-			return err
-		}
+	}
+	// one that could not run (its provider, the budget) rests first; "too slow" is a result, with rests of its own
+	last, failed, err := s.testRows(ctx, subject, testFailed)
+	if err != nil || failed && last.Reason != reasonTooSlow && last.Reason != causeReadsLess && ago(s.cfg.Clock(), last.Finished) < testAgainAfter {
+		return err
 	}
 	raw, err := json.Marshal(score)
 	if err != nil {
@@ -479,41 +479,58 @@ func (s *Service) dueAgain(ctx context.Context, p Profile) (bool, error) {
 	return !today, nil
 }
 
-// slowWaits are the rests before the box tests a model again that was too slow: after the run that said so, then after each test that
-// says it again.
+// slowWaits are the rests before the box tests a model again that was too slow, by how often it was in the last slowSpan. One that passes
+// its test and is then too slow for real runs, slowMost times in that span, is not tested by the box any more: the test says nothing about
+// it, and every one costs tokens.
 var slowWaits = []time.Duration{time.Hour, 3 * time.Hour, 9 * time.Hour, 24 * time.Hour}
 
-// slowAgain says the newest result of the model is "too slow", from its test or from two timeouts of real runs, and has rested.
-func (s *Service) slowAgain(ctx context.Context, p Profile) (bool, error) {
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind = 'test', reason = 'too_slow', finished_at FROM ai_log_run
-		WHERE (kind = 'test' AND subject = ? OR kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
-		ORDER BY finished_at DESC, rowid DESC LIMIT 10`, testSubject(p), p.ID, p.Model)
+const (
+	slowSpan = 30 * 24 * time.Hour
+	slowMost = 3
+)
+
+// tooSlow is how often a model was too slow in the last slowSpan, in its test and in real runs, how often of these in real runs, and when
+// last for the job asked about; now says that nothing it did for that job since ended in time.
+type tooSlow struct {
+	times, real int
+	last        time.Time
+	now         bool
+}
+
+func (s *Service) slowness(ctx context.Context, p Profile, job Job) (tooSlow, error) {
+	var t tooSlow
+	a, b := jobKinds(job)
+	var last string
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT reason = 'too_slow', finished_at FROM ai_log_run
+		WHERE (kind = 'test' AND subject = ? OR kind IN (?, ?) AND kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
+		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, testSubject(p), a, b, p.ID, p.Model).Scan(&t.now, &last)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !t.now {
+		return tooSlow{}, nil
+	}
+	if err == nil {
+		t.last = parseTS(last)
+		err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE kind <> 'test') FROM ai_log_run
+			WHERE (kind = 'test' AND subject = ? OR kind <> 'test' AND profile = ? AND model = ?) AND state = 'failed' AND reason = 'too_slow' AND finished_at > ?`,
+			testSubject(p), p.ID, p.Model, FormatTS(s.cfg.Clock().Add(-slowSpan))).Scan(&t.times, &t.real)
+	}
 	if err != nil {
-		return false, fmt.Errorf("ai: read how fast a model was: %w", err)
+		return tooSlow{}, fmt.Errorf("ai: read how fast a model was: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var last time.Time
-	tests := 0
-	for rows.Next() {
-		var test, slow bool
-		var at string
-		if err := rows.Scan(&test, &slow, &at); err != nil {
-			return false, fmt.Errorf("ai: read how fast a model was: %w", err)
+	return t, nil
+}
+
+// slowAgain says that a model is too slow now for a job of the logs, has rested and is worth another test.
+func (s *Service) slowAgain(ctx context.Context, p Profile) (bool, error) {
+	for _, job := range []Job{JobLogDigest, JobLogInvestigate} {
+		t, err := s.slowness(ctx, p, job)
+		if err != nil {
+			return false, err
 		}
-		if !slow {
-			break
-		}
-		if last.IsZero() {
-			last = parseTS(at)
-		}
-		if test {
-			tests++
+		if t.now && t.real < slowMost && ago(s.cfg.Clock(), t.last) >= slowWaits[max(min(t.times, len(slowWaits))-1, 0)] {
+			return true, nil
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return false, fmt.Errorf("ai: read how fast a model was: %w", err)
-	}
-	return !last.IsZero() && ago(s.cfg.Clock(), last) >= slowWaits[min(tests, len(slowWaits)-1)], nil
+	return false, nil
 }
 
 // doubted says a look or a check asked of the model read less than it was sent after the newest result of its test.

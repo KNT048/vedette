@@ -44,6 +44,9 @@ func stopf(code, format string, args ...any) *logStop {
 
 const tooSlowText = "The model of the %s is too slow: twice it did not answer in time. The box tests it again by itself. If this stays, choose a faster model in Settings, AI."
 
+// slowForRealText is said of a model that passes its test and does not answer real runs in time.
+const slowForRealText = "The model of the %s is too slow: it passes its test, but %d times it did not answer a real run in time. Choose a faster model in Settings, AI, or press Test again there."
+
 const readsLessText = "The model of the %s reads too little at once (at least 32,000 tokens are needed). Use a model with a larger context, or raise the context size of its server, then test it again."
 
 // testStop is what the test of a job's model says about watching and checking with it; nil when it passed. said is the sentence of the
@@ -105,11 +108,23 @@ func (s *Service) logStopped(ctx context.Context, job Job) (*logStop, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st := testStop(state, said, job); st != nil {
-		return st, nil
+	st := testStop(state, said, job)
+	if st == nil && s.logJobTooSlow(ctx, job) {
+		st = stopf(stopTooSlow, tooSlowText, job.Name())
 	}
-	if s.logJobTooSlow(ctx, job) {
-		return stopf(stopTooSlow, tooSlowText, job.Name()), nil
+	if st != nil && st.Code == stopTooSlow {
+		if p, ok := sn.find(cands[0].ID); ok {
+			t, err := s.slowness(ctx, p.Profile, job)
+			if err != nil {
+				return nil, err
+			}
+			if t.real >= slowMost {
+				st = stopf(stopTooSlow, slowForRealText, job.Name(), t.real)
+			}
+		}
+	}
+	if st != nil {
+		return st, nil
 	}
 	return s.logHeld(ctx, job)
 }

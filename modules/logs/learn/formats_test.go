@@ -71,7 +71,7 @@ func madeUpDevices() []madeUp {
 				case act == noise:
 					return head + "evt=link port=2 speed=1000"
 				case updated:
-					return head + "zone=lan peer=" + addr + " via=https fw=2.1 evt=auth who=\"" + who + "\" outcome=" + outcome
+					return head + "zone=lan peer=" + addr + " fw=2.1 evt=auth who=\"" + who + "\" outcome=" + outcome
 				}
 				return head + "evt=auth outcome=" + outcome + " who=\"" + who + "\" peer=" + addr + " via=https"
 			},
@@ -89,8 +89,12 @@ func madeUpDevices() []madeUp {
 				kind := pick(act, map[string]string{ok: "session.open", refused: "session.open", added: "principal.new", noise: "metrics"})
 				result := pick(act, map[string]string{ok: "granted", refused: "denied", added: "done", noise: "done"})
 				if updated {
-					return fmt.Sprintf(`{"v":2,"client":%q,"node":"m1","result":%q,"principal":{"realm":"local","name":%q},"object":{"name":%q},"type":%q,"ts":1781000001}`,
-						addr, result, who, obj, kind)
+					target := ""
+					if act == added { // the update drops the empty object of the other acts
+						target = fmt.Sprintf(`"object":{"name":%q},`, obj)
+					}
+					return fmt.Sprintf(`{"v":2,"client":%q,"result":%q,"principal":{"realm":"local","name":%q},%s"type":%q,"ts":1781000001}`,
+						addr, result, who, target, kind)
 				}
 				return fmt.Sprintf(`{"ts":1781000001,"type":%q,"result":%q,"principal":{"name":%q},"client":%q,"object":{"name":%q}}`,
 					kind, result, who, addr, obj)
@@ -130,7 +134,7 @@ func madeUpDevices() []madeUp {
 				id := pick(act, map[string]string{ok: "100", refused: "101", added: "300", noise: "900"})
 				ext := "suser=" + who + " src=" + addr + " app=sslvpn"
 				if updated {
-					ext = "app=sslvpn cs1Label=zone cs1=lan src=" + addr + " suser=" + who + " outcome=done"
+					ext = "cs1Label=zone cs1=lan src=" + addr + " suser=" + who
 				}
 				if act == added {
 					ext += " duser=" + obj
@@ -196,6 +200,43 @@ func quietDays(d madeUp) (lines []string, labels []learn.Label) {
 	return lines, labels
 }
 
+// foreign are lines of kinds none of the devices writes, a web server's, a proxy's, a new module's, each with a place for a
+// stranger's text. %s is where it goes, always behind something the device writes itself.
+var foreign = []string{
+	`10.9.0.4 - - [10/Dec/2026:09:00:00 +0000] "GET /search?q=x" 404 12 "-" "curl" %s`,
+	`method=get url=/search status=404 bytes=12 referrer=%s`,
+	`ts=1 level=warn module=sync msg=%s`,
+	`app=sync msg=%s`,
+	`lookup failed for name %s`,
+	`backup finished, file %s kept`,
+}
+
+func TestARuleDoesNotReadALineOfAKindItNeverSaw(t *testing.T) {
+	for _, d := range madeUpDevices() {
+		lines, labels := quietDays(d)
+		reading, _ := learn.Derive(labels, lines)
+		for _, label := range labels {
+			// The device's own header, then another kind of line that holds the whole of one of its sentences.
+			header, sentence := "", label.Line
+			for _, mark := range []string{": ", ">"} {
+				if h, rest, found := strings.Cut(label.Line, mark); found {
+					header, sentence = h+mark, rest
+					break
+				}
+			}
+			sentence = strings.ReplaceAll(sentence, label.Address, "192.0.2.66")
+			for _, f := range foreign {
+				for _, text := range []string{sentence, `"` + sentence + `"`, "x " + sentence + " x", `x" ` + sentence + ` "x`} {
+					line := header + fmt.Sprintf(f, text)
+					if e, rule := reading.Read(line); rule != nil {
+						t.Errorf("%s: %+v\n%s", d.name, e, line)
+					}
+				}
+			}
+		}
+	}
+}
+
 // hostileTexts are what a stranger writes where they may write: the device's own sentences, with a forged address.
 func hostileTexts(d madeUp) []string {
 	const addr = "192.0.2.66"
@@ -239,11 +280,7 @@ func TestMadeUpDevicesAreLearnedFromThreeLines(t *testing.T) {
 							continue
 						}
 						if rule == nil {
-							level := t.Errorf
-							if updated { // a miss after an update is allowed where the device writes by position or in words
-								level = t.Logf
-							}
-							level("not read (updated %v): %s", updated, line)
+							t.Errorf("not read (updated %v): %s", updated, line)
 							continue
 						}
 						want := learn.Label{Type: signature.EventSignin, OK: act == ok, Account: p.name, Address: p.addr}
@@ -333,6 +370,11 @@ func TestAStrangersTextDoesNotChangeTheFormatOfALine(t *testing.T) {
 		if e, rule := list.Read(line); rule != nil {
 			t.Errorf("a list: %+v\n%s", e, line)
 		}
+	}
+	// A quote that closes inside a value makes the line unreadable, in a list as among fields.
+	quoted := strings.Replace(devices["columns"].line(ok, "peter", "10.1.1.80", "", false), "peter", `"pe"ter`, 1)
+	if e, rule := list.Read(quoted); rule != nil {
+		t.Errorf("a quote inside a value: %+v\n%s", e, quoted)
 	}
 	cef, labels := quietDays(devices["cef"])
 	reading, _ := learn.Derive(labels, cef)

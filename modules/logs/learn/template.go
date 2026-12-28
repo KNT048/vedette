@@ -61,7 +61,7 @@ func match(parts []Part, text string) (got slots, end int, ok bool) {
 				return got, 0, false
 			}
 			v := text[held[0].start:held[len(held)-1].end]
-			// Only quotes say where a name of several words begins and ends.
+			// Only quotes say where a name of several words begins and ends, and such a name holds no quote of their kind.
 			if strings.ContainsAny(v, " \t") && !quoted(text, held[0].start, held[len(held)-1].end) {
 				return got, 0, false
 			}
@@ -127,9 +127,10 @@ func match(parts []Part, text string) (got slots, end int, ok bool) {
 	return got, end, true
 }
 
-// quoted says whether text[start:end] stands between two quotes of a kind.
+// quoted says whether text[start:end] stands between two quotes of a kind and holds none of them.
 func quoted(text string, start, end int) bool {
-	return start > 0 && end < len(text) && (text[start-1] == '\'' || text[start-1] == '"') && text[end] == text[start-1]
+	return start > 0 && end < len(text) && (text[start-1] == '\'' || text[start-1] == '"') && text[end] == text[start-1] &&
+		strings.IndexByte(text[start:end], text[start-1]) < 0
 }
 
 func matchesAt(lit func(int, string) bool, i int, words []string) bool {
@@ -151,8 +152,8 @@ type span struct {
 const maxTail = 6
 
 // template makes the template of a text from the pieces pointed at: from the first token up to the last piece, numbers and addresses
-// free, everything else as written. ok is false when a piece does not begin and end with a token, or where a name ends is not said.
-func template(text string, spans []span) ([]Part, bool) {
+// free, everything else as written; with anyNumber also the numbers in the words that say what happened. ok is false when a piece does not begin and end with a token, or where a name ends is not said.
+func template(text string, spans []span, anyNumber bool) ([]Part, bool) {
 	toks := tokens(text)
 	last := 0
 	for _, s := range spans {
@@ -191,7 +192,7 @@ func template(text string, spans []span) ([]Part, bool) {
 		switch {
 		case t.kind == tokSpace:
 			lit.Text = " "
-		case t.kind == tokNum && !says:
+		case t.kind == tokNum && (!says || anyNumber):
 			lit = Part{Is: partNum}
 		case t.kind == tokAddr && !says:
 			lit = Part{Is: partAddr}

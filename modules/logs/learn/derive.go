@@ -48,6 +48,7 @@ func Derive(labels []Label, lines []string) (Reading, []Refused) {
 	for _, g := range groups {
 		rule := g[0].rule
 		source.conditions(&rule, g)
+		source.alike(&rule, g)
 		why := source.prove(&rule, g, labels)
 		if why != "" {
 			for _, e := range g {
@@ -65,7 +66,7 @@ func Derive(labels []Label, lines []string) (Reading, []Refused) {
 
 // same says whether two rules read the same lines the same way.
 func same(a, b Rule) bool {
-	return a.Type == b.Type && a.OK == b.OK && a.App == b.App && a.Form == b.Form && a.On == b.On && a.Columns == b.Columns &&
+	return a.Type == b.Type && a.OK == b.OK && a.App == b.App && a.Form == b.Form && a.On == b.On && a.First == b.First && a.Columns == b.Columns &&
 		slices.Equal(a.Where, b.Where) && slices.Equal(a.Text, b.Text) && slices.Equal(a.Account, b.Account) &&
 		slices.Equal(a.Address, b.Address) && slices.Equal(a.Object, b.Object)
 }
@@ -99,6 +100,8 @@ func read(l Label) (*example, Reason) {
 		return nil, ReasonNotFound
 	}
 	e := &example{label: l, p: p, rule: Rule{Type: l.Type, OK: l.Type == signature.EventSignin && l.OK, App: p.app, Form: p.form, Example: l.Line}}
+	first, _ := p.get("#0") // "" for every form but a list
+	e.rule.First = shape(first)
 
 	// Where the values stand: a field that holds exactly the value, else a piece of one text.
 	type wanted struct {
@@ -166,7 +169,8 @@ func read(l Label) (*example, Reason) {
 			}
 			spans = append(spans, span{at, at + len(says.words), ""})
 		}
-		if e.rule.Text, ok = template(text, spans); !ok {
+		// A sign-out has no outcome a number could tell: a number in its words is a session's.
+		if e.rule.Text, ok = template(text, spans, l.Type == signature.EventSignout); !ok {
 			return nil, ReasonUnclear
 		}
 		e.rule.On, e.spans = on, spans
@@ -373,7 +377,7 @@ func saidBy(p *parsed, words string, used []string, on string, haveOn bool) (sai
 // join adds an example to a group when both ask for the same rule, and makes the group's template fit both.
 func join(first, e *example) bool {
 	a, b := &first.rule, &e.rule
-	if a.Type != b.Type || a.OK != b.OK || a.App != b.App || a.Form != b.Form || a.On != b.On || a.Columns != b.Columns ||
+	if a.Type != b.Type || a.OK != b.OK || a.App != b.App || a.Form != b.Form || a.On != b.On || a.First != b.First || a.Columns != b.Columns ||
 		!slices.Equal(a.Where, b.Where) {
 		return false
 	}
@@ -517,6 +521,46 @@ func (s *source) conditions(c *Rule, g []*example) {
 		return ok
 	})
 	add(n, has, distinct, true)
+}
+
+// alike notes what the lines of a rule's kind look like: the names all examples have, those of any line the rule reads that is
+// near enough to them, and the examples' words outside fields.
+func (s *source) alike(c *Rule, g []*example) {
+	if c.Form != formText && c.Form != formColon && c.Form != formJSON && c.Form != formCEF {
+		return
+	}
+	have := g[0].p.names()
+	var known []string
+	for _, e := range g {
+		names := e.p.names()
+		have = both(have, names)
+		for _, n := range names {
+			if !slices.Contains(known, n) {
+				known = append(known, n)
+			}
+		}
+		c.Stray = max(c.Stray, e.p.stray)
+	}
+	if len(have) == 0 {
+		return
+	}
+	c.Have, c.Known = have, known
+	all := slices.Clone(known)
+	for _, p := range s.all {
+		if p == nil {
+			continue
+		}
+		if _, ok := c.read(p); ok {
+			for _, n := range p.names() {
+				if !slices.Contains(all, n) {
+					all = append(all, n)
+				}
+			}
+		}
+	}
+	slices.Sort(all)
+	c.Known = all
+	slices.Sort(c.Have)
 }
 
 // others are the values the field of the words has in other lines of the same kind: what a person is asked about.

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -38,6 +39,7 @@ type parsed struct {
 	app, form, msg string
 	fields         []field
 	columns        int // of a list
+	stray          int // words of a message with named fields that belong to none
 }
 
 // get returns the value of a key the line writes once, or several times the same. An empty, masked or unsure value is none.
@@ -53,6 +55,17 @@ func (p *parsed) get(key string) (string, bool) {
 		v, found = f.val, true
 	}
 	return v, found
+}
+
+// names are the different keys of a line, but not the positions of a list.
+func (p *parsed) names() []string {
+	var out []string
+	for _, f := range p.fields {
+		if !slices.Contains(out, f.key) {
+			out = append(out, f.key)
+		}
+	}
+	return out
 }
 
 // text is what a template runs on: the message, or the value of one field.
@@ -94,8 +107,7 @@ func parse(line string) (*parsed, bool) {
 		return p, p.object(trimmed)
 	}
 	if d := delimiter(p.msg); d != 0 {
-		p.list(d)
-		return p, true
+		return p, p.list(d)
 	}
 	return p, p.pairs()
 }
@@ -282,7 +294,7 @@ func delimiter(s string) byte {
 }
 
 // list reads the values of a list as "#0", "#1", ..., and a value written "key=value" also under its key.
-func (p *parsed) list(d byte) {
+func (p *parsed) list(d byte) bool {
 	p.form = formList + string(d)
 	s := p.msg
 	for i := 0; i <= len(s) && p.columns < maxFields; p.columns++ {
@@ -290,12 +302,11 @@ func (p *parsed) list(d byte) {
 		if i < len(s) && s[i] == '"' {
 			end := closing(s, i)
 			v = unescape.Replace(s[i+1 : min(end, len(s))])
-			j := min(end+1, len(s))
-			k := strings.IndexByte(s[j:], d)
-			if k < 0 {
-				k = len(s) - j
+			// A quote that closes inside a value was put there by whoever wrote the value.
+			if end >= len(s) || end+1 < len(s) && s[end+1] != d {
+				return false
 			}
-			i = j + k + 1
+			i = end + 2
 		} else {
 			k := strings.IndexByte(s[i:], d)
 			if k < 0 {
@@ -308,6 +319,7 @@ func (p *parsed) list(d byte) {
 			p.fields = append(p.fields, field{key: key, val: strings.Trim(val, `"`)})
 		}
 	}
+	return true
 }
 
 // ends says whether a quote at s[i] can close a quoted text: it is there, and a separator or nothing follows.
@@ -332,6 +344,7 @@ func (p *parsed) pairs() bool {
 		key, j := keyAt(s, i, colons)
 		if key == "" {
 			// A word that belongs to no field: the unquoted value before it may go on.
+			p.stray++
 			if last >= 0 {
 				p.fields[last].open = true
 				last = -1

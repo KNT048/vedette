@@ -48,8 +48,15 @@ type Rule struct {
 	Account []string `json:"account,omitempty"`
 	Address []string `json:"address,omitempty"`
 	Object  []string `json:"object,omitempty"`
+	// First is what the first value of a list looks like, without its numbers and addresses: the record's own tag or date.
+	First string `json:"first,omitempty"`
 	// Columns is how many values a line of a list must have, when one is taken by its position.
 	Columns int `json:"columns,omitempty"`
+	// Have, Known and Stray say what a line with named fields looks like (key=value, "key: value", JSON, CEF): the names all
+	// examples have, the names any line of the kind has, and how many words of the examples belong to no field.
+	Have  []string `json:"have,omitempty"`
+	Known []string `json:"known,omitempty"`
+	Stray int      `json:"stray,omitempty"`
 	// Others are other values the field of Says has in the source's lines, for the person who looks at the rule.
 	Others []string `json:"others,omitempty"`
 	// Example is one stored (masked) line the rule was made from: it must still read it after an update of the box.
@@ -131,10 +138,16 @@ func (c *Rule) read(p *parsed) (signature.Event, bool) {
 	if p.app != c.App || p.form != c.Form || c.Columns > 0 && p.columns != c.Columns {
 		return none, false
 	}
+	if first, _ := p.get("#0"); c.First != shape(first) {
+		return none, false
+	}
 	for _, w := range c.Where {
 		if v, ok := p.get(w.Key); !ok || v != w.Value {
 			return none, false
 		}
+	}
+	if !c.looksAlike(p) {
+		return none, false
 	}
 	var got slots
 	tail := ""
@@ -180,6 +193,41 @@ func (c *Rule) read(p *parsed) (signature.Event, bool) {
 		return none, false
 	}
 	return e, true
+}
+
+// How far a line may be from the examples of a rule, so that an update of the device that moves, drops or adds fields is still
+// read, and a line of another program or module that merely holds the rule's sentence is not.
+const (
+	maxMissing = 1 // of the names all examples have
+	maxNew     = 2 // names no line of the kind had
+)
+
+// looksAlike says whether a line with named fields has the names of the rule's kind.
+func (c *Rule) looksAlike(p *parsed) bool {
+	if len(c.Have) == 0 {
+		return true
+	}
+	names := p.names()
+	// A value that begins with one of the rule's own "name=" is a line that was put into a field.
+	for _, f := range p.fields {
+		if name, _, ok := strings.Cut(f.val, "="); ok && slices.Contains(c.Have, name) {
+			return false
+		}
+	}
+	missing, added := 0, 0
+	for _, n := range c.Have {
+		if !slices.Contains(names, n) {
+			missing++
+		}
+	}
+	for _, n := range names {
+		if !slices.Contains(c.Known, n) {
+			added++
+		}
+	}
+	// A device that writes fields writes no new words between them; a line that does is some other sentence. A template says
+	// itself which words a line has.
+	return missing <= maxMissing && added <= maxNew && (len(c.Text) > 0 || p.stray <= c.Stray)
 }
 
 // value takes a value from its fields, or from the slot of the template. ok is false when the rule wants one and the line does not

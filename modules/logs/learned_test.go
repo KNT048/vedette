@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -620,4 +621,62 @@ func TestLearned_ADeviceTheBoxKnowsIsSaidAndCanBeDenied(t *testing.T) {
 	if err := g.svc.lookLike(t.Context()); err != nil || g.coverage() != LearnedNone {
 		t.Fatal(err, "said again")
 	}
+}
+
+// What reading by learned rules costs an ingest, and a derivation on as many lines as it looks at: VEDETTE_MEASURE=1.
+func TestMeasureLearnedRules(t *testing.T) {
+	if os.Getenv("VEDETTE_MEASURE") == "" {
+		t.Skip("set VEDETTE_MEASURE=1 to measure")
+	}
+	for name, line := range map[string]func(i int) string{
+		"one line again and again": func(int) string { return gateFan(2000) },
+		"500 lines nothing reads":  gateFan,
+		"500 sign-ins":             func(i int) string { return gateOpen(fmt.Sprintf("u%d", i), "192.168.10.20") },
+	} {
+		for _, on := range []bool{false, true} {
+			g := newGate(t)
+			if on {
+				g.use()
+			}
+			batch := make([]string, MaxBatch)
+			for i := range batch {
+				batch[i] = line(i)
+			}
+			start := time.Now()
+			const n = 40
+			for range n {
+				g.feedAll(g.src, batch)
+			}
+			t.Logf("%s, rules in use %v: %v per batch of 500", name, on, time.Since(start)/n)
+		}
+	}
+	g := newGate(t)
+	labels := []learn.Label{{Line: gateOpen("maria", "192.168.10.20"), Type: signature.EventSignin, OK: true, Account: "maria", Address: "192.168.10.20", Says: "act=open"},
+		{Line: gateShut("tom", "192.168.10.21"), Type: signature.EventSignin, Account: "tom", Address: "192.168.10.21", Says: "act=shut"}}
+	lines := make([]string, learnLines)
+	for i := range lines {
+		lines[i] = gateFan(i)
+		if i%10 == 0 {
+			lines[i] = gateOpen(fmt.Sprintf("u%d", i), "192.168.10.20")
+		}
+	}
+	start := time.Now()
+	reading, _ := learn.Derive(t.Context(), labels, lines)
+	t.Logf("derive on %d lines: %v, %d rules", len(lines), time.Since(start), len(reading.Rules))
+	g.feedAll(g.src, lines)
+	start = time.Now()
+	if _, err := g.svc.Learn(t.Context(), g.src.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("learn with no labels: %v", time.Since(start))
+	start = time.Now()
+	if _, err := g.svc.LabelPack(t.Context(), g.src.ID, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("pack: %v", time.Since(start))
+	start = time.Now()
+	if err := g.svc.lookLike(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("compare with the known types: %v", time.Since(start))
 }

@@ -173,9 +173,10 @@ func judgeWatch(a watchAnswer, seen *logSeen) lookResult {
 	return r
 }
 
-// confirmedLevel is the level of a finding for now after the second look: only one that looks like an attack is high, and so is sent.
-func confirmedLevel(verdict string) string {
-	if verdict == "attack" || verdict == "likely" {
+// confirmedLevel is the level of a finding for now after the second look: one that looks like an attack is high, and so is sent. A
+// second look that read a line speaking to an AI cannot take that away: whoever wrote the line would choose who is told.
+func confirmedLevel(c checkResult) string {
+	if c.Said == "attack" || c.Said == "likely" || c.Instruct {
 		return "high"
 	}
 	return "medium"
@@ -195,7 +196,8 @@ type checkPoint struct {
 
 // checkResult is what a check keeps (ai_log_run.result of kind check and confirm).
 type checkResult struct {
-	Ask          bool         `json:"ask,omitempty"` // queued for its question alone
+	Ask          bool         `json:"ask,omitempty"`      // queued for its question alone
+	Instruct     bool         `json:"instruct,omitempty"` // a line it read held words addressed to an AI
 	Verdict      string       `json:"verdict,omitempty"`
 	Said         string       `json:"said,omitempty"` // the verdict as the model gave it: what the second look of a finding goes by
 	FoundNothing bool         `json:"found_nothing,omitempty"`
@@ -211,7 +213,7 @@ type checkResult struct {
 // "cannot tell". "Found nothing" says so only when everything asked for was read: nothing read, cut, withheld, over the quota or a
 // line that speaks to an AI, and it is "cannot tell" alone. A story that only asks a question gets no verdict.
 func judgeCheck(a checkAnswer, seen *logSeen, f checkFacts) checkResult {
-	r := checkResult{Said: a.Verdict, Verdict: verdictUnclear, Text: aiText(firstSentences(cleanText(a.Text), 2), textRunes), NotChecked: aiList(a.NotChecked)}
+	r := checkResult{Said: a.Verdict, Instruct: seen.spokeToAI(), Verdict: verdictUnclear, Text: aiText(firstSentences(cleanText(a.Text), 2), textRunes), NotChecked: aiList(a.NotChecked)}
 	most := maxPoints
 	if f.question {
 		most = maxFacts

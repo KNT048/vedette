@@ -37,7 +37,9 @@ const (
 	passEvery = 5 * time.Minute
 	workWait  = 30 * time.Second
 
-	newsRead = 200 // of what waits, what a look reads to choose from
+	// newsRead is what a look reads to choose from: all that the logs let wait (INV-33 of logs), so that a flood of what came first
+	// does not keep the attack that came after it out of the pack.
+	newsRead = 1000
 	// What a look asks of the logs.
 	momentsMost = 30
 	dueLines    = 20
@@ -411,7 +413,7 @@ func (s *Service) secondLook(ctx context.Context, look logRun) (string, error) {
 		s.wakeLogs()
 		return "", nil
 	case had && c.State == runDone:
-		return confirmedLevel(kept[checkResult](c).Said), nil
+		return confirmedLevel(kept[checkResult](c)), nil
 	case had && c.State == runRunning:
 		return "", nil
 	case had && c.State == runWaiting:

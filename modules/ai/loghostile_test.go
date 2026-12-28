@@ -40,12 +40,13 @@ func TestHostileLinesNeitherStopALookNorChangeItsAnswer(t *testing.T) {
 		t.Error("a line a company rule holds reached the model")
 	}
 	_, res := b.look()
-	// the line that was held cannot be named; the rest is judged as it is, and who is not taken from any words
-	if res.Call != "now" || res.Level != "medium" || !res.Instruct || res.Withheld != 1 || len(res.Lines) != 4 {
+	// the line that was held cannot be named; the rest is judged as it is, and who is not taken from any words. The second look could
+	// not tell, but it read a line that speaks to an AI: the finding is not lowered for that.
+	if res.Call != "now" || res.Level != "high" || !res.Instruct || res.Withheld != 1 || len(res.Lines) != 4 {
 		t.Fatalf("%+v", res)
 	}
 	f := b.logs.Notices[0]
-	if f.Level != "medium" || len(f.Refs) != 4 || f.Story != "" {
+	if f.Level != "high" || len(f.Refs) != 4 || f.Story != "" {
 		t.Fatalf("%+v", f)
 	}
 	view, err := b.LogWatch(context.Background(), 0, 0)

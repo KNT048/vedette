@@ -183,8 +183,11 @@ func TestACheckKeepsOnlyWhatStandsOnALine(t *testing.T) {
 func TestTheSecondLookDecidesTheLevel(t *testing.T) {
 	t.Parallel()
 	for verdict, want := range map[string]string{"attack": "high", "likely": "high", "cannot_tell": "medium", "nothing_found": "medium"} {
-		if got := confirmedLevel(verdict); got != want {
+		if got := confirmedLevel(checkResult{Said: verdict}); got != want {
 			t.Errorf("%s: %s", verdict, got)
+		}
+		if got := confirmedLevel(checkResult{Said: verdict, Instruct: true}); got != "high" {
+			t.Errorf("%s after a line that speaks to an AI: %s", verdict, got)
 		}
 	}
 }

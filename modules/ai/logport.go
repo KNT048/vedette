@@ -18,7 +18,10 @@ type LogBox interface {
 	Count(ctx context.Context, q LogQuery, by string) (LogCounts, error)
 	// Around reads the lines from 8 minutes before to 2 after each moment, of its source or about its addresses and accounts, one per
 	// shape; limit is shared between the moments. About reads what was stored about addresses and accounts over a time.
+	// Each line says which pick of its moment it was (LogLine.Pick, Near). Stored are the lines these references name that are still
+	// kept, in the order asked.
 	Around(ctx context.Context, moments []LogMoment, limit int) (LogLines, error)
+	Stored(ctx context.Context, refs []string) (LogLines, error)
 	About(ctx context.Context, who LogWho, from, to time.Time, limit int) (LogLines, error)
 	// Activity is the diary: what people and devices did, as sentences, newest first.
 	Activity(ctx context.Context, who LogWho, from, to time.Time, limit int) ([]LogDeed, error)
@@ -60,6 +63,9 @@ type LogLine struct {
 	SourceID, Source string
 	Text             string
 	ToAI             bool // it holds words addressed to an AI
+	// Pick and Near are set by Around: the line was the Pick-th (from 1) taken for the moment at Near.
+	Pick int
+	Near time.Time
 }
 
 // LogLines is an answer with lines, and what was searched to give it.

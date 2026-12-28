@@ -527,29 +527,55 @@ var outcomeFact = map[string]string{NoticeTold: "it is part of an incident", Not
 	NoticeExpected: "a person had said it is expected", NoticeLimit: "no incident was opened for it", NoticeNoLine: "no incident was opened for it"}
 
 // earlierFacts are what the looks of the last three days raised, as facts the box writes: when, which kind, about whom and what came
-// of it. Never a sentence of the model, so nothing it was talked into saying comes back to it.
-func (s *Service) earlierFacts(ctx context.Context) ([]string, error) {
+// of it, with the first lines it rested on while they are kept. Never a sentence of the model, so nothing it was talked into saying
+// comes back to it.
+func (s *Service) earlierFacts(ctx context.Context) ([]earlierLook, error) {
 	runs, err := s.runsSince(ctx, runWatch, s.cfg.Clock().Add(-earlierFor))
 	if err != nil {
 		return nil, err
 	}
-	var out []string
+	when := newLogSeen(JobLogDigest, s.loc, s.cfg.Clock) // the times as the pack writes them
+	var out []earlierLook
+	var refs []string
+	var of [][]string // the refs of each
 	for _, r := range slices.Backward(runs) {
 		res := kept[lookResult](r)
 		if r.State != runDone || res.Call == "" || res.Call == "no" {
 			continue
 		}
-		fact := FormatTS(r.Finished) + ": a look raised " + noticedPhrase[res.What]
+		fact := when.minute(r.Finished) + ": a look raised " + noticedPhrase[res.What]
 		if res.Who != "" {
 			fact += " about " + res.Who
 		}
 		if o := outcomeFact[res.Outcome]; o != "" {
 			fact += "; " + o
 		}
-		out = append(out, fact)
+		mine := refIDs(res.Lines[:min(len(res.Lines), earlierLines)])
+		if len(refs)+len(mine) > earlierRefs {
+			mine = nil
+		}
+		refs, of = append(refs, mine...), append(of, mine)
+		out = append(out, earlierLook{fact: fact})
+	}
+	if len(refs) == 0 {
+		return out, nil
+	}
+	p, err := s.cfg.Logs.Stored(ctx, refs)
+	if err != nil {
+		return nil, fmt.Errorf("ai: read the lines of earlier looks: %w", err)
+	}
+	for i := range out {
+		for _, l := range p.Lines {
+			if slices.Contains(of[i], l.Ref) {
+				out[i].lines = append(out[i].lines, l)
+			}
+		}
 	}
 	return out, nil
 }
+
+// earlierRefs is how many lines of earlier looks are read for a pack: more would not fit it.
+const earlierRefs = 40
 
 // devicesHere is what the box knows of the devices here, for a pack: which addresses are its own infrastructure, and which devices
 // have a flaw that attackers use.
@@ -677,6 +703,7 @@ func (s *Service) runLook(ctx context.Context, r logRun) error {
 	if err != nil {
 		return err
 	}
+	in.asked = r.AskedBy != ""
 	text, news := watchPack(seen, in)
 	var res lookResult
 	_, err = s.RunJob(ctx, JobSpec{Job: JobLogDigest, Actor: actorOf(r), LogRun: true, tools: ts, Task: logWatchTask,

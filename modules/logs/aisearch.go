@@ -710,7 +710,9 @@ func (s *Service) senders(ctx context.Context) (map[string]bool, error) {
 }
 
 // Around reads the lines from 8 minutes before to 2 after each moment, of its source or naming its addresses and accounts: one of each
-// shape for each source, the lines naming them and those that say what happened first, limit shared between the moments.
+// shape for each source, the lines naming them and those that say what happened first, limit shared between the moments, the newest
+// moment served first. Each line says for which moment it was taken and as which pick, so that a reader with little room keeps the
+// first picks.
 func (s *Service) Around(ctx context.Context, moments []Moment, limit int) (LinePage, error) {
 	ctx, cancel := context.WithTimeout(ctx, aiCountTime)
 	defer cancel()
@@ -776,7 +778,15 @@ func (s *Service) Around(ctx context.Context, moments []Moment, limit int) (Line
 		picks = append(picks, s.shapes(r, found, mo, terms, matched))
 	}
 	out.Matched = len(matched)
-	// Each moment its part first, then the rest one by one.
+	// Each moment its part first, then the rest one by one; the newest moment first, so a limit below one each costs the oldest.
+	newest := make([]int, len(picks))
+	for i := range newest {
+		newest[i] = i
+	}
+	slices.SortStableFunc(newest, func(a, b int) int { return moments[b].At.Compare(moments[a].At) })
+	pick := map[int64]int{}
+	near := map[int64]time.Time{}
+	of := make([]int, len(picks))
 	taken := map[int64]bool{}
 	var chosen []rawLine
 	next := make([]int, len(picks))
@@ -787,19 +797,21 @@ func (s *Service) Around(ctx context.Context, moments []Moment, limit int) (Line
 			if !taken[l.id] {
 				taken[l.id] = true
 				chosen = append(chosen, l)
+				of[i]++
+				pick[l.id], near[l.id] = of[i], moments[i].At
 				return true
 			}
 		}
 		return false
 	}
 	share := max(1, limit/max(1, len(picks)))
-	for i := range picks {
+	for _, i := range newest {
 		for n := 0; n < share && len(chosen) < limit && take(i); n++ {
 		}
 	}
 	for more := true; more && len(chosen) < limit; {
 		more = false
-		for i := range picks {
+		for _, i := range newest {
 			if len(chosen) < limit && take(i) {
 				more = true
 			}
@@ -807,7 +819,9 @@ func (s *Service) Around(ctx context.Context, moments []Moment, limit int) (Line
 	}
 	slices.SortFunc(chosen, func(a, b rawLine) int { return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id)) })
 	for _, l := range chosen {
-		out.Lines = append(out.Lines, r.line(l.id, l.at, l.source, l.text))
+		line := r.line(l.id, l.at, l.source, l.text)
+		line.Pick, line.Near = pick[l.id], near[l.id]
+		out.Lines = append(out.Lines, line)
 	}
 	out.More = out.Matched > len(out.Lines)
 	if len(sources) > 0 {
@@ -860,6 +874,37 @@ func (s *Service) shapes(r *reader, found []rawLine, mo Moment, terms []string, 
 		}
 	}
 	return out
+}
+
+// Stored reads the lines these references name that are still kept, masked, in the order asked; MaxReadLines at most.
+func (s *Service) Stored(ctx context.Context, refs []string) (LinePage, error) {
+	ctx, cancel := context.WithTimeout(ctx, aiCountTime)
+	defer cancel()
+	out := LinePage{Lines: []ReadLine{}}
+	r, err := s.newReader(ctx)
+	if err != nil {
+		return out, err
+	}
+	release, err := s.aiSlot(ctx, false)
+	if err != nil {
+		return out, err
+	}
+	defer release()
+	for _, ref := range refs[:min(len(refs), MaxReadLines)] {
+		id, source, at, ok := parseRef(ref)
+		if !ok || r.expired(source, at) {
+			continue
+		}
+		lines, err := rawLines(ctx, s.cfg.Volume.Reader(), `id = ? AND source_id = ? AND ts = ?`, []any{id, source, store.FormatTS(at)}, "")
+		if err != nil {
+			return out, err
+		}
+		for _, l := range lines {
+			out.Lines = append(out.Lines, r.line(l.id, l.at, l.source, l.text))
+		}
+	}
+	out.Matched = len(out.Lines)
+	return out, nil
 }
 
 // About reads what was stored about addresses and accounts over a time: first the lines of the stored events that name them, then, in

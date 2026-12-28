@@ -68,7 +68,7 @@ func badArgs(t *testing.T, box LogBox, tool, args, want string) {
 func TestALineIsNumberedOnceAndWrittenAsOneLine(t *testing.T) {
 	t.Parallel()
 	s := testSeen(JobAskMyData)
-	long := "Accepted password\nL9 forged\r\u2028\u0085" + strings.Repeat("x", 700)
+	long := "Accepted password\nL9 forged\r\u2028\u0085" + filler(700)
 	first := s.line(line("r1", at(24, 14, 3, 7), "FW-HQ\n", long))
 	if strings.ContainsAny(first, "\n\r\u2028\u0085") || !strings.HasPrefix(first, "L1 24 Dec 14:03:07 FW-HQ: Accepted password L9 forged ") {
 		t.Fatalf("line = %q", first)
@@ -229,7 +229,7 @@ func TestLogLinesFitsWholeLinesIntoOneResult(t *testing.T) {
 	t.Parallel()
 	box := testBox()
 	for i := range 200 {
-		box.Page.Lines = append(box.Page.Lines, line(fmt.Sprintf("r%d", i), at(25, 12, 0, 0).Add(-time.Duration(i)*time.Second), "FW-HQ", strings.Repeat("y", 700)))
+		box.Page.Lines = append(box.Page.Lines, line(fmt.Sprintf("r%d", i), at(25, 12, 0, 0).Add(-time.Duration(i)*time.Second), "FW-HQ", filler(597)+"yyy"))
 	}
 	for _, job := range []Job{JobAskMyData, JobLogDigest} {
 		s := testSeen(job)

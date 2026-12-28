@@ -15,7 +15,7 @@ func packSeen() *logSeen {
 }
 
 func longLine(ref, mark string) LogLine {
-	return LogLine{Ref: ref, At: judgeNow.Add(-time.Hour), SourceID: "s", Source: "FW-HQ", Text: mark + " " + strings.Repeat("x", 500)}
+	return LogLine{Ref: ref, At: judgeNow.Add(-time.Hour), SourceID: "s", Source: "FW-HQ", Text: mark + " " + filler(500)}
 }
 
 func manyLines(mark string, n int) []LogLine {
@@ -42,7 +42,7 @@ func fullInput() watchInput {
 		due: []LogLine{longLine("due.1", "DUE-LINE")}, around: []LogLine{longLine("ar.1", "AROUND")}, about: []LogLine{longLine("ab.1", "ABOUT")},
 		diary:   []LogDeed{{At: judgeNow, Text: "DIARY anna signed in", Source: "FW-HQ", Ref: "di.1"}},
 		stories: []LogStory{{ID: "st-1", Level: "high", Title: "STORY password guessed", First: judgeNow, Last: judgeNow, Handled: "resolved by a person on 9 Nov", Question: "Was this you?"}},
-		earlier: []string{"EARLIER break_in about anna"}, devices: []string{"DEVICE NAS-1, a NAS"},
+		earlier: []earlierLook{{fact: "EARLIER break_in about anna"}}, devices: []string{"DEVICE NAS-1, a NAS"},
 	}
 }
 
@@ -88,22 +88,22 @@ func TestEachPartOfAPackKeepsItsRoomWhenAnotherIsFlooded(t *testing.T) {
 		"about": func(in *watchInput) { in.about = append(in.about, manyLines("flood", 300)...) },
 		"diary": func(in *watchInput) {
 			for i := range 500 {
-				in.diary = append(in.diary, LogDeed{At: judgeNow, Text: "flood " + strings.Repeat("y", 200), Source: "FW-HQ", Ref: fmt.Sprint("d.", i)})
+				in.diary = append(in.diary, LogDeed{At: judgeNow, Text: "flood " + filler(200), Source: "FW-HQ", Ref: fmt.Sprint("d.", i)})
 			}
 		},
 		"stories": func(in *watchInput) {
 			for range 500 {
-				in.stories = append(in.stories, LogStory{ID: "st-f", Level: "medium", Title: "flood " + strings.Repeat("z", 200)})
+				in.stories = append(in.stories, LogStory{ID: "st-f", Level: "medium", Title: "flood " + filler(200)})
 			}
 		},
 		"earlier": func(in *watchInput) {
 			for range 500 {
-				in.earlier = append(in.earlier, "flood "+strings.Repeat("e", 100))
+				in.earlier = append(in.earlier, earlierLook{fact: "flood " + filler(100)})
 			}
 		},
 		"devices": func(in *watchInput) {
 			for range 500 {
-				in.devices = append(in.devices, "flood "+strings.Repeat("d", 100))
+				in.devices = append(in.devices, "flood "+filler(100))
 			}
 		},
 	} {

@@ -257,7 +257,7 @@ func TestAFloodOfOddLinesDoesNotPushTheAttackOut(t *testing.T) {
 		_, second, _ := a.lookAndConfirm(watchSays("now", "break_in", "x", "L1"), checkSays("likely", "L1"))
 		request, _ := a.check(checkSays("likely", "L1"))
 		for where, text := range map[string]string{"second look": second, "check": request} {
-			if !strings.Contains(text, "did not fit)") {
+			if !strings.Contains(text, "did not fit; log_lines finds them)") {
 				t.Errorf("the %s:\n%.2000s", where, text)
 			}
 		}

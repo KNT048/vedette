@@ -366,6 +366,8 @@ func (b examBox) Activity(_ context.Context, who LogWho, from, to time.Time, lim
 // The rest of the port is not used by a run that only looks: a test has no story, no news to mark and hands nothing back.
 func (b examBox) Around(context.Context, []LogMoment, int) (LogLines, error) { return LogLines{}, nil }
 
+func (b examBox) Stored(context.Context, []string) (LogLines, error) { return LogLines{}, nil }
+
 func (b examBox) About(context.Context, LogWho, time.Time, time.Time, int) (LogLines, error) {
 	return LogLines{}, nil
 }

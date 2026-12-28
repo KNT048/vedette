@@ -48,6 +48,11 @@ func (b aiLogBox) Around(ctx context.Context, moments []ai.LogMoment, limit int)
 	return aiLogPage(p), err
 }
 
+func (b aiLogBox) Stored(ctx context.Context, refs []string) (ai.LogLines, error) {
+	p, err := b.svc().Stored(ctx, refs)
+	return aiLogPage(p), err
+}
+
 func (b aiLogBox) About(ctx context.Context, who ai.LogWho, from, to time.Time, limit int) (ai.LogLines, error) {
 	p, err := b.svc().About(ctx, logs.Who(who), from, to, limit)
 	return aiLogPage(p), err

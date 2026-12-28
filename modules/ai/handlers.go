@@ -66,7 +66,10 @@ func (h *AIHandlers) AiPutAiConfig(ctx context.Context, req *oas.AiPutAiConfigRe
 	}
 	cur := h.svc.snap.Load().cfg // the automatic reading's settings stay as saved unless the request names them
 	in.AutoReadOff, in.DailyReads, in.ResearchMode, in.ResearchShare = cur.AutoReadOff, cur.DailyReads, cur.ResearchMode, cur.ResearchShare
-	in.ResearchOldWeb = cur.ResearchOldWeb
+	in.ResearchOldWeb, in.LogsAIOff = cur.ResearchOldWeb, cur.LogsAIOff
+	if v, ok := req.LogsAi.Get(); ok {
+		in.LogsAIOff = !v
+	}
 	in.RunLimit, in.RepeatLimit, in.HourlyLimit, in.ConversationLimit = cur.RunLimit, cur.RepeatLimit, cur.HourlyLimit, cur.ConversationLimit // absent: unchanged; null: off
 	for _, l := range []struct {
 		v   oas.OptNilInt
@@ -564,28 +567,59 @@ func (h *AIHandlers) AiDeleteAiConversationsID(ctx context.Context, params oas.A
 	}{n})
 }
 
-// AiGetAiLogsDigest implements GET /ai/logs/digest (viewer): the stored digest of the level in force, with no AI call; null when none.
-func (h *AIHandlers) AiGetAiLogsDigest(ctx context.Context) (*oas.AiGetAiLogsDigestOK, error) {
-	v, err := h.svc.CachedLogDigest(ctx)
+// AiGetAiLogsWatch implements GET /ai/logs/watch (viewer).
+func (h *AIHandlers) AiGetAiLogsWatch(ctx context.Context, params oas.AiGetAiLogsWatchParams) (*oas.AiGetAiLogsWatchOK, error) {
+	v, err := h.svc.LogWatch(ctx, params.Offset.Or(0), params.Limit.Or(0))
 	if err != nil {
 		return nil, err
 	}
-	return convert[oas.AiGetAiLogsDigestOK](struct {
-		Digest *LogDigestResult `json:"digest"`
-	}{v})
+	return convert[oas.AiGetAiLogsWatchOK](v)
 }
 
-// AiPostAiLogsDigest implements POST /ai/logs/digest (operator): the AI summarises the digest of the logs now.
-func (h *AIHandlers) AiPostAiLogsDigest(ctx context.Context) (*oas.AiPostAiLogsDigestOK, error) {
+// AiPostAiLogsWatch implements POST /ai/logs/watch (operator): look now.
+func (h *AIHandlers) AiPostAiLogsWatch(ctx context.Context) (*oas.AiPostAiLogsWatchOK, error) {
 	who, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.svc.LogDigest(ctx, who)
+	v, err := h.svc.LookNow(ctx, who)
 	if err != nil {
 		return nil, err
 	}
-	return convert[oas.AiPostAiLogsDigestOK](struct {
-		Digest LogDigestResult `json:"digest"`
-	}{v})
+	return convert[oas.AiPostAiLogsWatchOK](v)
+}
+
+// AiGetAiLogsChecksStory implements GET /ai/logs/checks/{story} (viewer).
+func (h *AIHandlers) AiGetAiLogsChecksStory(ctx context.Context, params oas.AiGetAiLogsChecksStoryParams) (*oas.AiGetAiLogsChecksStoryOK, error) {
+	v, err := h.svc.LogCheck(ctx, params.Story)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiLogsChecksStoryOK](v)
+}
+
+// AiPostAiLogsChecksStory implements POST /ai/logs/checks/{story} (operator): check now.
+func (h *AIHandlers) AiPostAiLogsChecksStory(ctx context.Context, params oas.AiPostAiLogsChecksStoryParams) (*oas.AiPostAiLogsChecksStoryOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.CheckNow(ctx, who, params.Story)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiPostAiLogsChecksStoryOK](v)
+}
+
+// AiPostAiLogsNotice implements POST /ai/logs/notice (admin).
+func (h *AIHandlers) AiPostAiLogsNotice(ctx context.Context, req *oas.AiPostAiLogsNoticeReq) (*oas.AiPostAiLogsNoticeOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.CloseLogsNotice(ctx, who, req.TurnOff)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiPostAiLogsNoticeOK](v)
 }

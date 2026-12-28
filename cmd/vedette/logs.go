@@ -68,6 +68,7 @@ func logsService(d deps) *logs.Service {
 	cfg.Incidents = incidentResolvedSince(&d)                                           // a repeat inside a dedupe time after its incident was resolved is a new one
 	cfg.Mirror = logsMirrorPort(&d)                                                     // the mirror port shown as a log source
 	cfg.Facts, cfg.Alarmed, cfg.AtRisk = logsFacts(&d), logsAlarmed(&d), logsAtRisk(&d) // what the rules of the stories ask about the box
+	cfg.Handled = logsHandled(&d)                                                       // what people did about an incident, before the same is told again
 	if d.Reg != nil {
 		cfg.ModuleOn = func() bool { return d.Reg.Enabled(logs.ModuleID) } // a SIEM event at start waits for the forwarder job while the module is on
 	}
@@ -228,6 +229,17 @@ func logsAlarmed(d *deps) func(context.Context, string, string, string, time.Tim
 			return false, nil
 		}
 		return newNotify(d).OpenAbout(ctx, device, address, except, since)
+	}
+}
+
+// logsHandled is logs' Config.Handled: what people did about the incidents of a story; nothing while notify is off.
+func logsHandled(d *deps) func(context.Context, string) (logs.Handled, error) {
+	return func(ctx context.Context, story string) (logs.Handled, error) {
+		if d.Reg != nil && !d.Reg.Enabled(notify.ModuleID) {
+			return logs.Handled{}, nil
+		}
+		h, err := newNotify(d).StoryHandled(ctx, story)
+		return logs.Handled(h), err
 	}
 }
 

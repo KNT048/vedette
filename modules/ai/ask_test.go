@@ -322,7 +322,7 @@ func TestAskToolLoopAnswerTableAndLabels(t *testing.T) {
 	if len(reqs) != 2 {
 		t.Fatalf("provider calls = %d", len(reqs))
 	}
-	if fmt.Sprint(names(reqs[0].Tools)) != "[answer_with_commands device_updates events_around get_finding list_findings lookup_cve lookup_ioc search_assets]" {
+	if fmt.Sprint(names(reqs[0].Tools)) != "[answer_with_commands device_updates get_finding list_findings lookup_cve lookup_ioc search_assets]" {
 		t.Fatalf("tools offered = %v", names(reqs[0].Tools))
 	}
 	res := toolResults(reqs[1])
@@ -513,7 +513,7 @@ func TestAskToolArgumentsAreCheckedAtTheEdge(t *testing.T) {
 		{"not json", "search_assets", `{"port":`, "one JSON object"},
 		{"unknown field", "search_assets", `{"sql":"1=1"}`, "unknown argument"},
 		{"port too high", "search_assets", `{"port":70000}`, "whole number from 1 to 65535"},
-		{"port a string", "search_assets", `{"port":"3389"}`, "whole number"},
+		{"port in words", "search_assets", `{"port":"rdp"}`, "whole number"},
 		{"port a fraction", "search_assets", `{"port":3389.5}`, "whole number"},
 		{"limit too big", "search_assets", `{"limit":500}`, "from 1 to 50"},
 		{"approved text", "search_assets", `{"approved":"yes"}`, "true or false"},
@@ -615,7 +615,7 @@ func TestAskResultsAreCapped(t *testing.T) {
 			}
 		}
 	}
-	if sent == 0 || sent > 4 || refused == 0 { // 32 KiB in all: four results of about 8 KiB, then the rest are not sent
+	if sent <= 4 || sent > 8 || refused == 0 { // 64 KiB in all: eight results of about 8 KiB, then the rest are not sent
 		t.Fatalf("results sent = %d, refused for size = %d", sent, refused)
 	}
 	table := got["table"].(map[string]any)
@@ -630,7 +630,7 @@ func TestAskLoopIsBounded(t *testing.T) {
 	a.fake.play(turn{calls: []provider.ToolCall{c, c, c, c}}) // a model that never stops
 	a.ask("Keep going please", 502, "ai_bad_format")
 	reqs := a.fake.askRequests()
-	if len(reqs) != 7 { // 5 turns in which tools run, 2 that only take an answer
+	if len(reqs) != 8 { // 6 turns in which tools run, 2 that only take an answer
 		t.Fatalf("provider turns = %d", len(reqs))
 	}
 	ran := 0
@@ -644,13 +644,13 @@ func TestAskLoopIsBounded(t *testing.T) {
 	if ran != 12 || a.data.readCount() != summaryRead { // at most 12 calls in all, over one read of the devices
 		t.Fatalf("tools ran %d times, the devices were read %d times", ran, a.data.readCount())
 	}
-	for i, r := range toolResults(reqs[6]) { // the turns after the fifth are refused with a note
+	for i, r := range toolResults(reqs[7]) { // the turns after the sixth are refused with a note
 		if !r.IsError || !strings.Contains(r.Content, "tool limit") {
 			t.Errorf("call %d of the last turn: %+v", i, r)
 		}
 	}
 	rows := a.activity()
-	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) > 24 || rows[0].TokensIn != 7*14 {
+	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) > 24 || rows[0].TokensIn != 8*14 {
 		t.Fatalf("row = %+v", rows)
 	}
 	if got := rows[0].Summary; !strings.Contains(got, "kept asking") {
@@ -658,7 +658,7 @@ func TestAskLoopIsBounded(t *testing.T) {
 	}
 	// after the tools stop the model may still answer in the next turn
 	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}},
-		turn{calls: []provider.ToolCall{c}, text: "Here is what I found."})
+		turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}, text: "Here is what I found."})
 	a.ask("Keep going please", 200, "")
 }
 

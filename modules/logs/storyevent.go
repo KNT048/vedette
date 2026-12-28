@@ -39,9 +39,11 @@ type StoryEvent struct {
 
 // StoryStep is one step of a story.
 type StoryStep struct {
-	Key     string `json:"key"`
-	At      string `json:"at"`
-	Until   string `json:"until,omitempty"`
+	Key   string `json:"key"`
+	At    string `json:"at"`
+	Until string `json:"until,omitempty"`
+	// News is when what is new in the step was told, when that is later than At: a finding on an older line, an event that waited.
+	News    string `json:"news,omitempty"`
 	N       int    `json:"n"`
 	Type    string `json:"type"`
 	Level   string `json:"level,omitempty"` // "" for a step that is only how the rest came about
@@ -61,12 +63,17 @@ type StoryStep struct {
 
 // StoryQuestion is what a story asks.
 type StoryQuestion struct {
-	Kind     string `json:"kind"` // signin | scan | learned
+	Kind     string `json:"kind"` // signin | scan | learned | noticed
 	Account  string `json:"account,omitempty"`
 	Address  string `json:"address,omitempty"`
 	SourceID string `json:"source_id,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Class    string `json:"class,omitempty"`
+	What     string `json:"what,omitempty"` // noticed: what the AI thinks it is
+	// Level is the level of the story that the person is shown with a noticed question: a yes covers that level and lower.
+	Level string `json:"level,omitempty"`
+	// IfNot are the things to do once the person answered no, one a line: whoever takes the answer says what the story will say.
+	IfNot string `json:"if_not,omitempty"`
 }
 
 // AnswerEvent is the data of notify.incident.answered.

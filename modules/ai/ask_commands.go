@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Commands to run by hand (S-AI-5). A person asks how to change a setting; the AI ends its answer by calling answer_with_commands with the
@@ -255,8 +257,74 @@ func (ts *toolSession) takeCommands(ctx context.Context, raw string) (toolOut, e
 		ts.repaired = true
 		return toolOut{}, errBadArgs{"the box finds these lines risky:\n" + risky + "Write them safer when the change can be made another way, then call again. When a line is needed as it is, keep it and say why in side_effect; the page marks it."}
 	}
+	if ts.linesRead {
+		fromLogLines(blocks, ts.seen.quoted(), ts.typed, devices)
+	}
 	ts.commands, ts.answer = blocks, answer
 	return toolOut{Text: "accepted", Summary: plural(len(blocks), "command block", "command blocks")}, nil
+}
+
+// ---- commands after log lines were read
+
+const (
+	riskFromLog = "from_log"
+	// borrowedRunes is the shortest string of a command that is looked for in the log lines.
+	borrowedRunes = 8
+)
+
+// commonWords are words every configuration and every log share: a stranger gains nothing by having one of them in a command, and a
+// mark on each would hide the marks that matter.
+var commonWords = map[string]bool{
+	"accepted": true, "address": true, "addresses": true, "administrator": true, "authentication": true, "configuration": true,
+	"connection": true, "disabled": true, "firewall": true, "interface": true, "internet": true, "network": true, "password": true,
+	"policies": true, "protocol": true, "security": true, "service": true, "services": true, "settings": true, "systemctl": true,
+}
+
+func shellBreak(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("\"'`;|&<>(){},", r) }
+
+func valueBreak(r rune) bool { return strings.ContainsRune(`=:/\?#@`, r) }
+
+// borrowed is the first string of a command line that a log line holds and that neither the person typed nor the inventory holds: a
+// word of the line, or a part of one between = : / \ ? # @.
+func borrowed(line, quoted, known string) string {
+	for _, word := range strings.FieldsFunc(placeholderRE.ReplaceAllString(line, " "), shellBreak) {
+		for _, s := range append([]string{word}, strings.FieldsFunc(word, valueBreak)...) {
+			s = strings.Trim(s, ".-[]")
+			low := strings.ToLower(s)
+			if utf8.RuneCountInString(s) >= borrowedRunes && !commonWords[low] && strings.Contains(quoted, low) && !strings.Contains(known, low) {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// borrowedMarks marks the lines of code that hold a string of the log lines.
+func borrowedMarks(code, quoted, known string) []ConfigWarning {
+	var out []ConfigWarning
+	for i, l := range strings.Split(code, "\n") {
+		if s := borrowed(l, quoted, known); s != "" {
+			out = append(out, ConfigWarning{Line: i + 1, Kind: riskFromLog,
+				Text: fmt.Sprintf("Holds %q, taken from a log line: anybody on the network can write one. Check it before you run this.", clipRunes(s, 80))})
+		}
+	}
+	return out
+}
+
+// fromLogLines is what the blocks of an answer become once log lines were read in its conversation: general knowledge, whatever the
+// model says (a line is no tool result that gives a change), and every line that holds a string of the log lines is marked.
+func fromLogLines(blocks []AskCommand, quoted, typed string, devices []AssetRow) {
+	var known strings.Builder
+	known.WriteString(typed)
+	for _, d := range devices {
+		known.WriteString("\n" + strings.Join(append(append([]string{d.Name, d.IP, d.Vendor, d.Model, d.OS}, d.Ports...), d.Software...), "\n"))
+	}
+	q, k := strings.ToLower(quoted), strings.ToLower(known.String())
+	for i := range blocks {
+		blocks[i].Basis = basisGeneral
+		blocks[i].Warnings = append(blocks[i].Warnings, borrowedMarks(blocks[i].Code, q, k)...)
+		blocks[i].UndoWarnings = append(blocks[i].UndoWarnings, borrowedMarks(blocks[i].Undo, q, k)...)
+	}
 }
 
 func riskyLines(blocks []AskCommand) string {

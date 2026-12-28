@@ -314,7 +314,8 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 	if !job.Valid() {
 		return res, fmt.Errorf("ai: unknown job %q", job)
 	}
-	st := r.st.Load()
+	base := r.st.Load()
+	st := pinned(ctx, base, job) // the test of a model goes to that model (logexam.go)
 	carries := carriesInternalData(job, req)
 	cs, reasons := candidates(st, job, carries)
 	if slot != slotAny {
@@ -335,8 +336,8 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			res.Attempts = append(res.Attempts, Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model, Err: why, Skipped: true})
 		}
 		skip := func(why string) { skipErr(errors.New(why)) }
-		if cur := r.st.Load(); cur != st { // the settings changed while this call was running
-			np, ok := current(cur, job, c, carries)
+		if cur := r.st.Load(); cur != base { // the settings changed while this call was running
+			np, ok := current(pinned(ctx, cur, job), job, c, carries)
 			if !ok {
 				skip("the settings changed")
 				continue
@@ -374,7 +375,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			continue
 		}
 		sent := req
-		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout) // the provider client bounds a request by this, not by its own 60 s
+		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout, callFloor(job, p)) // the provider client bounds a request by this, not by its own 60 s
 		if dl, ok := ctx.Deadline(); ok && more {
 			// a hung primary must leave its fallback time to answer within the caller's own deadline (a person's question)
 			sent.Timeout = min(sent.Timeout, max(time.Until(dl)/2, 10*time.Millisecond))
@@ -385,7 +386,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		if err != nil {
 			var pe *provider.Error
 			if errors.As(err, &pe) {
-				hold.Settle(pe.Usage.InputTokens, pe.Usage.OutputTokens)
+				hold.Settle(chargedInput(pe.Usage), pe.Usage.OutputTokens)
 			} else {
 				hold.Cancel()
 			}
@@ -399,9 +400,11 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		}
 		res.Attempts = append(res.Attempts, Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model})
 		res.Response, res.ProfileID, res.Profile, res.Model, res.Fallback = resp, p.ID, p.Name, p.Model, c.fallback
-		hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
+		hold.Settle(chargedInput(resp.Usage), resp.Usage.OutputTokens)
 		if resp.Stop == provider.StopMaxTokens {
-			if err := r.retryCut(ctx, &res, cl, p, req, carries); err != nil {
+			more := req
+			more.Timeout = max(req.Timeout, callFloor(job, p))
+			if err := r.retryCut(ctx, &res, cl, p, more, carries); err != nil {
 				return res, err
 			}
 		}
@@ -450,7 +453,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 	if err != nil {
 		var pe *provider.Error
 		if errors.As(err, &pe) {
-			hold.Settle(pe.Usage.InputTokens, pe.Usage.OutputTokens)
+			hold.Settle(chargedInput(pe.Usage), pe.Usage.OutputTokens)
 			res.Response.Usage = first.Plus(pe.Usage)
 		} else {
 			hold.Cancel()
@@ -459,7 +462,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 		res.Attempts = append(res.Attempts, attempt)
 		return err
 	}
-	hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
+	hold.Settle(chargedInput(resp.Usage), resp.Usage.OutputTokens)
 	resp.Usage = first.Plus(resp.Usage)
 	res.Response, res.Retried, res.Limit = resp, true, more.MaxTokens
 	res.Attempts = append(res.Attempts, attempt)

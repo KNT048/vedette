@@ -27,7 +27,7 @@ function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n)
     if (statSync(p).isDirectory()) return n === 'mocks' || n === 'test' ? [] : files(p)
-    return /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) && !/mocks?\.ts$|Mock\.ts$/.test(n) ? [p] : []
+    return /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) && !/[mM]ocks?\.ts$/.test(n) ? [p] : []
   })
 }
 

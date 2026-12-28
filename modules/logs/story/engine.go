@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/modules/logs/signature"
@@ -106,10 +107,12 @@ type Engine struct {
 	marks     []RowMark
 	markAt    map[int64]int
 
-	maxSeq  int64
-	w       World
-	old     bool // the event at hand is older than a day
-	warming bool // loaded rows are replayed: links only, nothing changes
+	maxSeq int64
+	w      World
+	old    bool // the event at hand is older than a day
+	// released is when the wait of the event at hand was over; zero when it did not wait.
+	released time.Time
+	warming  bool // loaded rows are replayed: links only, nothing changes
 }
 
 // New returns an engine with nothing in it.
@@ -185,6 +188,9 @@ func (e *Engine) warm() {
 	for i := range rows {
 		r := rows[i]
 		e.maxSeq = max(e.maxSeq, r.Seq)
+		if r.Type == RowNoticed {
+			continue // the windows and sessions are of what the devices said
+		}
 		a := e.attribute(&r)
 		if _, waits := e.holds[r.ID]; waits {
 			continue // it has not been applied yet
@@ -219,7 +225,8 @@ func (e *Engine) Step(w World, r Row, now time.Time) error {
 	e.warm()
 	e.release(r.At, now)
 	e.maxSeq = max(e.maxSeq, r.Seq)
-	e.old = now.Sub(r.At) > oldRow
+	// What the AI noticed is news when it is said, however old its line is.
+	e.old = now.Sub(r.At) > oldRow && r.Type != RowNoticed
 	e.feed(r)
 	return nil
 }
@@ -235,7 +242,7 @@ func (e *Engine) Tick(w World, now time.Time) error {
 		if s.Question != nil {
 			life = askKeep // it takes no new steps, and waits for the answer
 		}
-		if _, changed := e.dirty[id]; !changed && now.Sub(s.Last) > life {
+		if _, changed := e.dirty[id]; !changed && now.Sub(s.Latest()) > life {
 			e.forget(s)
 		}
 	}
@@ -441,8 +448,9 @@ func (e *Engine) release(upto, now time.Time) {
 	slices.SortStableFunc(due, func(a, b *Hold) int { return a.Due.Compare(b.Due) })
 	for _, h := range due {
 		e.unhold(h)
-		e.old = now.Sub(h.Row.At) > oldRow
+		e.old, e.released = now.Sub(h.Row.At) > oldRow, h.Due
 		e.apply(h.Row)
+		e.released = time.Time{}
 	}
 }
 
@@ -457,8 +465,12 @@ func (e *Engine) link(kind, key string, at time.Time, life time.Duration) *Link 
 
 // linkGroup names the links that are looked up together.
 func linkGroup(l *Link) groupKey {
-	if l.Kind == linkAdmin {
+	switch l.Kind {
+	case linkAdmin:
 		return groupKey{l.Kind, l.SourceID}
+	case LinkWas:
+		pool, _, _ := strings.Cut(l.Key, "|")
+		return groupKey{l.Kind, pool}
 	}
 	return groupKey{l.Kind, l.SourceID + "|" + l.Who}
 }

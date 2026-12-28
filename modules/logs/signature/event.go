@@ -112,6 +112,21 @@ func NormAccount(account string) string {
 	return strings.ToLower(strings.TrimSpace(account))
 }
 
+var commonNames = func() map[string]bool {
+	out := map[string]bool{}
+	for _, n := range strings.Fields(`admin administrator root test user guest oracle postgres mysql ubuntu debian centos pi ftp ftpuser www
+		www-data web webadmin info support backup operator manager sales office service sysadmin superadmin default demo temp testuser test1
+		test123 user1 admin1 vpn vpnuser remote scan scanner printer nagios zabbix git jenkins deploy docker ansible hadoop mail email nobody
+		sshd daemon adm monitor student security helpdesk dev sa sql dba tomcat apache nginx ec2-user azureuser cisco ubnt supervisor`) {
+		out[n] = true
+	}
+	return out
+}()
+
+// CommonName says whether an account (NormAccount) has a name that many devices have and attackers try everywhere: it is no secret, and
+// not the same person on two devices.
+func CommonName(who string) bool { return commonNames[who] }
+
 // ActorAddr is the address under which a person is followed: an IPv6 address by its /64 (one computer has them all), an IPv4 address
 // as it is. An IPv4 address written as IPv6 is IPv4.
 func ActorAddr(a netip.Addr) netip.Addr {

@@ -117,8 +117,9 @@ func (s *Service) SetAssignments(ctx context.Context, who string, in Assignments
 // fastModel marks models meant for bulk work: a small, quick model suits a job that runs often on lots of text.
 var fastModel = regexp.MustCompile(`(?i)haiku|mini|luna|flash|lite|nano|\b[1-9]b\b|:[1-9]b\b`)
 
-// batchJobs run often on lots of text, so they get a fast model; the rest need reasoning and get a strong one.
-var batchJobs = map[Job]bool{JobLogDigest: true, JobTranslateAdvisory: true, JobCVENews: true, JobWeeklyReport: true}
+// batchJobs run often on lots of text, so they get a fast model; the rest need reasoning and get a strong one. The AI watch is not one
+// of them, however often it runs: a small model calls harmless things break-ins (logexam.go).
+var batchJobs = map[Job]bool{JobTranslateAdvisory: true, JobCVENews: true, JobWeeklyReport: true}
 
 // Suggestion proposes assignments without saving them: a fast model for bulk jobs, a strong one for reasoning jobs; a job that
 // sends internal data prefers an internal profile and a job on public data prefers the cloud. Profiles the rule forbids are left out.
@@ -184,6 +185,8 @@ type ConfigView struct {
 	ResearchShare int    `json:"research_share"`
 	// ResearchOldBoxOnly: a CVE published more than 24 months ago is researched from the box's own data only, never with web tools.
 	ResearchOldBoxOnly bool                        `json:"research_old_box_only"`
+	LogsAI             bool                        `json:"logs_ai"`        // the AI may read log lines
+	LogsAINotice       bool                        `json:"logs_ai_notice"` // the page says once that it does now
 	ResearchUsedMonth  int                         `json:"research_used_month"`
 	ResearchEstimates  map[string]ResearchEstimate `json:"research_estimates"`
 	// The safety limits (guards.go), null = off, the tokens of the last hour and the pause of background jobs (null while they run).
@@ -218,7 +221,8 @@ func (s *Service) Config(ctx context.Context) ConfigView {
 	ar := s.AutoReadState(ctx)
 	v.AutoRead, v.DailyReads, v.ReadsToday = ar.Auto, ar.Daily, min(ar.Used, ar.Daily)
 	v.ResearchMode, v.ResearchShare, v.ResearchEstimates = s.ResearchMode(), sn.cfg.researchShare(), s.ResearchEstimates(ctx)
-	v.ResearchOldBoxOnly = !sn.cfg.ResearchOldWeb
+	v.ResearchOldBoxOnly, v.LogsAI = !sn.cfg.ResearchOldWeb, !sn.cfg.LogsAIOff
+	v.LogsAINotice = v.LogsAI && s.logsNoticeOpen(ctx)
 	v.ResearchUsedMonth, _ = s.ResearchUsedMonth(ctx)
 	v.LastHourTokens, _ = s.lastHourTokens(ctx) // what the hourly limit counts now; 0 when it cannot be read
 	return v
@@ -254,8 +258,8 @@ func (s *Service) SetConfig(ctx context.Context, who string, in Settings) (Confi
 		if err := saveHookSwitch(ctx, tx, HookBlockPII, in.RedactPII); err != nil {
 			return err
 		}
-		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%s, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d, research_old_box_only=%t", in.Tier, budgetText(in.MonthlyBudget), in.RedactPII,
-			!in.AutoReadOff, in.dailyReads(), cmpStr(in.ResearchMode, ResearchBalanced), in.researchShare(), !in.ResearchOldWeb))
+		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%s, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d, research_old_box_only=%t, logs_ai=%t", in.Tier, budgetText(in.MonthlyBudget), in.RedactPII,
+			!in.AutoReadOff, in.dailyReads(), cmpStr(in.ResearchMode, ResearchBalanced), in.researchShare(), !in.ResearchOldWeb, !in.LogsAIOff))
 	})
 	if err != nil {
 		return ConfigView{}, err

@@ -63,7 +63,7 @@ func TestEveryEventReaderSaysHowItMayMissEvents(t *testing.T) {
 		}
 	}
 	// the readers whose effect nothing else brings back: an alert, To review, a response trigger, a device's findings, the SIEM record
-	for _, want := range []string{"notify", subFindingsMatch, "inventory.review", "response", "response.ports", "logs.siem", "sensor-active"} {
+	for _, want := range []string{"notify", subFindingsMatch, "inventory.review", "response", "response.ports", "logs.siem", "sensor-active", "ai.log-check"} {
 		i := slices.IndexFunc(subs, func(x events.Subscriber) bool { return x.Name == want })
 		if i < 0 || !subs[i].Durable {
 			t.Errorf("%s is not a durable reader", want)

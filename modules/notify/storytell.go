@@ -37,6 +37,8 @@ func (q storyQuestion) words() string {
 		return "Is this computer" + inBrackets(q.Address) + " meant to look at the others?" + answer
 	case "learned":
 		return "Do you know all of these?" + answer
+	case askNoticed:
+		return "Is this expected?" + answer
 	}
 	who := q.Account
 	if q.Address != "" {
@@ -191,7 +193,10 @@ func (s *Service) accessNotice(ctx context.Context, tx *sql.Tx, id, noticeID str
 		if err := json.Unmarshal([]byte(r.question), &q); err != nil {
 			return Notice{}, fmt.Errorf("notify: read a question: %w", err)
 		}
-		n.Asks, n.What = true, q.words()
+		// a medium finding of the AI is not asked about by phone
+		if q.Kind != askNoticed || r.severity.rank() >= High.rank() {
+			n.Asks, n.What = true, q.words()
+		}
 	}
 	return n, nil
 }

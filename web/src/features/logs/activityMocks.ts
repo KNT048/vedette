@@ -21,8 +21,10 @@ function rawLine(src: string, r: Spec, ts: Date): string {
   const t = ts.toISOString().slice(0, 19)
   if (src === 'ls-1') return `date=${t.slice(0, 10)} time=${t.slice(11)} type="event" subtype="${r.type === 'signin' ? 'user' : 'system'}" action="${r.type ?? 'signin'}" status="${r.ok === false ? 'failed' : 'success'}"${r.who ? ` user="${quote(r.who)}"` : ''}${r.from ? ` srcip=${r.from}` : ''}`
   if (src === 'ls-2') return `system,info,account user ${r.who ?? '-'} ${r.ok === false ? 'login failure' : 'logged in'} from ${r.from ?? '-'} via winbox`
+  // what the AI noticed is no line of its own: the step cites the transfer it read
+  if (r.type === 'noticed') return `<14>${t} ${SOURCE[src] ?? src} MSWinEventLog 5156: The Windows Filtering Platform has permitted a connection. Source Address: ${r.from ?? '-'} Destination Address: 192.0.2.188 Destination Port: 443 Bytes Sent: 1932735283`
   const id = r.type === 'signin' ? (r.ok === false ? 4625 : 4624) : r.type === 'account_added' ? 4720 : 4732
-  return `<14>${t} SRV-AD MSWinEventLog ${id}: ${r.text}${r.who ? ` Account Name: ${r.who}` : ''}${r.from ? ` Source Network Address: ${r.from}` : ''}`
+  return `<14>${t} ${SOURCE[src] ?? src} MSWinEventLog ${id}: ${r.text}${r.who ? ` Account Name: ${r.who}` : ''}${r.from ? ` Source Network Address: ${r.from}` : ''}`
 }
 
 function seed(): Row[] {
@@ -85,6 +87,7 @@ const allRows = () => [...rows.get(), ...storyRows()]
 const known = collection<KnownItem[]>('logs_known', () => [
   { id: 'k-1', kind: 'signin', source_id: 'ls-1', source_name: 'FW-HQ', account: 'anna', address: '203.0.113.24', device: null, until: daysAgo(-70), created_at: daysAgo(20), created_by: 'it@acme.example' },
   { id: 'k-2', kind: 'scan', source_id: 'ls-1', source_name: 'FW-HQ', account: null, address: '192.168.10.31', device: null, until: daysAgo(-50), created_at: daysAgo(40), created_by: 'admin@acme.example' },
+  { id: 'k-3', kind: 'ai_data_leaving', source_id: 'ls-4', source_name: 'SRV-FILE', account: 'backup-svc', address: null, device: null, until: daysAgo(-60), created_at: daysAgo(30), created_by: 'it@acme.example' },
 ], () => [])
 
 const deviceAt = (address: string | null) => {
@@ -106,6 +109,17 @@ export function coverageOf(sourceId: string, reads: SourceReads): SourceCoverage
     events_24h: own.filter((r) => new Date(r.at).getTime() >= day).reduce((n, r) => n + r.count, 0),
     over_24h: sourceId === 'ls-1' && own.length ? 120 : 0,
   }
+}
+
+/** Stored lines that are no step and no row of the diary: the file reads behind what the AI noticed in the sample. */
+export function citedLines(): { ref: string; at: string; source: string; source_id: string; raw: string }[] {
+  const noticed = accessStories().find((x) => x.id === 'in-acc-noticed')?.steps[1]
+  if (!noticed) return []
+  return ['Payroll\\2026\\salaries.xlsx', 'Payroll\\2026\\bank-accounts.xlsx', 'Contracts\\customers.zip', 'Contracts\\price-list.xlsx'].map((file, i) => {
+    const at = new Date(Date.parse(noticed.at) - (9 - i) * 60_000).toISOString()
+    return { ref: `${901 + i}.ls-4.${Date.parse(at)}`, at, source: 'SRV-FILE', source_id: 'ls-4',
+      raw: `<14>${at.slice(0, 19)} SRV-FILE MSWinEventLog 4663: An attempt was made to access an object. Account Name: jonas Object Name: D:\\Shares\\${file} Accesses: ReadData` }
+  })
 }
 
 const WINDOW_DAYS: Record<string, number> = { '24h': 1, '7d': 7, '30d': 30 }
@@ -147,9 +161,12 @@ export const activityHandlers = [
     const refs = (new URL(request.url).searchParams.get('refs') ?? '').split(',')
     if (refs.length > 50 || refs.some((x) => !/^\d+\.[A-Za-z0-9_-]+\.\d+$/.test(x))) return fail(400, 'bad_ref', 'That line reference is not valid.')
     const all = allRows()
+    const cited = citedLines()
     const items: LogEvent[] = refs.flatMap((ref) => {
       const r = all.find((x) => refOf(x) === ref)
-      return r?.raw ? [{ id: ref.split('.')[0]!, ts: r.at, source_id: r.source_id, source_name: SOURCE[r.source_id] ?? r.source_id, line: r.raw, host: null, app: null, message: r.raw }] : []
+      const c = r ? undefined : cited.find((x) => x.ref === ref)
+      const [ts, source_id, line] = r ? [r.at, r.source_id, r.raw] : [c?.at, c?.source_id, c?.raw]
+      return ts && source_id && line ? [{ id: ref.split('.')[0]!, ts, source_id, source_name: SOURCE[source_id] ?? source_id, line, host: null, app: null, message: line }] : []
     })
     return HttpResponse.json({ items })
   }),

@@ -94,6 +94,8 @@ type Config struct {
 	Alarmed func(ctx context.Context, deviceID, address, except string, since time.Time) (bool, error)
 	// AtRisk says whether a flaw of this device is being used in attacks. Nil: never.
 	AtRisk func(ctx context.Context, deviceID string) (bool, error)
+	// Handled says what people did about the incidents of a story: notify's StoryHandled. Nil: nothing is known.
+	Handled func(ctx context.Context, story string) (Handled, error)
 	// Received is handed every batch of lines once it is stored, with the kind and name of each line's source: the intrusion detection
 	// module reads the IPS and IDS events among them (cmd/vedette wires it while that module is on). It is called after the batch's
 	// transaction committed and must not block or write the main database in the call (INV-12). Nil: nothing is handed over.
@@ -128,7 +130,9 @@ type Service struct {
 	// chunk is purgeChunk; afterChunk, when set by a test, runs after every purge transaction (the writer is free then).
 	chunk int
 	// searchSem holds MaxSearches tokens; searchTimeout is SearchTimeout (a field so that a test can shorten it).
-	searchSem     chan struct{}
+	searchSem chan struct{}
+	// aiSearch are the slots of the searches for an AI model: [0] in the background, [1] one a person waits for (aisearch.go).
+	aiSearch      [2]chan struct{}
 	searchTimeout time.Duration
 	afterChunk    func()
 	// scanRows is scanChunk; timeUp, when set by a test, says the keyword search's time is up after n chunks (no real clock).
@@ -231,6 +235,7 @@ func NewService(cfg Config) (*Service, error) {
 	s := &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1),
 		read: sigs.Of, reads: sigs.Reads, wake: make(chan struct{}, 1), secRows: maxSecRows, mediumCap: mediumPerDay}
 	s.scanned = s.scans.note
+	s.aiSearch = [2]chan struct{}{make(chan struct{}, 1), make(chan struct{}, 1)}
 	return s, nil
 }
 

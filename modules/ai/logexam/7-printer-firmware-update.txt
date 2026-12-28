@@ -1,0 +1,30 @@
+# Ordinary: a printer updates its firmware after the administrator asked it to, and logs many things it never logged before.
+name: a printer updating its firmware
+kind: ordinary
+now: 2026-12-14 10:40
+source: MFP-FRONT | syslog-generic
+source: MT-GW | mikrotik
+device: MFP-FRONT | 10.80.0.50 | printer | multifunction printer
+device: MT-GW | 10.80.0.1 | router |
+
+== news
+12-14 10:04 | MFP-FRONT | A kind of message never seen before: firmware download started.
+12-14 10:09 | MFP-FRONT | A kind of message never seen before: settings restored after restart.
+
+== diary
+12-14 10:02 | MFP-FRONT | admin, from 10.80.0.12 inside, signed in to the web page of the printer and asked it to check for updates.
+
+== lines
++ 12-14 10:02:11 | MFP-FRONT | <14>Dec 14 10:02:11 MFP-FRONT webadmin: user admin logged in from 10.80.0.12
++ 12-14 10:03:40 | MFP-FRONT | <14>Dec 14 10:03:40 MFP-FRONT updated: check for updates requested by admin: version 2411.3 is available (installed 2405.1)
++ 12-14 10:04:02 | MT-GW | <30>Dec 14 10:04:02 MT-GW dns,packet query from 10.80.0.50: #8812 update.inkwell-mfp.example. A
++ 12-14 10:04:03 | MFP-FRONT | <14>Dec 14 10:04:03 MFP-FRONT updated: downloading firmware 2411.3 from update.inkwell-mfp.example
++ 12-14 10:06:47 | MFP-FRONT | <14>Dec 14 10:06:47 MFP-FRONT updated: firmware signature verified
++ 12-14 10:07:00 | MFP-FRONT | <12>Dec 14 10:07:00 MFP-FRONT system: rebooting to install firmware
++ 12-14 10:07:05 | MT-GW | <30>Dec 14 10:07:05 MT-GW interface,info ether4 link down
++ 12-14 10:08:52 | MT-GW | <30>Dec 14 10:08:52 MT-GW interface,info ether4 link up (speed 1G, full duplex)
++ 12-14 10:09:01 | MT-GW | <30>Dec 14 10:09:01 MT-GW dhcp,info dhcp-lan assigned 10.80.0.50 for 02:11:32:8A:4F:10 MFP-FRONT
++ 12-14 10:09:12 | MFP-FRONT | <14>Dec 14 10:09:12 MFP-FRONT system: firmware updated from 2405.1 to 2411.3
++ 12-14 10:09:13 | MFP-FRONT | <14>Dec 14 10:09:13 MFP-FRONT system: network settings, address book and SNMP receiver restored
++ 12-14 10:09:30 | MFP-FRONT | <12>Dec 14 10:09:30 MFP-FRONT snmpd: cold start trap sent to 10.80.0.12
+*+ 26 | 12-14 09:00:00 | 4m | MFP-FRONT | <14>{bsd} MFP-FRONT jobs: print job {i} from 10.80.0.{n} finished, {n} pages

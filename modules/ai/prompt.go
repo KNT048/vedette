@@ -231,6 +231,17 @@ func WrapPublicToolResult(ctx context.Context, h *HookRunner, p Prompt, label, c
 	return fmt.Sprintf("<<<DATA-%s kind=%s source=%q>>>\n%s\n<<<END-DATA-%s>>>", p.Fence, SourceWeb, sourceLabel(label), res.Text, p.Fence), res.Text, nil
 }
 
+// wrapLines puts the result of a lookup of log lines, checked already (checkLines), between the per-call markers.
+func wrapLines(p Prompt, tool, content string) (string, error) {
+	if p.Fence == "" {
+		return "", errors.New("ai: the prompt has no fence; set PromptInput.WithTools")
+	}
+	if strings.Contains(content, p.Fence) {
+		return "", errors.New("ai: the tool result contains the fence token")
+	}
+	return fmt.Sprintf("<<<DATA-%s kind=%s source=%q>>>\n%s\n<<<END-DATA-%s>>>", p.Fence, SourceLogLines, sourceLabel("tool "+tool), content, p.Fence), nil
+}
+
 // WrapToolResult prepares the result of a tool call for the next turn (INV-12, INV-21): the personal-data hook
 // runs on it, as it does on the user's question, and the text that is left goes between the same per-call
 // markers as other untrusted data. If the hook blocks it, the model gets the hook's message instead of the data.

@@ -736,6 +736,17 @@ type stored struct {
 
 func run(t *testing.T, rises bool, cuts func(i int) (take, reload bool)) string {
 	t.Helper()
+	return runRows(t, history(), rises, cuts)
+}
+
+func runRows(t *testing.T, rows []Row, rises bool, cuts func(i int) (take, reload bool)) string {
+	t.Helper()
+	for i := range rows {
+		rows[i].Seq = int64(i + 1)
+		if rows[i].ID == 0 {
+			rows[i].ID = 1000 + int64(i)
+		}
+	}
 	s := newSite(t)
 	db := stored{map[linkKey]Link{}, map[int64]Hold{}}
 	keep := func() {
@@ -755,7 +766,6 @@ func run(t *testing.T, rises bool, cuts func(i int) (take, reload bool)) string 
 			}
 		}
 	}
-	rows := history()
 	for i, r := range rows {
 		if err := s.e.Step(s.w, r, r.At); err != nil {
 			t.Fatal(err)

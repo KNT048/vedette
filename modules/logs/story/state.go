@@ -30,6 +30,14 @@ type State struct {
 	Answered string    `json:"answered,omitempty"`
 	// Pairs are the accounts and addresses the story of a RowLearned asks about.
 	Pairs []PairRef `json:"pairs,omitempty"`
+	// AI says that the AI noticed something in this story. Ruled is then the level the rules and people gave it by themselves: the level
+	// of the story can be higher, and that difference teaches nothing and alarms nothing.
+	AI    bool  `json:"ai,omitempty"`
+	Ruled Level `json:"ruled,omitempty"`
+	// Raised is what the AI noticed when that made the story more serious than the rules had.
+	Raised string `json:"raised,omitempty"`
+	// AskedAI: the story asked whether what the AI noticed is expected.
+	AskedAI bool `json:"asked_ai,omitempty"`
 	// Closed is when a person last answered or closed the incident: a change done again after it is a step of its own.
 	Closed time.Time `json:"closed,omitzero"`
 	// Routines are the habits that could make what was done in the story ordinary later.
@@ -54,6 +62,8 @@ type Head struct {
 	Account string     `json:"account,omitempty"`
 	Address netip.Addr `json:"address,omitzero"`
 	Source  string     `json:"source,omitempty"` // where the person got in, or where it happened
+	Read    string     `json:"read,omitempty"`   // whyNoticed: the source whose lines say so, when it is another one
+	Run     string     `json:"run,omitempty"`    // whyNoticed: the run that says so
 	Object  string     `json:"object,omitempty"`
 	Class   string     `json:"class,omitempty"`
 	N       int        `json:"n,omitempty"` // wrong passwords, or devices tried

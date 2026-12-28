@@ -22,6 +22,7 @@ import (
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
+	"github.com/knt048/vedette/modules/logs"
 	"github.com/knt048/vedette/modules/mitigation"
 )
 
@@ -47,10 +48,9 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 			return m, nil
 		}
 	}
-	// the log-digest job reads the digest of the logs module (ailogdigest.go)
-	cfg.LogDigest = aiLogDigest(d)
-	cfg.LogAround = aiLogAround(d)
-	cfg.AskArea = aiAskArea(d) // the parts of the box read_box reads (askdata.go)
+	cfg.Logs, cfg.MaskLine = aiLogs(d), logs.MaskLine // the log lines the AI reads, masked again on its side (ailogs.go)
+	cfg.Factory = d.AIModel                           // nil in serve: each profile's own provider
+	cfg.AskArea = aiAskArea(d)                        // the parts of the box read_box reads (askdata.go)
 	cfg.AskIncident = aiAskIncident(d)
 
 	if d.Reg != nil { // a nil *modreg.Registry inside the interface would not compare equal to nil

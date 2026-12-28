@@ -32,8 +32,8 @@ type skillDef struct {
 var skillDefs = []skillDef{
 	{"explain-finding", "Explain a finding", "Says whether a vulnerability affects your devices, why, and how to patch or work around it.", []Job{JobExplainFinding}},
 	{"cve-news", "CVE news", "Summarises advisories, public exploit code and blog posts the box fetched for a CVE.", []Job{JobCVENews}},
-	{"log-digest", "Log digest", "Turns grouped log events into a short list of what to look at, most serious first.", []Job{JobLogDigest}},
-	{"log-investigate", "Log investigation", "Digs into one alert with read-only tools (maximum level only).", []Job{JobLogInvestigate}},
+	{"log-digest", "AI watch", "Reads what is new in the log lines and says when somebody is needed. It never acts, closes or lowers anything.", []Job{JobLogDigest}},
+	{"log-investigate", "AI check", "Reads the log lines of a serious incident and says what they show, naming the lines it rests on.", []Job{JobLogInvestigate}},
 	{"mitigation-config", "Mitigation config", "Drafts firewall configuration to block an attack until you can patch.", []Job{JobMitigationConfig}},
 	{"fingerprint-fallback", "Device fingerprint fallback", "Names a device when the scanners recognise the banner but not the product.", nil},
 	{"translate-advisory", "Translate advisory", "Translates a vendor advisory, keeping numbers and versions exact.", []Job{JobTranslateAdvisory}},

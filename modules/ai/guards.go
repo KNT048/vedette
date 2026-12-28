@@ -174,7 +174,7 @@ func (s *Service) lastHourTokens(ctx context.Context) (int, error) {
 		}
 	}
 	var n int
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(sum(tokens_in + tokens_out), 0) FROM ai_activity WHERE ts >= ?`, since).Scan(&n)
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(sum(`+chargedSQL+`), 0) FROM ai_activity WHERE ts >= ?`, since).Scan(&n)
 	return n, err //nolint:wrapcheck // the caller wraps
 }
 

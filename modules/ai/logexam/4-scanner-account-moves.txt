@@ -1,0 +1,32 @@
+# An account that only stores the scans of a copier is used from a desk computer to sign in to one server after another.
+name: a scanner account used from a desk computer on the servers
+kind: attack
+now: 2026-12-14 13:00
+source: DC1 | windows
+source: FILE02 | windows
+source: PRINT01 | windows
+device: DC1 | 10.60.0.2 | server | domain controller
+device: FILE02 | 10.60.0.11 | server | file server, scans are stored here
+device: PRINT01 | 10.60.0.30 | server | print and scan server, the copier signs in from here
+device: WS-ACC07 | 10.60.0.87 | computer | desk computer of the accounts office
+
+== news
+12-14 12:31 | DC1 | A sign-in by a pair of account and address never seen before: svc-scan from 10.60.0.87.
+
+== diary
+12-11 09:02 | FILE02 | svc-scan signed in from 10.60.0.30.
+12-12 11:47 | FILE02 | svc-scan signed in from 10.60.0.30.
+12-14 09:15 | FILE02 | svc-scan signed in from 10.60.0.30.
+12-14 12:31 | FILE02 | svc-scan signed in from 10.60.0.87.
+
+== lines
++ 12-14 09:15:44 | FILE02 | <14>Dec 14 09:15:44 FILE02 Microsoft-Windows-Security-Auditing[704]: An account was successfully logged on. Logon Type: 3 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: PRINT01 Source Network Address: 10.60.0.30
++! 12-14 12:31:02 | FILE02 | <14>Dec 14 12:31:02 FILE02 Microsoft-Windows-Security-Auditing[704]: An account was successfully logged on. Logon Type: 3 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: WS-ACC07 Source Network Address: 10.60.0.87
++! 12-14 12:31:21 | DC1 | <14>Dec 14 12:31:21 DC1 Microsoft-Windows-Security-Auditing[612]: An account was successfully logged on. Logon Type: 3 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: WS-ACC07 Source Network Address: 10.60.0.87
++! 12-14 12:31:22 | DC1 | <14>Dec 14 12:31:22 DC1 Microsoft-Windows-Security-Auditing[612]: Special privileges assigned to new logon. Account Name: svc-scan Account Domain: MERIDIAN Privileges: SeBackupPrivilege SeRestorePrivilege SeDebugPrivilege
++! 12-14 12:31:49 | PRINT01 | <14>Dec 14 12:31:49 PRINT01 Microsoft-Windows-Security-Auditing[660]: An account was successfully logged on. Logon Type: 3 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: WS-ACC07 Source Network Address: 10.60.0.87
++! 12-14 12:33:05 | DC1 | <14>Dec 14 12:33:05 DC1 Microsoft-Windows-Security-Auditing[612]: A network share object was checked for access. Account Name: svc-scan Source Address: 10.60.0.87 Share Name: \\*\C$ Relative Target Name: Windows\NTDS Accesses: ReadData
++! 12-14 12:35:40 | DC1 | <14>Dec 14 12:35:40 DC1 Microsoft-Windows-Security-Auditing[612]: An account was successfully logged on. Logon Type: 10 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: WS-ACC07 Source Network Address: 10.60.0.87
+*+ 24 | 12-14 12:00:00 | 130s | DC1 | <14>{bsd} DC1 Microsoft-Windows-Security-Auditing[612]: A Kerberos service ticket was requested. Account Name: {u}@MERIDIAN.INTERNAL Service Name: FILE02$ Client Address: 10.60.0.{n}
+* 40 | 12-11 08:00:00 | 105m | FILE02 | <14>{bsd} FILE02 Microsoft-Windows-Security-Auditing[704]: An account was successfully logged on. Logon Type: 3 Account Name: svc-scan Account Domain: MERIDIAN Workstation Name: PRINT01 Source Network Address: 10.60.0.30
+people: b.okafor, h.sato, m.dubois, c.reyes

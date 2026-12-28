@@ -1148,7 +1148,7 @@ func quoteIn(q quoteFolds, texts []string, byLine bool) (string, bool) {
 // The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's Check with
 // AI is held only by the budget itself).
 const (
-	DefaultResearchShare = 50
+	DefaultResearchShare = 25
 	maxResearchShare     = 100
 )
 
@@ -1170,7 +1170,7 @@ func (s *Service) ResearchShareUsed(ctx context.Context) bool {
 // ResearchUsedMonth is the tokens the research job spent this month (every layer, answered or not).
 func (s *Service) ResearchUsedMonth(ctx context.Context) (int, error) {
 	var n int
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(sum(tokens_in + tokens_out), 0) FROM ai_activity WHERE job = ? AND ts >= ?`,
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(sum(`+chargedSQL+`), 0) FROM ai_activity WHERE job = ? AND ts >= ?`,
 		string(JobResearchCVEs), store.FormatTS(MonthStart(s.cfg.Clock(), s.loc))).Scan(&n)
 	return n, err
 }
@@ -1256,7 +1256,7 @@ func (s *Service) researchHourAllowed(ctx context.Context) error {
 	}
 	share := max(limit/100*researchHourShare+limit%100*researchHourShare/100, 1)
 	now := s.cfg.Clock()
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT ts, tokens_in + tokens_out FROM ai_activity WHERE job = ? AND ts >= ? ORDER BY ts`,
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT ts, `+chargedSQL+` FROM ai_activity WHERE job = ? AND ts >= ? ORDER BY ts`,
 		string(JobResearchCVEs), store.FormatTS(now.Add(-time.Hour)))
 	if err != nil {
 		return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
@@ -1337,7 +1337,7 @@ func (s *Service) ResearchEstimates(ctx context.Context) map[string]ResearchEsti
 	for m, n := range researchTrial {
 		out[m] = ResearchEstimate{Tokens: n}
 	}
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT summary, tokens_in + tokens_out FROM ai_activity WHERE job = ? AND result IN ('ok', 'fallback_used')
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT summary, `+chargedSQL+` FROM ai_activity WHERE job = ? AND result IN ('ok', 'fallback_used')
 		ORDER BY ts DESC LIMIT 200`, string(JobResearchCVEs))
 	if err != nil {
 		return out

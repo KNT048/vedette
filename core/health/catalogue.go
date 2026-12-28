@@ -458,6 +458,18 @@ var catalogue = []Entry{
 		Action:   "Raise the budget if you want it to continue.",
 		EndsWhen: "The budget allows calls again."},
 
+	{Code: "ai.watch_off", Area: AreaAI, Levels: one(Medium), Grace: 30 * time.Minute, Alert: true, SelfEnds: true,
+		Title:    "The AI is not watching the logs",
+		Meaning:  "New things in the logs are not looked at by the AI. The box's own rules go on.",
+		Action:   "Open Logs, AI watch, and do what it says.",
+		EndsWhen: "The AI watches the logs again."},
+
+	{Code: "ai.watch_held", Area: AreaAI, Levels: one(Medium), SelfEnds: true,
+		Title:    "Serious things the AI noticed opened no incident",
+		Meaning:  "Enough incidents were opened on what the AI noticed today, so nobody was told of these.",
+		Action:   "Open Logs, AI watch, and read the notes of today.",
+		EndsWhen: "The day is over."},
+
 	// Response.
 	{Code: "response.failed", Area: AreaResponse, Levels: one(High), Alert: true, SelfEnds: true,
 		Title:    "A block was not applied",

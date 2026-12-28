@@ -210,15 +210,16 @@ sources that still have lines), `logs_retention` (the shared limit), `logs_siem`
 `logs_events` (received lines, kept as long as their source says), `logs_source_size` (what each source holds), the per-source and per-signature counters
 (`logs_source_buckets`, `logs_source_seen`, `logs_signature_daily`, `logs_signature_buckets`, `logs_signature_addrs`),
 `logs_volume` (bytes held, for the size bound), `logs_anomaly_sent` and `logs_ioc_hits`; what the lines say happened (`logs_sec_events`, with
-`logs_sec_state` and `logs_sec_quota`) and what the rules made of it (`logs_story`, `logs_link`, `logs_habit`, `logs_hold`). `logs_known` in
-`vedette.db` is what people said is theirs.
+`logs_sec_state` and `logs_sec_quota`), what the rules made of it (`logs_story`, `logs_link`, `logs_habit`, `logs_hold`) and what is new and
+waits for a look of the AI (`logs_news`, its keys taken in `logs_news_had`). `logs_known` in `vedette.db` is what people said is theirs or expected.
 
 ### 4.9 `ai` (`ai_`)
 
 Profiles and job assignments (`ai_profile`, `ai_assignment`, `ai_setting`, `ai_downgrade`), customer rules, hooks, memory and
 skills (`ai_rule`, `ai_hook`, `ai_hook_state`, `ai_memory`, `ai_memory_suggestion`, `ai_memory_rejected`, `ai_skill_state`),
 uploaded knowledge (`ai_knowledge_doc`, `ai_knowledge_chunk` with the full-text index `ai_knowledge_chunk_fts`), cached results
-(`ai_result`), connection reads (`ai_read`) and the hash-chained `ai_activity` log. Usage and run lists are views over
+(`ai_result`), connection reads (`ai_read`), the queue and results of the AI watch, check and model test (`ai_log_run`: references to log lines
+and a few sentences of the model, never a line; those results are left out of the export) and the hash-chained `ai_activity` log. Usage and run lists are views over
 `ai_activity`; there is no separate runs table.
 
 ### 4.10 `reports` (`rep_`)
@@ -446,7 +447,9 @@ The tables that grow with the network or with time, and what bounds them:
 | `logs_events` (`logs.db`) | the retention a person chose (7, 30, 90 or 180 days) and a byte bound kept in `logs_volume` |
 | `logs_sec_events` (`logs.db`) | 30 days, or as long as its source keeps lines when that is less; gone with its source; at most 300,000 rows (refused sign-ins go first); unread ones at least 24 hours |
 | `logs_story`, `logs_link`, `logs_habit`, `logs_sec_quota` (`logs.db`) | 72 hours after the last step, at most 2,000; 72 hours, at most 10,000; 90 days, at most 20,000; 8 days |
+| `logs_news`, `logs_news_had` (`logs.db`) | 30 days, 7 while nobody looks, at most 2,000 rows; the keys 3 days; gone with its source |
 | `logs_known` | until it runs out (90 days) or its source is deleted |
+| `ai_log_run` | 90 days, at most 2,000 rows |
 | `core_audit` | 365 days, at most 200,000 rows |
 | `ai_activity` | the configured retention (default 365 days, minimum 90) |
 | `core_run` and children | ended runs 400 days; log lines 30 days, at most 2,000 per run |

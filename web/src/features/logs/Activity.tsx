@@ -27,8 +27,9 @@ import type { ActivityGroup, ActivityItem } from './types'
 const WINDOWS = ['24h', '7d', '30d'] as const
 const PAGE = 50
 
-/** A listed destination is already known to be bad: saying it was not you changes nothing. */
-const canReport = (r: ActivityItem) => !r.reported && r.type !== 'listed'
+/** A listed destination is already known to be bad: saying it was not you changes nothing. What the AI noticed is a row of the box,
+ *  not an act somebody can disown: its incident asks whether it is expected. */
+const canReport = (r: ActivityItem) => !r.reported && r.type !== 'listed' && r.type !== 'noticed'
 
 function Sentence({ r, story }: { r: ActivityItem; story: string }) {
   const { t } = useTranslation('logs')

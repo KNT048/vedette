@@ -53,7 +53,7 @@ export const AiConfigView = z.object({
   reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
   research_mode: ResearchMode,
   research_old_box_only: z.boolean().describe('A CVE published more than 24 months ago is researched from the box\'s own data only (its record digest and the excerpts of the pages it read), never with web search or fetch; an answer that data cannot support stays undecided. Default true; false: every CVE may use the web'),
-  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Check with AI" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
+  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person\'s "Check with AI" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
   run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000'),
   repeat_limit: z.number().int().nullable().describe('Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5'),
   hourly_limit: z.number().int().nullable().describe('Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000'),
@@ -62,6 +62,8 @@ export const AiConfigView = z.object({
   paused: z.object({ at: iso, tokens: z.number().int(), limit: z.number().int() }).nullable().describe('Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run'),
   research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
   research_estimates: z.record(ResearchMode, ResearchEstimate).describe('Tokens one research takes in each mode, never money'),
+  logs_ai: z.boolean().describe('The AI may read log lines: it watches them, checks incidents and answers questions from them. Default true'),
+  logs_ai_notice: z.boolean().describe('The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)'),
 })
 export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().describe('Any whole number of tokens; null = unlimited'), redact_pii: z.boolean(),
   auto_read: z.boolean().optional().describe('Absent: unchanged'), daily_reads: z.number().int().min(1).max(5000).optional().describe('Absent: unchanged'),
@@ -70,11 +72,12 @@ export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().i
   run_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
   repeat_limit: z.number().int().min(1).max(1000).nullable().optional().describe('Absent: unchanged; null: off'),
   hourly_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
-  conversation_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off') })
+  conversation_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
+  logs_ai: z.boolean().optional().describe('Absent: unchanged') })
 
 export const Usage = z.object({
   tier: AiTier, monthly_budget: z.number().nullable().describe('null = unlimited'),
-  today: z.object({ input: z.number(), output: z.number(), total: z.number() }),
+  today: z.object({ input: z.number(), output: z.number(), total: z.number() }).describe('input and output as the provider reported them; total as the budget counts them: input read from its cache counts one tenth'),
   month: z.object({ input: z.number(), output: z.number(), total: z.number() }).describe('This calendar month in the box time zone: what the budget counts'),
   by_skill: z.array(z.object({ skill: z.string(), runs: z.number(), tokens: z.number() })),
   downgrades: z.array(z.object({ id: z.string(), ts: iso, from: AiTier, to: AiTier, reason: z.string() })),
@@ -169,12 +172,52 @@ export const ExplainResult = z.object({
 })
 export const FetchedSource = z.object({ kind: z.enum(['advisory', 'github', 'rss']), title: z.string(), url: z.string(), status: z.enum(['ok', 'failed']), note: z.string() })
 export const NewsResult = z.object({ cve: z.string(), generated_at: iso, sources: z.array(FetchedSource), lines: z.array(z.string()), citations: z.array(Citation), model: z.string(), profile: z.string(), tokens: Tokens })
-export const DigestItem = z.object({ severity: z.enum(['high', 'medium', 'info']), title: z.string(), evidence: z.array(z.string()), recommendation: z.string(), asset_id: z.string().optional() })
-export const LogDigest = z.object({
-  tier: AiTier, generated_at: iso, cadence: z.string(), summary: z.string(), items: z.array(DigestItem), tool_calls: z.array(ToolCall), model: z.string(), profile: z.string(), tokens: Tokens,
-  empty: z.boolean().describe('true = no log events to summarize yet; AI not called, no tokens spent'),
-  memories_suggested: z.number().int().min(0).describe('memories the AI suggested while making this digest (0 when read back); they wait for an administrator (S-AI-7)'),
+
+// ---- The AI on the logs (S-AI-4, S-ALERT-3): it watches what is new and checks incidents. It reads masked lines, never acts, and never
+// says that something is fine.
+/** Why the AI does not look at the logs now. */
+export const LogStop = z.enum(['off', 'no_model', 'internal_only', 'skill_off', 'logs_off', 'no_source', 'untested', 'not_good_enough', 'too_slow', 'reads_too_little', 'paused', 'budget', 'model_failing'])
+export const LogStopped = z.object({ code: LogStop, since: iso.nullable(), text: z.string().describe('One sentence of the box for a person: why, and what to do') })
+/** A stored line the AI rests a statement on. */
+export const LogRef = z.object({ ref: z.string().describe('What GET /logs/lines takes'), at: iso, source: z.string() })
+export const LogNoticedWhat = z.enum(['break_in', 'takeover', 'data_leaving', 'malware', 'logging_off', 'unconfirmed_change', 'policy', 'fault', 'nothing'])
+export const LogNote = z.object({
+  id: z.string(), at: iso, state: z.enum(['done', 'failed']), by: z.string().nullable().describe('The person who pressed "Look now"; null: the box looked by itself'),
+  read: z.number().int().min(0).describe('New things the look had before it'), sources: z.array(z.string()).describe('Names of the sources they came from'),
+  call: z.enum(['now', 'today', 'no']).nullable(), what: LogNoticedWhat.nullable(),
+  says: z.string().describe('What the AI thinks, in its own words (at most 300 characters); shown as the AI\'s, never sent anywhere'),
+  innocent: z.string().describe('The harmless explanation the AI sees; empty: none'), not_checked: z.array(z.string()),
+  lines: z.array(LogRef), who: z.string().nullable().describe('Whom it is about, taken by the box from the lines'),
+  outcome: z.enum(['told', 'known', 'resolved', 'expected', 'limit', 'no_line']).nullable().describe('What came of it: told = part of an incident; the others say why nothing new was told; null: it called nobody'),
+  outcome_text: z.string().describe('The same as one sentence of the box'),
+  story: z.string().nullable().describe('/incidents/<story> opens the incident it is part of'),
+  tried_to_instruct: z.boolean().describe('A line in this look held words addressed to an AI'), withheld: z.number().int().min(0).describe('Lines a rule of the company kept from the AI'),
+  reason: z.string().describe('failed: why, as one sentence'), model: z.string(), tokens: z.number().int().describe('Charged tokens: cached input counts one tenth'),
 })
+export const LogWatch = z.object({
+  on: z.boolean().describe('The switch "Let the AI read log lines"'), stopped: LogStopped.nullable(), busy: z.boolean().describe('A look is running, or starts in a moment because a person asked for it'),
+  retry: z.object({ reason: z.string().describe('Why, as one sentence'), at: iso }).nullable().describe('The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that'),
+  held_back: z.number().int().min(0).describe('Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes'),
+  last: z.object({ at: iso, read: z.number().int().min(0), called: z.boolean() }).nullable().describe('The last finished look'),
+  waiting: z.number().int().min(0).describe('New things that wait for the next look'), next_at: iso.nullable(),
+  looks_today: z.number().int().min(0), looks_a_day: z.number().int().min(0).describe('How many this month\'s budget allows a day now'), tokens_a_month: z.number().int().min(0).describe('What watching takes a month at this pace'),
+  model: z.string().nullable(), notes: z.array(LogNote), total: z.number().int().min(0),
+})
+export const LogCheckResult = z.object({
+  at: iso, verdict: z.enum(['attack', 'likely', 'unclear']).nullable().describe('null: the incident asks a question, and the AI only says what the logs show about it'),
+  found_nothing: z.boolean().describe('With unclear: it read everything it asked for and found nothing that shows an attack (no proof that there was none)'),
+  text: z.string().describe('At most two sentences of the AI'), points: z.array(z.object({ text: z.string(), lines: z.array(LogRef) })), not_checked: z.array(z.string()),
+  after: z.number().int().min(0).describe('Steps that came after this check'), model: z.string(), tokens: z.number().int(),
+})
+export const LogCheck = z.object({
+  state: z.enum(['none', 'waiting', 'running', 'done', 'failed']), stopped: LogStopped.nullable(), due_at: iso.nullable(), result: LogCheckResult.nullable(),
+  reason: z.string().describe('failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty'),
+  noticed: z.array(z.object({ key: z.string().describe('The step of the incident'), says: z.string(), lines: z.array(LogRef), at: iso })).describe('What the AI thought at the steps it noticed itself'),
+})
+export const LogModelTest = z.object({
+  state: z.enum(['not_run', 'running', 'passed', 'failed', 'too_slow', 'reads_too_little']), at: iso.nullable(),
+  caught: z.number().int().min(0), attacks: z.number().int().min(0), false_calls: z.number().int().min(0), ordinary: z.number().int().min(0), text: z.string().describe('The result as one sentence, with what to do'),
+}).describe('Is this model good enough to watch the logs: break-ins it called and ordinary days it left alone, of a small test')
 
 // ---- AI harness (S-AI-7): rules, memory, skills, knowledge, hooks (connections moved to core)
 export const BuiltinRule = z.object({ id: z.string(), text: z.string() })
@@ -183,7 +226,7 @@ export const RuleInput = z.object({ text: z.string().min(3).max(300), jobs: z.ar
 export const RulesView = z.object({ builtin: z.array(BuiltinRule), custom: z.array(Rule) })
 
 export const MemoryEntry = z.object({ id: z.string(), text: z.string(), source: z.enum(['ai', 'user']), created_at: iso, last_used_at: iso.nullable(), enabled: z.boolean() })
-export const MemorySuggestion = z.object({ id: z.string(), text: z.string(), created_at: iso, evidence: z.string().describe('Where the AI noticed this, for example "From the log summary of 7 Nov"') })
+export const MemorySuggestion = z.object({ id: z.string(), text: z.string(), created_at: iso, evidence: z.string().describe('Where the AI noticed this, for example "From a question in Ask AI"') })
 export const MemoryView = z.object({ suggest_enabled: z.boolean(), items: z.array(MemoryEntry), suggestions: z.array(MemorySuggestion) })
 export const MemoryInput = z.object({ text: z.string().min(3).max(300) })
 export const MemoryPatch = z.object({ text: z.string().min(3).max(300).optional(), enabled: z.boolean().optional() })
@@ -276,6 +319,11 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/cve/{id}/cached', summary: 'Previously generated explanation and news for a CVE', stories: ['S-AI-2', 'S-AI-3'], role: 'viewer', params: z.object({ id: cve }), response: CachedCve, example: { params: { id: 'CVE-2022-27593' } } },
   { method: 'post', path: '/ai/cve/{id}/explain', summary: 'Ask my AI: four answers about a CVE in terms of my devices', stories: ['S-AI-2'], role: 'operator', params: z.object({ id: cve }), response: ExplainResult },
   { method: 'post', path: '/ai/cve/{id}/news', summary: 'Box fetches advisories/PoC/RSS for a CVE, then the AI summarizes them', stories: ['S-AI-3'], role: 'operator', params: z.object({ id: cve }), response: NewsResult },
-  { method: 'get', path: '/ai/logs/digest', summary: 'AI log digest for the selected tier (null = none generated yet; no AI call, INV-6)', stories: ['S-AI-4'], role: 'viewer', response: z.object({ digest: LogDigest.nullable() }) },
-  { method: 'post', path: '/ai/logs/digest', summary: 'Regenerate the log digest now', stories: ['S-AI-4'], role: 'operator', response: z.object({ digest: LogDigest }) },
+  { method: 'get', path: '/ai/logs/watch', summary: 'The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest first', stories: ['S-AI-4'], role: 'viewer', query: z.object({ offset: z.coerce.number().int().min(0).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }), response: LogWatch },
+  { method: 'post', path: '/ai/logs/watch', summary: 'Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an hour', stories: ['S-AI-4'], role: 'operator', response: LogWatch },
+  { method: 'get', path: '/ai/logs/checks/{story}', summary: 'What the AI found when it checked an incident of kind access, by its story', stories: ['S-ALERT-3', 'S-AI-4'], role: 'viewer', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
+  { method: 'post', path: '/ai/logs/checks/{story}', summary: 'Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429 rate_limited past 6 an hour', stories: ['S-ALERT-3', 'S-AI-4'], role: 'operator', params: z.object({ story: z.string().min(1).max(96) }), response: LogCheck },
+  { method: 'get', path: '/ai/logs/test', summary: 'The test of the models that would watch the logs, by profile', stories: ['S-AI-4'], role: 'viewer', response: z.object({ profiles: z.record(z.string(), LogModelTest) }) },
+  { method: 'post', path: '/ai/logs/test/{profile}', summary: 'Test again whether this model is good enough to watch the logs (about 60,000 tokens)', stories: ['S-AI-4'], role: 'admin', params: z.object({ profile: z.string() }), response: LogModelTest },
+  { method: 'post', path: '/ai/logs/notice', summary: 'Close the notice that the AI now reads log lines; turn_off also switches that off', stories: ['S-AI-4'], role: 'admin', body: z.object({ turn_off: z.boolean() }), response: AiConfigView },
 ])

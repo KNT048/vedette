@@ -41,6 +41,20 @@ func (s *Service) sourceNames(ctx context.Context) (map[string]string, map[strin
 	return names, pol, nil
 }
 
+// parseRef reads a reference to a line (lineRef).
+func parseRef(ref string) (id int64, source string, at time.Time, ok bool) {
+	f := strings.Split(ref, ".")
+	if len(f) != 3 || f[1] == "" {
+		return 0, "", time.Time{}, false
+	}
+	id, err1 := strconv.ParseInt(f[0], 10, 64)
+	ms, err2 := strconv.ParseInt(f[2], 10, 64)
+	if err1 != nil || err2 != nil || id <= 0 || ms <= 0 {
+		return 0, "", time.Time{}, false
+	}
+	return id, f[1], time.UnixMilli(ms).UTC(), true
+}
+
 // Lines returns the stored lines that the references name (GET /logs/lines), in the order asked; one that is no longer kept is left out.
 func (s *Service) Lines(ctx context.Context, refs string) ([]Event, error) {
 	bad := apierr.New(400, "bad_ref", "That is not a reference to a log line.")
@@ -54,20 +68,14 @@ func (s *Service) Lines(ctx context.Context, refs string) ([]Event, error) {
 	}
 	out := []Event{}
 	for _, ref := range parts {
-		f := strings.Split(ref, ".")
-		if len(f) != 3 || f[1] == "" {
+		id, source, at, ok := parseRef(ref)
+		if !ok {
 			return nil, bad
 		}
-		id, err1 := strconv.ParseInt(f[0], 10, 64)
-		ms, err2 := strconv.ParseInt(f[2], 10, 64)
-		if err1 != nil || err2 != nil || id <= 0 || ms <= 0 {
-			return nil, bad
-		}
-		at := time.UnixMilli(ms).UTC()
-		if p, ok := pol[f[1]]; ok && at.Before(s.now().Add(-p.keep())) { // past its time, the purge has not come yet
+		if p, ok := pol[source]; ok && at.Before(s.now().Add(-p.keep())) { // past its time, the purge has not come yet
 			continue
 		}
-		got, err := s.readMatches(ctx, s.cfg.Volume.Reader(), "id = ? AND source_id = ? AND ts = ?", []any{id, f[1], store.FormatTS(at)}, 1, names)
+		got, err := s.readMatches(ctx, s.cfg.Volume.Reader(), "id = ? AND source_id = ? AND ts = ?", []any{id, source, store.FormatTS(at)}, 1, names)
 		if err != nil {
 			return nil, fmt.Errorf("logs: reading lines: %w", err)
 		}

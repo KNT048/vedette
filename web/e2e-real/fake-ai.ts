@@ -1,7 +1,7 @@
 // A stand-in model for the ai specs on the real backend: an OpenAI-compatible server (Chat Completions) on loopback, so the success path of every
 // AI job can run with no provider key and nothing leaving the machine (PRIVACY flow 3). A profile "inside your network" may reach loopback
 // (modules/ai/provider IsInternalAddr), so the box dials it like a local Ollama. It answers by what the box asked for, never by chance:
-// the JSON of the response_format schema the job names (explain_cve, log_digest, cve_news, finding_brief, probe), one read-only tool call
+// the JSON of the response_format schema the job names (explain_cve, cve_news, finding_brief, probe), one read-only tool call
 // when tools are offered and no tool result came back yet, else plain text. The model named FAIL answers 500 (a broken primary, for the
 // fallback). Every request is kept in `calls` so a test can count them and read what the box sent.
 import { createServer, type Server } from 'node:http'
@@ -12,14 +12,13 @@ export const FAIL = 'm-fail'
 export const SAY = {
   why: 'The feed entry names a product that runs on one matching device, so it is worth patching first.',
   ask: ['The box lists the devices the read-only tool returned.', 'Check which of them still need approval.'],
-  digest: 'The logs of the last day hold nothing unusual from the one source that sends them.',
 }
 
 export interface FakeCall { model: string; auth: string | null; schema: string | null; tools: string[]; text: string; toolResult: boolean }
 export interface FakeAI {
   base: string
   calls: FakeCall[]
-  /** A fact the answer suggests the box remember (a "Remember:" line of an answer, the "remember" list of a digest), when the box asks for one. */
+  /** A fact the answer suggests the box remember (a "Remember:" line of an answer), when the box asks for one. */
   remember: string | null
   server: Server
 }
@@ -37,11 +36,6 @@ function answer(f: FakeAI, req: Req): { content: string | null; tool?: string; f
   switch (schema?.name) {
     case 'explain_cve':
       return { content: JSON.stringify({ answers: [{ key: 'affected', text: SAY.why, refs: [] }, { key: 'fix', text: 'Update to the fixed version the vendor names.', refs: [] }, { key: 'workaround', text: 'Keep the device off the Internet until it is patched.', refs: [] }, { key: 'urgency', text: 'Look for sign-ins nobody expected.', refs: [] }] }), finish: 'stop' }
-    case 'log_digest': {
-      const d: Record<string, unknown> = { summary: SAY.digest, items: [{ severity: 'info', title: 'One source sends logs', evidence: ['A few lines arrived from the test source.'], recommendation: 'Nothing to do now.' }] }
-      if (schema.schema?.properties && 'remember' in schema.schema.properties) d.remember = f.remember ? [f.remember] : []
-      return { content: JSON.stringify(d), finish: 'stop' }
-    }
     case 'cve_news':
       return { content: JSON.stringify({ exploited: 'The exploited list says so.', public_exploit: 'No public code appears in the sources.', workaround: 'The sources do not give one.', other: [] }), finish: 'stop' }
     case 'finding_brief':

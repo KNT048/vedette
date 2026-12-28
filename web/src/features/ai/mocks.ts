@@ -3,7 +3,7 @@
 import { delay, http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
-import { collection, dataMode, newId, nowIso } from '@/mocks/db'
+import { collection, newId, nowIso } from '@/mocks/db'
 import { AI_JOBS, aiAssignStore, aiAvailable, aiCandidates, aiConfigStore, aiProfilesStore, aiProfileUsable, aiRunsStore, assetsStore, findingsStore, isOn, recordAiRun } from '@/mocks/stores'
 import type { AiAssign, AiJob, AiProfile as StoredProfile } from '@/mocks/stores'
 import { answerQuestion, boxApart } from './ask'
@@ -11,8 +11,9 @@ import { activeDefs, memorySettings, memoryStore, rejectedTexts, runHooks, skill
 import { harnessHandlers } from './harness-mocks'
 import { activityHandlers, recordActivity } from './activity'
 import { askConnectionHandlers } from './askConnectionsMock'
+import { aiLogsStore, logAiHandlers, logNoticeShown, logsNoticeHandler } from './logMocks'
 import type { ActivityInput } from './activity'
-import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, DigestItem, ExplainResult, FetchedSource, LogDigest, NewsResult, ProfileInput, ToolCall, Usage, AskProgress, AskSuggestion } from './types'
+import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, ExplainResult, FetchedSource, NewsResult, ProfileInput, Usage, AskProgress, AskSuggestion } from './types'
 import { fmtDate } from '@/lib/format'
 
 interface Kev { cve: string; vendor: string; product: string; name: string; description: string; required_action: string; links: string[]; date_added: string; ransomware: boolean; has_template: boolean }
@@ -21,7 +22,6 @@ const CVE_RE = /^CVE-\d{4}-\d{4,}$/i
 const DAY = 864e5
 const fmtDay = (iso: string) => fmtDate(iso) // one date format
 const num = (n: number) => n.toLocaleString('en-US')
-const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
 
 const ESTIMATES: AiConfigView['tier_estimates'] = { min: 10_000, med: 60_000, max: null }
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -125,7 +125,8 @@ export const autoReadOn = () => autoReads.get().on
 const view = (): AiConfigView => { const c = aiConfigStore.get(); const autoRead = autoReads.get(); return { configured: c.configured, tier: c.tier, monthly_budget: c.monthly_budget, month_used: monthTokens(), renews_on: isoDate(renewsOn()), redact_pii: c.redact_pii, tier_estimates: ESTIMATES, jobs_ready: jobsReady(),
   auto_read: autoRead.on, daily_reads: autoRead.daily, reads_today: Math.min(autoRead.today, autoRead.daily),
   research_mode: research.get().mode, research_share: research.get().share, research_old_box_only: research.get().oldBoxOnly !== false, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
-  run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, conversation_limit: aiLimitsStore.get().conversation_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused } }
+  run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, conversation_limit: aiLimitsStore.get().conversation_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused,
+  logs_ai: aiLogsStore.get().on, logs_ai_notice: logNoticeShown() } }
 
 /** `configured` (shared with other modules) = at least one usable profile; provider/model/key mirror the first usable profile. */
 function syncConfig() {
@@ -133,7 +134,7 @@ function syncConfig() {
   aiConfigStore.update((c) => ({ ...c, configured: !!first, provider: first ? (first.kind === 'custom' ? 'openai-compatible' : first.kind) : c.provider, base_url: first?.base_url ?? c.base_url, model: first?.model ?? '', key_last4: first?.key_last4 ?? null }))
 }
 
-const JOB_NAME: Record<AiJob, string> = { 'explain-finding': 'explaining findings', 'mitigation-config': 'writing mitigation configs', 'cve-news': 'CVE news', 'log-digest': 'log summaries', 'log-investigate': 'log investigation', 'ask-my-data': 'asking your data', 'weekly-report': 'the weekly report', 'pdpl-assessment': 'the data protection assessment', 'translate-advisory': 'translating advisories', 'response-plan': 'response plans', 'research-cves': 'researching CVEs' }
+const JOB_NAME: Record<AiJob, string> = { 'explain-finding': 'explaining findings', 'mitigation-config': 'writing mitigation configs', 'cve-news': 'CVE news', 'log-digest': 'AI watch', 'log-investigate': 'AI check', 'ask-my-data': 'asking your data', 'weekly-report': 'the weekly report', 'pdpl-assessment': 'the data protection assessment', 'translate-advisory': 'translating advisories', 'response-plan': 'response plans', 'research-cves': 'researching CVEs' }
 function notReady(job: AiJob) {
   if (!isOn('ai')) return fail(409, 'ai_unavailable', 'The AI assistant module is off. Turn it on in Settings, Modules.')
   if (!aiConfigStore.get().configured) return fail(409, 'ai_unavailable', 'No AI profile is set up. An administrator adds one in Settings, AI assistant.')
@@ -241,7 +242,7 @@ function checkAssign(b: Partial<Assignments>): Response | Assignments {
   return { internal_only: internalOnly, jobs }
 }
 const FAST = /haiku|mini|luna|flash|lite|nano|\b[1-9]b\b|:[1-9]b\b/i
-const BATCH: AiJob[] = ['log-digest', 'translate-advisory', 'cve-news', 'weekly-report']
+const BATCH: AiJob[] = ['translate-advisory', 'cve-news', 'weekly-report']
 /** Suggestion: a fast model for bulk jobs, a strong model for jobs that need reasoning; internal-data jobs prefer an internal profile, public-data jobs prefer the cloud. */
 function suggest(internalOnly: boolean): Assignments {
   const profiles = aiProfilesStore.get()
@@ -295,8 +296,6 @@ function suggestions(): AskSuggestion[] {
   if (assets.some((a) => !a.approved)) out.push({ key: 'review_devices', device: '' })
   return out.slice(0, 3)
 }
-const digests = collection<Record<string, LogDigest>>('ai_log_digests', () => ({}))
-
 const vulnOf = (id: string) => vulns.find((v) => v.cve === id.toUpperCase())
 const kevKey = (v: Kev) => `${v.vendor.toLowerCase()}|${v.product.toLowerCase()}`
 
@@ -346,37 +345,12 @@ function buildNews(v: Kev): Omit<NewsResult, 'generated_at' | 'model' | 'profile
   return { cve: v.cve, sources, lines, citations: sources.filter((s) => s.status === 'ok').map((s) => ({ title: s.title, url: s.url })) }
 }
 
-function buildDigest(tier: AiTier): Omit<LogDigest, 'generated_at' | 'model' | 'profile' | 'tokens'> {
-  // the same words as the box (modules/ai/logdigest.go digestCadence): every digest is made when someone asks
-  const cadence = tier === 'min' ? 'A short summary of the most serious points, made when you ask' : tier === 'med' ? 'A full summary of new kinds of line, spikes and bad connections, made when you ask' : 'A full summary made when you ask, with the AI checking points through read-only tools (what the logs counted for an address, devices, threat feeds, the exploited list)'
-  // Clean install: no log source has sent anything yet, so there is nothing to summarise; no AI call, no tokens spent.
-  if (dataMode() === 'clean') return { tier, cadence, empty: true, summary: 'There are no log events to summarise yet. Add a log source on the Logs page; once events arrive, the summary appears here.', items: [], tool_calls: [], memories_suggested: 0 }
-  const as = assetsStore.get()
-  const nm = (id: string, fb: string) => as.find((a) => a.id === id)?.hostname ?? fb
-  const ipOf = (id: string, fb: string) => as.find((a) => a.id === id)?.ip ?? fb
-  const unapproved = as.filter((a) => !a.approved)
-  const rdp: DigestItem = { severity: 'high', title: `${nm('a-srvad', 'SRV-AD')} is under RDP password guessing from 103.75.190.12`, asset_id: 'a-srvad', evidence: [`EventID 4625 ${nm('a-srvad', 'SRV-AD')} user=administrator src=103.75.190.12 (1,240 times in the last hour)`], recommendation: 'Close port 3389 to the Internet, allow RDP only through the VPN and lock accounts after 5 failures.' }
-  const tor: DigestItem = { severity: 'high', title: `${nm('a-pc03', 'PC-ACCOUNTS-03')} connects to an IP on the bad list`, asset_id: 'a-pc03', evidence: [`FW-HQ allow ${ipOf('a-pc03', '192.168.10.103')} -> 185.220.101.47:443 (Tor exit node), 14 times`], recommendation: 'Isolate the device from the network, scan for malware and change the passwords used on it.' }
-  const cam: DigestItem = { severity: 'medium', title: `${nm('a-cam01', 'CAM-GATE')} outbound traffic spiked`, asset_id: 'a-cam01', evidence: [`${ipOf('a-cam01', '192.168.20.11')} -> 45.148.10.95:80, 4.2 GB in 6 hours (normally about 120 MB)`], recommendation: 'Change the camera default password and block it from the Internet; the destination 45.148.10.95 is on the bad IP list.' }
-  // the blocked hit of the logs mock (b-3): the box tells the AI it was a blocked attempt, so the AI does not call it a connection
-  const tried: DigestItem = { severity: 'medium', title: '192.168.10.157 tried to reach 45.148.10.95; FW-HQ blocked it', evidence: ['FW-HQ deny 192.168.10.157 -> 45.148.10.95 (ET Open compromised, IPsum), a blocked attempt'], recommendation: 'Nothing got through, but a device that tries to reach a listed address may be infected: find out what on 192.168.10.157 made the request.' }
-  const fresh: DigestItem = { severity: 'info', title: `${plural(unapproved.length, 'new unapproved device')} in 7 days`, evidence: unapproved.map((a) => `DHCP ${a.ip} mac=${a.mac ?? 'unknown'} (${a.hostname ?? 'no name'})`), recommendation: 'Open Devices to approve or mark as unknown.' }
-  const items = tier === 'min' ? [rdp, tor] : tier === 'med' ? [rdp, tor, cam, tried, ...(unapproved.length ? [fresh] : [])] : [{ ...rdp, recommendation: `${rdp.recommendation} Checked: no successful logon (4624) from this IP within ±1 hour.` }, tor, cam, tried, ...(unapproved.length ? [fresh] : [])]
-  const tool_calls: ToolCall[] = tier === 'max' ? [
-    { tool: 'events_around', args: '{"ip": "103.75.190.12", "window": "±1h"}', result: '1,240 events 4625, 0 events 4624' },
-    { tool: 'lookup_ioc', args: '{"value": "185.220.101.47"}', result: 'Tor exit node, score 0.92, should be blocked' },
-    { tool: 'search_assets', args: '{"ip": "192.168.20.11"}', result: '1 device: CAM-GATE (Hikvision)' },
-  ] : []
-  const high = items.filter((i) => i.severity === 'high').length
-  return { tier, cadence, empty: false, summary: `${plural(items.length, 'point')} worth a look, ${high} high. Handle the first two today.`, items, tool_calls, memories_suggested: 0 }
-}
-const DIGEST_TOKENS: Record<AiTier, [number, number]> = { min: [2100, 420], med: [4800, 900], max: [9600, 2300] }
-const nameOfJob = (job: AiJob) => aiCandidates(job)[0]
-
 export const handlers = [
   ...harnessHandlers,
   ...activityHandlers,
   ...askConnectionHandlers,
+  ...logAiHandlers,
+  logsNoticeHandler(view),
   http.get(`${API}/ai/config`, () => guard('viewer') ?? HttpResponse.json(view())),
   http.post(`${API}/ai/pause/resume`, () => {
     const denied = guard('admin'); if (denied) return denied
@@ -395,6 +369,7 @@ export const handlers = [
     if (b.research_mode !== undefined && !['economy', 'balanced', 'thorough'].includes(b.research_mode)) return fail(400, 'invalid_research_mode', 'Pick a research mode: economy, balanced or thorough.')
     if (b.research_share !== undefined && (!Number.isInteger(b.research_share) || b.research_share < 1 || b.research_share > 100)) return fail(400, 'invalid_research_share', 'The research share must be a whole percent from 1 to 100.')
     aiConfigStore.update((c) => ({ ...c, tier: b.tier as AiTier, monthly_budget: cap, redact_pii: b.redact_pii !== false }))
+    aiLogsStore.update((l) => ({ ...l, on: b.logs_ai ?? l.on }))
     research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share, oldBoxOnly: b.research_old_box_only ?? r.oldBoxOnly }))
     for (const k of ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const) {
       const v = b[k]
@@ -627,37 +602,5 @@ export const handlers = [
     const res: NewsResult = { ...news0, generated_at: nowIso(), model: c.profile!.model, profile: c.profile!.name, tokens: { input: tin, output: tout } }
     news.update((m) => ({ ...m, [v.cve]: res }))
     return HttpResponse.json(res)
-  }),
-
-  http.get(`${API}/ai/logs/digest`, () => {
-    const denied = guard('viewer'); if (denied) return denied
-    if (!aiAvailable('log-digest')) return notReady('log-digest')
-    const tier = aiConfigStore.get().tier
-    const stored = digests.get()[tier]
-    if (stored) return HttpResponse.json({ digest: stored })
-    const [i, o] = DIGEST_TOKENS[tier]
-    const d = buildDigest(tier)
-    const p = nameOfJob('log-digest')!
-    return HttpResponse.json({ digest: { ...d, generated_at: new Date(Date.now() - (d.empty ? 0 : 36e5)).toISOString(), model: p.model, profile: p.name, tokens: d.empty ? { input: 0, output: 0 } : { input: i, output: o } } })
-  }),
-
-  http.post(`${API}/ai/logs/digest`, () => {
-    const denied = guard('operator'); if (denied) return denied
-    if (!aiAvailable('log-digest')) return notReady('log-digest')
-    const tier0 = aiConfigStore.get().tier
-    if (buildDigest(tier0).empty) {
-      const p = nameOfJob('log-digest')!
-      return HttpResponse.json({ digest: { ...buildDigest(tier0), generated_at: nowIso(), model: p.model, profile: p.name, tokens: { input: 0, output: 0 } } satisfies LogDigest })
-    }
-    const [i, o] = DIGEST_TOKENS[tier0]
-    const c = runJob('log-digest', i, o, `tier ${tier0}`, { input: `digest tier ${tier0}`, output: JSON.stringify(buildDigest(tier0)), summary: 'Log digest regenerated', tools: [{ name: 'query_logs', access: 'read', args: `tier=${tier0}` }] }); if (c.error) return c.error
-    const t = aiConfigStore.get().tier // may have just been lowered
-    const d: LogDigest = { ...buildDigest(t), generated_at: nowIso(), model: c.profile!.model, profile: c.profile!.name, tokens: { input: i, output: o } }
-    digests.update((m) => ({ ...m, [t]: d }))
-    // memory suggestions (S-AI-7): only while allowed, never the same text twice; the stored digest reads back 0
-    const fact = 'SRV-AD receives RDP only through the VPN.'
-    const fresh = memorySettings.get().suggest_enabled && !suggestionsStore.get().some((x) => x.text === fact) && !memoryStore.get().some((x) => x.text === fact) && !rejectedTexts.get().includes(fact)
-    if (fresh) suggestionsStore.update((l) => [...l, { id: newId('sg'), text: fact, created_at: nowIso(), evidence: `From the log summary of ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` }])
-    return HttpResponse.json({ digest: { ...d, memories_suggested: fresh ? 1 : 0 } })
   }),
 ]

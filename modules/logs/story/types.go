@@ -20,6 +20,7 @@ const (
 	RowReport  = "report"  // a person said "this was not us" about an activity row (Report)
 	RowAnswer  = "answer"  // a person answered the question of a story, or closed its incident (Answer)
 	RowLearned = "learned" // a source has been read for as long as it takes to know what is usual
+	RowNoticed = "noticed" // the AI noticed something in stored lines (Noticed): the fields of the row are those of the line, never the AI's
 )
 
 // Row is one stored event: a line read as an event, many alike folded into one, or something the box noted itself.
@@ -50,11 +51,41 @@ type Row struct {
 	// ReportedType and ReportedAt are the type and time of that row, when it is still stored.
 	ReportedType string
 	ReportedAt   time.Time
-	Answer       *Answer // RowAnswer
+	Answer       *Answer  // RowAnswer
+	Noticed      *Noticed // RowNoticed
 }
 
 // MaxTried is how many of the names tried a row keeps.
 const MaxTried = 5
+
+// Noticed is what the AI says about a stored line. Who it is about and from where are the fields of the row, taken by the box from that
+// line. It is the weakest of all rows: it raises a story to high at most, teaches the rules nothing about what is usual, and the first
+// step of medium or higher that a rule reads takes over the title and the person.
+type Noticed struct {
+	Story string `json:"story,omitempty"` // the story it belongs to (a check of an incident); "": the rules decide
+	What  string `json:"what"`            // break_in, takeover, data_leaving, malware, logging_off; "" for a line that belongs
+	Level Level  `json:"level,omitempty"` // LevelMedium or LevelHigh; LevelNone, only with Story: a line that belongs to it
+	Run   string `json:"run"`             // the run of the AI that says so (ai_log_run)
+	Lines int    `json:"lines,omitempty"` // how many lines it rests on, in all sources
+	About string `json:"about,omitempty"` // the source a finding with no person is about: its rows of other sources join there
+	Via   string `json:"via,omitempty"`   // the source at the address its person came from: a device that sends its log
+	// Account and Addr are whom it is about (Engine.Whom), kept with the row: its line can say another address than its story, the one a
+	// VPN handed out for the session.
+	Account string     `json:"account,omitempty"`
+	Addr    netip.Addr `json:"addr,omitzero"`
+	// Shows are the accounts that got in or changed something in its lines, and the addresses of the internet they did it from: a later
+	// finding of the same that shows more is not the same.
+	Shows []string `json:"shows,omitempty"`
+	// Told is when the box took the finding and Opens that no story of the person was live then: what bounds how many it opens a day.
+	Told  time.Time `json:"told,omitzero"`
+	Opens bool      `json:"opens,omitempty"`
+}
+
+// What a finding shows (Noticed.Shows) starts with one of these.
+const (
+	ShowsAccount = "account " // an account, as the rules compare them
+	ShowsFrom    = "from "    // an address of the internet
+)
 
 // Listed is the destination of a RowListed. From is the inside address that reached it.
 type Listed struct {
@@ -127,7 +158,7 @@ type Story struct {
 
 	First   time.Time `json:"first"`
 	Last    time.Time `json:"last"`
-	Weighty time.Time `json:"weighty,omitzero"` // the latest step of LevelMedium or higher
+	Weighty time.Time `json:"weighty,omitzero"` // when the latest step of LevelMedium or higher was told (Step.News)
 
 	// Once: a story that is told once and, when a person closed it, not again.
 	Once bool `json:"once,omitempty"`
@@ -143,6 +174,14 @@ type Story struct {
 
 	// State is what the rules remember about the story; nobody else reads it.
 	State State `json:"state"`
+}
+
+// Latest is when something last happened to the story: its last line, or a finding told later than its lines. A story lives from then.
+func (s *Story) Latest() time.Time {
+	if s.Weighty.After(s.Last) {
+		return s.Weighty
+	}
+	return s.Last
 }
 
 // Limits of a story.
@@ -164,8 +203,10 @@ type Step struct {
 	Account  string     `json:"account,omitempty"`
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`
-	Line     int64      `json:"line,omitempty"` // a stored line that shows it; 0: not saved
-	LineAt   time.Time  `json:"line_at,omitzero"`
+	// News is when what is new in the step was told, when that is later than At (toldAt): what counts after a person resolved.
+	News   time.Time `json:"news,omitzero"`
+	Line   int64     `json:"line,omitempty"` // a stored line that shows it; 0: not saved
+	LineAt time.Time `json:"line_at,omitzero"`
 	// Tell: worth a message by itself, although the story was told before.
 	Tell bool `json:"tell,omitempty"`
 }
@@ -175,6 +216,7 @@ const (
 	AskSignin  = "signin"  // was this sign-in you, or your IT provider?
 	AskScan    = "scan"    // is this computer meant to look at the others?
 	AskLearned = "learned" // do you know all of these?
+	AskNoticed = "noticed" // is this expected? (a story that only the AI's findings opened)
 )
 
 // Question is the one thing a story asks.
@@ -184,6 +226,7 @@ type Question struct {
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`
 	Class    string     `json:"class,omitempty"`
+	What     string     `json:"what,omitempty"` // AskNoticed: Noticed.What
 	At       time.Time  `json:"at"`
 }
 
@@ -314,18 +357,21 @@ type HabitUse struct {
 // Link ties what is seen now to who is behind it.
 type Link struct {
 	Kind     string     `json:"kind"`
-	Key      string     `json:"key"`   // LinkVPN: the office address; LinkSigned: source and account
+	Key      string     `json:"key"`   // LinkVPN: the office address; LinkSigned: source and account; LinkWas: the office address and Since
 	Value    netip.Addr `json:"value"` // the address the person came from
 	Who      string     `json:"who"`
 	SourceID string     `json:"source_id"`
 	At       time.Time  `json:"at"` // the latest line that showed it
-	Gone     bool       `json:"-"`  // to forget
+	// Since is when the person got the address (LinkVPN; zero: not known): a line from before is not theirs.
+	Since time.Time `json:"since,omitzero"`
+	Gone  bool      `json:"-"` // to forget
 }
 
 // Kinds of link.
 const (
 	LinkVPN    = "vpn"
 	LinkSigned = "signed"
+	LinkWas    = "vpnwas" // who had an office address before, from Since to At: what the AI finds is read after it happened
 )
 
 // Hold is an event that waits, because what follows can explain it.

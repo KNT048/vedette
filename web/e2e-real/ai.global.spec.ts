@@ -3,10 +3,9 @@
 // "inside your network" on loopback (kind OpenAI-compatible, a made-up key). The failure paths use a loopback port that resets every connection (deadPort), so the
 // activity log records the failure (INV-17), the hash chain verifies (INV-18) and the key shows only its last 4 characters everywhere (INV-1, SYS-4). The success
 // paths use a stand-in model on loopback (fake-ai.ts) that answers by what the box asks for: explain with its cache and a fallback profile, Ask your data with
-// read-only tools and the hooks, the log digest, memory suggestions and the knowledge base (S-AI-2, S-AI-4, S-AI-5, S-AI-7).
+// read-only tools and the hooks, memory suggestions and the knowledge base (S-AI-2, S-AI-5, S-AI-7).
 // Hooks, rules, the token level, retention and the profile forms are real and need no provider. Global project: all of it is box-wide, and every test puts it back.
 // CVE news fetches NVD, GitHub and blogs: the e2e box answers them from a fake internet on loopback, so the refusals and the fetch-and-summarise path are both tested.
-import { createSocket } from 'node:dgram'
 import { createServer, type Server } from 'node:net'
 import { crc32 } from 'node:zlib'
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test'
@@ -66,7 +65,6 @@ let assignments: unknown
 let retention = 365
 let suggestAtStart = false
 let skillsAtStart: Record<string, boolean> = {}
-const logSources: string[] = [] // the log sources a test declared (the logs specs expect none on the box)
 test.beforeAll(async () => {
   const c = await as('admin')
   try {
@@ -86,7 +84,6 @@ test.afterEach(async () => {
   await Promise.all(held.splice(0).map((s) => new Promise((ok) => s.close(ok))))
   const c = await as('admin')
   try {
-    for (const id of logSources.splice(0)) expect((await api(c, 'DELETE', `/logs/sources/${id}`)).status, `delete log source ${id}`).toBe(204)
     const mem = await memory(c)
     for (const m of mem.items) expect((await api(c, 'DELETE', `/ai/memory/${m.id}`)).status, `delete memory ${m.text}`).toBe(204)
     for (const m of mem.suggestions) expect((await api(c, 'POST', `/ai/memory/suggestions/${m.id}/reject`)).status, `reject ${m.text}`).toBe(204)
@@ -266,16 +263,15 @@ test('the token level, the shared cap and the personal-data mask save, persist, 
     }
     expect((await api<{ tier: string; monthly_budget: number }>(c, 'GET', '/ai/config')).body).toMatchObject(tier)
     await page.goto('/settings/ai')
-    await page.getByRole('radio', { name: /Minimum/ }).check()
     await page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true }).fill('999')
     await page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true }).press('Enter')
     await expect(page.getByText('The budget must be a whole number from 1,000 to 150,000,000.')).toBeVisible()
     expect((await api(c, 'GET', '/ai/config')).body, 'the refused form saved nothing').toMatchObject(tier)
     await page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true }).fill('12000')
     await page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true }).press('Enter')
-    await expect(page.getByText('Token level saved').first()).toBeVisible()
-    expect((await api(c, 'GET', '/ai/config')).body).toMatchObject({ tier: 'min', monthly_budget: 12000 })
-    expect((await api(c, 'GET', '/ai/usage')).body).toMatchObject({ tier: 'min', monthly_budget: 12000 })
+    await expect(page.getByText('AI settings saved').first()).toBeVisible()
+    expect((await api(c, 'GET', '/ai/config')).body).toMatchObject({ tier: tier.tier, monthly_budget: 12000 })
+    expect((await api(c, 'GET', '/ai/usage')).body).toMatchObject({ tier: tier.tier, monthly_budget: 12000 })
     await page.reload()
     await expect(page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true })).toHaveValue('12000')
     // the activity log retention is a form of its own on the same page (INV-19)
@@ -599,43 +595,6 @@ test('Ask your data: the model reads the box with read-only tools and the answer
     await page.reload()
     await expectAccessible(page, 'skills')
     noErrors(errors, /status of 409/)
-  } finally { await c.dispose() }
-})
-
-test('the log digest: no log line means no call and no tokens; with lines the AI summarises them once and the same inputs come from the store (S-AI-4, POST-3, INV-6b)', async () => {
-  test.setTimeout(90_000)
-  const c = await as('admin')
-  try {
-    const f = await fake()
-    const p = (await api<Profile>(c, 'POST', '/ai/profiles', { ...body(uniq('ai'), 0), base_url: f.base })).body
-    await rule(c, ['log-digest', 'log-investigate'])
-    type Digest = { digest: { empty: boolean; summary: string; profile: string; tokens: { input: number; output: number } } }
-    const before = (await activity(c)).total
-    // the logs specs run after this file (alphabetical order of the global project): a fresh box has no line yet
-    if ((await api<{ lines_24h: number }>(c, 'GET', '/logs/digest')).body.lines_24h === 0) {
-      const none = await api<Digest>(c, 'POST', '/ai/logs/digest')
-      expect(none.status, JSON.stringify(none.body)).toBe(200)
-      expect(none.body.digest).toMatchObject({ empty: true, profile: '', tokens: { input: 0, output: 0 } })
-      expect(f.calls, 'no line, no call').toEqual([])
-      expect((await activity(c)).total, 'and no activity entry').toBe(before)
-    }
-    const src = await api<{ id: string }>(c, 'POST', '/logs/sources', { kind: 'syslog-generic', sender_ip: '127.0.0.1', proto: 'udp', port: 514, name: uniq('lg') })
-    expect(src.status, JSON.stringify(src.body)).toBe(201)
-    logSources.push(src.body.id)
-    const tok = uniq('tok')
-    const send = () => new Promise<void>((ok, bad) => { const s = createSocket('udp4'); s.send(`<34>Nov 11 12:34:56 gw app[1]: ${tok} service started`, Number(box().syslog_port), '127.0.0.1', (e) => { s.close(); if (e) bad(e); else ok() }) })
-    await expect.poll(async () => { await send(); return (await api<{ total: number }>(c, 'GET', `/logs/events?window=24h&source=${src.body.id}&q=${tok}`)).body.total }, { message: 'a line is stored (the listener opens its socket after the source is saved)', timeout: 30_000 }).toBeGreaterThan(0)
-
-    const made = await api<Digest>(c, 'POST', '/ai/logs/digest')
-    expect(made.status, JSON.stringify(made.body)).toBe(200)
-    expect(made.body.digest).toMatchObject({ empty: false, summary: SAY.digest, profile: p.name, tokens: { input: 120, output: 40 } })
-    expect(f.calls.at(-1)!.schema).toBe('log_digest')
-    expect(f.calls.at(-1)!.text).toContain('Lines received')
-    const calls = f.calls.length
-    expect((await api<Digest>(c, 'GET', '/ai/logs/digest')).body.digest, 'the stored digest is read with no call').toMatchObject({ summary: SAY.digest, profile: p.name })
-    expect((await api<Digest>(c, 'POST', '/ai/logs/digest')).body.digest).toMatchObject({ summary: SAY.digest })
-    expect(f.calls, 'the same inputs are not asked again').toHaveLength(calls)
-    expect((await activity(c)).items[0]).toMatchObject({ result: 'ok', tokens_in: 120 })
   } finally { await c.dispose() }
 })
 

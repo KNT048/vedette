@@ -1,12 +1,12 @@
 # AI — Change Impact Map
 
-> Go code in `modules/ai` and `modules/ai/provider`; the gates to other modules are in `cmd/vedette` (`ai.go`, `aipath.go`, `ai_plan.go`, `ailogdigest.go`, `reports.go`). The signatures below are the real signatures.
+> Go code in `modules/ai` and `modules/ai/provider`; the gates to other modules are in `cmd/vedette` (`ai.go`, `aipath.go`, `ai_plan.go`, `ailogs.go`, `reports.go`). The signatures below are the real signatures.
 
-## Modifying: `RunJob(ctx, spec JobSpec) (JobResult, error)` — callers: `Brief`, `ExplainCVE`, `NewsCVE`, `Ask`, `LogDigest` (inside the module), `reportsAI.Summarize`, `responsePlanner` (`cmd/vedette`)
-- **`/ai/*` handlers** (`handlers.go`: `/ai/cve/{id}/explain|news`, `/ai/ask`, `/ai/logs/digest`): changing the `ai_unavailable` error → every AI button shows the wrong state.
+## Modifying: `RunJob(ctx, spec JobSpec) (JobResult, error)` — callers: `Brief`, `ExplainCVE`, `NewsCVE`, `Ask`, the AI watch and check (inside the module), `reportsAI.Summarize`, `responsePlanner` (`cmd/vedette`)
+- **`/ai/*` handlers** (`handlers.go`: `/ai/cve/{id}/explain|news`, `/ai/ask`, `/ai/logs/*`): changing the `ai_unavailable` error → every AI button shows the wrong state.
 - **reports** (`weekly-report`, `pdpl-assessment`): changing `JobResult` → the AI comments in reports break.
 - **response** (`response-plan`, through the `Planner` gate of `response`): changing the plan structure → `/response/plans` and the action-proposal step break. Action proposals go through the Go gate `response.Service.Propose` with the actor `ai:response`, not through HTTP; the `plan` job of `response` calls it after storing the plan, so changing the `response_plan` schema (adding `confidence`, `evidence`) or the "reads the box made" block of `cmd/vedette/ai_plan.go` changes what `Propose` receives. **`ConfigRead`/`RecentReads`/`RecordProposals`**: `response.Config.Evidence.ConfigRead` reads `ai_read`; changing the 24-hour limit, the id format or the row writing in `connectionTools` (ask_tools.go) changes the `config_read` evidence that `Propose` receives (`TestWiringConfigReadIsTheAIRecordOfAReadThroughTheConnection`). The `ai_read` table has an export policy row (`modules/core/export_policy.go`).
-- **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (`log-digest`): changing the "AI-generated" label → violates S-AI-6.
+- **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (the AI watch and check): changing the "AI-generated" label → violates S-AI-6.
 - Adding a new job: add it to `AiJob`, the assignment table, write `data: internal|public` (the INV-3 decision), update the GUI.
 
 ## Modifying: the ask-once ledger (`asked.go`: `AskStates`, `AskHeld`, `AskAdopt`, `AskDone`, `AskDiscard`, `AskMark`, `AskForget`, the outcome table, `JobSpec.Ask`; INV-4c) — callers: findings (research and identification, through `possibleChecker` and `softwareIdentifier` in `cmd/vedette/aipossible.go`), inventory (device texts, `deviceReader` in `cmd/vedette/aidevices.go`), response (plans, `responsePlanner` in `cmd/vedette/ai_plan.go`), findings (first-match checks, `softwareIdentifier.CheckFirstMatch` in `cmd/vedette/aipossible.go`)
@@ -23,23 +23,45 @@
 - **safety limits** (`guards.go`, INV-4b): `run_limit` (409), `repeat_limit` and `ai_paused` (429) reach every caller of `RunJob`; background callers (findings' research and reading, response plans) must treat them like `budget_reached`: try later, never loop. Table `ai_run_key`; `ai_setting` keys `ai_pause`, `ai_resumed`; route `POST /ai/pause/resume`.
 - **monthly token budget** (shared, any whole number or `null` = unlimited at `/ai/config` and `/ai/usage`; and an optional own limit per profile: `null` at `/ai/profiles` = none; readers of `monthly_budget` must handle `null`): `monthly_budget` at `/ai/config` and `/ai/profiles` (Home, Settings and the Assistant's usage name the budget that stops the AI and link to its control: `web/src/features/ai/Budget.tsx`), `used_month`, `month_used`/`renews_on`, the error code `budget_reached`; stops at 100 %, does not lower the level; the `budget-watch` job (80 % medium through `Config.Alert(ctx, id, title, text, high)`; used up, paused, failing and a broken log are checks of the system log, `healthchecks.go`); a fuse of 30 calls/minute/job (`rate_limited`, audit `ai.fuse`). Callers of `RunJob` (explain, mitigation, reports, response-plan) read these error codes; `reports` and `mitigation` pass the error on unchanged. This part lives in the meter/budget (`meter.go`, `budget.go`, its notice sentences).
 - **reports** (`reportsAI.Summarize`): the error goes straight to `POST /reports/*/ai-summary`.
-- **GUI**: the page only shows `message`; `docs/API_CONVENTIONS.md` §3.3 keeps the codes (`TestConnections_ErrorCodesAreCatalogued` counts rows per entry). The cap of each job lives with the caller of `RunJob` (`brief.go`, `explain.go`, `news.go`, `ask.go`, `logdigest.go`, `cmd/vedette/reports.go`, `cmd/vedette/ai_plan.go`); `MaxAnswerTokens` bounds the retry. `estimateTokens` (the reservation while calling) adds this cap, so a large cap only holds the reservation longer, it costs nothing.
+- **GUI**: the page only shows `message`; `docs/API_CONVENTIONS.md` §3.3 keeps the codes (`TestConnections_ErrorCodesAreCatalogued` counts rows per entry). The cap of each job lives with the caller of `RunJob` (`brief.go`, `explain.go`, `news.go`, `ask.go`, `logwatch.go`, `logcheck.go`, `cmd/vedette/reports.go`, `cmd/vedette/ai_plan.go`); `MaxAnswerTokens` bounds the retry. `estimateTokens` (the reservation while calling) adds this cap, so a large cap only holds the reservation longer, it costs nothing.
 - `ai_activity.stop` and `retried` are not in the hash: changing them does not make the old chain wrong; the data export carries them like `outcome` (`modules/core/export_policy.go`).
 
 ## Modifying: `AskHook.step` / `notIDForms` (POST-7, INV-12a)
 - **GUI** `AssistantPage.tsx` reads `hooks[].step`: only `question` is "The AI was not asked", `answer` is "the answer was held back"; changing a value = changing `contract.ts` (`AskHookHit`), `api/openapi.json`, `core/api/oas`, the mock.
 - `notIDForms` loosens the ID-number finder for every call (question, data, tool result, memory, knowledge base): adding a form = a run of ID-number digits that can slip through; keep `TestContract_INV12_IDNumbersInEveryFormAreBlocked`, `TestIDNumbersAndTheFormsTheyAreNot` and `TestPersonalDataNextToVersionsIsStillFound` (every ID-number string placed next to each form) green; a new form needs a word in `formNeeds` so that 1 MiB of text still finishes well under `HookTimeout`.
 
+## Modifying: the runs of the log jobs (`logruns.go`, `loglimits.go`, `JobSpec.LogRun`/`Answer`, `logAllowance` in `budget.go`, `hooks_lines.go`)
+- **The AI watch, the AI check and the test of a model** (inside the module) are the callers: they queue (`queueLogRun`), claim (`claimLogRun`), finish in the Store of `RunJob` (`finishLogRun`) or retry (`retryLogRun` with `logRunCause(err)`), and ask `logAllowance` before a run, a person's before it is queued. Changing a reason code or an order changes what their pages say.
+- `ai_log_run.profile`/`model` of a run that got no answer are read by the stops (`lastTry`, `modelFailing`, `doubted`): a new way for a run to fail must name its model (`JobSpec.sentTo`).
+- **`ai_log_run`** has an export policy row (`modules/core/export_policy.go`): a new column must be added there.
+- **Every job that is not a log job**: `autoStop` moves where its scheduled runs stop (`scheduledPause`, `AutoReadState().Paused`); a share or the order of the sums changes when response plans, the automatic reading and research pause.
+- **Lines** reach a model only as `SourceLogLines` or as the result of a tool with `lines: true`; a block of log text under another source goes through the built-in checks and can stop a run.
+
+## Modifying: what a look of the AI watch asks, or the test of its model (`logwatch_task.go`, `logexam.go`, `logexam/`, INV-31)
+- **Every box tests its models again** after a change of the instructions, the answer form or a case: the state holds for a hash of them (about 60,000 tokens a model). Until the new test passes the watch and the check wait.
+- **The AI watch** (inside the module) reads `modelTest`, queues the first test with `ensureModelTest` and runs a claimed test with `runModelTest`; the money rules keep nothing back for a model that failed, is too slow or reads too little (`logWatching`).
+- **The router**: a context with a pinned profile (`withProfile`) replaces the job's slots for that call (`pinned`); a change to how candidates are chosen must keep the privacy rule on it.
+- **web** (`features/ai`): `LogModelTest` of `contract.ts`; the states and the sentences.
+- A tool a look gets must answer from the case (`examSession`), or a test reads the box; one it has no data for fails.
+
 ## Modifying: `Router.Candidates(job) ([]Profile, []string)` (choosing primary/fallback, INV-3)
 - Every `RunJob`. Changing the logic that excludes cloud profiles → may leak internal data; the INV-3 tests must stay green.
 
 ## Modifying: the tool loop of `ask-my-data` (`ask_loop.go`, `ask_tools.go`, INV-22)
-- Adding a read tool = adding a surface of data leaving the box to the AI provider: write it in `toolImpl` (closed-schema arguments, row/byte caps, `Cite`), update PRIVACY.md flow 3 and `privacy.flow.3.what` in `web/src/locales/en/core.json` in the same commit; `log-investigate` shares this list (the `Jobs` of each tool).
+- Adding a read tool = adding a surface of data leaving the box to the AI provider: write it in `toolImpl` (closed-schema arguments, row/byte caps, `Cite`), update PRIVACY.md flow 3 and `privacy.flow.3.what` in `web/src/locales/en/core.json` in the same commit; the AI watch and check share some of them (the `Jobs` of each tool).
 - Changing `Config.Data` (cmd/vedette `aiAsk`) or `Config.Conns` (`core/conn/read`): changes the data the AI sees; changing `ConnReader` = changing the INV-14 surface. `RunJob` additionally has `JobSpec.tools`/`AnswerWhenBlocked` and `JobResult.Hits/Blocked` (other callers are not affected).
 - The assistant's findings tools (cmd/vedette `aiAsk.Findings`, `aiAsk.Finding`) leave out the findings of devices a person ignored (`findings.Views`; one finding: not found when `View.Device.Ignored`), as `AffectedAssets` already did.
 - GUI: `AskResult` matches `web/src/features/ai/contract.ts`; changing the shape = changing the mock, `api/openapi.json` and `core/api/oas` too.
 - Changing the shape of the results of `search_assets`/`list_findings`/`lookup_cve` or the loop's caps: every turn resends the whole conversation, so the input tokens of a question grow with the size of the result times the number of turns after it; run `TestAskBetaBoxQuestionStaysInBudget` (≤ 13,500 / ≤ 42,000) and keep the totals clear (`matching_*`, `note`) so the model does not read one page as the whole.
 - `ai_result` kind `ask` is written by `insertAsk`: `key` is the conversation id; each person keeps their 50 most recently used conversations of at most 30 turns; `/ai/conversations` reads them (own only). The web's Ask tab (`web/src/features/ai/AskChat.tsx`) is the only reader. Exported through core's `ai_result` policy (the payload is JSON).
+
+## Modifying: the lookups of the log lines (`ask_logs.go`, INV-29, INV-30)
+- **Callers**: Ask (`ask.go`, `addLogTools`) and the AI watch, check and model test, which write their packs with `logSeen.line` and read `lineOf`, `cut`, `withheld`, `spokeToAI`, `read`. A change of the line format (`L<n> ` at the start) breaks `logSeen.show` and with it every reference a run can name.
+- **Every answer line**: one thing per line, and nothing a stranger wrote at the start of a line (rows without a number start with `- `), or it could be taken for the number of a line.
+- **The port** (`LogBox`, `logport.go`; adapter `cmd/vedette`): `Around` sets `LogLine.Pick` and `Near`, which the packs choose by; `Stored` reads lines by reference (the second look, the steps of a check, earlier findings), and `examBox` (`logexam_cases.go`) and `FakeLogBox` implement the port too. `Count` takes `by` = `source`, `minute`, `hour`, `day` or `group`; an `apierr` 400 of a search is said to the model in its words.
+- **A new log lookup**: its name in `isLogTool` (the limits of Ask after it), in `jobPowers` (Ask and `logJobTools`), `lines: true`, and a progress word in the page (`progress.tool.*` of `ai.json`).
+- **Data that leaves the box**: what a lookup returns goes to the model of the job (PRIVACY.md flow 3); a table of lines is kept with the conversation (`ai_result`).
+- **Tokens**: the definitions travel in every turn of a question on a box with logs (`TestTheLookupsOfLinesAreOfferedToTheJobsThatMayReadThem` ≤ 2,600 bytes, `TestAskOfTheLogLinesStaysInBudget`).
 
 ## Modifying: commands and actions in Ask (`ask_commands.go`, `ask_actions.go`, INV-22d, INV-22f)
 - A new kind of risky line needs a test line that is marked and an ordinary one that is not; the page shows `warnings[].text`, so no page change is needed.
@@ -71,7 +93,7 @@
 - Every `RunJob`, `Ask`. Changing the order (block before mask) or adding a built-in hook → changes the data leaving the box (PRIVACY flow 3).
 
 ## Disabling this module
-- The AI buttons disappear (Findings/CVE, Logs digest, reports, Assistant); `response` loses the AI's plans and proposals but **keeps connections and actions on devices** (connections belong to `core`); `mitigation` only shows "No confirmed recommendation yet" + KEV requiredAction.
+- The AI buttons disappear (Findings/CVE, the AI watch and check, reports, Assistant); `response` loses the AI's plans and proposals but **keeps connections and actions on devices** (connections belong to `core`); `mitigation` only shows "No confirmed recommendation yet" + KEV requiredAction.
 - No call goes out to a provider. `ai_*` and the log chain stay as they are.
 
 ## Library — the real signatures
@@ -98,7 +120,7 @@
 
 ### Router, meter, profile: additional functions
 - `Router.SetConfig(profiles, assignments)`, `Router.Probe(ctx, profile, now)`; `NewRouter` rechecks every profile; each attempt inside `Call` rereads the current settings. `Service` calls `SetConfig` after every change of profile/assignment/`internal_only`.
-- `Meter.Reserve(profileID, profileCap, estimate) (*Reservation, error)` + `Reservation.Settle/Cancel`; `Meter.Record` now only remains for a call without a reservation.
+- `Meter.Reserve(profileID, profileCap, estimate) (*Reservation, error)` + `Reservation.Settle/Cancel` (the input as charged, `chargedInput`); `Meter.Record` now only remains for a call without a reservation.
 - `Profile.AnthropicVersion`; `provider.Config.InternalOnly`, `provider.IsInternalAddr`; `provider.ErrRefused` (+ `Error.Category`, `Error.Usage`), `Response.Raw`/`Message.Raw` (the assistant content of Anthropic, replayed verbatim).
 - `Tool.Public`, `Tool.ConnectorID`; `Offered` returns exactly the tool that `ForModel` handed out (with `ConnectorID`).
 - `HookRunner.RunPersonalData`, `WrapToolResult(ctx, hooks, prompt, tool, content)`, `PromptInput.WithTools`, `MaxCustomHooks`, `MaxRegexProgram`.
@@ -136,7 +158,7 @@
 - The `after_ai` hook runs on each string of a structured answer (`afterHooks`, `harness_after.go`), with its own deadline (`Config.HookTimeout`); whoever writes a new job with a schema: `JobSpec.Check` runs twice: on the original answer and then on the masked one, and **the last call is on the masked text**; the existing Checks (`parseExplain`, `parseBrief`) store the parse result in a closure and rely on that, so a new Check must do the same or have no side effects.
 
 ## Memory and skills (`/ai/memory*`, `/ai/skills*`) — the real signatures
-- `MemoryView(ctx)`, `AddMemory/EditMemory/DeleteMemory(ctx, who, …)`, `SetSuggest(ctx, who, on)`, `AcceptSuggestion/RejectSuggestion(ctx, who, id)`, `SuggestMemory(ctx, text, evidence)` (callers inside the module: log digest, and "Ask your data"), `Skills()`, `SetSkill(ctx, who, id, enabled)`. Handlers: `handlers_memory.go` (9 operations, admin role from the route table). Tables `ai_memory`, `ai_memory_suggestion`, `ai_memory_rejected`, `ai_skill_state`; the export policy rows of the tables are in `modules/core/export_policy.go`; the audit labels `ai.memory.*`, `ai.skill` are in `core.json`.
+- `MemoryView(ctx)`, `AddMemory/EditMemory/DeleteMemory(ctx, who, …)`, `SetSuggest(ctx, who, on)`, `AcceptSuggestion/RejectSuggestion(ctx, who, id)`, `SuggestMemory(ctx, text, evidence)` (caller inside the module: "Ask your data"), `Skills()`, `SetSkill(ctx, who, id, enabled)`. Handlers: `handlers_memory.go` (9 operations, admin role from the route table). Tables `ai_memory`, `ai_memory_suggestion`, `ai_memory_rejected`, `ai_skill_state`; the export policy rows of the tables are in `modules/core/export_policy.go`; the audit labels `ai.memory.*`, `ai.skill` are in `core.json`.
 - **Changing the behaviour of `RunJob`** (callers of `RunJob`: `explain`, `brief`, `response-plan` of `cmd/vedette`, reports): (a) each call of a job with `CarriesInternalData()` adds a `kind=memory` data block **at the start** of `JobSpec.Data` when memory is on, so the prompt grows by at most 100x300 characters and the `before_ai` hook scans that block as well (each line through the hook; a blocked line is left out of the call and its id is written to the `ai_activity` row, which does not stop the call); (b) the cache key of `explain` (`explain-v2`) includes the hash of the memory to be sent and the job's rules; (c) `Ready`/`Available` return an error when the job's skill is off. `PromptInput` has no place for memory (memory is data, not instructions); anyone using `PromptBuilder` directly passes memory with `DataBlock{Kind: DataMemory}` after it has passed the hook.
 - Changing the memory limits (3..300, 100, 50 suggestions) → the memory tables (CHECK, trigger), `memory.go`, the GUI mock, PRIVACY.md line 3. Changing the skill list → `skills.go`, `SKILL_DEFS` (GUI) at the same time; adding a skill tied to a new job → the job map in `skillDefs`.
 - Emits no events. **Data flow 3 (PRIVACY.md)**, no new flow: enabled memory is sent to the provider on every call that carries internal data (a fenced block, after the hook). PRIVACY.md flow 3 and `privacy.flow.3.what` must agree.
@@ -158,12 +180,17 @@
 - **Data flow 8 (PRIVACY.md) names the hosts explicitly**, flow 3 adds a sentence about fetched public text sent to the provider.
 
 
-## Modifying: `Config.LogDigest`, `Service.CachedLogDigest`, `Service.LogDigest`
-- **logs** (`Service.Digest`, adapter `cmd/vedette/ailogdigest.go`): adding a field to `LogDigestData` = adding log data that leaves the box (PRIVACY flow 3, `privacy.flow.3.*`); never add `sample` or the original line (INV-11 of logs). Renaming a JSON field of `GET /logs/digest` → the adapter that copies through JSON will lose that field (test `TestAILogDigestReadsKindsAndCountsNotLines`). `LogDigestBadConn.asset_id` is only for the box to link an entry to a device, and never enters the data block that is sent (`TestLogDigestLinksItemsToDevicesFromTheBoxOwnIds`); renaming the `asset_id` of `logs.IocHit` loses the "View device" link.
-- **GUI** (`web/src/features/ai/LogsPanel.tsx`, slot `logs.panels`): `GET` may return `digest: null`; `LogDigest` in `contract.ts` is the contract of the result.
-- `Config.LogAround` (`events_around` of `log-investigate`): the adapter `aiLogAround` copies each field of `logs.Around`; adding a field to `LogAroundData` = adding log data that leaves the box (PRIVACY flow 3); never the original line. Changing `productTool`/`Jobs` of `search_assets`, `lookup_ioc`, `lookup_cve` changes the tools of both Ask and Log investigation. Dropping `Schema` in `converse` applies to every job with tools (currently only Ask, which has no schema, and log-investigate). `remember` in the digest schema calls `SuggestMemory` (INV-8): changing the suggestion rule affects the Memory queue.
+## Modifying: the AI watch and check (`logwatch.go`, `logcheck.go`, `logjudge.go`, `logpack.go`, `logview.go`, INV-32..36)
+- **logs** (`Config.Logs`, adapter `cmd/vedette/ailogs.go`): the looks read `News`, `Around`, `About`, `Activity`, `Stories`, `Story` and hand back with `NewsRead` and `Notice`. A new field of a log port type that reaches a pack is log data that leaves the box (PRIVACY flow 3, `privacy.flow.3.*`).
+- **the event `logs.story.changed`**: `changedStory` in `logcheck.go` reads `story`, `rev`, `level`, `rose`, `last`, `steps`, `more_steps`, `question` by name; a renamed field queues no check and fails no build (`TestEveryEventReader` only holds the subscriber).
+- **stored results** (`ai_log_run.result`): `lookResult` and `checkResult` are read again by the page, by the next look (earlier findings) and by what is still to be handed on; renaming a field loses that for rows of the last 90 days.
+- **web** (`features/ai`, `features/logs`, `features/notify`): `LogWatch`, `LogNote`, `LogCheck` of `contract.ts`; the stop codes of `logstate.go`.
+- **health** (`ai.watch_off`, `ai.watch_held`, `core/health/catalogue.go`): a new stop code must be sorted in `checkWatch` and `watchEnded`.
+- Changing `productTool`/`Jobs` of `search_assets`, `lookup_ioc`, `lookup_cve` changes the tools of Ask, the AI watch and the AI check.
 - `provider.Config.Own` is a `provider.OwnSources{Machine, Self}` (`OwnSources.Own(ip, port)`); `ai.Config.SelfAddrs` (the honeypot's decoys) joins `Config.BoxAddrs`.
 - `provider.HostAliasNames` and `provider.OwnHostAlias(host, port)`: `host.docker.internal` / `host.containers.internal` on a port of 8443/8444/8765/514/6514 is refused at save, update and Test (`Profile.checkOwn`, `invalid_base_url`, the shared `OwnText`); at call time the dialer refuses the resolved address; other ports stay allowed. cmd/vedette's alias resolver uses the same list.
+
+- **The box is replayed in `cmd/vedette`**: `RunDueLogs` (`replay.go`) runs the queue without its worker, and `deps.AIModel` puts a model of the test behind every profile (`Config.Factory`; nil in serve). `TestWiringWhatTheAINoticesBecomesAnIncidentAndAYesKeepsItQuiet` goes from a line to the incident, its check and the yes; `TestReplayLooks` plays recorded sites and says at which look the lines of each attack reach the model.
 
 ## Modifying: `provider.ListModels`, `POST /ai/profiles/models` (POST-8)
 - **Add/Edit AI profile dialog** (`web/src/features/ai/AiSettings.tsx`): changing the shape of `{models}` or the error codes → the "List models" button shows the wrong thing.
@@ -202,7 +229,7 @@
 - **findings** (INV-4d, `CheckFirstMatch` through `cmd/vedette/aipossible.go`): the answer's name fields are matched against NVD's CPE dictionary (`content/cpenames`) and its CVE IDs against the catalogue by findings; a change of the field names, the lower-casing or the CVE format changes what findings can verify (findings `TestFirstMatch_*`). The calls count in the identification's share (`countTag` `autoIdentifySummary`): a new tag would make them count in the reading's share instead.
 
 ## Modifying: the output schema sanitiser (`provider/schema.go`, INV-2s)
-- **every AI job with a structured answer** (`modules/ai`: research, brief, explain, news, log digest, identifications, first-match check, the profile probe; `cmd/vedette`: the response plan, the report commentary): what each provider receives. Dropping a keyword from the kept set can make a provider refuse every call of a job (a 400 before any answer); keeping a bound makes it the provider's, and a provider that does not take it refuses the call. A job that needs a bound checks it on the parsed answer.
+- **every AI job with a structured answer** (`modules/ai`: research, brief, explain, news, the AI watch and check, identifications, first-match check, the profile probe; `cmd/vedette`: the response plan, the report commentary): what each provider receives. Dropping a keyword from the kept set can make a provider refuse every call of a job (a 400 before any answer); keeping a bound makes it the provider's, and a provider that does not take it refuses the call. A job that needs a bound checks it on the parsed answer.
 - **a new wire format** must call `outputSchema` in its encoder; `TestEveryOutputSchemaTheBoxSendsPassesEveryProvider` lists the encoders it checks.
 - **a new job's schema** must be a constant (or a local variable or function that only takes constants) so the test finds it.
 

@@ -83,6 +83,7 @@ const normAccount = (a: string | null) => (a ?? '').slice((a ?? '').lastIndexOf(
 function asksAbout(q: StoredQuestion, x: IncidentStep) {
   if (q.kind === 'scan') return x.type === 'scan' && x.address === q.address
   if (q.kind === 'learned') return x.type === 'signin'
+  if (q.kind === 'noticed') return x.type === 'noticed'
   return x.type === 'signin' && (!q.account || normAccount(q.account) === normAccount(x.account))
     && (!q.address || x.address === q.address) && (!q.source_id || x.source_id === q.source_id)
 }
@@ -90,8 +91,8 @@ function asksAbout(q: StoredQuestion, x: IncidentStep) {
 function yesDoes(a: StoredIncident, q: StoredQuestion) {
   const others = (a.steps ?? []).some((x) => !asksAbout(q, x) && (x.level === 'medium' || x.level === 'high' || x.level === 'critical'))
   return {
-    keeps_open: others ? 'steps' as const : a.severity !== 'medium' ? 'severity' as const : null,
-    can_remember: q.kind !== 'learned' && a.severity !== 'high' && a.severity !== 'critical',
+    keeps_open: others ? 'steps' as const : a.severity !== 'medium' && q.kind !== 'noticed' ? 'severity' as const : null,
+    can_remember: q.kind !== 'learned' && q.kind !== 'noticed' && a.severity !== 'high' && a.severity !== 'critical',
   }
 }
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
@@ -118,7 +119,7 @@ export function accessIncidents(): StoredIncident[] {
   type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'detail' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
   const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
     const id = ++n
-    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, detail: null, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, detail: null, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.${extra.source_id ?? 'ls-1'}.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
   }
   type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
   const make = ({ steps, ...f }: Fields): StoredIncident => {
@@ -129,7 +130,7 @@ export function accessIncidents(): StoredIncident[] {
       question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, story, ...f,
     }
   }
-  const ask = (kind: 'signin' | 'scan' | 'learned', account: string | null, address: string | null, cls: 'admin' | 'vpn' | null) =>
+  const ask = (kind: 'signin' | 'scan' | 'learned' | 'noticed', account: string | null, address: string | null, cls: 'admin' | 'vpn' | null) =>
     ({ kind, account, address, source_id: 'ls-1', source: 'FW-HQ', class: cls, answer: null, answered_by: null, answered_at: null })
   const bad = '203.0.113.45', admin = { account: 'admin', address: bad }
   const fix = 'Switch on two-step sign-in, or close this sign-in to the internet.\nCheck what was changed on FW-HQ.'
@@ -186,6 +187,15 @@ export function accessIncidents(): StoredIncident[] {
       question: { ...ask('signin', 'backup-admin', '203.0.113.90', 'admin'), answer: 'no' as const, answered_by: 'it@acme.example', answered_at: at(1) },
       steps: [step(at(4), 'signin', 'medium', 'backup-admin signed in from 203.0.113.90 on FW-HQ (administrator)', { account: 'backup-admin', address: '203.0.113.90' }),
         step(at(1), 'answer', 'critical', 'it@acme.example answered: no, this was not us', { account: 'backup-admin', address: '203.0.113.90', source_id: null, source: null, line: null })] }),
+    // One the rules could not read: the AI noticed it in the lines, so the title says so and the question asks whether it is expected.
+    make({ id: 'in-acc-noticed', severity: 'high', asset_ids: ['a-srvfile'], account: 'jonas', address: '192.168.10.108',
+      title: 'jonas: files may be leaving the network (noticed by the AI)',
+      what: 'The AI read 5 lines of SRV-FILE and thinks so. No rule confirms it, and it can be wrong.',
+      action: 'Ask jonas whether they copied these files.\nIf not, disconnect 192.168.10.108 from the network.\nThen change the password of jonas.',
+      question: { ...ask('noticed', 'jonas', '192.168.10.108', null), source_id: 'ls-4', source: 'SRV-FILE' },
+      sends: [s('sd-acc-2', 'telegram', 'chat -1002145678901', at(9, 24))],
+      steps: [step(at(9), 'signin', 'info', 'jonas signed in from 192.168.10.108 on SRV-FILE', { account: 'jonas', address: '192.168.10.108', source_id: 'ls-4', source: 'SRV-FILE' }),
+        step(at(9, 13), 'noticed', 'high', 'Files may be leaving the network: jonas on SRV-FILE, noticed by the AI', { account: 'jonas', address: '192.168.10.108', source_id: 'ls-4', source: 'SRV-FILE' })] }),
   ]
 }
 
@@ -243,7 +253,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
 /** An incident by its id or, as GET takes too, by the id of its story. */
 const incidentOf = (id: unknown) => incidents.get().find((x) => x.id === id || (x.story && x.story === id))
 /** The stories of the sample, for the diary of the Logs page. */
-export const accessStories = () => incidents.get().filter((x) => x.story && x.steps?.length).map((x) => ({ story: x.story!, steps: x.steps! }))
+export const accessStories = () => incidents.get().filter((x) => x.story && x.steps?.length).map((x) => ({ id: x.id, story: x.story!, steps: x.steps! }))
 
 const withDevices = (a: StoredIncident): Incident => {
   const { asset_ids, steps, story: _, question, ...rest } = a

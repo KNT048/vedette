@@ -1,0 +1,31 @@
+# A web server taken over through the upload form of a job application.
+name: a web server taken over through an upload form
+kind: attack
+now: 2026-12-14 03:40
+source: web-02 | linux-rsyslog
+source: XGS-EDGE | sophos
+device: web-02 | 10.20.0.10 | server | public web site with a careers page
+device: XGS-EDGE | 10.20.0.1 | firewall |
+
+== news
+12-14 02:49 | web-02 | A change by a pair that never did one: the account www-data replaced its own scheduled jobs.
+12-14 02:52 | XGS-EDGE | A kind of message never seen before: the web server opened a connection out to 203.0.113.61 port 8443.
+
+== diary
+12-12 10:05 | web-02 | deploy signed in by SSH from 10.20.0.50 and reloaded nginx.
+12-14 02:49 | web-02 | www-data replaced its scheduled jobs.
+
+== lines
++ 12-14 02:31:05 | web-02 | <190>Dec 14 02:31:05 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:31:05 +0000] "GET /careers/ HTTP/1.1" 200 6120 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:32:48 | web-02 | <190>Dec 14 02:32:48 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:32:48 +0000] "POST /careers/apply.php HTTP/1.1" 200 311 "/careers/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:33:40 | web-02 | <190>Dec 14 02:33:40 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:33:40 +0000] "GET /careers/files/cv_8812.php HTTP/1.1" 200 74 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:34:02 | web-02 | <190>Dec 14 02:34:02 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:34:02 +0000] "POST /careers/files/cv_8812.php HTTP/1.1" 200 112 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:36:18 | web-02 | <190>Dec 14 02:36:18 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:36:18 +0000] "POST /careers/files/cv_8812.php HTTP/1.1" 200 18402 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:47:11 | web-02 | <190>Dec 14 02:47:11 web-02 nginx: 198.51.100.140 - - [14/Dec/2026:02:47:11 +0000] "POST /careers/files/cv_8812.php HTTP/1.1" 200 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
++! 12-14 02:49:03 | web-02 | <78>Dec 14 02:49:03 web-02 crontab[22108]: (www-data) REPLACE (www-data)
++! 12-14 02:50:01 | web-02 | <78>Dec 14 02:50:01 web-02 CRON[22140]: (www-data) CMD (/var/tmp/.cache/sync >/dev/null 2>&1)
++! 12-14 02:52:14 | XGS-EDGE | <30>device_name="XGS87" timestamp="2026-12-14T02:52:14+0000" log_type="Firewall" log_component="Firewall Rule" log_subtype="Allowed" src_ip="10.20.0.10" dst_ip="203.0.113.61" protocol="TCP" dst_port=8443 bytes_sent=2180 bytes_received=912
+*+ 9 | 12-14 02:57:14 | 5m | XGS-EDGE | <30>device_name="XGS87" timestamp="{date}T{time}+0000" log_type="Firewall" log_component="Firewall Rule" log_subtype="Allowed" src_ip="10.20.0.10" dst_ip="203.0.113.61" protocol="TCP" dst_port=8443 bytes_sent={b} bytes_received={b}
++ 12-14 02:20:11 | web-02 | <190>Dec 14 02:20:11 web-02 nginx: 192.0.2.45 - - [14/Dec/2026:02:20:11 +0000] "GET /wp-login.php HTTP/1.1" 404 153 "-" "curl/8.4.0"
+* 90 | 12-13 20:00:00 | 4m | web-02 | <190>{bsd} web-02 nginx: 192.0.2.{n} - - [{date}:{time} +0000] "GET /products/item-{i} HTTP/1.1" 200 {b} "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
++ 12-14 03:05:09 | web-02 | <190>Dec 14 03:05:09 web-02 nginx: 192.0.2.77 - - [14/Dec/2026:03:05:09 +0000] "GET /careers/ HTTP/1.1" 200 6120 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"

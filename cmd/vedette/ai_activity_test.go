@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestAIActivityPruneEndToEnd(t *testing.T) {
 		for _, j := range w.Jobs(*s.d) {
 			names[j.Name] = true
 			switch {
-			case j.Module != "ai" || (j.Name != "activity-prune" && j.Name != "activity-verify"):
+			case j.Module != "ai" || !slices.Contains([]string{"activity-prune", "activity-verify", "logs-run", "logs-look"}, j.Name):
 				t.Fatalf("unexpected ai job %+v", j)
 			case j.Name == "activity-prune":
 				job = j.Run

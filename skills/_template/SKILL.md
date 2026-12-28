@@ -5,7 +5,7 @@ description: One sentence saying what the skill does, when it is triggered (butt
 stories: [S-AI-2]
 trigger: manual            # manual | event:<name> | schedule:<cron>
 tier_budget: { min: 0, med: 4000, max: 20000 }   # estimated input tokens per call
-tools_allowed: []          # read-only tools only: search_assets, events_around, lookup_ioc, lookup_cve
+tools_allowed: []          # read-only tools only: search_assets, lookup_ioc, lookup_cve
 inputs_schema: ./input.schema.json
 output_schema: ./output.schema.json
 language: vi

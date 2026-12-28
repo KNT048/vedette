@@ -2317,7 +2317,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -2454,6 +2454,14 @@
                         "thorough"
                       ],
                       "description": "Tokens one research takes in each mode, never money"
+                    },
+                    "logs_ai": {
+                      "type": "boolean",
+                      "description": "The AI may read log lines: it watches them, checks incidents and answers questions from them. Default true"
+                    },
+                    "logs_ai_notice": {
+                      "type": "boolean",
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
                     }
                   },
                   "required": [
@@ -2478,7 +2486,9 @@
                     "last_hour_tokens",
                     "paused",
                     "research_used_month",
-                    "research_estimates"
+                    "research_estimates",
+                    "logs_ai",
+                    "logs_ai_notice"
                   ],
                   "additionalProperties": false
                 }
@@ -2618,6 +2628,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "logs_ai": {
+                    "description": "Absent: unchanged",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2768,7 +2782,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -2905,6 +2919,14 @@
                         "thorough"
                       ],
                       "description": "Tokens one research takes in each mode, never money"
+                    },
+                    "logs_ai": {
+                      "type": "boolean",
+                      "description": "The AI may read log lines: it watches them, checks incidents and answers questions from them. Default true"
+                    },
+                    "logs_ai_notice": {
+                      "type": "boolean",
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
                     }
                   },
                   "required": [
@@ -2929,7 +2951,9 @@
                     "last_hour_tokens",
                     "paused",
                     "research_used_month",
-                    "research_estimates"
+                    "research_estimates",
+                    "logs_ai",
+                    "logs_ai_notice"
                   ],
                   "additionalProperties": false
                 }
@@ -5677,17 +5701,30 @@
         }
       }
     },
-    "/ai/logs/digest": {
+    "/ai/logs/checks/{story}": {
       "get": {
-        "operationId": "ai_get_ai_logs_digest",
-        "summary": "AI log digest for the selected tier (null = none generated yet; no AI call, INV-6)",
+        "operationId": "ai_get_ai_logs_checks_story",
+        "summary": "What the AI found when it checked an incident of kind access, by its story",
         "tags": [
           "ai"
         ],
         "x-stories": [
+          "S-ALERT-3",
           "S-AI-4"
         ],
         "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "story",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5696,140 +5733,60 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "digest": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "waiting",
+                        "running",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "stopped": {
                       "anyOf": [
                         {
                           "type": "object",
                           "properties": {
-                            "tier": {
+                            "code": {
                               "type": "string",
                               "enum": [
-                                "min",
-                                "med",
-                                "max"
+                                "off",
+                                "no_model",
+                                "internal_only",
+                                "skill_off",
+                                "logs_off",
+                                "no_source",
+                                "untested",
+                                "not_good_enough",
+                                "too_slow",
+                                "reads_too_little",
+                                "paused",
+                                "budget",
+                                "model_failing"
                               ]
                             },
-                            "generated_at": {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            },
-                            "cadence": {
-                              "type": "string"
-                            },
-                            "summary": {
-                              "type": "string"
-                            },
-                            "items": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "severity": {
-                                    "type": "string",
-                                    "enum": [
-                                      "high",
-                                      "medium",
-                                      "info"
-                                    ]
-                                  },
-                                  "title": {
-                                    "type": "string"
-                                  },
-                                  "evidence": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "recommendation": {
-                                    "type": "string"
-                                  },
-                                  "asset_id": {
-                                    "type": "string"
-                                  }
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                 },
-                                "required": [
-                                  "severity",
-                                  "title",
-                                  "evidence",
-                                  "recommendation"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "tool_calls": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "tool": {
-                                    "type": "string"
-                                  },
-                                  "args": {
-                                    "type": "string"
-                                  },
-                                  "result": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "tool",
-                                  "args",
-                                  "result"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "model": {
-                              "type": "string"
-                            },
-                            "profile": {
-                              "type": "string"
-                            },
-                            "tokens": {
-                              "type": "object",
-                              "properties": {
-                                "input": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "output": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
+                                {
+                                  "type": "null"
                                 }
-                              },
-                              "required": [
-                                "input",
-                                "output"
-                              ],
-                              "additionalProperties": false
+                              ]
                             },
-                            "empty": {
-                              "type": "boolean",
-                              "description": "true = no log events to summarize yet; AI not called, no tokens spent"
-                            },
-                            "memories_suggested": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "memories the AI suggested while making this digest (0 when read back); they wait for an administrator (S-AI-7)"
+                            "text": {
+                              "type": "string",
+                              "description": "One sentence of the box for a person: why, and what to do"
                             }
                           },
                           "required": [
-                            "tier",
-                            "generated_at",
-                            "cadence",
-                            "summary",
-                            "items",
-                            "tool_calls",
-                            "model",
-                            "profile",
-                            "tokens",
-                            "empty",
-                            "memories_suggested"
+                            "code",
+                            "since",
+                            "text"
                           ],
                           "additionalProperties": false
                         },
@@ -5837,10 +5794,200 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "due_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "verdict": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "attack",
+                                    "likely",
+                                    "unclear"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "null: the incident asks a question, and the AI only says what the logs show about it"
+                            },
+                            "found_nothing": {
+                              "type": "boolean",
+                              "description": "With unclear: it read everything it asked for and found nothing that shows an attack (no proof that there was none)"
+                            },
+                            "text": {
+                              "type": "string",
+                              "description": "At most two sentences of the AI"
+                            },
+                            "points": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "lines": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "ref": {
+                                          "type": "string",
+                                          "description": "What GET /logs/lines takes"
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        "source": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "ref",
+                                        "at",
+                                        "source"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "lines"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "not_checked": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "after": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Steps that came after this check"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "tokens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "verdict",
+                            "found_nothing",
+                            "text",
+                            "points",
+                            "not_checked",
+                            "after",
+                            "model",
+                            "tokens"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty"
+                    },
+                    "noticed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "The step of the incident"
+                          },
+                          "says": {
+                            "type": "string"
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ref": {
+                                  "type": "string",
+                                  "description": "What GET /logs/lines takes"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "source": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ref",
+                                "at",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "says",
+                          "lines",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "What the AI thought at the steps it noticed itself"
                     }
                   },
                   "required": [
-                    "digest"
+                    "state",
+                    "stopped",
+                    "due_at",
+                    "result",
+                    "reason",
+                    "noticed"
                   ],
                   "additionalProperties": false
                 }
@@ -5860,8 +6007,1336 @@
         }
       },
       "post": {
-        "operationId": "ai_post_ai_logs_digest",
-        "summary": "Regenerate the log digest now",
+        "operationId": "ai_post_ai_logs_checks_story",
+        "summary": "Check this incident now. 404 when the logs no longer hold its story; 409 log_ai_stopped or busy; 429 rate_limited past 6 an hour",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-ALERT-3",
+          "S-AI-4"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "story",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "waiting",
+                        "running",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "no_model",
+                                "internal_only",
+                                "skill_off",
+                                "logs_off",
+                                "no_source",
+                                "untested",
+                                "not_good_enough",
+                                "too_slow",
+                                "reads_too_little",
+                                "paused",
+                                "budget",
+                                "model_failing"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "description": "One sentence of the box for a person: why, and what to do"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "since",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "due_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "verdict": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "attack",
+                                    "likely",
+                                    "unclear"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "null: the incident asks a question, and the AI only says what the logs show about it"
+                            },
+                            "found_nothing": {
+                              "type": "boolean",
+                              "description": "With unclear: it read everything it asked for and found nothing that shows an attack (no proof that there was none)"
+                            },
+                            "text": {
+                              "type": "string",
+                              "description": "At most two sentences of the AI"
+                            },
+                            "points": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "lines": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "ref": {
+                                          "type": "string",
+                                          "description": "What GET /logs/lines takes"
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        "source": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "ref",
+                                        "at",
+                                        "source"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "lines"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "not_checked": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "after": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Steps that came after this check"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "tokens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "verdict",
+                            "found_nothing",
+                            "text",
+                            "points",
+                            "not_checked",
+                            "after",
+                            "model",
+                            "tokens"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty"
+                    },
+                    "noticed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "The step of the incident"
+                          },
+                          "says": {
+                            "type": "string"
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ref": {
+                                  "type": "string",
+                                  "description": "What GET /logs/lines takes"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "source": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ref",
+                                "at",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "says",
+                          "lines",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "What the AI thought at the steps it noticed itself"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "stopped",
+                    "due_at",
+                    "result",
+                    "reason",
+                    "noticed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/logs/notice": {
+      "post": {
+        "operationId": "ai_post_ai_logs_notice",
+        "summary": "Close the notice that the AI now reads log lines; turn_off also switches that off",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-4"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "turn_off": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "turn_off"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean",
+                      "description": "At least one usable profile exists"
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "min",
+                        "med",
+                        "max"
+                      ]
+                    },
+                    "monthly_budget": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the providers' own limits apply; tokens are still counted"
+                    },
+                    "month_used": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tokens used this calendar month by all profiles"
+                    },
+                    "renews_on": {
+                      "type": "string",
+                      "description": "Local date (YYYY-MM-DD) the monthly budgets start again"
+                    },
+                    "redact_pii": {
+                      "type": "boolean"
+                    },
+                    "tier_estimates": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "min",
+                          "med",
+                          "max"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "required": [
+                        "min",
+                        "med",
+                        "max"
+                      ],
+                      "description": "Estimated tokens/day per tier (no money). null = depends on alert count"
+                    },
+                    "jobs_ready": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "explain-finding",
+                          "mitigation-config",
+                          "cve-news",
+                          "log-digest",
+                          "log-investigate",
+                          "ask-my-data",
+                          "weekly-report",
+                          "pdpl-assessment",
+                          "translate-advisory",
+                          "response-plan",
+                          "research-cves"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "boolean"
+                      },
+                      "required": [
+                        "explain-finding",
+                        "mitigation-config",
+                        "cve-news",
+                        "log-digest",
+                        "log-investigate",
+                        "ask-my-data",
+                        "weekly-report",
+                        "pdpl-assessment",
+                        "translate-advisory",
+                        "response-plan",
+                        "research-cves"
+                      ],
+                      "description": "Which jobs have a usable, permitted profile"
+                    },
+                    "auto_read": {
+                      "type": "boolean",
+                      "description": "After each match pass the AI reads the vendor advisories of possible findings by itself (exploited first, then CVSS), sending only public data; off: only a person's \"Check with AI\" reads them"
+                    },
+                    "daily_reads": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5000,
+                      "description": "The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of the monthly budget"
+                    },
+                    "reads_today": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The automatic reading's AI calls so far today (box time zone)"
+                    },
+                    "research_mode": {
+                      "type": "string",
+                      "enum": [
+                        "economy",
+                        "balanced",
+                        "thorough"
+                      ],
+                      "description": "How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only; balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the strong profile only"
+                    },
+                    "research_old_box_only": {
+                      "type": "boolean",
+                      "description": "A CVE published more than 24 months ago is researched from the box's own data only (its record digest and the excerpts of the pages it read), never with web search or fetch; an answer that data cannot support stays undecided. Default true; false: every CVE may use the web"
+                    },
+                    "research_share": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                    },
+                    "run_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000"
+                    },
+                    "repeat_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5"
+                    },
+                    "hourly_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000"
+                    },
+                    "conversation_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409 conversation_limit (start a new one). null = off. Default 3,000,000"
+                    },
+                    "last_hour_tokens": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit counts"
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "tokens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "tokens",
+                            "limit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run"
+                    },
+                    "research_used_month": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Tokens the research of CVEs spent this calendar month (every layer, answered or not)"
+                    },
+                    "research_estimates": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "economy",
+                          "balanced",
+                          "thorough"
+                        ],
+                        "description": "How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only; balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the strong profile only"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Tokens per CVE"
+                          },
+                          "measured": {
+                            "type": "boolean",
+                            "description": "true: the average of this box's own researches; false: the figure of a trial on real office software, until the box has researched enough"
+                          }
+                        },
+                        "required": [
+                          "tokens",
+                          "measured"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "required": [
+                        "economy",
+                        "balanced",
+                        "thorough"
+                      ],
+                      "description": "Tokens one research takes in each mode, never money"
+                    },
+                    "logs_ai": {
+                      "type": "boolean",
+                      "description": "The AI may read log lines: it watches them, checks incidents and answers questions from them. Default true"
+                    },
+                    "logs_ai_notice": {
+                      "type": "boolean",
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "tier",
+                    "monthly_budget",
+                    "month_used",
+                    "renews_on",
+                    "redact_pii",
+                    "tier_estimates",
+                    "jobs_ready",
+                    "auto_read",
+                    "daily_reads",
+                    "reads_today",
+                    "research_mode",
+                    "research_old_box_only",
+                    "research_share",
+                    "run_limit",
+                    "repeat_limit",
+                    "hourly_limit",
+                    "conversation_limit",
+                    "last_hour_tokens",
+                    "paused",
+                    "research_used_month",
+                    "research_estimates",
+                    "logs_ai",
+                    "logs_ai_notice"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/logs/test": {
+      "get": {
+        "operationId": "ai_get_ai_logs_test",
+        "summary": "The test of the models that would watch the logs, by profile",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-4"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profiles": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "not_run",
+                              "running",
+                              "passed",
+                              "failed",
+                              "too_slow",
+                              "reads_too_little"
+                            ]
+                          },
+                          "at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "caught": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "attacks": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "false_calls": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "ordinary": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "text": {
+                            "type": "string",
+                            "description": "The result as one sentence, with what to do"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "at",
+                          "caught",
+                          "attacks",
+                          "false_calls",
+                          "ordinary",
+                          "text"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Is this model good enough to watch the logs: break-ins it called and ordinary days it left alone, of a small test"
+                      }
+                    }
+                  },
+                  "required": [
+                    "profiles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/logs/test/{profile}": {
+      "post": {
+        "operationId": "ai_post_ai_logs_test_profile",
+        "summary": "Test again whether this model is good enough to watch the logs (about 60,000 tokens)",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-4"
+        ],
+        "x-min-role": "admin",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "not_run",
+                        "running",
+                        "passed",
+                        "failed",
+                        "too_slow",
+                        "reads_too_little"
+                      ]
+                    },
+                    "at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "caught": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "attacks": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "false_calls": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "ordinary": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The result as one sentence, with what to do"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "at",
+                    "caught",
+                    "attacks",
+                    "false_calls",
+                    "ordinary",
+                    "text"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Is this model good enough to watch the logs: break-ins it called and ordinary days it left alone, of a small test"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/logs/watch": {
+      "get": {
+        "operationId": "ai_get_ai_logs_watch",
+        "summary": "The AI watch over the logs: does it run, when it looked last, how much waits, and its notes, newest first",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-4"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "The switch \"Let the AI read log lines\""
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "no_model",
+                                "internal_only",
+                                "skill_off",
+                                "logs_off",
+                                "no_source",
+                                "untested",
+                                "not_good_enough",
+                                "too_slow",
+                                "reads_too_little",
+                                "paused",
+                                "budget",
+                                "model_failing"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "description": "One sentence of the box for a person: why, and what to do"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "since",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "busy": {
+                      "type": "boolean",
+                      "description": "A look is running, or starts in a moment because a person asked for it"
+                    },
+                    "retry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "description": "Why, as one sentence"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that"
+                    },
+                    "held_back": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes"
+                    },
+                    "last": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "read": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "called": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "read",
+                            "called"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last finished look"
+                    },
+                    "waiting": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "New things that wait for the next look"
+                    },
+                    "next_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "looks_today": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "looks_a_day": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many this month's budget allows a day now"
+                    },
+                    "tokens_a_month": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "What watching takes a month at this pace"
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "done",
+                              "failed"
+                            ]
+                          },
+                          "by": {
+                            "description": "The person who pressed \"Look now\"; null: the box looked by itself",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "New things the look had before it"
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Names of the sources they came from"
+                          },
+                          "call": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "now",
+                                  "today",
+                                  "no"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "what": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "break_in",
+                                  "takeover",
+                                  "data_leaving",
+                                  "malware",
+                                  "logging_off",
+                                  "unconfirmed_change",
+                                  "policy",
+                                  "fault",
+                                  "nothing"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "says": {
+                            "type": "string",
+                            "description": "What the AI thinks, in its own words (at most 300 characters); shown as the AI's, never sent anywhere"
+                          },
+                          "innocent": {
+                            "type": "string",
+                            "description": "The harmless explanation the AI sees; empty: none"
+                          },
+                          "not_checked": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ref": {
+                                  "type": "string",
+                                  "description": "What GET /logs/lines takes"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "source": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ref",
+                                "at",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "who": {
+                            "description": "Whom it is about, taken by the box from the lines",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "told",
+                                  "known",
+                                  "resolved",
+                                  "expected",
+                                  "limit",
+                                  "no_line"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What came of it: told = part of an incident; the others say why nothing new was told; null: it called nobody"
+                          },
+                          "outcome_text": {
+                            "type": "string",
+                            "description": "The same as one sentence of the box"
+                          },
+                          "story": {
+                            "description": "/incidents/<story> opens the incident it is part of",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tried_to_instruct": {
+                            "type": "boolean",
+                            "description": "A line in this look held words addressed to an AI"
+                          },
+                          "withheld": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Lines a rule of the company kept from the AI"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "failed: why, as one sentence"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "tokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Charged tokens: cached input counts one tenth"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "state",
+                          "by",
+                          "read",
+                          "sources",
+                          "call",
+                          "what",
+                          "says",
+                          "innocent",
+                          "not_checked",
+                          "lines",
+                          "who",
+                          "outcome",
+                          "outcome_text",
+                          "story",
+                          "tried_to_instruct",
+                          "withheld",
+                          "reason",
+                          "model",
+                          "tokens"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "stopped",
+                    "busy",
+                    "retry",
+                    "held_back",
+                    "last",
+                    "waiting",
+                    "next_at",
+                    "looks_today",
+                    "looks_a_day",
+                    "tokens_a_month",
+                    "model",
+                    "notes",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "ai_post_ai_logs_watch",
+        "summary": "Look at the last 24 hours now. 409 log_ai_stopped (with why) or busy; 429 rate_limited past 6 an hour",
         "tags": [
           "ai"
         ],
@@ -5877,144 +7352,396 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "digest": {
-                      "type": "object",
-                      "properties": {
-                        "tier": {
-                          "type": "string",
-                          "enum": [
-                            "min",
-                            "med",
-                            "max"
-                          ]
+                    "on": {
+                      "type": "boolean",
+                      "description": "The switch \"Let the AI read log lines\""
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "no_model",
+                                "internal_only",
+                                "skill_off",
+                                "logs_off",
+                                "no_source",
+                                "untested",
+                                "not_good_enough",
+                                "too_slow",
+                                "reads_too_little",
+                                "paused",
+                                "budget",
+                                "model_failing"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "description": "One sentence of the box for a person: why, and what to do"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "since",
+                            "text"
+                          ],
+                          "additionalProperties": false
                         },
-                        "generated_at": {
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "busy": {
+                      "type": "boolean",
+                      "description": "A look is running, or starts in a moment because a person asked for it"
+                    },
+                    "retry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "description": "Why, as one sentence"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that"
+                    },
+                    "held_back": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes"
+                    },
+                    "last": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "read": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "called": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "read",
+                            "called"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last finished look"
+                    },
+                    "waiting": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "New things that wait for the next look"
+                    },
+                    "next_at": {
+                      "anyOf": [
+                        {
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
-                        "cadence": {
-                          "type": "string"
-                        },
-                        "summary": {
-                          "type": "string"
-                        },
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "severity": {
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "looks_today": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "looks_a_day": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many this month's budget allows a day now"
+                    },
+                    "tokens_a_month": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "What watching takes a month at this pace"
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "done",
+                              "failed"
+                            ]
+                          },
+                          "by": {
+                            "description": "The person who pressed \"Look now\"; null: the box looked by itself",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "New things the look had before it"
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Names of the sources they came from"
+                          },
+                          "call": {
+                            "anyOf": [
+                              {
                                 "type": "string",
                                 "enum": [
-                                  "high",
-                                  "medium",
-                                  "info"
+                                  "now",
+                                  "today",
+                                  "no"
                                 ]
                               },
-                              "title": {
-                                "type": "string"
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "what": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "break_in",
+                                  "takeover",
+                                  "data_leaving",
+                                  "malware",
+                                  "logging_off",
+                                  "unconfirmed_change",
+                                  "policy",
+                                  "fault",
+                                  "nothing"
+                                ]
                               },
-                              "evidence": {
-                                "type": "array",
-                                "items": {
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "says": {
+                            "type": "string",
+                            "description": "What the AI thinks, in its own words (at most 300 characters); shown as the AI's, never sent anywhere"
+                          },
+                          "innocent": {
+                            "type": "string",
+                            "description": "The harmless explanation the AI sees; empty: none"
+                          },
+                          "not_checked": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ref": {
+                                  "type": "string",
+                                  "description": "What GET /logs/lines takes"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "source": {
                                   "type": "string"
                                 }
                               },
-                              "recommendation": {
-                                "type": "string"
-                              },
-                              "asset_id": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "severity",
-                              "title",
-                              "evidence",
-                              "recommendation"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "tool_calls": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "tool": {
-                                "type": "string"
-                              },
-                              "args": {
-                                "type": "string"
-                              },
-                              "result": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "tool",
-                              "args",
-                              "result"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "model": {
-                          "type": "string"
-                        },
-                        "profile": {
-                          "type": "string"
-                        },
-                        "tokens": {
-                          "type": "object",
-                          "properties": {
-                            "input": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991
-                            },
-                            "output": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991
+                              "required": [
+                                "ref",
+                                "at",
+                                "source"
+                              ],
+                              "additionalProperties": false
                             }
                           },
-                          "required": [
-                            "input",
-                            "output"
-                          ],
-                          "additionalProperties": false
+                          "who": {
+                            "description": "Whom it is about, taken by the box from the lines",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "outcome": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "told",
+                                  "known",
+                                  "resolved",
+                                  "expected",
+                                  "limit",
+                                  "no_line"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What came of it: told = part of an incident; the others say why nothing new was told; null: it called nobody"
+                          },
+                          "outcome_text": {
+                            "type": "string",
+                            "description": "The same as one sentence of the box"
+                          },
+                          "story": {
+                            "description": "/incidents/<story> opens the incident it is part of",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tried_to_instruct": {
+                            "type": "boolean",
+                            "description": "A line in this look held words addressed to an AI"
+                          },
+                          "withheld": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Lines a rule of the company kept from the AI"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "failed: why, as one sentence"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "tokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Charged tokens: cached input counts one tenth"
+                          }
                         },
-                        "empty": {
-                          "type": "boolean",
-                          "description": "true = no log events to summarize yet; AI not called, no tokens spent"
-                        },
-                        "memories_suggested": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "memories the AI suggested while making this digest (0 when read back); they wait for an administrator (S-AI-7)"
-                        }
-                      },
-                      "required": [
-                        "tier",
-                        "generated_at",
-                        "cadence",
-                        "summary",
-                        "items",
-                        "tool_calls",
-                        "model",
-                        "profile",
-                        "tokens",
-                        "empty",
-                        "memories_suggested"
-                      ],
-                      "additionalProperties": false
+                        "required": [
+                          "id",
+                          "at",
+                          "state",
+                          "by",
+                          "read",
+                          "sources",
+                          "call",
+                          "what",
+                          "says",
+                          "innocent",
+                          "not_checked",
+                          "lines",
+                          "who",
+                          "outcome",
+                          "outcome_text",
+                          "story",
+                          "tried_to_instruct",
+                          "withheld",
+                          "reason",
+                          "model",
+                          "tokens"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
-                    "digest"
+                    "on",
+                    "stopped",
+                    "busy",
+                    "retry",
+                    "held_back",
+                    "last",
+                    "waiting",
+                    "next_at",
+                    "looks_today",
+                    "looks_a_day",
+                    "tokens_a_month",
+                    "model",
+                    "notes",
+                    "total"
                   ],
                   "additionalProperties": false
                 }
@@ -6124,7 +7851,7 @@
                           },
                           "evidence": {
                             "type": "string",
-                            "description": "Where the AI noticed this, for example \"From the log summary of 7 Nov\""
+                            "description": "Where the AI noticed this, for example \"From a question in Ask AI\""
                           }
                         },
                         "required": [
@@ -6513,7 +8240,7 @@
                           },
                           "evidence": {
                             "type": "string",
-                            "description": "Where the AI noticed this, for example \"From the log summary of 7 Nov\""
+                            "description": "Where the AI noticed this, for example \"From a question in Ask AI\""
                           }
                         },
                         "required": [
@@ -8630,7 +10357,8 @@
                         "output",
                         "total"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "input and output as the provider reported them; total as the budget counts them: input read from its cache counts one tenth"
                     },
                     "month": {
                       "type": "object",
@@ -95282,9 +97010,14 @@
                             "type": "string",
                             "enum": [
                               "signin",
-                              "scan"
+                              "scan",
+                              "ai_break_in",
+                              "ai_takeover",
+                              "ai_data_leaving",
+                              "ai_malware",
+                              "ai_logging_off"
                             ],
-                            "description": "signin: this account signs in from there; scan: this computer is meant to look at the others"
+                            "description": "signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*: what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address, else the source"
                           },
                           "source_id": {
                             "type": "string"
@@ -100586,9 +102319,10 @@
                                     "enum": [
                                       "signin",
                                       "scan",
-                                      "learned"
+                                      "learned",
+                                      "noticed"
                                     ],
-                                    "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                    "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                   },
                                   "account": {
                                     "type": [
@@ -101073,9 +102807,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [
@@ -101739,9 +103474,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [
@@ -102418,9 +104154,10 @@
                                   "enum": [
                                     "signin",
                                     "scan",
-                                    "learned"
+                                    "learned",
+                                    "noticed"
                                   ],
-                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these? noticed: the AI noticed this and no rule confirms it: is it expected?"
                                 },
                                 "account": {
                                   "type": [

@@ -3,7 +3,7 @@
 // Stored and compared times stay UTC; only the text changes.
 //
 // Two kinds of value are written:
-//   - an instant (a scan, a report from an agent, a backup): Day, Stamp, Clock and ISODay convert it to the zone first;
+//   - an instant (a scan, a report from an agent, a backup): Day, Stamp, Clock, Exact and ISODay convert it to the zone first;
 //   - a calendar day without a time of day (a CVE's published day, the day a CVE was added to an exploited list, the last day
 //     of a risk acceptance, a vendor's release day): CalendarDay and CalendarMonth write it as it is stored, at 00:00 UTC;
 //     converting it to a zone west of UTC would move it a day back.
@@ -18,6 +18,7 @@ const (
 	dayLayout   = "2 Jan 2006"
 	stampLayout = "2 Jan 2006, 15:04"
 	clockLayout = "15:04"
+	exactLayout = "15:04:05"
 	monthLayout = "January 2006"
 	shortLayout = "2 Jan"
 )
@@ -62,6 +63,9 @@ func StampZone(t time.Time, loc *time.Location) string {
 
 // Clock is the time of day of instant t in loc: "04:11".
 func Clock(t time.Time, loc *time.Location) string { return in(t, loc).Format(clockLayout) }
+
+// Exact is the time of day of instant t in loc to the second, for a line of a log: "04:11:07".
+func Exact(t time.Time, loc *time.Location) string { return in(t, loc).Format(exactLayout) }
 
 // ClockZone is Clock with the zone's abbreviation (see StampZone): "04:11 +07", "08:30 UTC".
 func ClockZone(t time.Time, loc *time.Location) string {

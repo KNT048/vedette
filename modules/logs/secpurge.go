@@ -80,6 +80,9 @@ func (s *Service) purgeEvents(ctx context.Context, pol map[string]namedPolicy) e
 	if err := s.purgeRuleState(ctx, now); err != nil {
 		return err
 	}
+	if err := s.purgeNews(ctx, now, declared); err != nil {
+		return err
+	}
 	return s.purgeKnown(ctx, now, declared)
 }
 

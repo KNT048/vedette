@@ -80,6 +80,12 @@ type Noticed struct {
 	Opens bool      `json:"opens,omitempty"`
 }
 
+// What a finding shows (Noticed.Shows) starts with one of these.
+const (
+	ShowsAccount = "account " // an account, as the rules compare them
+	ShowsFrom    = "from "    // an address of the internet
+)
+
 // Listed is the destination of a RowListed. From is the inside address that reached it.
 type Listed struct {
 	Dest    string `json:"dest"`

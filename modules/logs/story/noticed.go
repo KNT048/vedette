@@ -187,10 +187,12 @@ func (e *Engine) Whom(w World, r Row) (account string, address netip.Addr) {
 
 // noticedStory is the live story of a person that a finding joins, or nil.
 func (e *Engine) noticedStory(a actor, r *Row) *Story {
-	if a.who != "" {
-		if s := e.stories[e.created[a.who]]; s != nil && near(s, r.At) {
+	if a.who == "" {
+		if s := e.sharedStory(r); s != nil {
 			return s
 		}
+	} else if s := e.madeIn(a.who, r); s != nil {
+		return s
 	}
 	if s := e.story(KindActor, a.key); s != nil && near(s, r.At) {
 		return s
@@ -219,13 +221,63 @@ func (e *Engine) accountStory(a actor, r *Row) *Story {
 	return found
 }
 
+// madeIn is the live story in which an account was made, or nil.
+func (e *Engine) madeIn(who string, r *Row) *Story {
+	if s := e.stories[e.created[who]]; s != nil && near(s, r.At) {
+		return s
+	}
+	return nil
+}
+
+// storyOf is the live story an account is in: the one it was made in, else the latest about it.
+func (e *Engine) storyOf(who string, r *Row) *Story {
+	if s := e.madeIn(who, r); s != nil {
+		return s
+	}
+	return e.accountStory(actor{who: who}, r)
+}
+
+// sharedStory is the one live story that everybody a finding shows is in: an administrator and the account they added are one incident.
+// nil when somebody is in none or in another one, or came from an address of the internet that the story does not know.
+func (e *Engine) sharedStory(r *Row) (found *Story) {
+	if r.Noticed == nil {
+		return nil
+	}
+	for _, x := range r.Noticed.Shows {
+		who, ok := strings.CutPrefix(x, ShowsAccount)
+		if !ok {
+			continue
+		}
+		s := e.storyOf(who, r)
+		if s == nil || found != nil && s != found {
+			return nil
+		}
+		found = s
+	}
+	if found == nil {
+		return nil
+	}
+	for _, x := range r.Noticed.Shows {
+		if from, ok := strings.CutPrefix(x, ShowsFrom); ok && !found.knows(from) {
+			return nil
+		}
+	}
+	return found
+}
+
+// knows says whether the person of a story or one of its steps came from an address.
+func (s *Story) knows(from string) bool {
+	is := func(a netip.Addr) bool { return a.IsValid() && signature.ActorAddr(a).String() == from }
+	return is(s.Address) || slices.ContainsFunc(s.Steps, func(x Step) bool { return is(x.Address) })
+}
+
 // AllInStories says whether each of these accounts has a live story of medium or more already, and gives the latest of them. It changes
 // nothing.
 func (e *Engine) AllInStories(w World, accounts []string, r Row) (id string, all bool) {
 	e.w = w
 	var latest *Story
 	for _, who := range accounts {
-		s := e.accountStory(actor{who: who}, &r)
+		s := e.storyOf(who, &r)
 		if s == nil || s.Level < LevelMedium {
 			return "", false
 		}
@@ -287,8 +339,13 @@ func (e *Engine) noticed(r *Row) {
 		known = known || x.Key == key
 	}
 	step := e.addStep(s, a, r, lv)
-	// A story that was told already says a new finding by itself: one that is sure, and in a critical one also one that is not.
-	step.Tell = step.Tell || !isNew && !known && (lv >= LevelHigh || lv >= LevelMedium && s.Level >= LevelCritical)
+	// A story that was told already says a new finding by itself: one that is sure, and in a critical one also one that is not. That
+	// somebody got in is nothing new where the rules or a person made it critical.
+	says := lv >= LevelHigh || lv >= LevelMedium && s.Level >= LevelCritical
+	if s.State.Ruled >= LevelCritical && (n.What == "break_in" || n.What == "takeover") {
+		says = false
+	}
+	step.Tell = step.Tell || !isNew && !known && says
 	if lv >= LevelMedium {
 		if lv > s.State.Ruled {
 			s.State.Raised = n.What

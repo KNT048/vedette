@@ -193,7 +193,7 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 		if account != "" {
 			who := clip(signature.NormAccount(account), 64)
 			accounts[who] = cmp.Or(accounts[who], account)
-			out.shows = append(out.shows, "account "+who)
+			out.shows = append(out.shows, story.ShowsAccount+who)
 		}
 		if !from.IsValid() && account == "" {
 			from = s.insideOf(sources[l.source], l.text, never)
@@ -210,7 +210,7 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 		if account != "" {
 			theirs = append(theirs, p)
 			if rules.world.Public(p.is) {
-				out.shows = append(out.shows, "from "+p.is.String())
+				out.shows = append(out.shows, story.ShowsFrom+p.is.String())
 			}
 		}
 	}

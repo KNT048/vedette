@@ -134,6 +134,53 @@ func TestAFindingAboutAnAccountJoinsTheStoryOfItsSignIn(t *testing.T) {
 	}
 }
 
+// An administrator and the account they added are one incident, whoever of them the lines of a finding name. Somebody who is in no
+// incident or in another one, or an address the incident does not know, makes it a matter of its own.
+func TestAFindingAboutSeveralPeopleJoinsTheOneStoryTheyAreAllIn(t *testing.T) {
+	const elsewhere, later = "from 198.51.100.66", "198.51.100.44"
+	for name, c := range map[string]struct {
+		what  string
+		shows []string
+		joins bool
+		tell  bool
+	}{
+		"both of them":               {"takeover", []string{"account admin", "account ops", "from " + adminAway}, true, false},
+		"both, and files leave":      {"data_leaving", []string{"account admin", "account ops", "from " + adminAway}, true, true},
+		"both, no address":           {"takeover", []string{"account admin", "account ops"}, true, false},
+		"both, where one came later": {"takeover", []string{"account admin", "account ops", "from " + later}, true, false},
+		"both, from another address": {"takeover", []string{"account admin", "account ops", elsewhere}, false, false},
+		"somebody who is in none":    {"takeover", []string{"account admin", "account carol"}, false, false},
+		"somebody in another one":    {"takeover", []string{"account admin", "account bob"}, false, false},
+		"nobody":                     {"takeover", nil, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0),
+				change(mins(2), "fw", signature.EventAccountAdded, "admin", adminAway, "ops"),
+				accepted(mins(4), "fw", signature.ClassAdmin, "ops", later, 0),
+				accepted(mins(3), "srv", signature.ClassAdmin, "bob", "203.0.113.77", 0))
+			before := s.all()
+			row := noticed(mins(10), "fw", c.what, LevelHigh, "", "")
+			row.Noticed.Shows = c.shows
+			s.feed(row)
+			all := s.all()
+			if got := len(all) == len(before); got != c.joins {
+				t.Fatalf("joins %v, want %v: %v", got, c.joins, titles(all))
+			}
+			if !c.joins {
+				return
+			}
+			for _, x := range all {
+				if x.Account != "admin" {
+					continue
+				}
+				if last := x.Steps[len(x.Steps)-1]; x.Level != LevelCritical || last.Type != RowNoticed || last.Tell != c.tell {
+					t.Errorf("level %v, step %+v", x.Level, last)
+				}
+			}
+		})
+	}
+}
+
 // A story of the rules that the AI makes more serious keeps the rules' words and says who raised it and why; once the rules see it as
 // that serious themselves, or a person does, it says so no more.
 func TestAStoryOfTheRulesSaysWhenTheAIRaisedIt(t *testing.T) {

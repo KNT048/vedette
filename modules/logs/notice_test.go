@@ -130,6 +130,25 @@ func TestSeveralAccountsAreAboutNobodyAndNamedBySource(t *testing.T) {
 	}
 }
 
+// An administrator from the internet adds an account and that account goes on: the rules made one incident of it, and what the AI says about
+// both belongs there.
+func TestAnAdministratorAndTheAccountTheyAddedAreOneIncident(t *testing.T) {
+	e, src, p := storyEnv(t)
+	a := e.sent(src, fortiNewAdmin("anna", "203.0.113.7", "helper"))
+	b := e.sent(src, fortiNewAdmin("helper", "203.0.113.7", "helper2"))
+	e.storyStep()
+	if len(p.got) != 1 {
+		t.Fatalf("the rules told %d stories", len(p.got))
+	}
+	rules := p.got[0].Story
+	if got := e.notice(finding("run-1", "takeover", "high", a, b)); got.Outcome != OutcomeTold || got.Story != rules {
+		t.Errorf("%+v, the incident of the rules is %s", got, rules)
+	}
+	if got := e.notice(finding("run-2", "malware", "medium", a, b)); got.Outcome != OutcomeKnown || got.Story != rules {
+		t.Errorf("not sure: %+v", got)
+	}
+}
+
 func TestTheSameIsNotToldAgainUnlessItIsMoreSerious(t *testing.T) {
 	e, src, _ := storyEnv(t)
 	a := e.sent(src, fortiUpload("10.0.0.5", "1.1.1.1"))

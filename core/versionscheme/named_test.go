@@ -2,6 +2,27 @@ package versionscheme
 
 import "testing"
 
+func TestNamedStage(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, version, want string }{
+		{"Quillstack Runtime - 11.0.0 Preview 7 (arm64)", "11.0.0.36331", "11.0.0-preview.7"},
+		{"Quillstack Runtime 11.0.0 Preview 7 Build preview.7.26381.103 - Server Hosting", "11.0.0.26381", "11.0.0-preview.7"},
+		{"Quillstack Runtime 11.0.0 Release Candidate 1", "11.0.0.36400", "11.0.0-rc.1"},
+		{"Quillstack Studio 5.2 Beta", "5.2.0", "5.2-beta"},
+		{"Quillstack Studio v4.0 RC2", "4.0.1200", "4.0-rc.2"},
+		{"Quillstack Notes 1.7.0-beta", "1.7.0-beta", ""},             // the version says it itself
+		{"Quillstack Runtime - 11.0.0 (arm64)", "11.0.0.36629", ""},   // the release
+		{"Quillstack Runtime - 11.0.0 Preview 7", "11.0.1.36719", ""}, // a name an update left behind
+		{"Quillstack Management Studio 22 Preview", "22.13.2", ""},    // the line's channel, no release
+		{"Quillstack SDK 11.0.100-preview.7.26381.103", "11.1.26.38203", ""},
+		{"Quillstack 5.2 Betatest", "5.2.0", ""},
+	} {
+		if got := NamedStage(c.name, c.version); got != c.want {
+			t.Errorf("NamedStage(%q, %q) = %q, want %q", c.name, c.version, got, c.want)
+		}
+	}
+}
+
 func TestNamed(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, version, want string }{

@@ -169,10 +169,21 @@ func sqlServerRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool)
 // and the other with a number of another length (a year "2023-03-20", a date of another precision), or the version is a build number
 // alone ("268273") beside dotted releases ("2023.5.4"). Unparseable sides are
 // left to the ordinary comparison (it answers Unknown).
+//
+// A range that goes from small numbers into years ("6" to "2025.11.2") is of a maker that went over to them, and the years come last: a
+// release numbered by its year is past the start, and one before the start is outside. Any other small one stays a clash: years beside
+// small numbers are also another product's, or a patch day's.
 func schemeClash(r VersionRange, ver string) bool {
 	sv, ok := parseVersion(ver)
 	if !ok {
 		return false
+	}
+	if start := cmp.Or(r.StartIncl, r.StartExcl); yearNumbered(cmp.Or(r.EndIncl, r.EndExcl)) {
+		if from, ok := parseVersion(start); ok && from.rel[0] < 1000 {
+			if c, ok := compareBound(ver, start); yearNumbered(ver) || ok && c < 0 {
+				return false
+			}
+		}
 	}
 	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
 		if b == "" {
@@ -184,6 +195,37 @@ func schemeClash(r VersionRange, ver string) bool {
 		}
 	}
 	return false
+}
+
+// secondNumbering says range r is written in the other of the two numberings a maker may use at once, years beside small numbers ("11.0" to
+// "11.2.8" against 2026.2.2, "2024.1" to "2024.2.3" against 14.0.9). An edition's year is one release, never a range.
+func secondNumbering(r VersionRange, ver string) bool {
+	if !endBound(r) {
+		return false
+	}
+	v, ok := parseVersion(ver)
+	if !ok {
+		return false
+	}
+	year := yearNumbered(ver)
+	if !year && v.rel[0] >= 1000 {
+		return false
+	}
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b == "" || isPlaceholder(b) {
+			continue
+		}
+		if x, ok := parseVersion(b); !ok || yearNumbered(b) == year || year && x.rel[0] >= 1000 {
+			return false
+		}
+	}
+	return true
+}
+
+// yearNumbered says a version starts with a year ("2025.11.2").
+func yearNumbered(v string) bool {
+	x, ok := parseVersion(v)
+	return ok && x.rel[0] >= 1990 && x.rel[0] < 2100
 }
 
 // dateSized says one of two leading numbers is a date written as one number (eight digits or more: 20221005,

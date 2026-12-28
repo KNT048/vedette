@@ -310,7 +310,8 @@ type Affected struct {
 }
 
 // ParseCPEs parses once the CPE of every entry of a list just built (Affected and VendorLists), entries with the same CPE sharing one
-// parse, with its normalised names, and reads once whether an entry's rows name Oracle's Java SE (oracleNamed): the matcher reads an
+// parse, with its normalised names, reads each entry's rows as a whole (readTogether), and reads once whether they name Oracle's Java SE
+// (oracleNamed): the matcher reads an
 // entry's CPE for every software line it compares, and parsing it each time was most of a large device's match. Call it before the list is shared (a cache's list is never written after): a malformed CPE stays unparsed and is read as
 // before (ignored).
 func ParseCPEs(vulns []Vuln) {
@@ -335,6 +336,7 @@ func ParseCPEs(vulns []Vuln) {
 		parse(vulns[i].Affected)
 		parse(vulns[i].VendorLists)
 		parse(vulns[i].StatedUnaffected)
+		vulns[i].readTogether()
 		vulns[i].oracle, vulns[i].oracleRows, vulns[i].rowsVendors = oracleScan(vulns[i].Affected), vulns[i].Affected, affectedVendors(vulns[i].Affected)
 	}
 }
@@ -355,6 +357,8 @@ type Vuln struct {
 	oracleRows []Affected
 	// rowsVendors: the normalised vendors of oracleRows' CPEs (cpeVendor), read once by ParseCPEs with oracle
 	rowsVendors []string
+	// editions: what the maker's own record says of each product it builds in editions (ownEditions), read once by ParseCPEs: read only
+	editions map[string]editionList
 	// Stamp changes whenever the CVE's record may say something new (feeds RecordStamps): a check of its advisories is keyed on it.
 	Stamp      string
 	Vendor     string // KEV vendorProject
@@ -2533,7 +2537,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 				ps.said = held.sentence(v.CVE, "another system than "+platformNames(scope))
 			case stale != "":
 				s.Platform, ps.stale = held, stale
-				in.install = installFor(s, a, in.ver)
+				in.install = installFor(s, a, in)
 			}
 		}
 	}
@@ -2576,7 +2580,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			proof, schemed = proofRange, true
 		} else {
 			tri, within, every, proof = decide(in, v, key)
-			if tri == Unknown && in.given && v.RangesFrom == "" {
+			if tri == Unknown && in.given && (v.RangesFrom == "" || len(v.editions) > 0) {
 				if r, attrs, ok, _ := pinnedInside(in, v, key); ok {
 					tri, within, pinned = Yes, r, attrs
 				}
@@ -2930,9 +2934,12 @@ func agentSummary(name string, s Software, in swInfo, v Vuln, within VersionRang
 type swInfo struct {
 	cpe    CPE
 	hasCPE bool
-	ver    string     // the version, or the CPE's when the software has none; of a package its maker built, the release it holds (PackageRelease)
-	given  bool       // ver says something about the version (versionGiven); it may still be unreadable
-	ids    []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
+	ver    string // the version, or the CPE's when the software has none; of a package its maker built, the release it holds (PackageRelease)
+	given  bool   // ver says something about the version (versionGiven); it may still be unreadable
+	// early: ver with the early build of it the row's name says it is ("11.0.0-preview.7" of a runtime named "11.0.0 Preview 7" that reports
+	// 11.0.0.36331), "" when the name says none or ver says it itself. Only rows that name early builds are read with it (readAt).
+	early string
+	ids   []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
 	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
 	// the own names alone.
 	further *lineNames
@@ -3124,6 +3131,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
 	in.ver = javaUpdate(s, in.ver)
+	in.early = versionscheme.NamedStage(s.Display, in.ver)
 	in.given = versionGiven(in.ver)
 	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
@@ -3617,6 +3625,10 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			// compare decide.
 			aside = true
 			continue
+		case t == Unknown && own && secondNumbering(af.Range, in.ver):
+			// A maker's second numbering: the rows in the version's own decide.
+			aside = true
+			continue
 		case t == Unknown && own && wordRelease(c, af.Range, in.ver):
 			// An exact row named by a word, not a number ("preview_release"): it is no numbered release, so it is set aside like a
 			// row of another branch, but only a fix the version is past may then decide (past).
@@ -3663,6 +3675,16 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		}
 		return No, VersionRange{}, false, proofNone // NVD lists other products only: no finding, but no proof (its list can lag the advisory)
 	}
+	if aside && decided { // beside rows set aside, a row of another build (Foxit's for macOS, on Windows) says nothing of the version
+		decided = slices.ContainsFunc(nos, func(af Affected) bool {
+			c, err := af.cpe()
+			if err != nil {
+				return false
+			}
+			_, mine := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib)
+			return mine
+		})
+	}
 	if !applicable || undecidable && result == No || aside && !decided || worded && !past {
 		return Unknown, VersionRange{}, every, proofNone
 	}
@@ -3676,14 +3698,14 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		}
 		return No, VersionRange{}, every, proofNone
 	}
-	if pv, ok := parseVersion(in.ver); result == No && (ok && !isPlaceholder(in.ver) && pv.q.class >= 0 || noted) {
+	if pv, ok := parseVersion(in.ver); result == No && (ok && !isPlaceholder(in.ver) && (pv.q.class >= 0 || clearOfBounds(pv, nos)) || noted) {
 		if trainOnly && !beyond { // an enumeration read partly by its trains, which leaves releases out: no finding, no proof
 			return No, VersionRange{}, every, proofNone
 		}
-		if !exactListProves(in.ver, nos) { // a list of exact releases that does not say what this release is: no finding, no proof
+		if !exactListProves(cmp.Or(in.early, in.ver), nos) { // a list of exact releases that does not say what this release is: no finding, no proof
 			return No, VersionRange{}, every, proofNone
 		}
-		return No, VersionRange{}, every, proofRange // a pre-release ("2.0.0-rc1") near a bound proves nothing
+		return No, VersionRange{}, every, proofRange // a pre-release ("2.0.0-rc1") near a bound proves nothing (clearOfBounds)
 	}
 	return result, VersionRange{}, every, proofNone
 }
@@ -3691,8 +3713,9 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 // lostRow says a row of v that names the line (its own, or the exploited list's key) is a CVE record row of a product an entry of which
 // the record reader could not keep (Affected.Lost): the record's rows are not its whole word on the product, so no reading of them
 // (outside every range, past a fix, a complete list, another system) nor a vendor scheme's verdict may prove the line not affected.
+// Beside NVD's own rows of the line it takes nothing from them (nvdSpeaks).
 func lostRow(in swInfo, v Vuln, key []identity) bool {
-	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
+	return !nvdSpeaks(in, v, key) && slices.ContainsFunc(v.Affected, func(af Affected) bool {
 		if !af.Lost {
 			return false
 		}
@@ -3702,6 +3725,20 @@ func lostRow(in swInfo, v Vuln, key []identity) bool {
 		}
 		own, byKey, known := entryFor(c, af, in, key)
 		return own || byKey || !known
+	})
+}
+
+// nvdSpeaks says rows of NVD's own name the line. NVD read the whole record, so its rows stand beside a record the reader kept a part of as
+// they do beside one it kept nothing of.
+func nvdSpeaks(in swInfo, v Vuln, key []identity) bool {
+	origin := v.rangeOrigin()
+	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
+		c, err := af.cpe()
+		if err != nil || !nvdOwnRow(origin, af) {
+			return false
+		}
+		own, _, _ := entryFor(c, af, in, key)
+		return own
 	})
 }
 

@@ -74,7 +74,7 @@ func TestRecordSystems_EntryLimitedToSystems(t *testing.T) {
 		t.Errorf("processors only: %v %v", s, ok)
 	}
 	never := func(string, string, bool) bool { return false }
-	if _, _, ok := entryRows(cnaAffected{Platforms: []string{"Linux"}}, never); ok {
+	if _, _, _, ok := entryRows(cnaAffected{Platforms: []string{"Linux"}}, never); ok {
 		t.Error("a scheme's product read an entry limited to a system")
 	}
 }

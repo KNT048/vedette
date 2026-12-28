@@ -87,6 +87,11 @@ func TestOwnCNA_AProductNameOfTheVendorsOwnCatalogue(t *testing.T) {
 		{"vulnlab", "Acme", false},       // a third party
 		{"rocket", "n/a", false},         // an entry that names no vendor
 		{"", "Acme", false},              //
+		{"TV", "TeamViewer", true},       // a short name of another form (cnaVendors)
+		{"Document Fdn.", "The Document Foundation", true},
+		{"ESET", "ESET spol. s.r.o.", true},
+		{"TV", "Acme", false},
+		{"AMZN", "MariaDB Foundation", false}, // it wrote of another maker's product
 	} {
 		if got := ownCNAIn(names, c.assigner, c.vendor, ""); got != c.want {
 			t.Errorf("ownCNA(%q, %q) = %v, want %v", c.assigner, c.vendor, got, c.want)

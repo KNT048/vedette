@@ -31,6 +31,9 @@ import (
 // It never guesses: a range's end that is itself listed affected (Junos' release-by-release lists) is no fix.
 func FixOf(a Asset, s Software, v Vuln) Fix {
 	in := swInfoOn(s, a)
+	if _, ok := v.editions[in.install.product]; ok && in.install.edition == "" { // Firefox 153.0: ESR or not, the normal release that fixes it is an update
+		in.install.edition = mozillaPlain
+	}
 	if in.winOnly != 0 { // a Windows build without its update revision: no update is named from it (winBuildOnly)
 		return Fix{Kind: FixUnknown}
 	}
@@ -50,8 +53,11 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 		}
 	}
 	in, key := fixNames(in, rowKeys(s, in), v)
-	exact := func() (Fix, bool) { // an exact release the CVE record's CNA lists, and the fix on its train its finding rests on
+	exact := func() (Fix, bool) { // an exact release the CVE record's CNA lists, and the fix on its train its finding rests on; or an early build
 		fix, ok := cnaExactFixOf(s, in, v, key)
+		if !ok {
+			fix, ok = earlyFixOf(in, v, key)
+		}
 		return Fix{Kind: FixUpdate, Version: fix}, ok
 	}
 	if f := fixedInSoftware(in, v, key); f != nil {

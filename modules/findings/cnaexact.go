@@ -36,7 +36,7 @@ func cnaExactFixes(s Software, in swInfo, v Vuln, origin string, key []identity,
 	if in.pkgBuilt() || distroBuilt(in) || pkgReleaseText(in.ver) {
 		return nil
 	}
-	if o, ok := compareBound(in.ver, lit); !ok || o != 0 {
+	if o, ok := compareInstalled(in.ver, lit); !ok || o != 0 {
 		return nil
 	}
 	train := majorMinor(in.ver)

@@ -27,6 +27,7 @@ import (
 
 // installAttrs is what the box derived about how one software line was built. "" is not known.
 type installAttrs struct {
+	product  string // the product whose own rule reads its editions (split): "firefox" or "thunderbird"
 	edition  string // mozillaESR or mozillaPlain (Mozilla Firefox and Thunderbird)
 	esrLine  uint64 // edition mozillaESR: the ESR line (major) of the build, 0 when not read
 	split    bool   // the product's own rule reads its editions (Mozilla): one it cannot tell stays open
@@ -143,7 +144,8 @@ type installRule struct {
 // installRules are the products whose release practice says which build a line is.
 var installRules = []installRule{
 	{
-		ids: []identity{{vendor: "mozilla", product: "firefox"}, {vendor: "mozilla", product: "thunderbird"}}, edition: mozillaEdition,
+		ids: []identity{{vendor: "mozilla", product: "firefox"}, {vendor: "mozilla", product: "thunderbird"},
+			{vendor: "mozilla", product: "firefoxesr"}, {vendor: "mozilla", product: "thunderbirdesr"}}, edition: mozillaEdition,
 		source: "https://whattrainisitnow.com/calendar/ and https://wiki.mozilla.org/Release_Management/ESR_Landing_Process (ESR builds are M.N.x, N >= 1; releases M.0 and M.0.x)",
 	},
 	{
@@ -164,24 +166,34 @@ var mozillaESRMajors = []uint64{10, 17, 24, 31, 38, 45, 52, 60, 68, 78, 91, 102,
 // ESR the table does not list yet, so its M.0 builds are not called plain.
 const mozillaESRGap = 12
 
-var esrWord = regexp.MustCompile(`(?i)\besr\b|\d(esr)\b`)
+var (
+	esrWord = regexp.MustCompile(`(?i)\besr\b|\d(esr)\b`)
+	// earlyMozilla are the names of Mozilla's builds before a release.
+	earlyMozilla = regexp.MustCompile(`(?i)\b(developer edition|beta|nightly|aurora)\b`)
+)
 
 // mozillaEdition is the edition of a Firefox or Thunderbird line: ESR when its name or version says so ("Mozilla Firefox ESR",
 // "115.9.0esr") or its version is an ESR build's (M.N.x with N >= 1 on an ESR major from 24 on, when ESR numbering began: 115.9.0,
-// 140.17.0), plain for M.0 or M.0.x on a major that is no ESR (160.0, 146.0.1), and "" for M.0.x on an ESR major (128.0 shipped as
-// both) or anything else.
+// 140.17.0; on a major later than every one the table lists it can be no other), plain for a build before a release (its name says so, or its version: "147.0b1", which an ESR has none of) and for M.0 or
+// M.0.x on a major that is no ESR (160.0, 146.0.1), and "" for M.0.x on an ESR major (128.0 shipped as both) or anything else.
 func mozillaEdition(display, ver string) (string, string) {
 	if esrWord.MatchString(display) || esrWord.MatchString(ver) {
 		return mozillaESR, "its name says ESR"
 	}
 	pv, ok := parseVersion(ver)
-	if !ok || isPlaceholder(ver) || pv.q.class != 0 || len(pv.rel) < 2 || len(pv.rel) > 3 {
+	if !ok || isPlaceholder(ver) || pv.q.class > 0 || len(pv.rel) < 2 || len(pv.rel) > 3 {
+		return "", ""
+	}
+	if earlyMozilla.MatchString(display) || pv.q.class < 0 && pv.q.sub < preRelease["rc"] {
+		return mozillaPlain, "Mozilla ships no early builds of an ESR, so it is one of the normal release"
+	}
+	if pv.q.class < 0 {
 		return "", ""
 	}
 	major, minor := pv.rel[0], pv.rel[1]
 	esrMajor := slices.Contains(mozillaESRMajors, major)
 	switch {
-	case minor >= 1 && esrMajor && major >= 24:
+	case minor >= 1 && major >= 24 && (esrMajor || major > mozillaESRMajors[len(mozillaESRMajors)-1]):
 		return mozillaESR, fmt.Sprintf("Mozilla numbers only ESR builds %d.N.x with N of 1 or more", major)
 	case minor == 0 && !esrMajor && major < mozillaESRMajors[len(mozillaESRMajors)-1]+mozillaESRGap && major >= 5:
 		return mozillaPlain, fmt.Sprintf("Mozilla made no ESR of %d, so it is the normal release", major)
@@ -313,19 +325,27 @@ func familyOf(osText string) string {
 	return fam
 }
 
-// installOf derives the install attributes of line s of device a from evidence the box holds. The line's own CPE wins for an attribute
-// it states (judge reads it first).
-func installOf(s Software, a Asset) installAttrs {
+// installOf derives the install attributes of line s of device a from evidence the box holds; further are the line's further names, by which
+// a product's rule finds it too ("Firefox Developer Edition" is a Firefox). The line's own CPE wins for an attribute it states (judge reads
+// it first).
+func installOf(s Software, a Asset, further *lineNames) installAttrs {
 	at := installAttrs{named: editionText(s.Display), dated: datedName(s.Display)}
-	ids := []identity{{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}}
+	own := identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}
 	ver := s.Version
 	for _, r := range installRules {
-		if !slices.ContainsFunc(r.ids, func(i identity) bool { return slices.Contains(ids, i) }) {
+		k := slices.IndexFunc(r.ids, func(i identity) bool {
+			if i == own || further == nil {
+				return i == own
+			}
+			l := productid.ListedNameOf(i.vendor, i.product)
+			return further.Reaches(&l)
+		})
+		if k < 0 {
 			continue
 		}
 		if r.edition != nil {
-			at.split = true
-			at.edition, at.editionWhy = r.edition(s.Display, ver)
+			at.split, at.product = true, editionProducts[r.ids[k]].product
+			at.edition, at.editionWhy = r.edition(s.Display+" "+s.Product, ver)
 			if pv, ok := parseVersion(ver); ok && at.edition == mozillaESR && len(pv.rel) > 0 {
 				at.esrLine = pv.rel[0]
 			}
@@ -818,7 +838,31 @@ func (in swInfo) eval(c CPE, af Affected, ver string, sib *siblings) (Tri, Versi
 	if !ok {
 		return No, r
 	}
-	return evalAffected(c, r, ver, in.cpe, in.hasCPE)
+	return evalAffected(c, r, in.readAt(c, r, ver), in.cpe, in.hasCPE)
+}
+
+// readAt is the version the line has to a row (CPE c, range r): ver, or, where the row names early builds of that release (an update "preview7",
+// a bound "11.0.0-rc.2"), the early build the line's name says it is (early). Any other row speaks of the release's numbers, which an early
+// build of it reports too: "from 7.0.0, before 7.0.5" holds the 7.0.0 Preview 6 that reports 7.0.0.31424.
+func (in swInfo) readAt(c CPE, r VersionRange, ver string) string {
+	if in.early == "" || ver != in.ver {
+		return ver
+	}
+	own, ok := parseVersion(in.early)
+	if !ok {
+		return ver
+	}
+	bounds := []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl}
+	if v, ok := c.Version.Literal(); ok && r.IsZero() {
+		upd, _ := c.Update.Literal()
+		bounds = append(bounds, v, v+"-"+upd)
+	}
+	for _, b := range bounds {
+		if w, ok := parseVersion(b); ok && w.q.class < 0 && (version{rel: w.rel}).compare(version{rel: own.rel}) == 0 {
+			return in.early
+		}
+	}
+	return ver
 }
 
 // unspoken says NVD row c pins the other Mozilla edition than the line's (sw_edition "-" for an ESR build, "esr" for a normal
@@ -874,7 +918,7 @@ func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 func swInfoOn(s Software, a Asset) swInfo {
 	in := newSWInfo(s, a.OS)
 	in.ids = append(in.ids, firmwareIDs(a, s)...)
-	in.install = installFor(s, a, in.ver)
+	in.install = installFor(s, a, in)
 	if in.packaged && in.pkgDistro == rhelData && s.Meta.SourcePackage != "" { // the binaries of its source rpm it stands for
 		for _, n := range sourceNames(a, s) {
 			if n != strings.TrimSpace(in.pkgSrc) {
@@ -885,10 +929,10 @@ func swInfoOn(s Software, a Asset) swInfo {
 	return in
 }
 
-// installFor is installOf with the line's version as the matcher reads it (installAttrs.ver).
-func installFor(s Software, a Asset, ver string) installAttrs {
-	at := installOf(s, a)
-	at.ver = ver
+// installFor is installOf for the line as the matcher reads it: its further names, and its version (installAttrs.ver).
+func installFor(s Software, a Asset, in swInfo) installAttrs {
+	at := installOf(s, a, in.further)
+	at.ver = in.ver
 	return at
 }
 

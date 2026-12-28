@@ -253,6 +253,10 @@ func TestSchemeClash_TimestampAgainstADate(t *testing.T) {
 		{VersionRange{EndExcl: "2016"}, "2019", false},
 		{VersionRange{EndExcl: "1607"}, "19045", false},
 		{VersionRange{EndExcl: "2016"}, "16.0.1", true},
+		// a maker that went over to years
+		{VersionRange{StartIncl: "6", EndExcl: "2025.11.2"}, "2025.9", false},
+		{VersionRange{StartIncl: "6", EndExcl: "2025.11.2"}, "5.26.17", false},
+		{VersionRange{StartIncl: "6", EndExcl: "2025.11.2"}, "7.1", true},
 	} {
 		if got := schemeClash(c.r, c.ver); got != c.want {
 			t.Errorf("schemeClash(%+v, %s) = %v, want %v", c.r, c.ver, got, c.want)

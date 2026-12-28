@@ -213,6 +213,7 @@ func TestMakersBuild(t *testing.T) {
 	beta := lanternAt("s", "6.0.19-rc1")
 	system := lanternAt("s", "6.0.19")
 	system.CPE = "cpe:2.3:o:quillfeather:lantern:6.0.19:*:*:*:*:*:*:*"
+	rebuild := Software{ID: "s", Display: "Eclipse Temurin JDK with Hotspot 20", Vendor: "Oracle", Product: "Java SE", Version: "20.0.2.9", Source: "agent"}
 	for _, tc := range []struct {
 		name string
 		a    Asset
@@ -222,6 +223,7 @@ func TestMakersBuild(t *testing.T) {
 		{"the maker's build", windows, lanternAt("s", "6.0.19"), true},
 		{"a distribution's package", ubuntu, distro, false},
 		{"another maker's build", windows, other, false},
+		{"a rebuild of a runtime", windows, rebuild, true},
 		{"a pre-release", windows, beta, false},
 		{"an operating system", windows, system, false},
 		{"no version", windows, lanternAt("s", ""), false},
@@ -251,6 +253,39 @@ func TestSupportLineOf_NamesThatDisagree(t *testing.T) {
 		l, found := supportLineOf(append(slices.Clone(rs), lines...), inst.product, names, "6.0.19")
 		if !found || endedAt(l, t0) != tc.ended || tc.ended && l.EOL.Format(time.DateOnly) != tc.end {
 			t.Errorf("%s: %+v %v", tc.name, l, found)
+		}
+	}
+}
+
+// A rebuild of a runtime is out of support when every maker who dates the product has ended the line: a short-term release is, one whose
+// first maker alone went on to the next is not.
+func TestSupportLineOf_ARebuild(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, ver string
+		ends      [2]string // the line's end by the runtime's first maker, and by another one
+		ended     bool
+	}{
+		{"Eclipse Temurin JDK with Hotspot 20", "20.0.2.9", [2]string{"2023-09-19", "2023-09-19"}, true},
+		{"Eclipse Temurin JDK with Hotspot 17", "17.0.21.10", [2]string{"2022-03-22", "2029-09-30"}, false},
+		{"Amazon Corretto 17", "17.0.21.10", [2]string{"2022-03-22", ""}, false},
+		{"SapMachine 17 JDK", "17.0.21", [2]string{"2022-03-22", "2029-09-30"}, false},
+	} {
+		s := Software{ID: "s", Display: tc.name, Vendor: "Oracle", Product: "Java SE", Version: tc.ver, Source: "agent"}
+		inst, ok := makersBuild(Asset{ID: "a", OS: "Microsoft Windows 11 Pro"}, s)
+		if !ok {
+			t.Fatal("no build")
+		}
+		var rs []ProductReleases
+		for i, product := range []string{"openjdk", "jdk"} {
+			l := ReleaseLine{Line: tc.ver[:2], Released: time.Date(2020, 3, 1, 0, 0, 0, 0, time.UTC)}
+			if tc.ends[i] != "" {
+				l.EOL, _ = time.Parse(time.DateOnly, tc.ends[i])
+			}
+			rs = append(rs, ProductReleases{Product: ProductRef{Vendor: "oracle", Product: product}, Lines: []ReleaseLine{l}})
+		}
+		if l, found := supportLineOf(rs, inst.product, inst.names, inst.ver); !found || endedAt(l, t0) != tc.ended {
+			t.Errorf("%s, ends %v: %+v %v, want ended %v", tc.name, tc.ends, l, found, tc.ended)
 		}
 	}
 }

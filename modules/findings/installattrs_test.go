@@ -9,7 +9,7 @@ func TestInstallOf_SQLServerArchitectureFromRelease(t *testing.T) {
 	for ver, want := range map[string]string{"16.0.1000.6": "x64", "13.0.5026.0": "x64", "12.0.6024.0": "", "2022": "x64", "2016": "x64",
 		"2014": "", "2012": ""} {
 		s := Software{ID: "s", Display: "Microsoft SQL Server", Vendor: "Microsoft", Product: "SQL Server", Version: ver}
-		if got := installOf(s, Asset{ID: "db"}).arch; got != want {
+		if got := installOf(s, Asset{ID: "db"}, nil).arch; got != want {
 			t.Errorf("SQL Server %s: architecture %q, want %q", ver, got, want)
 		}
 	}

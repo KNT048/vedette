@@ -69,12 +69,57 @@ func TestComplementEntry_Refuses(t *testing.T) {
 		{"another status", []cnaVersion{u("0", sp("2.0"), nil), {Version: "2.0", LessThan: sp("3.0"), Status: "unknown"}}, false},
 	} {
 		a := cnaAffected{Vendor: "Acme", Product: "Gateway", DefaultStatus: "affected", Versions: c.vs}
-		b, ok := complementEntry(a)
+		b, ok := complementEntry(a, true)
 		if ok != c.ok {
 			t.Errorf("%s: read %v, want %v (%+v)", c.name, ok, c.ok, b.Versions)
 		}
 		if !ok && !slices.EqualFunc(b.Versions, a.Versions, func(x, y cnaVersion) bool { return x.Version == y.Version && x.Status == y.Status }) {
 			t.Errorf("%s: the entry is not left as written", c.name)
+		}
+	}
+}
+
+// An entry without a defaultStatus that names only the releases a product is fixed from, up to every later one, says the ones before are
+// affected (Mozilla's records name each line it fixed so); one with no such last range, or from the first version on, says nothing of a fix.
+func TestParseCVERecord_OnlyTheFixedReleases(t *testing.T) {
+	t.Parallel()
+	const u, k = DefaultUnaffected, DefaultUnknown
+	line := func(from, to string) string {
+		return `{"version":"` + from + `","lessThanOrEqual":"` + to + `","status":"unaffected","versionType":"rpm"}`
+	}
+	for _, c := range []struct {
+		name, versions string
+		want           []span
+	}{
+		{"one per line, and every later release", line("115.47", "115.*") + "," + line("153.9", "153.*") + "," + line("162", "*"),
+			[]span{{ee: "115.47", def: u}, {si: "116", ee: "153.9", def: u}, {si: "154", ee: "162", def: u}}},
+		{"the later releases alone", line("162", "*"), []span{{ee: "162", def: u}}},
+		{"a line that touches the later releases", line("140.1", "140.*") + "," + line("141", "*"), []span{{ee: "140.1", def: u}}},
+		{"no later release", line("115.47", "115.*") + "," + line("153.9", "153.*"), nil},
+		{"from the first version", line("0", "115.*") + "," + line("162", "*"), nil},
+	} {
+		got, err := ParseCVERecord(record(`{"vendor":"acme","product":"browser","versions":[`+c.versions+`]}`), "CVE-2026-1000")
+		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) {
+			t.Errorf("%s: %+v %v, want %+v", c.name, spansOf(genericRows(got.Ranges)), err, c.want)
+		}
+	}
+	got, err := ParseCVERecord(record(`{"vendor":"acme","product":"browser","versions":[{"version":"2.0","lessThan":"*","status":"unaffected"},{"version":"1.5","status":"affected"}]}`), "CVE-2026-1000")
+	if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), []span{{si: "1.5", ei: "1.5", def: k}}) {
+		t.Errorf("a release named affected beside them: %+v %v", spansOf(genericRows(got.Ranges)), err)
+	}
+	entry := `{"vendor":"another","product":"browser","versions":[` + line("162", "*") + `]}`
+	if got, err := ParseCVERecord(record(entry), "CVE-2026-1000"); err != nil || len(genericRows(got.Ranges)) != 0 {
+		t.Errorf("a third party's record: %+v %v", spansOf(genericRows(got.Ranges)), err)
+	}
+}
+
+// "Affected" for every version beside a range is the maker's word on its older releases; a third party's says no more than the range it looked at.
+func TestParseCVERecord_AffectedBelowTheLowestStart(t *testing.T) {
+	t.Parallel()
+	for vendor, want := range map[string][]string{"Acme": {">=1.2.2 <=1.9.12", "<=1.2.2"}, "Acme Group (ACME)": {">=1.2.2 <=1.9.12", "<=1.2.2"}, "Quillstack": {">=1.2.2 <=1.9.12"}} {
+		got, err := ParseCVERecord(record(`{"vendor":"`+vendor+`","product":"Gateway","defaultStatus":"affected","versions":[{"version":"1.2.2","lessThanOrEqual":"1.9.12","status":"affected","versionType":"semver"}]}`), "CVE-2026-1000")
+		if rows := rowTexts(genericRows(got.Ranges)); err != nil || !slices.Equal(rows, want) {
+			t.Errorf("%s: %q %v, want %q", vendor, rows, err, want)
 		}
 	}
 }
@@ -321,10 +366,10 @@ func TestParseCVERecord_StatedRangesOfALostProduct(t *testing.T) {
 		t.Errorf("entries that read: %d stated rows, want 1", n)
 	}
 	for name, lost := range map[string]string{
-		"a version written as a train":          `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.x","status":"affected"}]}`,
-		"a version that names no release":       `{"vendor":"Acme","product":"Gateway","versions":[{"version":"unspecified","status":"affected"}]}`,
-		"a fix per release line inside a range": `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","changes":[{"at":"1.5","status":"unaffected"},{"at":"2.5","status":"unaffected"}]}]}`,
-		"an entry naming no product":            `{"vendor":"n/a","product":"n/a","versions":[{"version":"1.0","status":"affected"}]}`,
+		"a version in words it cannot read": `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.x with the March rollup","status":"affected"}]}`,
+		"a version that names no release":   `{"vendor":"Acme","product":"Gateway","versions":[{"version":"unspecified","status":"affected"}]}`,
+		"a change that says neither":        `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","changes":[{"at":"12-50-71","status":"unaffected"}]}]}`,
+		"an entry naming no product":        `{"vendor":"n/a","product":"n/a","versions":[{"version":"1.0","status":"affected"}]}`,
 	} {
 		if n := stated(lost + "," + unaffected); n != 0 {
 			t.Errorf("%s: %d stated rows, want none", name, n)

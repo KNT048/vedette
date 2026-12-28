@@ -20,10 +20,11 @@ import (
 // release train. The vendors of recordSkipVendors (Juniper, Microsoft; Citrix until NetScaler got its scheme) keep their generic rows, which the exploited-list view
 // leaves out: counted apart.
 
-// notationReason is why the generic comparison refuses one affected entry (the first rule it breaks), "" when it reads it.
-func notationReason(a cnaAffected, assigner string) string {
+// notationReason is why the generic comparison refuses one affected entry (the first rule it breaks), "" when it reads it; reads is the
+// product's version scheme (schemeReads).
+func notationReason(a cnaAffected, assigner string, reads func(start, end string, incl bool) bool) string {
 	a.changesRead = !wordpressEntry(a, assigner) // as recordRanges reads it
-	if _, _, ok := entryRows(a, nil); ok {
+	if _, _, _, ok := entryRows(a, reads); ok {
 		return ""
 	}
 	switch {
@@ -148,13 +149,15 @@ func auditNotations(t *testing.T) notationAudit {
 					groups = append(groups, g)
 					j = len(groups) - 1
 				}
-				if why := notationReason(e, raw.Meta.Assigner); why != "" && groups[j].reason == "" {
+				if why := notationReason(e, raw.Meta.Assigner, schemeReads(part, vendor, product)); why != "" && groups[j].reason == "" {
 					groups[j].reason = why
 				}
 			}
 		}
 		for _, g := range groups {
-			if g.reason == "" {
+			if g.reason == "" || slices.ContainsFunc(recs[cve].Ranges, func(r Range) bool { // the product's other entries are read
+				return r.Generic() && r.Origin == g.origin && r.Part == g.part && r.Vendor == g.vendor && r.Product == g.product
+			}) {
 				continue
 			}
 			a.refused++
@@ -227,13 +230,15 @@ func auditNotations(t *testing.T) notationAudit {
 // (625 kept, 62 read by a scheme before); since Microsoft's name of a Windows release is the release's NVD product (windowsRelease),
 // a release's entry and its Server Core installation's are one product, so 9 duplicate rows of recordSkipVendors' vendors go (139).
 // Since status changes before a range's end are read (changeRows), PAN-OS in CVE-2026-0322 is read by the generic comparison, its fixes
-// per hotfix line as a row that only says "affected" (89 refused, 659 rows, 68 display-only before).
+// per hotfix line as a row that only says "affected" (89 refused, 659 rows, 68 display-only before). Since versions in words, half ranges
+// and the fix of each release line are read (cverecord_words.go, cverecord_lines.go), and a version that does not read leaves out itself
+// and not its product, 41 more products are read by the generic comparison (88 refused, 654 rows, 67 display-only before).
 const (
-	notationRefused      = 88
-	notationRefusedRows  = 654
+	notationRefused      = 47
+	notationRefusedRows  = 156
 	notationSchemeRows   = 96
-	notationDisplayOnly  = 67
-	notationDropped      = 9
+	notationDisplayOnly  = 31
+	notationDropped      = 4
 	notationSkipVendors  = 0
 	notationSkipRows     = 130
 	notationSkipByScheme = 0

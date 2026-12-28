@@ -589,8 +589,8 @@ func TestSilence_PastEveryAffectedOnlyWhereTheRowsSpeakForTheBuild(t *testing.T)
 		// each guard
 		{"ESXi 8.0.3, CVE-2019-5544 beside a row whose product does not read", "", esxi, with(slp, "CVE-2026-80040", Affected{CPE: "cpe:2.3:o:vmware:*:*:*:*:*:*:*:*:*"}), "asked exact_releases_only"},
 		{"made-up: past every row beside one whose CPE does not parse", silWin, silProgram("s-acme", "Acme Runtime", "Acme", "Runtime", "9.1"), with(past("CVE-2026-80041"), "CVE-2026-80041", Affected{CPE: "cpe:2.3:a:acme"}), "asked exact_releases_only"},
-		{"temurin-17-jre on Ubuntu, CVE-2010-0840 beside a row the record reader lost", silUbuntu, temurin, with(java2010, "CVE-2026-80042", Affected{CPE: "cpe:2.3:a:oracle:jre:1.7.0:update10:*:*:*:*:*:*", Lost: true}), "asked third_party_tested_build"},
-		{"made-up: a vendor's .deb, a row the record reader lost", silUbuntu, acmeDeb("9.1.0-1acme1"), with(past("CVE-2026-80043"), "CVE-2026-80043", Affected{CPE: ac + "2.0:*:*:*:*:*:*:*", Lost: true}), "asked third_party_tested_build"},
+		{"temurin-17-jre on Ubuntu, CVE-2010-0840 beside a row the record reader lost", silUbuntu, temurin, with(java2010, "CVE-2026-80042", Affected{CPE: "cpe:2.3:a:oracle:jre:1.7.0:update10:*:*:*:*:*:*", Lost: true}), "ruled out line_after_fix"},
+		{"made-up: a vendor's .deb, a row the record reader lost beside NVD's", silUbuntu, acmeDeb("9.1.0-1acme1"), with(past("CVE-2026-80043"), "CVE-2026-80043", Affected{CPE: ac + "2.0:*:*:*:*:*:*:*", Lost: true}), "ruled out line_after_fix"},
 		{"OpenSSH 9.6 read from a banner, a CVE on no list", "", banner("OpenSSH", "OpenBSD", "OpenSSH", "9.6", "cpe:2.3:a:openbsd:openssh:9.6:*:*:*:*:*:*:*"), sshExact("CVE-2026-80044"), "asked version_from_network"},
 		{"made-up: a banner's version, a CVE on no list", "", banner("Acme Runtime", "Acme", "Runtime", "9.1", ac+"9.1:*:*:*:*:*:*:*"), past("CVE-2026-80045"), "asked version_from_network"},
 		{"Google Chrome Beta 150.0.7000.10, a record of two older builds", silWin, silProgram("s-chrome", "Google Chrome Beta", "Google", "Chrome", "150.0.7000.10"), chrome, "asked exact_releases_only"},

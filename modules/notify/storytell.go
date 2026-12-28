@@ -53,8 +53,8 @@ func inBrackets(s string) string {
 }
 
 type keptStep struct {
-	at, kind, text, level string
-	told, urgent          bool
+	key, at, kind, text, level string
+	told, urgent               bool
 }
 
 // first is the comparison result that puts the first of two elements before the second, or after it.
@@ -68,27 +68,27 @@ func first(before bool) int {
 // everBefore is later than every time a step was told at.
 const everBefore = "9999"
 
-// stepLines picks the lines a message shows, at most maxStepLines, in the order they happened; more counts the others. The newest step
+// writeSteps picks the lines a message shows, at most maxStepLines, in the order they happened; more counts the others. The newest step
 // of each urgent kind not told yet always has a line, then those not told yet, then the most serious, then the newest. Told is what a
 // message queued before since named: everBefore for a new message, the time of the message for one that waits and is written again.
-// With untoldOnly the told ones are left out; a message about the whole incident also counts the steps the incident does not hold.
-func (s *Service) stepLines(ctx context.Context, tx *sql.Tx, id string, untoldOnly bool, since string) (lines []string, more int, err error) {
-	rows, err := tx.QueryContext(ctx, `SELECT at, type, text, level, ifnull(told_at < ?1, 0) AS told FROM notify_incident_step
-		WHERE incident_id = ?2 AND NOT (?3 AND told) ORDER BY at, rowid`, since, id, untoldOnly)
+// With n.NewOnly the told ones are left out; a message about the whole incident also counts the steps the incident does not hold.
+func (s *Service) writeSteps(ctx context.Context, tx *sql.Tx, id string, n *Notice, since string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT key, at, type, text, level, ifnull(told_at < ?1, 0) AS told FROM notify_incident_step
+		WHERE incident_id = ?2 AND NOT (?3 AND told) ORDER BY at, rowid`, since, id, n.NewOnly)
 	if err != nil {
-		return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
+		return fmt.Errorf("notify: read the steps of a message: %w", err)
 	}
 	var all []keptStep
 	for rows.Next() {
 		var k keptStep
-		if err := rows.Scan(&k.at, &k.kind, &k.text, &k.level, &k.told); err != nil {
+		if err := rows.Scan(&k.key, &k.at, &k.kind, &k.text, &k.level, &k.told); err != nil {
 			_ = rows.Close()
-			return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
+			return fmt.Errorf("notify: read the steps of a message: %w", err)
 		}
 		all = append(all, k)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
+		return fmt.Errorf("notify: read the steps of a message: %w", err)
 	}
 	named := map[string]bool{}
 	for i := len(all) - 1; i >= 0; i-- {
@@ -114,26 +114,57 @@ func (s *Service) stepLines(ctx context.Context, tx *sql.Tx, id string, untoldOn
 	slices.Sort(pick)
 	loc := s.loc(ctx)
 	today := s.now().In(loc).Format(time.DateOnly)
+	n.StepLines, n.Steps = nil, nil
+	for _, k := range all {
+		n.Steps = append(n.Steps, k.key)
+	}
 	for _, i := range pick {
 		at, err := time.Parse(time.RFC3339Nano, all[i].at)
 		if err != nil {
-			return nil, 0, fmt.Errorf("notify: read the time of a step: %w", err)
+			return fmt.Errorf("notify: read the time of a step: %w", err)
 		}
 		layout := "15:04"
 		if at = at.In(loc); at.Format(time.DateOnly) != today {
 			layout = "2 Jan 15:04"
 		}
-		lines = append(lines, clip(at.Format(layout)+" "+all[i].text, maxLineRunes))
+		n.StepLines = append(n.StepLines, clip(at.Format(layout)+" "+all[i].text, maxLineRunes))
 	}
-	more = len(all) - len(pick)
-	if !untoldOnly {
+	n.More = len(all) - len(pick)
+	if !n.NewOnly {
 		var left int
 		if err := tx.QueryRowContext(ctx, `SELECT more_steps FROM notify_incident WHERE id = ?`, id).Scan(&left); err != nil {
-			return nil, 0, fmt.Errorf("notify: read the steps of a message: %w", err)
+			return fmt.Errorf("notify: read the steps of a message: %w", err)
 		}
-		more += left
+		n.More += left
 	}
-	return lines, more, nil
+	return nil
+}
+
+// untell takes "told" back from the steps no message will bring: the one that waited with them was dropped, or did not get out. A step
+// stays told while a notice in the queue tells it, and for good once a message with it went out on any channel.
+func untell(ctx context.Context, tx *sql.Tx, id string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident_step SET told_at = NULL WHERE incident_id = ?1 AND told_at IS NOT NULL AND sent_at IS NULL
+		AND key NOT IN (SELECT j.value FROM notify_pending p, json_each(p.notice, '$.Steps') j
+			WHERE p.notice_id = ?1 OR p.notice_id GLOB ?1 || '-raised-*' OR p.notice_id GLOB ?1 || '-more-*')`, id); err != nil {
+		return fmt.Errorf("notify: take back untold steps: %w", err)
+	}
+	return nil
+}
+
+// markStepsSent keeps that a message with the steps of n went out: they are told whatever happens to the notices still waiting.
+func (s *Service) markStepsSent(ctx context.Context, tx *sql.Tx, n Notice) error {
+	if len(n.Steps) == 0 {
+		return nil
+	}
+	keys, err := json.Marshal(n.Steps)
+	if err != nil {
+		return fmt.Errorf("notify: encode the steps of a notice: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident_step SET sent_at = ? WHERE incident_id = ? AND key IN (SELECT value FROM json_each(?))`,
+		store.FormatTS(s.now()), incidentOfNotice(n.ID), string(keys)); err != nil {
+		return fmt.Errorf("notify: mark steps sent: %w", err)
+	}
+	return nil
 }
 
 // accessNotice is the notice of an access incident as it stands now; it asks while the question has no answer.
@@ -147,12 +178,14 @@ func (s *Service) accessNotice(ctx context.Context, tx *sql.Tx, id, noticeID str
 		return Notice{}, err
 	}
 	names, ids := splitDevices(devs[:min(len(devs), maxNoticeItems)])
-	lines, more, err := s.stepLines(ctx, tx, id, untoldOnly, everBefore)
-	if err != nil {
+	n := Notice{NewOnly: untoldOnly, ID: noticeID, Kind: KindIncident, IncidentKind: string(IncidentAccess), Severity: r.severity, Title: r.title, Action: r.action,
+		Devices: names, DeviceIDs: ids, Link: s.link("/incidents/" + id), At: s.now()}
+	if err := untell(ctx, tx, id); err != nil {
 		return Notice{}, err
 	}
-	n := Notice{NewOnly: untoldOnly, ID: noticeID, Kind: KindIncident, IncidentKind: string(IncidentAccess), Severity: r.severity, Title: r.title, Action: r.action,
-		Devices: names, DeviceIDs: ids, StepLines: lines, More: more, Link: s.link("/incidents/" + id), At: s.now()}
+	if err := s.writeSteps(ctx, tx, id, &n, everBefore); err != nil {
+		return Notice{}, err
+	}
 	if r.question != "" && r.answer == "" {
 		var q storyQuestion
 		if err := json.Unmarshal([]byte(r.question), &q); err != nil {
@@ -197,6 +230,9 @@ func (s *Service) markStepsTold(ctx context.Context, tx *sql.Tx, incidentID, not
 // words hold for them (as serious) takes them into it; the others get one message 15 minutes after the incident's last one, at most
 // maxStepSends a day. The first of an urgent kind goes at once.
 func (s *Service) tellSteps(ctx context.Context, tx *sql.Tx, id string, sev Severity, added []storyStep, rev int64) error {
+	if err := untell(ctx, tx, id); err != nil {
+		return err
+	}
 	var tell, urgent bool
 	for _, t := range added {
 		if !t.Tell {
@@ -216,8 +252,8 @@ func (s *Service) tellSteps(ctx context.Context, tx *sql.Tx, id string, sev Seve
 		return nil
 	}
 	now := s.now()
-	lines, _, err := s.stepLines(ctx, tx, id, true, everBefore)
-	if err != nil || len(lines) == 0 {
+	untold := Notice{NewOnly: true}
+	if err := s.writeSteps(ctx, tx, id, &untold, everBefore); err != nil || len(untold.Steps) == 0 {
 		return err
 	}
 	waiting, err := waitingNotices(ctx, tx, id)
@@ -232,7 +268,7 @@ func (s *Service) tellSteps(ctx context.Context, tx *sql.Tx, id string, sev Seve
 		}
 		has[w.ch] = true
 		// written again from all it has to tell, so that a step that joins a full message can take a line in it
-		if w.notice.StepLines, w.notice.More, err = s.stepLines(ctx, tx, id, w.notice.NewOnly, store.FormatTS(w.notice.At)); err != nil {
+		if err := s.writeSteps(ctx, tx, id, &w.notice, store.FormatTS(w.notice.At)); err != nil {
 			return err
 		}
 		if urgent { // it goes at once, with what was waiting for its pause (quiet hours still hold it)

@@ -79,6 +79,28 @@ func TestAFloodOfKindsNeitherKeepsAnAttackOutNorPushesItOut(t *testing.T) {
 	}
 }
 
+// A flood that used up the day must not leave the attack of the evening out: a few an hour are always listed.
+func TestAnAttackHoursAfterAFloodThatUsedUpTheDayIsListed(t *testing.T) {
+	e := newEnv(t)
+	src := e.warmSource("syslog-generic", "192.168.10.9")
+	e.junk(src, 0, 260)
+	e.detectNews()
+	e.drainNews(t)
+	e.advance(2 * time.Hour)
+	e.junk(src, 400, 8)
+	e.feed(src, shell, 1)
+	e.detectNews()
+	if items := e.allNews(); !newsHolding(items, "shell.php") {
+		t.Errorf("the attack is not among the %d items", len(items))
+	}
+	e.junk(src, 500, 30)
+	e.detectNews()
+	items := e.allNews()
+	if rows, _, _ := moreOf(items); len(items)-rows != newsPerHourPast {
+		t.Errorf("%d listed in this hour, want %d", len(items)-rows, newsPerHourPast)
+	}
+}
+
 func TestPastTwoHundredADayKindsAreOnlyCountedAndTheCountWaitsAgain(t *testing.T) {
 	e := newEnv(t)
 	src := e.warmSource("syslog-generic", "192.168.10.9")

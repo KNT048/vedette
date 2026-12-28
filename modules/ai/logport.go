@@ -148,6 +148,7 @@ const (
 	NewsSignin = "signin" // a sign-in from outside or to administration by a pair of account and address never seen
 	NewsBack   = "back"   // an account that comes back after a long time, or was never seen
 	NewsChange = "change" // a change, export, stop or deletion by somebody who never did one
+	NewsMore   = "more"   // how much of one source is not listed, of one day
 )
 
 // LogNews is one thing worth a look.

@@ -46,8 +46,10 @@ const (
 	maxWaitingNews   = 500
 	maxWaitingSource = 50
 	keptFirst        = 25
-	// maxNewsPerSourceDay is how many items of one source and half are written a day; past it they are only counted.
+	// maxNewsPerSourceDay is how many items of one source and half are written a day. Past it newsPerHourPast more are written in an hour,
+	// so that what comes hours after a flood is still seen, and the rest is only counted.
 	maxNewsPerSourceDay = 200
+	newsPerHourPast     = 10
 	// maxNewsRows bounds logs_news. What was read is kept newsKeep, what nobody looked at waitKeep, the keys taken in hadKeep.
 	maxNewsRows = 2000
 	newsKeep    = 30 * 24 * time.Hour
@@ -101,13 +103,16 @@ func halfOf(kind string) string {
 	return halfDiary
 }
 
-// waitingOf is the condition of the items of a half that wait and take room.
-func waitingOf(half string) string {
+// kindsOf is the condition of the items of a half.
+func kindsOf(half string) string {
 	if half == halfMessages {
-		return `seen_by = '' AND kind IN ('` + NewsKind + `', '` + NewsSpike + `')`
+		return `kind IN ('` + NewsKind + `', '` + NewsSpike + `')`
 	}
-	return `seen_by = '' AND kind NOT IN ('` + NewsKind + `', '` + NewsSpike + `', '` + NewsMore + `')`
+	return `kind NOT IN ('` + NewsKind + `', '` + NewsSpike + `', '` + NewsMore + `')`
 }
+
+// waitingOf is the condition of the items of a half that wait and take room.
+func waitingOf(half string) string { return `seen_by = '' AND ` + kindsOf(half) }
 
 func optionalTS(t time.Time) string {
 	if t.IsZero() {
@@ -117,7 +122,7 @@ func optionalTS(t time.Time) string {
 }
 
 // addNews takes in one piece of news, unless its key is known: it is written and something older makes room for it, or past what its
-// source may write in a day it is counted as not listed.
+// source may write in a day and an hour it is counted as not listed.
 func addNews(ctx context.Context, tx *sql.Tx, n newsItem, now time.Time) error {
 	key, half, day := clip(n.key, 400), halfOf(n.kind), now.UTC().Format(time.DateOnly)
 	var known bool
@@ -134,6 +139,13 @@ func addNews(ctx context.Context, tx *sql.Tx, n newsItem, now time.Time) error {
 			return fmt.Errorf("logs: reading the news: %w", err)
 		}
 		listed = written < maxNewsPerSourceDay
+		if !listed {
+			var lately int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM logs_news WHERE source_id = ? AND at > ? AND `+kindsOf(half), n.source, store.FormatTS(now.Add(-time.Hour))).Scan(&lately); err != nil { //nolint:gosec // constants
+				return fmt.Errorf("logs: reading the news: %w", err)
+			}
+			listed = lately < newsPerHourPast
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news_had (key, half, source_id, day, listed) VALUES (?, ?, ?, ?, ?)`, key, half, n.source, day, flag(listed)); err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)

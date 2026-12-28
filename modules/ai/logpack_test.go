@@ -194,3 +194,16 @@ func TestAPackSaysHowManyNewsStillWaitBeyondWhatWasRead(t *testing.T) {
 		t.Errorf("want %q once in %s", want, text[len(text)-200:])
 	}
 }
+
+// How much of a flood is not listed is said before its newest kinds, so that a pack that is full of them says it.
+func TestWhatIsNotListedGoesBeforeTheKindsOfItsSource(t *testing.T) {
+	t.Parallel()
+	items := []LogNews{{ID: 1, Kind: NewsKind, SourceID: "a", At: at(24, 9, 0, 0)}}
+	for i := range 40 {
+		items = append(items, LogNews{ID: int64(i + 2), Kind: NewsKind, SourceID: "a", At: at(24, 10, i, 0)})
+	}
+	items = append(items, LogNews{ID: 90, Kind: NewsMore, SourceID: "a", At: at(24, 9, 30, 0), Count: 87})
+	if got := orderNews(items); got[0].ID != 1 || got[1].Kind != NewsMore || len(got) != len(items) {
+		t.Errorf("first %d, then %s", got[0].ID, got[1].Kind)
+	}
+}

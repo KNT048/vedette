@@ -230,11 +230,13 @@ func (p *packer) rows(title string, room int, rows []string) {
 	p.part(title, didNotFit, room, len(rows), 0, func(i int) (string, []string) { return "- " + logText(rows[i], 400), nil })
 }
 
-// diaryNews are the kinds of news about what somebody did; they go before the kinds of message.
-func diaryNews(kind string) bool { return kind == NewsSignin || kind == NewsBack || kind == NewsChange }
+// firstNews are the kinds of news that go before the kinds of message: what somebody did, and how much of a source is not listed.
+func firstNews(kind string) bool {
+	return kind == NewsSignin || kind == NewsBack || kind == NewsChange || kind == NewsMore
+}
 
 // orderNews is the news as a pack takes it: the oldest first, which made the look due and so is never left behind, then the sources in
-// turn, each with what people did before the rest and the newest first.
+// turn, each with what people did, and how much is not listed, before the rest and the newest first.
 func orderNews(items []LogNews) []LogNews {
 	if len(items) == 0 {
 		return nil
@@ -257,10 +259,10 @@ func orderNews(items []LogNews) []LogNews {
 		sources = append(sources, id)
 		slices.SortFunc(list, func(a, b LogNews) int {
 			da, db := 1, 1
-			if diaryNews(a.Kind) {
+			if firstNews(a.Kind) {
 				da = 0
 			}
-			if diaryNews(b.Kind) {
+			if firstNews(b.Kind) {
 				db = 0
 			}
 			return cmp.Or(cmp.Compare(da, db), b.At.Compare(a.At), cmp.Compare(b.ID, a.ID))
@@ -269,7 +271,7 @@ func orderNews(items []LogNews) []LogNews {
 	// the source with a diary item or the newest one first, so the order does not depend on the map
 	slices.SortFunc(sources, func(a, b string) int {
 		x, y := bySource[a][0], bySource[b][0]
-		if dx, dy := diaryNews(x.Kind), diaryNews(y.Kind); dx != dy {
+		if dx, dy := firstNews(x.Kind), firstNews(y.Kind); dx != dy {
 			if dx {
 				return -1
 			}

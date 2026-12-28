@@ -645,3 +645,34 @@ func TestMeasureLearnedRules(t *testing.T) {
 	}
 	t.Logf("compare with the known types: %v", time.Since(start))
 }
+
+// The three routes answer as the contract says, and only an administrator decides.
+func TestLearned_OverHTTP(t *testing.T) {
+	t.Parallel()
+	e := newHTTPEnv(t)
+	e.gate.Set("logs", true)
+	g := &gate{env: e.env, src: e.addKind("syslog-generic", "GATE", "192.168.10.9")}
+	g.keepDays(30)
+	g.feedAll(g.src, gateDay())
+	path := "/logs/sources/" + g.src.ID + "/learned"
+	if status, b := e.call("GET", path, "viewer", ""); status != 200 || b["learnable"] != true || b["ready"] != nil || b["tried"] != nil {
+		t.Fatalf("before: %d %v", status, b)
+	}
+	v := g.learnIt()
+	if status, b := e.call("GET", "/logs/learned", "viewer", ""); status != 200 || len(b["items"].([]any)) != 1 {
+		t.Fatalf("waiting: %d %v", status, b)
+	}
+	if status, b := e.call("GET", path, "viewer", ""); status != 200 || b["ready"] == nil || b["tried"] == nil {
+		t.Fatalf("ready: %d %v", status, b)
+	}
+	body := fmt.Sprintf(`{"do":"use","rules":[%q]}`, v.Ready.Rules[0].ID)
+	if status, _ := e.call("POST", path, "operator", body); status != 403 {
+		t.Fatal("an operator decided", status)
+	}
+	if status, b := e.call("POST", path, "admin", body); status != 200 || b["used"] == nil || b["ready"] != nil {
+		t.Fatalf("use: %d %v", status, b)
+	}
+	if status, b := e.call("POST", path, "admin", body); status != 409 || errCode(b) != "nothing_ready" {
+		t.Fatalf("again: %d %v", status, b)
+	}
+}

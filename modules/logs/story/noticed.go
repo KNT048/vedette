@@ -287,8 +287,8 @@ func (e *Engine) noticed(r *Row) {
 		known = known || x.Key == key
 	}
 	step := e.addStep(s, a, r, lv)
-	// A story that was told already says a new finding by itself.
-	step.Tell = step.Tell || !isNew && !known && lv >= LevelMedium
+	// A story that was told already says a new finding by itself: one that is sure, and in a critical one also one that is not.
+	step.Tell = step.Tell || !isNew && !known && (lv >= LevelHigh || lv >= LevelMedium && s.Level >= LevelCritical)
 	if lv >= LevelMedium {
 		if lv > s.State.Ruled {
 			s.State.Raised = n.What

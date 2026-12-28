@@ -114,7 +114,7 @@ func TestSeveralAccountsAreAboutNobodyAndNamedBySource(t *testing.T) {
 	e, src, p := storyEnv(t)
 	a := e.sent(src, fortiNewAdmin("anna", "10.0.0.5", "x"))
 	b := e.sent(src, fortiNewAdmin("bob", "10.0.0.6", "y"))
-	got := e.notice(finding("run-1", "takeover", "medium", a, b))
+	got := e.notice(finding("run-1", "takeover", "high", a, b))
 	if got.Who != "FW-HQ" {
 		t.Fatalf("who %q", got.Who)
 	}
@@ -439,6 +439,26 @@ func TestPeopleWhoAreInIncidentsAlreadyAreNoNewOne(t *testing.T) {
 				t.Errorf("told %+v, the rules' are %v", got, rules)
 			}
 		})
+	}
+}
+
+// Computers that have an open incident each, for a connection to a listed address say: that a doubtful finding sees them too is not news.
+func TestComputersThatHaveAnIncidentAlreadyAreNoNewOne(t *testing.T) {
+	e, src, _ := storyEnv(t)
+	alarmed := map[string]bool{"10.0.0.61": true, "10.0.0.62": true}
+	e.svc.cfg.Alarmed = func(_ context.Context, _, address, _ string, _ time.Time) (bool, error) { return alarmed[address], nil }
+	both := []string{e.sent(src, fortiUpload("10.0.0.61", "47.91.77.12")), e.sent(src, fortiUpload("10.0.0.62", "47.91.77.45"))}
+	if got := e.notice(finding("run-1", "malware", "medium", both...)); got.Outcome != OutcomeKnown {
+		t.Errorf("both have one: %+v", got)
+	}
+	if got := e.notice(finding("run-2", "malware", "medium", both[0])); got.Outcome != OutcomeKnown {
+		t.Errorf("one of them: %+v", got)
+	}
+	if got := e.notice(finding("run-3", "malware", "medium", append(both, e.sent(src, fortiUpload("10.0.0.63", "47.91.77.88")))...)); got.Outcome != OutcomeTold {
+		t.Errorf("a third that has none: %+v", got)
+	}
+	if got := e.notice(finding("run-4", "malware", "high", both...)); got.Outcome != OutcomeTold {
+		t.Errorf("a finding that is sure: %+v", got)
 	}
 }
 

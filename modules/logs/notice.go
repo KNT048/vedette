@@ -119,8 +119,9 @@ func (s *Service) storedLines(ctx context.Context, refs []string) ([]storedLine,
 
 // whom is whom a finding is about, as the box reads its lines.
 type whom struct {
-	named, account string   // the account a line names; that, or whose VPN session the address was
-	accounts       []string // all of them, as the rules compare them
+	named, account string       // the account a line names; that, or whose VPN session the address was
+	accounts       []string     // all of them, as the rules compare them
+	computers      []netip.Addr // every address inside that a line says
 	// says is the address as a line says it, address the one that stands for it: through a VPN, the address its user came from.
 	says, address netip.Addr
 	// shows is everybody who got in or changed something in the lines, and the addresses of the internet they did it from: the same finding
@@ -160,6 +161,18 @@ func (s *Service) insideOf(src sourceRow, text string, never func(netip.Addr) bo
 	return a
 }
 
+// inIncidents says whether everybody a finding shows is in an incident already: each of several accounts in a live story of medium or more,
+// or, where nobody is named, each computer in an open one that is high. A finding that is not sure tells nothing new then.
+func (w whom) inIncidents(rules rulesCopy, r story.Row) (id string, all bool) {
+	switch {
+	case len(w.accounts) > 1:
+		return rules.engine.AllInStories(rules.world, w.accounts, r)
+	case len(w.accounts) == 1 || len(w.computers) == 0:
+		return "", false
+	}
+	return "", !slices.ContainsFunc(w.computers, func(a netip.Addr) bool { return !rules.world.Alarmed(a, "") })
+}
+
 // place is where a line says that something came from.
 type place struct {
 	says, is netip.Addr
@@ -191,6 +204,9 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 		p := place{says: from}
 		p.who, p.is = rules.engine.Whom(rules.world, story.Row{Event: signature.Event{Type: story.RowNoticed, From: from}, SourceID: l.source, At: l.at})
 		all = append(all, p)
+		if !rules.world.Public(p.is) && !slices.Contains(out.computers, p.is) {
+			out.computers = append(out.computers, p.is)
+		}
 		if account != "" {
 			theirs = append(theirs, p)
 			if rules.world.Public(p.is) {
@@ -473,9 +489,8 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		if outcome != "" {
 			return Told{Outcome: outcome, Story: id, Who: who}, nil
 		}
-		// Several people who are each in an incident already, seen together by a finding that is not sure: nothing new.
-		if len(is.accounts) > 1 && lv <= story.LevelMedium {
-			if id, all := rules.engine.AllInStories(rules.world, is.accounts, add[0]); all {
+		if lv <= story.LevelMedium {
+			if id, known := is.inIncidents(rules, add[0]); known {
 				return Told{Outcome: OutcomeKnown, Story: id, Who: who}, nil
 			}
 		}

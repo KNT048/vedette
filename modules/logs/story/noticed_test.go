@@ -197,6 +197,9 @@ func TestAStepNoticedOnAStoryThatWasToldIsTold(t *testing.T) {
 	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0),
 		change(mins(2), "fw", signature.EventLoggingOff, "admin", adminAway, ""))
 	story := s.person()
+	if story.Level != LevelCritical {
+		t.Fatalf("level %v", story.Level)
+	}
 	s.feed(noticed(mins(5), "srv", "data_leaving", LevelMedium, "admin", adminAway))
 	got := s.person()
 	if got.ID != story.ID || got.Level != story.Level || got.Title != story.Title {
@@ -205,6 +208,20 @@ func TestAStepNoticedOnAStoryThatWasToldIsTold(t *testing.T) {
 	last := got.Steps[len(got.Steps)-1]
 	if last.Type != RowNoticed || !last.Tell {
 		t.Errorf("step %+v", last)
+	}
+}
+
+// A finding that is not sure sends nobody a message, whatever incident it joins; only a critical one says everything new.
+func TestADoubtfulFindingIsToldByItselfOnlyInACriticalStory(t *testing.T) {
+	for level, tell := range map[Level]bool{LevelMedium: false, LevelHigh: true} {
+		s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "admin", adminAway, 0))
+		if s.person().Level != LevelMedium {
+			t.Fatalf("level %v", s.person().Level)
+		}
+		s.feed(noticed(mins(5), "srv", "data_leaving", level, "admin", adminAway))
+		if got := s.person(); got.Steps[len(got.Steps)-1].Tell != tell {
+			t.Errorf("a finding at %v: %+v", level, got.Steps[len(got.Steps)-1])
+		}
 	}
 }
 

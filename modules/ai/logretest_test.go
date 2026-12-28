@@ -353,3 +353,53 @@ func TestSeriousThingsThatOpenedNoIncidentAreCountedAndWarnedOf(t *testing.T) {
 		t.Fatalf("the next day: %d", v.HeldBack)
 	}
 }
+
+// A provider with a bad hour must not end the watch for good: the box tests the model again by itself, with longer and longer rests.
+func TestAModelThatWasTooSlowIsTestedAgainByTheBox(t *testing.T) {
+	t.Parallel()
+	b := newWatchBox(t)
+	b.news(20 * time.Minute)
+	b.pass()
+	b.play(reply{err: &provider.Error{Kind: provider.ErrTimeout}})
+	b.step()
+	b.advance(2 * time.Minute)
+	b.step()
+	if s := b.states(runWatch); s != "failed:too_slow" {
+		t.Fatalf("%q", s)
+	}
+	waits := func() bool {
+		t.Helper()
+		b.pass()
+		_, ok, err := getLogRun(t.Context(), b.cfg.DB.Reader(), `kind = 'test' AND state = 'waiting'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	for i, rest := range []time.Duration{time.Hour, 3 * time.Hour, 9 * time.Hour, 24 * time.Hour, 24 * time.Hour} {
+		if waits() {
+			t.Fatalf("test %d: tested again at once", i+1)
+		}
+		b.advance(rest - 10*time.Minute)
+		if waits() {
+			t.Fatalf("test %d: tested again before %s", i+1, rest)
+		}
+		b.advance(11 * time.Minute)
+		if !waits() {
+			t.Fatalf("test %d: not tested again after %s", i+1, rest)
+		}
+		if code, text := b.stopCode(JobLogDigest); code != stopUntested || !strings.Contains(text, "being tested again. It goes on") {
+			t.Fatalf("%s %s", code, text)
+		}
+		if i < 4 {
+			b.endTest(runFailed, reasonTooSlow, `{}`)
+			if code, text := b.stopCode(JobLogDigest); code != stopTooSlow || !strings.Contains(text, "tests it again by itself") {
+				t.Fatalf("%s %s", code, text)
+			}
+		}
+	}
+	b.endTest(runDone, "", goodScore)
+	if code, text := b.stopCode(JobLogDigest); code != "" {
+		t.Fatalf("a model that answered in time is still stopped: %s %s", code, text)
+	}
+}

@@ -381,7 +381,7 @@ func verdictOf(r logRun) (LogModelTest, error) {
 	out := LogModelTest{At: &at}
 	switch r.Reason {
 	case reasonTooSlow:
-		out.State, out.Text = TestTooSlow, "This model did not answer the test in time, twice: it is too slow to watch the logs. Use a faster model or a faster computer for it, then press Test again."
+		out.State, out.Text = TestTooSlow, "This model did not answer the test in time, twice: it is too slow to watch the logs. The box tests it again by itself. If this stays, use a faster model or a faster computer for it."
 		return out, nil
 	case causeReadsLess:
 		out.State, out.Text = TestReadsLess, "This model reads too little at once (at least 32,000 tokens are needed). Use a model with a larger context, or raise the context size of its server, then press Test again."
@@ -428,8 +428,7 @@ func (s *Service) modelTest(ctx context.Context, profile string) (state, text st
 }
 
 // ensureModelTest queues the test of a model of the watch or the check that has no result for how it is saved now: the watch calls it
-// before it looks. One that could not run is queued again after a rest. A model that passed and then did not read all of a real run is
-// tested again, at most once a day by the box itself; only what that test says can stop it.
+// before it looks. One that could not run is queued again after a rest, and one that has a result when dueAgain says so.
 func (s *Service) ensureModelTest(ctx context.Context, profile string) error {
 	p, ok := s.snap.Load().find(profile)
 	if _, err := s.testJob(profile); !ok || err != nil {
@@ -443,17 +442,9 @@ func (s *Service) ensureModelTest(ctx context.Context, profile string) error {
 	if _, found, err := s.testRows(ctx, subject, testVerdict); err != nil {
 		return err
 	} else if found {
-		doubted, err := s.doubted(ctx, p.Profile)
-		if err != nil || !doubted {
+		again, err := s.dueAgain(ctx, p.Profile)
+		if err != nil || !again {
 			return err
-		}
-		var today bool
-		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'test' AND subject = ? AND created_at > ? AND json_extract(result, '$.recheck'))`,
-			subject, FormatTS(s.cfg.Clock().Add(-testAgainAfter))).Scan(&today); err != nil {
-			return fmt.Errorf("ai: read the tests of a model: %w", err)
-		}
-		if today {
-			return nil
 		}
 		score.Again = true
 	} else {
@@ -470,6 +461,61 @@ func (s *Service) ensureModelTest(ctx context.Context, profile string) error {
 	return err
 }
 
+// dueAgain says the box tests a model again that has a result: one that was too slow, whose provider may have had a bad hour, or one
+// that passed and then did not read all of a real run, once a day.
+func (s *Service) dueAgain(ctx context.Context, p Profile) (bool, error) {
+	if slow, err := s.slowAgain(ctx, p); err != nil || slow {
+		return slow, err
+	}
+	doubted, err := s.doubted(ctx, p)
+	if err != nil || !doubted {
+		return false, err
+	}
+	var today bool
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'test' AND subject = ? AND created_at > ? AND json_extract(result, '$.recheck'))`,
+		testSubject(p), FormatTS(s.cfg.Clock().Add(-testAgainAfter))).Scan(&today); err != nil {
+		return false, fmt.Errorf("ai: read the tests of a model: %w", err)
+	}
+	return !today, nil
+}
+
+// slowWaits are the rests before the box tests a model again that was too slow: after the run that said so, then after each test that
+// says it again.
+var slowWaits = []time.Duration{time.Hour, 3 * time.Hour, 9 * time.Hour, 24 * time.Hour}
+
+// slowAgain says the newest result of the model is "too slow", from its test or from two timeouts of real runs, and has rested.
+func (s *Service) slowAgain(ctx context.Context, p Profile) (bool, error) {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind = 'test', reason = 'too_slow', finished_at FROM ai_log_run
+		WHERE (kind = 'test' AND subject = ? OR kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
+		ORDER BY finished_at DESC, rowid DESC LIMIT 10`, testSubject(p), p.ID, p.Model)
+	if err != nil {
+		return false, fmt.Errorf("ai: read how fast a model was: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var last time.Time
+	tests := 0
+	for rows.Next() {
+		var test, slow bool
+		var at string
+		if err := rows.Scan(&test, &slow, &at); err != nil {
+			return false, fmt.Errorf("ai: read how fast a model was: %w", err)
+		}
+		if !slow {
+			break
+		}
+		if last.IsZero() {
+			last = parseTS(at)
+		}
+		if test {
+			tests++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("ai: read how fast a model was: %w", err)
+	}
+	return !last.IsZero() && ago(s.cfg.Clock(), last) >= slowWaits[min(tests, len(slowWaits)-1)], nil
+}
+
 // doubted says a look or a check asked of the model read less than it was sent after the newest result of its test.
 func (s *Service) doubted(ctx context.Context, p Profile) (bool, error) {
 	var yes bool
@@ -482,16 +528,24 @@ func (s *Service) doubted(ctx context.Context, p Profile) (bool, error) {
 	return yes, nil
 }
 
-// beingTestedAgain says the model is doubted and the test that will settle it waits or runs.
-func (s *Service) beingTestedAgain(ctx context.Context, profile string) (bool, error) {
+// beingTestedAgain says that a model with a result is tested again, and why when the box asks for it: "" with false when it is not.
+func (s *Service) beingTestedAgain(ctx context.Context, profile string) (why string, again bool, err error) {
 	p, ok := s.snap.Load().find(profile)
 	if !ok {
-		return false, nil
+		return "", false, nil
 	}
-	if _, waits, err := s.testRows(ctx, testSubject(p.Profile), testPending); err != nil || !waits {
-		return false, err
+	subject := testSubject(p.Profile)
+	if _, waits, err := s.testRows(ctx, subject, testPending); err != nil || !waits {
+		return "", false, err
 	}
-	return s.doubted(ctx, p.Profile)
+	if _, had, err := s.testRows(ctx, subject, testVerdict); err != nil || !had {
+		return "", false, err
+	}
+	doubted, err := s.doubted(ctx, p.Profile)
+	if doubted {
+		why = ": it may not have read all of what it was sent"
+	}
+	return why, err == nil, err
 }
 
 // LogModelTests is GET /ai/logs/test: the test of every model that would watch or check the logs, by profile id.

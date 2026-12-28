@@ -552,7 +552,7 @@ func TestATooSlowModelIsStoppedUntilItsTestPasses(t *testing.T) {
 	if s := b.states(runWatch); s != "failed:too_slow" {
 		t.Fatalf("%q", s)
 	}
-	b.advance(2 * time.Hour)
+	b.advance(50 * time.Minute)
 	b.pass()
 	if st, _ := b.logStopped(context.Background(), JobLogDigest); st == nil || st.Code != stopTooSlow || b.states(runWatch) != "failed:too_slow" {
 		t.Fatalf("%+v %q", st, b.states(runWatch))

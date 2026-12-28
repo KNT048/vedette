@@ -42,7 +42,7 @@ func stopf(code, format string, args ...any) *logStop {
 	return &logStop{Code: code, Text: fmt.Sprintf(format, args...)}
 }
 
-const tooSlowText = "The model of the %s is too slow: twice it did not answer in time. Choose a faster model in Settings, AI, or test it again."
+const tooSlowText = "The model of the %s is too slow: twice it did not answer in time. The box tests it again by itself. If this stays, choose a faster model in Settings, AI."
 
 const readsLessText = "The model of the %s reads too little at once (at least 32,000 tokens are needed). Use a model with a larger context, or raise the context size of its server, then test it again."
 
@@ -94,12 +94,12 @@ func (s *Service) logStopped(ctx context.Context, job Job) (*logStop, error) {
 	if why != "" {
 		return stopf(stopNoSource, "%s Check the sources on the Logs page.", why), nil
 	}
-	again, err := s.beingTestedAgain(ctx, cands[0].ID)
+	doubt, again, err := s.beingTestedAgain(ctx, cands[0].ID)
 	if err != nil {
 		return nil, err
 	}
 	if again {
-		return stopf(stopUntested, "The model of the %s is being tested again: it may not have read all of what it was sent. It goes on when the test has passed.", job.Name()), nil
+		return stopf(stopUntested, "The model of the %s is being tested again%s. It goes on when the test has passed.", job.Name(), doubt), nil
 	}
 	state, said, err := s.modelTest(ctx, cands[0].ID)
 	if err != nil {

@@ -196,7 +196,7 @@ func (s *logSeen) argTime(t time.Time) string { return t.In(s.loc).Format(logArg
 
 var agoRE = regexp.MustCompile(`^([0-9]{1,4})([mhd])$`)
 
-// parseTime reads from or to: a time in the zone of the box or with its own, a date, or how long ago. end: a to, which takes in the
+// parseTime reads from or to: a time in the zone of the box or with its own, a date, one as the lines show it, or how long ago. end: a to, which takes in the
 // whole of the second, minute or day it names.
 func (s *logSeen) parseTime(v string, end bool) (time.Time, bool) {
 	if m := agoRE.FindStringSubmatch(v); m != nil {
@@ -211,10 +211,16 @@ func (s *logSeen) parseTime(v string, end bool) (time.Time, bool) {
 		layout string
 		days   int
 		span   time.Duration
-	}{{logArgTime, 0, time.Second}, {"2006-01-02T15:04:05", 0, time.Second}, {"2006-01-02 15:04", 0, time.Minute}, {"2006-01-02T15:04", 0, time.Minute}, {time.DateOnly, 1, 0}} {
+	}{{logArgTime, 0, time.Second}, {"2006-01-02T15:04:05", 0, time.Second}, {"2006-01-02 15:04", 0, time.Minute}, {"2006-01-02T15:04", 0, time.Minute}, {time.DateOnly, 1, 0},
+		// as the lines of an answer show it (day)
+		{"2 Jan 2006 15:04:05", 0, time.Second}, {"2 Jan 2006 15:04", 0, time.Minute}, {"2 Jan 2006", 1, 0},
+		{"2 Jan 15:04:05", 0, time.Second}, {"2 Jan 15:04", 0, time.Minute}, {"2 Jan", 1, 0}} {
 		t, err := time.ParseInLocation(f.layout, v, s.loc)
 		if err != nil {
 			continue
+		}
+		if t.Year() == 0 { // the day without its year is one of this year
+			t = time.Date(s.now().In(s.loc).Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, s.loc)
 		}
 		if end {
 			t = t.AddDate(0, 0, f.days).Add(f.span - time.Millisecond)

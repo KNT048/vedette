@@ -153,6 +153,9 @@ func TestLogLinesTakesTimesAsAPersonWritesThemOrHowLongAgo(t *testing.T) {
 		`{"from":"2026-12-24T10:00:00+07:00"}`:               {at(24, 3, 0, 0), lookNow},
 		`{"from":"2026-12-24 14:21:07","to":"2026-12-25"}`:   {at(24, 14, 21, 7), at(25, 23, 59, 59).Add(999 * time.Millisecond)},
 		`{"from":" 2026-12-24T14:21 ","to":"2026-12-25 1h"}`: {},
+		// as the lines of an answer show a time: a model asks on with what it was shown
+		`{"from":"24 Dec 10:00","to":"24 Dec 10:30:07"}`: {at(24, 10, 0, 0), at(24, 10, 30, 7).Add(999 * time.Millisecond)},
+		`{"from":"23 Dec 2026","to":"24 Dec"}`:           {at(23, 0, 0, 0), at(24, 23, 59, 59).Add(999 * time.Millisecond)},
 	} {
 		n := len(box.Queries)
 		_, err := look(t, box, s, "log_lines", args)

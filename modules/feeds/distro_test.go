@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -475,6 +476,33 @@ func TestDistroXZDictionaryCap(t *testing.T) {
 	for _, b := range [][]byte{nil, []byte("PK\x03\x04"), a[:13]} {
 		if _, ok := xzFirstDict(b); ok {
 			t.Errorf("xzFirstDict(%q) read a header", b)
+		}
+	}
+}
+
+// The bytes of an archive that came whole go on unpacking for a long time: a pull that is over by then ends with its own error, and the
+// archive is not called bad.
+func TestAnArchiveStopsUnpackingWhenThePullIsOver(t *testing.T) {
+	t.Parallel()
+	var files [][2]string
+	for i := range 40 {
+		files = append(files, [2]string{fmt.Sprintf("osv/cve/2026/UBUNTU-CVE-2026-2%04d.json", i), osvSudo + strings.Repeat(" ", 1<<16)})
+	}
+	a := xzTar(t, files...)
+	for name, parse := range map[string]func(io.Reader, DistroWant) (DistroResult, error){"osv": ParseUbuntuOSV, "vex": ParseUbuntuVEX} {
+		reads := 0
+		want := wantKEV
+		want.Ended = func() error {
+			if reads++; reads > 20 {
+				return context.Canceled
+			}
+			return nil
+		}
+		if _, err := parse(bytes.NewReader(a), want); !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if reads > 60 {
+			t.Errorf("%s: went on for %d reads", name, reads)
 		}
 	}
 }

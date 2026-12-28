@@ -91,7 +91,10 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		t.Fatal(err)
 	}
 	dm := newDevMatch(a, vulns, *e.clock)
-	states, linked := pairStates(dm, rows, in)
+	states, linked, err := pairStates(t.Context(), dm, rows, in)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			st, ok := states[lineKey(c.vuln.CVE, c.sw.ID)]

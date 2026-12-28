@@ -355,6 +355,57 @@ func TestServeFailureStopsTheScheduler(t *testing.T) {
 	}
 }
 
+// A request that stays open and a job that does not look at its context do not hold a stop up, and the log says which job it was.
+func TestAStopNamesTheJobThatDoesNotEnd(t *testing.T) {
+	t.Parallel()
+	var out syncBuffer
+	log := slog.New(slog.NewTextHandler(&out, nil))
+	started, asked, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	sched := jobs.New(log, allOn{}, nil)
+	if err := sched.Add(jobs.Job{Module: "core", Name: "slow", Every: time.Hour, Run: func(context.Context) error {
+		close(started)
+		<-release
+		return nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(asked)
+		<-release
+	})}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- serveUntilDone(ctx, log, srv, ln, nil, sched, 300*time.Millisecond) }()
+	<-started
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: box\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	stop()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want the open request", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the box did not stop")
+	}
+	if !strings.Contains(out.String(), "jobs=core/slow") {
+		t.Errorf("the log does not name the job:\n%s", out.String())
+	}
+}
+
 // rawGet sends a request line exactly as written, so the client does not tidy the path first.
 // rawGet sends a raw GET (no client-side path cleaning) and returns the status and headers.
 func (in *instance) rawGet(t *testing.T, target string) (int, http.Header) {

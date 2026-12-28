@@ -130,7 +130,7 @@ func TestCoverage_EveryRelatedPairIsDecidedOrAsked(t *testing.T) {
 			t.Fatal(err)
 		}
 		read := inWindow(vulns)
-		st, _ := pairStates(newDevMatch(a, read, now), rows, in)
+		st, _, _ := pairStates(t.Context(), newDevMatch(a, read, now), rows, in)
 		for k, v := range st {
 			states[a.ID+"/"+k] = v
 		}
@@ -266,7 +266,7 @@ func TestCoverage_ANameOnlyLineBesideAVersionFindingIsAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := inWindow(e.feeds.vulns)
-	st, _ := pairStates(newDevMatch(a, read, now), rows, in)
+	st, _, _ := pairStates(t.Context(), newDevMatch(a, read, now), rows, in)
 	if got := st[lineKey(v.CVE, "s-rt")]; !got.affected || got.by == "" {
 		t.Errorf("the line inside the range: %+v, want its finding", got)
 	}

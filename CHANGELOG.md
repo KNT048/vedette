@@ -70,6 +70,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- A restart or an update of a box that is loading or matching its vulnerability data ends at once. Before, the box needed longer than the ten seconds it is given to stop and was ended by force, mostly in the first minutes after a start.
 - An exploited CVE no longer warns for a fixed release when the exploited list and the CVE record name the product or its maker in two ways (Veeam Backup & Replication, XWiki, MongoDB, Grafana and others): the record's versions are read.
 - A version is read past what only says which build it is (a commit, a date, a distribution's or packager's words), and a release past the fix of its own line is no longer asked about because a later line has one too.
 - The edition a program's name states decides which of a CVE's entries are its own (GitLab Community or Enterprise, SharePoint Subscription Edition), and the version says which release channel it is on (Jenkins LTS or weekly, MikroTik long-term or stable), so these are answered instead of asked or missed.

@@ -46,13 +46,9 @@ import (
 // of vedette-sensor that goes into its heartbeat; an unreleased build is 0.0.0-dev.
 var version = "0.0.0-dev"
 
-// shutdownTimeout is how long in-flight requests get after SIGINT or SIGTERM; schedulerStopTimeout is
-// how long the scheduler gets to stop its jobs before the process gives up waiting for jobs that
-// ignore their context (and closes the database anyway).
-const (
-	shutdownTimeout      = 10 * time.Second
-	schedulerStopTimeout = 10 * time.Second
-)
+// stopWithin is how long a stop takes at most, from the signal until the database is closed: the requests in flight and the jobs have it
+// together. It is less than the 10 seconds after which podman and Docker kill a container that was asked to stop.
+const stopWithin = 8 * time.Second
 
 func main() {
 	if pdftextCommand(os.Args[1:]) { // the PDF reader child: its own limits, no signals, no database
@@ -525,7 +521,7 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 		defer addrTick.Stop()
 		go warner.Run(ctx, log, tick.C, addrTick.C)
 	}
-	return serveUntilDone(ctx, log, srv, ln, link, sched, schedulerStopTimeout)
+	return serveUntilDone(ctx, log, srv, ln, link, sched, stopWithin)
 }
 
 // topHandler is everything the listener answers. A Host header allowed refuses is 421 before anything else is routed (DNS rebinding):
@@ -559,21 +555,13 @@ func strictTransportSecurity(next http.Handler) http.Handler {
 
 // serveUntilDone serves on ln (and on the sensor link, when there is one) and runs the scheduler until ctx is cancelled or a
 // listener fails, then stops in order: sensor link, HTTP server, scheduler, return (the caller closes the database). The
-// scheduler runs on a child context that is cancelled on every exit path, and the wait for it is bounded by
-// stopWait so a job that ignores its context cannot hang the shutdown.
+// scheduler runs on a child context that is cancelled on every exit path. The requests in flight and the jobs have stopWait together, so
+// neither a request that stays open nor a job that does not look at its context holds the stop up.
 func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln net.Listener, link *sensorLink, sched *jobs.Scheduler, stopWait time.Duration) error {
 	schedCtx, cancelSched := context.WithCancel(ctx)
+	defer cancelSched()
 	schedDone := make(chan struct{})
 	go func() { defer close(schedDone); sched.Run(schedCtx) }()
-	stopSched := func() {
-		cancelSched()
-		select {
-		case <-schedDone:
-		case <-time.After(stopWait):
-			log.ErrorContext(ctx, "scheduler did not stop in time: a job ignores its context", "waited", stopWait.String())
-		}
-	}
-	defer stopSched()
 
 	serveErr := make(chan error, 1)
 	linkErr := make(chan error, 1)
@@ -598,11 +586,12 @@ func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln 
 	if failure == nil {
 		log.InfoContext(ctx, "shutting down")
 	}
+	cancelSched()
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), stopWait)
+	defer cancel()
 	if link != nil {
 		_ = link.close()
 	}
-	sctx, cancel := context.WithTimeout(store.Detach(ctx), shutdownTimeout)
-	defer cancel()
 	shutdownErr := srv.Shutdown(sctx)
 	// Shutdown closes only the listeners Serve has registered: when the other listener failed at once, the Serve goroutine may not
 	// have started yet, and the kernel would keep accepting into ln's backlog. Close ln here and wait for Serve to return, so the
@@ -611,7 +600,7 @@ func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln 
 	if !served {
 		serveRet = <-serveErr
 	}
-	stopSched()
+	waitForJobs(sctx, log, sched, schedDone)
 	if failure != nil {
 		return failure
 	}
@@ -622,6 +611,26 @@ func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln 
 		return fmt.Errorf("shutdown: %w", shutdownErr)
 	}
 	return nil
+}
+
+// waitForJobs waits until the scheduler has stopped, or ctx ends: then it names the jobs that still run.
+func waitForJobs(ctx context.Context, log *slog.Logger, sched *jobs.Scheduler, done <-chan struct{}) {
+	select {
+	case <-done:
+		return
+	case <-ctx.Done():
+	}
+	select {
+	case <-done: // both came at once
+		return
+	default:
+	}
+	var names []string
+	for _, r := range sched.Running() {
+		names = append(names, r.Module+"/"+r.Job)
+	}
+	slices.Sort(names)
+	log.ErrorContext(ctx, "a job did not stop in time: it does not look at its context", "jobs", strings.Join(names, " "))
 }
 
 // containerDataDir is the data directory of every container image and of the appliance (the -db and -key defaults live in it).

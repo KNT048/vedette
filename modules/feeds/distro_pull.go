@@ -322,6 +322,7 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	}
 	ctx, cancel := context.WithTimeout(ctx, distroFetchTimeout)
 	defer cancel()
+	want.Ended = ctx.Err
 	resp, err := s.Fetcher.Fetch(ctx, req)
 	if err != nil {
 		return p, err

@@ -54,7 +54,10 @@ func TestReachability_910_Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := findings.Reachability(vulns, reachRows(cat))
+	r, err := findings.Reachability(t.Context(), vulns, reachRows(cat))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if r.Total != len(vulns) {
 		t.Errorf("total = %d, want %d", r.Total, len(vulns))
 	}

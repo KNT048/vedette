@@ -373,7 +373,7 @@ func afterFixture(t *testing.T, origin string) map[string]int {
 			t.Fatal(err)
 		}
 		read := inWindow(vulns)
-		st, _ := pairStates(newDevMatch(a, read, now), rows, in)
+		st, _, _ := pairStates(t.Context(), newDevMatch(a, read, now), rows, in)
 		for _, key := range slices.Sorted(maps.Keys(st)) {
 			s := st[key]
 			if cve, _, _ := strings.Cut(key, "\x1f"); !mine(a, cve) {

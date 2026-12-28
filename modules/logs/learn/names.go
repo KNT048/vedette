@@ -128,7 +128,7 @@ func valueStart(line string, end int, quotes bool) (int, string) {
 		for at < len(line) && (line[at] == ' ' || line[at] == '\t') {
 			at++
 		}
-		if at > k+1 && how == byEqual {
+		if at > k+1 && k == i && how == byEqual { // not "user = anna"
 			how = bySpace
 		}
 		return at, how
@@ -212,14 +212,13 @@ func valueAt(line string, i int, toNext bool, how string) (string, int) {
 	case '"', '\'':
 		end := closing(line, i)
 		return line[i+1 : end], min(end+1, len(line))
-	case '<':
-		return upTo(">", 1)
-	case '[':
-		return upTo("]", 1)
-	case '(':
-		return upTo(")", 1)
+	case '<', '[', '(': // around the value when the device closes them; else the name begins with one
+		if v, end := upTo(closers[rest[0]], 1); v != "" && len(v) < len(rest)-1 && nextField(v, " \t,;|") < 0 && (end == len(line) || !wordByte(line[end]) && line[end] < 0x80) {
+			return v, end
+		}
 	case '{':
-		if in := strings.TrimLeft(rest[1:], " "); in == "" || strings.IndexByte(`"'\}`, in[0]) >= 0 { // an object: its members are looked at
+		in := strings.TrimLeft(rest[1:], " ")
+		if in == "" || strings.IndexByte(`"'\`, in[0]) >= 0 || in[0] == '}' && (len(in) == 1 || strings.IndexByte(" \t,;}]", in[1]) >= 0) { // an object: its members are looked at
 			return "", i + 1
 		}
 	}
@@ -252,25 +251,16 @@ func valueAt(line string, i int, toNext bool, how string) (string, int) {
 		}
 	}
 	v := strings.TrimRight(rest[:end], ",;|:")
-	for v != "" && strings.IndexByte(`)]}>"'`, v[len(v)-1]) >= 0 && strings.IndexByte(v, opener(v[len(v)-1])) < 0 {
+	for v != "" && strings.IndexByte(`)]}>"'`, v[len(v)-1]) >= 0 && strings.IndexByte(v, openers[v[len(v)-1]]) < 0 {
 		v = v[:len(v)-1]
 	}
 	return v, i + end
 }
 
-func opener(closer byte) byte {
-	switch closer {
-	case ')':
-		return '('
-	case ']':
-		return '['
-	case '}':
-		return '{'
-	case '>':
-		return '<'
-	}
-	return 0
-}
+var (
+	closers = map[byte]string{'<': ">", '[': "]", '(': ")"}
+	openers = map[byte]byte{'>': '<', ']': '[', ')': '(', '}': '{'}
+)
 
 var (
 	// flagWords are the values of a flag, levels and the words of an act: never a name.
@@ -287,7 +277,7 @@ var (
 // saysOutcome says whether what stands in a field for a name is no name but an outcome, a flag or an act, in plain words of a device
 // ("login=failed", "admin=true"), or nothing at all ("---"). "Welcome@1" and "password" are what people type.
 func saysOutcome(key, v string) bool {
-	if v = bare(v); v == "0" || v == "1" || len(words(v)) == 0 {
+	if v = bare(v); v == "" || v == "0" || v == "1" || strings.Trim(v, v[:1]) == "" && !wordByte(v[0]) {
 		return true
 	}
 	if strings.IndexFunc(v, func(r rune) bool {

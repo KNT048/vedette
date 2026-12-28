@@ -97,7 +97,10 @@ func (r *reader) knownName(name string) bool {
 		return false // "Admin@123" is not admin of a domain
 	}
 	n := signature.NormAccount(name)
-	return n == "" || r.known[n] || signature.CommonName(n)
+	if n == "" { // "@word" is somebody's too
+		return strings.TrimSpace(name) == ""
+	}
+	return r.known[n] || signature.CommonName(n)
 }
 
 // What names an account in a line that refuses it, where no rule of the device reads the line.

@@ -558,7 +558,8 @@ func TestLearned_NoPieceOfATypedPasswordIsInAPack(t *testing.T) {
 	}
 	typed := []string{"Welcome@1", "P@ssw0rd!", "Summer2024;", "Winter,2026", "Pa<ss>w0rd", "x=y=zebra", "p(a)rrot", "pipe|word", "100%sure", "#1daddy", "qwertz", "Abc.123.def",
 		"MậtKhẩu1", "İstanbul34", "Straße!9", "rock'n'roll", "semi;colon", "a:b:cat", "[brick]7", "{curly}8", "C++rules", "~tilde~", "star*fish", "back`tick", "Sommer-2026", "und_er9",
-		"12345678", "correct.horse.battery", "$ecret$", "ends)", "ends]", "ends>", "ends:", "Admin@123", "Root@Home", "logged!in", "true1", "Tr0ub4dor&3"}
+		"12345678", "correct.horse.battery", "$ecret$", "ends)", "ends]", "ends>", "ends:", "Admin@123", "Root@Home", "logged!in", "true1", "Tr0ub4dor&3",
+		"(open", "<less9", "[brack", "{}empty", ".})?", "@handle7", "<>GD8}V@Dq", "[6&}x]tuz"}
 	words := []string{"Correct Horse Battery", "my dog, Rex", "two  spaces", "tab stop now"}
 	for _, format := range []struct {
 		line   string
@@ -579,7 +580,8 @@ func TestLearned_NoPieceOfATypedPasswordIsInAPack(t *testing.T) {
 			all = slices.Concat(typed, words)
 		}
 		for _, text := range all {
-			if q := strings.IndexAny(text, `'"`); q >= 0 && (strings.Contains(format.line, "'%s'")) || strings.ContainsAny(text, ">]") && strings.ContainsAny(format.line, "<[") {
+			if strings.Contains(text, "'") && strings.Contains(format.line, "'%s'") || strings.Contains(text, "<") && strings.Contains(format.line, ">%s<") ||
+				strings.ContainsAny(text, ">]") && (strings.Contains(format.line, "<%s>") || strings.Contains(format.line, "[%s]")) {
 				continue // the device itself would have to say where such a value ends
 			}
 			line := gateHead + strings.Replace(format.line, "%s", text, 1)

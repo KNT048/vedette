@@ -189,6 +189,8 @@
 - `provider.Config.Own` is a `provider.OwnSources{Machine, Self}` (`OwnSources.Own(ip, port)`); `ai.Config.SelfAddrs` (the honeypot's decoys) joins `Config.BoxAddrs`.
 - `provider.HostAliasNames` and `provider.OwnHostAlias(host, port)`: `host.docker.internal` / `host.containers.internal` on a port of 8443/8444/8765/514/6514 is refused at save, update and Test (`Profile.checkOwn`, `invalid_base_url`, the shared `OwnText`); at call time the dialer refuses the resolved address; other ports stay allowed. cmd/vedette's alias resolver uses the same list.
 
+- **The box is replayed in `cmd/vedette`**: `RunDueLogs` (`replay.go`) runs the queue without its worker, and `deps.AIModel` puts a model of the test behind every profile (`Config.Factory`; nil in serve). `TestWiringWhatTheAINoticesBecomesAnIncidentAndAYesKeepsItQuiet` goes from a line to the incident, its check and the yes; `TestReplayLooks` plays recorded sites and says at which look the lines of each attack reach the model.
+
 ## Modifying: `provider.ListModels`, `POST /ai/profiles/models` (POST-8)
 - **Add/Edit AI profile dialog** (`web/src/features/ai/AiSettings.tsx`): changing the shape of `{models}` or the error codes → the "List models" button shows the wrong thing.
 - **PRIVACY.md line 3 + Settings → Privacy (`core.json` `privacy.rows.3`)**: changing what is sent → update both in the same commit.

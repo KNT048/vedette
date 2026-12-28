@@ -71,6 +71,10 @@ type replayOptions struct {
 	learn time.Duration
 	// restart is the line before which the box is started again (0: never): what it holds in memory is gone.
 	restart int
+	// box changes the deps of the site's box before it is built. built, when set, is called once the box of the site is made; ticked
+	// every time the box has done what it does by itself.
+	box           func(*deps)
+	built, ticked func(*replayer)
 }
 
 func TestReplaySites(t *testing.T) {
@@ -176,6 +180,7 @@ type replayer struct {
 	lines      map[int64]int  // id of a stored line -> its number in the file
 	text       map[int]string // number in the file -> the line
 	detected   time.Time
+	ticked     func(*replayer)
 }
 
 const (
@@ -230,8 +235,17 @@ func replay(t *testing.T, dir string, o replayOptions) []replayIncident {
 	}
 
 	r := &replayer{t: t, clock: newManualClock(lines[0].at.Add(-time.Minute)), sources: map[string]string{}, lines: map[int64]int{}, text: map[int]string{}}
-	r.s = newStackWith(t, func(d *deps) { d.Clock = r.clock.now })
+	r.s = newStackWith(t, func(d *deps) {
+		d.Clock = r.clock.now
+		if o.box != nil {
+			o.box(d)
+		}
+	})
 	r.setUp(site, o)
+	r.ticked = o.ticked
+	if o.built != nil {
+		o.built(r)
+	}
 	for _, l := range lines {
 		if l.no == o.restart {
 			r.flush()
@@ -407,6 +421,9 @@ func (r *replayer) settle() {
 		if err := newNotify(r.s.d).Flush(ctx); err != nil {
 			r.t.Fatal(err)
 		}
+	}
+	if r.ticked != nil {
+		r.ticked(r)
 	}
 }
 

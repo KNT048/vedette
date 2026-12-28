@@ -49,6 +49,7 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 		}
 	}
 	cfg.Logs, cfg.MaskLine = aiLogs(d), logs.MaskLine // the log lines the AI reads, masked again on its side (ailogs.go)
+	cfg.Factory = d.AIModel                           // nil in serve: each profile's own provider
 	cfg.AskArea = aiAskArea(d)                        // the parts of the box read_box reads (askdata.go)
 	cfg.AskIncident = aiAskIncident(d)
 

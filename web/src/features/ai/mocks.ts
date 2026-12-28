@@ -11,7 +11,7 @@ import { activeDefs, memorySettings, memoryStore, rejectedTexts, runHooks, skill
 import { harnessHandlers } from './harness-mocks'
 import { activityHandlers, recordActivity } from './activity'
 import { askConnectionHandlers } from './askConnectionsMock'
-import { aiLogsStore, logAiHandlers, logsNoticeHandler } from './logMocks'
+import { aiLogsStore, logAiHandlers, logNoticeShown, logsNoticeHandler } from './logMocks'
 import type { ActivityInput } from './activity'
 import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, ExplainResult, FetchedSource, NewsResult, ProfileInput, Usage, AskProgress, AskSuggestion } from './types'
 import { fmtDate } from '@/lib/format'
@@ -126,7 +126,7 @@ const view = (): AiConfigView => { const c = aiConfigStore.get(); const autoRead
   auto_read: autoRead.on, daily_reads: autoRead.daily, reads_today: Math.min(autoRead.today, autoRead.daily),
   research_mode: research.get().mode, research_share: research.get().share, research_old_box_only: research.get().oldBoxOnly !== false, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
   run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, conversation_limit: aiLimitsStore.get().conversation_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused,
-  logs_ai: aiLogsStore.get().on, logs_ai_notice: c.configured && aiLogsStore.get().notice } }
+  logs_ai: aiLogsStore.get().on, logs_ai_notice: logNoticeShown() } }
 
 /** `configured` (shared with other modules) = at least one usable profile; provider/model/key mirror the first usable profile. */
 function syncConfig() {

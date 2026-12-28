@@ -110,7 +110,12 @@ export const LOG_POLL_MS = 5000
 /** The watch and its notes, newest first; asked again while a look runs. */
 export const useLogWatch = (offset: number, limit: number, enabled = true) => useQuery({
   queryKey: ['ai', 'logs', 'watch', offset, limit], queryFn: () => api.get<LogWatch>(`/ai/logs/watch?offset=${offset}&limit=${limit}`), enabled, placeholderData: keepPreviousData,
-  refetchInterval: (q) => (q.state.data?.busy ? LOG_POLL_MS : false),
+  // while a look runs; and, while one waits to be tried again, when that is due (asked again at least once a minute)
+  refetchInterval: (q) => {
+    const d = q.state.data
+    if (d?.busy) return LOG_POLL_MS
+    return d?.retry ? Math.min(Math.max(Date.parse(d.retry.at) - Date.now(), LOG_POLL_MS), 60_000) : false
+  },
 })
 export function useLookNow() {
   const done = useInvalidateAi()

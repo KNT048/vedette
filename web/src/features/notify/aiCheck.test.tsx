@@ -2,12 +2,13 @@
 // kept apart from the box's, and the incident the AI opened itself.
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectNoA11yViolations, renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { aiConfigStore, modulesStore } from '@/mocks/stores'
-import { logStopStore } from '@/features/ai/logMocks'
-import { seedAccessIncidents } from './mocks'
+import { logNoticedStore, logRetryStore, logStopStore } from '@/features/ai/logMocks'
+import { accessStories, seedAccessIncidents } from './mocks'
 
 vi.setConfig({ testTimeout: 30_000 })
 beforeEach(() => { seedAccessIncidents() })
@@ -17,6 +18,7 @@ const open = async (id: string, role?: 'viewer' | 'operator') => {
   renderApp(`/incidents/${id}`, role ? { role } : undefined)
   await screen.findByRole('heading', { level: 1 })
 }
+const storyOfIncident = (id: string) => accessStories().find((x) => x.id === id)!.story
 const block = (name = 'AI check') => screen.findByRole('region', { name })
 
 describe('notify: the AI check of an incident', () => {
@@ -59,6 +61,37 @@ describe('notify: the AI check of an incident', () => {
   it('a check that waits says when it runs', async () => {
     await open('in-acc-scan')
     expect(await block()).toHaveTextContent(/Checks at \d\d:\d\d\./)
+  })
+
+  it('a check that got no answer says why and when it is tried again, and can be started now', async () => {
+    const story = storyOfIncident('in-acc-scan')
+    logRetryStore.set({ checks: { [story]: { reason: 'The model could not be reached.', at: new Date(Date.now() + 10 * 60_000).toISOString() } } })
+    await open('in-acc-scan')
+    const c = await block()
+    expect(c).toHaveTextContent(/The model could not be reached\. The box tries again at \d\d:\d\d\./)
+    expect(c).not.toHaveTextContent(/Checks at|Checking/)
+    await userEvent.click(within(c).getByRole('button', { name: 'Check now' }))
+    await waitFor(() => expect(c).toHaveTextContent('Checking'))
+    expect(c).not.toHaveTextContent('tries again')
+  })
+
+  it('a question keeps what the AI noticed and its lines, before and after its check', async () => {
+    const story = storyOfIncident('in-acc-admin')
+    logNoticedStore.set([story])
+    await open('in-acc-admin')
+    const c = await block('What the logs say about it')
+    expect(c).toHaveTextContent(/What it noticed at \d\d:\d\d/)
+    expect(within(c).getByRole('button', { name: /of what it noticed$/ })).toBeInTheDocument()
+    expect(within(c).getAllByRole('listitem').filter((x) => x.closest('[aria-label="Facts"]'))).toHaveLength(3)
+  })
+
+  it('a check of a question that has no fact to add says so instead of an empty block', async () => {
+    server.use(http.get('*/api/v1/ai/logs/checks/:story', () => HttpResponse.json({ state: 'done', stopped: null, due_at: null, reason: '', noticed: [],
+      result: { at: new Date().toISOString(), verdict: null, found_nothing: false, text: '', points: [], not_checked: [], after: 0, model: 'qwen3:8b', tokens: 900 } })))
+    await open('in-acc-admin')
+    const c = await block('What the logs say about it')
+    expect(c).toHaveTextContent(/The AI checked this at \d\d:\d\d and had no facts to add\./)
+    expect(within(c).queryByText('AI-generated · review before use')).toBeNull()
   })
 
   it('a check that failed says why and offers to try again, to an operator only', async () => {

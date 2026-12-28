@@ -76,10 +76,14 @@ function Result({ r, noticed }: { r: LogCheckResult; noticed: LogCheck['noticed'
   const [open, setOpen] = useState(false)
   const question = r.verdict === null
   const more = r.not_checked.length > 0 || (!question && (r.points.length > 0 || noticed.length > 0))
+  // a question's check can be left with nothing of the AI's to show: the box says so rather than draw an empty block
+  if (!r.verdict && !r.text && !r.points.length && !noticed.length && !r.not_checked.length) return <p>{t('access.ai.noFacts', { time: when(r.at) })}</p>
   return (
     <AiBlock model={r.model}>
       {r.verdict ? <p className={cn('text-base font-semibold', r.after > 0 ? 'text-muted' : TONE[r.verdict])}>{t(`access.ai.verdict.${r.verdict}`)}</p> : null}
       {r.text && (r.verdict || !r.points.length) ? <p className="[overflow-wrap:anywhere]">{r.text}</p> : null}
+      {/* a question is answered from what was noticed, so it stays in sight */}
+      {question ? <Noticed noticed={noticed} /> : null}
       {question ? <Points points={r.points.slice(0, 3)} label={t('access.ai.facts')} /> : null}
       {more ? (
         <div>
@@ -119,7 +123,7 @@ function Points({ points, label }: { points: LogCheckResult['points']; label: st
 function Noticed({ noticed }: { noticed: LogCheck['noticed'] }) {
   const { t } = useTranslation('notify')
   return noticed.map((n) => (
-    <div key={n.key} className="grid justify-items-start gap-1">
+    <div key={`${n.key} ${n.at}`} className="grid justify-items-start gap-1">
       <p className="font-medium">{t('access.ai.noticed', { time: when(n.at) })}</p>
       <p className="[overflow-wrap:anywhere]">{n.says}</p>
       <Lines refs={n.lines} label={t('access.ai.linesOfNoticed', { count: n.lines.length })} />
@@ -147,12 +151,15 @@ function State({ c, story, resolved }: { c: LogCheck; story: string; resolved: b
   const check = useCheckNow(story)
   const running = c.state === 'running'
   const old = (c.result?.after ?? 0) > 0
+  // tried, got no answer and waits for another try
+  const tried = c.state === 'waiting' && !!c.due_at && !!c.reason && canStart(c.stopped)
   const press = running || resolved ? null
     : c.state === 'failed' ? 'retry' : c.state === 'waiting' ? 'now' : c.state === 'done' ? (old ? 'again' : null) : c.result ? null : 'now'
   return (
     <>
       {running ? <BusyNote busy>{t(c.result ? 'access.ai.rerunning' : 'access.ai.running')}</BusyNote> : null}
-      {c.state === 'waiting' && c.due_at && !c.stopped ? <p>{t('access.ai.waiting', { time: when(c.due_at) })}</p> : null}
+      {tried ? <p className="text-warn [overflow-wrap:anywhere]">{c.stopped?.code === 'model_failing' ? t('access.ai.tries', { time: when(c.due_at!) }) : t('access.ai.retryAt', { reason: c.reason, time: when(c.due_at!) })}</p> : null}
+      {c.state === 'waiting' && c.due_at && !c.reason && !c.stopped ? <p>{t('access.ai.waiting', { time: when(c.due_at) })}</p> : null}
       {c.state === 'failed' ? <p>{t('access.ai.failed', { reason: c.reason })}</p> : null}
       {c.state === 'none' && !c.result && !c.stopped ? <p className="text-muted">{t('access.ai.none')}</p> : null}
       {c.stopped && !running && (c.state !== 'done' || old) ? <div className="text-muted"><StopNote stopped={c.stopped} /></div> : null}

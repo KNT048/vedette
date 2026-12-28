@@ -60,9 +60,11 @@ function State({ w }: { w: Watch }) {
   const pace = w.looks_a_day === 1 ? t('logAi.watch.paceOnce') : w.looks_a_day === 2 ? t('logAi.watch.paceTwice') : t('logAi.watch.pace', { count: w.looks_a_day })
   const rest = [
     w.waiting ? t('logAi.watch.waiting', { count: w.waiting }) : '',
-    w.next_at && !w.stopped ? t('logAi.watch.next', { time: when(w.next_at) }) : '',
+    w.next_at && !w.stopped && !w.retry ? t('logAi.watch.next', { time: when(w.next_at) }) : '',
     w.looks_a_day && !w.stopped ? pace : '',
   ].filter(Boolean)
+  // a try is waited for only while the button could start one now
+  const retry = !w.busy && canStart(w.stopped) ? w.retry : null
   return (
     <div data-testid="watch-state" role="status" className="grid min-w-0 flex-1 basis-64 gap-0.5 text-sm">
       <div className="font-medium text-ink">
@@ -71,6 +73,8 @@ function State({ w }: { w: Watch }) {
             : <p>{lastLine}</p>}
       </div>
       {w.stopped && last ? <p className="text-meta text-muted">{lastLine}</p> : null}
+      {retry ? <p className="text-warn [overflow-wrap:anywhere]">{w.stopped?.code === 'model_failing' ? t('logAi.watch.tries', { time: when(retry.at) }) : t('logAi.watch.retry', { reason: retry.reason, time: when(retry.at) })}</p> : null}
+      {w.held_back ? <p className="font-medium text-warn">{t('logAi.watch.held', { count: w.held_back })}</p> : null}
       {rest.length ? <p className="text-meta text-muted">{rest.join(' ')}</p> : null}
     </div>
   )

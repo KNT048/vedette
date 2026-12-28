@@ -8,7 +8,7 @@ import { expectNoA11yViolations, renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { aiConfigStore } from '@/mocks/stores'
 import { seedAccessIncidents } from '@/features/notify/mocks'
-import { aiLogsStore, logStopStore, logWatchStore } from './logMocks'
+import { aiLogsStore, logHeldStore, logRetryStore, logStopStore, logWatchStore } from './logMocks'
 
 vi.setConfig({ testTimeout: 30_000 })
 beforeEach(() => { seedAccessIncidents() })
@@ -104,6 +104,22 @@ describe('logs: AI watch', () => {
     await open()
     expect(state()).toHaveTextContent(/It goes on on \d+ \w+ \d{4}/)
     expect(screen.getByRole('button', { name: 'Look now' })).toBeEnabled()
+  })
+
+  it('a look that got no answer says why and when it is tried again, and can be started now', async () => {
+    logRetryStore.set({ watch: { reason: 'The model could not be reached.', at: new Date(Date.now() + 10 * 60_000).toISOString() } })
+    await open()
+    expect(state()).toHaveTextContent(/The last look got no answer\. The model could not be reached\. The box tries again at \d\d:\d\d\./)
+    expect(state()).not.toHaveTextContent(/Looking at|Next look/)
+    await userEvent.click(screen.getByRole('button', { name: 'Look now' }))
+    await waitFor(() => expect(state()).toHaveTextContent('Looking at the new lines now…'))
+    expect(state()).not.toHaveTextContent('got no answer')
+  })
+
+  it('says how many serious things opened no incident today', async () => {
+    logHeldStore.set(2)
+    await open()
+    expect(screen.getByText('2 serious things opened no incident today: enough were opened. Read the notes below.')).toBeInTheDocument()
   })
 
   it('a viewer reads and cannot start a look', async () => {

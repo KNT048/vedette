@@ -24,7 +24,7 @@ export function LogsSettings({ cfg, profiles, assign }: { cfg: AiConfigView; pro
   const { t } = useTranslation('ai')
   const admin = useCan('admin')
   const save = useSaveConfig()
-  const { primary, fallback } = logReaders(profiles, assign)
+  const { primary, fallback, ask } = logReaders(profiles, assign)
   // the hosts of the cloud models are named once, under "Where your data goes"
   const where = (p: AiProfile) => `${p.name} (${t(p.location === 'internal' ? 'logAi.settings.inside' : 'logAi.settings.cloud')})`
   return (
@@ -39,10 +39,10 @@ export function LogsSettings({ cfg, profiles, assign }: { cfg: AiConfigView; pro
             {!cfg.logs_ai ? <p className="text-meta text-muted">{t('logAi.settings.off')}</p>
               : primary.length ? (
                 <>
-                  <p className="text-meta text-muted [overflow-wrap:anywhere]">{t('logAi.settings.goTo', { models: list.format(primary.map(where)) })}{fallback.length ? ` ${t('logAi.settings.goElse', { models: list.format(fallback.map(where)) })}` : ''}</p>
+                  <p className="text-meta text-muted [overflow-wrap:anywhere]">{t('logAi.settings.goTo', { models: list.format(primary.map(where)) })}{fallback.length ? ` ${t('logAi.settings.goElse', { models: list.format(fallback.map(where)) })}` : ''}{ask.length ? ` ${t('logAi.settings.goAsk', { models: list.format(ask.map(where)) })}` : ''}</p>
                   <p className="text-meta text-muted">{t('logAi.settings.masked')}</p>
                 </>
-              ) : <p className="text-meta text-muted">{t(profiles.length ? 'logAi.settings.noneAssigned' : 'logAi.settings.noModel')}</p>}
+              ) : <p className="text-meta text-muted [overflow-wrap:anywhere]">{t(profiles.length ? 'logAi.settings.noneAssigned' : 'logAi.settings.noModel')}{ask.length ? ` ${t('logAi.settings.goAsk', { models: list.format(ask.map(where)) })}` : ''}</p>}
           </div>
         </div>
         {cfg.logs_ai && profiles.length ? <Models primary={primary} fallback={fallback} assign={assign} /> : null}

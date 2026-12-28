@@ -474,6 +474,8 @@ type logsNotice struct {
 	Open bool `json:"open"`
 }
 
+// logsNoticeOpen says to show the notice now: it is still open, and the watch can read log lines (a model still to be tested, a
+// pause, a used-up budget or a model that does not answer just now do not count against it). Otherwise the notice stays for later.
 func (s *Service) logsNoticeOpen(ctx context.Context) bool {
 	var raw string
 	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT value FROM ai_setting WHERE key = ?`, logsNoticeSetting).Scan(&raw)
@@ -483,7 +485,15 @@ func (s *Service) logsNoticeOpen(ctx context.Context) bool {
 		}
 		return false
 	}
-	return raw == `{"open":true}`
+	if raw != `{"open":true}` {
+		return false
+	}
+	st, err := s.logStopped(ctx, JobLogDigest)
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "ai: could not tell whether the logs are watched", "error", err)
+		return false
+	}
+	return st == nil || slices.Contains([]string{stopUntested, stopPaused, stopBudget, stopModelFailing}, st.Code)
 }
 
 // CloseLogsNotice is POST /ai/logs/notice: the notice is closed, and with turnOff the AI reads no log line.

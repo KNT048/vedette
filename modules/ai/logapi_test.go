@@ -256,6 +256,7 @@ func TestTheNoticeThatTheAIReadsLogLinesIsForABoxThatHadAModel(t *testing.T) {
 		t.Fatalf("a fresh box: %v", m["logs_ai_notice"])
 	}
 	a.addProfile(cloudBody("Claude", keyA))
+	a.logBox.Why = ""
 	if err := a.svc.ModelsPassed(); err != nil {
 		t.Fatal(err)
 	}

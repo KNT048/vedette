@@ -192,10 +192,11 @@ func TestCount_RecordRangesOfRecentlyListedCVEs(t *testing.T) {
 // (cverecord_notation.go: GitHub's comparators, a product name in front, a fix per train): 23. Before entries limited to operating
 // systems were read per system (recordSystems): 28. Before a wildcard start of the end's own line was read and "defaultStatus:
 // affected" beside ranges that end at a version stopped at those ends: 32 listed CVEs, 708 pairs (libexpat 2.10.0 was matched by an
-// "every version" row of a record that states its flaw up to 2.8.3).
+// "every version" row of a record that states its flaw up to 2.8.3). Before versions in words, half ranges and the fix of each release
+// line were read (cverecord_words.go, cverecord_lines.go): 34.
 const (
-	listedWithRanges      = 34
-	listedViewed          = 34
+	listedWithRanges      = 36
+	listedViewed          = 36
 	listedNoNVDWithRanges = 0
 	matchedDevices        = 7
 	matchedPairs          = 707

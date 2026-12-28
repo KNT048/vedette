@@ -3,7 +3,6 @@ package feeds
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -20,14 +19,16 @@ import (
 //   - A range written with a hyphen in "version" ("1.0-1.23", "14.1.0-14.1.0.5", after the product's name too): from the first
 //     release through the second (hyphenRead), as CISA's ADP rewrites such entries in its enrichment ("4.0.0-4.2.7" -> version 4.0.0,
 //     lessThanOrEqual 4.2.7) and NVD's configurations read them. A package revision or build after the hyphen stays one release.
-//   - A list after lessThan or lessThanOrEqual with one fixed (or last affected) release per release train ("1.20.4,2.0.2,2.1.2"):
-//     one row per train (trainEnds), only when every item is a plain dotted number of the same length and the trains go strictly up as
+//   - A list after lessThan or lessThanOrEqual with one fixed (or last affected) release per release line ("1.20.4,2.0.2,2.1.2"):
+//     each closes its line (trainEnds), only when every item is a plain dotted number and the lines go strictly up as
 //     written (or strictly down, in a list of three or more).
-//     A list of one train ("10.0.111, 10.0.400": .NET's records write the SDK's numbers on the runtime) stays unusable: it cannot be
-//     a fix per train, and reading it as one would call fixed runtimes affected.
+//     A list of one line ("10.0.111, 10.0.400": .NET's records write the SDK's numbers on the runtime) is left out: it cannot be
+//     a fix per line, and reading it as one would call fixed runtimes affected.
+//   - An operating system in brackets after a version ("13.2.0 (Windows)" lessThan "13.2.36232 (Windows)"): that version is about the
+//     system's builds alone (ofSystem).
 //
-// Anything else stays as written: the product is unusable for the generic comparison and kept in vendor rows (statedRows), never
-// dropped from the record's other versions.
+// What is in none of these notations is read as words (inWords, cverecord_words.go), or left out: the entry's other versions stand and only say
+// "affected" (entryVersions). A product with a version scheme keeps its text instead (statedRows): the scheme reads the vendor's notation.
 
 // notedVersion is one affected version of an entry as entryRows reads it, after recordNotation: start (exclusive when startExcl),
 // end (lessThan, or lessThanOrEqual when incl; "*" is no end), bounded when it is a range.
@@ -37,12 +38,61 @@ type notedVersion struct {
 	end       string
 	incl      bool
 	bounded   bool
+	partly    bool   // read from a text that says more than the bounds: they hold, and are not its whole word
+	system    string // the operating system its text names after the release ("13.2.36232 (Windows)"), "" for the entry's
+	line      bool   // end is where the line a wildcard names ends ("6.2.*"), no release that fixes it
 }
 
 // recordNotation reads one affected version of entry a (the notations above). ok is false when a notation is recognised but does not
 // read (the entry is then unusable); a version in no notation is returned as written.
 // reads is the product's version scheme (entryRows).
 func recordNotation(a cnaAffected, v cnaVersion, reads func(start, end string, incl bool) bool) (out []notedVersion, ok bool) {
+	system := ""
+	if reads == nil {
+		if v, system, ok = ofSystem(v, a); !ok {
+			return nil, false
+		}
+	}
+	out, ok = versionNotation(a, v, reads)
+	for i := range out {
+		out[i].system = system
+	}
+	return out, ok
+}
+
+// ofSystem is version v without the operating system its texts name in brackets after the release ("13.2.0 (Windows)" lessThan "13.2.36232
+// (Windows)"), and that system as platforms name it: one of those the entry is for. ok is false when they name two.
+func ofSystem(v cnaVersion, a cnaAffected) (_ cnaVersion, system string, ok bool) {
+	all, _, known := recordSystems(a.Platforms, a.Vendor, a.Product)
+	ok = true
+	read := func(s string) string {
+		i := strings.LastIndex(s, "(")
+		if i <= 0 || !strings.HasSuffix(s, ")") || !known {
+			return s
+		}
+		got, some, one := recordSystems([]string{s[i+1 : len(s)-1]}, a.Vendor, a.Product)
+		if !one || some || len(got) != 1 || len(all) > 0 && !slices.Contains(all, got[0]) {
+			return s
+		}
+		ok = ok && (system == "" || system == got[0])
+		system = got[0]
+		return strings.TrimSpace(s[:i])
+	}
+	v.Version = read(strings.TrimSpace(v.Version))
+	for _, end := range []**string{&v.LessThan, &v.LessThanOrEqual} {
+		if *end != nil {
+			s := read(strings.TrimSpace(**end))
+			*end = &s
+		}
+	}
+	return v, system, ok
+}
+
+// lineX is a release line written with an x for its releases ("8.117.x.x").
+var lineX = regexp.MustCompile(`\.[xX]+$`)
+
+// versionNotation is recordNotation for a version that names no system.
+func versionNotation(a cnaAffected, v cnaVersion, reads func(start, end string, incl bool) bool) (out []notedVersion, ok bool) {
 	n := notedVersion{start: withoutProduct(strings.TrimSpace(v.Version), a)}
 	switch {
 	case v.LessThan != nil:
@@ -62,18 +112,16 @@ func recordNotation(a cnaAffected, v cnaVersion, reads func(start, end string, i
 			}
 		}
 	}
-	if strings.ContainsAny(n.start, "<>=") {
-		if n.bounded {
-			return nil, false // a comparator beside lessThan: which one bounds the range is a guess
+	if strings.ContainsAny(n.start, "<>=") && !n.bounded {
+		if c, ok := comparatorBounds(n.start); ok {
+			return []notedVersion{c}, true
 		}
-		c, ok := comparatorBounds(n.start)
-		if !ok {
-			return nil, false
-		}
-		return []notedVersion{c}, true
 	}
 	if line, ok := wildcardLine(n.start); ok && n.bounded && strings.HasPrefix(n.end, line+".") {
 		n.start = line // "8.2.*" before "8.2.31": the 8.2 line, up to its own end
+	}
+	if v.LessThan != nil && lineX.MatchString(n.end) { // "before 8.117.x.x" is before that line to one CNA, and up to its end to another
+		return nil, false
 	}
 	if n.bounded && strings.Contains(n.end, ",") {
 		if len(v.Changes) > 0 {
@@ -81,7 +129,57 @@ func recordNotation(a cnaAffected, v cnaVersion, reads func(start, end string, i
 		}
 		return trainEnds(n)
 	}
-	return []notedVersion{n}, true
+	return n.inWords(a, reads)
+}
+
+// inWords is n with what the entry's CNA wrote in words read into bounds (cverecord_words.go); a text without words as it is. A product with a
+// version scheme keeps its text: the scheme reads the vendor's notation.
+func (n notedVersion) inWords(a cnaAffected, reads func(start, end string, incl bool) bool) ([]notedVersion, bool) {
+	if reads != nil {
+		return []notedVersion{n}, !strings.ContainsAny(n.start, "<>=")
+	}
+	n.start, n.end = plainNumber(n.start), plainNumber(n.end)
+	start := strings.ToLower(n.start)
+	named := cnaVersionOK(n.start) && !strings.HasSuffix(start, "+") || saysNothing[start] || everyVersion[start] || start == ""
+	if !n.bounded {
+		if named {
+			return []notedVersion{n}, true
+		}
+		return wordedVersions(withoutProductWords(n.start, a))
+	}
+	ok := true
+	if n.end != "*" && !cnaVersionOK(n.end) {
+		n.end = withoutProductWords(n.end, a)
+		if n, ok = n.wordedEnd(); !ok {
+			return nil, false
+		}
+	}
+	if !named {
+		n.start = withoutProductWords(n.start, a)
+		n, ok = n.wordedStart()
+	}
+	return []notedVersion{n}, ok
+}
+
+// withoutProductWords is text s without the entry's product name, alone or after its vendor, as its first words ("OpenSSL versions before
+// 1.1.1w"); as withoutProduct, not before a range written with a hyphen.
+func withoutProductWords(s string, a cnaAffected) string {
+	product := nameKey(a.Product)
+	words := strings.Fields(s)
+	for i := len(words) - 1; i > 0 && product != ""; i-- {
+		if k := nameKey(strings.Join(words[:i], "")); k == product || k == nameKey(a.Vendor)+product {
+			if rest := strings.Join(words[i:], " "); !hyphenated(rest) {
+				return rest
+			}
+		}
+	}
+	return s
+}
+
+// hyphenated says s is, or may be, a range written with a hyphen (hyphenRead).
+func hyphenated(s string) bool {
+	kind, _, _ := hyphenRead(s, "", nil)
+	return kind != hyphenNone
 }
 
 // comparatorRE is one or two clauses of GitHub's advisory grammar: an operator and a version, a comma or blanks between them.
@@ -143,7 +241,7 @@ func comparedVersion(s string) bool {
 // such a range in "version" itself. A package's file name is not one (packageFile).
 func withoutProduct(s string, a cnaAffected) string {
 	rest := withoutName(s, a)
-	if kind, _, _ := hyphenRead(rest, "", nil); rest != s && kind != hyphenNone && !packageFile(s, rest) {
+	if rest != s && hyphenated(rest) && !packageFile(s, rest) {
 		return s
 	}
 	return rest
@@ -211,8 +309,7 @@ var revisionTypes = map[string]bool{"rpm": true, "deb": true, "dpkg": true, "deb
 //     or B above A with the same first number ("12.0.0-12.1.1", "17.1-17.12"), or B of three numbers or more above A ("1.0.0-6.6.1";
 //     a revision of three numbers after a release occurs in the CVE list only in a package's file name);
 //   - unsure: B of two numbers with a higher first number ("5.1-19.2" a range, "0.154-3.1" a revision), or A a single number other
-//     than 0 ("20-30.05.24"). The entry is then unusable, never read narrower than the record means. A range of releases written with
-//     a "v" ("v9.20-v9.26") is kept as written, and entryRows refuses it as any range it cannot order.
+//     than 0 ("20-30.05.24"). The version is then left out, never read narrower than the record means.
 func hyphenRead(s, versionType string, reads func(start, end string, incl bool) bool) (kind hyphenKind, from, to string) {
 	m := hyphenRE.FindStringSubmatch(s)
 	if m == nil || revisionTypes[strings.ToLower(strings.TrimSpace(versionType))] || reads != nil && reads(s, s, true) {
@@ -285,78 +382,68 @@ func nameKey(s string) string {
 // trainEndRE is a plain dotted release, as a per-train list writes each item.
 var trainEndRE = regexp.MustCompile(`^[0-9]{1,9}(?:\.[0-9]{1,9}){1,5}$`)
 
-// trainEnds reads a list of releases after lessThan (lessThanOrEqual) as one release per train: the train of "1.20.4" is 1.20. The
-// first row runs from the entry's start to the lowest release; each next one from the train after the one before it ("1.21") to its
-// own release, so a train no item names between two listed ones stays affected (the affected side wins). An item that is its train's
-// first release ("1.46.0" after "1.45.4") gives no row after lessThan (none of that train is affected) and that one release after
-// lessThanOrEqual. Read only when every item is a plain dotted number of the same length, above the entry's start, and the trains go
-// strictly up as written, or strictly down in a list of three or more. Two items newest first and a list in no order stay unusable:
-// "3.11.4, 3.2.0" can be two products' releases (one product's 3.11.4 and another's 3.2.0), and read per train it would call the
-// first product's 3.2.1 to 3.2.x unaffected.
+// trainEnds reads a list of releases after lessThan (lessThanOrEqual) as one release per release line ("1.20.4, 2.0.2, 2.1.2"): each closes its
+// line (closeLines), and a line no item names between two listed ones stays affected (the affected side wins). An item that is its line's
+// first release ("1.46.0" after "1.45.4") gives no row after lessThan (nothing of that line is affected) and that one release after
+// lessThanOrEqual. Read only when every item is a plain dotted number ("8.7.0.0 or later" is one), above the entry's start, and the items go
+// strictly up as written, or strictly down in a list of three or more, each on a line of its own. Two items newest first and a list in no order stay
+// unusable: "3.11.4, 3.2.0" can be two products' releases (one product's 3.11.4 and another's 3.2.0), and read per line it would call the
+// first product's 3.2.1 to 3.2.x unaffected. So does a list of which two items name one line.
 func trainEnds(n notedVersion) ([]notedVersion, bool) {
-	items := strings.Split(n.end, ",")
-	type item struct {
-		s    string
-		nums []int
-	}
-	ends := make([]item, 0, len(items))
-	for _, it := range items {
+	var ends []string
+	var nums [][]int
+	for _, it := range strings.Split(n.end, ",") {
 		it = strings.TrimSpace(it)
-		if !trainEndRE.MatchString(it) {
+		if p, ok := readPhrase(it); ok && p.marks == "xl" {
+			it = p.versions[0]
+		}
+		list, ok := leadNums(it)
+		if !ok || !trainEndRE.MatchString(it) {
 			return nil, false
 		}
-		nums, ok := leadNums(it)
-		if !ok || len(ends) > 0 && len(nums) != len(ends[0].nums) {
-			return nil, false
-		}
-		ends = append(ends, item{it, nums})
+		ends, nums = append(ends, it), append(nums, list)
 	}
 	if len(ends) < 2 {
 		return nil, false
 	}
-	if len(ends) >= 3 && slices.Compare(train(ends[0].nums), train(ends[1].nums)) > 0 {
-		slices.Reverse(ends) // newest train first ("1.46.0, 1.45.4, 1.43.9")
+	if len(ends) >= 3 && slices.Compare(nums[0], nums[1]) > 0 {
+		slices.Reverse(ends) // newest first ("1.46.0, 1.45.4, 1.43.9")
+		slices.Reverse(nums)
 	}
-	for i := 1; i < len(ends); i++ {
-		if slices.Compare(train(ends[i-1].nums), train(ends[i].nums)) >= 0 {
-			return nil, false // two items of one train, or a list not in train order: not one product's fix per train
+	depth := lineDepth(nums)
+	for i := 1; i < len(nums); i++ {
+		if slices.Compare(lineNums(nums[i-1], depth), lineNums(nums[i], depth)) >= 0 || slices.Equal(train(nums[i-1]), train(nums[i])) {
+			return nil, false // two items of one line, or a list not in order: not one product's fix per line
 		}
 	}
-	start := n.start
-	switch strings.ToLower(start) {
-	case "", "0", "*", "n/a", "unspecified":
-	default:
-		if c, ok := cmpLead(start, ends[0].s); !ok || c >= 0 {
-			return nil, false
-		}
+	r := Range{EndExcl: ends[len(ends)-1]}
+	if !fromFirst(n.start) {
+		r.StartIncl = n.start
 	}
-	out := []notedVersion{{start: start, end: ends[0].s, incl: n.incl, bounded: true}}
-	for i := 1; i < len(ends); i++ {
-		from := nextTrain(ends[i-1].nums)
-		if c, _ := cmpLead(from, ends[i].s); c == 0 { // the item is its train's first release ("1.46.0" after "1.45.4")
-			if !n.incl {
-				continue // fixed from the train's first release: no release of that train is affected
-			}
-			from = ends[i].s // the train's first release is its last affected one
+	stops := make([]lineStop, 0, len(ends))
+	for _, e := range ends[:len(ends)-1] {
+		stops = append(stops, lineStop{text: e, incl: n.incl, own: true})
+	}
+	if n.incl {
+		r.EndIncl, r.EndExcl = r.EndExcl, ""
+	}
+	rows, ok := closeLines(r, goOn(stops, ends[len(ends)-1]))
+	if !ok {
+		return nil, false
+	}
+	out := make([]notedVersion, 0, len(rows))
+	for _, g := range rows {
+		sp := spanOf(g)
+		if c, ok := cmpLead(sp.start, sp.end); ok && c == 0 { // its line's first release ("1.10" to "1.10.0")
+			sp.start = sp.end
 		}
-		out = append(out, notedVersion{start: from, end: ends[i].s, incl: n.incl, bounded: true})
+		out = append(out, notedVersion{start: sp.start, end: sp.end, incl: sp.incl, bounded: true})
 	}
 	return out, true
 }
 
 // train is the release train of a release's numbers: all but the last.
 func train(nums []int) []int { return nums[:len(nums)-1] }
-
-// nextTrain is the train after the one of a release's numbers ("1.20.4" -> "1.21").
-func nextTrain(nums []int) string {
-	t := slices.Clone(train(nums))
-	t[len(t)-1]++
-	parts := make([]string, len(t))
-	for i, x := range t {
-		parts[i] = strconv.Itoa(x)
-	}
-	return strings.Join(parts, ".")
-}
 
 // wildcardLine is the release line a start written as a wildcard names ("8.2.*", "8.18.x", "11.3.0.xxx" give "8.2", "8.18", "11.3.0"):
 // dotted numbers before a last part that is "*" or only x's. ok is false for any other start.

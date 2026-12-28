@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 const (
@@ -56,16 +58,10 @@ type version struct {
 	tail string // ignored for ordering, see compareTail
 	mark string // which build of the release this is, and nothing of its place among the releases (buildMark)
 	plus bool   // the tail stands after a "+": build metadata
+	pkg  byte   // "-" or "_" when the tail is a small count after it: which package of the release this is ("16.16-4", "5.1.10_1")
 }
 
-var preRelease = map[string]int{
-	"dev": 1, "snapshot": 1, "nightly": 1, "canary": 1, "unstable": 1, "alpha": 2, "beta": 3, "milestone": 3, "eap": 3, "pre": 4, "preview": 4,
-	"insider": 4, "rc": 5, "cr": 5,
-}
-
-var postRelease = map[string]bool{
-	"p": true, "pl": true, "patch": true, "sp": true, "update": true, "u": true, "hotfix": true, "hf": true, "h": true, "rev": true, "r": true,
-}
+var preRelease, postRelease = versionscheme.PreRelease, versionscheme.PostRelease
 
 var releaseWord = map[string]bool{
 	"ga": true, "final": true, "release": true, "stable": true, "lts": true, "esr": true, "rtm": true,
@@ -85,7 +81,7 @@ func parseVersion(s string) (version, bool) {
 	if s == "" || len(s) > maxVersionLen {
 		return version{}, false
 	}
-	s, mark := buildMark(strings.ToLower(strings.TrimSpace(s)))
+	s, mark := buildMark(withoutNote(strings.ToLower(strings.TrimSpace(s))))
 	i := 0
 	for i < len(s) && !isDigit(s[i]) {
 		i++
@@ -133,7 +129,27 @@ func parseVersion(s string) (version, bool) {
 	if !ok {
 		return version{}, false
 	}
-	return version{rel: rel, q: q, tail: tail, mark: mark, plus: tail != "" && s[i] == '+'}, true
+	if s[i:] == versionscheme.FirstBuild && len(rel) > 1 {
+		return version{rel: rel, q: qual{class: -1}, mark: mark}, true
+	}
+	v := version{rel: rel, q: q, tail: tail, mark: mark, plus: tail != "" && s[i] == '+'}
+	if len(rel) > 1 && len(tail) <= 2 && allDigits(tail) && q == (qual{}) && (s[i] == '-' || s[i] == '_') {
+		v.pkg = s[i]
+	}
+	return v, true
+}
+
+// withoutNote is version s (lower case) without the words in brackets after it ("7.1.1 (32-bit)"), but for the number of its build
+// ("2021.2.1 (build 99602)").
+func withoutNote(s string) string {
+	i := strings.Index(s, " (")
+	if i <= 0 || !strings.HasSuffix(s, ")") {
+		return s
+	}
+	if note := s[i+2 : len(s)-1]; strings.HasPrefix(note, "build ") {
+		return s[:i+1] + note
+	}
+	return s[:i]
 }
 
 // buildMark cuts from version s (lower case) the mark after its release that says which build of it this is: the commit it was built from
@@ -223,7 +239,7 @@ func parseQual(tail string) (qual, string, bool) {
 		return q, t, ok && tok
 	}
 	switch {
-	case len(w) == 1 && (w == "a" || w == "b") && after != "" && isDigit(after[0]):
+	case len(w) == 1 && (w == "a" || w == "b") && after != "" && (isDigit(after[0]) || sep == '-' && len(after) > 1 && after[0] == '.' && isDigit(after[1])):
 		n, left, ok := num()
 		rank := 2 // alpha
 		if w == "b" {
@@ -440,8 +456,42 @@ func compareBound(a, b string) (int, bool) {
 		return strings.Compare(va.mark, vb.mark), buildDay(va.mark) && buildDay(vb.mark)
 	case va.mark == "" && vb.mark != "": // a release against one build of it
 		return 0, false
+	case va.pkg == '-' && vb.tail == "": // "16.16-4" is the release 16.16, packaged for the fourth time
+		return 0, true
 	}
 	return compareTail(va.tail, vb.tail)
+}
+
+// compareInstalled is compareBound for an installed version and a release a list names: a version that is that release with the number of its build
+// after it is that release, no later one, and "-0" after an installed release counts its packages (versionscheme.FirstBuild is a bound's word).
+func compareInstalled(ver, release string) (int, bool) {
+	ver = strings.TrimSuffix(strings.TrimSpace(ver), versionscheme.FirstBuild)
+	c, ok := compareBound(ver, release)
+	if ok && c > 0 && numberedBuildOf(ver, release) {
+		c = 0
+	}
+	return c, ok
+}
+
+// numberedBuildOf says ver is a release with the number of its build after it ("2026.2.1.40000" of "2026.2.1", "14.0.0.33046" of "14.0"): a program
+// reports the build its maker's list of versions leaves out, and a number that size counts builds, not fixes of the release.
+func numberedBuildOf(ver, release string) bool {
+	v, okV := parseVersion(ver)
+	b, okB := parseVersion(release)
+	n := len(v.rel) - 1
+	if !okV || !okB || len(b.rel) < 2 || n < len(b.rel) || v.rel[n] < 1000 || b.q != (qual{}) || b.tail != "" || v.q != (qual{}) {
+		return false
+	}
+	for i := range n {
+		var want uint64
+		if i < len(b.rel) {
+			want = b.rel[i]
+		}
+		if v.rel[i] != want {
+			return false
+		}
+	}
+	return true
 }
 
 // buildOfRelease reports whether v is a build of exactly the release named by bound: the same release and
@@ -453,11 +503,12 @@ func buildOfRelease(v, bound string) bool {
 	return okV && okB && vv.compare(vb) == 0 && vb.tail == "" && vv.tail != ""
 }
 
-// builtOnRelease says v is the release bound names with build metadata after it ("11.6.14+security-04" and "11.6.14"): never before it.
+// builtOnRelease says v is the release bound names with build metadata or the count of a package after it ("11.6.14+security-04" and
+// "11.6.14", "16.16-4" and "16.16"): never before it.
 func builtOnRelease(v, bound string) bool {
 	vv, okV := parseVersion(v)
 	vb, okB := parseVersion(bound)
-	return okV && okB && vv.plus && vb.tail == "" && vv.compare(vb) == 0
+	return okV && okB && (vv.plus || vv.pkg != 0) && vb.tail == "" && vv.compare(vb) == 0
 }
 
 // isPlaceholder reports whether s is an all-zero version ("0", "0.0.0"): agents
@@ -519,20 +570,23 @@ func (r VersionRange) Contains(v string) Tri {
 		if bound == "" {
 			return true
 		}
-		c, known := compareBound(v, bound)
+		c, known := compareInstalled(v, bound)
 		if !known {
 			unknown = true
 			return true
 		}
 		return ok(c)
 	}
+	before := func(bound string, ok func(c int) bool) bool { // a release comes before each later build of it ("11.6.14" before "11.6.14+security-04")
+		return bound != "" && builtOnRelease(bound, v) || check(bound, ok)
+	}
 	if r.StartIncl != "" && buildOfRelease(v, r.StartIncl) {
 		r.StartIncl = "" // "13.1-49.13" is a build of the 13.1 release, so it is "13.1 or later"
 	}
 	if !check(r.StartIncl, func(c int) bool { return c >= 0 }) ||
 		!check(r.StartExcl, func(c int) bool { return c > 0 }) ||
-		!check(r.EndIncl, func(c int) bool { return c <= 0 }) ||
-		!check(r.EndExcl, func(c int) bool { return c < 0 }) {
+		!before(r.EndIncl, func(c int) bool { return c <= 0 }) ||
+		!before(r.EndExcl, func(c int) bool { return c < 0 }) {
 		return No
 	}
 	if unknown {

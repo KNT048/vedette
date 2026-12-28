@@ -53,9 +53,11 @@ type installedRelease struct {
 	names   []ProductRef
 }
 
-// makersBuild is software s of device a when it is its maker's own build of a program, the only build the maker's release dates speak
-// for. A distribution's package is backported by the distribution, an operating system is dated as a system, and another maker's build
-// of a product (a rebuild of a language runtime) has that maker's own dates, or none: none of those is one.
+// makersBuild is software s of device a when it is a maker's build of a program that release dates speak for: its maker's own, by the
+// maker's dates, or a rebuild the catalogue knows ("Eclipse Temurin JDK 20", "SapMachine 17 JDK"), by the dates of every maker of the
+// product, since its line has no support left once none of them gives it any (supportLineOf: the latest end counts, and one that still
+// supports the line wins). A distribution's package is backported by the distribution, an operating system is dated as a system, and any
+// other maker's build of a product has dates of its own, or none: none of those is one.
 func makersBuild(a Asset, s Software) (installedRelease, bool) {
 	in := swInfoOn(s, a).unchosen()
 	if s.ID == "" || in.pkgBuilt() || distroBuilt(in) || pkgReleaseText(in.ver) || !versionKnown(in.ver) || notPlainRelease(in.ver) {
@@ -76,14 +78,9 @@ func makersBuild(a Asset, s Software) (installedRelease, bool) {
 	out := installedRelease{product: p, ver: p.Canonical(in.ver)}
 	build := productid.NormVendor(p.Distribution)
 	for _, n := range p.CPEs {
-		if n.Part == "o" || maker == "" || productid.NormVendor(n.Vendor) != maker {
-			continue
+		if n.Part != "o" && maker != "" && (productid.NormVendor(n.Vendor) == maker || build != "" && build != maker) {
+			out.names = append(out.names, ProductRef{Vendor: n.Vendor, Product: n.Product})
 		}
-		// a name that states whose build it is has to be this maker's
-		if build != "" && build != maker && build != productid.Norm(n.Product) {
-			continue
-		}
-		out.names = append(out.names, ProductRef{Vendor: n.Vendor, Product: n.Product})
 	}
 	return out, len(out.names) > 0
 }

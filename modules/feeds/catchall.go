@@ -21,22 +21,7 @@ func CutCatchAll(rows []Range) []Range {
 		if !openEnded(r) {
 			continue
 		}
-		start := cmpStart(r)
-		cut := ""
-		for _, b := range rows {
-			if !sameRecordProduct(r, b) || !boundedTrain(b) {
-				continue
-			}
-			bs := cmpStart(b)
-			if c, ok := cmpLead(bs, start); !ok || c <= 0 {
-				continue
-			}
-			if cut == "" {
-				cut = bs
-			} else if c, ok := cmpLead(bs, cut); ok && c < 0 {
-				cut = bs
-			}
-		}
+		cut := trainAbove(rows, cmpStart(r), func(b Range) bool { return sameRecordProduct(r, b) && boundedTrain(b) })
 		if cut == "" {
 			continue
 		}
@@ -53,6 +38,24 @@ func CutCatchAll(rows []Range) []Range {
 		return rows
 	}
 	return out
+}
+
+// trainAbove is the lowest start above start of the rows that are trains, "" when none starts there.
+func trainAbove(rows []Range, start string, train func(Range) bool) string {
+	low := ""
+	for _, b := range rows {
+		if !train(b) {
+			continue
+		}
+		bs := cmpStart(b)
+		if c, ok := cmpLead(bs, start); !ok || c <= 0 {
+			continue
+		}
+		if c, ok := cmpLead(bs, low); low == "" || ok && c < 0 {
+			low = bs
+		}
+	}
+	return low
 }
 
 func recordOrigin(r Range) bool { return r.Origin == OriginCNA || r.Origin == OriginADP }

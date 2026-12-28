@@ -12,7 +12,7 @@ import (
 
 // review H1, H2, M1, M2, L7 of F6a: a CNA record goes through feeds' conversion and the wiring's source mapping
 // into findings' matcher, as on the box. CVE.org ranges may raise a match, and close one only when the record is
-// unambiguous: a complete list, sane ranges, no holes, a product without a comparator of its own.
+// unambiguous: a complete list, sane ranges, a product without a comparator of its own.
 func TestCVEOrgRecordsThroughTheMatcher(t *testing.T) {
 	t.Parallel()
 	const cve = "CVE-2026-1000"
@@ -27,7 +27,7 @@ func TestCVEOrgRecordsThroughTheMatcher(t *testing.T) {
 	junos := `{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected","versions":[{"version":"21.4","lessThan":"21.4R3-S5","status":"affected","versionType":"semver"}]}`
 	reversed := `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"3.0.5","lessThan":"3.0","status":"affected"}]}`
 	citrix := `{"vendor":"Citrix","product":"NetScaler ADC","defaultStatus":"unaffected","versions":[{"version":"13.1","lessThan":"13.1-51.15","status":"affected","versionType":"semver"}]}`
-	hole := `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"1.5.3","status":"unaffected"}]}`
+	backport := `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"2.0.4","status":"affected"},{"version":"1.5.3","status":"unaffected"}]}`
 	for _, c := range []struct {
 		name, vendor, product, affected, version string
 		want                                     string // version (a version finding), product (a product finding), closed (not affected)
@@ -42,7 +42,11 @@ func TestCVEOrgRecordsThroughTheMatcher(t *testing.T) {
 		{"Junos needs its own comparator (H1)", "Juniper", "Junos OS", junos, "21.4R3.15", "product"},
 		{"Citrix build written with dots needs its own comparator (review R2-M1)", "Citrix", "NetScaler ADC", citrix, "13.1.49.13", "product"},
 		{"reversed range (M1)", "Acme", "Gateway", reversed, "3.0.2", "product"},
-		{"unaffected backport inside the range (M2)", "Acme", "Gateway", hole, "1.5.3", "product"},
+		{"an unaffected release inside the range (M2): before it", "Acme", "Gateway", backport, "1.5.2", "version"},
+		{"an unaffected release inside the range (M2): itself", "Acme", "Gateway", backport, "1.5.3", "closed"},
+		{"an unaffected release inside the range (M2): a later one of its line", "Acme", "Gateway", backport, "1.6", "closed"},
+		{"an unaffected release inside the range (M2): the line after it", "Acme", "Gateway", backport, "2.0.3", "version"},
+		{"an unaffected release inside the range (M2): the fix of that line", "Acme", "Gateway", backport, "2.0.4", "closed"},
 	} {
 		res, err := feeds.ParseCVERecord(rec(strings.ToLower(strings.ReplaceAll(c.vendor, " ", "_")), c.affected), cve)
 		if err != nil {

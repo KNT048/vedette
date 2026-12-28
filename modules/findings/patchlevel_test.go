@@ -91,7 +91,8 @@ func TestPatchLevel_OnlyPatchLevelRowsNameTheProductToOpen(t *testing.T) {
 	}
 }
 
-// Only an update that reads as a post-release qualifier is a patch level: a quarterly release, a pre-release or a build is not.
+// Only an update that reads as a post-release qualifier is a patch level, and an early build of an application counts as one: a quarterly release
+// or a build does not, nor an early build of an operating system.
 func TestPatchLevel_OnlyAPostReleaseQualifierNamesOne(t *testing.T) {
 	t.Parallel()
 	for upd, want := range map[string]bool{"p2": true, "h1": true, "sp1": false, "update_3": true, "r2": false,
@@ -102,6 +103,10 @@ func TestPatchLevel_OnlyAPostReleaseQualifierNamesOne(t *testing.T) {
 		}
 		if got := namesPatchLevel(c, Affected{}); got != want {
 			t.Errorf("update %q: namesPatchLevel %v, want %v", upd, got, want)
+		}
+		c.Part.Value = "a"
+		if got := namesPatchLevel(c, Affected{}); got != (want || upd == "beta1" || upd == "rc1") {
+			t.Errorf("update %q of an application: namesPatchLevel %v", upd, got)
 		}
 	}
 }

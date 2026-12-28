@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/core/versionscheme"
@@ -132,7 +133,8 @@ func TestDSMRanges_AnUnlistedGapBelowTheLinesStaysAffected(t *testing.T) {
 		`{"version":"7.2","status":"affected","lessThan":"7.2-64570-4","versionType":"semver"},` +
 		`{"version":"7.1","status":"affected","lessThan":"7.1.1-42962-7","versionType":"semver"},` +
 		`{"version":"0","status":"unknown","lessThan":"7.0","versionType":"semver"}]}`
-	rec, err := ParseCVERecord(record(entry), "CVE-2026-1000")
+	raw := strings.Replace(string(record(entry)), `"assignerShortName":"acme"`, `"assignerShortName":"synology"`, 1) // the maker's own record
+	rec, err := ParseCVERecord([]byte(raw), "CVE-2026-1000")
 	if err != nil {
 		t.Fatal(err)
 	}

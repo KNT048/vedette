@@ -132,6 +132,7 @@ deepseekai|deepseekharness	DeepSeek|DeepSeek Harness	Hangzhou DeepSeek Artificia
 dell|commandconfiguredcc	Dell Inc.|Dell Command / Configure
 dell|commandupdatedcu	Dell Inc.|Dell Command / Update
 dell|commandupdate dell|commandupdatedcu	Dell Inc.|Dell Command / Update for Windows Universal
+dell|supportassistosrecovery	Dell Inc.|Dell SupportAssist OS Recovery Plugin for Dell Update
 sonicwall|globalvpnclient	Dell SonicWALL|Global VPN Client
 dell|displayandperipheralmanagerddpmwindows	Dell Technologies|Dell Display and Peripheral Manager
 dev|deluge	Deluge Team|Deluge
@@ -245,6 +246,8 @@ mcmilk|7zip	Igor Pavlov|7-Zip
 imagemagick|imagemagick	ImageMagick Studio LLC|ImageMagick Q16	ImageMagick Studio LLC|ImageMagick Q16-HDRI	ImageMagick Studio LLC|ImageMagick Q8
 intel|rcomputingimprovementprogramadvisory	Intel Corporation|Intel Computing Improvement Program
 intel|rgraphicssoftware	Intel Corporation|Intel Graphics Software
+intel|graphicsdriver intel|rgraphicsdriver intel|rgraphicsdrivers intel|rgraphicsdriverforwindows intel|rgraphicsdriverinstallers intel|rgraphicsdriversoftwareinstallers	Intel Corporation|Intel(R) Processor Graphics
+intel|prosetwirelesswifi intel|rprosetwirelesswifisoftware intel|rprosetwirelesswifisoftwareforwindows	Intel Corporation|Intel(R) PROSet/Wireless Software
 intel|oneapi intel|vtunetmprofilersoftwareandintelroneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
 intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
 intel|endpointmanagementassistantemasoftware	Intel|Intel Endpoint Management Assistant
@@ -412,6 +415,7 @@ nordvpn|nordvpn	Nord Security|NordVPN
 dail8859|notepadnext	Notepad Next|Notepad Next
 notepadplusplus|notepadplusplus vuldb|notepad	Notepad++ Team|Notepad++
 nullsoft|nullsoftscriptableinstallsystem	Nullsoft and Contributors|Nullsoft Install System
+nvidia|geforce nvidia|gpudisplaydriver	NVIDIA Corporation|NVIDIA Graphics Driver
 nvidia|physx	NVIDIA Corporation|NVIDIA PhysX System Software
 obsidian|desktop	Obsidian|Obsidian
 octopusdeploy|octopusserver	Octopus Deploy Pty. Ltd.|Octopus Deploy Server

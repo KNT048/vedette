@@ -239,16 +239,28 @@ func TestAside_TheRowsThatStand(t *testing.T) {
 		t.Errorf("a plain release's fix set the record row aside on an extended-support build")
 	}
 
-	// a lost row: decide no longer says affected, but an open finding is not closed (nothing proves the line not affected)
+	// a lost row takes nothing from NVD's own rows of the product: a release at its line's fix closes the finding, and one before it keeps it
 	ls := Software{ID: "s-rd", Display: "Redis", Vendor: "redis", Product: "redis", Version: "7.2.14", CPE: "cpe:2.3:a:redis:redis:7.2.14:*:*:*:*:*:*:*", Source: "scan"}
 	la := Asset{ID: "db", Name: "db-01", Software: []Software{ls}}
 	lv := Vuln{CVE: "CVE-2026-25243", Vendor: "Redis", Product: "Redis", NVDAnswered: true, Published: uncNew, Affected: redisRows()}
 	res := MatchAsset(la, []Vuln{lv}, map[string]bool{lv.CVE: true}, uncNow)
-	if len(res.New) != 0 || len(res.NotAffected) != 0 {
-		t.Errorf("lost row: new %d, not affected %d, want 0 and 0", len(res.New), len(res.NotAffected))
+	if len(res.New) != 0 || len(res.NotAffected) != 1 {
+		t.Errorf("a lost row beside NVD's: new %d, not affected %d, want 0 and 1", len(res.New), len(res.NotAffected))
 	}
-	if would, _, _ := gateWould(la, ls, rowInfo(ls, la), lv, gateStepsOf(la, lv, nil, ls.ID, uncNow)); would == "not_affected" {
-		t.Errorf("lost row: the gate closes")
+	if would, cause, _ := gateWould(la, ls, rowInfo(ls, la), lv, gateStepsOf(la, lv, nil, ls.ID, uncNow)); would != "not_affected" {
+		t.Errorf("a lost row beside NVD's: the gate %s (%s)", would, cause)
+	}
+	ls.Version, ls.CPE = "7.2.13", "cpe:2.3:a:redis:redis:7.2.13:*:*:*:*:*:*:*"
+	la.Software = []Software{ls}
+	if res = MatchAsset(la, []Vuln{lv}, map[string]bool{lv.CVE: true}, uncNow); len(res.Existing) != 1 {
+		t.Errorf("a lost row beside NVD's, inside NVD's range: %+v", res)
+	}
+	// alone, or beside NVD's rows of another product, nothing proves the line not affected
+	ls.Version, ls.CPE = "9.0.1", "cpe:2.3:a:redis:redis:9.0.1:*:*:*:*:*:*:*"
+	la.Software = []Software{ls}
+	lv.Affected = redisRows()[6:]
+	if res = MatchAsset(la, []Vuln{lv}, map[string]bool{lv.CVE: true}, uncNow); len(res.NotAffected) != 0 {
+		t.Errorf("a lost row without NVD's word on the product: %+v", res.NotAffected)
 	}
 
 	// a set-aside row widens no fix: the gate reads the version as it does with NVD's rows alone

@@ -21,7 +21,8 @@ import (
 // The CVE Program's list of CNAs (CNAsList.json, the list cve.org shows as its partners): per CNA its short name (a CVE record's
 // assignerShortName), its organization name, its scope in words and its types (Vendor, Open Source, Researcher, CERT, Bug Bounty
 // Provider, Hosted Service, ...). ownCNA reads it to tell that a record's CNA is the organization that makes the product, where its
-// short name alone does not say so ("zz" of "Zenith Widgets, Inc."). Nothing about a vendor or a CNA is written down by hand.
+// short name alone does not say so ("zz" of "Zenith Widgets, Inc."). The CNAs whose short name and organization both say another name than
+// their vendor's are few, and written down (cnaVendors).
 
 // cnaMaxShort and cnaMaxOrg bound an entry's short name and organization name (the list's longest: 30 and 88 bytes).
 const (

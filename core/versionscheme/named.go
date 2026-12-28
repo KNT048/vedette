@@ -2,8 +2,10 @@ package versionscheme
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // A program's list entry often states its release twice: in its name, as its maker publishes it ("Acme Studio 2024.3.1"), and as the
@@ -61,6 +63,30 @@ func Named(name, version string) string {
 		return version
 	}
 	return version
+}
+
+// namedStage is a release in a program's name with the word that makes it an early build of that release ("11.0.0 Preview 7", "5.2 Beta 3").
+var namedStage = regexp.MustCompile(`(?i)(?:^|[\s(_-])v?(\d{1,4}(?:\.\d{1,9}){1,3})[\s._-]*(alpha|beta|preview|rc|release candidate)[\s._-]*(\d{0,3})(?:$|[\s),.])`)
+
+// NamedStage is the early build program name says it is, when version, the one reported with it, is that release and leaves the stage out
+// ("Microsoft .NET Runtime - 11.0.0 Preview 7 (arm64)" at 11.0.0.36331 is "11.0.0-preview.7"); else "".
+func NamedStage(name, version string) string {
+	m := namedStage.FindStringSubmatch(name)
+	if m == nil || strings.ContainsFunc(version, unicode.IsLetter) {
+		return ""
+	}
+	rel, got := numbers(m[1]), numbers(strings.TrimSpace(version))
+	if len(got) < len(rel) || !slices.Equal(got[:len(rel)], rel) {
+		return ""
+	}
+	stage := strings.ToLower(m[2])
+	if stage == "release candidate" {
+		stage = "rc"
+	}
+	if m[3] != "" {
+		stage += "." + m[3]
+	}
+	return m[1] + "-" + stage
 }
 
 // numbers are the dotted numbers a version starts with; none when it does not start with one.

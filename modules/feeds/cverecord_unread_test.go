@@ -12,7 +12,7 @@ import (
 // party's entry get none.
 func TestParseCVERecord_ALeftOutProductKeepsItsSystems(t *testing.T) {
 	t.Parallel()
-	const words = `"versions":[{"version":"Versions 2026.2 and earlier","status":"affected"}]`
+	const words = `"versions":[{"version":"See advisory 2026.2 for the builds","status":"affected"}]`
 	for _, c := range []struct {
 		name, affected string
 		want           []string // the systems of the product's unread rows ("" for every system); nil: no unread row

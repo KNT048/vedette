@@ -28,8 +28,8 @@ func fixedCalledAffected(rows []Range) (n int, cves map[string]bool) {
 }
 
 // Class count: fixed releases a CVE record's own rows call affected because of an open-ended "every later version" row below them, on
-// the frozen sample of 1091 CVE records and F5's record of CVE-2026-95101 (testdata/cveorg). Before CutCatchAll: 2 fixed releases of
-// 1 CVE (1.30.6 and 1.31.7; the sample holds none of the shape). After: 0.
+// the frozen sample of 1091 CVE records and F5's record of CVE-2026-95101 (testdata/cveorg). Before CutCatchAll: 5 fixed releases of
+// 2 CVEs (F5's 1.30.6 and 1.31.7, and Siemens's V3.1.7 of three products). After: 0.
 func TestCount_RecordFixesCalledAffectedByACatchAllRow(t *testing.T) {
 	t.Parallel()
 	if *updateRecords {
@@ -52,8 +52,8 @@ func TestCount_RecordFixesCalledAffectedByACatchAllRow(t *testing.T) {
 		maps.Copy(aCVEs, c)
 	}
 	t.Logf("of %d records, fixed releases their own rows call affected: before %d (%d CVEs), after %d (%d CVEs)", len(recs), before, len(bCVEs), after, len(aCVEs))
-	if before != 2 || len(bCVEs) != 1 {
-		t.Errorf("before moved: %d fixed releases of %d CVEs, want 2 of 1", before, len(bCVEs))
+	if before != 5 || len(bCVEs) != 2 {
+		t.Errorf("before moved: %d fixed releases of %d CVEs, want 5 of 2", before, len(bCVEs))
 	}
 	if after != 0 {
 		t.Errorf("%d fixed releases of %d CVEs are still called affected by their own record: %v", after, len(aCVEs), slices.Sorted(maps.Keys(aCVEs)))

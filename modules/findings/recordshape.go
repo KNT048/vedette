@@ -100,7 +100,7 @@ func pastEnd(r VersionRange, ver string) bool {
 	if end == "" {
 		return false
 	}
-	c, ok := compareBound(ver, end)
+	c, ok := compareInstalled(ver, end)
 	return ok && (c > 0 || c == 0 && !incl)
 }
 
@@ -112,7 +112,8 @@ func pastEnd(r VersionRange, ver string) bool {
 // knew affected, often the latest release when it wrote the record: a later version is not stated fixed, so it proves nothing. The
 // version must be
 //   - past the fix of a row that starts on the version's own train (the record speaks for that train: "2.56.0-rc0" before "2.56.1"
-//     on 2.56.1), or
+//     on 2.56.1; "10.2.0" to "10.2.6" with 10.2.7 stated unaffected, its LineFix, on 10.2.9), or on the longer line a row is about from
+//     its first release ("44.0.0-alpha.1" before "44.9.1" on 44.13.3: onLineOf), or
 //   - past the fix of a row from version 0 or with no start ("before 7.2.9" on 7.4.7), and below the start of no row: a version
 //     between the trains the record lists (2.53.0 beside rows for 2.50 and 2.56) stays undecided, since the record may have skipped
 //     its train, or
@@ -156,6 +157,7 @@ func pastRecordFix(in swInfo, v Vuln, key []identity) bool {
 		if af.LineFix != "" && sameLine(in.ver, af.LineFix) {
 			if o, ok := compareBound(in.ver, af.LineFix); ok && o >= 0 {
 				lineFixed = true
+				train = train || sameTrain(in.ver, start, af.LineFix)
 			}
 		}
 		if r.EndExcl == "" || !pastEnd(r, in.ver) {
@@ -164,11 +166,29 @@ func pastRecordFix(in swInfo, v Vuln, key []identity) bool {
 		switch {
 		case start == "" || isPlaceholder(start):
 			fromZero = true
-		case sameTrain(in.ver, start, cmp.Or(r.EndExcl, r.EndIncl)):
+		case sameTrain(in.ver, start, cmp.Or(r.EndExcl, r.EndIncl)), onLineOf(in.ver, start, r.EndExcl):
 			train = true
 		}
 	}
 	return train || (fromZero || lineFixed) && !gap
+}
+
+// onLineOf says ver is on the release line the range from start to end is about: the numbers both begin with, where start is that line's first
+// release ("44.0.0-alpha.1" to "44.9.1": 44; "8.0.0" to "8.0.21": 8.0).
+func onLineOf(ver, start, end string) bool {
+	v, okV := parseVersion(ver)
+	s, okS := parseVersion(start)
+	e, okE := parseVersion(end)
+	if !okV || !okS || !okE {
+		return false
+	}
+	k := 0
+	for ; k < min(len(s.rel), len(e.rel)) && s.rel[k] == e.rel[k]; k++ {
+		if k >= len(v.rel) || v.rel[k] != s.rel[k] {
+			return false
+		}
+	}
+	return k > 0 && !slices.ContainsFunc(s.rel[k:], func(n uint64) bool { return n != 0 })
 }
 
 // otherSystem says row c is limited to an operating system (target_sw in osFamilies) the device's own agent reports another one than,
@@ -268,7 +288,8 @@ func exactRow(af Affected) (rel string, upd, ok bool) {
 //     rows (LineFix) at or before the version, or the vendor's complete record;
 //   - none, only rows of other trains: the ranges, as before, or the vendor's complete record.
 //
-// Rows with no exact release decide as they always did.
+// A row that is one early build ("9.0.0" with "alpha1") names that build alone: beside a release at or past the one it came before (9.0.9), it
+// is no row of the train. Rows with no exact release decide as they always did.
 func exactListProves(ver string, nos []Affected) bool {
 	vt := majorMinor(ver)
 	type exact struct {
@@ -283,7 +304,7 @@ func exactListProves(ver string, nos []Affected) bool {
 			stated[strings.ToLower(rel)] = true
 		}
 	}
-	told, ranges, rangeInTrain, endedInTrain, lineFixed := true, false, false, false, false
+	told, ranges, rangeInTrain, endedInTrain, lineFixed, early := true, false, false, false, false, false
 	for _, af := range nos {
 		// the fix the record states above its rows, which bounds its own line only (as pastRecordFix reads it): the version is of
 		// that line, at or past it
@@ -306,6 +327,12 @@ func exactListProves(ver string, nos []Affected) bool {
 			}
 			continue
 		}
+		if earlyRow(af, rel) && !notPlainRelease(ver) {
+			if c, ok := compareBound(ver, rel); ok && c >= 0 {
+				early = true
+				continue
+			}
+		}
 		told = told && (af.VendorList && af.VendorCNA || stated[strings.ToLower(rel)])
 		e := exact{rel: rel, place: -2}
 		switch rt := majorMinor(rel); {
@@ -321,7 +348,7 @@ func exactListProves(ver string, nos []Affected) bool {
 		exacts = append(exacts, e)
 	}
 	if len(exacts) == 0 {
-		return true
+		return ranges || !early
 	}
 	later, earlier := false, false
 	distinct := map[string]bool{}
@@ -347,6 +374,46 @@ func exactListProves(ver string, nos []Affected) bool {
 		return told || endedInTrain
 	}
 	return told || ranges
+}
+
+// clearOfBounds says pre-release v is a build of another release than any that rows nos, which it is outside of, begin or end at, and of a
+// major line one of them speaks of: "1.150.0-insider" beside "before 1.141.3". Its maker went on from that release to its own, as a
+// release would have. One of a release a row names may be built before its fix or after it, and one of a new major line is built beside
+// the fixes of the line before ("3.0.0-RC3" and "before 2.10.40"): its place proves nothing.
+func clearOfBounds(v version, nos []Affected) bool {
+	spoken := false
+	for _, af := range nos {
+		r := af.Range
+		if rel, _, ok := exactRow(af); ok {
+			r = VersionRange{StartIncl: rel}
+		}
+		for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+			if b == "" || isPlaceholder(b) {
+				continue
+			}
+			w, ok := parseVersion(b)
+			if !ok || (version{rel: v.rel}).compare(version{rel: w.rel}) == 0 {
+				return false
+			}
+			spoken = spoken || v.rel[0] == w.rel[0]
+		}
+	}
+	return spoken
+}
+
+// earlyRow says exact row af (exactRow: release rel) names one build before its release: by NVD's update ("9.0.0" with "alpha1") or in the
+// version itself ("3.15.0a1").
+func earlyRow(af Affected, rel string) bool {
+	if v, ok := parseVersion(rel); ok && v.q.class < 0 {
+		return true
+	}
+	c, err := af.cpe()
+	if err != nil {
+		return false
+	}
+	upd, ok := c.Update.Literal()
+	v, reads := parseVersion("0-" + upd)
+	return ok && reads && v.q.class < 0
 }
 
 // laterExactInTrain says a row of own is one release of the version's own train later than it (exactRow, majorMinor): the newest
@@ -401,7 +468,8 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || af.Lost || af.Range.VendorBranch { // the vendor's range for one line says nothing of the lines it does not name
 			continue
 		}
-		if o, _, _ := entryFor(c, af, in, key); !o || otherSystemRow(in, af, c, &v) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
+		if o, _, _ := entryFor(c, af, in, key); !o || otherSystemRow(in, af, c, &v) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) ||
+			schemeClash(af.Range, in.ver) { // "2018 or later" says nothing of the line 26.003 is on
 			continue
 		}
 		own = append(own, af)

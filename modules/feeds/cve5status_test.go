@@ -14,7 +14,7 @@ import (
 // match reads: a version takes the status of the entry that names it, else the entry's defaultStatus; without one, unknown. The table
 // is every defaultStatus word by who assigned the record. "unaffected" for the versions an entry does not list counts only from the
 // vendor's own CNA (ownCNA): a third party lists the releases it tested, and an entry that names no vendor does not say whose product
-// it is. An entry whose defaultStatus is affected states every version
+// it is, unless the product's name begins with the CNA's (saysWhose). An entry whose defaultStatus is affected states every version
 // affected, and the matcher reads it from version 0 (recordEvery); a version word alone ("all") without defaultStatus does not. Beside
 // affected ranges that end at a version the ends speak instead (TestCVE5Status_DefaultAffectedBesideRangesThatEnd).
 func TestCVE5Status_DefaultStatusByAssigner(t *testing.T) {
@@ -32,6 +32,8 @@ func TestCVE5Status_DefaultStatusByAssigner(t *testing.T) {
 		{"unaffected, the vendor's CNA", "acme", `{"vendor":"Acme Inc.","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnaffected, true, false},
 		{"unaffected, a third party", "VulnCheck", `{"vendor":"Acme","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},
 		{"unaffected, no vendor named", "acme", `{"vendor":"n/a","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},
+		{"unaffected, no vendor named, a product with the CNA's name", "acme", `{"vendor":"n/a","product":"Acme Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnaffected, true, false},
+		{"unaffected, no vendor named, a name that only starts alike", "acme", `{"vendor":"n/a","product":"Acmeware Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},
 		{"unaffected, no vendor named by a third party", "mitre", `{"vendor":"","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},
 		{"unknown", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"unknown",` + ranged + `}`, DefaultUnknown, false, false},
 		{"absent", "acme", `{"vendor":"Acme","product":"Box",` + ranged + `}`, DefaultUnknown, false, false},

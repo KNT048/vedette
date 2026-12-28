@@ -119,6 +119,72 @@ func TestDecide_OtherNotationIsNotAnotherBranch(t *testing.T) {
 	}
 }
 
+// A maker that numbers one line by years beside another in small numbers (14.0.9 and 2026.2.2) lists both: each release is decided by the
+// ranges of its own numbering. With none of them, or a range that does not read, the CVE stays a question.
+func TestDecide_EachReleaseByItsOwnNumbering(t *testing.T) {
+	t.Parallel()
+	const editor = "cpe:2.3:a:example:page_editor:*:*:*:*:*:*:*:*"
+	rng := func(start, end string) Affected {
+		return Affected{CPE: editor, Range: VersionRange{StartIncl: start, EndIncl: end}}
+	}
+	both := []Affected{rng("", "12.1.8"), rng("13.0", "14.0.8"), rng("2023.1", "2026.2.1")}
+	for _, tc := range []struct {
+		name, ver string
+		aff       []Affected
+		want      Tri
+		proof     proofKind
+	}{
+		{"past the ranges in small numbers", "14.0.9.33828", both, No, proofRange},
+		{"past the ranges in years", "2026.2.2.39862", both, No, proofRange},
+		{"inside a range in small numbers", "13.1.5", both, Yes, proofNone},
+		{"inside a range in years", "2025.2.0.33046", both, Yes, proofNone},
+		{"no range in small numbers", "14.0.9", both[2:], Unknown, proofNone},
+		{"no range in years", "2026.2.2", both[:2], Unknown, proofNone},
+		{"an edition named by its year is no range", "16.0.4266", []Affected{{CPE: "cpe:2.3:a:example:page_editor:2016:*:*:*:*:*:*:*"}, rng("17.0", "17.0.5")}, Unknown, proofNone},
+	} {
+		v := uncVuln("CVE-2026-80135", "Example", "Page Editor", uncNew, tc.aff...)
+		s := Software{ID: "s-page", Display: "Example Page Editor", Vendor: "Example", Product: "Page Editor", Version: tc.ver, Source: "agent", CPE: editor}
+		got, _, _, proof := decide(newSWInfo(s, ""), v, keyIDs(v))
+		if got != tc.want || proof != tc.proof {
+			t.Errorf("%s: %v (proof %d), want %v (proof %d)", tc.name, got, proof, tc.want, tc.proof)
+		}
+	}
+}
+
+// A row set aside for its numbering leaves the version to the rows of this build: one of another system's build answers nothing.
+func TestMatch_ARowOfAnotherSystemDecidesNothingBesideOneSetAside(t *testing.T) {
+	t.Parallel()
+	row := func(system, end string) Affected {
+		return Affected{CPE: "cpe:2.3:a:example:page_reader:*:*:*:*:*:" + system + ":*:*", Range: VersionRange{EndIncl: end}}
+	}
+	for _, c := range []struct {
+		name string
+		rows []Affected
+		want string
+	}{
+		{"in years on both systems", []Affected{row("windows", "2026.1.1"), row("macos", "2026.1.1")}, "asked"},
+		{"this system's own in small numbers", []Affected{row("windows", "2026.1.1"), row("windows", "12.1.8"), row("macos", "2026.1.1")}, "not affected"},
+		{"the other system's alone", []Affected{row("macos", "2026.1.1")}, "not affected"},
+	} {
+		v := uncVuln("CVE-2026-80136", "Example", "Page Reader", uncNew, c.rows...)
+		s := Software{ID: "s-page", Display: "Example Page Reader", Vendor: "Example", Product: "Page Reader", Version: "13.0.1", Source: "agent", KevKeys: []string{"example|page reader"}}
+		a := Asset{ID: "pc", Name: "pc-01", OS: "Windows 11", AgentOS: "Microsoft Windows 11 Pro", Software: []Software{s}}
+		res := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, uncNow)
+		got := "silent"
+		switch {
+		case len(res.New)+len(res.Existing) > 0:
+			got = "affected"
+		case len(res.NotAffected) > 0:
+			got = "not affected"
+		case len(res.Unchecked)+len(res.NotComparable) > 0:
+			got = "asked"
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
 // A placeholder version ("0", "0.0.0") is no version at all, so it is of no release branch: an exact row it does not compare with may
 // be the release installed. The row is not set aside, even beside a row that rules itself out, and the line still asks for its version.
 func TestDecide_PlaceholderVersionIsOfNoBranch(t *testing.T) {

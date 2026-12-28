@@ -38,9 +38,11 @@ func TestParseCVERecord_RecordNotation(t *testing.T) {
 		{"product name and comparators", `{"vendor":"acme","product":"Ledger","versions":[{"version":"ledger  >= 7.0.0, < 7.12.0","status":"affected"}]}`,
 			[]span{{si: "7.0.0", ee: "7.12.0", def: k}}, 0},
 		{"product name joined by a hyphen", `{"vendor":"acme","product":"Ledger","defaultStatus":"unaffected","versions":[{"version":"ledger-1.1.0","lessThan":"ledger-1.1.0h","status":"affected"},{"version":"Ledger-3.0.0","status":"affected"}]}`,
-			[]span{{si: "3.0.0", ei: "3.0.0", def: k}}, 0},
+			[]span{{si: "1.1.0", ee: "1.1.0h", def: u}, {si: "3.0.0", ei: "3.0.0", def: u}}, 0},
 		{"product name after unspecified", `{"vendor":"acme","product":"Ledger OS","versions":[{"version":"unspecified","lessThan":"Ledger OS 12.3","status":"affected","versionType":"custom"}]}`,
 			[]span{{ee: "12.3", def: k}}, 0},
+		{"a start that is a dash", `{"vendor":"acme","product":"Ledger","versions":[{"version":"-","lessThan":"12.3","status":"affected","versionType":"custom"}]}`, []span{{ee: "12.3", def: k}}, 0},
+		{"any start", `{"vendor":"acme","product":"Ledger","versions":[{"version":"Any","lessThanOrEqual":"12.3","status":"affected"}]}`, []span{{ei: "12.3", def: k}}, 0},
 		{"vendor and product name", `{"vendor":"Acme","product":"Ledger","versions":[{"version":"Acme Ledger <1.10.11","status":"affected"}]}`,
 			[]span{{ee: "1.10.11", def: k}}, 0},
 		{"an npm package's scope", `{"vendor":"acme","product":"ledger","versions":[{"version":"ledger <= 0.6.0","status":"affected"},{"version":"@ledgerjs/ledger < 0.8.12","status":"affected"}]}`,
@@ -54,7 +56,7 @@ func TestParseCVERecord_RecordNotation(t *testing.T) {
 		{"one fix per train", `{"vendor":"acme","product":"stream","defaultStatus":"unaffected","versions":[{"version":"1.15.0","lessThan":"1.20.4,2.0.2,2.1.2,2.2.1","status":"affected","versionType":"semver"}]}`,
 			[]span{{si: "1.15.0", ee: "1.20.4", def: u}, {si: "1.21", ee: "2.0.2", def: u}, {si: "2.1", ee: "2.1.2", def: u}, {si: "2.2", ee: "2.2.1", def: u}}, 0},
 		{"fixes on date-numbered trains", `{"vendor":"acme","product":"stream","defaultStatus":"unaffected","versions":[{"version":"0","lessThan":"2025.11.7, 2026.1.3","status":"affected"}]}`,
-			[]span{{ee: "2025.11.7", def: u}, {si: "2025.12", ee: "2026.1.3", def: u}}, 0},
+			[]span{{ee: "2025.11.7", def: u}, {si: "2026", ee: "2026.1.3", def: u}}, 0},
 		{"last affected release per train", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThanOrEqual":"1.43.6, 1.44.3","status":"affected"}]}`,
 			[]span{{ei: "1.43.6", def: k}, {si: "1.44", ei: "1.44.3", def: k}}, 0},
 		{"a fix that is its train's first release", `{"vendor":"acme","product":"stream","defaultStatus":"unaffected","versions":[{"version":"0","lessThan":"1.43.9, 1.45.4, 1.46.0","status":"affected"}]}`,
@@ -70,13 +72,17 @@ func TestParseCVERecord_RecordNotation(t *testing.T) {
 		{"two items newest first (two products' numbers)", `{"vendor":"acme","product":"Assist","versions":[{"version":"0","lessThanOrEqual":"3.11.4, 3.2.0","status":"affected"}]}`, nil, 1},
 		{"a list out of train order", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"7.14.2, 7.12.14, 8.4.2","status":"affected"}]}`, nil, 1},
 		{"a list with a patch-level item", `{"vendor":"acme","product":"stream","defaultStatus":"unaffected","versions":[{"version":"0","lessThanOrEqual":"2.4.9, 2.4.8-p5, 2.4.7-p10","status":"affected"}]}`, nil, 1},
-		{"a list of mixed lengths", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"1.20.4, 2.0","status":"affected"}]}`, nil, 1},
+		{"a list of mixed lengths", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"2026.2, \n2026.1.4, \n2025.11.8","status":"affected"}]}`,
+			[]span{{ee: "2025.11.8", def: k}, {si: "2025.12", ee: "2026.1.4", def: k}}, 0},
+		{"a list of which one is another's line", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"1.20, 1.20.4","status":"affected"}]}`, nil, 1},
+		{"a list that goes on later", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"8.6.1.10,  8.7.0.0 or later","status":"affected"}]}`,
+			[]span{{ee: "8.6.1.10", def: k}}, 0},
 		{"a list with a trailing comma", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"01.00.0400,","status":"affected"}]}`, nil, 1},
 		{"a list starting above its first fix", `{"vendor":"acme","product":"stream","versions":[{"version":"2.0.0","lessThan":"1.20.4, 2.0.2","status":"affected"}]}`, nil, 1},
 		{"a list with a change at its end", `{"vendor":"acme","product":"stream","versions":[{"version":"0","lessThan":"1.20.4, 2.0.2","status":"affected","changes":[{"at":"1.20.4","status":"unaffected"}]}]}`, nil, 1},
 		{"a comma item that is no clause", `{"vendor":"acme","product":"ledger","versions":[{"version":">= 5.1.0, 5.21.5","status":"affected"}]}`, nil, 1},
 		{"or", `{"vendor":"acme","product":"ledger","versions":[{"version":"< 1.0 || >= 2.0","status":"affected"}]}`, nil, 1},
-		{"a version before its comparator", `{"vendor":"acme","product":"ledger","versions":[{"version":"12.2 <= 13.0","status":"affected"}]}`, nil, 1},
+		{"a version before its comparator", `{"vendor":"acme","product":"ledger","versions":[{"version":"12.2 <= 13.0","status":"affected"}]}`, []span{{si: "12.2", ei: "13.0", def: k}}, 0},
 		{"two lower bounds", `{"vendor":"acme","product":"ledger","versions":[{"version":">= 1.0, > 2.0","status":"affected"}]}`, nil, 1},
 		{"= with another clause", `{"vendor":"acme","product":"ledger","versions":[{"version":"= 1.0, < 2.0","status":"affected"}]}`, nil, 1},
 		{"two upper bounds", `{"vendor":"acme","product":"ledger","versions":[{"version":"< 2.3, < 1.5","status":"affected"}]}`, nil, 1},
@@ -86,11 +92,13 @@ func TestParseCVERecord_RecordNotation(t *testing.T) {
 		{"a commit", `{"vendor":"acme","product":"ledger","versions":[{"version":"< c14231d801407640bc42c2dcf92783409ea6a7c7","status":"affected"}]}`, nil, 1},
 		{"a commit starting with a digit", `{"vendor":"acme","product":"ledger","versions":[{"version":"< 6a0e7f7","status":"affected"}]}`, nil, 1},
 		{"a branch name", `{"vendor":"acme","product":"ledger","versions":[{"version":"< master-764-e22272e","status":"affected"}]}`, nil, 1},
-		{"a comparator after lessThan", `{"vendor":"acme","product":"ledger","versions":[{"version":"1.0","lessThan":"< 2.0","status":"affected"}]}`, nil, 1},
-		{"a comparator beside lessThan", `{"vendor":"acme","product":"ledger","versions":[{"version":">= 1.0","lessThan":"2.0","status":"affected"}]}`, nil, 1},
-		{"another package's versions", `{"vendor":"acme","product":"ledger","versions":[{"version":"@acme/portal >= 2.29.1, < 2.51.5","status":"affected"},{"version":"ledger >= 5.43.0, < 5.121.0","status":"affected"}]}`, nil, 1},
+		{"a comparator after lessThan", `{"vendor":"acme","product":"ledger","versions":[{"version":"1.0","lessThan":"< 2.0","status":"affected"}]}`, []span{{si: "1.0", ee: "2.0", def: k}}, 0},
+		{"a comparator beside lessThan", `{"vendor":"acme","product":"ledger","versions":[{"version":">= 1.0","lessThan":"2.0","status":"affected"}]}`, []span{{si: "1.0", ee: "2.0", def: k}}, 0},
+		{"another package's versions: left out", `{"vendor":"acme","product":"ledger","versions":[{"version":"@acme/portal >= 2.29.1, < 2.51.5","status":"affected"},{"version":"ledger >= 5.43.0, < 5.121.0","status":"affected"}]}`,
+			[]span{{si: "5.43.0", ee: "5.121.0", def: k}}, 0},
 		{"an edition's name, not a release", `{"vendor":"acme","product":"Ledger","defaultStatus":"unaffected","versions":[{"version":"Ledger 2016","status":"affected"}]}`, nil, 1},
-		{"a fixed release with the product's name inside an affected range", `{"vendor":"acme","product":"Ledger","versions":[{"version":"2.0","lessThan":"3.0","status":"affected"},{"version":"Ledger 2.4.1","status":"unaffected"}]}`, nil, 1},
+		{"a fixed release with the product's name inside an affected range", `{"vendor":"acme","product":"Ledger","versions":[{"version":"2.0","lessThan":"3.0","status":"affected"},{"version":"Ledger 2.4.1","status":"unaffected"}]}`,
+			[]span{{si: "2.0", ee: "2.4.1", fixed: "2.4.1", def: k}}, 0},
 		{"a name that is not the product's", `{"vendor":"acme","product":"Ledger OS","versions":[{"version":"unspecified","lessThan":"Ledger OS Mojave 10.14.5","status":"affected"}]}`, nil, 1},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
@@ -131,13 +139,15 @@ func TestParseCVERecord_HyphenRange(t *testing.T) {
 		{"a range from 0", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"0-0.7.0","status":"affected"}]}`,
 			[]span{{ei: "0.7.0", def: u}}, 0},
 		{"a range from the first release", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"0.0-2.2","status":"affected"}]}`,
-			[]span{{si: "0.0", ei: "2.2", def: u}}, 0},
+			[]span{{ei: "2.2", def: u}}, 0},
 		{"a range after the product's name", `{"vendor":"acme","product":"Ledger","versions":[{"version":"Ledger 1.0-1.23","status":"affected"}]}`,
 			[]span{{si: "1.0", ei: "1.23", def: k}}, 0},
 		{"one release written as a range", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"6.2.0-6.2.0","status":"affected"}]}`,
 			[]span{{si: "6.2.0", ei: "6.2.0", def: u}}, 0},
 		{"a range to a letter release of its start", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"1.1.0-1.1.0g","status":"affected"},{"version":"3.0.0","status":"affected"}]}`,
-			[]span{{si: "3.0.0", ei: "3.0.0", def: k}}, 0},
+			[]span{{si: "1.1.0", ei: "1.1.0g", def: u}, {si: "3.0.0", ei: "3.0.0", def: u}}, 0},
+		{"releases written with a v", `{"vendor":"acme","product":"ledger","versions":[{"version":"v9.20-v9.26","status":"affected"}]}`,
+			[]span{{si: "v9.20", ei: "v9.26", def: k}}, 0},
 		{"a fixed release beside the ranges", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"3.9.0-5.4.1","status":"affected"},{"version":"5.4.2","status":"unaffected"}]}`,
 			[]span{{si: "3.9.0", ei: "5.4.1", fixed: "5.4.2", def: u}}, 0},
 
@@ -165,8 +175,8 @@ func TestParseCVERecord_HyphenRange(t *testing.T) {
 		{"a revision or a range", `{"vendor":"acme","product":"ledger","versions":[{"version":"0.154-3.1","status":"affected"}]}`, nil, 1},
 		{"a kernel's upload or a range", `{"vendor":"acme","product":"ledger","versions":[{"version":"4.15.0-38.41","status":"affected"}]}`, nil, 1},
 		{"one number before the hyphen", `{"vendor":"acme","product":"ledger","versions":[{"version":"20-30.05.24","status":"affected"}]}`, nil, 1},
-		{"releases written with a v", `{"vendor":"acme","product":"ledger","versions":[{"version":"v9.20-v9.26","status":"affected"}]}`, nil, 1},
-		{"a range beside other versions", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"2.0","status":"affected"},{"version":"5.1-19.2","status":"affected"}]}`, nil, 1},
+		{"beside other versions: left out", `{"vendor":"acme","product":"ledger","defaultStatus":"unaffected","versions":[{"version":"2.0","status":"affected"},{"version":"5.1-19.2","status":"affected"}]}`,
+			[]span{{si: "2.0", ei: "2.0", def: k}}, 0},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
 		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.Skipped != c.skipped {
@@ -180,11 +190,11 @@ func TestParseCVERecord_HyphenRange(t *testing.T) {
 func TestEntryRows_HyphenReleaseOfAScheme(t *testing.T) {
 	t.Parallel()
 	a := cnaAffected{Vendor: "Acme", Product: "Gateway", Versions: []cnaVersion{{Version: "14.1-73.37", Status: "affected"}}}
-	if _, _, ok := entryRows(a, nil); ok {
+	if _, _, _, ok := entryRows(a, nil); ok {
 		t.Fatal("no scheme: a range or a release, the entry must be unusable")
 	}
 	reads := func(start, end string, incl bool) bool { return start == "14.1-73.37" && end == start && incl }
-	rows, _, ok := entryRows(a, reads)
+	rows, _, _, ok := entryRows(a, reads)
 	if !ok || len(rows) != 1 || rows[0].StartIncl != "14.1-73.37" || rows[0].EndIncl != "14.1-73.37" {
 		t.Fatalf("a scheme that reads it as one release: %+v ok %v", rows, ok)
 	}

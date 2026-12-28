@@ -284,7 +284,7 @@ func describedGeneric(s Software, in swInfo, v Vuln, stmts []Described) describe
 	if last == "" {
 		return describedRead{}
 	}
-	if c, ok := compareBound(in.ver, last); !ok || c <= 0 {
+	if c, ok := compareInstalled(in.ver, last); !ok || c <= 0 {
 		return describedRead{}
 	}
 	// a release of two numbers ("3.0 and earlier", Cisco's "9.16 or earlier") may be the whole train: only one of three or more is read
@@ -292,7 +292,7 @@ func describedGeneric(s Software, in swInfo, v Vuln, stmts []Described) describe
 		return versionKnown(rel) && majorMinor(rel) != nil && strings.Count(rel, ".") >= 2
 	}
 	sameTrain := func(rel string) bool { t := majorMinor(rel); return t != nil && *t == *vt }
-	cmpTo := func(rel string) (int, bool) { return compareBound(in.ver, rel) }
+	cmpTo := func(rel string) (int, bool) { return compareInstalled(in.ver, rel) }
 	lastCmp := func(rel string) (int, bool) { return compareBound(rel, last) }
 	eq := func(a, b string) bool { c, ok := compareBound(a, b); return ok && c == 0 }
 	out := describedDecide(stmts, reads, sameTrain, cmpTo, lastCmp, eq)

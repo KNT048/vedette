@@ -130,14 +130,14 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 		// a fix inside the range the range does not leave (a fix per release line, changeRows): the stretch before it, a row that only
 		// says "affected" (Range.Lost)
 		{"a change inside the range (a hotfix)", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`,
-			[]span{{si: "10.2.0", ee: "10.2.5-h6", fixed: "10.2.5-h6", def: k}}, 0},
+			[]span{{si: "10.2.0", ee: "10.2.5-h6", fixed: "10.2.5-h6", def: k}, {si: "10.2.6", ee: "10.2.9", fixed: "10.2.9", def: k}}, 0},
 		// CVE JSON 5: the unaffected range is not affected, every other version is (complementEntry)
 		{"default affected with an unaffected range", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"0","lessThan":"5.10","status":"unaffected"}]}`,
 			[]span{{si: "5.10", def: u}}, 0},
-		{"default affected with an unaffected version alone", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"5.10","status":"unaffected"}]}`, nil, 1},
-		{"wildcard bound", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected"}]}`, nil, 1},
-		{"x series", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x","status":"affected"}]}`, nil, 1},
-		{"a comparison in words", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"before 2.4","status":"affected"}]}`, nil, 1},
+		{"default affected with an unaffected version alone", `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"5.10","status":"unaffected"}]}`, []span{{ee: "5.10", fixed: "5.10", def: k}}, 0},
+		{"wildcard bound: before the next line", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected"}]}`, []span{{si: "5.15", ee: "5.16", def: k}}, 0},
+		{"x series", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x","status":"affected"}]}`, []span{{si: "3", ee: "4", def: k}}, 0},
+		{"a comparison in words", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"before 2.4","status":"affected"}]}`, []span{{ee: "2.4", def: k}}, 0},
 		{"reversed range", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0.5","lessThan":"3.0","status":"affected"}]}`, nil, 1},
 		{"same numbers, reversed suffix", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0.5-h2","lessThan":"3.0.5-h1","status":"affected"}]}`, nil, 1},
 		// a range that ends where it starts, the entry's only affected version: every version before it, as the CNA means it
@@ -145,19 +145,21 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 		{"empty range alone", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.0","lessThan":"3.0","status":"affected"}]}`, []span{{ee: "3.0", def: k}}, 0},
 		{"empty range beside another", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"3.0","lessThan":"3.0","status":"affected"}]}`,
 			[]span{{si: "1.0", ee: "2.0", def: k}}, 0},
-		{"an unaffected backport inside the range", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"1.5.3","status":"unaffected"}]}`, nil, 1},
+		{"an unaffected backport inside the range: the fix of its line", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected"},{"version":"1.5.3","status":"unaffected"}]}`,
+			[]span{{si: "1.0", ee: "1.5.3", fixed: "1.5.3", def: k}}, 0},
 		{"a change to affected", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected","changes":[{"at":"2.0","status":"affected"}]}]}`, nil, 1},
 		{"only some operating systems: rows per system", `{"vendor":"Acme","product":"Gateway","platforms":["Windows"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
 			[]span{{si: "1.0", ee: "2.0", def: k}}, 0},
 		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, nil, 1},
 		{"a system and a model", `{"vendor":"Acme","product":"Gateway","platforms":["Windows","GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, nil, 1},
 		{"both bounds", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","lessThanOrEqual":"2.0","status":"affected"}]}`, nil, 1},
-		{"one bad entry spoils its product", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x","status":"affected"}]}`, nil, 1},
-		{"letter releases: only their versions are left out, the list is partial", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"3.5.0","lessThan":"3.5.10","status":"affected","versionType":"semver"},{"version":"1.1.1","lessThan":"1.1.1zk","status":"affected","versionType":"custom"},{"version":"1.0.2","lessThan":"1.0.2zt","status":"affected","versionType":"custom"},{"version":"1.0.2zt","status":"unaffected"}]}`,
-			[]span{{si: "3.5.0", ee: "3.5.10", def: k}}, 0},
+		{"an entry that does not read beside one that does", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x with the March rollup","status":"affected"}]}`,
+			[]span{{si: "1.0", ee: "1.5", def: k}}, 0},
+		{"letter releases: each branch by its letters", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"3.5.0","lessThan":"3.5.10","status":"affected","versionType":"semver"},{"version":"1.1.1","lessThan":"1.1.1zk","status":"affected","versionType":"custom"},{"version":"1.0.2","lessThan":"1.0.2zt","status":"affected","versionType":"custom"},{"version":"1.0.2zt","status":"unaffected"}]}`,
+			[]span{{si: "3.5.0", ee: "3.5.10", def: u}, {si: "1.1.1", ee: "1.1.1zk", def: u}, {si: "1.0.2", ee: "1.0.2zt", def: u}}, 0},
 		{"a letter release alone is an exact version", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"1.1.1zk","status":"affected"}]}`,
 			[]span{{si: "1.1.1zk", ei: "1.1.1zk", def: u}}, 0},
-		{"a letter branch alone gives no row", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"1.1.1","lessThan":"1.1.1zk","status":"affected"}]}`, nil, 0},
+		{"a letter branch alone", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"1.1.1","lessThan":"1.1.1zk","status":"affected"}]}`, []span{{si: "1.1.1", ee: "1.1.1zk", def: u}}, 0},
 		{"a lone unaffected version above every affected row: the fix of the line they end on", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"0","lessThanOrEqual":"6.49.18","status":"affected"},{"version":"7.0.0","lessThanOrEqual":"7.11.2","status":"affected"},{"version":"7.24.0","status":"unaffected"}]}`,
 			[]span{{ei: "6.49.18", def: k}, {si: "7.0.0", ei: "7.11.2", fixed: "7.24.0", def: k}}, 0},
 		{"a lone unaffected pre-release above every affected row", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"0","lessThanOrEqual":"7.24.2","status":"affected"},{"version":"7.25beta4","status":"unaffected","versionType":"custom"}]}`,
@@ -170,8 +172,8 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 			[]span{{si: "7.0.0", ei: "7.11.2", def: k}}, 0},
 		{"a lone unaffected version below an affected row's end", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"7.0.0","lessThanOrEqual":"7.11.2","status":"affected"},{"version":"7.30.0","lessThan":"7.30.4","status":"affected"},{"version":"7.24.0","status":"unaffected"}]}`,
 			[]span{{si: "7.0.0", ei: "7.11.2", def: k}, {si: "7.30.0", ee: "7.30.4", def: k}}, 0},
-		{"a lone unaffected version below a left-out letter release", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0.0","lessThanOrEqual":"1.4.2","status":"affected"},{"version":"1.5.1","lessThan":"1.5.1zk","status":"affected","versionType":"custom"},{"version":"1.5.0","status":"unaffected"}]}`,
-			[]span{{si: "1.0.0", ei: "1.4.2", def: k}}, 0},
+		{"a lone unaffected version below a letter branch", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0.0","lessThanOrEqual":"1.4.2","status":"affected"},{"version":"1.5.1","lessThan":"1.5.1zk","status":"affected","versionType":"custom"},{"version":"1.5.0","status":"unaffected"}]}`,
+			[]span{{si: "1.0.0", ei: "1.4.2", def: k}, {si: "1.5.1", ee: "1.5.1zk", def: k}}, 0},
 		{"a partial entry makes its product's list partial", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"3.0","lessThan":"3.0.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.0","status":"unaffected"}]}`,
 			[]span{{si: "3.0", ee: "3.0.5", def: k}}, 0},
 	} {
@@ -187,7 +189,7 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 	}
 	// another product is its own key; "n/a" as the vendor is the assigner's product (VMware's records); company words go
 	got, _ := ParseCVERecord(record(`{"vendor":"Acme Software Corporation","product":"Acme Portal","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},`+
-		`{"vendor":"n/a","product":"Acme Box","versions":[{"version":"2.0","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x","status":"affected"}]}`), "CVE-2026-1000")
+		`{"vendor":"n/a","product":"Acme Box","versions":[{"version":"2.0","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x with the March rollup","status":"affected"}]}`), "CVE-2026-1000")
 	if g := genericRows(got.Ranges); len(g) != 2 || g[0].Product != "portal" || g[1].Vendor != "acme" || g[1].Product != "box" || got.Skipped != 1 {
 		t.Fatalf("products: %+v skipped %d", got.Ranges, got.Skipped)
 	}
@@ -209,10 +211,10 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 	}{
 		{"VMware's builds per train", `{"vendor":"n/a","product":"VMware ESXi","defaultStatus":"unaffected","versions":[{"version":"8.0","lessThan":"ESXi80U3d-24585383","status":"affected","versionType":"custom"},{"version":"7.0","lessThan":"ESXi70U3s-24585291","status":"affected","versionType":"custom"}]}`,
 			[]vspan{{span{si: "8.0", ee: "ESXi80U3d-24585383", fixed: "ESXi80U3d-24585383", def: u}, "vendor:custom"}, {span{si: "7.0", ee: "ESXi70U3s-24585291", fixed: "ESXi70U3s-24585291", def: u}, "vendor:custom"}}},
-		{"text as written", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"5.x, 4.5.x","status":"affected"}]}`,
-			[]vspan{{span{si: "5.x, 4.5.x", ei: "5.x, 4.5.x", def: u}, "vendor:text"}}},
-		{"a wildcard end", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.*","status":"affected","versionType":"semver"}]}`,
-			[]vspan{{span{si: "5.15", ei: "5.15.*", def: k}, "vendor:semver"}}},
+		{"text as written", `{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[{"version":"5.x, 4.5.x with the March rollup","status":"affected"}]}`,
+			[]vspan{{span{si: "5.x, 4.5.x with the March rollup", ei: "5.x, 4.5.x with the March rollup", def: u}, "vendor:text"}}},
+		{"an end with more words", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"5.15","lessThanOrEqual":"5.15.* with the March rollup","status":"affected","versionType":"semver"}]}`,
+			[]vspan{{span{si: "5.15", ei: "5.15.* with the March rollup", def: k}, "vendor:semver"}}},
 		{"hotfixes split the range (a WordPress marketplace item: no folder, the generic rules leave its changes)", `{"vendor":"Acme","product":"Gateway","collectionURL":"https://themeforest.net","packageName":"gateway","defaultStatus":"unaffected","versions":[{"version":"12.1.0","lessThan":"12.1.10-h2","status":"affected","changes":[{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.5","status":"affected"},{"at":"12.1.6-h3","status":"unaffected"},{"at":"12.1.7","status":"affected"}]}]}`,
 			[]vspan{{span{si: "12.1.0", ee: "12.1.4-h12", fixed: "12.1.4-h12", def: u}, "vendor:text"}, {span{si: "12.1.5", ee: "12.1.6-h3", fixed: "12.1.6-h3", def: u}, "vendor:text"},
 				{span{si: "12.1.7", ee: "12.1.10-h2", fixed: "12.1.10-h2", def: u}, "vendor:text"}}},
@@ -225,15 +227,13 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 				{span{si: "6.7", ee: "6.17", fixed: "6.17", def: u}, "vendor:semver"}}},
 		{"affected except fixed releases alone: as before (exceptRows)", `{"vendor":"Linux","product":"Linux","defaultStatus":"affected","versions":[{"version":"6.0","status":"affected"},{"version":"6.1.149","status":"unaffected","versionType":"semver"},{"version":"6.6.30","status":"unaffected","versionType":"semver"}]},{"vendor":"Linux","product":"Linux","defaultStatus":"unaffected","versions":[{"version":"84c61fe1a75b","lessThan":"2902c3ebcca5","status":"affected","versionType":"git"}]}`,
 			[]vspan{{span{si: "6.0", ee: "6.1.149", fixed: "6.1.149", def: a}, "vendor:semver"}, {span{si: "6.0", ee: "6.6.30", fixed: "6.6.30", def: a}, "vendor:semver"}}},
-		{"one bad entry: the product's rows kept as stated", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x","status":"affected"}]}`,
-			[]vspan{{span{si: "1.0", ee: "1.5", def: k}, "vendor:text"}, {span{si: "2.x", ei: "2.x", def: k}, "vendor:text"}}},
 		{"git commits only", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, []vspan{}},
 		// the models' range is left out: the unread row names the product, of every system (a model is none the reader can tell)
 		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
 			[]vspan{{span{def: k}, UnreadNotation}}},
-		{"quotes and semicolons", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0') DROP TABLE x;--","status":"affected"},{"version":"3.x","status":"affected"}]}`,
+		{"quotes and semicolons", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0') DROP TABLE x;--","status":"affected"},{"version":"3.x with the March rollup","status":"affected"}]}`,
 			// the first version is left out: the row kept is not the whole list, the unread row says so
-			[]vspan{{span{si: "3.x", ei: "3.x", def: k}, "vendor:text"}, {span{def: k}, UnreadNotation}}},
+			[]vspan{{span{si: "3.x with the March rollup", ei: "3.x with the March rollup", def: k}, "vendor:text"}, {span{def: k}, UnreadNotation}}},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
 		if err != nil || !slices.Equal(vendorSpans(got.Ranges), c.want) || len(genericRows(got.Ranges)) != 0 {

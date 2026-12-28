@@ -97,7 +97,7 @@ func TestReviewedNames_AreRead(t *testing.T) {
 		if len(p.Installed) > 0 {
 			row = p.Installed[0].Name
 		}
-		for _, l := range slices.Concat(p.Listed, p.Other) {
+		for _, l := range slices.Concat(p.Listed, p.Other, p.InEntry) {
 			if l.Vendor == "" || l.Product == "" || Norm(l.Vendor) != l.Vendor || Norm(l.Product) != l.Product {
 				t.Errorf("%s: the list name %q %q is not two names in letters and digits", row, l.Vendor, l.Product)
 			}
@@ -145,6 +145,11 @@ func TestReviewedNames_AreRead(t *testing.T) {
 			for _, l := range p.Other {
 				if reaches(n, l.Vendor, l.Product) {
 					t.Errorf("%s | %s is read as %s:%s, which the table says is another product", x.Publisher, x.Name, l.Vendor, l.Product)
+				}
+			}
+			for _, l := range p.InEntry {
+				if reaches(n, l.Vendor, l.Product) || !reaches(n.InOwnEntry(), l.Vendor, l.Product) {
+					t.Errorf("%s | %s: %s:%s is to be its name in an exploited list's entry of it and nowhere else", x.Publisher, x.Name, l.Vendor, l.Product)
 				}
 			}
 		}

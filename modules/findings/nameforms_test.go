@@ -496,3 +496,20 @@ func TestMatch_APickedKernelIsTheRecordsLinux(t *testing.T) {
 		t.Errorf("findings %v, want %s", got, v.CVE)
 	}
 }
+
+// A list may write one flaw of a maker's side product under its main product's name: the reviewed table ties that name to the one entry, which
+// names the program itself, and no other CVE filed under it is the program's (Docker Engine's, for Docker Desktop).
+func TestMatch_ANameOfOneEntryOnly(t *testing.T) {
+	t.Parallel()
+	row := func(before string) Affected {
+		return Affected{CPE: "cpe:2.3:a:docker:docker:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: before}}
+	}
+	vs := []Vuln{formsVuln("CVE-2019-15752", "Docker", "Desktop Community Edition", row("2.1.0.1")), formsVuln("CVE-2019-5736", "", "", row("18.09.2"))}
+	for version, want := range map[string][]string{"2.0.0.3": {"CVE-2019-15752"}, "4.56.0": nil} {
+		s := formsLine("agent", "Docker", "Desktop", version)
+		s.Display, s.KevKeys = "Docker Desktop", []string{"docker|desktop", "docker|desktop community edition"}
+		if res := MatchAsset(formsAsset(s), vs, nil, formsNow); !slices.Equal(newCVEs(res), want) || len(res.Unchecked) != 0 {
+			t.Errorf("%s: findings %v and %d questions, want %v and none", version, newCVEs(res), len(res.Unchecked), want)
+		}
+	}
+}

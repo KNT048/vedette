@@ -24,6 +24,7 @@ type Names struct {
 	wholes []string     // the same forms with the maker's name kept, only those too distinctive to be two products by chance (distinctive)
 	listed []listKey    // the list names the table gives it
 	other  []listKey    // the list names the table says are another product
+	entry  []listKey    // the list names it goes by only in an exploited list's entry of it (InOwnEntry)
 	keys   []string     // what every list name that reaches it is indexed under (Keys)
 	name   string       // its name in lower case words, without a version, a bitness or a note in parentheses (PartOf)
 	pkg    bool         // a Linux package's (PackageNames)
@@ -200,7 +201,7 @@ func (n *Names) addWholes(forms []string) {
 
 // indexed is n with its Keys; nil when nothing names the program.
 func (n *Names) indexed() *Names {
-	if len(n.by)+len(n.wholes)+len(n.listed) == 0 {
+	if len(n.by)+len(n.wholes)+len(n.listed)+len(n.entry) == 0 {
 		return nil
 	}
 	for _, b := range n.by {
@@ -257,6 +258,17 @@ func (n *Names) Reaches(l *ListedName) bool {
 	}
 	w := WithoutKind(l.Product)
 	return ownProject(l.Vendor, w) && slices.Contains(n.wholes, w)
+}
+
+// InOwnEntry is n for an entry an exploited list files under the program itself: the names the table gives the program only there count too. A
+// list may write one flaw of a maker's side product under the main product's name.
+func (n *Names) InOwnEntry() *Names {
+	if n == nil || len(n.entry) == 0 {
+		return n
+	}
+	own := *n
+	own.listed = slices.Concat(n.listed, n.entry)
+	return &own
 }
 
 // Another says the reviewed table names l as another product than the program.
@@ -628,5 +640,8 @@ func (n *Names) take(i int) {
 	}
 	for _, k := range table.all[i].Other {
 		n.other = append(n.other, listKey{MakerKey(k.Vendor), ProductStem(k.Product, k.Vendor)})
+	}
+	for _, k := range table.all[i].InEntry {
+		n.entry = append(n.entry, listKey{MakerKey(k.Vendor), ProductStem(k.Product, k.Vendor)})
 	}
 }

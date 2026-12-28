@@ -175,11 +175,17 @@ func (in swInfo) exact() swInfo {
 	return in
 }
 
-// of is n, a line's further names, for entry v (ek: keyOf): nil when none is a name the entry gives a product, so they say nothing of it
-// (foldReach, keyedBy). An entry that names the line's edition and the plain product ("Acme Vault Enterprise" and "Acme Vault", each with its
-// own releases) is read by the edition alone.
-func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
-	if n == nil || !n.speaks(v) {
+// of is n, a line's further names, for entry v (ek: keyOf; own: the line's own exploited-list keys are its key): nil when none is a name the
+// entry gives a product, so they say nothing of it (foldReach, keyedBy). An entry that names the line's edition and the plain product ("Acme
+// Vault Enterprise" and "Acme Vault", each with its own releases) is read by the edition alone.
+func (n *lineNames) of(v Vuln, ek entryKey, own bool) *lineNames {
+	if n == nil {
+		return nil
+	}
+	if names := n.InOwnEntry(); own && names != n.Names {
+		n = &lineNames{Names: names, beside: n.beside, ver: n.ver, reads: n.reads}
+	}
+	if !n.speaks(v) {
 		return nil
 	}
 	var named []*productid.ListedName
@@ -222,13 +228,14 @@ func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
 func fixNames(in swInfo, keys rowNames, v Vuln) (swInfo, []identity) {
 	ek, exact := keyOf(v), in.exact()
 	var key []identity
-	if keyedBy(keys.own(), ek) {
+	own := keyedBy(keys.own(), ek)
+	if own {
 		key = keyIDs(v)
 	}
 	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, key).ents) > 0 {
 		return exact, key
 	}
-	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
+	if in.further = in.further.of(v, ek, own); in.further == nil && keys.further.of(v, ek, own) == nil {
 		return exact, key
 	}
 	if key == nil && keyedBy(keys, ek) {
@@ -249,7 +256,7 @@ func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKe
 	if m.otherProduct || settles(m, out) {
 		return m, out, exact, keyed
 	}
-	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
+	if in.further = in.further.of(v, ek, keyed); in.further == nil && keys.further.of(v, ek, keyed) == nil {
 		return m, out, exact, keyed
 	}
 	allKeyed := keyedBy(keys, ek)

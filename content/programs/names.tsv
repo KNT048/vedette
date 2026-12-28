@@ -148,8 +148,7 @@ digitalvolcano|textcrawlerpro	DigitalVolcano Software Ltd|TextCrawler Free
 avbdiscsoft|daemontoolslite	Disc Soft Ltd|DAEMON Tools Lite
 discord|client	Discord Inc.|Discord	Discord Inc.|Discord Canary	Discord Inc.|Discord PTB
 docker|engine mobyproject|moby docker|commandlineinterface docker|daemon moby|dockerengine	Docker Inc.|Docker CLI
-!docker|docker	Docker Inc.|Docker Desktop
-docker|desktop !docker|docker	Docker Inc.|Docker Desktop Edge
+docker|desktop ~docker|docker	Docker Inc.|Docker Desktop	Docker Inc.|Docker Desktop Edge
 docker|dockersandboxes	Docker Inc|Dash by Docker
 dokany|dokany	Dokany Project|Dokan Library	Dokany Project|Dokan Library Bundle
 keepass|keepass	Dominik Reichl|KeePass

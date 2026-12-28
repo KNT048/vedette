@@ -194,8 +194,9 @@ func whomOf(r story.Row) (who string, address netip.Addr) {
 }
 
 // sameWho says whether an earlier finding was about the same: the same account, or, where one has no account, the same address; with
-// neither, the same source.
-func sameWho(account string, address netip.Addr, about string, r story.Row) bool {
+// neither, the same source. The same account from another address of the internet is not the same: whoever dealt with the earlier one
+// has not seen this one.
+func sameWho(w story.World, account string, address netip.Addr, about string, r story.Row) bool {
 	addr := netip.Addr{}
 	if address.IsValid() {
 		addr = signature.ActorAddr(address)
@@ -203,7 +204,8 @@ func sameWho(account string, address netip.Addr, about string, r story.Row) bool
 	who, other := whomOf(r)
 	switch {
 	case account != "" && who != "":
-		return who == clip(signature.NormAccount(account), 64)
+		elsewhere := addr.IsValid() && other.IsValid() && addr != other && w.Public(addr)
+		return who == clip(signature.NormAccount(account), 64) && !elsewhere
 	case addr.IsValid() || other.IsValid():
 		return addr == other
 	}
@@ -240,7 +242,7 @@ func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
 }
 
 // toldBefore says why a finding is not told: a person expects it, resolved the same lately, or it was said before at this level.
-func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, account string, address netip.Addr, about string, earlier []earlierFinding) (outcome, id string, err error) {
+func (s *Service) toldBefore(ctx context.Context, w story.World, what string, level story.Level, account string, address netip.Addr, about string, earlier []earlierFinding) (outcome, id string, err error) {
 	expected, err := s.isExpected(ctx, what, level, account, address, about)
 	if err != nil {
 		return "", "", err
@@ -251,7 +253,7 @@ func (s *Service) toldBefore(ctx context.Context, what string, level story.Level
 	now := s.ts()
 	for _, e := range earlier {
 		n := e.row.Noticed
-		if n.What != what || n.Level < level || !sameWho(account, address, about, e.row) {
+		if n.What != what || n.Level < level || !sameWho(w, account, address, about, e.row) {
 			continue // a higher level than was said is told
 		}
 		h, err := s.handled(ctx, e.story)
@@ -297,14 +299,18 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		sources[r.ID] = r
 	}
 	account, address := s.whoOf(ctx, lines, sources)
-	// The newest line of each source; the source of the newest of all is what a finding with no person is about.
-	slices.SortFunc(lines, func(a, b storedLine) int { return b.at.Compare(a.at) })
+	// The newest line of each source. The source most of the lines are of, of equal ones the one that spoke last, comes first: it is what
+	// a finding with no person is about.
+	slices.SortFunc(lines, func(a, b storedLine) int { return cmp.Or(b.at.Compare(a.at), cmp.Compare(b.id, a.id)) })
 	var newest []storedLine
+	of := map[string]int{}
 	for _, l := range lines {
-		if len(newest) < maxFindingRows && !slices.ContainsFunc(newest, func(x storedLine) bool { return x.source == l.source }) {
+		if of[l.source]++; of[l.source] == 1 {
 			newest = append(newest, l)
 		}
 	}
+	slices.SortStableFunc(newest, func(a, b storedLine) int { return cmp.Compare(of[b.source], of[a.source]) })
+	newest = newest[:min(len(newest), maxFindingRows)]
 	about := newest[0].source
 	what, run := f.What, clip(f.Run, 64)
 	now := s.ts()
@@ -361,7 +367,7 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		if earlier, err = s.findings(ctx); err != nil {
 			return Told{}, err
 		}
-		outcome, id, err := s.toldBefore(ctx, what, lv, account, address, about, earlier)
+		outcome, id, err := s.toldBefore(ctx, rules.world, what, lv, account, address, about, earlier)
 		if err != nil {
 			return Told{}, err
 		}

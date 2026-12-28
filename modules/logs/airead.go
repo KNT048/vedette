@@ -40,18 +40,6 @@ func (w Who) empty() bool { return len(w.Addresses) == 0 && len(w.Accounts) == 0
 // unnamed stands for a name that was only tried and is no account here.
 const unnamed = "(a name not known here)"
 
-// commonNames are account names that attackers try everywhere: they say what was tried and are no secret.
-var commonNames = func() map[string]bool {
-	out := map[string]bool{}
-	for _, n := range strings.Fields(`admin administrator root test user guest oracle postgres mysql ubuntu debian centos pi ftp ftpuser www
-		www-data web webadmin info support backup operator manager sales office service sysadmin superadmin default demo temp testuser test1
-		test123 user1 admin1 vpn vpnuser remote scan scanner printer nagios zabbix git jenkins deploy docker ansible hadoop mail email nobody
-		sshd daemon adm monitor student security helpdesk dev sa sql dba tomcat apache nginx ec2-user azureuser cisco ubnt supervisor`) {
-		out[n] = true
-	}
-	return out
-}()
-
 // reader turns stored lines and rows into what a model reads.
 type reader struct {
 	s     *Service
@@ -103,7 +91,7 @@ func (r *reader) source(id string) string { return orID(r.names[id], id) }
 
 func (r *reader) knownName(name string) bool {
 	n := signature.NormAccount(name)
-	return n == "" || r.known[n] || commonNames[n]
+	return n == "" || r.known[n] || signature.CommonName(n)
 }
 
 // What names an account in a line that refuses it, where no rule of the device reads the line.

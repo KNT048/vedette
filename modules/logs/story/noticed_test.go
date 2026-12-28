@@ -91,6 +91,67 @@ func TestNoticedJoinsTheStoryOfThePersonForThreeDays(t *testing.T) {
 	}
 }
 
+// The rules told that somebody came from a new place; what is noticed about them on other devices is part of it, not a second incident.
+func TestAFindingAboutAnAccountJoinsTheStoryOfItsSignIn(t *testing.T) {
+	for _, tt := range []struct {
+		name, who, source string
+		from              string // of the finding
+		joins             bool
+	}{
+		{"on another device, from nowhere it says", "anna", "srv", "", true},
+		{"from a computer inside", "anna", "srv", "10.0.0.5", true},
+		{"from the same address", "anna", "srv", adminAway, true},
+		{"from another address of the internet", "anna", "srv", "198.51.100.66", false},
+		{"somebody else", "bob", "srv", "", false},
+		{"a name that every device has, on another device", "admin", "srv", "", false},
+		{"a name that every device has, on the same device", "admin", "fw", "", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			signedIn := "anna"
+			if tt.who == "admin" {
+				signedIn = "admin"
+			}
+			s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, signedIn, adminAway, 0))
+			rules := s.only()
+			// The rows of one finding stay together, also those of a device the story has not seen.
+			finding := noticed(mins(20), tt.source, "takeover", LevelHigh, tt.who, tt.from)
+			other := noticed(mins(10), "nas", "takeover", LevelHigh, tt.who, tt.from)
+			other.Noticed.About = tt.source
+			s.feed(finding, other)
+			want := 2
+			if tt.joins {
+				want = 1
+			}
+			all := s.all()
+			if len(all) != want {
+				t.Fatalf("%d stories, want %d: %v", len(all), want, titles(all))
+			}
+			got := s.stories[rules.ID]
+			if got.Title != rules.Title || tt.joins != (got.Level == LevelHigh) || tt.joins != (len(got.Steps) == len(rules.Steps)+2) {
+				t.Errorf("story %q, level %v, %d steps", got.Title, got.Level, len(got.Steps))
+			}
+		})
+	}
+}
+
+// Of several live stories about the account a finding joins the latest, whatever order they are kept in.
+func TestAFindingJoinsTheLatestStoryOfItsAccount(t *testing.T) {
+	for range 20 {
+		s := newSite(t)
+		for i, from := range []string{adminAway, "198.51.100.66", "192.0.2.77"} {
+			s.feed(accepted(hour(i), "fw", signature.ClassAdmin, "anna", from, 0))
+		}
+		if all := s.all(); len(all) != 3 {
+			t.Fatalf("stories %v", titles(all))
+		}
+		s.feed(noticed(hour(3), "srv", "takeover", LevelHigh, "anna", ""))
+		all := s.all()
+		if len(all) != 3 || all[2].Level != LevelHigh || all[0].Level == LevelHigh || all[1].Level == LevelHigh {
+			t.Fatalf("stories %v", titles(all))
+		}
+	}
+}
+
 func TestTheStepKeyHoldsWhatAndWho(t *testing.T) {
 	s := newSite(t).feed(noticed(0, "srv", "data_leaving", LevelMedium, "anna", ""), noticed(mins(1), "srv", "malware", LevelMedium, "anna", ""))
 	if got := s.only(); len(got.Steps) != 2 {

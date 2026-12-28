@@ -2,6 +2,7 @@ package story
 
 import (
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -163,10 +164,6 @@ func (e *Engine) noticedActor(r *Row) actor {
 			}
 		}
 	}
-	about := r.SourceID
-	if r.Noticed != nil && r.Noticed.About != "" {
-		about = r.Noticed.About
-	}
 	switch {
 	case a.addr.IsValid() && e.w.Shared(a.addr):
 		a.hidden = true
@@ -174,7 +171,7 @@ func (e *Engine) noticedActor(r *Row) actor {
 	case a.addr.IsValid():
 		a.key = "ip:" + a.addr.String()
 	default:
-		a.key = accountKey(a.who, about)
+		a.key = accountKey(a.who, aboutSource(r))
 	}
 	return a
 }
@@ -188,16 +185,45 @@ func (e *Engine) Whom(w World, r Row) (account string, address netip.Addr) {
 }
 
 // noticedStory is the live story of a person that a finding joins, or nil.
-func (e *Engine) noticedStory(a actor, at time.Time) *Story {
+func (e *Engine) noticedStory(a actor, r *Row) *Story {
 	if a.who != "" {
-		if s := e.stories[e.created[a.who]]; s != nil && near(s, at) {
+		if s := e.stories[e.created[a.who]]; s != nil && near(s, r.At) {
 			return s
 		}
 	}
-	if s := e.story(KindActor, a.key); s != nil && near(s, at) {
+	if s := e.story(KindActor, a.key); s != nil && near(s, r.At) {
 		return s
 	}
-	return nil
+	return e.accountStory(a, r)
+}
+
+// accountStory is the latest live story about the account of a finding: its lines often show the person on another device or at another
+// address inside than the sign-in the rules told of. From another address of the internet it may be somebody else with their password,
+// and a name that every device has is the same person only on the device the finding is about: these are not one story.
+func (e *Engine) accountStory(a actor, r *Row) *Story {
+	if a.who == "" {
+		return nil
+	}
+	common := signature.CommonName(a.who)
+	var found *Story
+	for _, s := range e.stories {
+		switch {
+		case s.Kind != KindActor || signature.NormAccount(s.Account) != a.who || !near(s, r.At):
+		case e.public(a.addr) && s.Address.IsValid() && signature.ActorAddr(s.Address) != a.addr:
+		case common && !slices.Contains(s.Sources, aboutSource(r)):
+		case found == nil || s.Last.After(found.Last) || s.Last.Equal(found.Last) && s.ID < found.ID:
+			found = s
+		}
+	}
+	return found
+}
+
+// aboutSource is the source a finding is about: the same for its rows of every source.
+func aboutSource(r *Row) string {
+	if r.Noticed != nil && r.Noticed.About != "" {
+		return r.Noticed.About
+	}
+	return r.SourceID
 }
 
 func (e *Engine) noticed(r *Row) {
@@ -215,7 +241,7 @@ func (e *Engine) noticed(r *Row) {
 			return
 		}
 	} else {
-		s = e.noticedStory(a, r.At)
+		s = e.noticedStory(a, r)
 	}
 	lv := min(n.Level, LevelHigh)
 	isNew := s == nil

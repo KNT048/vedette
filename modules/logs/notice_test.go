@@ -285,6 +285,72 @@ func TestWhatAPersonResolvedIsNotToldForAWeek(t *testing.T) {
 	}
 }
 
+// Whoever dealt with somebody using an account from one address of the internet has not seen the same account used from another one.
+func TestTheSameAccountFromAnotherAddressOfTheInternetIsNews(t *testing.T) {
+	const elsewhere = "198.51.100.66"
+	for _, tt := range []struct {
+		name, first, then, want string
+		resolved                bool
+	}{
+		{"resolved, the same address", outsider, outsider, OutcomeResolved, true},
+		{"resolved, another address", outsider, elsewhere, OutcomeTold, true},
+		{"open, the same address", outsider, outsider, OutcomeKnown, false},
+		{"open, another address", outsider, elsewhere, OutcomeTold, false},
+		{"resolved inside, now from the internet", "10.0.0.5", elsewhere, OutcomeTold, true},
+		{"resolved, another computer inside", "10.0.0.5", "10.0.0.6", OutcomeResolved, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, src, _ := storyEnv(t)
+			var done Handled
+			e.svc.cfg.Handled = func(context.Context, string) (Handled, error) { return done, nil }
+			e.notice(finding("run-1", "takeover", "high", e.sent(src, fortiSignin("bob", tt.first, true))))
+			e.storyStep()
+			done.Open = !tt.resolved
+			if tt.resolved {
+				done.Resolved = e.svc.ts()
+			}
+			e.advance(time.Hour)
+			if got := e.notice(finding("run-2", "takeover", "high", e.sent(src, fortiSignin("bob", tt.then, true)))); got.Outcome != tt.want {
+				t.Errorf("%+v, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// A finding with no person is about the device most of its lines are of, not the one that spoke last.
+func TestAFindingIsAboutTheDeviceMostOfItsLinesAreOf(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		lines string // f: the firewall, z: the other device; the oldest first
+		want  string
+	}{
+		{"most of the other device, the firewall last", "zzf", "VPN-GW"},
+		{"as many of each: the one that spoke last", "zf", "FW-HQ"},
+		{"as many of each, the other way round", "fz", "VPN-GW"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, src, gate, p := vpnEnv(t)
+			var refs []string
+			for i, c := range tt.lines {
+				of := src
+				if c == 'z' {
+					of = gate
+				}
+				refs = append(refs, e.sent(of, fmt.Sprintf("<14>x: something happened %d", i)))
+				e.advance(time.Minute)
+			}
+			got := e.notice(finding("run-1", "break_in", "high", refs...))
+			if got.Outcome != OutcomeTold || got.Who != tt.want {
+				t.Fatalf("told %+v", got)
+			}
+			e.storyStep()
+			if v := p.last(t); v.Story != got.Story || !strings.HasPrefix(v.Title, tt.want+": ") {
+				t.Errorf("story %q", v.Title)
+			}
+		})
+	}
+}
+
 // Three medium and, apart from them, five high stories a day: what nobody was sent never takes the room of what is.
 func TestTheAIOpensOnlySoManyStoriesADayAtEachLevel(t *testing.T) {
 	e, src, _ := storyEnv(t)

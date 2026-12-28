@@ -357,7 +357,7 @@ type HabitUse struct {
 // Link ties what is seen now to who is behind it.
 type Link struct {
 	Kind     string     `json:"kind"`
-	Key      string     `json:"key"`   // LinkVPN: the office address; LinkSigned: source and account
+	Key      string     `json:"key"`   // LinkVPN: the office address; LinkSigned: source and account; LinkWas: the office address and Since
 	Value    netip.Addr `json:"value"` // the address the person came from
 	Who      string     `json:"who"`
 	SourceID string     `json:"source_id"`
@@ -371,6 +371,7 @@ type Link struct {
 const (
 	LinkVPN    = "vpn"
 	LinkSigned = "signed"
+	LinkWas    = "vpnwas" // who had an office address before, from Since to At: what the AI finds is read after it happened
 )
 
 // Hold is an event that waits, because what follows can explain it.

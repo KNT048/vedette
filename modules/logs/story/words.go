@@ -76,12 +76,6 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 		}
 	}
 
-	for _, in := range []netip.Addr{a.computer, r.Assigned} {
-		if in.IsValid() && !e.public(in) && len(s.State.Pool) < MaxSources && !slices.Contains(s.State.Pool, in) {
-			s.State.Pool = append(s.State.Pool, in)
-		}
-	}
-
 	text := StepText(joined, e.w)
 	switch {
 	case a.two:

@@ -158,13 +158,11 @@ func (e *Engine) noticedActor(r *Row) actor {
 		}
 	case r.From.IsValid():
 		a.addr = signature.ActorAddr(r.From)
-		if v := e.link(LinkVPN, linkAddr(r.From), r.At, signedLife); v != nil && !r.At.Before(v.Since) {
+		if v := e.hadThen(r.From, r.At); v != nil {
 			a.computer, a.addr = r.From, v.Value
 			if a.who == "" {
 				a.who, a.account = v.Who, v.Who
 			}
-		} else if s := e.gaveTo(r.From, r.At); s != nil {
-			a.computer, a.addr = r.From, signature.ActorAddr(s.Address)
 		}
 	}
 	switch {
@@ -177,21 +175,6 @@ func (e *Engine) noticedActor(r *Row) actor {
 		a.key = accountKey(a.who, aboutSource(r))
 	}
 	return a
-}
-
-// gaveTo is the live story of the person a VPN had given an office address at that time, the latest begun of several, or nil. The session
-// itself can be over by the time the lines are read, and the address somebody else's.
-func (e *Engine) gaveTo(in netip.Addr, at time.Time) *Story {
-	var found *Story
-	for _, s := range e.stories {
-		if s.Kind != KindActor || !s.Address.IsValid() || !slices.Contains(s.State.Pool, in) || at.Before(s.First) || at.Sub(s.Last) > adminLife {
-			continue
-		}
-		if found == nil || s.First.After(found.First) || s.First.Equal(found.First) && s.ID < found.ID {
-			found = s
-		}
-	}
-	return found
 }
 
 // Whom is whom the finding of a row is about, as its story names them: through a VPN, the address they came from and, for a line that

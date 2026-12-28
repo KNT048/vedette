@@ -165,6 +165,13 @@ func TestWhatCameThroughAVPNAddressIsOfWhoHadItThen(t *testing.T) {
 	if got := e.notice(finding("run-2", "data_leaving", "high", now)); got.Outcome != OutcomeTold || got.Who != "carol" || got.Story == rules {
 		t.Errorf("of the second: %+v", got)
 	}
+	// carol, who did nothing an incident is about, is not the first one either once somebody else has the address
+	e.advance(time.Minute)
+	e.tunnel(gate, "dave", "192.0.2.44", vpnPool)
+	e.storyStep()
+	if got := e.notice(finding("run-3", "malware", "high", now)); got.Outcome != OutcomeTold || got.Who != "carol" || got.Story == rules {
+		t.Errorf("of the second, after a third: %+v", got)
+	}
 }
 
 // With no VPN session known, a finding is about the address of its line.

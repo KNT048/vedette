@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/modules/logs/signature"
@@ -464,8 +465,12 @@ func (e *Engine) link(kind, key string, at time.Time, life time.Duration) *Link 
 
 // linkGroup names the links that are looked up together.
 func linkGroup(l *Link) groupKey {
-	if l.Kind == linkAdmin {
+	switch l.Kind {
+	case linkAdmin:
 		return groupKey{l.Kind, l.SourceID}
+	case LinkWas:
+		pool, _, _ := strings.Cut(l.Key, "|")
+		return groupKey{l.Kind, pool}
 	}
 	return groupKey{l.Kind, l.SourceID + "|" + l.Who}
 }

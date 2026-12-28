@@ -6,7 +6,7 @@
 -- device or by whoever talked to it. draw is a random number that
 -- decides what gives way when the room of a source is full, so that the writer of the lines cannot. At most 4,000 rows, 30 days, 7 while
 -- nobody looks (the purge). logs_news_had keeps the keys taken in for three days, so that none is counted twice. logs_link.since is when a VPN
--- gave the person the address: an earlier line from it is somebody else's. Add-only: an older binary ignores the tables and the column. No Down section.
+-- gave the person the address: an earlier line from it is somebody else's (the kind vpnwas keeps who had it before, from since to at). Add-only: an older binary ignores the tables and the column. No Down section.
 CREATE TABLE logs_news (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     key       TEXT    NOT NULL UNIQUE CHECK (length(key) BETWEEN 1 AND 400),

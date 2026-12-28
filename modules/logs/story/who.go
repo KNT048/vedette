@@ -181,10 +181,36 @@ func (e *Engine) assign(pool, outside netip.Addr, r *Row) {
 		return
 	}
 	since := r.At
-	if old, ok := e.links.get(linkKey{LinkVPN, linkAddr(pool)}); ok && old.Who == r.Who && old.Value == outside {
-		since = old.Since
+	if old, ok := e.links.get(linkKey{LinkVPN, linkAddr(pool)}); ok {
+		if old.Who == r.Who && old.Value == outside {
+			since = old.Since
+		} else {
+			e.ended(old, r.At)
+		}
 	}
 	e.setLink(Link{Kind: LinkVPN, Key: linkAddr(pool), Value: outside, Who: r.Who, SourceID: r.SourceID, At: r.At, Since: since}, true)
+}
+
+// ended keeps who had an office address until a time.
+func (e *Engine) ended(l *Link, until time.Time) {
+	if l.Kind == LinkVPN && !l.Since.IsZero() && !until.Before(l.Since) {
+		e.setLink(Link{Kind: LinkWas, Key: l.Key + "|" + l.Since.UTC().Format(time.RFC3339Nano), Value: l.Value, Who: l.Who, SourceID: l.SourceID,
+			At: until, Since: l.Since}, true)
+	}
+}
+
+// hadThen is who had an office address of a VPN at a time: the session that is on, else the one that was on then; nil for nobody.
+func (e *Engine) hadThen(pool netip.Addr, at time.Time) *Link {
+	if v := e.link(LinkVPN, linkAddr(pool), at, signedLife); v != nil && !at.Before(v.Since) {
+		return v
+	}
+	var found *Link
+	for _, l := range e.groups[groupKey{LinkWas, linkAddr(pool)}] {
+		if !at.Before(l.Since) && !at.After(l.At) && (found == nil || l.Since.After(found.Since)) {
+			found = l
+		}
+	}
+	return found
 }
 
 // signedOut ends the sessions of the account on the source, or the one of the address the line names.
@@ -196,6 +222,7 @@ func (e *Engine) signedOut(r *Row) {
 	for _, kind := range []string{LinkSigned, LinkVPN} {
 		for _, l := range e.liveLinks(groupKey{kind, group}, r.At, signedLife) {
 			if !r.From.IsValid() || l.Value == actorAddr(r.From) || strings.HasSuffix(l.Key, linkAddr(r.From)) {
+				e.ended(l, r.At)
 				e.dropLink(l)
 			}
 		}

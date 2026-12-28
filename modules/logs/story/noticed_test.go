@@ -220,11 +220,13 @@ func TestWhatCameThroughAVPNIsOfItsPersonAfterTheSession(t *testing.T) {
 		joins string // the address of the story it joins, "" none
 	}{
 		"they are gone":                     {[]Row{out}, mins(6), outside},
-		"a line of the same hour":           {[]Row{out}, mins(40), outside},
-		"much later":                        {[]Row{out}, hour(5), ""},
+		"after they left":                   {[]Row{out}, mins(20), ""},
+		"they signed in again":              {[]Row{vpn(mins(30), "anna", outside)}, mins(6), outside},
 		"before they came":                  {[]Row{out}, -hour(2), ""},
 		"somebody else has it now":          {[]Row{out, vpn(mins(30), "ben", outside2)}, mins(6), outside},
-		"a line of somebody else's session": {[]Row{out, vpn(hour(2), "ben", outside2)}, hour(2) + mins(5), outside2},
+		"a line of somebody else's session": {[]Row{out, vpn(mins(30), "ben", outside2)}, mins(35), outside2},
+		"of the second of three":            {[]Row{out, vpn(mins(30), "ben", outside2), vpn(mins(60), "carol", "192.0.2.44")}, mins(35), outside2},
+		"given on without a sign-out":       {[]Row{vpn(mins(30), "ben", outside2)}, mins(20), outside},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t).feed(refused(-mins(1), "fw", "vpn", "anna", outside, 6), vpn(0, "anna", outside),

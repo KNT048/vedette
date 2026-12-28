@@ -160,6 +160,7 @@ type Ops struct {
 
 	links      *linkclass.Classifier // which links are cards (netstate.go), by the kernel's facts
 	installing *atomic.Bool          // true while os.install runs (shared with Deps.Installing so a test can raise it)
+	proxyMu    sync.Mutex            // one proxy.set at a time (it takes no shared write lock)
 	tzMu       sync.Mutex            // one os.timezone.set at a time (it takes no shared write lock)
 	boxAgentMu sync.Mutex            // one box_agent.check at a time (it takes no shared write lock)
 
@@ -444,7 +445,7 @@ func (o *Ops) Commands() []server.Command {
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
 		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),
-		o.cmdBoxAgentCheck(),
+		o.cmdBoxAgentCheck(), o.cmdProxySet(),
 		o.cmdGreenboneUp(), o.cmdGreenboneDown(), o.cmdGreenboneSyncFeed(),
 	}
 }
@@ -452,7 +453,7 @@ func (o *Ops) Commands() []server.Command {
 // Readers are the state endpoints of this part, for server.Options.Readers.
 func (o *Ops) Readers() server.Readers {
 	return server.Readers{
-		OS: o.readOS, Time: o.readTime, Backups: o.readBackups, Net: o.readNet, Containers: o.readContainers, Host: o.readHost, Packages: o.readPackages, Ports: o.readPorts, HPTouches: o.readHPTouches,
+		OS: o.readOS, Time: o.readTime, Proxy: o.readProxy, Backups: o.readBackups, Net: o.readNet, Containers: o.readContainers, Host: o.readHost, Packages: o.readPackages, Ports: o.readPorts, HPTouches: o.readHPTouches,
 		BackupContent: o.backupContent, ExportContent: o.exportContent, ZapReport: o.zapReport,
 	}
 }
@@ -550,6 +551,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	// the containers' AppArmor profile, loaded when the kernel lacks it: beside startHP, joined before READY, never blocks
 	aaDone := make(chan struct{})
 	go func() { defer close(aaDone); o.ensureAppArmor(ctx) }()
+	o.proxyAtStart(ctx)
 	hpReady := o.startHP(ctx) // before recoverNet: a revert at start re-applies the decoys into it
 	<-aaDone                  // within startHP's share of the start budget: 20 s < 120 s (vedette-host.service)
 	o.recoverNet(ctx)

@@ -16,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -172,6 +173,8 @@ type Config struct {
 	// save and at every connection (loopback and core's own interfaces are refused on every port). known=false or nil:
 	// those ports are refused on every address.
 	BoxAddrs func() (addrs []netip.Addr, known bool)
+	// Proxy is the box's proxy (nil: none): cloud profiles, the CVE news and the reference pages go through it.
+	Proxy *outproxy.Router
 	// SelfAddrs lists more addresses that are Vedette itself (the honeypot's decoys): no profile there on any port. nil: none.
 	SelfAddrs func() []netip.Addr
 	// Facts is what the box knows about a CVE and the devices it matches (feeds, findings, inventory), read through the ports of
@@ -342,7 +345,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), logWake: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), logWake: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock, cfg.Proxy), refs: newRefFetcher(systemResolve, nil, cfg.Proxy), started: cfg.Clock()}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)
@@ -438,7 +441,7 @@ func (s *Service) settleBudget(ctx context.Context, sn *snapshot) error {
 
 // own is where the self-connection rule reads the addresses of Vedette itself.
 func (s *Service) own() provider.OwnSources {
-	return provider.OwnSources{Machine: s.cfg.BoxAddrs, Self: s.cfg.SelfAddrs}
+	return provider.OwnSources{Machine: s.cfg.BoxAddrs, Self: s.cfg.SelfAddrs, Via: s.cfg.Proxy}
 }
 
 // build makes the meter and the router of a snapshot and publishes it.

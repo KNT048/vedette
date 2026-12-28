@@ -1,6 +1,7 @@
 // API types of the core module, derived from the Zod contract (contract.ts), not declared by hand.
 import type { z } from 'zod'
 import type * as C from './contract'
+import type * as I from './internet.contract'
 import type { Role } from '@/lib/session'
 import type { ModuleId, ModuleState } from '@/lib/modules'
 
@@ -25,6 +26,9 @@ export type EmailCodeSent = z.infer<typeof C.EmailCodeSent>
 
 export type AdminUser = z.infer<typeof C.AdminUser>
 export type OidcConfig = z.infer<typeof C.OidcConfig>
+export type InternetAccess = z.infer<typeof I.InternetAccess>
+export type InternetAccessSave = z.infer<typeof I.InternetAccessSave>
+export type InternetTest = z.infer<typeof I.InternetTest>
 export type OidcSave = z.infer<typeof C.OidcSave>
 export type OidcStart = z.infer<typeof C.OidcStart>
 /** The answer of POST /auth/login; preview_code exists only in the sample build (the mock shows the emailed code on screen). */

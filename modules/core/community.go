@@ -25,6 +25,7 @@ import (
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/core/netguard"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
 	"github.com/knt048/vedette/internal/release"
@@ -150,7 +151,8 @@ type CommunityConfig struct {
 	Clock   func() time.Time
 	Version string // the running release: box_version of a submission
 	Source  CommunitySource
-	// RelayClient posts submissions; nil: a client that reaches only public addresses on port 443, no proxy, no redirect.
+	Proxy   *outproxy.Router // the box's proxy (nil: none), for the two clients below when they are nil
+	// RelayClient posts submissions; nil: a client that reaches only public addresses on port 443, no redirect.
 	RelayClient *http.Client
 	// FeedClient downloads the feed; nil: the release download client (github.com and its asset hosts only).
 	FeedClient *http.Client
@@ -179,10 +181,10 @@ func NewCommunity(c CommunityConfig) (*Community, error) {
 		c.Clock = time.Now
 	}
 	if c.RelayClient == nil {
-		c.RelayClient = relayClient()
+		c.RelayClient = relayClient(c.Proxy)
 	}
 	if c.FeedClient == nil {
-		c.FeedClient = newReleaseClient()
+		c.FeedClient = newReleaseClient(c.Proxy)
 	}
 	if c.FeedBase == "" {
 		c.FeedBase = DefaultFeedBase
@@ -221,12 +223,20 @@ func relayDial(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-func relayClient() *http.Client {
+// relayTrust: the built-in relay is a site written in the product, an administrator's relay is a typed address.
+func relayTrust(host string) outproxy.Trust {
+	if DefaultRelayURL != "" && host == strings.TrimPrefix(DefaultRelayURL, "https://") {
+		return outproxy.Written
+	}
+	return outproxy.Typed
+}
+
+func relayClient(via *outproxy.Router) *http.Client {
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: relayDial}
 	return &http.Client{
 		Timeout: relayTimeout,
-		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 20 * time.Second,
-			MaxIdleConns: 1, IdleConnTimeout: 30 * time.Second, ForceAttemptHTTP2: true},
+		Transport: via.Wrap(&http.Transport{DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 20 * time.Second,
+			MaxIdleConns: 1, IdleConnTimeout: 30 * time.Second, ForceAttemptHTTP2: true}, relayTrust),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, // a redirect is an answer, never followed
 	}
 }

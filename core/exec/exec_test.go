@@ -582,3 +582,36 @@ func TestRunWatchSeesWhatIsKept(t *testing.T) {
 		t.Fatalf("watched %q, err %v", only.String(), err)
 	}
 }
+
+// ProxyEnv is asked at every run, sees the argv, and may give the proxy's variables only.
+func TestRunProxyEnv(t *testing.T) {
+	b := testBinary(t, nil, 0)
+	var give []string
+	b.ProxyEnv = func([]string) []string { return give }
+	r := newRunner(t, b)
+	for _, tc := range []struct {
+		env []string
+		ok  bool
+	}{
+		{nil, true}, {[]string{"https_proxy=http://u:p@10.0.0.5:3128", "no_proxy=localhost"}, true}, {[]string{"SSL_CERT_DIR=/var/lib/x"}, true},
+		{[]string{"LD_PRELOAD=/x"}, false}, {[]string{"PATH=/x"}, false}, {[]string{"https_proxy=a\nb"}, false}, {[]string{"SSL_CERT_DIR=x"}, false},
+		{[]string{"no_proxy=a", "no_proxy=b"}, false},
+	} {
+		give = tc.env
+		res, err := r.Run(deadline(t, 10*time.Second), "helper", helperArgs("env"), nil)
+		if (err == nil) != tc.ok {
+			t.Fatalf("%q: %v", tc.env, err)
+		}
+		if err != nil {
+			if strings.Contains(err.Error(), "/x") {
+				t.Errorf("the refusal holds the value: %v", err)
+			}
+			continue
+		}
+		for _, e := range tc.env {
+			if !strings.Contains(string(res.Stdout), e) {
+				t.Errorf("%q did not reach the program: %s", e, res.Stdout)
+			}
+		}
+	}
+}

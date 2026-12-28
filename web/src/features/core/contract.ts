@@ -2,6 +2,7 @@
 // UI types are derived from the schema here (types.ts).
 import { z } from 'zod'
 import { defineEndpoints } from '@/lib/contract'
+import { InternetAccess, InternetAccessSave, InternetTest } from './internet.contract'
 import { ConnectionKind, KIND_AUTH } from '@/lib/connections'
 
 const ts = z.iso.datetime()
@@ -548,6 +549,10 @@ export const endpoints = defineEndpoints([
     params: id, body: z.object({ role: Role.optional(), disabled: z.boolean().optional() }), response: z.object({ user: AdminUser }) },
   { method: 'post', path: '/core/users/{id}/reset-password', summary: 'Reset password: temporary password once (changed at first sign-in, expires after 72 hours), ends all of that user\'s sessions', stories: ['S-CORE-3'], role: 'admin', params: id, response: z.object({ temp_password: z.string() }) },
   { method: 'post', path: '/core/users/{id}/2fa/reset', summary: 'Reset two-step sign-in for a user who lost the phone or mailbox: turns it off and writes an audit entry (an administrator cannot reset their own)', stories: ['S-CORE-3'], role: 'admin', params: id, response: Ok },
+  // Internet access
+  { method: 'get', path: '/core/internet', summary: 'How the box reaches the Internet: directly or through a proxy (the password is never returned)', stories: ['S-CORE-8'], role: 'admin', response: InternetAccess },
+  { method: 'put', path: '/core/internet', summary: 'Set or remove the proxy; it applies at once to every download of the box, and the data sources that could not connect are tried again now', stories: ['S-CORE-8'], role: 'admin', body: InternetAccessSave, response: InternetAccess },
+  { method: 'post', path: '/core/internet/test', summary: 'Try to reach the sites the box needs with these settings, without saving them', stories: ['S-CORE-8'], role: 'admin', body: InternetAccessSave, response: InternetTest },
   { method: 'get', path: '/core/oidc', summary: 'OIDC sign-in settings (secret shows only the last 4 characters)', stories: ['S-CORE-3'], role: 'admin', response: OidcConfig },
   { method: 'put', path: '/core/oidc', summary: 'Save OIDC settings', stories: ['S-CORE-3'], role: 'admin', body: OidcSave, response: OidcConfig },
   { method: 'post', path: '/core/oidc/test', summary: 'Try reading the IdP discovery document', stories: ['S-CORE-3'], role: 'admin', response: OidcTest },

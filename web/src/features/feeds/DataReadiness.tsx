@@ -6,6 +6,7 @@ import { Chip } from '@/components/common/StatusChip'
 import { fmtDateTime, fmtTime } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useReadiness } from './api'
+import { InternetNotice } from './InternetNotice'
 import type { Readiness, ReadinessFeed } from './types'
 
 /**
@@ -66,6 +67,7 @@ export function ReadinessBody({ readiness }: { readiness: Readiness }) {
   const pct = readiness.total ? Math.round((readiness.settled / readiness.total) * 100) : 100
   return (
     <div className="grid gap-3">
+      <InternetNotice down={readiness.internet} className="mb-0" />
       <div className="grid gap-1">
         <p className="text-sm font-medium">{t('readiness.progress', { settled: readiness.settled, total: readiness.total })}</p>
         <div role="progressbar" aria-label={t('readiness.title')} aria-valuemin={0} aria-valuemax={readiness.total} aria-valuenow={readiness.settled}
@@ -73,9 +75,10 @@ export function ReadinessBody({ readiness }: { readiness: Readiness }) {
           <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
         </div>
       </div>
-      {readiness.waiting.length ? <FeedList title={t('readiness.waiting')} items={readiness.waiting} /> : null}
+      {/* cut off, every source waits for the same thing and every failure says it again: the notice above is the whole story */}
+      {readiness.waiting.length && !readiness.internet ? <FeedList title={t('readiness.waiting')} items={readiness.waiting} /> : null}
       {readiness.background.length ? <FeedList title={t('readiness.background')} items={readiness.background} /> : null}
-      {readiness.recent.length ? (
+      {readiness.recent.length && !readiness.internet ? (
         <div className="grid gap-1">
           <h3 className="text-meta font-medium text-muted">{t('readiness.recent')}</h3>
           <ul aria-live="polite" className="grid gap-0.5 font-mono text-caption">

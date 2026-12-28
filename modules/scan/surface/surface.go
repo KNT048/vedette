@@ -45,6 +45,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/wordlist"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -153,8 +154,9 @@ type Config struct {
 	// Dial opens every connection to a target (the port scan, the pages, the TLS handshakes); nil: a net.Dialer. Tests pass an
 	// in-memory one.
 	Dial     func(ctx context.Context, network, address string) (net.Conn, error)
-	Resolver Resolver     // nil: net.DefaultResolver
-	CT       *http.Client // the certificate-transparency search; nil: a client that verifies TLS and follows no redirect
+	Proxy    *outproxy.Router // the box's proxy (nil: none): the search in the public certificate logs only, never a probe of a target
+	Resolver Resolver         // nil: net.DefaultResolver
+	CT       *http.Client     // the certificate-transparency search; nil: a client that verifies TLS and follows no redirect
 	Log      *slog.Logger
 }
 
@@ -183,7 +185,7 @@ func New(cfg Config) (*Scanner, error) {
 	if s.ct == nil {
 		s.ct = &http.Client{
 			Timeout:       ctTimeout,
-			Transport:     http.DefaultTransport.(*http.Transport).Clone(), //nolint:forcetypeassert // the standard library's own type
+			Transport:     cfg.Proxy.Wrap(http.DefaultTransport.(*http.Transport).Clone(), outproxy.Always(outproxy.Written)), //nolint:forcetypeassert // the standard library's own type
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}

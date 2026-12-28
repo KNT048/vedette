@@ -19,6 +19,7 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/logexport"
 	"github.com/knt048/vedette/core/modreg"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/pki"
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
@@ -54,6 +55,7 @@ type deps struct {
 	DB      *store.DB
 	LogsDB  *store.DB // logs.db: the received lines and their counters, a database of its own (modules/logs)
 	Reg     *modreg.Registry
+	Proxy   *outproxy.Router // the box's own way to the Internet when the network has only a proxy (core/outproxy); nil in tests: direct
 	Secrets *secrets.Store
 	Audit   *audit.Log
 	Clock   func() time.Time
@@ -80,12 +82,13 @@ type deps struct {
 	// ConnReader lists and calls the read tools of the connections (core/conn/read). The ai module is given this and nothing
 	// else of core/conn: not the *conn.Service and not the writer, which only response gets. nil when there is no Conn.
 	ConnReader *read.Reader
-	Logs       *logexport.Registry   // the sources of /core/logs/export (INV-13): core adds "audit", registerLogSources the rest
-	Core       *core.APIHandlers     // core's own operations (sign-in, account, users, setup, audit, general settings)
-	Runs       *corerun.Manager      // every engine's runs (core/run): the queue per lane, restart recovery, the Runs tab
-	Schedules  *schedule.Service     // every schedule a person can set (core/schedule): owners register on it, its ticker starts what comes due
-	OS         *core.OSHandlers      // operating system updates and the backup download, on top of vedette-host
-	Network    *core.NetworkHandlers // Box network (S-CORE-8, routes of the host module) on top of vedette-host
+	Logs       *logexport.Registry    // the sources of /core/logs/export (INV-13): core adds "audit", registerLogSources the rest
+	Core       *core.APIHandlers      // core's own operations (sign-in, account, users, setup, audit, general settings)
+	Runs       *corerun.Manager       // every engine's runs (core/run): the queue per lane, restart recovery, the Runs tab
+	Schedules  *schedule.Service      // every schedule a person can set (core/schedule): owners register on it, its ticker starts what comes due
+	OS         *core.OSHandlers       // operating system updates and the backup download, on top of vedette-host
+	Internet   *core.InternetHandlers // Settings > Internet access: the box's proxy, kept by vedette-host
+	Network    *core.NetworkHandlers  // Box network (S-CORE-8, routes of the host module) on top of vedette-host
 	// HostSocket is the unix socket of vedette-host ("" = this install has none: every OS endpoint answers 409 not_appliance).
 	// DataDir is core_data, the directory of the database file; KeyPath the master key file: both feed the snapshots of host-api 6.11.
 	HostSocket, DataDir, KeyPath string

@@ -10,7 +10,7 @@ const T = { timeout: 5000 }
 const feed = (i: number, state: ReadinessFeed['state'] = 'queued'): ReadinessFeed => ({ id: `f${i}`, name: `Source ${i}`, state, note: null, next_at: null })
 
 function readiness(r: Partial<Readiness>) {
-  server.use(http.get('*/api/v1/feeds/readiness', () => HttpResponse.json({ ready: false, ready_at: null, total: 12, settled: 2, waiting: [], background: [], recent: [], ...r })))
+  server.use(http.get('*/api/v1/feeds/readiness', () => HttpResponse.json({ ready: false, ready_at: null, total: 12, settled: 2, waiting: [], background: [], recent: [], internet: null, ...r })))
 }
 
 describe('Data readiness panel', () => {

@@ -16,6 +16,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/auth"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 )
@@ -29,6 +30,7 @@ type Deps struct {
 	Log     *slog.Logger
 	Clock   func() time.Time  // nil: time.Now
 	Zone    orgtime.Source    // the organization's time zone of the dates in messages (orgtime); nil: UTC
+	Proxy   *outproxy.Router  // the box's proxy (nil: none) for an identity provider on the Internet
 	IDPBase http.RoundTripper // nil: the default transport; tests pass the httptest TLS server's
 }
 
@@ -64,7 +66,7 @@ func New(d Deps) (*Service, error) {
 		d.Clock = time.Now
 	}
 	if d.IDPBase == nil {
-		d.IDPBase = http.DefaultTransport.(*http.Transport).Clone()
+		d.IDPBase = d.Proxy.Wrap(http.DefaultTransport.(*http.Transport).Clone(), outproxy.Always(outproxy.Typed)) // an identity provider may be inside the network
 	}
 	return &Service{db: d.DB, secrets: d.Secrets, auth: d.Auth, audit: d.Audit, log: d.Log, now: d.Clock, zone: d.Zone, client: newClient(d.IDPBase), base: d.IDPBase, limit: newLimiter(d.Clock), triedAt: d.Clock()}, nil
 }
@@ -104,6 +106,9 @@ func (s *Service) Test(ctx context.Context, actor string) (Endpoints, error) {
 func publicReason(err error) string {
 	msg := err.Error()
 	var x509Err *tls.CertificateVerificationError
+	if e := outproxy.Reason(err); e != nil {
+		return strings.TrimSuffix(e.Msg, ".")
+	}
 	switch {
 	case errors.As(err, &x509Err) || strings.Contains(msg, "x509:"):
 		return "the box does not trust the identity provider's certificate (an internal CA? paste it under Identity provider CA certificate)"

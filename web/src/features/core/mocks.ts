@@ -23,7 +23,7 @@ import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
 import { COMMUNITY_EXAMPLE, COMMUNITY_IDENTITY_EXAMPLE } from './communityExample'
-import type { AccountSession, AdminUser, BoxBackup, BoxStatus, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
+import type { AccountSession, AdminUser, BoxBackup, BoxStatus, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState, InternetAccess, InternetAccessSave } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -367,6 +367,13 @@ const accountHandlers = [
 
 // ---------- Users, OIDC ----------
 interface OidcStored { issuer: string; client_id: string; secret: string; scopes: string; groups_claim: string; default_role: Role | null; role_map: { group: string; role: Role }[]; /** Pinned when an administrator saves, from the address they used */ redirect_uri?: string; /** extra CA certificates for this IdP */ ca_pem?: string }
+type InternetStored = Omit<InternetAccessSave, 'password'> & { password: string; changed_at: string | null }
+const INTERNET_DIRECT: InternetStored = { on: false, host: '', port: 0, username: '', password: '', bypass: [], ca_pem: '', changed_at: null }
+const internetStore = collection<InternetStored>('internet', () => INTERNET_DIRECT)
+const internetView = (): InternetAccess => {
+  const { password, ...c } = internetStore.get()
+  return { ...c, available: true, password_saved: !!password, ca_certs: [], changed_by: c.changed_at ? 'admin@example.com' : null }
+}
 const oidcStore = collection<OidcStored>('oidc_config', () => ({ issuer: '', client_id: '', secret: '', scopes: 'openid email profile', groups_claim: 'groups', default_role: null, role_map: [] }))
 const oidcView = (): OidcConfig => {
   const c = oidcStore.get()
@@ -482,6 +489,29 @@ const usersHandlers = [
     sessionsStore.update((all) => { const n = { ...all }; delete n[target.id]; return n })
     audit('user.password_reset', target.email)
     return HttpResponse.json({ temp_password: temp })
+  }),
+
+  // Internet access: the preview box reaches everything directly; a proxy whose name starts with "bad" does not answer.
+  http.get(`${API}/core/internet`, () => guard('admin') ?? HttpResponse.json(internetView())),
+  http.put(`${API}/core/internet`, async ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const b = (await body<InternetAccessSave>(request)) as InternetAccessSave
+    const cur = internetStore.get()
+    const same = b.host === cur.host && b.port === cur.port && b.username === cur.username
+    if (b.on && !b.host) return fail(400, 'invalid_proxy', 'Enter the proxy\'s name or IP address.', { field: 'host' })
+    if (b.on && !b.port) return fail(400, 'invalid_proxy', 'The port is a number from 1 to 65535 (often 3128 or 8080).', { field: 'port' })
+    if (b.on && b.password === undefined && cur.password && b.username && !same) return fail(400, 'password_required', 'Enter the proxy password again: the saved one belongs to another proxy or user name.', { field: 'password' })
+    internetStore.set(b.on ? { ...b, password: b.password ?? cur.password, changed_at: nowIso() } : INTERNET_DIRECT)
+    audit(b.on ? 'core.proxy_set' : 'core.proxy_removed', b.on ? `${b.host}:${b.port}` : `${cur.host}:${cur.port}`)
+    return HttpResponse.json(internetView())
+  }),
+  http.post(`${API}/core/internet/test`, async ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const b = (await body<InternetAccessSave>(request)) as InternetAccessSave
+    if (b.on && b.host.startsWith('bad')) return HttpResponse.json({ ok: false, cause: { code: 'proxy_unreachable', message: `The proxy ${b.host}:${b.port} does not answer. Check its address, and that this box may connect to it.` }, opens_encrypted: null, sites: [] })
+    return HttpResponse.json({ ok: true, cause: null, opens_encrypted: null, sites: [{ host: 'www.cisa.gov', use: 'CISA KEV', ok: true, error: null }, { host: 'github.com', use: 'Software updates', ok: true, error: null }, { host: 'ghcr.io', use: 'Container images of the updates', ok: true, error: null }] })
   }),
 
   http.get(`${API}/core/oidc`, () => {

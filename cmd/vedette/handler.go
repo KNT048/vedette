@@ -40,6 +40,7 @@ type handler struct {
 	*authoidc.OIDCHandlers
 	*core.OSHandlers
 	*core.NetworkHandlers
+	*core.InternetHandlers
 	*inventory.Handlers
 	*agentintake.IntakeHandlers
 	*agentintake.WazuhHandlers
@@ -78,6 +79,7 @@ func newHandler(ctx context.Context, d deps) handler {
 		OIDCHandlers:     authoidc.NewHandlers(d.OIDC),
 		OSHandlers:       d.OS,
 		NetworkHandlers:  d.Network,
+		InternetHandlers: d.Internet,
 		Handlers:         inventory.NewHandlers(d.Inventory),
 		IntakeHandlers:   agentintake.NewIntakeHandlers(d.AgentIntake),
 		WazuhHandlers:    agentintake.NewWazuhHandlers(d.AgentIntake),

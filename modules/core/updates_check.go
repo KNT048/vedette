@@ -27,6 +27,7 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
 	"github.com/knt048/vedette/host/api"
@@ -101,7 +102,7 @@ func (u *updCheck) init(c OSConfig, now time.Time) error {
 		return fmt.Errorf("core: release base %q is not a plain URL", u.base)
 	}
 	if u.client == nil {
-		u.client = newReleaseClient()
+		u.client = newReleaseClient(c.Proxy)
 	}
 	if u.trust == nil {
 		u.trust = release.Embedded
@@ -165,15 +166,15 @@ func testBase(b string) (string, bool) {
 	return b, true
 }
 
-// newReleaseClient is the client of the update check: explicit timeouts, no environment proxy, and redirects only over
+// newReleaseClient is the client of the update check: explicit timeouts, the box's proxy when one is set (never the environment's), and redirects only over
 // https to the GitHub hosts PRIVACY.md flow 6 names (a release download is redirected to a GitHub file host).
-func newReleaseClient() *http.Client {
+func newReleaseClient(via *outproxy.Router) *http.Client {
 	return &http.Client{
 		Timeout: fetchTimeout,
-		Transport: &http.Transport{
+		Transport: via.Wrap(&http.Transport{
 			TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 20 * time.Second,
 			MaxIdleConns: 2, IdleConnTimeout: 30 * time.Second, ForceAttemptHTTP2: true,
-		},
+		}, outproxy.Always(outproxy.Written)),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
@@ -570,6 +571,9 @@ func unreachableReason(err error) string {
 	var ne net.Error
 	var dns *net.DNSError
 	var cert *tls.CertificateVerificationError
+	if e := outproxy.Reason(err); e != nil {
+		return strings.TrimSuffix(e.Msg, ".")
+	}
 	switch {
 	case errors.As(err, &dns):
 		return "its name could not be looked up (DNS)"

@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"time"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // HoldHookTest takes the one place for a hook test and returns the function that gives it back, so a test can make the next one wait.
@@ -81,10 +83,10 @@ func (s *Service) HoldProfileBudget(profileID string, profileCap, tokens int) (r
 func (s *Service) SetPageServer(srv *httptest.Server, resolve func(context.Context, string) ([]netip.Addr, error)) {
 	f := newRefFetcher(resolve, func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
-	})
+	}, nil)
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	tr := f.client.Transport.(*http.Transport)
+	tr := f.client.Transport.(*outproxy.Transport).Direct()
 	tr.TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 	tr.TLSClientConfig.RootCAs = pool
 	s.refs = f

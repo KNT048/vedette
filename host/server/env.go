@@ -13,7 +13,8 @@ const debianFrontend = "DEBIAN_FRONTEND=noninteractive"
 
 // NewCommandRunner builds the one exec.Runner commands use for child processes. Every binary it
 // gets runs with exactly PATH, LANG=C and DEBIAN_FRONTEND=noninteractive, no shell, from "/".
-// A binary that sets its own Env is rejected: the environment is not the command's to choose.
+// A binary that sets its own Env is rejected: the environment is not the command's to choose. The one addition is the box's proxy, for
+// the binaries that download (vexec.Binary.ProxyEnv).
 func NewCommandRunner(log *slog.Logger, bins ...vexec.Binary) (*vexec.Runner, error) {
 	for i := range bins {
 		if len(bins[i].Env) != 0 {

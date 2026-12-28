@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 type seen struct {
@@ -315,12 +317,12 @@ func TestDeadlineAndErrorsDoNotLeakQuery(t *testing.T) {
 
 func TestNewClientHasTimeouts(t *testing.T) {
 	t.Parallel()
-	c := NewClient(0)
-	tr, _ := c.Transport.(*http.Transport)
-	if c.Timeout != DefaultFetchTimeout || tr == nil || tr.TLSHandshakeTimeout == 0 || tr.ResponseHeaderTimeout == 0 {
+	c := NewClient(0, nil)
+	tr := c.Transport.(*outproxy.Transport).Direct()
+	if c.Timeout != DefaultFetchTimeout || tr.TLSHandshakeTimeout == 0 || tr.ResponseHeaderTimeout == 0 {
 		t.Fatalf("%+v %+v", c, tr)
 	}
-	if NewClient(5*time.Second).Timeout != 5*time.Second {
+	if NewClient(5*time.Second, nil).Timeout != 5*time.Second {
 		t.Error("custom timeout ignored")
 	}
 }

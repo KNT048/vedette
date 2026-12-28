@@ -964,6 +964,19 @@ func encodeCoreGetCoreHealthProblemsExportResponse(response CoreGetCoreHealthPro
 	return nil
 }
 
+func encodeCoreGetCoreInternetResponse(response *CoreGetCoreInternetOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeCoreGetCoreLogsExportResponse(response CoreGetCoreLogsExportOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.WriteHeader(200)
@@ -1563,6 +1576,19 @@ func encodeCorePostCoreDataRestoreUploadResponse(response *CorePostCoreDataResto
 	return nil
 }
 
+func encodeCorePostCoreInternetTestResponse(response *CorePostCoreInternetTestOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeCorePostCoreMcpTokensResponse(response *CorePostCoreMcpTokensCreated, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
@@ -1928,6 +1954,19 @@ func encodeCorePutCoreConnectionsIDResponse(response *CorePutCoreConnectionsIDOK
 }
 
 func encodeCorePutCoreGeneralResponse(response *CorePutCoreGeneralOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeCorePutCoreInternetResponse(response *CorePutCoreInternetOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

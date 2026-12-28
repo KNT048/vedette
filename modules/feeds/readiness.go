@@ -210,6 +210,8 @@ type Readiness struct {
 	Waiting    []ReadinessFeed `json:"waiting"`
 	Background []ReadinessFeed `json:"background"`
 	Recent     []ReadinessLine `json:"recent"`
+	// Internet is set while the box cannot reach the Internet: one cause for every source that waits (cutOff).
+	Internet *InternetDown `json:"internet"`
 }
 
 // Readiness says whether the data findings need is on the box. The exploited lists and the vulnerability sources the match waits for
@@ -296,6 +298,7 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	} else if loaded.After(*at) { // that early mark: ready when the devices stopped waiting
 		out.ReadyAt = &loaded
 	}
+	out.Internet, _, _ = cutOff(rows)
 	if out.Recent, err = s.st.recentPulls(ctx, 5); err != nil {
 		return Readiness{}, err
 	}

@@ -22,6 +22,7 @@
       "body": "Only the {{role}} role can open this section. Ask an admin if you need access."
     },
     "network": "Box network",
+    "internet": "Internet access",
     "connections": "Connections",
     "title": "Settings",
     "lead": "Your organization, what Vedette watches, where alerts go and the box itself.",
@@ -56,6 +57,7 @@
       "mcp": "Let your own AI tools read Vedette.",
       "system": "Updates, backups, threat data and the sensor at a glance.",
       "network": "The box’s ports, address, mirror port and clock.",
+      "internet": "Direct, or through your network's proxy.",
       "updates": "Vedette and operating system updates.",
       "data": "Backups, restore, export and deleting data.",
       "privacy": "Everything that leaves this box, and your switches for it.",
@@ -77,6 +79,7 @@
       "mcp": "model context protocol tokens claude tools",
       "system": "status health overview version uptime disk",
       "network": "interfaces ip dhcp static dns span mirror ntp time address hostname certificate traps",
+      "internet": "proxy internet offline connection http https firewall certificate squid zscaler outbound",
       "updates": "upgrade version release patch os apt reboot rollback bundle offline",
       "data": "backup restore export logs download delete purge decryption key sample",
       "privacy": "telemetry data flows community sharing leaves",
@@ -482,6 +485,8 @@
       "core": {
         "setup": "First-run setup",
         "general": "Change general settings",
+        "proxy_set": "Set the proxy of the Internet access",
+        "proxy_removed": "Remove the proxy: connect directly",
         "os_time_zone": "Set the operating system's time zone",
         "box_agent_removed": "Stop the box's own agent that trusted an earlier certificate",
         "terms_accept": "Accept the terms of use"
@@ -1572,6 +1577,11 @@
       "bodyInfo": "Who built each package stays on the box. With a device's package list, its agent, the package reporter and the box's own read send what the package database records about who built each package: the archive the installed version comes from and that archive's host, an rpm's vendor, the version of the source package a deb was built from when it differs from the package's own, the host of the package's homepage, and the domain of its maintainer's address (only the domain: the name and the address are cut on the device). The box keeps it with the device's software and sends none of it anywhere, with one exception while an AI model can explain findings: for a package its distribution did not build whose maintainer, homepage or repository domain belongs to vendors in the CVE Program's list and whose product the box cannot tell alone, those vendors' names and those domains go with the package's name to your own AI model when it identifies software."
     },
     "peopleNote": {"title": "What the box keeps about people", "body": "Who signed in and changed what, as your logs tell it, stays on the box for a limited time; your AI model reads of it while the AI may read log lines.", "bodyInfo": "What the box keeps about people from the logs stays on the box. From the logs it receives, the box keeps a diary of sign-ins, sign-outs and changes (account, address, device and time) for 30 days, or as long as the source keeps its lines when that is less; who is behind a VPN address, and where an account last signed in from, for 72 hours; and where an account usually signs in from and who has downloaded settings or changed things before, for 90 days after it was last seen. What is new and waits for the AI watch (with a masked sample of the line when the line is not saved) is kept at most 30 days. What you answered as yours or expected (an account that signs in from an address, a computer meant to look at the others, something the AI noticed) is kept for 90 days and listed on the Logs page under Activity, Remembered answers, where you can remove it. Incidents made from all this keep the names in them. It is kept in the box's databases and leaves only as the flows above say (your AI model reading the logs, flow 3; alerts, flow 5; your SIEM, flow 7) or in a backup or export an administrator downloads."},
+    "proxyNote": {
+      "title": "A proxy sees where the box connects",
+      "body": "With a proxy set, the box's connections to the Internet go through it, and it sees the name of each site.",
+      "bodyInfo": "A proxy sees where the box connects. When you set a proxy (Settings → Internet access, or `install.sh --proxy`), the box sends the flows above through it instead of directly, except these, which never use it: scans and the check of the box's public address, your own devices and servers (connections, SIEM, Wazuh, internal AI models), email, the clock and name lookups. The proxy sees the name of each site and when, and the box's address; it cannot read the content, unless it opens encrypted connections, which needs its certificate on the box: with one saved, whoever runs the proxy can read everything sent through it, including AI requests, notifications and the keys and tokens they carry. The proxy's password is kept by the box's system helper in a file only root can read; it is sent to that proxy alone and is in no backup, export or log. A proxy adds no new recipient of its own: with none set, nothing changes."
+    },
     "signinsNote": {"title": "Who signs in where", "body": "From the log lines of the devices you added the box keeps who signed in, from which address, and which settings and accounts were changed, never a password. It stays on the box.", "bodyInfo": "For each sign-in, refused sign-in and change it reads in a log line, the box keeps the time, the account name, the address it came from, the device and what was changed (for refused sign-ins the names that were tried), never a password. It keeps this also for a source that does not save its lines. A row is kept as long as that source keeps its lines, at most 30 days; which addresses and places an account usually signs in from, and which outside addresses were part of a serious incident, 90 days after the last time; and the sign-ins you said are yours, 90 days or until you remove them (Logs, Activity, Remembered sign-ins). Everybody who can sign in to Vedette sees them in Logs, Activity. An incident keeps the names and addresses it is about for as long as the incident itself is kept. They leave the box only as incidents, through your alert channels (flow 5), to your own SIEM (flow 7), to your AI provider when the AI works on such an incident (flow 3), and in a data export an administrator downloads, which holds the incidents and the sign-ins you said are yours, not the list in Logs, Activity. They show when people work and from where: tell them if your rules ask for it."},
     "recordsNote": {"title": "What the box records about itself", "body": "The system log, the audit log and the box's warnings and errors stay on the box.", "bodyInfo": "For each action the audit log keeps the IP address it came from, how it reached the box (web, single sign-on, MCP, approval, command line, the box itself) and the session's identifier, never its token; refused requests are recorded too. These lines are kept 365 days, at most 200,000, and leave the box only when an administrator downloads the audit log CSV or the log export; they are not sent to a SIEM. The system log keeps what stopped working and when (365 days), downloadable by an administrator. Warnings and errors the box writes are kept 30 days, at most 2,000, with email addresses, URL queries and credentials removed, and are not part of any export."},
     "saysNote": {

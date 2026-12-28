@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // Limits of the identity provider's CA (INV-12).
@@ -144,8 +145,9 @@ func (s *Service) clientFor(caPEM string) *http.Client {
 	if caPEM == "" {
 		return s.client
 	}
-	t, ok := s.base.(*http.Transport)
-	if !ok {
+	switch s.base.(type) {
+	case *http.Transport, *outproxy.Transport:
+	default:
 		return s.client // a unit test's round tripper: no TLS to add roots to
 	}
 	pool, err := x509.SystemCertPool()
@@ -155,10 +157,16 @@ func (s *Service) clientFor(caPEM string) *http.Client {
 	for _, c := range certsOf(caPEM) {
 		pool.AddCert(c)
 	}
-	t = t.Clone()
-	if t.TLSClientConfig == nil {
-		t.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	own := func(t *http.Transport) {
+		if t.TLSClientConfig == nil {
+			t.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		}
+		t.TLSClientConfig.RootCAs = pool
 	}
-	t.TLSClientConfig.RootCAs = pool
+	if p, ok := s.base.(*outproxy.Transport); ok {
+		return newClient(p.With(own))
+	}
+	t := s.base.(*http.Transport).Clone() //nolint:forcetypeassert // the switch above
+	own(t)
 	return newClient(t)
 }

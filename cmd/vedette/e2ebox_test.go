@@ -334,7 +334,7 @@ func e2eOffline() func() {
 		return e2eOfflineRelease
 	}
 	e2eOfflinePrev = feedsClient
-	c := feeds.NewClient(feeds.DefaultFetchTimeout)
+	c := feeds.NewClient(feeds.DefaultFetchTimeout, nil)
 	loop := &http.Transport{Proxy: nil, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) { // feeds refuses loopback, the fake feed servers live there
 		host, _, err := net.SplitHostPort(addr)
 		if ip, perr := netip.ParseAddr(host); err != nil || perr != nil || !ip.IsLoopback() {

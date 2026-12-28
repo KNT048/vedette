@@ -122,6 +122,7 @@ function Body({ d }: { d: PrivacyState }) {
             ['packageNote', 'privacy.packageNote.body', 'privacy.packageNote.bodyInfo'],
             ['saysNote', 'privacy.saysNote.body', 'privacy.saysNote.bodyInfo'],
             ['peopleNote', 'privacy.peopleNote.body', 'privacy.peopleNote.bodyInfo'],
+            ['proxyNote', 'privacy.proxyNote.body', 'privacy.proxyNote.bodyInfo'],
             ['signinsNote', 'privacy.signinsNote.body', 'privacy.signinsNote.bodyInfo'],
             ['recordsNote', 'privacy.recordsNote.body', 'privacy.recordsNote.bodyInfo'],
             ['telemetry', 'privacy.telemetry.statement', 'privacy.telemetry.statementInfo'],

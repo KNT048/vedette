@@ -32,6 +32,7 @@
 
 ## Modifying: the runs of the log jobs (`logruns.go`, `loglimits.go`, `JobSpec.LogRun`/`Answer`, `logAllowance` in `budget.go`, `hooks_lines.go`)
 - **The AI watch, the AI check and the test of a model** (inside the module) are the callers: they queue (`queueLogRun`), claim (`claimLogRun`), finish in the Store of `RunJob` (`finishLogRun`) or retry (`retryLogRun` with `logRunCause(err)`), and ask `logAllowance` before a run, a person's before it is queued. Changing a reason code or an order changes what their pages say.
+- `ai_log_run.profile`/`model` of a run that got no answer are read by the stops (`lastTry`, `modelFailing`, `doubted`): a new way for a run to fail must name its model (`JobSpec.sentTo`).
 - **`ai_log_run`** has an export policy row (`modules/core/export_policy.go`): a new column must be added there.
 - **Every job that is not a log job**: `autoStop` moves where its scheduled runs stop (`scheduledPause`, `AutoReadState().Paused`); a share or the order of the sums changes when response plans, the automatic reading and research pause.
 - **Lines** reach a model only as `SourceLogLines` or as the result of a tool with `lines: true`; a block of log text under another source goes through the built-in checks and can stop a run.
@@ -184,7 +185,7 @@
 - **the event `logs.story.changed`**: `changedStory` in `logcheck.go` reads `story`, `rev`, `level`, `rose`, `last`, `steps`, `more_steps`, `question` by name; a renamed field queues no check and fails no build (`TestEveryEventReader` only holds the subscriber).
 - **stored results** (`ai_log_run.result`): `lookResult` and `checkResult` are read again by the page, by the next look (earlier findings) and by what is still to be handed on; renaming a field loses that for rows of the last 90 days.
 - **web** (`features/ai`, `features/logs`, `features/notify`): `LogWatch`, `LogNote`, `LogCheck` of `contract.ts`; the stop codes of `logstate.go`.
-- **health** (`ai.watch_off`, `core/health/catalogue.go`): a new stop code must be sorted in `checkWatch` and `watchEnded`.
+- **health** (`ai.watch_off`, `ai.watch_held`, `core/health/catalogue.go`): a new stop code must be sorted in `checkWatch` and `watchEnded`.
 - Changing `productTool`/`Jobs` of `search_assets`, `lookup_ioc`, `lookup_cve` changes the tools of Ask, the AI watch and the AI check.
 - `provider.Config.Own` is a `provider.OwnSources{Machine, Self}` (`OwnSources.Own(ip, port)`); `ai.Config.SelfAddrs` (the honeypot's decoys) joins `Config.BoxAddrs`.
 - `provider.HostAliasNames` and `provider.OwnHostAlias(host, port)`: `host.docker.internal` / `host.containers.internal` on a port of 8443/8444/8765/514/6514 is refused at save, update and Test (`Profile.checkOwn`, `invalid_base_url`, the shared `OwnText`); at call time the dialer refuses the resolved address; other ports stay allowed. cmd/vedette's alias resolver uses the same list.

@@ -809,7 +809,7 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 			}
 			// the further names findings also reads the line by (productid.Names), so this answer agrees with the findings
 			hit = hit || !multi && l.further != nil && l.further.Reaches(&name)
-			hit = hit && !(l.installed && l.further.Another(&name)) // a desktop app is not the server it has the name of
+			hit = hit && (!l.installed || !l.further.Another(&name)) // a desktop app is not the server it has the name of
 			switch {
 			case hit: // an exact match names its own line before a vendor-only one
 				if !slices.Contains(exact, l.assetID) {

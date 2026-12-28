@@ -118,6 +118,32 @@ func TestAnOldFindingOfAVPNSessionStillComparesByWhereItCameFrom(t *testing.T) {
 	}
 }
 
+// Somebody with a stolen password comes back through the VPN from another address and is given the same one inside: the lines of the
+// servers look alike, and it is news.
+func TestSomebodyWhoComesBackThroughTheVPNFromElsewhereIsNews(t *testing.T) {
+	e, src, gate, _ := vpnEnv(t)
+	var done Handled
+	e.svc.cfg.Handled = func(context.Context, string) (Handled, error) { return done, nil }
+	look := func(run, outside string) Told {
+		e.tunnel(gate, "bob", outside, vpnPool)
+		way := e.sent(gate, fmt.Sprintf("<14>x: user bob logged in from %s", outside))
+		return e.notice(finding(run, "takeover", "high", way, e.sent(src, fortiSignin("bob", vpnPool, true)), e.sent(src, fortiUpload(vpnPool, "1.1.1.1"))))
+	}
+	if got := look("run-1", outsider); got.Outcome != OutcomeTold || got.Who != "bob" {
+		t.Fatalf("told %+v", got)
+	}
+	e.storyStep()
+	done.Resolved = e.svc.ts()
+	e.advance(2 * time.Hour)
+	if got := look("run-2", outsider); got.Outcome != OutcomeResolved {
+		t.Errorf("from the same place: %+v", got)
+	}
+	e.advance(2 * time.Hour)
+	if got := look("run-3", "198.51.100.66"); got.Outcome != OutcomeTold {
+		t.Errorf("from another place: %+v", got)
+	}
+}
+
 // With no VPN session known, a finding is about the address of its line.
 func TestAFindingOfAnUnknownSessionIsAboutTheAddressOfItsLine(t *testing.T) {
 	e, src, p := storyEnv(t)

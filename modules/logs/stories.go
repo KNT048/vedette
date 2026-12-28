@@ -646,7 +646,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 		addr, _ = netip.ParseAddr(q.Address)
 	}
 	if a.Answer == story.AnswerYes && q.Kind == story.AskNoticed { // said to be expected: the same finding is left for 90 days
-		if err := s.rememberNoticed(ctx, a.By, q, addr); err != nil {
+		if err := s.rememberNoticed(ctx, a.By, a.Story, q, addr); err != nil {
 			return err
 		}
 	}

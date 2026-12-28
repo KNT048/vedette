@@ -79,7 +79,7 @@ func TestTheInstructionsOfALookSayWhatToDoWithRowsAndIncidents(t *testing.T) {
 	for _, want := range []string{
 		"malware covers a computer here that reached a listed address or domain",
 		"A row without a number has no stored line and cannot be cited",
-		"already made an incident of is known to a person: call only for what goes beyond it",
+		"already made an incident of, or an earlier look called, is known to a person: call only for what goes beyond it",
 	} {
 		if !strings.Contains(string(logWatchTask), want) {
 			t.Errorf("the instructions do not say %q", want)

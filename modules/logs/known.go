@@ -68,15 +68,23 @@ func (s *Service) remember(ctx context.Context, by, kind, source, account string
 	})
 }
 
-// rememberNoticed notes that by expects what the AI noticed of whom the question is about: the account, else the address, else the
-// source.
-func (s *Service) rememberNoticed(ctx context.Context, by string, q StoryQuestion, address netip.Addr) error {
+// rememberNoticed notes that by expects what the AI noticed of whom the question of a story is about: the account, else the address, else
+// the source. Of several people on a source nothing is remembered: it would cover whoever comes next.
+func (s *Service) rememberNoticed(ctx context.Context, by, storyID string, q StoryQuestion, address netip.Addr) error {
 	if story.NoticedPhrase(q.What) == "" {
 		return nil
 	}
 	source, account := "", q.Account
 	if account == "" && !address.IsValid() {
 		source = q.SourceID
+		var people bool
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE story = ? AND type = 'noticed' AND
+			json_extract(detail, '$.noticed.what') = ? AND json_array_length(detail, '$.noticed.shows') > 0)`, storyID, q.What).Scan(&people); err != nil {
+			return fmt.Errorf("logs: reading events: %w", err)
+		}
+		if people {
+			return nil
+		}
 	}
 	level := story.LevelMedium
 	if q.Level == story.LevelHigh.String() || q.Level == story.LevelCritical.String() {

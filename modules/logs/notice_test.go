@@ -241,7 +241,7 @@ func TestAYesCoversItsLevelAndItsAddress(t *testing.T) {
 func TestForgettingAnExpectedOfTheAITeachesTheRulesNothing(t *testing.T) {
 	e, _, _ := storyEnv(t)
 	q := StoryQuestion{Kind: story.AskNoticed, Account: "anna", Address: "198.51.100.7", What: "takeover", Level: "medium"}
-	if err := e.svc.rememberNoticed(t.Context(), "op@acme.example", q, netip.MustParseAddr(q.Address)); err != nil {
+	if err := e.svc.rememberNoticed(t.Context(), "op@acme.example", "", q, netip.MustParseAddr(q.Address)); err != nil {
 		t.Fatal(err)
 	}
 	items, err := e.svc.Known(t.Context())
@@ -315,6 +315,98 @@ func TestTheSameAccountFromAnotherAddressOfTheInternetIsNews(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The address a finding is about: of an account, the newest it came from on the internet, else the only one inside; without an account,
+// the one more than half of the lines say.
+func TestTheAddressAFindingIsAbout(t *testing.T) {
+	const elsewhere = "198.51.100.66"
+	in := func(from string) string { return fortiSignin("bob", from, true) }
+	for _, tt := range []struct {
+		name  string
+		lines []string // the oldest first
+		who   string
+		from  string
+	}{
+		{"at a desk, then from the internet", []string{in("10.0.0.5"), in(outsider)}, "bob", outsider},
+		{"from the internet, then at a desk", []string{in(outsider), in("10.0.0.5")}, "bob", outsider},
+		{"from two places on the internet", []string{in(outsider), in(outsider), in(elsewhere)}, "bob", elsewhere},
+		{"at two desks", []string{in("10.0.0.5"), in("10.0.0.6")}, "bob", ""},
+		{"an account, and what another computer sent", []string{in("10.0.0.5"), fortiUpload("10.0.0.9", "1.1.1.1"), fortiUpload("10.0.0.9", "1.1.1.1")}, "bob", "10.0.0.5"},
+		{"mostly one computer", []string{fortiUpload("10.0.0.5", "1.1.1.1"), fortiUpload("10.0.0.6", "1.1.1.1"), fortiUpload("10.0.0.5", "1.1.1.1")}, "10.0.0.5", "10.0.0.5"},
+		{"two computers alike", []string{fortiUpload("10.0.0.5", "1.1.1.1"), fortiUpload("10.0.0.6", "1.1.1.1")}, "FW-HQ", ""},
+		{"one that was refused, mostly", []string{fortiSignin("x", outsider, false), fortiSignin("y", outsider, false), fortiSignin("z", elsewhere, false)}, outsider, outsider},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, src, p := storyEnv(t)
+			var refs []string
+			for _, l := range tt.lines {
+				refs = append(refs, e.sent(src, l))
+				e.advance(time.Minute)
+			}
+			got := e.notice(finding("run-1", "takeover", "high", refs...))
+			if got.Outcome != OutcomeTold || got.Who != tt.who {
+				t.Fatalf("told %+v, want %q", got, tt.who)
+			}
+			e.storyStep()
+			for _, v := range p.got {
+				if last := v.Steps[len(v.Steps)-1]; v.Story == got.Story && last.Type == story.RowNoticed && last.Address != tt.from {
+					t.Errorf("the step is from %q, want %q", last.Address, tt.from)
+				}
+			}
+		})
+	}
+}
+
+// Several people at one device are nobody, but the box still tells them apart: what was done about one finding covers no later one that
+// shows somebody else, and a yes is about that incident alone.
+func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {
+	people := func(e *env, src Source, names ...string) []string {
+		var refs []string
+		for _, n := range names {
+			refs = append(refs, e.sent(src, fortiSignin(n, "10.0.0.5", true)))
+		}
+		return refs
+	}
+	t.Run("resolved", func(t *testing.T) {
+		e, src, _ := storyEnv(t)
+		var done Handled
+		e.svc.cfg.Handled = func(context.Context, string) (Handled, error) { return done, nil }
+		if got := e.notice(finding("run-1", "takeover", "high", people(e, src, "anna", "bob")...)); got.Who != "FW-HQ" {
+			t.Fatalf("told %+v", got)
+		}
+		e.storyStep()
+		done.Resolved = e.svc.ts()
+		e.advance(time.Hour)
+		if got := e.notice(finding("run-2", "takeover", "high", people(e, src, "bob", "anna")...)); got.Outcome != OutcomeResolved {
+			t.Errorf("the same people: %+v", got)
+		}
+		if got := e.notice(finding("run-3", "takeover", "high", people(e, src, "bob", "carol")...)); got.Outcome != OutcomeTold {
+			t.Errorf("somebody else among them: %+v", got)
+		}
+	})
+	t.Run("a yes", func(t *testing.T) {
+		e, src, p := storyEnv(t)
+		e.notice(finding("run-1", "takeover", "high", people(e, src, "anna", "bob")...))
+		e.storyStep()
+		e.yes(p)
+		if items, err := e.svc.Known(t.Context()); err != nil || len(items) != 0 {
+			t.Errorf("remembered %+v %v", items, err)
+		}
+	})
+	t.Run("a yes about the device", func(t *testing.T) {
+		e, src, p := storyEnv(t)
+		e.notice(finding("run-1", "takeover", "high", e.sent(src, "<14>x: something happened")))
+		e.storyStep()
+		e.yes(p)
+		e.advance(10 * 24 * time.Hour)
+		if got := e.notice(finding("run-2", "takeover", "high", e.sent(src, "<14>x: something happened again"))); got.Outcome != OutcomeExpected {
+			t.Errorf("the device: %+v", got)
+		}
+		if got := e.notice(finding("run-3", "takeover", "high", people(e, src, "anna", "bob")...)); got.Outcome != OutcomeTold {
+			t.Errorf("people on it: %+v", got)
+		}
+	})
 }
 
 // A finding with no person is about the device most of its lines are of, not the one that spoke last.

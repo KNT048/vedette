@@ -116,44 +116,116 @@ func (s *Service) storedLines(ctx context.Context, refs []string) ([]storedLine,
 	return out, nil
 }
 
-// whoOf is whom the lines are about, as the box reads them: the account of an accepted sign-in or of a change, and the address a line
-// says it came from (of a connection, the computer inside that made it). A name that was only refused is never taken, nor the sender
-// of the log, the box or its gateway. Several accounts: nobody. Several addresses: no address.
-func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[string]sourceRow) (account string, address netip.Addr) {
+// whom is whom a finding is about, as the box reads its lines.
+type whom struct {
+	named, account string // the account a line names; that, or whose VPN session the address was
+	// says is the address as a line says it, address the one that stands for it: through a VPN, the address its user came from.
+	says, address netip.Addr
+	// shows is everybody who got in or changed something in the lines, and the addresses of the internet they did it from: the same finding
+	// that shows more than before is news, whatever was done about the earlier one.
+	shows []string
+}
+
+// lineWho reads one line: the account of an accepted sign-in or of a change, and the address it came from (of a connection, the computer
+// inside that made it). A name that was only refused is never taken, nor the sender of the log, the box or its gateway.
+func (s *Service) lineWho(src sourceRow, text string, never func(netip.Addr) bool) (account string, from netip.Addr) {
+	res := s.read(src.Kind, text)
+	ev, _ := cleanEvent(res.Event)
+	if ev.Type == signature.EventSignin && ev.OK || slices.Contains(changeTypes, ev.Type) {
+		account = ev.Account
+	}
+	for _, a := range []netip.Addr{ev.From, res.Inside.Src, res.Conn.Local} {
+		if !from.IsValid() {
+			from = a.Unmap().WithZone("")
+		}
+	}
+	if from.IsValid() && (from.String() == src.SenderIP || never(from)) {
+		from = netip.Addr{}
+	}
+	return account, from
+}
+
+// place is where a line says that something came from.
+type place struct {
+	says, is netip.Addr
+	who      string // whose VPN session it was
+}
+
+// whoOf says whom the lines, the newest first, are about. Several accounts are nobody. An account that came from the internet is about
+// that address, the newest of several; one that did not, about an address only when it is the only one. Without an account it is the
+// address more than half of the lines that say one say. An address a VPN handed out is another one in the next session: it counts as the
+// one its user came from.
+func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[string]sourceRow, rules rulesCopy) whom {
 	never := s.neverCounted(ctx)
+	var out whom
 	accounts := map[string]string{}
-	addrs := map[netip.Addr]netip.Addr{}
+	var all, theirs []place // of every line, and of those that name an account
 	for _, l := range lines {
-		src := sources[l.source]
-		res := s.read(src.Kind, l.text)
-		ev, _ := cleanEvent(res.Event)
-		if ev.Account != "" && (ev.Type == signature.EventSignin && ev.OK || slices.Contains(changeTypes, ev.Type)) {
-			accounts[signature.NormAccount(ev.Account)] = ev.Account
+		account, from := s.lineWho(sources[l.source], l.text, never)
+		if account != "" {
+			who := clip(signature.NormAccount(account), 64)
+			accounts[who] = cmp.Or(accounts[who], account)
+			out.shows = append(out.shows, "account "+who)
 		}
-		from := ev.From
-		for _, a := range []netip.Addr{res.Inside.Src, res.Conn.Local} {
-			if !from.IsValid() {
-				from = a
+		if !from.IsValid() {
+			continue
+		}
+		p := place{says: from}
+		p.who, p.is = rules.engine.Whom(rules.world, story.Row{Event: signature.Event{Type: story.RowNoticed, From: from}, SourceID: l.source, At: l.at})
+		all = append(all, p)
+		if account != "" {
+			theirs = append(theirs, p)
+			if rules.world.Public(p.is) {
+				out.shows = append(out.shows, "from "+p.is.String())
 			}
 		}
-		if from.IsValid() {
-			from = from.Unmap().WithZone("")
-			if from.String() != src.SenderIP && !never(from) {
-				addrs[signature.ActorAddr(from)] = from
-			}
+	}
+	slices.Sort(out.shows)
+	out.shows = slices.Compact(out.shows)
+	if len(accounts) > 1 {
+		return out
+	}
+	for _, a := range accounts {
+		out.named, out.account = a, a
+	}
+	is := mainPlace(all, theirs, out.named != "", rules.world.Public)
+	for _, p := range all {
+		if !is.IsValid() || p.is != is {
+			continue
+		}
+		out.account = cmp.Or(out.account, p.who)
+		if !out.says.IsValid() || signature.ActorAddr(p.says) == is { // as a line says it, best by a line that says this very address
+			out.says = p.says
 		}
 	}
-	if len(accounts) == 1 {
-		for _, a := range accounts {
-			account = a
+	if out.address = out.says; out.says.IsValid() && signature.ActorAddr(out.says) != is {
+		out.address = is
+	}
+	return out
+}
+
+// mainPlace is the address a finding is about, of the places of all its lines and of those that name its account (whoOf); none when no
+// one stands out.
+func mainPlace(all, theirs []place, named bool, public func(netip.Addr) bool) netip.Addr {
+	if named {
+		if i := slices.IndexFunc(theirs, func(p place) bool { return public(p.is) }); i >= 0 {
+			return theirs[i].is
+		}
+		if len(theirs) == 0 {
+			theirs = all
+		}
+		if len(theirs) == 0 || slices.ContainsFunc(theirs, func(p place) bool { return p.is != theirs[0].is }) {
+			return netip.Addr{}
+		}
+		return theirs[0].is
+	}
+	lines := map[netip.Addr]int{}
+	for _, p := range all {
+		if lines[p.is]++; 2*lines[p.is] > len(all) {
+			return p.is
 		}
 	}
-	if len(addrs) == 1 && len(accounts) <= 1 {
-		for _, a := range addrs {
-			address = a
-		}
-	}
-	return account, address
+	return netip.Addr{}
 }
 
 // whoWord names whom a finding is about: the account, else the device at the address, else the source.
@@ -194,22 +266,23 @@ func whomOf(r story.Row) (who string, address netip.Addr) {
 }
 
 // sameWho says whether an earlier finding was about the same: the same account, or, where one has no account, the same address; with
-// neither, the same source. The same account from another address of the internet is not the same: whoever dealt with the earlier one
-// has not seen this one.
-func sameWho(w story.World, account string, address netip.Addr, about string, r story.Row) bool {
+// neither, the same source. And it showed all that this one shows.
+func (w whom) sameWho(about string, r story.Row) bool {
 	addr := netip.Addr{}
-	if address.IsValid() {
-		addr = signature.ActorAddr(address)
+	if w.address.IsValid() {
+		addr = signature.ActorAddr(w.address)
+	}
+	if slices.ContainsFunc(w.shows, func(x string) bool { return !slices.Contains(r.Noticed.Shows, x) }) {
+		return false
 	}
 	who, other := whomOf(r)
 	switch {
-	case account != "" && who != "":
-		elsewhere := addr.IsValid() && other.IsValid() && addr != other && w.Public(addr)
-		return who == clip(signature.NormAccount(account), 64) && !elsewhere
+	case w.account != "" && who != "":
+		return who == clip(signature.NormAccount(w.account), 64)
 	case addr.IsValid() || other.IsValid():
 		return addr == other
 	}
-	return account == "" && who == "" && r.Noticed.About == about
+	return w.account == "" && who == "" && r.Noticed.About == about
 }
 
 type earlierFinding struct {
@@ -242,18 +315,21 @@ func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
 }
 
 // toldBefore says why a finding is not told: a person expects it, resolved the same lately, or it was said before at this level.
-func (s *Service) toldBefore(ctx context.Context, w story.World, what string, level story.Level, account string, address netip.Addr, about string, earlier []earlierFinding) (outcome, id string, err error) {
-	expected, err := s.isExpected(ctx, what, level, account, address, about)
-	if err != nil {
-		return "", "", err
-	}
-	if expected {
-		return OutcomeExpected, "", nil
+func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, w whom, about string, earlier []earlierFinding) (outcome, id string, err error) {
+	// What is expected of a device says nothing about several people on it.
+	if w.account != "" || w.address.IsValid() || len(w.shows) == 0 {
+		expected, err := s.isExpected(ctx, what, level, w.account, w.address, about)
+		if err != nil {
+			return "", "", err
+		}
+		if expected {
+			return OutcomeExpected, "", nil
+		}
 	}
 	now := s.ts()
 	for _, e := range earlier {
 		n := e.row.Noticed
-		if n.What != what || n.Level < level || !sameWho(w, account, address, about, e.row) {
+		if n.What != what || n.Level < level || !w.sameWho(about, e.row) {
 			continue // a higher level than was said is told
 		}
 		h, err := s.handled(ctx, e.story)
@@ -262,7 +338,7 @@ func (s *Service) toldBefore(ctx context.Context, w story.World, what string, le
 		}
 		// A yes was said about where it came from then: from elsewhere it is news.
 		_, then := whomOf(e.row)
-		if h.Answer == story.AnswerYes && address.IsValid() && then.IsValid() && signature.ActorAddr(address) != then {
+		if h.Answer == story.AnswerYes && w.address.IsValid() && then.IsValid() && signature.ActorAddr(w.address) != then {
 			continue
 		}
 		switch {
@@ -298,7 +374,6 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 	for _, r := range rows {
 		sources[r.ID] = r
 	}
-	account, address := s.whoOf(ctx, lines, sources)
 	// The newest line of each source. The source most of the lines are of, of equal ones the one that spoke last, comes first: it is what
 	// a finding with no person is about.
 	slices.SortFunc(lines, func(a, b storedLine) int { return cmp.Or(b.at.Compare(a.at), cmp.Compare(b.id, a.id)) })
@@ -314,28 +389,21 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 	about := newest[0].source
 	what, run := f.What, clip(f.Run, 64)
 	now := s.ts()
-	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now}
-	add := make([]story.Row, len(newest))
-	for i, l := range newest {
-		n := found
-		ev, _ := cleanEvent(signature.Event{Type: story.RowNoticed, Account: account, From: address})
-		add[i] = story.Row{Event: ev, SourceID: l.source, FirstAt: l.at, At: l.at, Count: 1, Who: clip(signature.NormAccount(ev.Account), 64),
-			LineFirst: l.id, LineLast: l.id, LineAt: l.at, Noticed: &n}
-	}
-	// Whom it is about is whom the rules say: an address a VPN handed out is another one in the next session, so what a person said, what
-	// was said before and the story all compare where the VPN user came from. A line that nothing is known about keeps its own.
 	rules, err := s.rulesNow(ctx, now)
 	if err != nil {
 		return Told{}, err
 	}
-	mapped, from := rules.engine.Whom(rules.world, add[0])
-	if from.IsValid() && address.IsValid() && from != signature.ActorAddr(address) {
-		account, address = cmp.Or(account, mapped), from
+	is := s.whoOf(ctx, lines, sources, rules)
+	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now,
+		Account: clip(is.account, 64), Addr: is.address, Shows: is.shows}
+	add := make([]story.Row, len(newest))
+	for i, l := range newest {
+		n := found
+		ev, _ := cleanEvent(signature.Event{Type: story.RowNoticed, Account: is.named, From: is.says})
+		add[i] = story.Row{Event: ev, SourceID: l.source, FirstAt: l.at, At: l.at, Count: 1, Who: clip(signature.NormAccount(ev.Account), 64),
+			LineFirst: l.id, LineLast: l.id, LineAt: l.at, Noticed: &n}
 	}
-	for i := range add {
-		add[i].Noticed.Account, add[i].Noticed.Addr = clip(account, 64), address
-	}
-	who, err := s.whoWord(ctx, account, address, about)
+	who, err := s.whoWord(ctx, is.account, is.address, about)
 	if err != nil {
 		return Told{}, err
 	}
@@ -367,7 +435,7 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		if earlier, err = s.findings(ctx); err != nil {
 			return Told{}, err
 		}
-		outcome, id, err := s.toldBefore(ctx, rules.world, what, lv, account, address, about, earlier)
+		outcome, id, err := s.toldBefore(ctx, what, lv, is, about, earlier)
 		if err != nil {
 			return Told{}, err
 		}

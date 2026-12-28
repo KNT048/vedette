@@ -598,7 +598,7 @@ func (r *reader) newsWords(ctx context.Context, n *News, about newsAbout, raw st
 			n.Text += `: "` + clipRunes(r.masked(n.SourceID, about.signature), shapeRunes) + `"`
 			return nil
 		}
-		account, address := r.s.whoOf(ctx, []storedLine{{source: n.SourceID, text: raw}}, map[string]sourceRow{n.SourceID: {Kind: r.kinds[n.SourceID]}})
+		account, address := r.s.lineWho(sourceRow{Kind: r.kinds[n.SourceID]}, raw, r.s.neverCounted(ctx))
 		if account != "" {
 			n.Who.Accounts = []string{account}
 		}

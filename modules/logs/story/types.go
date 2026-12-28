@@ -72,6 +72,9 @@ type Noticed struct {
 	// VPN handed out for the session.
 	Account string     `json:"account,omitempty"`
 	Addr    netip.Addr `json:"addr,omitzero"`
+	// Shows are the accounts that got in or changed something in its lines, and the addresses of the internet they did it from: a later
+	// finding of the same that shows more is not the same.
+	Shows []string `json:"shows,omitempty"`
 	// Told is when the box took the finding and Opens that no story of the person was live then: what bounds how many it opens a day.
 	Told  time.Time `json:"told,omitzero"`
 	Opens bool      `json:"opens,omitempty"`

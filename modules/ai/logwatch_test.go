@@ -4,6 +4,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,9 @@ func newWatchBox(t *testing.T, change ...func(*Config)) *watchBox {
 	b.engine = newEngine(t, append([]func(*Config){func(c *Config) { c.Logs, c.Modules = b.logs, b.modules }}, change...)...)
 	b.now = time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
 	b.add("Claude", LocationCloud)
+	if err := b.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	return b
 }
 
@@ -401,6 +405,9 @@ func TestTheWatchWaitsForAModelThatIsGone(t *testing.T) {
 		t.Fatalf("%q after %d requests", s, len(b.requests()))
 	}
 	b.add("Claude", LocationCloud)
+	if err := b.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	b.play(watchSays("no", "nothing", ""))
 	b.work()
 	if s := b.states(runWatch); s != "done" {
@@ -571,5 +578,27 @@ func TestAModelThatDoesNotAnswerIsSaidAndStillTried(t *testing.T) {
 	b.pass()
 	if s := b.states(runWatch); s != "failed:transient waiting" {
 		t.Fatalf("it is tried again: %q", s)
+	}
+}
+
+func TestThePassAsksForTheTestOfAModelThatHasNone(t *testing.T) {
+	t.Parallel()
+	b := newWatchBox(t)
+	ctx := context.Background()
+	if err := b.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b.pass()
+	b.pass()
+	var p Profile
+	for _, x := range b.router.st.Load().profiles {
+		p = x
+	}
+	var n int
+	if err := b.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM ai_log_run WHERE kind = 'test' AND state = 'waiting' AND subject = ?`, testSubject(p)).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("%d tests wait, %v", n, err)
 	}
 }

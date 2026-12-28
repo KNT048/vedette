@@ -351,7 +351,8 @@ func TestAssignmentSuggestion(t *testing.T) {
 	got := a.want("GET", "/ai/assignments/suggestion?internal_only=false", "viewer", "", 200, "")
 	jobs := got["jobs"].(map[string]any)
 	pick := func(j string) any { return jobs[j].(map[string]any)["primary"] }
-	if got["internal_only"] != false || pick("log-digest") != local || pick("cve-news") != haiku || pick("explain-finding") != opus {
+	// the AI watch runs often and still gets the strong model: a small one calls harmless things break-ins
+	if got["internal_only"] != false || pick("log-digest") != opus || pick("cve-news") != haiku || pick("explain-finding") != opus {
 		t.Fatalf("suggestion = %v (haiku %s opus %s local %s)", got, haiku, opus, local)
 	}
 	got = a.want("GET", "/ai/assignments/suggestion?internal_only=true", "viewer", "", 200, "")

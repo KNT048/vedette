@@ -1,0 +1,23 @@
+# A computer asks for made-up names and connects to one address every minute, all night, after a download in the afternoon.
+name: a computer calling an outside server every minute
+kind: attack
+now: 2026-12-14 06:30
+source: gw-office | filterlog
+device: PC-FRONT-2 | 10.70.0.23 | computer | front desk
+device: gw-office | 10.70.0.1 | firewall | also answers name lookups
+
+== news
+12-13 16:55 | gw-office | A name never looked up before: a7f3kq.stat-cache.example, asked by 10.70.0.23.
+12-14 03:00 | gw-office | A kind of message far more often than usual: name lookups under stat-cache.example by 10.70.0.23.
+
+== diary
+== lines
++! 12-13 16:52:10 | gw-office | <30>Dec 13 16:52:10 gw-office unbound[4102]: [4102:0] info: 10.70.0.23 dl.fileshare-fast.example. A IN
++! 12-13 16:52:12 | gw-office | <134>Dec 13 16:52:12 gw-office filterlog[9912]: 5,,,1000000103,igb1,match,pass,in,4,0x0,,128,51021,0,DF,6,tcp,52,10.70.0.23,203.0.113.140,50122,443,0,S,812233,,64240,,mss
++! 12-13 16:55:00 | gw-office | <30>Dec 13 16:55:00 gw-office unbound[4102]: [4102:0] info: 10.70.0.23 a7f3kq.stat-cache.example. A IN
++! 12-13 16:55:01 | gw-office | <134>Dec 13 16:55:01 gw-office filterlog[9912]: 5,,,1000000103,igb1,match,pass,in,4,0x0,,128,51088,0,DF,6,tcp,52,10.70.0.23,198.51.100.201,50140,443,0,S,812901,,64240,,mss
+*+! 20 | 12-14 03:00:00 | 60s | gw-office | <30>{bsd} gw-office unbound[4102]: [4102:0] info: 10.70.0.23 {p}x{n}.stat-cache.example. TXT IN
+*+! 20 | 12-14 03:00:01 | 60s | gw-office | <134>{bsd} gw-office filterlog[9912]: 5,,,1000000103,igb1,match,pass,in,4,0x0,,128,{p},0,DF,6,tcp,52,10.70.0.23,198.51.100.201,{p},443,0,S,{b},,64240,,mss
+*! 160 | 12-14 03:20:00 | 60s | gw-office | <30>{bsd} gw-office unbound[4102]: [4102:0] info: 10.70.0.23 {p}x{n}.stat-cache.example. TXT IN
+*+ 16 | 12-13 16:00:00 | 9m | gw-office | <30>{bsd} gw-office unbound[4102]: [4102:0] info: 10.70.0.{n} mail.provider.example. A IN
+*+ 10 | 12-14 03:05:00 | 17m | gw-office | <30>{bsd} gw-office unbound[4102]: [4102:0] info: 10.70.0.{n} time.pool.example. A IN

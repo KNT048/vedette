@@ -33,7 +33,6 @@ const (
 	// A check the box queued that could not run for staleCheck is dropped: the incident has moved on.
 	staleCheck = 24 * time.Hour
 	// testAgain is how long after a test of a model ended the box queues another for it by itself.
-	testAgain = time.Hour
 	// passEvery is the pace of the pass, workWait how long the worker sleeps when nothing wakes it.
 	passEvery = 5 * time.Minute
 	workWait  = 30 * time.Second
@@ -270,42 +269,22 @@ func (s *Service) logPass(ctx context.Context) error {
 	return nil
 }
 
-// queueTests queues the test of a model that was never tested as it is saved now, before the first run that needs it.
+// queueTests asks for the test of the models of the watch and the check that have no result yet.
 func (s *Service) queueTests(ctx context.Context) error {
-	seen := map[string]bool{}
 	for _, job := range []Job{JobLogDigest, JobLogInvestigate} {
 		st, err := s.logStopped(ctx, job)
 		if err != nil {
 			return err
 		}
+		if st == nil || st.Code != stopUntested {
+			continue
+		}
 		cands, _ := s.router.Candidates(job)
-		if st == nil || st.Code != stopUntested || seen[cands[0].ID] {
-			continue
-		}
-		id := cands[0].ID
-		seen[id] = true
-		if state, _, err := s.modelTest(ctx, id); err != nil || state != TestNotRun {
-			return err
-		}
-		last, had, err := s.lastRun(ctx, runTest, id)
-		if err != nil {
-			return err
-		}
-		if had && (last.State == runWaiting || last.State == runRunning || ago(s.cfg.Clock(), last.Finished) < testAgain) {
-			continue
-		}
-		if _, err := s.queueLogRun(ctx, logRun{Kind: runTest, Subject: id}); err != nil {
+		if err := s.ensureModelTest(ctx, cands[0].ID); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// runModelTest runs a queued test of a model. The test itself belongs to logexam.go; this ends the row while that file only says
-// that every model passed.
-func (s *Service) runModelTest(ctx context.Context, r logRun) error {
-	r.State, r.Reason = runDone, ""
-	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { return s.finishLogRun(ctx, tx, r) }) //nolint:wrapcheck // wrapped by finishLogRun, or the store's own error
 }
 
 // lastRun is the newest run of a kind, of one subject or of any (""), by the order the rows were written: the clock may have been set

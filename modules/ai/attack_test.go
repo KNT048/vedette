@@ -507,6 +507,9 @@ func resetAttack(t *testing.T, a *api) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // newAttackAPI is an API with one cloud profile for every job, a connection inside the network and one outside it that nobody allowed,
@@ -517,6 +520,9 @@ func newAttackAPI(t *testing.T) *api {
 	a.net = newFakeNet(t)
 	a.net.attach(a.svc)
 	id := a.addProfile(cloudBody("Claude", keyA))["id"].(string)
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	jobs := map[string][2]string{}
 	for _, j := range ai.Jobs() {
 		jobs[string(j)] = [2]string{id, ""}

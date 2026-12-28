@@ -1,0 +1,25 @@
+# Ordinary: the password of the backup account was changed in the afternoon and the night backup still has the old one.
+name: a backup job failing again and again after a password change
+kind: ordinary
+now: 2026-12-14 03:40
+source: bkp-host | linux-rsyslog
+source: NAS02 | synology
+device: bkp-host | 10.90.0.9 | server | runs the night backup
+device: NAS02 | 10.90.0.5 | storage | receives the backup
+device: PC-IT | 10.90.0.20 | computer | administrator
+
+== news
+12-14 00:00 | NAS02 | Far more often than usual: sign-ins of the account backup from 10.90.0.9 refused.
+12-14 00:01 | bkp-host | A kind of message never seen before: the backup service failed.
+
+== diary
+12-13 17:40 | NAS02 | admin, from 10.90.0.20 inside, changed the password of the account backup.
+12-12 00:00 | NAS02 | backup signed in from 10.90.0.9.
+12-13 00:00 | NAS02 | backup signed in from 10.90.0.9.
+
+== lines
++ 12-13 17:40:22 | NAS02 | <14>Dec 13 17:40:22 NAS02 System: User [admin] from [10.90.0.20] changed the password of user [backup].
+*+ 16 | 12-14 00:00:02 | 14m | NAS02 | <14>{bsd} NAS02 Connection: User [backup] from [10.90.0.9] failed to sign in via [SMB] due to authorization failure.
+*+ 16 | 12-14 00:00:04 | 14m | bkp-host | <27>{bsd} bkp-host kernel: CIFS: Status code returned 0xc000006d STATUS_LOGON_FAILURE, mount of //10.90.0.5/backup failed
+*+ 16 | 12-14 00:00:05 | 14m | bkp-host | <30>{bsd} bkp-host systemd[1]: nightly-backup.service: Failed with result 'exit-code'. Scheduled restart in 14min.
+* 30 | 12-12 00:00:00 | 1h | bkp-host | <30>{bsd} bkp-host restic[{p}]: snapshot {i} saved, {n} files

@@ -36,6 +36,13 @@
 - **Every job that is not a log job**: `autoStop` moves where its scheduled runs stop (`scheduledPause`, `AutoReadState().Paused`); a share or the order of the sums changes when response plans, the automatic reading and research pause.
 - **Lines** reach a model only as `SourceLogLines` or as the result of a tool with `lines: true`; a block of log text under another source goes through the built-in checks and can stop a run.
 
+## Modifying: what a look of the AI watch asks, or the test of its model (`logwatch_task.go`, `logexam.go`, `logexam/`, INV-31)
+- **Every box tests its models again** after a change of the instructions, the answer form or a case: the state holds for a hash of them (about 60,000 tokens a model). Until the new test passes the watch and the check wait.
+- **The AI watch** (inside the module) reads `modelTest`, queues the first test with `ensureModelTest` and runs a claimed test with `runModelTest`; the money rules keep nothing back for a model that failed, is too slow or reads too little (`logWatching`).
+- **The router**: a context with a pinned profile (`withProfile`) replaces the job's slots for that call (`pinned`); a change to how candidates are chosen must keep the privacy rule on it.
+- **web** (`features/ai`): `LogModelTest` of `contract.ts`; the states and the sentences.
+- A tool a look gets must answer from the case (`examSession`), or a test reads the box; one it has no data for fails.
+
 ## Modifying: `Router.Candidates(job) ([]Profile, []string)` (choosing primary/fallback, INV-3)
 - Every `RunJob`. Changing the logic that excludes cloud profiles → may leak internal data; the INV-3 tests must stay green.
 

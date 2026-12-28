@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"errors"
 	"net"
 	"net/http"
@@ -109,4 +110,19 @@ func (s *Service) LogPass(ctx context.Context) error { return s.logPass(ctx) }
 func (s *Service) RunNextLog(ctx context.Context) error {
 	_, err := s.runNextLog(ctx)
 	return err
+}
+
+// ModelsPassed stores a passed test for every model, as if the box had tested it.
+func (s *Service) ModelsPassed() error {
+	ctx, now := context.Background(), FormatTS(s.cfg.Clock())
+	for id, p := range s.router.st.Load().profiles {
+		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO ai_log_run (id, kind, subject, state, result, created_at, due_at, finished_at) VALUES (?, 'test', ?, 'done', ?, ?, ?, ?)`,
+				"passed-"+id, testSubject(p), `{"caught":5,"attacks":5,"ordinary":4}`, now, now, now)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

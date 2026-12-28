@@ -101,6 +101,9 @@ func TestTheWatchPageSaysWhyNothingIsLookedAt(t *testing.T) {
 func TestALookAPersonAsksForIsANoteWithItsLinesAndWhatCameOfIt(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	if m := a.watch(t); m["waiting"] != float64(1) || m["busy"] != false || m["next_at"] == nil || m["model"] != "claude-haiku-5-5" || m["looks_a_day"].(float64) < 1 {
 		t.Fatalf("%v", m)
 	}
@@ -138,6 +141,9 @@ func TestALookAPersonAsksForIsANoteWithItsLinesAndWhatCameOfIt(t *testing.T) {
 func TestAFailedLookIsANoteThatSaysWhy(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	a.want("POST", "/ai/logs/watch", "operator", "", 200, "")
 	a.fake.play(turn{text: "I cannot say."})
 	a.runLogs(t)
@@ -152,6 +158,9 @@ func TestAFailedLookIsANoteThatSaysWhy(t *testing.T) {
 func TestPeopleAskForAtMostSixRunsAnHour(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	a.fake.play(answerBy("answer_watch", `{"call":"no","what":"nothing","sentence":"","lines":[],"innocent":"","not_checked":[]}`))
 	for range 6 {
 		a.want("POST", "/ai/logs/watch", "operator", "", 200, "")
@@ -164,6 +173,9 @@ func TestPeopleAskForAtMostSixRunsAnHour(t *testing.T) {
 func TestALookIsNotStartedWhileSwitchedOffOrOutOfBudget(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":1000000,"redact_pii":true,"logs_ai":false}`, 200, "")
 	m := a.want("POST", "/ai/logs/watch", "operator", "", 409, "log_ai_stopped")
 	if e := m["error"].(map[string]any); e["why"] != "off" {
@@ -180,6 +192,9 @@ func TestALookIsNotStartedWhileSwitchedOffOrOutOfBudget(t *testing.T) {
 func TestTheCheckOfAnIncident(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	if m := a.checkOf(t, "st-1"); m["state"] != "none" || m["result"] != nil || m["stopped"] != nil || len(m["noticed"].([]any)) != 0 {
 		t.Fatalf("%v", m)
 	}
@@ -218,6 +233,9 @@ func TestTheCheckOfAnIncident(t *testing.T) {
 func TestTheCheckShowsWhatTheAINoticedAtItsSteps(t *testing.T) {
 	a := lookBox(t)
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	a.logBox.Told = ai.LogNoticed{Outcome: ai.NoticeTold, Story: "st-9", Who: "anna"}
 	a.want("POST", "/ai/logs/watch", "operator", "", 200, "")
 	a.fake.play(answerBy("answer_watch", strings.Replace(nowLook, `"now"`, `"today"`, 1)))
@@ -238,6 +256,9 @@ func TestTheNoticeThatTheAIReadsLogLinesIsForABoxThatHadAModel(t *testing.T) {
 		t.Fatalf("a fresh box: %v", m["logs_ai_notice"])
 	}
 	a.addProfile(cloudBody("Claude", keyA))
+	if err := a.svc.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
 	// the box as an update finds it: a model and nothing of this release settled yet
 	if err := a.db.Write(a.ctx(), func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(a.ctx(), `DELETE FROM ai_setting WHERE key IN ('budget_settled', 'logs_notice')`)

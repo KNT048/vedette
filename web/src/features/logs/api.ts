@@ -63,4 +63,8 @@ export const useForgetKnown = () => useInvalidating((id: string) => api.del<void
 export const useLearned = (id: string) => useQuery({ queryKey: ['logs', 'learned', id], queryFn: () => api.get<LearnedView>(`/logs/sources/${id}/learned`) })
 /** The sources about which something learned waits for a person. */
 export const useLearnedWaiting = (enabled = true) => useQuery({ queryKey: ['logs', 'learned'], queryFn: () => api.get<LearnedWaiting>('/logs/learned'), enabled })
-export const useDecideLearned = (id: string) => useInvalidating((v: { do: LearnedDo; rules?: string[] }) => api.post<LearnedView>(`/logs/sources/${id}/learned`, v))
+/** Read again whatever the answer: a refused decision means somebody else has decided, or something new waits. */
+export function useDecideLearned(id: string) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (v: { do: LearnedDo; rules?: string[] }) => api.post<LearnedView>(`/logs/sources/${id}/learned`, v), onSettled: () => { void qc.invalidateQueries({ queryKey: ['logs'] }) } })
+}

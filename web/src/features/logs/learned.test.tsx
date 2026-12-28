@@ -7,8 +7,10 @@ import { logLearnStore, logStopStore } from '@/features/ai/logMocks'
 import { auditStore, modulesStore } from '@/mocks/stores'
 import { expectNoA11yViolations, renderApp } from '@/test/render'
 import { server } from '@/test/server'
-import { learnedStore } from './learnedMocks'
+import { rows as activity } from './activityMocks'
+import { learnedStore, sampleRules } from './learnedMocks'
 import { learnSources, sources } from './mocks'
+import type { LearnedView } from './types'
 import type { Role } from '@/lib/session'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -102,7 +104,7 @@ describe('logs: learning to read a device', () => {
     const d = await drawer('ls-ap', 'AP-CTRL')
     expect(await d.findByText(/confirmed by admin@acme\.example\./)).toBeInTheDocument()
     await u.click(d.getByRole('button', { name: 'Stop using' }))
-    expect(await d.findByText(/Vedette looks at these lines by itself once AP-CTRL/)).toBeInTheDocument()
+    expect(await d.findByText(/Vedette looks by itself once AP-CTRL/)).toBeInTheDocument()
     expect(audited('logs.learned_stop')).toBe(true)
   })
 
@@ -122,7 +124,7 @@ describe('logs: learning to read a device', () => {
   it('a device not looked at yet says when it happens; what holds the AI is said with the way out', async () => {
     logStopStore.set('no_model')
     const d = await drawer('ls-nas', 'NAS')
-    expect(await d.findByText(/looks at these lines by itself once NAS has sent them for a day/)).toBeInTheDocument()
+    expect(await d.findByText(/looks by itself once NAS has sent about 50 lines over a day, unless it already reads who signs in there/)).toBeInTheDocument()
     expect(await d.findByRole('link', { name: /model/i })).toHaveAttribute('href', '/settings/ai#ai-profiles')
     expect(d.queryByRole('button', { name: 'Learn now' })).toBeNull()
   })
@@ -131,6 +133,7 @@ describe('logs: learning to read a device', () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: false } : m)))
     const d = await drawer('ls-nas', 'NAS')
     expect(await d.findByText('Learning needs the AI module.')).toBeInTheDocument()
+    expect(d.queryByText(/looks by itself/)).toBeNull()
     expect(d.getByRole('link', { name: 'Turn it on' })).toHaveAttribute('href', '/settings/modules#module-ai')
   })
 
@@ -163,7 +166,10 @@ describe('logs: learning to read a device', () => {
     await u.click(d.getByRole('button', { name: /Learn from these lines/ }))
     await waitFor(() => expect(Date.parse(since)).toBeGreaterThanOrEqual(began))
     expect(await d.findByText('Vedette is looking at the lines of NAS. This takes a few minutes.')).toBeInTheDocument()
-    expect(d.queryByRole('button', { name: /Learn from these lines/ })).toBeNull()
+    // while the lines are looked at, only the part about learning speaks
+    expect(d.queryByRole('button', { name: /Learn from these lines|Test again/ })).toBeNull()
+    expect(d.queryByText(/cannot read a refused sign-in/)).toBeNull()
+    expect(document.activeElement).toBe(document.getElementById('learned'))
   })
 
   it('one notice above the sources opens the drawer', async () => {
@@ -171,7 +177,7 @@ describe('logs: learning to read a device', () => {
     renderApp('/logs?tab=sources')
     const link = await screen.findByRole('link', { name: /Check it.*GATE/ })
     expect(screen.getByText('Vedette learned how to read GATE.')).toBeInTheDocument()
-    expect(screen.getByText('1 more device waits for you.')).toBeInTheDocument()
+    expect(screen.getByText('2 more devices wait for you.')).toBeInTheDocument()
     link.focus()
     await u.keyboard('{Enter}')
     expect(await screen.findByRole('dialog', { name: 'What Vedette reads: GATE' })).toBeInTheDocument()
@@ -190,5 +196,82 @@ describe('logs: learning to read a device', () => {
     server.use(http.get('*/logs/activity', () => HttpResponse.json({ items: [], total: 0 })))
     renderApp('/logs?view=activity')
     expect(await screen.findByText('Vedette learned how to read GATE.')).toBeInTheDocument()
+  })
+
+  const edit = (id: string, over: Partial<LearnedView>) => learnedStore.update((m) => ({ ...m, [id]: { ...m[id]!, ...over } }))
+  const inUse = () => ({ at: '2026-11-01T10:00:00Z', by: 'admin@acme.example', rules: sampleRules().slice(0, 1) })
+
+  it.each([['ls-gate', 'GATE', 'Vedette learned how to read GATE. Is this right?'], ['ls-edge', 'EDGE', 'These lines look like FortiGate.']])(
+    'what is in use stays, with Stop using, under what waits (%s)', async (id, name, waits) => {
+      edit(id, { used: inUse() })
+      const u = userEvent.setup()
+      const d = await drawer(id, name)
+      expect(await d.findByText(waits)).toBeInTheDocument()
+      expect(d.getByText(/^In use since .*, confirmed by admin@acme\.example\./)).toBeInTheDocument()
+      const what = d.getByRole('button', { name: 'What it reads' })
+      expect(what).toHaveAttribute('aria-expanded', 'false')
+      await u.click(what)
+      expect(what).toHaveAttribute('aria-expanded', 'true')
+      await u.click(d.getByRole('button', { name: 'Stop using' }))
+      await waitFor(() => expect(d.queryByText(/^In use since/)).toBeNull())
+      expect(d.getByText(waits)).toBeInTheDocument()
+    })
+
+  it('in use, a later look that brought nothing is said', async () => {
+    edit('ls-ap', { used: inUse(), tried: { at: '2026-11-02T10:00:00Z', outcome: 'nothing', lines: 40 } })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText(/looked at 40 lines of AP-CTRL and found no other sign-in\./)).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
+  })
+
+  it('a look from before the use is not said again', async () => {
+    edit('ls-ap', { used: inUse(), tried: { at: '2026-10-30T10:00:00Z', outcome: 'unproven', lines: 40 } })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByRole('button', { name: 'Stop using' })).toBeInTheDocument()
+    expect(d.queryByText(/could not read them safely/)).toBeNull()
+  })
+
+  it('in use, a run that failed is said', async () => {
+    server.use(http.get('*/ai/logs/learn/:source', () => HttpResponse.json({ state: 'failed', stopped: null, due_at: null, reason: 'The model did not answer in time.' })))
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText('The last try did not finish. The model did not answer in time.')).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
+  })
+
+  it('sign-ins read already are not called none', async () => {
+    activity.set([...activity.get(), { ...activity.get()[0]!, id: 'ev-900', source_id: 'ls-print', type: 'signin', ok: true }])
+    const d = await drawer('ls-print', 'PRINTER')
+    expect(await d.findByText(/found no other sign-in\./)).toBeInTheDocument()
+  })
+
+  it('a decision somebody else has taken takes the card away', async () => {
+    const u = userEvent.setup()
+    const d = await drawer('ls-gate', 'GATE')
+    const use = await d.findByRole('button', { name: 'Use' })
+    edit('ls-gate', { ready: null })
+    await u.click(use)
+    await waitFor(() => expect(d.queryByRole('button', { name: 'Use' })).toBeNull())
+  })
+
+  it('no line about other values where the box names none', async () => {
+    const d = await drawer('ls-gate', 'GATE')
+    expect(within(await d.findByRole('group', { name: 'Sign-in accepted' })).queryByText(/also occur/)).toBeNull()
+  })
+
+  it('a type that takes no TCP is saved as UDP', async () => {
+    sources.update((l) => l.map((s) => (s.id === 'ls-edge' ? { ...s, proto: 'tcp' } : s)))
+    edit('ls-edge', { like: 'sophos' })
+    const u = userEvent.setup()
+    const d = await drawer('ls-edge', 'EDGE')
+    await u.click(await d.findByRole('button', { name: /^Read them as Sophos/ }))
+    await waitFor(() => expect(sources.get().find((s) => s.id === 'ls-edge')).toMatchObject({ kind: 'sophos', proto: 'udp' }))
+  })
+
+  it('a type that takes no TLS gets no button that would fail', async () => {
+    sources.update((l) => l.map((s) => (s.id === 'ls-edge' ? { ...s, proto: 'tls' } : s)))
+    edit('ls-edge', { like: 'sophos' })
+    const d = await drawer('ls-edge', 'EDGE')
+    expect(await d.findByRole('button', { name: 'It is another device' })).toBeInTheDocument()
+    expect(d.queryByRole('button', { name: /^Read them as/ })).toBeNull()
   })
 })

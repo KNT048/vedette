@@ -594,7 +594,8 @@
     },
     "used": {
       "since": "In use since {{date}}, confirmed by {{by}}.",
-      "stop": "Stop using"
+      "stop": "Stop using",
+      "what": "What it reads"
     },
     "kind": {
       "refused": "Sign-in refused",
@@ -615,7 +616,7 @@
     "soon": "Vedette is about to look at the lines of {{name}}.",
     "retry": "{{reason}} Vedette tries again at {{time}}.",
     "failed": "The last try did not finish. {{reason}}",
-    "notYet": "Vedette looks at these lines by itself once {{name}} has sent them for a day.",
+    "notYet": "Vedette looks by itself once {{name}} has sent about 50 lines over a day, unless it already reads who signs in there.",
     "tried": {
       "ready": "Vedette looked on {{date}}, and nothing is in use.",
       "same_one": "On {{date}} Vedette looked at {{n}} line of {{name}} and found nothing it does not read already.",
@@ -624,6 +625,8 @@
       "nothing_other": "On {{date}} Vedette looked at {{n}} lines of {{name}} and found no sign-in.",
       "unproven_one": "On {{date}} Vedette looked at {{n}} line of {{name}}. It saw sign-ins but could not read them safely.",
       "unproven_other": "On {{date}} Vedette looked at {{n}} lines of {{name}}. It saw sign-ins but could not read them safely.",
+      "nothingMore_one": "On {{date}} Vedette looked at {{n}} line of {{name}} and found no other sign-in.",
+      "nothingMore_other": "On {{date}} Vedette looked at {{n}} lines of {{name}} and found no other sign-in.",
       "no_lines": "There are too few lines of {{name}} to learn from."
     },
     "noAi": "Learning needs the AI module.",

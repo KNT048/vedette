@@ -13,25 +13,117 @@ import (
 // one, at most high, and it teaches the rules nothing: no habit, no session, no window, no "somebody got in", and its level is no alarm
 // for another story. The words are fixed by what it is, never the AI's.
 
-// noticedKinds are what may become a story: the words for it, and at most three things to do.
-var noticedKinds = map[string]struct {
-	phrase string
-	do     []string
-}{
-	"break_in": {"somebody may have broken in", []string{"Ask whoever uses it whether this was them.",
-		"If not: change its passwords and end its sessions now.", "Check what was changed since."}},
-	"takeover": {"an account may have been taken over", []string{"Change the password of this account now and end its sessions.",
-		"Switch on two-step sign-in.", "Check what the account did since."}},
-	"data_leaving": {"files may be leaving the network", []string{"Find out what sends the files and where to.",
-		"If nobody can explain it, disconnect that computer from the network.", "Tell your IT provider."}},
-	"malware": {"a harmful program may be running", []string{"Disconnect that computer from the network.",
-		"Have it checked for harmful programs before it goes back.", "Change the passwords used on it."}},
-	"logging_off": {"logging may have been switched off", []string{"Check that logging on the device is still on.",
-		"If you did not switch it off, change the administrator passwords.", "Look at what happened after it stopped."}},
+// noticedKinds are what may become a story, in words.
+var noticedKinds = map[string]string{
+	"break_in":     "somebody may have broken in",
+	"takeover":     "an account may have been taken over",
+	"data_leaving": "files may be leaving the network",
+	"malware":      "a harmful program may be running",
+	"logging_off":  "logging may have been switched off",
 }
 
 // NoticedPhrase says what a finding is about ("files may be leaving the network"); "" for a kind that makes no story.
-func NoticedPhrase(what string) string { return noticedKinds[what].phrase }
+func NoticedPhrase(what string) string { return noticedKinds[what] }
+
+// noticedSteps are at most three things to do about a finding: before the person answered, and, with refused, after they said that it is
+// not expected, when nothing is asked of them again. account is the account the lines name, computer the one computer inside that they
+// come from ("" when there is none: an address of the internet is where something came from, never a computer of ours), device the
+// device that logged them.
+func noticedSteps(what string, refused bool, account, computer, device string) []string {
+	passwords := "Change the administrator passwords of " + device + " now and end the open sessions."
+	if account != "" {
+		passwords = "Change the password of " + account + " now and end its sessions."
+	}
+	const tell = "Tell your IT provider."
+	switch what {
+	case "break_in":
+		switch {
+		case refused:
+			return []string{passwords, "Check what was changed since.", tell}
+		case account == "" && computer == "":
+			return []string{"Ask your IT provider whether they know what happened on " + device + ".",
+				"If not: change the administrator passwords of " + device + " and end the open sessions now.", "Check what was changed since."}
+		}
+		return []string{"Ask whoever uses it whether this was them.", "If not: change its passwords and end its sessions now.",
+			"Check what was changed since."}
+	case "takeover":
+		done := "Check what was done on " + device + " since."
+		if account != "" {
+			done = "Check what the account did since."
+		}
+		return []string{passwords, "Switch on two-step sign-in.", done}
+	case "data_leaving":
+		switch {
+		case refused && computer != "":
+			return []string{"Disconnect the computer " + computer + " from the network now.", "Find out what was sent and where to.", tell}
+		case refused:
+			return []string{"Stop the transfer on " + device + " now.", "Find out what was sent and where to.", tell}
+		case computer != "":
+			return []string{"Find out what sends the files and where to.", "If nobody can explain it, disconnect that computer from the network.", tell}
+		}
+		return []string{"Find out on " + device + " what sends the files and where to.", "If nobody can explain it, stop that transfer on " + device + ".", tell}
+	case "malware":
+		switch {
+		case computer == "":
+			return []string{"Have " + device + " checked for harmful programs now.", passwords, tell}
+		case refused:
+			return []string{"Disconnect the computer " + computer + " from the network now.", "Have it checked for harmful programs before it goes back.",
+				"Change the passwords used on it."}
+		}
+		return []string{"Disconnect that computer from the network.", "Have it checked for harmful programs before it goes back.",
+			"Change the passwords used on it."}
+	case "logging_off":
+		if refused {
+			return []string{"Switch logging on " + device + " on again.", passwords, "Look at what happened after it stopped."}
+		}
+		return []string{"Check that logging on " + device + " is still on.", "If you did not switch it off, change the administrator passwords.",
+			"Look at what happened after it stopped."}
+	}
+	return []string{"Look at the lines of the steps."}
+}
+
+// ofInternet says whether an address is of the internet.
+func ofInternet(w World, a netip.Addr) bool { return a.IsValid() && w.Public(a) }
+
+// wholeNetwork says whether an address stands for the /64 it is in, as the rules follow an IPv6 one: no single computer.
+func wholeNetwork(a netip.Addr) bool { return a.Is6() && !a.Is4In6() && a == signature.ActorAddr(a) }
+
+// fromName names an address in a sentence.
+func fromName(n Names, a netip.Addr) string {
+	if a.IsValid() && wholeNetwork(a) {
+		return "the network " + a.String() + "/64"
+	}
+	return addrName(n, a)
+}
+
+// computerAt names the one computer inside at an address; "" when the address is none: of the internet, of many, or a whole network.
+func computerAt(w World, a netip.Addr) string {
+	if !a.IsValid() || w.Public(a) || w.Shared(a) || wholeNetwork(a) {
+		return ""
+	}
+	return addrName(w, a)
+}
+
+// DeniedActions are what to do once a person said that what a question asks about was not them, or is not expected. The logs say them
+// in the story and give them with the question, so that whoever takes the answer says the same.
+func DeniedActions(w World, q Question) []string {
+	src := sourceName(w, q.SourceID)
+	switch q.Kind {
+	case AskNoticed:
+		return noticedSteps(q.What, true, quoted(q.Account), computerAt(w, q.Address), src)
+	case AskScan:
+		return []string{"Disconnect the computer " + addrName(w, q.Address) + " from the network now.", "Have it checked for harmful programs.",
+			"Tell your IT provider."}
+	case AskLearned:
+		return []string{"Change the passwords of the accounts you do not know now and end their sessions.", "Check what they changed on " + src + ".",
+			"Tell your IT provider."}
+	}
+	account := quoted(q.Account)
+	if account == "" {
+		account = "the account that signed in"
+	}
+	return []string{"Change the password of " + account + " now and end its sessions.", "Check what was changed on " + src + ".", "Tell your IT provider."}
+}
 
 // noticedOnly is a story that only findings made serious.
 func (s *Story) noticedOnly() bool { return s.State.AI && s.State.Ruled < LevelMedium }
@@ -155,6 +247,11 @@ func (e *Engine) answerNoticed(s *Story, a actor, r *Row) {
 		delete(e.asking, s.ID)
 	}
 	s.State.Closed = r.At
+	// What was asked about is in the row of the answer; a row that names nobody is about whom the story is.
+	account, address, source := r.Account, r.From, r.SourceID
+	if account == "" && !address.IsValid() {
+		account, address, source = s.Account, s.Address, s.Source
+	}
 	row := *r
 	if row.Account == "" {
 		row.Account, row.From = s.Account, s.Address
@@ -164,37 +261,37 @@ func (e *Engine) answerNoticed(s *Story, a actor, r *Row) {
 		e.addStep(s, a, &row, LevelNone)
 	case AnswerNo:
 		e.addStep(s, a, &row, LevelCritical)
-		e.raise(s, LevelCritical, Head{Why: whyUnexpected, Account: s.Account, Address: s.Address, Source: s.Source, Object: what}, r)
+		e.raise(s, LevelCritical, Head{Why: whyUnexpected, Account: account, Address: address, Source: source, Object: what}, r)
 	}
 	e.describe(s)
 	e.touch(s)
 	e.mark(r.ID, a.key, s)
 }
 
-// noticedWho is whom the words of a finding name: the account, the computer at the address, else the source.
-func noticedWho(n Names, account string, address netip.Addr, source string) string {
-	if q := quoted(account); q != "" {
-		return q
-	}
-	if address.IsValid() {
-		return addrName(n, address)
-	}
-	return sourceName(n, source)
-}
-
-// noticedHead are the title, the why and what to do of a story that a finding heads.
-func noticedHead(n Names, h Head) (title, what string, action []string) {
-	k := noticedKinds[h.Object]
-	if k.phrase == "" {
-		k.phrase, k.do = "something may be wrong", []string{"Look at the lines of the steps."}
+// noticedHead are the title, the why and what to do of a story that a finding heads. It is headed by the account, else the computer
+// inside, else the device that logged it, and then an address of the internet stands as where it came from.
+func noticedHead(w World, h Head) (title, what string, action []string) {
+	phrase := NoticedPhrase(h.Object)
+	if phrase == "" {
+		phrase = "something may be wrong"
 	}
 	lines := "1 line"
 	if h.N > 1 {
 		lines = strconv.Itoa(h.N) + " lines"
 	}
-	title = noticedWho(n, h.Account, h.Address, h.Source) + ": " + k.phrase + " (noticed by the AI)"
-	what = "The AI read " + lines + " of " + sourceName(n, h.Source) + " and thinks so. No rule confirms it, and it can be wrong."
-	return title, what, k.do
+	who, from := quoted(h.Account), ""
+	switch {
+	case who != "":
+	case ofInternet(w, h.Address):
+		who, from = sourceName(w, h.Source), ", from "+fromName(w, h.Address)
+	case h.Address.IsValid():
+		who = fromName(w, h.Address)
+	default:
+		who = sourceName(w, h.Source)
+	}
+	title = who + ": " + phrase + from + " (noticed by the AI)"
+	what = "The AI read " + lines + " of " + sourceName(w, h.Source) + " and thinks so. No rule confirms it, and it can be wrong."
+	return title, what, noticedSteps(h.Object, false, quoted(h.Account), computerAt(w, h.Address), sourceName(w, h.Source))
 }
 
 // noticedText is the sentence of a finding's row.

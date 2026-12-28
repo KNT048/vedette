@@ -49,10 +49,12 @@ const (
 	// MaxFindingRefs is how many lines a finding names.
 	MaxFindingRefs = 10
 	maxFindingRows = 3 // one for each source named
-	// MaxNoticedStories is how many stories the findings open in a day.
-	MaxNoticedStories = 3
-	knownSpan         = 72 * time.Hour
-	resolvedSpan      = 7 * 24 * time.Hour
+	// MaxNoticedMedium and MaxNoticedHigh are how many stories the findings open in a day at each level: medium ones, which nobody is
+	// sent, never use the room of a high one.
+	MaxNoticedMedium = 3
+	MaxNoticedHigh   = 5
+	knownSpan        = 72 * time.Hour
+	resolvedSpan     = 7 * 24 * time.Hour
 )
 
 // Handled is what people did about the incidents of a story (the fields of notify's StoryHandled).
@@ -226,7 +228,7 @@ func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
 
 // toldBefore says why a finding is not told: a person expects it, resolved the same lately, or it was said before at this level.
 func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, account string, address netip.Addr, about string, earlier []earlierFinding) (outcome, id string, err error) {
-	expected, err := s.isExpected(ctx, what, account, address, about)
+	expected, err := s.isExpected(ctx, what, level, account, address, about)
 	if err != nil {
 		return "", "", err
 	}
@@ -242,6 +244,10 @@ func (s *Service) toldBefore(ctx context.Context, what string, level story.Level
 		h, err := s.handled(ctx, e.story)
 		if err != nil {
 			return "", "", err
+		}
+		// A yes was said about where it came from then: from elsewhere it is news.
+		if h.Answer == story.AnswerYes && address.IsValid() && e.row.From.IsValid() && signature.ActorAddr(address) != signature.ActorAddr(e.row.From) {
+			continue
 		}
 		switch {
 		case !h.Resolved.IsZero() && now.Sub(h.Resolved) < resolvedSpan:
@@ -344,11 +350,15 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		day := now.Truncate(24 * time.Hour)
 		opened := 0
 		for _, e := range earlier {
-			if e.row.Noticed.Opens && !e.row.Noticed.Told.Before(day) {
+			if n := e.row.Noticed; n.Opens && !n.Told.Before(day) && (n.Level >= story.LevelHigh) == (lv >= story.LevelHigh) {
 				opened++
 			}
 		}
-		if opened >= MaxNoticedStories {
+		most := MaxNoticedMedium
+		if lv >= story.LevelHigh {
+			most = MaxNoticedHigh
+		}
+		if opened >= most {
 			return Told{Outcome: OutcomeLimit, Who: who}, nil
 		}
 		add[0].Noticed.Opens = true

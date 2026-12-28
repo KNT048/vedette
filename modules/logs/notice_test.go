@@ -3,6 +3,7 @@ package logs
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -72,7 +73,7 @@ func TestAFindingBecomesAStoryOfWhomItsLinesAreAbout(t *testing.T) {
 	if v.Story != got.Story || v.Level != "high" || v.Rose != "high" || v.Title != "10.0.0.5: files may be leaving the network (noticed by the AI)" || v.Address != "10.0.0.5" {
 		t.Errorf("story %+v, told as %s", v, got.Story)
 	}
-	if len(v.Steps) != 1 || v.Steps[0].Line != ref || v.Steps[0].Type != story.RowNoticed || v.Question == nil || v.Question.Kind != story.AskNoticed || v.Question.What != "data_leaving" {
+	if len(v.Steps) != 1 || v.Steps[0].Line != ref || v.Steps[0].Type != story.RowNoticed || v.Question == nil || v.Question.Kind != story.AskNoticed || v.Question.What != "data_leaving" || v.Question.Level != "high" || v.Question.IfNot == "" {
 		t.Errorf("steps %+v question %+v", v.Steps, v.Question)
 	}
 	act, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"})
@@ -186,11 +187,75 @@ func TestWhatAPersonSaidIsExpectedIsNotToldAgain(t *testing.T) {
 	}
 	e.advance(10 * 24 * time.Hour)
 	b := e.sent(src, fortiUpload("10.0.0.5", "8.8.8.8"))
-	if got := e.notice(finding("run-2", "data_leaving", "high", b)); got.Outcome != OutcomeExpected {
+	if got := e.notice(finding("run-2", "data_leaving", "medium", b)); got.Outcome != OutcomeExpected {
 		t.Errorf("after yes: %+v", got)
 	}
 	if got := e.notice(finding("run-3", "malware", "medium", b)); got.Outcome != OutcomeTold {
 		t.Errorf("another kind: %+v", got)
+	}
+	// A yes to a medium one does not cover a high one.
+	if got := e.notice(finding("run-4", "data_leaving", "high", b)); got.Outcome != OutcomeTold {
+		t.Errorf("higher after yes: %+v", got)
+	}
+}
+
+// A yes covers the same kind about the same, at its level or lower, from the address it was said about when both have one.
+func TestAYesCoversItsLevelAndItsAddress(t *testing.T) {
+	const office, abroad = "198.51.100.7", "203.0.113.9"
+	for _, tt := range []struct {
+		name, said, level, from, want string
+	}{
+		{"the same", "high", "high", office, OutcomeExpected},
+		{"lower", "high", "medium", office, OutcomeExpected},
+		{"higher", "medium", "high", office, OutcomeTold},
+		{"another address", "high", "high", abroad, OutcomeTold},
+		{"another address, lower", "high", "medium", abroad, OutcomeTold},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, src, _ := storyEnv(t)
+			var answered bool
+			e.svc.cfg.Handled = func(context.Context, string) (Handled, error) {
+				if !answered {
+					return Handled{Open: true}, nil
+				}
+				return Handled{Answer: story.AnswerYes, Resolved: e.svc.ts()}, nil // a yes closes the incident
+			}
+			first := e.notice(finding("run-1", "takeover", tt.said, e.sent(src, fortiSignin("anna", office, true))))
+			e.storyStep()
+			q := StoryQuestion{Kind: story.AskNoticed, Account: "anna", Address: office, What: "takeover", Level: tt.said}
+			ans := AnswerEvent{Incident: "in-1", Story: first.Story, Answer: story.AnswerYes, By: "op@acme.example", Question: q}
+			if err := e.svc.answered(t.Context(), events.Event{Name: EventIncidentAnswered, Data: ans}); err != nil {
+				t.Fatal(err)
+			}
+			answered = true
+			e.storyStep()
+			e.advance(time.Hour)
+			if got := e.notice(finding("run-2", "takeover", tt.level, e.sent(src, fortiSignin("anna", tt.from, true)))); got.Outcome != tt.want {
+				t.Errorf("after a yes on %s: %+v, want %s", tt.said, got, tt.want)
+			}
+		})
+	}
+}
+
+// Taking back an "expected" of the AI only forgets it: it taught the rules nothing, so nothing is put in doubt.
+func TestForgettingAnExpectedOfTheAITeachesTheRulesNothing(t *testing.T) {
+	e, _, _ := storyEnv(t)
+	q := StoryQuestion{Kind: story.AskNoticed, Account: "anna", Address: "198.51.100.7", What: "takeover", Level: "medium"}
+	if err := e.svc.rememberNoticed(t.Context(), "op@acme.example", q, netip.MustParseAddr(q.Address)); err != nil {
+		t.Fatal(err)
+	}
+	items, err := e.svc.Known(t.Context())
+	if err != nil || len(items) != 1 {
+		t.Fatalf("known %+v %v", items, err)
+	}
+	if err := e.svc.ForgetKnown(t.Context(), "op@acme.example", items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'answer'`); n != 0 {
+		t.Errorf("%d rows that tell the rules to doubt", n)
+	}
+	if items, err = e.svc.Known(t.Context()); err != nil || len(items) != 0 {
+		t.Errorf("known %+v %v", items, err)
 	}
 }
 
@@ -220,28 +285,39 @@ func TestWhatAPersonResolvedIsNotToldForAWeek(t *testing.T) {
 	}
 }
 
-func TestTheAIOpensAtMostThreeStoriesADay(t *testing.T) {
+// Three medium and, apart from them, five high stories a day: what nobody was sent never takes the room of what is.
+func TestTheAIOpensOnlySoManyStoriesADayAtEachLevel(t *testing.T) {
 	e, src, _ := storyEnv(t)
-	var refs []string
-	for i := range 5 {
-		refs = append(refs, e.sent(src, fortiUpload(fmt.Sprintf("10.0.0.%d", i+10), "1.1.1.1")))
-	}
-	for i := range 3 {
-		if got := e.notice(finding(fmt.Sprint("run-", i), "data_leaving", "medium", refs[i])); got.Outcome != OutcomeTold {
-			t.Fatalf("%d: %+v", i, got)
-		}
+	n := 0
+	raise := func(level string) Told {
+		n++
+		got := e.notice(finding(fmt.Sprint("run-", n), "data_leaving", level, e.sent(src, fortiUpload(fmt.Sprintf("10.0.0.%d", n+10), "1.1.1.1"))))
 		e.storyStep()
+		return got
 	}
-	if got := e.notice(finding("run-4", "data_leaving", "medium", refs[3])); got.Outcome != OutcomeLimit || got.Story != "" {
-		t.Errorf("a fourth: %+v", got)
+	for i := range MaxNoticedMedium {
+		if got := raise("medium"); got.Outcome != OutcomeTold {
+			t.Fatalf("medium %d: %+v", i, got)
+		}
+	}
+	if got := raise("medium"); got.Outcome != OutcomeLimit || got.Story != "" {
+		t.Errorf("a fourth medium: %+v", got)
+	}
+	for i := range MaxNoticedHigh {
+		if got := raise("high"); got.Outcome != OutcomeTold {
+			t.Fatalf("high %d after three medium: %+v", i, got)
+		}
+	}
+	if got := raise("high"); got.Outcome != OutcomeLimit {
+		t.Errorf("a sixth high: %+v", got)
 	}
 	// A step of a story that is there is no new one.
-	if got := e.notice(finding("run-5", "malware", "medium", refs[0])); got.Outcome != OutcomeTold {
+	ref := e.sent(src, fortiUpload("10.0.0.11", "8.8.8.8"))
+	if got := e.notice(finding("run-again", "malware", "high", ref)); got.Outcome != OutcomeTold {
 		t.Errorf("a step of the first: %+v", got)
 	}
 	e.advance(24 * time.Hour)
-	f := e.sent(src, fortiUpload("10.0.0.30", "1.1.1.1"))
-	if got := e.notice(finding("run-6", "data_leaving", "medium", f)); got.Outcome != OutcomeTold {
+	if got := raise("medium"); got.Outcome != OutcomeTold {
 		t.Errorf("the next day: %+v", got)
 	}
 }

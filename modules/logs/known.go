@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
@@ -49,7 +50,7 @@ func knownAddr(a netip.Addr) string {
 
 // remember notes that by said this is theirs: the account at the source from the address (none: from anywhere), or for a scan the
 // computer at the address. Said again, it runs for KnownKeep from now.
-func (s *Service) remember(ctx context.Context, by, kind, source, account string, address netip.Addr) error {
+func (s *Service) remember(ctx context.Context, by, kind, source, account string, address netip.Addr, level story.Level) error {
 	account = clip(account, 64)
 	who := clip(signature.NormAccount(account), 64)
 	if kind == knownScan {
@@ -57,9 +58,10 @@ func (s *Service) remember(ctx context.Context, by, kind, source, account string
 	}
 	now := s.ts()
 	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_known (id, kind, source_id, who, account, address, until_at, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (kind, source_id, who, address) DO UPDATE SET account = excluded.account, until_at = excluded.until_at, created_at = excluded.created_at, created_by = excluded.created_by`,
-			store.NewID("lk"), kind, source, who, account, knownAddr(address), store.FormatTS(now.Add(KnownKeep)), store.FormatTS(now), by); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_known (id, kind, source_id, who, account, address, level, until_at, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (kind, source_id, who, address) DO UPDATE SET account = excluded.account, until_at = excluded.until_at, created_at = excluded.created_at, created_by = excluded.created_by,
+				level = CASE WHEN until_at > excluded.created_at THEN max(level, excluded.level) ELSE excluded.level END`,
+			store.NewID("lk"), kind, source, who, account, knownAddr(address), int(level), store.FormatTS(now.Add(KnownKeep)), store.FormatTS(now), by); err != nil {
 			return fmt.Errorf("logs: remembering: %w", err)
 		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: "logs.known_add", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, knownAddr(address))})
@@ -76,15 +78,22 @@ func (s *Service) rememberNoticed(ctx context.Context, by string, q StoryQuestio
 	if account == "" && !address.IsValid() {
 		source = q.SourceID
 	}
-	return s.remember(ctx, by, knownNoticed+q.What, source, account, address)
+	level := story.LevelMedium
+	if q.Level == story.LevelHigh.String() || q.Level == story.LevelCritical.String() {
+		level = story.LevelHigh
+	}
+	return s.remember(ctx, by, knownNoticed+q.What, source, account, address, level)
 }
 
-// isExpected says whether a person said that what is expected of the account, else the address, else the source.
-func (s *Service) isExpected(ctx context.Context, what, account string, address netip.Addr, source string) (bool, error) {
+// isExpected says whether a person said that what is expected, at this level or a higher one, of the account, else the address, else the
+// source; of an account, from this address when both the yes and the finding have one.
+func (s *Service) isExpected(ctx context.Context, what string, level story.Level, account string, address netip.Addr, source string) (bool, error) {
 	var yes bool
-	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ?1 AND kind = ?2 AND (
-		who <> '' AND who = ?3 OR ?3 = '' AND address <> '' AND address = ?4 OR ?3 = '' AND ?4 = '' AND who = '' AND address = '' AND source_id = ?5))`,
-		store.FormatTS(s.now()), knownNoticed+what, clip(signature.NormAccount(account), 64), knownAddr(address), source).Scan(&yes); err != nil {
+	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ?1 AND kind = ?2 AND level >= ?6 AND (
+		who <> '' AND who = ?3 AND (address = '' OR ?4 = '' OR address = ?4)
+		OR who = '' AND ?3 = '' AND address <> '' AND address = ?4
+		OR who = '' AND ?3 = '' AND ?4 = '' AND address = '' AND source_id = ?5))`,
+		store.FormatTS(s.now()), knownNoticed+what, clip(signature.NormAccount(account), 64), knownAddr(address), source, int(level)).Scan(&yes); err != nil {
 		return false, fmt.Errorf("logs: reading what is expected: %w", err)
 	}
 	return yes, nil
@@ -176,8 +185,11 @@ func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
 	if err != nil {
 		return fmt.Errorf("logs: forgetting: %w", err)
 	}
-	if err := s.takeBack(ctx, source, who, account, address); err != nil {
-		return err
+	// What was said about a finding of the AI taught the rules nothing, so there is nothing to take back from them.
+	if !strings.HasPrefix(kind, knownNoticed) {
+		if err := s.takeBack(ctx, source, who, account, address); err != nil {
+			return err
+		}
 	}
 	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE id = ?`, id)

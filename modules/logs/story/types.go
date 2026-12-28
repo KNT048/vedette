@@ -144,7 +144,7 @@ type Story struct {
 
 	First   time.Time `json:"first"`
 	Last    time.Time `json:"last"`
-	Weighty time.Time `json:"weighty,omitzero"` // the latest step of LevelMedium or higher
+	Weighty time.Time `json:"weighty,omitzero"` // when the latest step of LevelMedium or higher was told (Step.News)
 
 	// Once: a story that is told once and, when a person closed it, not again.
 	Once bool `json:"once,omitempty"`
@@ -160,6 +160,14 @@ type Story struct {
 
 	// State is what the rules remember about the story; nobody else reads it.
 	State State `json:"state"`
+}
+
+// Latest is when something last happened to the story: its last line, or a finding told later than its lines. A story lives from then.
+func (s *Story) Latest() time.Time {
+	if s.Weighty.After(s.Last) {
+		return s.Weighty
+	}
+	return s.Last
 }
 
 // Limits of a story.
@@ -181,8 +189,10 @@ type Step struct {
 	Account  string     `json:"account,omitempty"`
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`
-	Line     int64      `json:"line,omitempty"` // a stored line that shows it; 0: not saved
-	LineAt   time.Time  `json:"line_at,omitzero"`
+	// News is when what is new in the step was told, when that is later than At (toldAt): what counts after a person resolved.
+	News   time.Time `json:"news,omitzero"`
+	Line   int64     `json:"line,omitempty"` // a stored line that shows it; 0: not saved
+	LineAt time.Time `json:"line_at,omitzero"`
 	// Tell: worth a message by itself, although the story was told before.
 	Tell bool `json:"tell,omitempty"`
 }

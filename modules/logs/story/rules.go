@@ -322,10 +322,20 @@ func addKind(s *Story, kind string, rows ...*Row) (isNew bool) {
 	return isNew
 }
 
+// atMost is the highest level a row may give by itself. A line read by rules that the box learned from a few labelled lines of the
+// device is never critical by itself: at most high. What a person says about it (a report, an answer) counts as it always does.
+func atMost(r *Row, lv Level) Level {
+	if r.Taught && r.Type != RowReport && r.Type != RowAnswer {
+		return min(lv, LevelHigh)
+	}
+	return lv
+}
+
 // raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act. In a story the
 // AI noticed something in, the rules compare with what they made of it themselves, and their first step of medium or higher takes the
 // head from a finding whatever level that gave. The level never falls.
 func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
+	lv = atMost(r, lv)
 	h.Level = lv
 	had := s.Level
 	if s.State.AI {
@@ -737,9 +747,9 @@ func (e *Engine) refused(a actor, r *Row) {
 		step := e.addStep(s, a, r, LevelNone)
 		step.Tell = step.Tell || back
 		if s.State.NewPlace != "" && burst {
-			if step.Level < LevelCritical {
-				step.Level = LevelCritical
-				weigh(s, LevelCritical, r.At)
+			if lv := atMost(r, LevelCritical); step.Level < lv {
+				step.Level = lv
+				weigh(s, lv, r.At)
 			}
 			e.raise(s, LevelCritical, Head{Why: whyPlaceGuess, Address: a.addr, Source: r.SourceID, Outside: true}, r)
 		}

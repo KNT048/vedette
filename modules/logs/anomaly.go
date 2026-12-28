@@ -542,7 +542,10 @@ func clipRunes(s string, n int) string {
 
 // anomalyJob is the job of the module that announces anomalies. Not Housekeeping: with the module off it does not run (SYS-5).
 func anomalyJob(svc *Service) jobs.Job {
-	return jobs.Job{Module: ModuleID, Name: "anomaly", Every: DetectEvery, Run: svc.detect}
+	// The same pass says which sources look like a device type the box has rules for (learnlike.go).
+	return jobs.Job{Module: ModuleID, Name: "anomaly", Every: DetectEvery, Run: func(ctx context.Context) error {
+		return errors.Join(svc.detect(ctx), svc.lookLike(ctx))
+	}}
 }
 
 // snapshot is one reading of the counters (anomalies), shared by the digest and the events: detect stores it after every pass and the

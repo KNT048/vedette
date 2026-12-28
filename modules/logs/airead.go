@@ -47,6 +47,7 @@ type reader struct {
 	kinds map[string]string // declared sources
 	pol   map[string]namedPolicy
 	known map[string]bool // accounts seen signing in here, as the rules compare them
+	use   learnedUse      // the learned rules lines are read by
 }
 
 func (s *Service) newReader(ctx context.Context) (*reader, error) {
@@ -58,7 +59,7 @@ func (s *Service) newReader(ctx context.Context) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &reader{s: s, names: map[string]string{}, kinds: map[string]string{}, pol: pol, known: map[string]bool{}}
+	r := &reader{s: s, names: map[string]string{}, kinds: map[string]string{}, pol: pol, known: map[string]bool{}, use: s.inUse(ctx)}
 	for _, x := range rows {
 		r.names[x.ID], r.kinds[x.ID] = x.Name, x.Kind
 	}
@@ -102,13 +103,18 @@ var (
 	signinLineRE  = regexp.MustCompile(`(?i)(?:log[- ]?[io]n|sign[- ]?in|auth|password)`)
 )
 
-// refusedNames are the names a line shows as refused: what the reader of its kind took as the account of a refused sign-in, and, where
-// no rule read the line, what stands where a name stands in a line that refuses.
-func (r *reader) refusedNames(kind, raw string) []string {
+// refusedNames are the names a line shows as refused: what the reader of its kind, or a learned rule of its source, took as the account
+// of a refused sign-in, and, where no shipped rule read the line, what stands where a name stands in a line that refuses. A learned rule
+// only adds names to hide.
+func (r *reader) refusedNames(source, raw string) []string {
 	var out []string
-	res := r.s.read(kind, raw)
-	if ev := res.Event; ev.Type == signature.EventSignin && !ev.OK && ev.Account != "" {
-		out = append(out, ev.Account)
+	res := r.s.read(r.kinds[source], raw)
+	taught := res
+	readTaught(r.use[source], raw, &taught)
+	for _, ev := range []signature.Event{res.Event, taught.Event} {
+		if ev.Type == signature.EventSignin && !ev.OK && ev.Account != "" {
+			out = append(out, ev.Account)
+		}
 	}
 	if m := invalidUserRE.FindStringSubmatch(raw); m != nil {
 		out = append(out, m[1])
@@ -146,10 +152,10 @@ func (r *reader) masked(source, raw string) string {
 // maskedNames is the two halves of masked: the line with its secrets hidden, and the names it shows as only tried, still to hide.
 func (r *reader) maskedNames(source, raw string) (string, []string) {
 	text := MaskLine(raw)
-	if !mayName(raw) {
+	if !mayName(raw) && r.use[source] == nil { // a device that was learned says "refused" in words of its own
 		return text, nil
 	}
-	return text, r.refusedNames(r.kinds[source], raw)
+	return text, r.refusedNames(source, raw)
 }
 
 // mayName says whether a line can show a refused name: a few words, so that the reader of the device is not run on every line.

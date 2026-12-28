@@ -145,7 +145,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	// purge is not woken for them.
 	space, spaceErr := s.spaceNow(ctx)
 	paused := spaceErr == nil && space.paused
-	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
+	sigs := s.tally(known, senders, s.inUse(ctx), keep, s.neverCounted(ctx))
 	for k, v := range sigs.daily { // the sample is a copy of a line: none is kept of a source that does not save its lines
 		if !pol[k.source].SaveLines {
 			v.sample = ""

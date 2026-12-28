@@ -23,6 +23,7 @@ type secDetail struct {
 	Assigned       netip.Addr     `json:"assigned,omitzero"`
 	Copy           bool           `json:"copy,omitempty"`
 	General        bool           `json:"general,omitempty"`
+	Taught         bool           `json:"taught,omitempty"`
 	Form           string         `json:"form,omitempty"`
 	Weight         int            `json:"weight,omitempty"`
 	Unsure         uint8          `json:"unsure,omitempty"`
@@ -41,7 +42,7 @@ type secDetail struct {
 }
 
 func detailOfRow(r story.Row) (string, error) {
-	raw, err := json.Marshal(secDetail{Group: r.Group, Assigned: r.Assigned, Copy: r.Copy, General: r.General, Form: r.Form, Weight: r.Weight, Unsure: r.Unsure,
+	raw, err := json.Marshal(secDetail{Group: r.Group, Assigned: r.Assigned, Copy: r.Copy, General: r.General, Taught: r.Taught, Form: r.Form, Weight: r.Weight, Unsure: r.Unsure,
 		Tried: r.Tried, TriedN: r.TriedN, MoreTried: r.MoreTried, RefusedAddr: r.RefusedAddr, RefusedWho: r.RefusedWho, RefusedAddrDay: r.RefusedAddrDay, RefusedWhoDay: r.RefusedWhoDay,
 		Targets: r.Targets, Listed: r.Listed, Report: r.Report, Answer: r.Answer, Noticed: r.Noticed})
 	if err != nil {
@@ -159,7 +160,7 @@ func fillRow(r *story.Row, first, at, from, detail, lineAt string) error {
 		errs = append(errs, err)
 		r.From = a
 	}
-	r.Group, r.Assigned, r.Copy, r.General, r.Form, r.Weight, r.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Form, d.Weight, d.Unsure
+	r.Group, r.Assigned, r.Copy, r.General, r.Taught, r.Form, r.Weight, r.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Taught, d.Form, d.Weight, d.Unsure
 	r.Tried, r.TriedN, r.MoreTried, r.RefusedAddr, r.RefusedWho, r.RefusedAddrDay, r.RefusedWhoDay = d.Tried, d.TriedN, d.MoreTried, d.RefusedAddr, d.RefusedWho, d.RefusedAddrDay, d.RefusedWhoDay
 	r.Targets, r.Listed, r.Report, r.Answer, r.Noticed = d.Targets, d.Listed, d.Report, d.Answer, d.Noticed
 	if err := errors.Join(errs...); err != nil {

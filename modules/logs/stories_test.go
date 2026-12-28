@@ -515,7 +515,10 @@ func TestStories_ForgettingAsksAgain(t *testing.T) {
 			e.storyStep()
 			e.advance(4 * 24 * time.Hour)
 			p.got = nil
-			signin()
+			for range 9 { // long enough to become usual by itself
+				signin()
+				e.advance(24 * time.Hour)
+			}
 			if asks() != 0 {
 				t.Fatalf("remembered, and asked: %+v", p.got)
 			}

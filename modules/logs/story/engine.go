@@ -27,6 +27,7 @@ const (
 	doorQuiet  = 30 * 24 * time.Hour
 	oldRow     = 24 * time.Hour // a change by events older than this is not told
 	askSpan    = 72 * time.Hour
+	awaySpan   = 30 * 24 * time.Hour // an account that was not used from outside for so long is news
 	askKeep    = 30 * 24 * time.Hour // how long a story with an open question waits for its answer
 
 	maxStories = 2000
@@ -47,9 +48,10 @@ const (
 )
 
 type actorWindow struct {
-	refused []*Row // refused sign-ins of the last hour
-	quiet   []seen // what was done in the last hour and is in no story
-	stops   []*Row // stops and deletions of the last ten minutes
+	refused []*Row    // refused sign-ins of the last hour
+	quiet   []seen    // what was done in the last hour and is in no story
+	stops   []*Row    // stops and deletions of the last ten minutes
+	run     time.Time // when the run of stops began: no pause of ten minutes since
 }
 
 type seen struct {
@@ -371,6 +373,28 @@ func (e *Engine) sight(kind, who, value string, at time.Time, flags int) {
 	h, _ := e.habit(kind, who, value)
 	e.habits[HabitRef{kind, who, value}] = h.Seen(at, flags)
 	e.uses = append(e.uses, HabitUse{Kind: kind, Who: who, Value: value, At: at, Flags: flags})
+}
+
+// lift takes flags from a habit that has them.
+func (e *Engine) lift(kind, who, value string, at time.Time, flags int) {
+	h, ok := e.habit(kind, who, value)
+	if e.warming || !ok || h.Flags&flags == 0 {
+		return
+	}
+	u := HabitUse{Kind: kind, Who: who, Value: value, At: at, Lift: flags}
+	e.habits[HabitRef{kind, who, value}] = u.After(h)
+	e.uses = append(e.uses, u)
+}
+
+// values are what is remembered of one kind of habit of somebody, what this pass saw included.
+func (e *Engine) values(kind, who string) []string {
+	out := e.w.Values(kind, who)
+	for k := range e.habits {
+		if k.Kind == kind && k.Who == who && !slices.Contains(out, k.Value) {
+			out = append(out, k.Value)
+		}
+	}
+	return out
 }
 
 // daysBefore counts the earlier days a thing was seen on, the day of at aside.

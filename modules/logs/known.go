@@ -139,9 +139,8 @@ func (s *Service) Known(ctx context.Context) ([]KnownItem, error) {
 	return out, nil
 }
 
-// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. An address that was remembered may
-// have become usual to the rules meanwhile, so the loop is told that it is not: first, so that a failure between the two databases can be
-// repeated. For an account remembered from anywhere, the end of the entry is all.
+// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. What was remembered may have become
+// usual to the rules meanwhile, so the loop is told that it is not: first, so that a failure between the two databases can be repeated.
 func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
 	var kind, source, who, account, address string
 	err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT kind, source_id, who, account, address FROM logs_known WHERE id = ?`, id).Scan(&kind, &source, &who, &account, &address)
@@ -166,11 +165,13 @@ func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
 	})
 }
 
-// takeBack puts among the events that a "yes" for the address no longer holds.
-func (s *Service) takeBack(ctx context.Context, source, who, account, address string) error {
-	addr, err := netip.ParseAddr(address)
-	if err != nil {
-		return nil // no address: nothing the rules hold came from it
+// takeBack puts among the events that a "yes" no longer holds: for the address, or without one for all the account signed in from.
+func (s *Service) takeBack(ctx context.Context, source, who, account, address string) (err error) {
+	var addr netip.Addr
+	if address != "" {
+		if addr, err = netip.ParseAddr(address); err != nil {
+			return fmt.Errorf("logs: forgetting: %w", err)
+		}
 	}
 	now := s.ts()
 	r := story.Row{Event: signature.Event{Type: story.RowAnswer, Account: account, From: addr}, SourceID: source, FirstAt: now, At: now, Count: 1, Who: who,

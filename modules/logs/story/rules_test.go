@@ -99,7 +99,7 @@ func TestGuessingThatGotIn(t *testing.T) {
 		{name: "three refusals from the address of a known sign-in are nothing", level: LevelNone,
 			world: func(b *box) {
 				b.seen(HabitUse{Kind: HabitPair, Who: "anna@srv", Value: outside, At: t0.Add(-days(9))})
-				b.seen(HabitUse{Kind: HabitPlace, Who: "anna", Value: "203.0.0.0/16", At: t0.Add(-days(9))})
+				b.cameFrom("anna", outside, t0.Add(-days(9)))
 			},
 			rows: []Row{func() Row {
 				r := accepted(hour(1), "srv", "server", "anna", outside, 0)
@@ -141,29 +141,52 @@ func TestAdministratorFromTheInternet(t *testing.T) {
 	})
 }
 
-func TestNewPlace(t *testing.T) {
-	had := func(places ...string) func(*box) {
+func TestAStrangeSignIn(t *testing.T) {
+	const elsewhere, sameProvider = "95.1.2.3", "203.10.9.8" // the provider of outside
+	was := func(who, from string, daysAgo int) func(*box) {
+		return func(b *box) { b.cameFrom(who, from, t0.Add(-days(daysAgo))) }
+	}
+	both := func(fs ...func(*box)) func(*box) {
 		return func(b *box) {
-			for _, p := range places {
-				b.seen(HabitUse{Kind: HabitPlace, Who: "anna", Value: p, At: t0.Add(-days(9))})
+			for _, f := range fs {
+				f(b)
 			}
 		}
 	}
 	vpn := []Row{accepted(0, "fw", "vpn", "anna", outside, 0)}
+	learning := func(b *box) { b.sources["fw"] = SourceInfo{Name: "fw", Since: t0.Add(-days(2))} }
 	runRules(t, []ruleCase{
-		{name: "a place never used", rows: vpn, world: had("95.1.0.0/16"), level: LevelMedium, ask: AskSignin, title: "from a new place"},
-		{name: "a place used before", rows: vpn, world: had("203.0.0.0/16")},
-		{name: "the first sign-in of an account from the internet", rows: vpn, level: LevelMedium, ask: AskSignin, title: "from a new place"},
+		{name: "from where nobody here ever came from", rows: vpn, world: was("anna", elsewhere, 9), level: LevelMedium, ask: AskSignin, title: "from a new place"},
+		{name: "from where the account came before", rows: vpn, world: was("anna", outside, 9)},
+		{name: "from another block of a provider that is in use here", rows: vpn, world: both(was("anna", elsewhere, 9), was("ben", sameProvider, 3))},
+		{name: "the first sign-in of an account from outside", rows: vpn, world: was("ben", sameProvider, 3), level: LevelMedium, ask: AskSignin, title: "for the first time"},
+		{name: "an account not used from outside for a month", rows: vpn, world: both(was("anna", sameProvider, 40), was("ben", sameProvider, 3)), level: LevelMedium,
+			ask: AskSignin, title: "after a long time"},
+		{name: "the same for two weeks", rows: vpn, world: both(was("anna", sameProvider, 14), was("ben", sameProvider, 3))},
 		{name: "a shared address is nobody's place", rows: vpn, world: func(b *box) { b.shared[ip(outside)] = true }},
-		{name: "an account people use with their own keys has no first place", rows: []Row{accepted(0, "srv", "server", "git", outside, 0)}},
-		{name: "an account that moves about is news only for a new first number", rows: vpn,
-			world: had("203.1.0.0/16", "203.2.0.0/16", "203.3.0.0/16", "203.4.0.0/16")},
-		{name: "an account that moves about and turns up somewhere else", rows: vpn, level: LevelMedium, ask: AskSignin,
-			world: had("95.1.0.0/16", "95.2.0.0/16", "95.3.0.0/16", "95.4.0.0/16")},
-		{name: "a source still learning", rows: vpn,
-			world: func(b *box) { had("95.1.0.0/16")(b); b.sources["fw"] = SourceInfo{Name: "fw", Since: t0.Add(-days(2))} }},
-		{name: "another account from the new place", level: LevelCritical, world: had("95.1.0.0/16"), ask: AskSignin,
+		{name: "an account people use with their own keys comes from anywhere", rows: []Row{accepted(0, "srv", "server", "git", outside, 0)}},
+		{name: "a source still learning", rows: vpn, world: both(was("anna", elsewhere, 9), learning)},
+		{name: "another account of the same visitor", level: LevelCritical, world: was("anna", elsewhere, 9), ask: AskSignin, title: "and then with another account",
 			rows: []Row{accepted(0, "fw", "vpn", "anna", outside, 0), accepted(mins(5), "srv", "server", "root", outside, 0)}},
+	})
+	t.Run("another account from the address of a serious incident", func(t *testing.T) {
+		s := newSite(t)
+		was("anna", sameProvider, 9)(s.w)
+		was("ben", sameProvider, 9)(s.w)
+		s.feed(accepted(0, "fw", "vpn", "anna", outside, 0), change(mins(1), "fw", signature.EventAccountAdded, "anna", outside, "ops"))
+		s.feed(accepted(days(5), "fw", "vpn", "ben", outside, 0))
+		all := s.all()
+		if last := all[len(all)-1]; len(all) != 2 || last.Level != LevelMedium || last.Question == nil || !strings.Contains(last.Title, "ben signed in to fw from the address of an earlier incident") {
+			t.Fatalf("%v", titles(all))
+		}
+	})
+	t.Run("where people with their own keys come from says nothing about the site", func(t *testing.T) {
+		s := newSite(t)
+		was("anna", elsewhere, 2)(s.w)
+		s.feed(accepted(0, "srv", "server", "git", outside, 0), accepted(hour(1), "fw", "vpn", "anna", sameProvider, 0))
+		if got := s.only(); !strings.Contains(got.Title, "from a new place") {
+			t.Fatalf("%q", got.Title)
+		}
 	})
 }
 

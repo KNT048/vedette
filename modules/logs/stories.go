@@ -550,17 +550,17 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 	return nil
 }
 
-// addHabit adds one sighting to what is stored, the way the rules add it to what they hold (story.Habit.Seen).
+// addHabit applies one use to what is stored, the way the rules apply it to what they hold (story.HabitUse.After).
 func addHabit(ctx context.Context, tx *sql.Tx, u story.HabitUse) error {
 	if u.Who == "" {
 		return nil
 	}
 	who, value := clip(u.Who, 200), clip(u.Value, 120)
-	h, _, err := readHabit(tx.QueryRowContext(ctx, habitSQL, u.Kind, who, value))
-	if err != nil {
+	h, ok, err := readHabit(tx.QueryRowContext(ctx, habitSQL, u.Kind, who, value))
+	if err != nil || !ok && u.Lift != 0 {
 		return err
 	}
-	h = h.Seen(u.At, u.Flags)
+	h = u.After(h)
 	_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO logs_habit (kind, who, value, first_at, last_at, days, flags) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		u.Kind, who, value, store.FormatTS(h.First), store.FormatTS(h.Last), h.Days, h.Flags)
 	return err
@@ -621,7 +621,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	now := s.ts()
 	ev, _ := cleanEvent(signature.Event{Type: story.RowAnswer, Account: q.Account, From: addr, Class: q.Class})
 	r := story.Row{Event: ev, SourceID: clip(q.SourceID, 64), FirstAt: now, At: now, Count: 1, Who: clip(signature.NormAccount(q.Account), 64),
-		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200)}}
+		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200), Asked: clip(q.Kind, 16)}}
 	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer, a.At}, "|"), 200)
 	wrote := false
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {

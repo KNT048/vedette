@@ -69,6 +69,8 @@ type Answer struct {
 	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed, AnswerForget
 	Remember string `json:"remember,omitempty"` // with yes: "address", "account", or ""
 	By       string `json:"by,omitempty"`
+	// Asked is the kind of the question the incident showed, "" when it asked none; who, from where and on which source are in the row.
+	Asked string `json:"asked,omitempty"`
 }
 
 // Values of an answer.
@@ -201,8 +203,8 @@ type World interface {
 	// Alarmed says whether an open high or critical incident of the last 72 hours is about this inside address, the story except aside.
 	Alarmed(a netip.Addr, except string) bool
 	Habit(kind, who, value string) (Habit, bool)
-	// Places are the places the account has signed in from that are still remembered (values of HabitPlace).
-	Places(who string) []string
+	// Values are what is still remembered of one kind of habit of somebody (the places an account signed in from, …).
+	Values(kind, who string) []string
 	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address). It is about exactly this
 	// address: no address asks whether the account was remembered from anywhere.
 	Known(kind, source, who string, address netip.Addr) bool
@@ -231,16 +233,21 @@ type SourceInfo struct {
 // Kinds of habit: what has been seen before and is therefore ordinary.
 const (
 	HabitPlace   = "place"      // who: the account; value: the place it signed in from
+	HabitRegion  = "region"     // who: Everybody; value: the part of the internet somebody of the site signed in from (region)
+	HabitOutside = "outside"    // who: the account; value: "": it signed in from the internet
 	HabitAdmin   = "adminpair"  // who: account@source; value: the outside address an administrator used
 	HabitPair    = "okpair"     // who: account@source; value: any address it signed in from
 	HabitExport  = "export"     // who: account@source; value: the address the settings were downloaded from
 	HabitScan    = "scanday"    // who: the address; value: ""
-	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day, and "hour/size" for how much was removed then
+	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day, and "hour/size" for how much was removed in a run that began then
 	HabitService = "service"    // who: account@source; value: the command
 	HabitDoor    = "door"       // who: the source; value: ""
 	HabitLearned = "learned"    // who: the source; value: "": its RowLearned was written
 	HabitBlamed  = "blamed"     // who: an address of the internet; value: "": it was part of a high or critical story, or a person refused it
 )
+
+// Everybody is who a habit of the whole site is about.
+const Everybody = "everybody"
 
 // HabitRef names a habit.
 type HabitRef struct {
@@ -256,9 +263,9 @@ type Habit struct {
 	Flags       int
 }
 
-// Flags of a habit.
+// Flags of a habit. A later one of HabitNo and HabitYes takes the place of the earlier.
 const (
-	HabitInHigh = 1 << iota // it was part of a high or critical story
+	HabitInHigh = 1 << iota // in doubt: it was part of a high or critical story, or a person took their "yes" back
 	HabitNo                 // a person said it was not them
 	HabitYes                // a person said it was them
 )
@@ -277,18 +284,31 @@ func (h Habit) Seen(at time.Time, flags int) Habit {
 	if at.Before(h.First) {
 		h.First = at
 	}
+	if flags&HabitNo != 0 {
+		h.Flags &^= HabitYes
+	}
 	h.Flags |= flags
 	return h
+}
+
+// After is the habit after one use of it.
+func (u HabitUse) After(h Habit) Habit {
+	if u.Lift != 0 {
+		h.Flags &^= u.Lift
+		return h
+	}
+	return h.Seen(u.At, u.Flags)
 }
 
 // utcDay numbers the days of the calendar.
 func utcDay(t time.Time) int64 { return t.Unix() / 86400 }
 
-// HabitUse is one sighting to add to a habit.
+// HabitUse is one sighting to add to a habit, or with Lift the flags to take from one that is there: no sighting.
 type HabitUse struct {
 	Kind, Who, Value string
 	At               time.Time
 	Flags            int
+	Lift             int
 }
 
 // Link ties what is seen now to who is behind it.

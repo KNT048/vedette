@@ -48,9 +48,9 @@ func (b *box) Habit(kind, who, value string) (Habit, bool) {
 func (b *box) Known(kind, source, who string, a netip.Addr) bool {
 	return b.known[[4]string{kind, source, who, a.String()}]
 }
-func (b *box) Places(who string) (out []string) {
+func (b *box) Values(kind, who string) (out []string) {
 	for k := range b.habits {
-		if k[0] == HabitPlace && k[1] == who {
+		if k[0] == kind && k[1] == who {
 			out = append(out, k[2])
 		}
 	}
@@ -70,7 +70,16 @@ func (b *box) forgets(now time.Time) {
 // seen stores a habit as the loop does.
 func (b *box) seen(u HabitUse) {
 	k := [3]string{u.Kind, u.Who, u.Value}
-	b.habits[k] = b.habits[k].Seen(u.At, u.Flags)
+	if h, ok := b.habits[k]; ok || u.Lift == 0 {
+		b.habits[k] = u.After(h)
+	}
+}
+
+// cameFrom is what a sign-in of the account from outside leaves behind.
+func (b *box) cameFrom(who, from string, at time.Time) {
+	b.seen(HabitUse{Kind: HabitPlace, Who: who, Value: signature.Place(ip(from)).String(), At: at})
+	b.seen(HabitUse{Kind: HabitRegion, Who: Everybody, Value: region(ip(from)).String(), At: at})
+	b.seen(HabitUse{Kind: HabitOutside, Who: who, At: at})
 }
 
 // site runs rows through an engine and keeps what it hands out, as the loop and the database do.

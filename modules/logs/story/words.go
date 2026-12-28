@@ -348,7 +348,7 @@ func (e *Engine) describe(s *Story) {
 		action = fix
 	case whyMistyped:
 		title = who + " signed in to " + src + " after wrong passwords" + and
-		what = fmt.Sprintf("A sign-in was accepted after %s wrong passwords, from an address this account uses. Most likely a typing mistake.", atLeast(h.N))
+		what = fmt.Sprintf("A sign-in was accepted after %s wrong passwords, from where this account usually signs in. Most likely a typing mistake.", atLeast(h.N))
 		action = []string{"If this was not you, change the password of " + account + "."}
 	case whyAdmin:
 		title = admin + " signed in to " + src + " from the internet" + and
@@ -359,15 +359,27 @@ func (e *Engine) describe(s *Story) {
 		action = fix
 	case whyPlace:
 		title = who + " signed in to " + src + " from a new place" + and
-		what = "This account has not signed in from this part of the internet before. A stolen password is used like this."
+		what = "Nobody here has signed in from this part of the internet before. A stolen password is used like this."
+		action = fix
+	case whyFirst:
+		title = who + " signed in to " + src + " from the internet for the first time" + and
+		what = "This account was not used from outside before. An account that nobody watches is a good one to steal."
+		action = fix
+	case whyAway:
+		title = who + " signed in to " + src + " from the internet after a long time" + and
+		what = "This account was not used from outside for a month or more. An account that nobody watches is a good one to steal."
+		action = fix
+	case whyAgain:
+		title = who + " signed in to " + src + " from the address of an earlier incident" + and
+		what = "This address was part of a serious incident in the last three months."
 		action = fix
 	case whyPlaceOther:
-		title = "Someone signed in to " + src + " from a new place and then with another account" + and
-		what = "After a sign-in from a new place, the same visitor used a second account."
+		title = "Someone signed in to " + src + " and then with another account" + and
+		what = "After a sign-in that is unusual for the first account, the same visitor used a second one."
 		action = fix
 	case whyPlaceGuess:
-		title = "Someone who signed in from a new place is guessing passwords on " + src
-		what = "After a sign-in from a new place, the same visitor started trying passwords."
+		title = "Someone who signed in from the internet is guessing passwords on " + src
+		what = "After a sign-in that is unusual for its account, the same visitor started trying passwords."
 		action = []string{"Change the passwords of the accounts on " + src + ".", "Close this sign-in to the internet until you know who it was."}
 	case whyStops:
 		title = person + " " + phrase(worst) + " on " + src
@@ -406,7 +418,7 @@ func (e *Engine) describe(s *Story) {
 		title = "Do you know all of these sign-ins on " + src + "?"
 		what = "These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too."
 		if s.MoreSteps > 0 {
-			what += fmt.Sprintf(" %d more are not in this list: the rarest are shown.", s.MoreSteps)
+			what += fmt.Sprintf(" %d more are not in this list: the most unusual are shown.", s.MoreSteps)
 		}
 		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
 	default: // a sensitive change

@@ -318,9 +318,9 @@ func (w *world) Known(kind, source, who string, address netip.Addr) bool {
 	return yes
 }
 
-// Places are the places an account is still remembered to have signed in from.
-func (w *world) Places(who string) []string {
-	out, err := texts(w.ctx, w.s.cfg.Volume.Reader(), `SELECT value FROM logs_habit WHERE kind = ? AND who = ?`, story.HabitPlace, clip(who, 200))
+// Values are what is still remembered of one kind of habit of somebody.
+func (w *world) Values(kind, who string) []string {
+	out, err := texts(w.ctx, w.s.cfg.Volume.Reader(), `SELECT value FROM logs_habit WHERE kind = ? AND who = ?`, kind, clip(who, 200))
 	w.fail(err)
 	return out
 }
